@@ -369,8 +369,8 @@ fn a_report_spreadsheet_becomes_a_project_without_drawings_and_a_newer_export_up
     );
     assert!(terminals.iter().any(|t| t.levels.len() == 2));
     assert!(
-        terminals.iter().any(|t| t.rail_bonded),
-        "PE is bonded to the rail"
+        terminals.iter().all(|t| !t.rail_bonded),
+        "a report says nothing of the rail"
     );
     let code = |n: u16| {
         batch
@@ -475,6 +475,133 @@ fn a_report_import_says_what_it_leaves_out_and_reads_what_the_map_names() {
     let wires = "Source;Target\n-X1:1;-X2:1\n-X1:1;-X2:2\n";
     let text = messages(&report("wires.csv", wires, "connections-en"));
     assert!(!text.iter().any(|m| m.contains("listed twice")), "{text:?}");
+}
+
+/// A report says what a terminal is for, not how it is mounted: the earth of two strips, each drawn with its wire and
+/// none between them, is the two PE networks EW-POT-008 names, until a person ticks Rail bonded.
+#[test]
+fn the_pe_terminals_of_a_report_drawn_unconnected_are_a_pe_island() {
+    let wires = "Source;Target\n-X1:PE;-X1:1\n-X2:PE;-X2:1\n";
+    let batch = report("wires.csv", wires, "connections-en");
+    let mut s = ew_api::import::session_from_batch(&batch, SessionOptions::default()).unwrap();
+    let section = common::made(&common::run_cmd(
+        &mut s,
+        "section.create",
+        json!({"number": 1, "folio_range": [100, 199], "title": "Power", "divider": false}),
+    ));
+    let page = common::made(&common::run_cmd(
+        &mut s,
+        "page.create",
+        json!({"section": section.to_string(), "number": 101}),
+    ));
+    let tags = ["-X1:PE", "-X2:PE", "-X1:1", "-X2:1"];
+    let terminals = tags.map(|t| s.resolve_reference(&format!("tag:{t}")).expect(t));
+    for (i, terminal) in (1..).zip(terminals) {
+        let pe = i <= 2;
+        let key = if pe {
+            "ew.iec.terminal-pe@qet10"
+        } else {
+            "ew.iec.terminal@qet10"
+        };
+        if let Some(embed) = s.starter_embed(key) {
+            common::run_cmd(&mut s, "library.embed", json!(embed));
+        }
+        let symbol = s.starter_symbol_copy(key).expect("the terminal's symbol");
+        let function = (s
+            .query()
+            .idx()
+            .functions_of_device(Id::from_uuid(terminal))
+            .next())
+        .expect("its function");
+        common::run_cmd(
+            &mut s,
+            "device.place",
+            json!({"page": page.to_string(), "symbol": symbol.to_string(), "pos": [i * 79_375_000, 79_375_000],
+                "target": {"existing_function": {"function": function.to_string()}}}),
+        );
+    }
+    let islands = |s: &Session| {
+        s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release)
+            .findings
+            .iter()
+            .filter(|f| f.rule == "EW-POT-008")
+            .count()
+    };
+    assert_eq!(islands(&s), 2, "each of the two networks is named");
+    let devices = [terminals[0].to_string(), terminals[1].to_string()];
+    common::run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": devices, "path": "terminal.rail_bonded", "value": true}),
+    );
+    assert_eq!(islands(&s), 0, "the person bonds them");
+}
+
+/// The names a report gives its earth terminals: `PE` with a number is a PE terminal, whose wire is green-yellow; `PEN`
+/// is none, and the import says so once.
+#[test]
+fn a_numbered_pe_terminal_of_a_report_has_an_earth_wire_and_a_pen_terminal_is_said() {
+    let wires = "Source;Target\n-X1:PE1;-X2:PE.2\n-X1:PE 3;-X2:pe-4\n-X1:5PE;-X2:PE/6\n-X1:PEN;-X2:1\n-X1:PEN;-X2:2\n";
+    let batch = report("wires.csv", wires, "connections-en");
+    let s = ew_api::import::session_from_batch(&batch, SessionOptions::default()).unwrap();
+    let list = ew_api::output::row_export(
+        &s.query(),
+        &ew_api::output::RowExport::Kind("wire_list".to_owned()),
+        None,
+    )
+    .expect("the wire list")
+    .csv;
+    for (end, earth) in [
+        ("-X1:PE1,", true),
+        ("-X1:PE 3,", true),
+        ("-X1:5PE,", true),
+        ("-X1:PEN,", false),
+    ] {
+        let wires: Vec<&str> = (list.lines())
+            .filter(|l| l.starts_with("data,") && l.contains(end))
+            .collect();
+        assert!(!wires.is_empty(), "{end} {list}");
+        for wire in wires {
+            assert_eq!(wire.contains(",GNYE,"), earth, "{wire}");
+        }
+    }
+    let pen: Vec<String> = (batch.report.entries.iter())
+        .map(|e| ew_api::import::said_by_default(&e.say))
+        .filter(|m| m.contains("PEN"))
+        .collect();
+    assert_eq!(pen.len(), 1, "{pen:?}");
+    assert!(pen[0].contains("“-X1:PEN”"), "{pen:?}");
+}
+
+/// The tag a device of a report prints: the place before the product goes to Properties, a tag of several levels stays
+/// whole with the letters of its last level that has any, and the header a report repeats on each printed page is no device.
+#[test]
+fn a_device_list_keeps_the_levels_of_a_tag_and_passes_over_a_repeated_header() {
+    let header = "Betriebsmittel;Artikelnummer;Benennung";
+    let text = format!(
+        "{header}\n-K1;P-1;Pump\n-A1-K1;P-2;Card\n{header}\n=A1+S1-K2;P-3;Fan\n+S1-A2-K3;;\n-K5-2;;\nK4;;\n"
+    );
+    let batch = report("devices.csv", &text, "devices-de");
+    let s = ew_api::import::session_from_batch(&batch, SessionOptions::default()).unwrap();
+    let q = s.query();
+    let tags: std::collections::BTreeSet<(String, String)> = (q.devices().iter())
+        .map(|(id, d)| (ew_derive::short_tag(&q, id), d.tag.letter.to_string()))
+        .collect();
+    let wanted = [
+        ("-A1-K1", "K"),
+        ("-K1", "K"),
+        ("-K2", "K"),
+        ("-K3", "K"),
+        ("-K4", "K"),
+        ("-K5-2", "K"),
+    ];
+    assert_eq!(tags, wanted.map(|(t, l)| (t.to_owned(), l.to_owned())).into());
+    // A strip below another device is still a strip of a connection list, under its whole tag.
+    let batch = report("wires.csv", "Source;Target\n-A1-X1:1;-X2-1:1\n", "connections-en");
+    let s = ew_api::import::session_from_batch(&batch, SessionOptions::default()).unwrap();
+    for strip in ["tag:-A1-X1", "tag:-X2-1"] {
+        s.resolve_reference(strip).expect(strip);
+    }
 }
 
 /// The fluid rows of doc 14 §5.2 with the starter's function definitions, on made-up parts: a cylinder's type gives

@@ -1923,6 +1923,14 @@ fn aux_contact_cp_rename_updates_overrides_preserves_unused_and_undoes() {
         .clone();
     let fn2 = rep2.functions[0];
     done(&mut shell, "select.set", json!({"ids": [rep2.id.to_string()]}));
+    // It came in with free pins; the first contact's are typed on it.
+    for (idx, pin) in [(0, "13"), (1, "14")] {
+        done(
+            &mut shell,
+            "cp.rename",
+            json!({"function": fn2.to_string(), "idx": idx, "designation": pin}),
+        );
+    }
     let sheet = shell.property_grid().sheet().expect("contact sheet");
     let (_, row0) = find_row(sheet, "function/derived.cp[0]").expect("cp[0]");
     assert!(row0.note.is_some(), "duplicate pin note before rename");

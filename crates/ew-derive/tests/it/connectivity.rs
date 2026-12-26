@@ -509,7 +509,7 @@ fn fallback_name_ties_go_to_the_name_not_the_cp_id() {
         let part = q.get::<PotentialPartition>(());
         assert_eq!(part.potential_count(), 1);
         let name = q.get::<PotentialNameOf>(part.potentials().next().unwrap().id);
-        assert!(name.name.text.ends_with(":1"), "{f:#x}: {}", name.name.text);
+        assert!(name.name.text.ends_with(":1)"), "{f:#x}: {}", name.name.text);
         assert_eq!(
             name.name.source,
             NameSource::Fallback(CpRef::new(id(f), 0)),

@@ -256,16 +256,44 @@ fn a_label_says_its_own_tip_and_the_data_sheet_s_word() {
     let (_, _, label) = (painted_lines(&h).into_iter())
         .find(|(text, ..)| text == "Mass")
         .expect("the label");
-    h.hover_at(label.center());
-    let start = h.ctx.input(|i| i.time);
     let whole = "Its weight, for the panel's total.\nOn a data sheet also: Weight";
-    let mut tip = false;
-    for i in 0..40 {
+    assert!(tip_at(&mut h, label.center(), whole), "the tooltip: {whole}");
+}
+
+/// Whether a pointer resting at `at` is shown the tooltip `whole`.
+fn tip_at(h: &mut Harness<'_, App>, at: egui::Pos2, whole: &str) -> bool {
+    h.hover_at(at);
+    let start = h.ctx.input(|i| i.time);
+    (0..40).any(|i| {
         h.input_mut().time = Some(start + f64::from(i) * 0.05);
         h.step();
-        tip |= h
-            .get_all_by_role(egui::Role::Label)
-            .any(|n| n.accesskit_node().value().as_deref() == Some(whole));
+        h.get_all_by_role(egui::Role::Label)
+            .any(|n| n.accesskit_node().value().as_deref() == Some(whole))
+    })
+}
+
+/// A cell whose text is longer than its field shows has the whole text in its tooltip (doc 16a §6.27): a variant's
+/// description in a Dutch window lost the colour at its end, the one word that tells the variants apart.
+#[test]
+fn a_cell_that_cuts_its_text_says_it_whole_in_its_tooltip() {
+    let tmp = Tmp::new();
+    let mut h = support::on_sample_sized(&tmp, "s.ew", Some("101"), egui::vec2(1920.0, 1080.0));
+    dispatch(&mut h, "view.reduce_motion", json!({"on": false}));
+    dispatch(&mut h, "parts.open", json!({}));
+    dispatch(&mut h, "parts.new", json!({"start": "terminal"}));
+    dispatch(&mut h, "parts.row", json!({"table": "variants"}));
+    let whole = "Feed-through terminal for the workshop, blue";
+    for (field, value) in [("name", "Blue"), ("description", whole)] {
+        let field = format!("variants[0].{field}");
+        dispatch(&mut h, "parts.field", json!({"field": field, "value": value}));
     }
-    assert!(tip, "the tooltip: {whole}");
+    settle(&mut h);
+    h.get_by_label("Goes with it section").click();
+    settle(&mut h);
+    let (short, cut) = ("Name of the variant 1", "Its description 1");
+    let at = |h: &Harness<'_, App>, cell: &str| h.get_by_label(cell).rect().center();
+    let place = at(&h, short);
+    assert!(!tip_at(&mut h, place, "Blue"), "a text that is seen whole");
+    let place = at(&h, cut);
+    assert!(tip_at(&mut h, place, whole), "the tooltip: {whole}");
 }

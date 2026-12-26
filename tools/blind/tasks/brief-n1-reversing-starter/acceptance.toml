@@ -1,0 +1,138 @@
+# The acceptance list of the reversing starter. `check-brief` decides each item on the reference solution, `stop` on the
+# tester's saved project and exports. The hard items are the circuit as a netlist, the parts, the check and the
+# deliveries; the soft items are how the drawing reads, which the reviewer judges from the pictures as well.
+# In the queries `w` holds every wire in both directions, a pin such as 1/L1 by its first name, and a contactor is a
+# device with a coil wired at A1.
+
+[[item]]
+id = "A1"
+kind = "hard"
+what = "Two contactors each have their three main contacts wired on both sides."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, substr(from_cp, 1, instr(from_cp || '/', '/') - 1) ap FROM api_v1_wire UNION ALL SELECT to_tag, substr(to_cp, 1, instr(to_cp || '/', '/') - 1) FROM api_v1_wire) SELECT a FROM w WHERE ap IN ('1', '2', '3', '4', '5', '6') AND a IN (SELECT a FROM w WHERE ap = 'A1') GROUP BY a HAVING COUNT(DISTINCT ap) = 6"
+expect = "== 2"
+
+[[item]]
+id = "A2"
+kind = "hard"
+what = "The second contactor swaps two phases: both contactors join the same three incoming to the same three outgoing potentials, and exactly one phase goes the same way through both."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, substr(from_cp, 1, instr(from_cp || '/', '/') - 1) ap, potential_id p FROM api_v1_wire UNION ALL SELECT to_tag, substr(to_cp, 1, instr(to_cp || '/', '/') - 1), potential_id FROM api_v1_wire), m AS (SELECT DISTINCT i.a, i.p pin, o.p pout FROM w i JOIN w o ON o.a = i.a AND ((i.ap = '1' AND o.ap = '2') OR (i.ap = '3' AND o.ap = '4') OR (i.ap = '5' AND o.ap = '6')) WHERE i.a IN (SELECT a FROM w WHERE ap = 'A1')) SELECT x.pin FROM m x JOIN m y ON x.a < y.a AND x.pin = y.pin AND x.pout = y.pout WHERE (SELECT COUNT(DISTINCT pin) FROM m) = 3 AND (SELECT COUNT(DISTINCT pout) FROM m) = 3"
+expect = "== 1"
+
+[[item]]
+id = "A3"
+kind = "hard"
+what = "The motor's four connections go to terminals of the cabinet."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap, to_tag b FROM api_v1_wire UNION ALL SELECT to_tag, to_cp, from_tag FROM api_v1_wire) SELECT DISTINCT w.ap FROM w JOIN api_v1_device d ON d.tag = w.a AND d.letter = 'M' JOIN api_v1_device t ON t.tag = w.b AND t.kind = 'terminal' WHERE w.ap IN ('U1', 'V1', 'W1', 'PE')"
+expect = "== 4"
+
+[[item]]
+id = "A4"
+kind = "hard"
+what = "The five conductors of the mains and the four of the motor have a terminal each, all of them wired."
+how = "connections"
+query = "SELECT DISTINCT d.tag FROM api_v1_device d JOIN api_v1_wire w ON d.tag IN (w.from_tag, w.to_tag) WHERE d.kind = 'terminal'"
+expect = ">= 9"
+
+[[item]]
+id = "A5"
+kind = "hard"
+what = "One device that is no contactor protects the motor and has its contacts in the control circuit: its three poles, 95-96 and 97-98 are wired."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap FROM api_v1_wire UNION SELECT to_tag, to_cp FROM api_v1_wire) SELECT a FROM w WHERE a NOT IN (SELECT a FROM w WHERE ap = 'A1') AND a IN (SELECT a FROM w WHERE ap = '95') AND a IN (SELECT a FROM w WHERE ap = '96') AND a IN (SELECT a FROM w WHERE ap = '97') AND a IN (SELECT a FROM w WHERE ap = '98') GROUP BY a HAVING COUNT(DISTINCT ap) >= 10"
+expect = ">= 1"
+
+[[item]]
+id = "A6"
+kind = "hard"
+what = "The electrical interlock: a normally closed contact of each contactor is wired, and its two sides are on no potential that both coils share."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap, potential_id p FROM api_v1_wire UNION ALL SELECT to_tag, to_cp, potential_id FROM api_v1_wire), k AS (SELECT DISTINCT a FROM w WHERE ap = 'A1') SELECT DISTINCT f.device_tag FROM api_v1_function f JOIN k ON k.a = f.device_tag WHERE f.fndef = 'ew.fn.contact-nc' AND f.page_id IS NOT NULL AND (SELECT COUNT(DISTINCT w.ap) FROM w WHERE w.a = k.a) >= 12 AND EXISTS (SELECT 1 FROM w x JOIN k o ON o.a <> k.a JOIN w c ON c.a = o.a AND c.p = x.p WHERE x.a = k.a AND x.ap NOT IN ('A1', 'A2', '1', '2', '3', '4', '5', '6') AND c.ap NOT IN ('A2', '1', '2', '3', '4', '5', '6'))"
+expect = "== 2"
+
+[[item]]
+id = "A7"
+kind = "hard"
+what = "Each contactor holds itself on: one side of a start button and one side of a contact of its own are on one potential, and so are their other sides."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap, potential_id p FROM api_v1_wire UNION ALL SELECT to_tag, to_cp, potential_id FROM api_v1_wire), k AS (SELECT DISTINCT a FROM w WHERE ap = 'A1') SELECT DISTINCT x.a FROM w x JOIN k ON k.a = x.a JOIN w y ON y.a = x.a AND y.p <> x.p AND y.ap NOT IN ('A1', 'A2') JOIN w s ON s.p = x.p JOIN w t ON t.p = y.p AND t.a = s.a JOIN api_v1_device d ON d.tag = s.a AND d.letter = 'S' WHERE x.ap NOT IN ('A1', 'A2')"
+expect = "== 2"
+
+[[item]]
+id = "A8"
+kind = "hard"
+what = "The power supply unit is fed through a circuit breaker of its own, and it and the motor are on one protective earth."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap, to_tag b, potential_id p FROM api_v1_wire UNION ALL SELECT to_tag, to_cp, from_tag, potential_id FROM api_v1_wire) SELECT DISTINCT g.a FROM w g JOIN api_v1_device d ON d.tag = g.a AND d.letter IN ('G', 'T') JOIN api_v1_device f ON f.tag = g.b AND f.letter IN ('F', 'Q') JOIN w e ON e.a = g.a AND e.ap = 'PE' JOIN w m ON m.p = e.p AND m.ap = 'PE' JOIN api_v1_device n ON n.tag = m.a AND n.letter = 'M' WHERE g.ap = 'L'"
+expect = ">= 1"
+
+[[item]]
+id = "A9"
+kind = "hard"
+what = "Three lamps are wired at both ends, and their return is the coils'."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap, potential_id p FROM api_v1_wire UNION ALL SELECT to_tag, to_cp, potential_id FROM api_v1_wire) SELECT DISTINCT l.device_tag FROM api_v1_function l WHERE l.fndef = 'ew.fn.lamp' AND (SELECT COUNT(DISTINCT w.ap) FROM w WHERE w.a = l.device_tag) >= 2 AND EXISTS (SELECT 1 FROM w x JOIN w c ON c.p = x.p AND c.ap = 'A2' WHERE x.a = l.device_tag)"
+expect = ">= 3"
+
+[[item]]
+id = "A10"
+kind = "hard"
+what = "Every device and every terminal has a part."
+how = "bom"
+query = "SELECT tag FROM api_v1_device WHERE has_part = 0 AND aspects NOT LIKE '%strip%' AND letter IN ('E', 'F', 'G', 'K', 'M', 'P', 'Q', 'S', 'T', 'X')"
+expect = "== 0"
+
+[[item]]
+id = "A11"
+kind = "hard"
+what = "The parts list holds parts of the tester's own: the overload relay at least, and what else the starter parts lack."
+how = "bom"
+query = "SELECT part_number FROM api_v1_bom_component WHERE part_number NOT LIKE 'EW-GEN-%'"
+expect = ">= 1"
+
+# `check-brief` decides this item by the check's exit (no error).
+[[item]]
+id = "A12"
+kind = "hard"
+what = "The check report has no error, and every warning left is explained in the tester's hand-back."
+how = "check, handback"
+
+[[item]]
+id = "A13"
+kind = "hard"
+what = "Delivered: the tester saved the project and exported the PDF itself."
+how = "pdf, work, outcomes"
+
+[[item]]
+id = "A14"
+kind = "soft"
+what = "The mechanical interlock is on the parts list, at one of the contactors."
+how = "bom"
+query = "SELECT part_number FROM api_v1_bom_component WHERE description LIKE '%interlock%' OR description LIKE '%mechanical%'"
+expect = ">= 1"
+
+[[item]]
+id = "A15"
+kind = "soft"
+what = "Each coil prints where its contacts are drawn."
+how = "pages"
+query = "SELECT device_tag FROM api_v1_function WHERE fndef = 'ew.fn.coil' AND xref_text IS NOT NULL AND xref_text <> ''"
+expect = ">= 2"
+
+[[item]]
+id = "A16"
+kind = "soft"
+what = "The drawing reads well: no wire through a text, a symbol or along another wire, and no wire without a route."
+how = "check"
+query = "SELECT fingerprint FROM api_v1_message WHERE rule IN ('EW-CORE-067', 'EW-CORE-068', 'EW-CORE-069', 'EW-CORE-070', 'EW-CORE-072', 'EW-CORE-073', 'EW-CORE-075')"
+expect = "== 0"
+
+[[item]]
+id = "A17"
+kind = "soft"
+what = "Each page the tester drew on has a title that says what it shows, and the buttons and lamps say what they are for."
+how = "pages"
+query = "SELECT p.folio FROM api_v1_page p WHERE p.generated = 0 AND (p.title IS NULL OR p.title = '') AND EXISTS (SELECT 1 FROM api_v1_device d WHERE d.main_folio = p.folio) UNION ALL SELECT tag FROM api_v1_device WHERE letter IN ('S', 'E', 'P') AND (function_text IS NULL OR function_text = '')"
+expect = "== 0"

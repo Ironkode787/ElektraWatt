@@ -4,7 +4,7 @@
 //! The solenoid-position map (doc 10 §2.6 `[plc.positions]`): `solenoid_positions(module)` and
 //! derivation step 4 of doc 10 §3.2 in `channel_states(module)`, on one valve-terminal module with three
 //! valves: V1 at position 1 (coil 14 bound "as drawn" to channel 1), V2 at position 2 (coil 14 unbound) and
-//! V3 at position 3 (a valve without a valve part, so it declares no solenoid); position 4 is empty. V1 and V2 carry
+//! V3 at position 3 (a device without a valve function, which holds no position); position 4 is empty. V1 and V2 carry
 //! the valve part, which declares solenoid 14, and an internal coil function.
 
 // The oracle test edits a snapshot with the raw op layer, as the other incremental tests do.
@@ -169,8 +169,8 @@ fn solenoid_positions_apply_the_map_to_the_valve_children() {
             slot(1, "12", 1, Some(V1), None),
             slot(2, "14", 2, Some(V2), Some((C2, 0))),
             slot(2, "12", 3, Some(V2), None),
-            slot(3, "14", 4, Some(V3), None),
-            slot(3, "12", 5, Some(V3), None),
+            slot(3, "14", 4, None, None),
+            slot(3, "12", 5, None, None),
             slot(4, "14", 6, None, None),
             slot(4, "12", 7, None, None),
         ]

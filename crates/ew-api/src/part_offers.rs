@@ -11,7 +11,7 @@ use std::cmp::Ordering;
 use std::collections::BTreeSet;
 
 use ew_commands::commands::{AssignModeParam, AssignPart, AssignPlaceholder, SetFields, SetManyFields};
-use ew_derive::Q;
+use ew_derive::{MainFunction, Q};
 use ew_ids::{Id, Uuid, v5};
 use ew_interop_api::pn_norm;
 use ew_schema::{Device, FnDef, ItemStatus, LibDocument, LibRef, Part, PartKind};
@@ -33,8 +33,8 @@ pub enum PartTarget {
     },
     /// The bridge part of terminals (the strip editor's Bridge part cell).
     BridgePart {
-        /// The terminal devices.
-        terminals: Vec<Uuid>,
+        /// The terminal devices, each with the level whose bridge is meant (`StripEdit::BridgePart`).
+        terminals: Vec<(Uuid, u8)>,
     },
     /// The part of one accessory of a strip (the strip editor's accessory Part cell).
     AccessoryPart {
@@ -151,9 +151,6 @@ impl OfferView {
     }
 }
 
-/// What `ew_derive::fit_report` says of one device: why the part does not fit it, and whether a wired clamp has no size.
-type FitReport = (Option<ew_derive::Misfit>, bool);
-
 /// Why an offer does not fit the devices it is offered to ([`PartOffer::misfit`]).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct OfferMisfit {
@@ -165,6 +162,13 @@ pub struct OfferMisfit {
     pub count: usize,
     /// How many devices it is offered to.
     pub of: usize,
+}
+
+impl OfferMisfit {
+    /// Whether the part can stand at the devices all the same: it fits some of them.
+    pub fn stands(&self) -> bool {
+        self.count < self.of
+    }
 }
 
 /// The dialog's query.
@@ -292,9 +296,9 @@ fn inactive(s: &ItemStatus) -> bool {
 }
 
 /// The rank of a held copy for the text: 0 without text, 1 the normalised part number equals it, 2 starts
-/// with it, 3 contains it (three characters or more), 4 every word is in the part number, type, GTIN, manufacturer or
-/// description (in every language), or the part is for what the text names (`purpose`); `None` when it does not
-/// match.
+/// with it, 3 contains it (three characters or more), 4 every word starts a word of the part number, type, manufacturer,
+/// description (in every language) or keywords, or the part is for what the text names (`purpose`), 5 a word stands
+/// inside one ([`ew_mltext::found`]); `None` when it does not match.
 fn held_rank(text: &str, part: &Part, manufacturer: &str, purpose: bool) -> Option<u8> {
     if text.is_empty() {
         return Some(0);
@@ -318,18 +322,18 @@ fn held_rank(text: &str, part: &Part, manufacturer: &str, purpose: bool) -> Opti
         .filter_map(|l| part.description.get(l).map(str::to_owned))
         .chain(part.description.as_neutral().map(str::to_owned))
         .collect();
-    // The order number, the GTIN and a property of its own find a held part as the libraries' index finds a library
-    // part by them (one list: `Part::search_keywords`).
-    let hay = format!(
-        "{} {} {} {} {}",
-        part.part_number.as_str(),
-        part.type_designation.as_ref().map_or("", |t| t.as_str()),
-        part.search_keywords().join(" "),
-        manufacturer,
-        descriptions.join(" ")
-    )
-    .to_lowercase();
-    (purpose || text.split_whitespace().all(|w| hay.contains(&w.to_lowercase()))).then_some(4)
+    // The keywords find a held part as the libraries' index finds a library part by them ([`Part::search_keywords`]).
+    let keywords = part.search_keywords();
+    let texts = [part.part_number.as_str(), manufacturer]
+        .into_iter()
+        .chain(part.type_designation.as_ref().map(|t| t.as_str()))
+        .chain(keywords.iter().chain(&descriptions).map(String::as_str));
+    match ew_mltext::found(text, texts) {
+        _ if purpose => Some(4),
+        Some(ew_mltext::Found::Start) => Some(4),
+        Some(ew_mltext::Found::Inside) => Some(5),
+        None => None,
+    }
 }
 
 fn category_matches(category: Option<&ew_schema::CategoryKey>, prefix: &[String]) -> bool {
@@ -395,6 +399,45 @@ impl Session {
             contact_kind: def.item.contact_kind.clone(),
             fndef: Some((def.library_id.as_uuid(), def.item_id.as_uuid())),
         })
+    }
+
+    /// Whether `part` fits `devices`, each by its main function and its wired pins ([`ew_derive::fit_report`]): the first
+    /// it does not fit and for how many, and whether it fits them all and a wired clamp of it has no size given. A
+    /// device without a main function takes any part. The one answer of the part dialog's rows and of Save and use for
+    /// in Parts ([`Self::target_refusal`]).
+    fn devices_fit(&self, q: &Q, devices: &[Id<Device>], part: &Part) -> (Option<OfferMisfit>, bool) {
+        // Many terminals have one function: the part is read once for each.
+        let mut fits: Vec<(FnCompat, bool)> = Vec::new();
+        let (mut misfits, mut no_size) = (Vec::new(), false);
+        let def_of = |r: &ew_schema::LibRef| match self.libraries().resolve(r) {
+            Ok(LibDocument::Fndef(c)) => Some(c.item),
+            _ => None,
+        };
+        for d in devices {
+            let Some(compat) =
+                (*q.get::<MainFunction>(*d)).and_then(|f| self.function_compat(q, f.as_uuid()))
+            else {
+                continue;
+            };
+            let known = fits.iter().find(|(c, _)| *c == compat).map(|(_, fit)| *fit);
+            let fit = known.unwrap_or_else(|| {
+                let fit = self.held_fit(q, part, &compat) != Fit::Other;
+                fits.push((compat, fit));
+                fit
+            });
+            let (misfit, bare) = ew_derive::fit_report(q, *d, part, fit, &def_of);
+            no_size |= bare;
+            misfits.extend(misfit.map(|m| (d.as_uuid(), m)));
+        }
+        let count = misfits.len();
+        let misfit = misfits.into_iter().next().map(|(device, misfit)| OfferMisfit {
+            device,
+            misfit,
+            count,
+            of: devices.len(),
+        });
+        let no_size = no_size && misfit.is_none();
+        (misfit, no_size)
     }
 
     /// The FnDef item a template reference names: the held copy, else the libraries'.
@@ -714,22 +757,8 @@ impl Session {
                 let Some(part) = self.offer_part(&o.pick) else {
                     continue;
                 };
-                let reports: Vec<(Id<Device>, FitReport)> = devices
-                    .iter()
-                    .map(|d| (*d, ew_derive::fit_report(&query, *d, &part, o.fit != Fit::Other)))
-                    .collect();
-                let misfits: Vec<(Id<Device>, ew_derive::Misfit)> = reports
-                    .iter()
-                    .filter_map(|(d, (m, _))| Some((*d, m.clone()?)))
-                    .collect();
-                o.clamps_unsized = misfits.is_empty() && reports.iter().any(|(_, (_, no_size))| *no_size);
-                if let Some((device, misfit)) = misfits.first().cloned() {
-                    o.misfit = Some(OfferMisfit {
-                        device: device.as_uuid(),
-                        misfit,
-                        count: misfits.len(),
-                        of: devices.len(),
-                    });
+                (o.misfit, o.clamps_unsized) = self.devices_fit(&query, &devices, &part);
+                if o.misfit.is_some() {
                     k.fit = Fit::Other;
                 }
             }
@@ -737,7 +766,10 @@ impl Session {
         // What fits none of the devices cannot stand there; one that fits some stands greyed with its reason.
         if compat.is_some() {
             for (_, o) in &mut rows {
-                o.stands = o.fit != Fit::Other && o.misfit.as_ref().is_none_or(|m| m.count < m.of);
+                o.stands = match &o.misfit {
+                    Some(m) => m.stands(),
+                    None => !devices.is_empty() || o.fit != Fit::Other,
+                };
             }
         }
         if q.fits_only {
@@ -901,8 +933,8 @@ impl Session {
         Some(users)
     }
 
-    /// The one command of a choice: for devices `part.assign` in the target's mode (a held copy without
-    /// `copies`, a catalogue part with its closure); for a closed port `fluid.port.close`; for a bridge or an accessory part the strip cell's `fields.set`
+    /// The one command of a choice: for devices `part.assign` in the target's mode (a held copy with the function
+    /// definitions and symbols the project lacks, a catalogue part with its closure); for a closed port `fluid.port.close`; for a bridge or an accessory part the strip cell's `fields.set`
     /// (or `fields.set_many`) with the closure of a catalogue part in `copies`.
     ///
     /// # Errors
@@ -926,16 +958,18 @@ impl Session {
             }
             (PartTarget::Devices { devices, mode }, PartPick::Held(copy)) => {
                 let (mode, from, added) = mode.params();
-                // A part that takes another's place may draw its devices anew, with symbols the project may lack.
-                let copies = match mode {
-                    AssignModeParam::Append => Vec::new(),
-                    _ => (q.parts().get(Id::from_uuid(*copy)))
-                        .map(|c| self.drawing_docs(&c.item, None, devices))
-                        .unwrap_or_default()
-                        .iter()
-                        .map(|d| serde_json::to_value(d).expect("a library document has a JSON form"))
-                        .collect(),
-                };
+                // A part gives its devices its functions, and one that takes another's place may draw them anew, with
+                // function definitions and symbols the project may lack.
+                let docs = q.parts().get(Id::from_uuid(*copy)).map_or_else(Vec::new, |c| {
+                    let mut docs = self.function_docs(&c.item);
+                    if mode != AssignModeParam::Append {
+                        docs.extend(self.drawing_docs(&c.item, None, devices));
+                    }
+                    docs
+                });
+                let copies = (docs.iter())
+                    .map(|d| serde_json::to_value(d).expect("a library document has a JSON form"))
+                    .collect();
                 let cmd = AssignPart {
                     devices: devices.iter().map(|d| Id::from_uuid(*d)).collect(),
                     part: Id::from_uuid(*copy),
@@ -1100,22 +1134,69 @@ impl Session {
         ))
     }
 
-    /// Why choosing `pick` for `target` would give a cabinet, its plate or a cable a part of another kind as its own,
-    /// which `part.assign` refuses in the same words ([`ew_derive::kind_misfit`]); `None` where it would not, and for a
-    /// mode that gives no own part (an added part's row, Add part…).
-    pub fn own_kind_text(&self, target: &PartTarget, pick: &PartPick) -> Option<crate::Text> {
-        let PartTarget::Devices { devices, mode } = target else {
+    /// Why the devices of `target` cannot take the part of `sheet`, which Save and use for gives them, in the words the
+    /// part dialog greys it with ([`Self::own_kind_text`], [`Self::offer_misfit_text`]): `None` where they can, a part
+    /// that fits only some of them too, and for any other target.
+    pub fn target_refusal(&self, target: &PartTarget, sheet: &crate::PartSheet) -> Option<crate::Text> {
+        let PartTarget::Devices { devices, .. } = target else {
             return None;
         };
-        if matches!(
-            mode,
-            AssignMode::Append | AssignMode::Replace { added: Some(_), .. }
-        ) {
+        let (q, part) = (self.query(), sheet.read());
+        if devices.is_empty() {
             return None;
         }
-        let part = self.offer_part(pick)?;
+        // A kind the dialog does not list for them, as no device has a rail or an end bracket for its part.
+        if !self.chooser_takes_kind(devices, &kind_word(&part.kind)) {
+            return Some(text!("misfit-function"));
+        }
+        self.own_kind_of(target, part).or_else(|| {
+            let own: Vec<Id<Device>> = (self.own_devices(target).into_iter())
+                .map(Id::from_uuid)
+                .collect();
+            let misfit = self.devices_fit(&q, &own, part).0.filter(|m| !m.stands())?;
+            Some(self.offer_misfit_text(&misfit))
+        })
+    }
+
+    /// The devices of `target` whose own part the choice changes, which are those it has to fit: none for a part added
+    /// or an added part replaced, which stands beside the device's function (doc 07 §5.11).
+    pub fn own_devices(&self, target: &PartTarget) -> Vec<Uuid> {
+        let PartTarget::Devices { devices, mode } = target else {
+            return Vec::new();
+        };
         let q = self.query();
-        (devices.iter()).find_map(|d| ew_derive::kind_misfit(&q, Id::from_uuid(*d), &part))
+        let own = |d: &Uuid| match mode {
+            AssignMode::Append | AssignMode::Replace { added: Some(_), .. } => false,
+            AssignMode::ReplaceAll | AssignMode::Own => true,
+            AssignMode::Replace { from, added: None } | AssignMode::ReplaceEverywhere { from } => {
+                (q.devices().get(Id::from_uuid(*d))).and_then(|d| d.own_part().map(|u| u.part.copy.as_uuid()))
+                    == Some(*from)
+            }
+        };
+        devices.iter().copied().filter(own).collect()
+    }
+
+    /// Why choosing `pick` for `target` would give a cable a part its wires do not fit, or a cabinet, its plate or a
+    /// cable a part of another kind as its own, which `part.assign` refuses in the same words
+    /// ([`ew_derive::kind_misfit`]); `None` where it would not, and for a target that changes no own part.
+    pub fn own_kind_text(&self, target: &PartTarget, pick: &PartPick) -> Option<crate::Text> {
+        self.own_kind_of(target, &self.offer_part(pick)?)
+    }
+
+    /// [`Self::own_kind_text`] of a part not picked yet.
+    fn own_kind_of(&self, target: &PartTarget, part: &Part) -> Option<crate::Text> {
+        let (q, own) = (self.query(), self.own_devices(target));
+        (own.iter().find_map(|d| self.cable_part_misfit(*d, part)))
+            .or_else(|| (own.iter()).find_map(|d| ew_derive::kind_misfit(&q, Id::from_uuid(*d), part)))
+    }
+
+    /// What lets `pick`, which can stand there, do so at the devices of `target` where their records, not a function,
+    /// narrow the parts they take (a cable, a cabinet, its plate, a blanking plate: [`ew_derive::kind_stands`]); `None`
+    /// for other devices, and for a target that changes no own part.
+    pub fn own_kind_stands(&self, target: &PartTarget, pick: &PartPick) -> Option<crate::Text> {
+        let (q, part) = (self.query(), self.offer_part(pick)?);
+        (self.own_devices(target).into_iter())
+            .find_map(|d| ew_derive::kind_stands(&q, Id::from_uuid(d), &part))
     }
 
     /// Why the plug `pick` does not fit the port `target` names: it closes a port of another size, or its data name none.

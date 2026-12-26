@@ -724,14 +724,7 @@ impl Session {
     /// order of the drawing that names one, as [`Self::supply_source`] says it; `None` where neither does.
     pub fn proposed_source(&self) -> Option<(String, String)> {
         let q = self.query();
-        let supply = q.project().supply.clone();
-        if let Some(origin) = supply.and_then(|s| s.origin?.source) {
-            return source_words(&q, origin);
-        }
-        let marks = q.functions().iter().map(|(f, _)| f);
-        let named = marks.filter(|f| !supply_origin(&q, *f).is_empty());
-        let first = named.min_by_key(|f| (first_drawn_at(&q, *f), *f))?;
-        self.supply_source(first.as_uuid())
+        source_words(&q, q.get::<ew_derive::ProjectSupply>(()).home?)
     }
 
     /// The other points of the group of the marked supply point `point` (`IpSpec::group`): the points of its

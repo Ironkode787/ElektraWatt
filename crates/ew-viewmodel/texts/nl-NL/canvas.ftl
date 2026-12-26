@@ -19,6 +19,10 @@ place-target-new = nieuw { $p0 }
 place-target-join = bij { $p0 }
 place-target-function = functie
 place-target-part = nieuw apparaat { $p0 }
+# The ghost's pins that stand on a pin of the page, after what is placed: "new device K · not connected: pin 13 on -K1:14".
+place-on-pins = niet verbonden: { $p0 }
+place-on-pin = pin { $p0 } op { $p1 }
+place-on-pin-terminal = klem { $p0 } op { $p1 }
 place-target-variant = { $p0 } · { $p1 }
 place-target-terminal = klem { $p1 } op { $p0 }
 place-target-new-strip = de nieuwe klemmenstrook (nog geen kenmerk)
@@ -46,6 +50,19 @@ picker-comes-with-line = { $p0 } { $p1 }, { $p2 } { $p3 }
 picker-places = Plaatst { $p0 }
 picker-drawn-as-box = Getekend als apparaatkast
 picker-holds = { $p0 } functies
+picker-terminal-positions-range = { $p0 }–{ $p1 } posities
+picker-terminal-positions = { $p0 ->
+        [one] 1 positie
+       *[other] { $p0 } posities
+    }
+picker-terminal-inputs = { $p0 ->
+        [one] 1 ingang
+       *[other] { $p0 } ingangen
+    }
+picker-terminal-modules = { $p0 ->
+        [one] tot 1 module
+       *[other] tot { $p0 } modules
+    }
 picker-empty = Niets voldoet aan het filter
 picker-nobody-has-it = Heeft niemand het?
 picker-new-symbol = Nieuw symbool…
@@ -188,6 +205,8 @@ hint-structure-box-typing = Stel de stijl, het bijschrift, de locatie en het ext
 tool-select = Selecteren
 tool-measure = Meten
 hint-select = Klik om te selecteren; sleep voor een selectierechthoek
+hint-select-band-encloses = Naar rechts getrokken: selecteert alleen wat er helemaal in ligt. Naar links selecteert hij alles wat hij raakt
+hint-select-band-touches = Naar links getrokken: selecteert alles wat hij raakt. Naar rechts selecteert hij alleen wat er helemaal in ligt
 hint-select-cp = Een draad begint op dit aansluitpunt: { $p0 }, dan een klik erop
 hint-measure-armed = Klik of { $p0 } op het eerste punt
 hint-measure-measuring = Klik of { $p0 } op het tweede punt; { $p1 } begint opnieuw
@@ -214,7 +233,9 @@ canvas-stats-tiles = tegels in wachtrij { $p0 }
 canvas-stats-backend = backend { $p0 }
 hud-name = Gereedschap
 hud-stack = { $p0 } objecten overlappen hier · klik opnieuw om het volgende te selecteren
-hud-selected = { $p0 } geselecteerd · { $p2 } verwijdert · { $p1 } draait
+hud-selected = { $p0 } geselecteerd · { $p1 } verwijdert
+hud-selected-rotates = { $p0 } draait
+hud-selected-moves = { $p0 } verplaatst
 chip-clamp-side = { $p0 } · { $p1 ->
         [field] veldzijde
        *[other] kastzijde
@@ -262,6 +283,7 @@ canvas-cp-unused = { $p0 } markeren als niet gebruikt
 canvas-cp-used = { $p0 } markeren als gebruikt
 canvas-cp-rename = Aansluitpunt { $p0 } hernoemen…
 canvas-bridge-over = Klemmen { $p0 } en { $p1 } bruggen (over { $p2 })
+canvas-bridge-levels = Klemmen op elke etage bruggen (over { $p0 })
 canvas-make-cable = Kabel maken van de selectie…
 canvas-go-partner = Naar partner { $p0 }
 canvas-go-partner-none = Naar partner
@@ -283,6 +305,7 @@ canvas-go-coil = Naar spoel { $p0 }
 canvas-page-properties = Pagina-eigenschappen
 canvas-go-to = Naar { $p0 }
 canvas-device-delete = Verwijderen
+canvas-medium-delete = Medium verwijderen
 canvas-report-block-delete = Rapportblok “{ $p0 }” ({ $p1 }) verwijderen
 canvas-marking-delete = { $p0 } verwijderen
 canvas-marking-pages = { $p0 ->
@@ -305,6 +328,8 @@ marker-recovered = { $p0 ->
     }
 label-paste-outside = deels buiten het tekengebied
 label-paste-retag = { $p0 } wordt { $p1 }: een kenmerk volgt de pagina waarop zijn apparaat getekend staat
+label-paste-goes-on = gaat door als { $p0 } · { $p1 }: nieuwe strook
+label-paste-new-strip = nieuwe strook · { $p1 }: gaat door als { $p0 }
 label-paste = { $p0 } plakken
 label-paste-and = { $p0 } en { $p1 }
 label-paste-list = { $p0 }, { $p1 }
@@ -329,6 +354,7 @@ hint-paste = Klik of { $p0 } om te plakken; { $p1 } stopt
 overview-page-title = Ventieleiland { $p0 }
 canvas-solenoid-draw = Magneetspoel { $p0 } op een elektrische pagina tekenen…
 canvas-solenoid-draw-here = Magneetspoel { $p0 } op deze pagina tekenen…
+canvas-place-on-canvas = Op de pagina plaatsen…
 canvas-valve-go = Naar het ventiel { $p0 }
 picker-blank = Blindplaat
 picker-blank-detail = sluit de positie af, zonder ventiel
@@ -638,9 +664,8 @@ hud-list-next = Volgende pagina
 hud-list-previous = Vorige pagina
 hud-layout-locate-first = Volgende stap: geef de apparaten van de kast de locatie { $p0 }, sleep ze dan uit Ongeplaatste apparaten op de plaat
 hud-layout-give-location = Locatie { $p0 } geven…
-locate-title = De apparaten van de kast hun locatie geven
+locate-title = Apparaten hun locatie geven
 locate-ok = Locatie geven
-locate-row-prefixed = { $p0 }: het kenmerk wordt afgedrukt met { $p1 } ervoor, omdat de pagina een andere locatie tekent
 hud-layout-start = Begin met een kast: Kast op het tabblad Tekenen zet hem met zijn montageplaat op deze pagina
 tool-rail_draw = Rail
 tool-duct_draw = Kabelgoot
@@ -722,7 +747,7 @@ box-side-invalid = Zet de pen op de boven-, onder-, linker- of rechterrand.
 box-new-part = Nieuw artikel
 box-what-line = Apparaatkast · { $p0 }
 box-line = Een kast met aansluitingen, zoals een apparaat van dit artikel wordt getekend
-box-pins-from-channels = De pennen van dit artikel komen van zijn kanalen en voedingspennen: hun namen en wat ze voeren wijzigt u in Artikelen onder PLC. Schikken… bepaalt waar elke pen op de kast staat, en de maat van de kast.
+box-pins-from-channels = De pennen van dit artikel komen van zijn kanalen en voedingspennen: hun namen en wat ze voeren wijzigt u in Artikelen onder PLC, en wat een digitale uitgang levert in de tabel van zijn pennen. Schikken… bepaalt waar elke pen op de kast staat, en de maat van de kast.
 box-pins-from-symbol = Dit artikel wordt met een symbool getekend: de aansluitpunten zijn die van het symbool. Wijzig ze in het symbool.
 box-pin-unknown = Het artikel heeft die pen niet.
 box-pin-on-step = De pen staat op { $p0 } mm: een pen staat op een stap van { $p1 } mm, vrij van de hoeken, en { $p2 } mm is er geen.
@@ -731,7 +756,7 @@ box-size-floor-height = Lager dan { $p0 } mm gaat de box niet: pen { $p1 } staat
 box-pin-name = Naam
 box-pin-side = Rand
 box-pin-at = Vanaf de hoek (mm)
-box-pin-at-help = De afstand van de pen tot de linkerbovenhoek van de kast langs de rand, in stappen van het verbindingsraster van 4 mm.
+box-pin-at-help = De afstand van de pen tot de linkerbovenhoek van de kast langs de rand, in stappen van het verbindingsraster van 4 mm. Op een pagina met het raster van 2,65 mm staan pennen op 8 mm afstand onder de polen van de startersymbolen, met het raster van 4 mm op 12 mm afstand.
 box-pin-title = Aansluiting { $p0 }
 box-pin-line = van { $p0 }
 box-pins-selected = { $p0 } pennen geselecteerd
@@ -747,7 +772,7 @@ box-size-value = { $p0 } × { $p1 } mm
 box-on-page = Op een pagina met raster van 4 mm: { $p0 } × { $p1 } stappen
 box-card-too-wide = Deze kast is breder dan het tekenvlak van de pagina's van dit project ({ $p0 } mm): een pagina tekent de kaart als { $p1 } kasten van { $p2 }, elk op een eigen pagina. Op een tekenvlak van { $p3 } mm blijft hij zoals geschikt.
 box-add-pin = Een aansluiting toevoegen
-box-add-pin-how = Voegt een pen toe aan de onderrand; sleep hem naar zijn plaats, of naar een andere rand
+box-add-pin-how = Voegt een pen toe na de geselecteerde, of aan de onderrand als er geen geselecteerd is; sleep hem naar zijn plaats, of naar een andere rand
 box-pins-empty = Nog geen pennen. Pen toevoegen zet de eerste op de kast.
 box-canvas = Apparaatkast van { $p0 }
 box-select-how = Klik op een pen om hem te selecteren; sleep hem langs zijn rand of naar een andere; sleep de randen van de kast om hem groter of kleiner te maken; de pijltoetsen verplaatsen een pen een rasterstap, Delete verwijdert hem
@@ -757,6 +782,8 @@ terminal-spacing-one = 1 rasterstap · { $p0 } mm
 terminal-spacing-steps = { $p0 } rasterstappen · { $p1 } mm
 terminals-spacing-title = Tussenafstand van klemmen
 terminals-spacing-ok = Verdelen
+terminal-to-strip-title = Naar een andere klemmenstrook
+terminal-to-strip-ok = Verplaatsen
 tool-frame = Kader bewerken
 hint-frame = Klik een vak, een lijn of de nummers · Dubbelklik een vak om te typen · Esc stopt
 hint-frame-typing = Typ de tekst van het vak · Enter neemt hem over · Esc laat het vak zoals het was

@@ -1051,8 +1051,8 @@ says! {
         OccurrenceBad { value } = "tables-occurrence-bad",
         /// Occurrences of an endpoint count from 1.
         OccurrenceFromOne { value } = "tables-occurrence-from-one",
-        /// A device has no CP of that designation.
-        DeviceNoCp { device, designation } = "tables-device-no-cp",
+        /// A device has no CP of that designation: `points` are the `count` names it has.
+        DeviceNoCp { device, designation, count, points } = "tables-device-no-cp",
         /// An endpoint names several CPs.
         EndpointAmbiguous { value, count, designation } = "tables-endpoint-ambiguous",
         /// An endpoint names an occurrence that does not exist.
@@ -1610,6 +1610,8 @@ says! {
         PartDescriptionLanguage { value, part } = "eplan-part-description-language",
         /// A part's length (`dimension`: `width`, `height` ...) is not a length and is left out.
         PartLengthBad { dimension: Dimension, value, part } = "eplan-part-length-bad",
+        /// A tube's colour is no colour code of the program and is left out.
+        TubeColour { value, part } = "eplan-tube-colour",
         /// A free property of a part has no usable name.
         PartFreePropertyName { name, part } = "eplan-part-free-property-name",
         /// A free property of a part is given twice.
@@ -1632,6 +1634,8 @@ says! {
         ListedTwice { value } = "eplan-listed-twice",
         /// A row names no strip and terminal.
         NotStripAndTerminal { value } = "eplan-not-strip-and-terminal",
+        /// A terminal named PEN comes in as an ordinary one: there is no PEN terminal.
+        PenTerminal { terminal } = "eplan-pen-terminal",
         /// A level of a terminal is folded into one multi-level terminal.
         LevelFolded { terminal, level } = "eplan-level-folded",
         /// A terminal is one multi-level terminal (`levels` joined by commas).
@@ -1642,6 +1646,8 @@ says! {
         ConnectionToItself { value } = "eplan-connection-to-itself",
         /// The sides a connection joins are assumed.
         ConnectionSidesAssumed = "eplan-connection-sides-assumed",
+        /// Findings beyond the report's cap are counted, not listed.
+        FindingsCapped { count, limit } = "eplan-findings-capped",
     }
 
     /// The findings of the parts import from a table (`ew-import-catalog`), which the EPLAN parts readers share.

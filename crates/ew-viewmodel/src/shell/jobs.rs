@@ -475,12 +475,12 @@ impl Frame {
     }
 }
 
-/// `text`, what an export wrote (`files` of them), and that it took the place of an earlier file of that name
-/// (`replaced`), which no undo brings back.
+/// `text`, what an export wrote (`files` of them), after the sentence that it took the place of an earlier file of that
+/// name (`replaced`), which no undo brings back: first, as a long folder at the end of `text` cuts a toast short.
 pub(in crate::shell) fn said_replaced(text: String, files: usize, replaced: bool) -> String {
     if replaced {
         format!(
-            "{text} {}",
+            "{} {text}",
             strings::format_count(count_key!("toast-export-replaced"), files)
         )
     } else {
@@ -1002,6 +1002,7 @@ impl Frame {
         let same_session = current.is_some_and(|(epoch, _)| epoch == entry.epoch);
         // A failure shows in the failure's tone; a cancel is no failure.
         let tone = matches!(end, JobEnd::Failed(_) | JobEnd::Panicked).then_some(NoteTone::Error);
+        let mut drawn_whole = Vec::new();
         let (status, text, action, outcome) = match end {
             JobEnd::Done(done) => {
                 let kib = done.bytes.div_ceil(1024);
@@ -1053,6 +1054,7 @@ impl Frame {
                 let text = said_replaced(text, if dxf { done.pages } else { 1 }, entry.replaces);
                 // A file's toast shows its folder too; a DXF set's Open opens its folder already.
                 let offers = written_offers(entry.path.clone(), (!dxf).then_some(folder), false);
+                drawn_whole = done.drawn_whole;
                 (
                     JobStatus::Done {
                         pages: (!table).then_some(done.pages),
@@ -1111,6 +1113,22 @@ impl Frame {
             entry.unseen_failure = Some(text.clone());
         }
         let offers = action.unwrap_or([None, None]);
+        // A toast of its own under the end's, whose lines the folder's path may fill. A logo on every page names them
+        // all: the toast the first of them, the notifications' list every one.
+        if !drawn_whole.is_empty() {
+            let said = |shown| {
+                strings::format_counted(
+                    crate::count_key!("toast-export-dxf-whole"),
+                    drawn_whole.len(),
+                    &[&crate::preview::shortened(&drawn_whole, shown)],
+                )
+            };
+            self.notes.push(
+                Note::new("export-whole", said(usize::MAX))
+                    .briefly(said(6))
+                    .toned(NoteTone::Warning),
+            );
+        }
         let note = Note::new("export", text).offering(offers);
         self.notes.push(match tone {
             Some(tone) => note.toned(tone),

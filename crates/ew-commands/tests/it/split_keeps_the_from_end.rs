@@ -211,6 +211,7 @@ fn a_symbol_pasted_onto_a_wire_is_put_into_it() {
         at: pt(0, 0),
         fragment: serde_json::from_value(fragment).expect("a fragment"),
         adapt: Vec::new(),
+        strips: Vec::new(),
     };
     let mut e = engine(model);
     let before = ew_derive::Q::new(e.model()).connections().iter().count();

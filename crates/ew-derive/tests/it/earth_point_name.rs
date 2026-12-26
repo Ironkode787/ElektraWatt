@@ -65,5 +65,5 @@ fn earth_name(role: &str) -> String {
 fn a_protective_earth_named_only_by_an_earth_point_is_pe() {
     assert_eq!(earth_name("pe"), "PE");
     // A functional earth keeps the pin's name, as every other fallback.
-    assert_eq!(earth_name("fe"), "1");
+    assert_eq!(earth_name("fe"), "(1)");
 }

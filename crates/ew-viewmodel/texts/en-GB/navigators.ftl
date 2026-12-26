@@ -67,6 +67,7 @@ empty-nav-devices = No devices yet
 empty-nav-connections = No connections yet
 empty-nav-strips = No terminal strips yet
 empty-nav-cables = No cables yet
+empty-nav-cables-text = Select the wires on a page, then choose Cable.
 # PLC cards drawn before a CPU (a card is listed under its CPU, which gives it its addresses).
 empty-nav-plc-no-cpu = No CPU yet
 empty-nav-plc-no-cpu-text = { $p0 } waits for a CPU: a PLC module is listed here under its station and gets its addresses from it. Make a station with New station…, or place a CPU with Draw ▸ Device (search for CPU); the modules join it.

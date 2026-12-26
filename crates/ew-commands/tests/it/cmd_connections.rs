@@ -649,6 +649,47 @@ fn edit_junction_sets_wiring_style_and_sequence() {
     assert_eq!(lines(e.model()), before);
 }
 
+/// A new order turns the bevel to the wires that then share a terminal (doc 06a §7.6), as drawing it does; an edit that
+/// says how the bevel stands is taken at its word.
+#[test]
+fn a_reordered_junctions_bevel_follows_its_order() {
+    let mut e = engine(model_with_wire());
+    let mut tap = draw(on_w(2), cp_param(FN_T2, 1), Some(PAGE_102));
+    tap.route = vec![pt(2 * G, 0), pt(2 * G, 2 * G)];
+    let r = e.execute(&tap).unwrap();
+    let id: Id<Junction> = typed(
+        *r.created
+            .iter()
+            .find(|k| k.0 == Kind::Junction)
+            .expect("a junction"),
+    );
+    let drawn = row(&e, id);
+    let orient = |j: &Junction| match &j.style {
+        JunctionStyle::Bevel(b) => b.orient,
+        other => panic!("a bevel: {other:?}"),
+    };
+    let [feed, branch, rest] = drawn.sequence[..] else {
+        panic!("three wires: {:?}", drawn.sequence)
+    };
+    let mut other = edit(id);
+    other.sequence = Some(vec![rest, branch, feed]);
+    e.execute(&other).unwrap();
+    let turned = orient(&row(&e, id));
+    assert_ne!(
+        turned,
+        orient(&drawn),
+        "the branch now shares its terminal with the other half"
+    );
+    let mut back = edit(id);
+    back.sequence = Some(vec![feed, branch, rest]);
+    back.style = Some(JunctionStyle::Bevel(ew_schema::BevelSpec {
+        orient: turned,
+        ..Default::default()
+    }));
+    e.execute(&back).unwrap();
+    assert_eq!(orient(&row(&e, id)), turned, "as the edit says");
+}
+
 #[test]
 fn edit_junction_wiring_choices() {
     let mut e = engine(mini_model());
@@ -1030,6 +1071,66 @@ fn a_wire_drawn_onto_a_wire_leaves_the_wire_its_values_with_a_bevel_and_with_a_d
             Some(w),
             "dot {dot}: the T dissolved"
         );
+    }
+}
+
+/// Two taps on one line, S to E: the wire of the first deleted, its junction dissolves, and the junction of the second
+/// keeps its order with the kept half in the place of the half that went, whichever way that half is drawn, also where a
+/// person put another arm first. The other dissolve tests have one junction.
+#[test]
+fn a_tap_deleted_leaves_the_order_of_the_next_junction_on_the_line() {
+    let [s, e, tap] = clamps3();
+    let next = cp(FN_102F2, 3);
+    let [near, far]: [Id<Junction>; 2] = [id(0x4200), id(0x4201)];
+    let [first, t1, half, t2, rest]: [Id<Connection>; 5] =
+        [id(0x4101), id(0x4102), id(0x4103), id(0x4104), id(0x4105)];
+    let (te, st, se) = ([&next, &e], [&s, &next], [&s, &e]);
+    for (order, kept, wires) in [
+        ([half, t2, rest], [first, t2, rest], [st, te]),
+        ([t2, half, rest], [t2, first, rest], [st, se]),
+    ] {
+        for towards in [false, true] {
+            let (p, mut records, _) = mini_project_parts();
+            let [n, f] = [near, far].map(Endpoint::Junction);
+            let (from, to) = if towards { (&f, &n) } else { (&n, &f) };
+            for (c, a, b) in [
+                (first, &s, &n),
+                (t1, &n, &tap),
+                (half, from, to),
+                (t2, &f, &next),
+                (rest, &f, &e),
+            ] {
+                records.push(Record::Connection(connection(
+                    c,
+                    Some(PAGE_102),
+                    a.clone(),
+                    b.clone(),
+                )));
+            }
+            for (j, sequence) in [(near, vec![first, t1, half]), (far, order.to_vec())] {
+                let mut j = junction(j, PAGE_102, sequence);
+                (j.style, j.wiring) = (JunctionStyle::Bevel(Default::default()), None);
+                records.push(Record::Junction(j));
+            }
+            let mut engine = engine(Model::from_records(p, records, library()).expect("two taps"));
+            engine
+                .execute(&DeleteConnections {
+                    connections: vec![t1],
+                })
+                .expect("the first tap deleted");
+            assert_eq!(
+                row(&engine, far).sequence,
+                kept,
+                "{order:?}, towards the tap: {towards}"
+            );
+            for [x, y] in wires {
+                let seen = wire_seen(engine.model(), x, y);
+                assert!(
+                    seen.is_some(),
+                    "{order:?}, towards the tap: {towards}: {x:?} to {y:?}"
+                );
+            }
+        }
     }
 }
 

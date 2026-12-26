@@ -159,6 +159,8 @@ static IMPLEMENTED: &[&dyn Rule] = &[
     &shipped::pot::CsaBelowProtection,
     &shipped::pot::NoSupply,
     &shipped::cable::CoresBelowProtection,
+    &shipped::pot::UnprotectedInfeed,
+    &shipped::pot::EarthThroughDevice,
     &shipped::process::ProcessTag,
     &shipped::plc_exchange::OpenInstrumentTag,
     &shipped::rds::DesignationDoesNotParse,
@@ -180,6 +182,7 @@ static IMPLEMENTED: &[&dyn Rule] = &[
     &shipped::term::RailBondingOnNonPe,
     &shipped::term::TerminalOnUnjoinedWire,
     &shipped::term::TurnedTheWrongWay,
+    &shipped::imp::DrawnNumbers,
 ];
 
 /// Every shipped rule implementation, in rule-ID order: [`IMPLEMENTED`] and one rule per code of

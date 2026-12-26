@@ -109,6 +109,51 @@ fn routes_card_on_902_and_its_apply() {
     );
 }
 
+/// A wire between two devices of one door has its length on the card and no line on the plate's page: its way runs on
+/// the door, where the plate shows nothing at its ends.
+#[test]
+fn a_wire_within_the_door_is_a_length_and_no_line_on_the_plate() {
+    let mut s = common::sample_without_ways();
+    let number = common::wire_between(&s, "-102S2 (door),12", "-102S1 (door),13");
+    let (card, _) = s.cabinet_route("902", false).unwrap().unwrap();
+    let within = (card.lengths.iter().find(|w| w.number == number)).expect("the door's wire has its length");
+    assert!(within.length.is_some());
+    assert!(
+        !card.ways.iter().any(|w| w.wire == within.wire),
+        "drawn on the plate"
+    );
+    assert!(
+        card.ways.iter().any(|w| w.door),
+        "a wire from the plate into the door is drawn"
+    );
+}
+
+/// Route's card marks a page with what runs on the surface that page shows: the door's 904 with the wires between two
+/// devices of the door, the bottom's 905 with none, and the plate's 902 alone with the ducts' fill. The card holds
+/// every wire of the cabinet on each.
+#[test]
+fn routes_card_marks_a_page_with_the_ways_of_its_surface_alone() {
+    let mut s = common::sample_without_ways();
+    let within = wire(
+        &s,
+        &common::wire_between(&s, "-102S2 (door),12", "-102S1 (door),13"),
+    );
+    let mut marks = |folio: &str| {
+        let (card, _) = s.cabinet_route(folio, false).unwrap().unwrap();
+        let ways: Vec<_> = card.ways.iter().map(|w| w.wire).collect();
+        let chips = card.ducts.iter().filter(|d| d.chip.is_some()).count();
+        (ways, chips, card.lengths.len())
+    };
+    let (plate, chips, lengths) = marks("902");
+    assert!(!plate.is_empty() && !plate.contains(&within) && chips > 0);
+    let (door, chips, on_door) = marks("904");
+    assert!(door.contains(&within), "{door:?}");
+    assert!(!door.iter().any(|w| plate.contains(w)), "{door:?}");
+    assert_eq!((chips, on_door), (0, lengths));
+    let (bottom, chips, on_bottom) = marks("905");
+    assert_eq!((bottom.len(), chips, on_bottom), (0, 0, lengths));
+}
+
 /// A wire to a device that mounts on no surface of its own (the stud -103W2 given a copy of its part mounted `none`, as
 /// a part of one's own may come, and taken off the plate) gets no way: the card keeps its typed length and says why in
 /// words.
@@ -166,8 +211,8 @@ fn a_wire_to_a_device_without_a_surface_keeps_its_typed_length() {
 
 /// After Route a wire's Length row says how its length is made and its Way row where it runs, with Show on 902 (the
 /// page, then the wire selected, whose way 902 then draws); a typed length says what Route gives; before Route the row
-/// says that Route on 902 gives one. A duct's rows give its inner area and its fill, its Wires row Select them, and its
-/// fullest piece is the duct's mark on 902.
+/// says that Route on 902 gives one; a way over the front of a device says so, a jumper along an edge does not. A
+/// duct's rows give its inner area and its fill, its Wires row Select them, and its fullest piece is the duct's mark on 902.
 #[test]
 fn a_routed_wires_length_and_way_rows_and_a_ducts_fill() {
     let mut s = common::sample_without_ways();
@@ -197,6 +242,12 @@ fn a_routed_wires_length_and_way_rows_and_a_ducts_fill() {
     );
     let (way, chip) = wire_row(&s, "101.9", "way").expect("a Way row");
     assert_eq!((way.as_str(), chip.as_str()), ("Duct 1", "routed"));
+    // -101G1:L is at the top of -101G1 with no duct above it; the jumper runs along the bottom edge.
+    let front = "It runs over a device's front: the ducts give it no other way.";
+    let (_, chip) = wire_row(&s, "101.13", "length").unwrap();
+    assert!(chip.starts_with("Routed: ") && chip.contains(front), "{chip}");
+    let (_, chip) = wire_row(&s, "101.15", "length").unwrap();
+    assert!(chip.starts_with("Routed: ") && !chip.contains(front), "{chip}");
     let w = wire(&s, "101.9");
     let link = |s: &Session, id: Uuid, key: &str| {
         s.property_sheet(&[id])
@@ -375,6 +426,112 @@ fn a_turned_strip_stales_its_wires_and_the_lists_say_so() {
     run(&mut s, "layout.route", json!({"space": space})).expect("Route again");
     for n in ["103.5", "101.6", "103.6"] {
         assert!(row(&s, n).contains(",routed,"), "{}", row(&s, n));
+    }
+}
+
+/// The sample as an earlier program left it: the ways of its wires on the plate (`door`: of those over the door's hinge)
+/// run past the ducts, straight between the pins, over the devices' fronts.
+fn routed_by_an_earlier_program(door: bool) -> Session {
+    use ew_schema::{Record, WayStep};
+    let (project, mut records, lib) = common::sample_records();
+    for r in &mut records {
+        if let Record::CommittedRoute(r) = r
+            && r.way.iter().any(|s| matches!(s, WayStep::Door(_))) == door
+        {
+            r.way.retain(|s| matches!(s, WayStep::Door(_)));
+            let [a, b] = [&r.ends[0].at, &r.ends[1].at];
+            r.run = ew_units::Nm((a.x.0 - b.x.0).abs() + (a.y.0 - b.y.0).abs());
+        }
+    }
+    common::session_of(project, records, lib)
+}
+
+/// An older project opened and not routed again: the wire list, the cut list, the consumables and the order list each
+/// say once at their head, in English and in Dutch, what "≈" before a wire's length means and that Route mends it, and
+/// so does the CSV of the three that print their head in rows; after Route none of them does.
+#[test]
+fn every_list_with_a_stale_length_says_so_at_its_head_until_route() {
+    use ew_api::output::{RowExport, row_export};
+    use ew_reports::render::{RenderOptions, render};
+    use ew_schema::ReportKind;
+    const EN: &str = "can be too short or too long: run Route on the cabinet's panel page before anything is cut or ordered.";
+    const NL: &str = "kan te kort of te lang zijn: routeer op de paneelpagina van de kast voordat er iets wordt geknipt of besteld.";
+    // Per list how often its head says it in English and in Dutch, and how often its CSV does.
+    let said = |s: &Session| {
+        let q = s.query();
+        let notes = ew_reports::kinds::reading_notes(&q, true, &ew_derive::short_names(&q));
+        let in_notes = |lang: &str, words: &str| {
+            let lang = lang.parse().expect("a language");
+            (notes.iter())
+                .filter(|t| ew_reports::words::text(t, Some(&lang)).contains(words))
+                .count()
+        };
+        let mut out = vec![("wire_list", [in_notes("en-GB", EN), in_notes("nl-NL", NL), 0])];
+        for (name, kind) in [
+            ("cut_list", ReportKind::CutList),
+            ("consumables", ReportKind::Consumables),
+            ("order_list", ReportKind::OrderList),
+        ] {
+            let set = ew_reports::project_rows(&q, &kind, None).expect("its rows");
+            let in_rows = |lang: &str, words: &str| {
+                let options = RenderOptions {
+                    lang: Some(lang.parse().expect("a language")),
+                    ..RenderOptions::default()
+                };
+                (set.rows.iter())
+                    .filter(|r| render(&q, &r.cells[0], &options).contains(words))
+                    .count()
+            };
+            let csv = row_export(&q, &RowExport::Kind(name.to_owned()), None)
+                .unwrap_or_else(|e| panic!("{name}: {e}"))
+                .csv;
+            assert_eq!(csv.contains(",≈ "), csv.contains(EN), "{name}: {csv}");
+            out.push((
+                name,
+                [
+                    in_rows("en-GB", EN),
+                    in_rows("nl-NL", NL),
+                    csv.matches(EN).count(),
+                ],
+            ));
+        }
+        out
+    };
+    for door in [false, true] {
+        let mut s = routed_by_an_earlier_program(door);
+        let space = s.cabinet_of_folio("902").unwrap();
+        assert_eq!(
+            said(&s),
+            [
+                ("wire_list", [1, 1, 0]),
+                ("cut_list", [1; 3]),
+                ("consumables", [1; 3]),
+                ("order_list", [1; 3])
+            ],
+            "over the door's hinge: {door}"
+        );
+        run(&mut s, "layout.route", json!({"space": space})).expect("Route");
+        assert!(
+            said(&s).iter().all(|(_, times)| *times == [0; 3]),
+            "over the door's hinge: {door}, after Route: {:?}",
+            said(&s)
+        );
+    }
+}
+
+/// The order list takes over the consumables' head whole and in its order: what is laid on site, then the stale lengths.
+#[test]
+fn the_order_list_keeps_the_order_of_the_consumables_head() {
+    use ew_api::output::{RowExport, row_export};
+    let mut s = common::sample_with_field_wires(true);
+    turn_x1031(&mut s);
+    let q = s.query();
+    for kind in ["consumables", "order_list"] {
+        let csv = row_export(&q, &RowExport::Kind(kind.to_owned()), None)
+            .unwrap_or_else(|e| panic!("{kind}: {e}"))
+            .csv;
+        let (site, stale) = (csv.find("are laid on site"), csv.find("run Route on"));
+        assert!(site.is_some() && site < stale, "{kind}: {site:?}, {stale:?}");
     }
 }
 

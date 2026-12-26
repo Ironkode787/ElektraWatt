@@ -183,15 +183,17 @@ auto-fill-title = Auto-fill rail
 auto-fill-ok = Fill
 auto-fill-order-schematic = Schematic
 auto-fill-order-dt = DT
-auto-fill-devices-all = Ticked: the cabinet's devices and those whose part goes on a rail; sensors, cylinders, motors and valve terminals without a location are not. A ticked device without a location takes the cabinet's.
+auto-fill-devices-all = Ticked: the cabinet's devices whose part mounts on a rail. One that cannot go on a rail says why. A ticked device without a location takes the cabinet's.
 auto-fill-devices-marked = { $p0 ->
         [one] Ticked: the device marked in Unplaced devices
        *[other] Ticked: the { $p0 } devices marked in Unplaced devices
     }.
 auto-fill-cause-all-placed = Every device of { $p0 } is placed already.
 auto-fill-cause-none = No device has the location { $p0 } yet: give devices this location in Properties, under Structure.
+auto-fill-cause-no-rail-part = There is no device that waits whose part is known to mount on a rail.
+fill-row-not = { $p0 }: { $p1 }
 layout-show-item-numbers = Show item numbers
-enclosure-new-no-part = No enclosure part is in the project or an installed library; type a part number.
+enclosure-new-no-part = No enclosure part is in the project or an installed library; New enclosure… in the list makes one.
 # The Create enclosure dialog draws an enclosure the location has, and off a panel layout page it makes one.
 enclosure-draw-here = Draw { $p0 } of { $p1 } on this page
 enclosure-draw-new-page = Draw { $p0 } of { $p1 } on a new panel layout page
@@ -489,7 +491,8 @@ reason-glands-none-seals = { $p0 ->
         [one] 1 cable leaving this cabinet has an outer diameter ({ $p1 } mm) that no workshop-stock gland seals.
        *[other] { $p0 } cables leaving this cabinet have an outer diameter that no workshop-stock gland seals.
     }
-reason-glands-location-mismatch = All cables in the project stay inside one location or have unwired ends; none leaves this cabinet.
+reason-glands-location-mismatch = No cable leaves this cabinet: each has its ends in one location, or an end not wired or on a device without a location. Give the devices outside the cabinet their location.
+reason-glands-all-located = No cable leaves this cabinet: each has its ends in one location, or an end not wired. Give the devices outside the cabinet another location: Location in Properties.
 reason-glands-pre-assembled = The cables that leave { $p0 } are pre-assembled, so no gland is asked for them: choose one in a cable's Properties (Gland) where it takes its own.
 reason-glands-already-placed = All cable glands of this cabinet are already placed.
 gland-note-new-gland = New cable gland…

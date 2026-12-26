@@ -647,11 +647,18 @@ impl Area<State> {
             ],
         );
         // The verdict: what the findings as a whole ask of the reader.
-        let points = |n: usize| count(crate::count_key!("import-card-points"), n);
         let verdict = if errors > 0 {
-            strings::keyed(key!("import-card-verdict-errors"), vec![points(errors)])
+            strings::counted(
+                crate::count_key!("import-card-verdict-errors"),
+                errors,
+                Vec::new(),
+            )
         } else if warnings > 0 {
-            strings::keyed(key!("import-card-verdict-warnings"), vec![points(warnings)])
+            strings::counted(
+                crate::count_key!("import-card-verdict-warnings"),
+                warnings,
+                Vec::new(),
+            )
         } else {
             key!("import-card-verdict-clean").into()
         };
@@ -726,14 +733,32 @@ impl Area<State> {
             key!("error-import-write"),
             Some(pending.banner),
         );
-        // The new project opens on its migration report in Messages.
         if outcome == Outcome::Done {
-            let mut on = Map::new();
-            on.insert("on".into(), Value::from(true));
-            let _ = self.act_messages_show(&on);
-            let _ = self.act_messages_migration(&on);
+            self.show_import_findings();
+            // QElectroTech's wires of one potential share its number: the switch that keeps it, offered.
+            if self
+                .project_session()
+                .is_some_and(ew_api::import::numbers_by_potential)
+            {
+                let number = self.session_offer(
+                    "number_by_potential",
+                    key!("action-project-wire-numbering"),
+                    vec![("project.wire_numbering", serde_json::json!({ "on": true }))],
+                );
+                let said = strings::text(key!("note-import-numbers")).to_owned();
+                self.notes
+                    .push(crate::notifications::Note::of("import_numbers", vec![said]).offering([number]));
+            }
         }
         outcome
+    }
+
+    /// What an import into the open project found, in view: Messages on the migration report.
+    pub(super) fn show_import_findings(&mut self) {
+        let mut on = Map::new();
+        on.insert("on".into(), Value::from(true));
+        let _ = self.act_messages_show(&on);
+        let _ = self.act_messages_migration(&on);
     }
 
     /// The question of a way out open now says `note` in a toast when it is cancelled.
@@ -1029,6 +1054,9 @@ impl Area<State> {
             Err(e) => self.fail_banner(Banner::of(key!("error-import"), &[&file, &apply_error_words(&e)])),
         };
         self.refresh_rows();
+        if outcome == Outcome::Done {
+            self.show_import_findings();
+        }
         outcome
     }
 

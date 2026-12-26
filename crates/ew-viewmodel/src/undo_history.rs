@@ -19,9 +19,9 @@
 //! context (an external change, a recovery) restores nothing.
 //! The transaction's own `TxContext` stays unused. Nothing here reads a clock or a path.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use ew_api::output::PreviewEntity;
+use ew_api::output::{PreviewEntity, Uuid};
 use ew_api::window::{HistoryRow, HistoryView};
 
 use ew_dl::EntityRef;
@@ -45,6 +45,8 @@ pub struct HistoryContext {
     pub viewport: Viewport,
     /// The selected entities, in selection order.
     pub selection: Vec<EntityRef>,
+    /// Explicit terminal row levels carried by the selection ([`crate::tools::Selection::decks`]).
+    pub decks: BTreeMap<Uuid, BTreeSet<u8>>,
 }
 
 /// The state of an entry relative to the history's cursor.
@@ -372,6 +374,7 @@ mod tests {
                 first: true,
             },
             selection: Vec::new(),
+            decks: BTreeMap::new(),
         };
         pane.keep_context(1, ctx(1));
         pane.keep_context(1, ctx(2));

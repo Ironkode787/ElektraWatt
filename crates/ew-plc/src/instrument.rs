@@ -5,9 +5,10 @@
 //! preferred station, read from a table, and the spare channels they are given.
 //!
 //! [`read_rows`] takes a table's rows as texts (the header first; the host reads the CSV or the workbook) and finds
-//! the columns by their header, without regard to case: `tag`; `description`; `signal type`, `signal` or `type`;
-//! `range`; `field location` or `location`; `preferred station` or `station`. Only the tag and the signal type are
-//! required. A signal type is `DI`, `DO`, `AI` or `AO`.
+//! the columns by their header, without regard to case, in English or in Dutch: `tag`; `description` (`omschrijving`);
+//! `signal type`, `signal` or `type` (`signaaltype`, `signaal`); `range` (`bereik`); `field location` or `location`
+//! (`veldlocatie`, `locatie`); `preferred station` or `station` (`voorkeursstation`). Of two columns that could be one
+//! the more exact name wins. Only the tag and the signal type are required. A signal type is `DI`, `DO`, `AI` or `AO`.
 //!
 //! [`assign`] gives each row, in list order, the first spare channel of its kind: of the preferred station when the
 //! row names one by its tag, then of every station of the configuration project in allocation order, by slot and
@@ -103,6 +104,17 @@ pub enum InstrumentListError {
     },
 }
 
+/// The signal type a cell names; DQ is DO, and AQ is AO.
+fn signal_of(word: &str) -> Option<Signal> {
+    match word.trim().to_ascii_uppercase().as_str() {
+        "DI" => Some(Signal::Di),
+        "DO" | "DQ" => Some(Signal::Do),
+        "AI" => Some(Signal::Ai),
+        "AO" | "AQ" => Some(Signal::Ao),
+        _ => None,
+    }
+}
+
 /// The instrument rows of a table's `rows` (the header first). A row without a tag is skipped.
 ///
 /// # Errors
@@ -113,18 +125,33 @@ pub fn read_rows(rows: &[Vec<String>]) -> Result<Vec<InstrumentRow>, InstrumentL
     let Some(header) = rows.first() else {
         return Err(InstrumentListError::Empty);
     };
+    // The first of `names`, the more exact first, that heads a column.
     let column = |names: &[&str]| {
-        header
+        names
             .iter()
-            .position(|h| names.iter().any(|n| h.trim().eq_ignore_ascii_case(n)))
+            .find_map(|n| header.iter().position(|h| h.trim().eq_ignore_ascii_case(n)))
     };
-    let (Some(tag), Some(signal)) = (column(&["tag"]), column(&["signal type", "signal", "type"])) else {
+    let Some(tag) = column(&["tag"]) else {
         return Err(InstrumentListError::MissingColumns);
     };
-    let description = column(&["description"]);
-    let range = column(&["range"]);
-    let location = column(&["field location", "location"]);
-    let station = column(&["preferred station", "station"]);
+    // Of the columns that may hold the signal type the first whose every word is one: a list may have the device's type
+    // under Type, or the signal's value under Signal.
+    let signals: Vec<usize> = ["signal type", "signaaltype", "signal", "signaal", "type"]
+        .iter()
+        .filter_map(|n| column(&[n]))
+        .collect();
+    let holds = |c: &usize| {
+        (rows.iter().skip(1))
+            .filter(|r| r.get(tag).is_some_and(|t| !t.trim().is_empty()))
+            .all(|r| r.get(*c).is_some_and(|w| signal_of(w).is_some()))
+    };
+    let Some(signal) = signals.iter().copied().find(holds).or(signals.first().copied()) else {
+        return Err(InstrumentListError::MissingColumns);
+    };
+    let description = column(&["description", "omschrijving", "beschrijving"]);
+    let range = column(&["range", "bereik"]);
+    let location = column(&["field location", "veldlocatie", "location", "locatie"]);
+    let station = column(&["preferred station", "voorkeursstation", "station"]);
     let cell = |row: &[String], i: Option<usize>| -> String {
         i.and_then(|i| row.get(i))
             .map(|t| t.trim().to_owned())
@@ -137,18 +164,12 @@ pub fn read_rows(rows: &[Vec<String>]) -> Result<Vec<InstrumentRow>, InstrumentL
             continue;
         }
         let word = cell(row, Some(signal));
-        let signal = match word.to_ascii_uppercase().as_str() {
-            "DI" => Signal::Di,
-            "DO" | "DQ" => Signal::Do,
-            "AI" => Signal::Ai,
-            "AO" | "AQ" => Signal::Ao,
-            _ => {
-                return Err(InstrumentListError::BadSignal {
-                    row: n + 1,
-                    tag,
-                    word,
-                });
-            }
+        let Some(signal) = signal_of(&word) else {
+            return Err(InstrumentListError::BadSignal {
+                row: n + 1,
+                tag,
+                word,
+            });
         };
         if out.iter().any(|r| r.tag == tag) {
             return Err(InstrumentListError::TagTwice { row: n + 1, tag });

@@ -552,7 +552,8 @@ pub(crate) struct PlcExportCli {
     /// A station to export, by its tag (repeatable; default: every station of the configuration project).
     #[arg(long, value_name = "tag", allow_hyphen_values = true, value_parser = tree::word)]
     pub(super) station: Vec<String>,
-    /// The language of comments (`plc-xlsx`) and of the documentation (`plcopen`), as a language tag.
+    /// The language of comments (`plc-xlsx`) and of the documentation (`plcopen`), as a language tag
+    /// (default: the project's language).
     #[arg(long, value_name = "tag", overrides_with = "lang", value_parser = tree::word)]
     pub(super) lang: Option<String>,
     /// Leave person fields out; a PLC exchange file holds none either way.
@@ -575,7 +576,7 @@ pub(crate) struct PlcImportCli {
     /// The configuration project by name (default: the project's only one).
     #[arg(long, value_name = "name", allow_hyphen_values = true, overrides_with = "config", value_parser = tree::word)]
     pub(super) config: Option<String>,
-    /// The language of a tag workbook's comment column, as a language tag.
+    /// The language of a tag workbook's comment column, as a language tag (default: the project's language).
     #[arg(long, value_name = "tag", overrides_with = "lang", value_parser = tree::word)]
     pub(super) lang: Option<String>,
     /// The file is complete: a station it does not hold was removed in the PLC software.

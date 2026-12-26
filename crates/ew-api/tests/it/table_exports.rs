@@ -167,10 +167,11 @@ fn the_ew_preset_is_the_row_export_dialect() {
 
 /// A Dutch project's list in Excel is in Dutch, as its page (owner, 2026-11-27: people read the Excel file): its
 /// headings and the program's words in its cells, its sizes and lengths numbers without a decimal sign; the same
-/// list's CSV keeps the English headings and words, which programs read; an English project's workbook stays English.
-/// The Dutch workbook of the I/O list reads back against its own words: unchanged, it applies nothing.
+/// list's CSV, which programs read too, holds the same words and sizes under the English headings; an English project's
+/// workbook stays English. The Dutch workbook of the I/O list reads back against its own words: unchanged, it applies
+/// nothing.
 #[test]
-fn a_dutch_projects_workbook_is_dutch_and_its_csv_english() {
+fn a_dutch_projects_workbook_is_dutch_and_its_csv_has_english_headings() {
     let english = crate::common::sample();
     let mut dutch = crate::common::sample();
     crate::common::run_cmd(
@@ -214,9 +215,10 @@ fn a_dutch_projects_workbook_is_dutch_and_its_csv_english() {
         csv_line.contains("Colour") && !csv_line.contains("Kleur"),
         "{csv_line}"
     );
+    let text = csv(&dutch, &wires, Preset::ExcelEn);
     assert!(
-        !csv(&dutch, &wires, Preset::ExcelEn).contains("huls "),
-        "the CSV's words stay English"
+        text.contains("huls ") && !text.contains("sleeve ") && text.contains(",2.5,"),
+        "the CSV's words in Dutch, its sizes with a point"
     );
     let io = RowExport::Kind("io_list".to_owned());
     let import = dutch

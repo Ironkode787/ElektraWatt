@@ -65,7 +65,7 @@ that section's end; a page moved into another section takes the folio after that
 page's Section row in Properties moves it to the section you choose.
 
 A section moves the same way: drag its header onto another header, or use Move up and Move down in its header's
-menu. A section takes the place it comes to, its number and folio range, and its pages keep their distance from the
+menu. A section takes the place it comes to, its number and page range, and its pages keep their distance from the
 range's first folio: page 305 of 300–399 becomes 105 when the section takes 100–199. Every move first shows what
 changes, the sections' new places and the pages' new folios, and runs when you apply it; Undo takes it back in one
 step.

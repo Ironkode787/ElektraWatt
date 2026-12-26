@@ -476,6 +476,67 @@ fn lines(end: &ew_derive::EndRecord) -> Vec<String> {
     }
 }
 
+/// Only a tag loses its product sign on a marker too short for it (doc 13 §5.2), here one line of 7: the far end.
+/// The name of a potential and a text set by hand keep their minus, on the wire and on its label, and EW-MFG-004 says
+/// that they do not fit.
+#[test]
+fn only_a_tag_loses_its_sign_on_a_short_marker() {
+    use ew_schema::Marking::{Destination, Potential};
+    // The sample with the potential of 101.1 named -24V/PS1.
+    let sample = |marking: ew_schema::Marking| {
+        let (mut project, mut records, lib) = common::sample_records();
+        for r in &mut records {
+            if let ew_schema::Record::PotentialDef(d) = r
+                && d.name.as_str() == "L1"
+            {
+                d.name = "-24V/PS1".parse().expect("a name");
+            }
+        }
+        let lib = (lib.into_iter())
+            .map(|d| match d {
+                ew_schema::LibDocument::Part(mut c) if c.item.part_number.as_str() == "EW-GEN-MRK-1" => {
+                    let marker = c.item.sections.marker.as_mut().expect("a marker section");
+                    (marker.lines, marker.chars) = (Some(1), Some(7));
+                    let whole = ew_schema::LibDocument::Part(c.clone());
+                    c.sha256 = ew_schema::Sha256(ew_format::library_copy_hash(&whole).expect("a hash"));
+                    ew_schema::LibDocument::Part(c)
+                }
+                other => other,
+            })
+            .collect();
+        project.settings.workshop.marking = marking;
+        common::session_of(project, records, lib)
+    };
+    let from = |s: &Session| {
+        let q = s.query();
+        let records = q.get::<ew_derive::WireRecordSet>(());
+        let wire = (records.iter()).find(|r| r.number.as_deref() == Some("101.1"));
+        let wire = wire.expect("wire 101.1");
+        let label = (q.get::<ew_derive::LabelRows>(()).iter())
+            .find(|l| l.target == ew_derive::LabelTarget::WireEnd(wire.wire.id, 0))
+            .expect("its label")
+            .clone();
+        assert_eq!(label.lines, lines(&wire.ends[0]));
+        assert_eq!(label.fits, wire.ends[0].marker_fits);
+        let shown = label.lines.join(" / ");
+        let report = s.check(&PRE_DELIVERY, CheckMode::Online);
+        let found = (report.findings.iter()).any(|f| f.rule == "EW-MFG-004" && f.message().contains(&shown));
+        assert!(label.fits || found, "no finding says that {shown} does not fit");
+        (shown, label.fits)
+    };
+    let (shown, fits) = from(&sample(Destination));
+    assert_eq!((shown.as_str(), fits), ("101Q1:1", true), "the far end is a tag");
+    let mut s = sample(Potential);
+    let (shown, fits) = from(&s);
+    assert_eq!((shown.as_str(), fits), ("-24V/PS1", false), "a potential's name");
+    let (holder, member) = end_of(&s, "101.1", 0);
+    let by_hand = json!({"kind": "connection", "targets": [holder], "path": member,
+        "value": {"marker": {"text": "-24V1 ab"}}});
+    run(&mut s, "fields.set", by_hand).expect("a marker set by hand");
+    let (shown, fits) = from(&s);
+    assert_eq!((shown.as_str(), fits), ("-24V1 ab", false), "a text set by hand");
+}
+
 /// A marker is corrected in the text a person wrote: Properties and the Connections table offer the text itself, never
 /// the lines it is broken over, so one corrected word leaves every label line a part of that text; with both ends
 /// marked they offer the two tags.
@@ -522,15 +583,15 @@ fn a_broken_marker_is_corrected_in_its_text() {
     };
     by_hand(&mut s, json!({"marker": {"text": "Pump motor left"}}));
     assert_eq!(correct(&mut s, "left", "right"), ["Pump motor", "right"]);
-    // As it was typed, also where the marker drops its product sign.
+    // As it was typed: a text of one's own keeps its minus.
     by_hand(&mut s, json!({"marker": {"text": "-X1011:L1 left"}}));
-    assert_eq!(correct(&mut s, "left", "right"), ["X1011:L1", "right"]);
+    assert_eq!(correct(&mut s, "left", "right"), ["-X1011:L1", "right"]);
     assert_eq!(offered(&s), "-X1011:L1 right");
     by_hand(&mut s, Value::Null);
     let both = json!({"member": "workshop.marking", "value": "both_ends"});
     run(&mut s, "project.settings.set", both).expect("both-ends marking");
     assert_eq!(offered(&s), "-X1011:L1 -101Q1:1");
-    assert_eq!(correct(&mut s, ":L1", ":L2"), ["X1011:L2", "-101Q1:1"]);
+    assert_eq!(correct(&mut s, ":L1", ":L2"), ["-X1011:L2", "-101Q1:1"]);
 }
 
 /// The part of an end set by hand is a link: a part that an end names is not deleted: the delete policy refuses it,

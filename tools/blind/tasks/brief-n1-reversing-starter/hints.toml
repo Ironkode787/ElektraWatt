@@ -1,0 +1,10 @@
+# The hints, from where to look to what to do, in the user's words; `hint` gives them one at a time.
+
+[[hint]]
+text = "Make a page for the motor and a page for the control circuit. A part the program does not have is made in Parts: a device with symbols is a list of pieces, such as a coil and its contacts, each with the names of its pins."
+
+[[hint]]
+text = "A contactor is one device drawn in several places: its coil in the control circuit, its contacts from the list under the part you placed. Three contacts go to the motor, one holds it on across its button, and the normally closed one goes into the other contactor's circuit. The overload relay works the same way."
+
+[[hint]]
+text = "To swap two phases, wire the second contactor's outgoing side crosswise: its first and third wire change places. The mechanical interlock is a second part of one of the two contactors. When all is wired, Check project lists what is still missing; the parts list is a page near the end of the page list."

@@ -26,19 +26,26 @@ pub fn format_field_value(ty: &FieldType, value: &Value) -> String {
     format_with(&NoCx, ty, value)
 }
 
-/// The text of a multi-language value: the neutral text, else the source language's (the first language without a
-/// source), with ` [+n]` for the other languages.
+/// The text of a multi-language value: the neutral text, else the text printed in the project's language (English,
+/// then the first language when none is set, [`ew_derive::text_in`]), with ` [+n]` for the other languages.
 fn mltext_text(cx: &dyn DisplayCx, value: &Value) -> String {
     match value {
         Value::String(s) => s.clone(),
         Value::Object(m) if !m.is_empty() => {
             let source = cx.source_language();
-            let (_, text) = source
-                .as_deref()
-                .and_then(|s| m.get_key_value(s))
-                .or_else(|| m.iter().next())
-                .map(|(k, v)| (k.clone(), v.as_str().unwrap_or("").to_owned()))
-                .unwrap_or_default();
+            let lang = source.as_deref().and_then(|s| s.parse().ok());
+            let text = serde_json::from_value::<ew_mltext::MlText>(value.clone())
+                .ok()
+                .map(|ml| ew_derive::text_in(&ml, lang.as_ref()).to_owned())
+                .unwrap_or_else(|| {
+                    source
+                        .as_deref()
+                        .and_then(|s| m.get(s))
+                        .or_else(|| m.values().next())
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_owned()
+                });
             if m.len() > 1 {
                 format!("{text} [+{}]", m.len() - 1)
             } else {

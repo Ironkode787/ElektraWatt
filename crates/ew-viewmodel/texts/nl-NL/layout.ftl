@@ -183,15 +183,17 @@ auto-fill-title = Rail automatisch vullen
 auto-fill-ok = Vullen
 auto-fill-order-schematic = Schema
 auto-fill-order-dt = DT
-auto-fill-devices-all = Aangevinkt: de apparaten van de kast en die waarvan het artikel op een rail gaat; sensoren, cilinders, motoren en ventieleilanden zonder locatie niet. Een aangevinkt apparaat zonder locatie krijgt die van de kast.
+auto-fill-devices-all = Aangevinkt: de apparaten van de kast waarvan het artikel op een rail gaat. Een apparaat dat niet op een rail kan, zegt waarom. Een aangevinkt apparaat zonder locatie krijgt die van de kast.
 auto-fill-devices-marked = { $p0 ->
         [one] Aangevinkt: het apparaat dat in Ongeplaatste apparaten is gemarkeerd
        *[other] Aangevinkt: de { $p0 } apparaten die in Ongeplaatste apparaten zijn gemarkeerd
     }.
 auto-fill-cause-all-placed = Elk apparaat van { $p0 } is al geplaatst.
 auto-fill-cause-none = Nog geen apparaat heeft de locatie { $p0 }: geef apparaten deze locatie in Eigenschappen, onder Structuur.
+auto-fill-cause-no-rail-part = Er wacht geen apparaat waarvan bekend is dat het artikel op een rail gaat.
+fill-row-not = { $p0 }: { $p1 }
 layout-show-item-numbers = Positienummers tonen
-enclosure-new-no-part = Er staat geen kastartikel in het project of in een geïnstalleerde bibliotheek; typ een artikelnummer.
+enclosure-new-no-part = Er staat geen kastartikel in het project of in een geïnstalleerde bibliotheek; Nieuwe kast… in de lijst maakt er een.
 enclosure-draw-here = { $p0 } van { $p1 } op deze pagina tekenen
 enclosure-draw-new-page = { $p0 } van { $p1 } op een nieuwe paneellayoutpagina tekenen
 enclosure-create-new-page = Maken en op een nieuwe paneellayoutpagina tekenen
@@ -488,7 +490,8 @@ reason-glands-none-seals = { $p0 ->
         [one] 1 kabel die deze kast verlaat heeft een buitendiameter ({ $p1 } mm) waarvoor geen wartel in de werkvoorraad past.
        *[other] { $p0 } kabels die deze kast verlaten hebben een buitendiameter waarvoor geen wartel in de werkvoorraad past.
     }
-reason-glands-location-mismatch = Alle kabels in het project blijven binnen één locatie of hebben onbedrade einden; geen enkele verlaat deze kast.
+reason-glands-location-mismatch = Geen kabel verlaat deze kast: van elke kabel liggen de einden in één locatie, of is een einde niet aangesloten of zit het op een apparaat zonder locatie. Geef de apparaten buiten de kast hun locatie.
+reason-glands-all-located = Geen kabel verlaat deze kast: van elke kabel liggen de einden in één locatie, of is een einde niet aangesloten. Geef de apparaten buiten de kast een andere locatie: Locatie in Eigenschappen.
 reason-glands-pre-assembled = De kabels die { $p0 } verlaten zijn voorgemonteerd, dus er wordt geen wartel voor gevraagd: kies er een in de eigenschappen van een kabel (Wartel) als die een eigen wartel neemt.
 reason-glands-already-placed = Alle kabelwartels van deze kast zijn al geplaatst.
 gland-note-new-gland = Nieuwe kabelwartel…

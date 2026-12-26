@@ -31,8 +31,8 @@ use ew_l10n::{Text, TextArg};
 
 /// A tube as the messages name it: its line tag, else its two ends ("tee" at a junction), as the subject prints it and
 /// in the reader's language.
-fn tube_text(r: &TubeRow) -> (String, TextArg) {
-    let name = TextArg::Ml(r.name());
+fn tube_text(q: &Q, r: &TubeRow) -> (String, TextArg) {
+    let name = r.name_arg(q, &ew_derive::short_names(q));
     (name.english(), name)
 }
 
@@ -192,7 +192,7 @@ impl Rule for TubeMisfit {
         let mut out = Vec::new();
         let zones = q.get::<MediumZones>(());
         for r in q.get::<TubeRows>(()).iter() {
-            let (text, text_nl) = tube_text(r);
+            let (text, text_nl) = tube_text(q, r);
             if let (Some(rating), Some(p)) = (
                 &r.props.p_rating,
                 r.net.and_then(|n| zones.highest_pressure(q, n)),
@@ -278,6 +278,7 @@ impl Rule for TubeMisfit {
 /// (EW-FL-007's) and a part without fitting data are not judged.
 fn tee_misfits(q: &Q) -> Vec<Finding> {
     let rows = q.get::<TubeRows>(());
+    let short = ew_derive::short_names(q);
     let found = ew_derive::tube_tees(q).into_iter().filter_map(|tee| {
         let set = q.junctions().get(tee.junction)?.fitting.as_ref()?.copy;
         let copy = q.parts().get(set)?;
@@ -287,7 +288,7 @@ fn tee_misfits(q: &Q) -> Vec<Finding> {
         if ew_derive::fits_tee(fitting, &sorted) {
             return None;
         }
-        let tubes = and_listed(tee.tubes.iter().map(|i| rows[*i].name_arg()));
+        let tubes = and_listed(tee.tubes.iter().map(|i| rows[*i].name_arg(q, &short)));
         let sizes = ods
             .into_iter()
             .map(|od| TextArg::Measured(ew_derive::mm_micro(od)));
@@ -335,7 +336,7 @@ impl Rule for NoTubeSpec {
             .iter()
             .filter(|r| !r.props.is_specified())
             .map(|r| {
-                let (text, text_nl) = tube_text(r);
+                let (text, text_nl) = tube_text(q, r);
                 // A tube the tube table showed as 6×4 had "no tube specification"; it lacked a
                 // material, and the finding says so.
                 let size = r.props.size_text();
@@ -389,7 +390,7 @@ impl Rule for NoTubeLength {
         }
         let mut out = Vec::new();
         for r in q.get::<TubeRows>(()).iter() {
-            let (text, text_nl) = tube_text(r);
+            let (text, text_nl) = tube_text(q, r);
             let finding = |form: &'static str| {
                 Finding::new(
                     &NO_TUBE_LENGTH,
@@ -419,7 +420,9 @@ impl Rule for NoTubeLength {
                         .or_else(|| [&r.from, &r.to].into_iter().find(|e| e.location_node.is_none()));
                     out.push(
                         match unplaced {
-                            Some(end) => finding("no_location").arg("end", end.arg()),
+                            Some(end) => {
+                                finding("no_location").arg("end", end.arg(q, &ew_derive::short_names(q)))
+                            }
                             None => finding("missing"),
                         }
                         .at_release(Severity::Error),
@@ -470,9 +473,11 @@ impl Rule for TubeNumberConflict {
             .into_iter()
             .filter(|(_, tubes)| tubes.len() > 1)
             .map(|(number, tubes)| {
+                let short = ew_derive::short_names(q);
+                let end = |e: &ew_derive::TubeEnd| e.arg(q, &short);
                 let ends = tubes
                     .iter()
-                    .map(|r| TextArg::from(ew_derive::text::tube_ends(r.from.arg(), r.to.arg())));
+                    .map(|r| TextArg::from(ew_derive::text::tube_ends(end(&r.from), end(&r.to))));
                 let own = |r: &&TubeRow| {
                     ew_derive::tube_number_line(q, r.id)
                         .is_some_and(|c| matches!(c.number, NumberSpec::Frozen(_)))
@@ -1133,7 +1138,7 @@ impl Rule for LocationCrossing {
             .filter(|r| !in_a_wall(q, r.from.at) && !in_a_wall(q, r.to.at))
             .filter_map(|r| Some((r, r.location_change(q)?)))
             .map(|(r, places)| {
-                let (text, text_nl) = tube_text(r);
+                let (text, text_nl) = tube_text(q, r);
                 let [from, to] = places.map(|p| match p {
                     TubePlace::In(location) => TextArg::from(location),
                     TubePlace::OnMachine => ew_derive::text!("place-the-machine").into(),

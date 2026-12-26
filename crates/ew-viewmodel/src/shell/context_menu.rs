@@ -153,11 +153,9 @@ impl Whole {
         if kinds.len() > 1 && kinds.iter().all(|(e, k)| *k == EntityKind::Rep && terminal(e)) {
             out.extend(self.menu_item("part.choose"));
             // A bridge that would pass a terminal says so in its label (doc 08 §6.5).
-            let passes = self.bridge_selection_passes();
+            let label = self.bridge_selection_label();
             out.extend(self.menu_item("strip.bridge").map(|mut i| {
-                if let Some((head, last, passed)) = &passes {
-                    i.label = strings::format(key!("canvas-bridge-over"), &[head, last, passed]);
-                }
+                i.label = label.unwrap_or(i.label);
                 i
             }));
             out.extend(self.menu_item("strip.unbridge"));
@@ -182,7 +180,10 @@ impl Whole {
             return out;
         };
         match kind {
-            EntityKind::Junction => out.extend(self.menu_item("potential.show")),
+            EntityKind::Junction => {
+                out.extend(self.menu_item("junction.open"));
+                out.extend(self.menu_item("potential.show"));
+            }
             EntityKind::Rep => {
                 if let Some(rep) = tables.reps.iter().find(|r| r.id == e.0) {
                     if rep.ip.is_some() {
@@ -197,6 +198,7 @@ impl Whole {
                             here: Some(rep),
                         };
                         self.thing_fits(&Thing::Device(device, at), &mut out);
+                        out.extend(self.element_link());
                         if self.lens::<fluid::State>().selected_to_turn_round().is_some() {
                             out.extend(self.menu_item("fluid.turn_round"));
                         }
@@ -411,14 +413,18 @@ impl Whole {
             if !rep.symbol_key.is_empty() {
                 params["kind"] = Value::String(rep.symbol_key.clone());
             }
-            // Its part; without one, Terminal…'s proposal.
+            // Its part and variant; without a part, Terminal…'s proposal.
             let part = self.project.as_ref().zip(rep.device).and_then(|(p, d)| {
                 let q = p.session.query();
                 let device = q.devices().get(d.to_string().parse().ok()?)?;
-                device.own_part().map(|u| u.part.copy.as_uuid())
+                let part = &device.own_part()?.part;
+                Some(schematic::terminals::part_value(
+                    part.copy.as_uuid(),
+                    part.variant.as_ref().map(ew_api::symbols::Ident::as_str),
+                ))
             });
             if let Some(part) = part {
-                params["part"] = Value::String(part.to_string());
+                params["part"] = Value::String(part);
             }
             let label = strings::text(key!("canvas-place-terminals")).to_owned();
             out.extend(self.aimed("tool.place_terminal", params, label));
@@ -428,6 +434,7 @@ impl Whole {
         out.extend(self.menu_item("strip.bridge"));
         out.extend(self.menu_item("strip.unbridge"));
         out.extend(self.menu_item("terminal.swap_sides"));
+        out.extend(self.menu_item("terminal.to_strip"));
         let label = strings::text(key!("canvas-edit-strip")).to_owned();
         out.extend(self.aimed("strip.edit", json!({}), label));
         out.extend(self.lens::<schematic::State>().supply_in_item());
@@ -868,6 +875,13 @@ impl Whole {
                 );
                 out.extend(self.menu_item("props.focus"));
             }
+            // A medium row in the Fluid navigator or Medium table: Delete medium, Properties.
+            (NavKind::Fluid | NavKind::Media, NavRole::Medium, Some(_)) => {
+                let label = strings::text(key!("canvas-medium-delete")).to_owned();
+                let params = json!({ "kind": kind.word() });
+                out.extend(self.aimed("navigator.delete", params, label));
+                out.extend(self.menu_item("props.focus"));
+            }
             // A configuration project's addressing commands (FR-PLC-014, FR-PLC-015), each previewed, and its own.
             (NavKind::Plc | NavKind::PlcGrid, NavRole::ConfigProject, Some(cfg)) => {
                 self.thing_fits(&Thing::ConfigProject(cfg), &mut out);
@@ -938,9 +952,15 @@ impl Whole {
                     }),
                 );
                 self.go_to(kind, Some(node), &mut out);
-                out.extend(self.menu_item("strip.bridge"));
+                let bridge_label = self.bridge_selection_label();
+                out.extend(self.menu_item("strip.bridge").map(|mut i| {
+                    i.label = bridge_label.unwrap_or(i.label);
+                    i
+                }));
                 out.extend(self.menu_item("strip.unbridge"));
                 out.extend(self.menu_item("terminal.swap_sides"));
+                out.extend(self.menu_item("terminal.to_strip"));
+                out.extend(self.aimed("strip.take_off", json!({}), label(key!("canvas-device-delete"))));
                 out.extend(self.menu_item("props.focus"));
             }
             // An accessory's row of the strips table (doc 16 §5.2): Replace part…, then for one of its own Move up, Move
@@ -994,6 +1014,21 @@ impl Whole {
                     && let Some(function) = record
                 {
                     self.coil_row_entries(function, &mut out);
+                    if let Some(function) = self.placed_by_row(kind, node) {
+                        out.extend(
+                            self.aimed(
+                                "place.pick",
+                                json!({ "function": function.to_string() }),
+                                strings::text(key!("canvas-place-on-canvas")).to_owned(),
+                            )
+                            .map(|mut i| {
+                                // The key that places it here (`shortcut_action`).
+                                i.shortcut = (self.menu_item("strip.insert"))
+                                    .map_or_else(Default::default, |k| k.shortcut);
+                                i
+                            }),
+                        );
+                    }
                 }
                 out.extend(self.menu_item("devices.set_location"));
             }
@@ -1688,6 +1723,16 @@ impl Frame {
 }
 
 impl Whole {
+    /// The function that Place on canvas… of a Devices row places: one no page draws yet. A valve's coil has its own entry
+    /// (Draw solenoid…), which draws it as the coil it is.
+    pub(crate) fn placed_by_row(&self, kind: NavKind, node: &NavNode) -> Option<Uuid> {
+        let function = crate::navigators::undrawn_function(node).filter(|_| kind == NavKind::Devices)?;
+        self.project_session()?
+            .solenoid_of(function)
+            .is_none()
+            .then_some(function)
+    }
+
     /// The row of a valve's coil in the Devices list (it offered Location… only): its solenoid's entry
     /// ([`Self::solenoid_entry`]) and Go to the valve, as the coil's own symbol offers; nothing for another function.
     fn coil_row_entries(&self, function: Uuid, out: &mut Vec<ActionItem>) {

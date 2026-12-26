@@ -124,99 +124,59 @@ impl Backend for Stateless<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::blind::run::append;
+    use crate::blind::session::Diverged;
     use crate::blind::session::fake::FakeSpawner;
-    use crate::blind::testkit::test_run;
+    use crate::blind::testkit::check_pair;
     use ew_testdir::Tmp;
 
-    fn step(action: &str) -> Step {
-        Step {
-            action: action.to_owned(),
-            params: json!({}),
-        }
-    }
-
-    /// BD8: a stateless call replays the accepted steps in a fresh product, and a changed outcome is a divergence.
+    /// A stateless call replays the accepted steps in a fresh product, on the project as the run was given it, sends the
+    /// new step and quits; a changed outcome is a divergence.
     #[test]
     fn a_call_replays_the_accepted_steps_and_quits_its_product() {
         let tmp = Tmp::new("stateless");
-        let run = test_run(&tmp);
-        let spawner = FakeSpawner::default();
-        // The first call writes the prelude's transcript and sends one step.
-        let mut backend = Stateless::new(&run, &spawner);
-        let sent = backend.execute(&step("help.about")).unwrap();
-        assert_eq!(sent.outcome(), "done");
-        backend.end_call().unwrap();
-        assert_eq!(run.transcript().unwrap().len(), 1, "the prelude's line");
-        let mut transcript = std::fs::read_to_string(run.path("transcript.jsonl")).unwrap();
-        transcript.push_str(&format!("{}\n", sent.raw));
-        std::fs::write(run.path("transcript.jsonl"), transcript).unwrap();
-        crate::blind::run::append(
-            &run.path("steps.uiscript"),
-            &format!("{}\n", step("help.about").line()),
-        )
-        .unwrap();
-        // The second call replays prelude and `help.about`, then sends the new step.
-        let before = spawner.log.lock().unwrap().len();
-        let mut backend = Stateless::new(&run, &spawner);
-        backend.execute(&step("ui.describe")).unwrap();
-        backend.end_call().unwrap();
-        let log = spawner.log.lock().unwrap()[before..].to_vec();
-        let actions: Vec<String> = log
-            .iter()
-            .map(|l| {
-                serde_json::from_str::<serde_json::Value>(l).unwrap()["action"]
-                    .as_str()
-                    .unwrap()
-                    .to_owned()
-            })
-            .collect();
+        let (_drafter, run) = check_pair(&tmp);
+        std::fs::create_dir_all(run.path("work")).unwrap();
+        // The actions one call sends to a product of its own.
+        let call = |action: &str, spawner: &FakeSpawner| -> Result<Vec<String>> {
+            std::fs::write(run.path("work/leftover.txt"), "x").unwrap();
+            let step = Step {
+                action: action.to_owned(),
+                params: json!({}),
+            };
+            let mut backend = Stateless::new(&run, spawner);
+            let sent = backend.execute(&step)?;
+            assert!(
+                run.path("work/project/marker.txt").is_file(),
+                "the project is back"
+            );
+            assert!(!run.path("work/leftover.txt").exists(), "work/ was reset");
+            backend.end_call()?;
+            append(&run.path("transcript.jsonl"), &format!("{}\n", sent.raw))?;
+            append(&run.path("steps.uiscript"), &format!("{}\n", step.line()))?;
+            let log = spawner.log.lock().unwrap();
+            let actions = log
+                .iter()
+                .map(|l| serde_json::from_str::<serde_json::Value>(l).unwrap());
+            Ok(actions
+                .map(|v| v["action"].as_str().unwrap().to_owned())
+                .collect())
+        };
+        let first = call("help.about", &FakeSpawner::default()).unwrap();
+        assert_eq!(first, ["file.open", "help.about", "app.quit"]);
         assert_eq!(
-            actions,
-            ["file.new", "help.about", "ui.describe", "app.quit"],
-            "{log:?}"
-        );
-        assert_eq!(
-            *spawner.spawned.lock().unwrap(),
+            run.transcript().unwrap().len(),
             2,
-            "a fresh product for every call"
+            "the prelude's line and the step's"
         );
-        // A product whose outcome changed is a divergence at the step.
+        let second = call("change.me", &FakeSpawner::default()).unwrap();
+        assert_eq!(second, ["file.open", "help.about", "change.me", "app.quit"]);
         let changed = FakeSpawner {
             change_from: Some(1),
             ..FakeSpawner::default()
         };
-        crate::blind::run::append(
-            &run.path("steps.uiscript"),
-            &format!("{}\n", step("change.me").line()),
-        )
-        .unwrap();
-        let mut t = std::fs::read_to_string(run.path("transcript.jsonl")).unwrap();
-        t.push_str(
-            "{\"step\":3,\"action\":\"change.me\",\"outcome\":\"done\",\"reason\":null,\"message\":null}\n",
-        );
-        std::fs::write(run.path("transcript.jsonl"), t).unwrap();
-        let mut backend = Stateless::new(&run, &changed);
-        let err = backend.execute(&step("help.about")).unwrap_err();
-        assert!(
-            err.downcast_ref::<crate::blind::session::Diverged>().is_some(),
-            "{err}"
-        );
-    }
-
-    /// A check run's project is a copy in `work/`: a stateless call deletes `work/` and puts the copy back, so the
-    /// check prelude's `file.open dir=project` finds it.
-    #[test]
-    fn a_check_run_keeps_its_project_across_the_replays() {
-        let tmp = Tmp::new("stateless-check");
-        let (_drafter, check) = crate::blind::testkit::check_pair(&tmp);
-        std::fs::create_dir_all(check.path("work")).unwrap();
-        std::fs::write(check.path("work/leftover.txt"), "x").unwrap();
-        let spawner = FakeSpawner::default();
-        let mut backend = Stateless::new(&check, &spawner);
-        backend.execute(&step("help.about")).unwrap();
-        assert!(check.path("work/project/marker.txt").is_file());
-        assert!(!check.path("work/leftover.txt").exists(), "work/ was reset");
-        backend.end_call().unwrap();
+        let e = call("help.about", &changed).unwrap_err();
+        assert_eq!(e.downcast_ref::<Diverged>().expect("diverged").step, 3);
     }
 
     #[test]
@@ -226,11 +186,12 @@ mod tests {
             dir: tmp.0.join("run"),
         };
         std::fs::create_dir_all(run.path("work/project")).unwrap();
+        for bad in ["..", "work/project", "../run", ""] {
+            assert!(remove_inside(&run, bad).is_err(), "{bad:?}");
+        }
+        assert!(run.path("work/project").exists());
         remove_inside(&run, "work").unwrap();
         assert!(!run.path("work").exists());
-        // Nothing to delete is not an error; a path that climbs out or goes deeper is refused.
-        remove_inside(&run, "config").unwrap();
-        assert!(remove_inside(&run, "..").is_err());
-        assert!(remove_inside(&run, "work/project").is_err());
+        remove_inside(&run, "config").expect("nothing to delete is no error");
     }
 }

@@ -208,11 +208,24 @@ pub enum PlaceTarget {
     },
 }
 
-/// Gives the part use of `part` on the device of `function` the variant `variant` (the place tool's Variant
-/// option); refused in words for a variant the part does not have.
+/// [`give_device_variant`] on the device of `function`.
 fn give_part_variant(
     tx: &mut TxBuilder<'_>,
     function: Id<Function>,
+    part: Id<Part>,
+    variant: Option<&Ident>,
+) -> Result<(), CmdError> {
+    let Some(device) = tx.get::<Function>(function).and_then(|f| f.device) else {
+        return Ok(());
+    };
+    give_device_variant(tx, device, part, variant)
+}
+
+/// Gives the part use of `part` on `device` the variant `variant` a placement names (doc 07 §5.11.1); without one it
+/// stays as it is; refused in words for a variant the part does not have.
+pub(crate) fn give_device_variant(
+    tx: &mut TxBuilder<'_>,
+    device: Id<Device>,
     part: Id<Part>,
     variant: Option<&Ident>,
 ) -> Result<(), CmdError> {
@@ -227,9 +240,6 @@ fn give_part_variant(
             v.as_str()
         ));
     }
-    let Some(device) = tx.get::<Function>(function).and_then(|f| f.device) else {
-        return Ok(());
-    };
     tx.update::<Device>(device, |d| {
         for u in d.parts.iter_mut().filter(|u| u.part.copy == part) {
             u.part.variant = Some(v.clone());
@@ -273,7 +283,8 @@ pub struct ConnectHint {
 ///   must be embedded (else rejected with a hint to pass `fndef`).
 /// - `existing_function`: the function must exist and must not be an interruption point (`ip.place`).
 /// - `join_device`: a new function of the device with the given role (a second main function is rejected
-///   by EW-INV-002).
+///   by EW-INV-002); a pin name the device prints already is renamed as on every joining (doc 03 §7, *The default on
+///   attaching*).
 /// - `from_part` (FR-UI-017, FR-DEV-017): a device `{tag: {letter, counter: none}, parts: [the part, quantity
 ///   1]}` and one function per entry of the part copy's `function_template`, in template order (def: the entry's
 ///   FnDef copy, which must be embedded; role main for `main`, else auxiliary; kind `black_box` when the FnDef's
@@ -423,7 +434,9 @@ impl Command for PlaceSymbol {
             PlaceTarget::JoinDevice { device, fndef, role } => {
                 tx.require::<Device>(*device)?;
                 let def = place_fndef(tx, &symbol, *fndef)?;
-                insert_function(tx, Some(*device), def, role.clone())?
+                let f = insert_function(tx, Some(*device), def, role.clone())?;
+                notices.extend(super::added_part::name_pins(tx, *device, &[f])?);
+                f
             }
             PlaceTarget::FromPart {
                 part,
@@ -629,14 +642,15 @@ fn hint_wire(
     if let Some(joint) = joint {
         super::port_ends::say_joint(tx, joint)?;
     }
-    match (to, joins_sequence) {
-        (Endpoint::Junction(j), true) => {
+    let mut made = Vec::new();
+    if let Endpoint::Junction(j) = to {
+        if joins_sequence {
             tx.update::<Junction>(j, |j| j.sequence.push(id))?;
+        } else {
+            made.push(j);
         }
-        (Endpoint::Junction(j), false) => crate::commands::connection::point_bevels(tx, &[j])?,
-        _ => {}
     }
-    Ok(())
+    super::junction_order::settle_junctions(tx, &made, &[to])
 }
 
 /// What a hint names that does not exist (any more), as a phrase for a notice.

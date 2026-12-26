@@ -3,9 +3,10 @@
 
 //! `wire_list`: the wire and connection list (FR-REP-014, FR-CON-034; folio 907 of the standard layout).
 
-use ew_derive::{CpRef, EndTreatment, Q, StripSides, WireLength, WireRecord, short_tag};
+use ew_derive::{EndTreatment, Q, StripSides, WireLength, WireRecord, short_tag};
 use ew_ids::Id;
 use ew_l10n::{List, Text, TextArg};
+use ew_mltext::MlText;
 use ew_schema::{Device, ReportBlock, ReportKind};
 use ew_units::Dec3;
 
@@ -14,6 +15,7 @@ use super::conn::{
     multi_level_deck_note, pages_cell, put, source_text, words_cell,
 };
 use crate::kind::ReportKindDef;
+use crate::names::Names;
 use crate::rowset::{Cell, CellType, ColumnDef, QtyUnit, Row, RowId, RowKey, RowKind, RowSet};
 use crate::words::selecting;
 
@@ -126,8 +128,8 @@ impl ReportKindDef for WireList {
     }
 
     /// How to read it, where the fitter starts (doc 13 §3.1): [`reading_notes`] above the first wire.
-    fn head(&self, q: &Q) -> Vec<Text> {
-        reading_notes(q, true)
+    fn head(&self, q: &Q, name: &ew_derive::Naming) -> Vec<Text> {
+        reading_notes(q, true, name)
     }
 
     fn rows(&self, q: &Q, _block: &ReportBlock) -> RowSet {
@@ -161,20 +163,10 @@ impl ReportKindDef for WireList {
 /// The wire list's row of one wire.
 pub(super) fn wire_row(q: &Q, wires: &Wires, rec: &WireRecord) -> Row {
     let w = &rec.wire;
-    let (from, from_cp) = end_cells(q, &w.ends[0], &w.ends[1]);
-    let (to, to_cp) = end_cells(q, &w.ends[1], &w.ends[0]);
-    // A door end prints "(door)" after its tag (doc 13 §3.2), so that the fitter takes the wire through the hinge loop.
-    let door_end = |cell: Cell, end: &ew_derive::WireEnd| match cell {
-        Cell::Ident(tag)
-            if end.kind == ew_derive::EndKind::Device && ew_derive::layout::in_door(q, end.cp.function) =>
-        {
-            words_cell(&text!("cell-end-in-door", tag))
-        }
-        other => other,
-    };
-    let (from, to) = (door_end(from, &w.ends[0]), door_end(to, &w.ends[1]));
+    let [(from, from_cp), (to, to_cp)] = [0, 1].map(|i| end_cells(q, &w.ends[i]));
     // The parts of the Via column: only the junction's and the chains' words are in a language.
-    let (junction, daisy) = join_texts(q, w);
+    let names = Names::new(q);
+    let (junction, daisy) = join_texts(q, w, &names);
     let mut via: Vec<TextArg> = junction.into_iter().chain(daisy).map(TextArg::from).collect();
     // The interruption points the wire passes, by name (the two points of a pair share one), not the
     // external point it ends at.
@@ -196,7 +188,11 @@ pub(super) fn wire_row(q: &Q, wires: &Wires, rec: &WireRecord) -> Row {
         Cell::Empty
     } else {
         let between = || text!("cell-via-between");
-        words_cell(&ew_l10n::Text::bare(List::new(via, between(), between())))
+        names.cell(crate::words::in_languages(&ew_l10n::Text::bare(List::new(
+            via,
+            between(),
+            between(),
+        ))))
     };
     let part = rec
         .wire_part
@@ -205,7 +201,7 @@ pub(super) fn wire_row(q: &Q, wires: &Wires, rec: &WireRecord) -> Row {
         .map_or(Cell::Empty, |c| {
             super::parts::part_number_cell(c.item.part_number.as_str())
         });
-    let no = wire_no(q, rec).map_or(Cell::Empty, Cell::Ident);
+    let no = Names::words(q, |name| Text::bare(wire_no(q, rec, name).unwrap_or_default()));
     let columns = WireList.columns();
     let mut cells = vec![Cell::Empty; columns.len()];
     let mut set = |key: &str, cell: Cell| put(&columns, &mut cells, key, cell);
@@ -240,20 +236,19 @@ pub(super) fn wire_row(q: &Q, wires: &Wires, rec: &WireRecord) -> Row {
     ]) {
         let copy = end.part.and_then(|p| q.parts().get(p));
         let ferrule = copy.and_then(|c| c.item.sections.ferrule.as_ref());
+        let names = Names::new(q);
+        let no_of = |r: &WireRecord| wire_no(q, r, &|d, level| names.name(d, level));
         let partner = match end.treatment {
             EndTreatment::TwinFerrule {
                 partner: Some(partner),
                 ..
-            } => wires.get(partner).and_then(|r| wire_no(q, r)),
+            } => wires.get(partner).and_then(no_of),
             _ => None,
         };
         // The size in the end's words as the list prints a quantity in each language ("huls 1,5, kraag zwart"); the partner's
         // number keeps its point.
         // A wire made on site that joins the clamp is named after the end's own ferrule (doc 13 §4.3).
-        let joined = end
-            .joined_on_site
-            .and_then(|w| wires.get(w))
-            .and_then(|r| wire_no(q, r));
+        let joined = end.joined_on_site.and_then(|w| wires.get(w)).and_then(no_of);
         let words = ew_derive::text::end_treatment(
             &end.treatment,
             rec.csa.as_ref().map(|c| &c.value),
@@ -269,7 +264,7 @@ pub(super) fn wire_row(q: &Q, wires: &Wires, rec: &WireRecord) -> Row {
             treatment,
             words.map_or_else(
                 || Cell::ident("—"),
-                |t| Cell::Text(crate::words::in_languages_sized(q, &t)),
+                |t| names.cell(crate::words::in_languages_sized(q, &t)),
             ),
         );
         set(
@@ -295,11 +290,11 @@ pub(super) fn wire_row(q: &Q, wires: &Wires, rec: &WireRecord) -> Row {
     r
 }
 
-/// The No. of a wire: its number; a core, which has none, its cable and core (`-103W1 BN`).
-pub(super) fn wire_no(q: &Q, rec: &WireRecord) -> Option<String> {
+/// The No. of a wire: its number; a core, which has none, its cable, written by `name`, and core (`-103W1 BN`).
+pub(super) fn wire_no(q: &Q, rec: &WireRecord, name: &ew_derive::Naming) -> Option<String> {
     match (&rec.number, rec.wire.core.and_then(|c| q.conductors().get(c))) {
         (Some(n), _) => Some(n.clone()),
-        (None, Some(core)) => Some(format!("{} {}", short_tag(q, core.cable), core.core.as_str())),
+        (None, Some(core)) => Some(format!("{} {}", name(core.cable, None), core.core.as_str())),
         (None, None) => None,
     }
 }
@@ -319,10 +314,17 @@ fn length_cell(length: WireLength) -> Cell {
 }
 
 fn bridge_row(q: &Q, b: &Bridge) -> Row {
-    let first = b.terminals.first().map_or(Cell::Empty, |t| Cell::Tag(*t));
-    let last = b.terminals.last().map_or(Cell::Empty, |t| Cell::Tag(*t));
+    // The terminal by the number of the level the bridge is at.
+    let end = |t: Option<&Id<Device>>| {
+        t.map_or(Cell::Empty, |t| {
+            let names = Names::new(q);
+            let name = names.name(*t, b.group.levels.get(t).copied());
+            names.cell(MlText::neutral(&name))
+        })
+    };
+    let (first, last) = (end(b.group.terminals.first()), end(b.group.terminals.last()));
     // A bridge over neighbours by its span, one that passes a terminal by what it joins and passes.
-    let kind = if b.passed.is_empty() {
+    let kind = if b.group.passed.is_empty() {
         words_cell(&text!("cell-bridge-span", b.kind.clone(), bridge_span(q, b)))
     } else {
         words_cell(&text!(
@@ -333,20 +335,24 @@ fn bridge_row(q: &Q, b: &Bridge) -> Row {
     };
     let id = RowId::entity(b.strip)
         .with(RowKey::Name("bridge".to_owned()))
-        .with(RowKey::Index(u32::from(b.group)));
+        .with(RowKey::Index(u32::from(b.group.group)));
     let columns = WireList.columns();
     let mut cells = vec![Cell::Empty; columns.len()];
     let mut set = |key: &str, cell: Cell| put(&columns, &mut cells, key, cell);
     set("no", Cell::Ident(b.label.clone()));
     set("from", first);
     set("to", last);
-    set("potential", bridge_potential(q, b));
+    set(
+        "potential",
+        (b.group.potential(q)).map_or(Cell::Empty, |p| {
+            Cell::Ident(q.get::<ew_derive::PotentialNameOf>(p).name.text.clone())
+        }),
+    );
     set("from_end", kind);
     // A bridge without a part prints TBD (doc 13 §6.1), as the assembly list's bridge block does.
     set(
         "part",
-        b.part
-            .as_ref()
+        (b.group.part.as_ref())
             .and_then(|p| ew_derive::printed_part(q, p))
             .map_or(Cell::Tbd, |c| {
                 super::parts::part_number_cell(c.item.part_number.as_str())
@@ -354,25 +360,15 @@ fn bridge_row(q: &Q, b: &Bridge) -> Row {
     );
     set("pages", b.page.map_or(Cell::Empty, |p| pages_cell(&[p])));
     let mut r = Row::data(id, cells);
-    r.sources = b.terminals.iter().map(|t| t.cast()).collect();
+    r.sources = b.group.terminals.iter().map(|t| t.cast()).collect();
     r
 }
 
-/// The potential a bridge joins, by the first terminal's first CP.
-fn bridge_potential(q: &Q, b: &Bridge) -> Cell {
-    use ew_derive::{PotentialNameOf, PotentialPartition};
-    let Some(t) = b.terminals.first() else {
-        return Cell::Empty;
-    };
-    let partition = q.get::<PotentialPartition>(());
-    for f in q.idx().functions_of_device(*t) {
-        for cp in q.get::<ew_derive::FunctionCps>(f).iter() {
-            if let Some(p) = partition.potential_at(CpRef::new(f, cp.idx).key()) {
-                return Cell::Ident(q.get::<PotentialNameOf>(p.id).name.text.clone());
-            }
-        }
-    }
-    Cell::Empty
+/// The sentence at the head of a list that prints a wire's length along a way that no longer holds (`stale`), alone or
+/// in a sum: what its "≈" means and what to do. The wire list, the cut list and the consumables ask it; the order list
+/// takes it over with the consumables' head.
+pub(super) fn stale_note(stale: bool) -> Option<Text> {
+    stale.then(|| text!("read-length-stale"))
 }
 
 /// How to read the fitter's papers (doc 13 §3.1): one short block in the project's language, printed once where the
@@ -381,8 +377,8 @@ fn bridge_potential(q: &Q, b: &Bridge) -> Cell {
 /// typed one; ≈ and —, where a length prints them), what a marker says (`markers`: on a paper that prints markers, how
 /// one of two lines is written there) and which wires carry none, the colour codes its wires print with their words,
 /// which side of a terminal is which where it has strips ([`side_notes`]), what is made on site where a wire is, and
-/// the order of the work. None names a thing of one project but the strips a side's sentence names.
-pub fn reading_notes(q: &Q, markers: bool) -> Vec<Text> {
+/// the order of the work. None names a thing of one project but the strips a side's sentence names, by `name`.
+pub fn reading_notes(q: &Q, markers: bool, name: &ew_derive::Naming) -> Vec<Text> {
     use ew_schema::Marking;
     let ws = &q.project().settings.workshop;
     let records = q.get::<ew_derive::WireRecordSet>(());
@@ -422,9 +418,7 @@ pub fn reading_notes(q: &Q, markers: bool) -> Vec<Text> {
         out.push(text!("read-length", sentences(lengths, "; ")));
     }
     let mut marks = Vec::new();
-    if any(&|r| !r.length.exact()) {
-        marks.push(text!("read-length-stale"));
-    }
+    marks.extend(stale_note(any(&|r| !r.length.exact())));
     if any(&|r| r.length == WireLength::Missing) {
         marks.push(text!("read-length-missing"));
     }
@@ -484,7 +478,7 @@ pub fn reading_notes(q: &Q, markers: bool) -> Vec<Text> {
     }
     // Which side is which, and once how the wire list names a terminal's two clamps (a fitter read the wire list's
     // a and b without the terminal diagram's Side 1 and Side 2).
-    let sides = side_notes(q);
+    let sides = side_notes(q, name);
     if !sides.is_empty() {
         out.extend(sides);
         out.push(text!("read-clamps"));
@@ -525,8 +519,8 @@ pub(super) fn ends_on_site(c: &ew_derive::Consumables) -> Option<Text> {
 
 /// Which side of a strip's terminals is which (doc 13 §3.1), for each strip with terminals of the cabinet the package
 /// builds (a strip of a location fitted elsewhere, `fitted_elsewhere`, is not named), as [`ew_derive::strip_sides`]
-/// reads it. One sentence per kind, naming its strips unless every strip is of one kind.
-fn side_notes(q: &Q) -> Vec<Text> {
+/// reads it. One sentence per kind, naming its strips by `name` unless every strip is of one kind.
+fn side_notes(q: &Q, name: &ew_derive::Naming) -> Vec<Text> {
     use std::collections::BTreeMap;
     // The strips of each kind, in natural order of their tags.
     let mut kinds: BTreeMap<StripSides, Vec<(ew_mltext::NaturalKey, String)>> = BTreeMap::new();
@@ -538,7 +532,7 @@ fn side_notes(q: &Q) -> Vec<Text> {
         kinds
             .entry(kind)
             .or_default()
-            .push((ew_mltext::natural_key(&tag), tag));
+            .push((ew_mltext::natural_key(&tag), name(strip, None)));
     }
     let every = kinds.len() == 1;
     let side = |on_2: bool| {

@@ -830,7 +830,25 @@ pub(super) fn terminal_move(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
     let strip = *rng.pick(&strips)?;
     let ids: Vec<Value> = strip.order.iter().map(|(_, t)| t.clone()).collect();
     let cmd = |p: Value| Step::cmd("terminal.move", p);
-    match rng.below(12) {
+    match rng.below(14) {
+        // To another strip, or to a new one: refused or not by what the terminal has (a bridge, a taken number); the
+        // terminal is on the strip it was sent to afterwards.
+        12 | 13 => {
+            let other = strips.iter().find(|s| s.id != strip.id);
+            let t = rng.pick(&ids)?.clone();
+            let to = match other.filter(|_| rng.chance(2)) {
+                Some(o) => json!({"terminals": [t], "strip": o.id}),
+                None => json!({"terminals": [t], "new_strip": true}),
+            };
+            let from = strip.id.clone();
+            Some(cmd(to).check(move |_, after| {
+                let still = mounting_order(after, &from).is_ok_and(|now| now.iter().any(|(_, d)| *d == t));
+                if still {
+                    return Err("the terminal is still on the strip it left".to_owned());
+                }
+                Ok(())
+            }))
+        }
         // Refused: nothing to move.
         0 => Some(cmd(json!({"terminals": []})).refuse()),
         // The command refuses: a terminal listed twice.

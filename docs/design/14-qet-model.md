@@ -109,6 +109,9 @@ map one to one:
   3. a shipped table from QET collection category paths (`10_electric/…/switches`) to EW categories;
   4. otherwise a generic black box (EW-IMP-119).
 
+  What steps 2 to 4 find is written as the program's own function, and a person can say it afterwards
+  ([14-qet-content](14-qet-content.md) §4.18).
+
   Rules such as EW-POT-013 need `PassThrough` semantics, which steps 1–3 must resolve for a switch's element.
 - **Link type.** `simple` and `master` form devices; `slave` forms auxiliary functions; `next_report` and
   `previous_report` become interruption points (the built-in FnDef `ew.fn.ip`, §4.3, not generated); `terminal`
@@ -159,8 +162,8 @@ map one to one:
    labels, strips excepted. A label that several devices carry stays a `FrozenTag` on each, though it fits the
    rule: two derived tags with one counter would print as two numbers, where QET prints the label twice;
    EW-IMP-103 says so, and EW-RDS-004 reports the duplicate. A structure prefix (`+…-X1`) is kept in `Device.extra`. An element
-   without any label gets `TagSpec{letter: prefix attribute, else "A", counter: none}` (numbered on import), so
-   the device keeps an identity, and is reported once per folio as EW-IMP-122. Its tag is not printed, because QET prints none: the
+   without any label gets `TagSpec{letter: prefix attribute, else the letter the identifier set has for the function it is
+   (§4.18), else "A", counter: none}` (numbered on import), so the device keeps an identity, and is reported once per folio as EW-IMP-122. Its tag is not printed, because QET prints none: the
    symbol's tag slot is hidden and only an element's own label text shows it (§4.4.2). Hiding the slot was taken
    over a hidden slot per representation or a placeholder tag because the symbol of a project import shows no
    text of its own anyway, so nothing is needed per unlabelled element.

@@ -28,7 +28,8 @@ Paste (`edit.paste`, FR-DEV-029, FR-UI-036):
    the order of the fragment's anchor cells, so the result does not depend on record or creation order
    (FR-NUM-028). Frozen tags are not copied: a pasted "S51" is derived like any new device; nor are a channel's own
    PLC symbol and manual address, which name one place of the PLC as a frozen tag names one device. The ghost shows
-   the resulting tags.
+   the resulting tags. Copied terminals pasted beside their own strip go on with it
+   ([08](08-terminals.md) §6.11).
 3. **Structure.** Nodes rebind by (aspect, code) or alias; unknown nodes map to the target page's structure, and the
    ghost lists the mapping.
 4. **Library copies.** A copy of an item the target already embeds in the same version (same `sha256`) is reused,

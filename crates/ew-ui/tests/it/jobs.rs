@@ -70,8 +70,8 @@ fn the_save_dialogs_answer_replaces_an_existing_file_through_a_job() {
         .filter(|r| ew_viewmodel::ew_api::output::page_kind_name(&r.kind) == "report")
         .count();
     let text = format!(
-        "Exported out.pdf: 11 drawing pages, 3 section divider pages and {reports} report pages, {kib} KiB, in {}. \
-         It replaced what stood there under that name.",
+        "Earlier file of this name replaced. Exported out.pdf: 11 drawing pages, 3 section divider pages and {reports} \
+         report pages, {kib} KiB, in {}.",
         tmp.0.display()
     );
     assert!(h.query_by_label(&text).is_some(), "the toast");

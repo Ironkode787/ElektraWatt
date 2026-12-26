@@ -2208,6 +2208,20 @@ pub(crate) fn section_header(
     open
 }
 
+/// The Import report of what a drawing was made into (a symbol, a part's outline): a section closed until opened, a
+/// line per note of `notes`; nothing without notes. Returns whether it is open.
+pub(crate) fn import_report(ui: &mut Ui, id: egui::Id, notes: &[String]) -> bool {
+    let title = strings::text(key!("symbol-import-notes"));
+    if notes.is_empty() || !section_header(ui, id, title, Some(notes.len()), false) {
+        return false;
+    }
+    let font = theme::font(&tokens(ui).type_small);
+    for note in notes {
+        ui.add(egui::Label::new(RichText::new(note).font(font.clone())).wrap());
+    }
+    true
+}
+
 /// The way out of a floating overlay, one behaviour for every overlay of the window: a backdrop over the
 /// whole window under it catches a click beside the overlay, which is `ui.dismiss` as Escape is (but only closes a
 /// list open in the overlay), so the click reaches nothing under it. `dim` paints it in `color.backdrop` (the

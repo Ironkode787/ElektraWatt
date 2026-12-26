@@ -15,7 +15,7 @@ use ew_interop_api::{Code, DxfSay, ImportError, Limits, ReportEntry, Severity, S
 use ew_mltext::{Ident, MlText};
 use ew_units::{Angle2, MAX_SAFE_INTEGER, Nm, Pt2, Rect};
 
-use crate::geom::{Affine, Converter, Geo, HAlign, Pattern, Shape, TOLERANCE_NM};
+use crate::geom::{Affine, Converter, Geo, HAlign, Notes, Pattern, Shape, TOLERANCE_NM};
 use crate::parse::{Drawing, Entity, parse};
 
 /// A drawing unit (`$INSUNITS`, or the user's choice when the file names none).
@@ -304,22 +304,6 @@ pub fn convert(
             })
         });
     let top = header_top.or_else(|| geometry.map(|[_, hi]| hi.1)).unwrap_or(0.0);
-    let loc = |item: Option<String>| SourceLocation {
-        file: file.to_owned(),
-        item,
-        ..SourceLocation::default()
-    };
-    let mut entries = Vec::new();
-    if header.is_none() {
-        entries.push(
-            ReportEntry::new(
-                Code::imp(251),
-                Severity::Warning,
-                DxfSay::UnitChosen { unit: unit.word() },
-            )
-            .at(loc(None)),
-        );
-    }
     let mut cx = Emit {
         scale,
         top: round(top * scale),
@@ -332,13 +316,48 @@ pub fn convert(
     for s in shapes {
         cx.shape(&s);
     }
+    let entries = note_entries(header.is_none().then_some(unit), &notes, &cx.bad, file);
+    let extents = item_bounds(&cx.items);
+    Ok(Converted {
+        items: cx.items,
+        extents,
+        unit,
+        version: d.version.clone(),
+        entries,
+    })
+}
+
+/// The report entries of a conversion of the drawing named `file`: the unit it was read in when the header names none
+/// (`chosen`), what its `notes` hold, and the keys of the items out of range (`bad`), in a stable order.
+pub(crate) fn note_entries(
+    chosen: Option<Unit>,
+    notes: &Notes,
+    bad: &[String],
+    file: &str,
+) -> Vec<ReportEntry> {
+    let loc = |item: Option<String>| SourceLocation {
+        file: file.to_owned(),
+        item,
+        ..SourceLocation::default()
+    };
+    let mut entries = Vec::new();
+    if let Some(unit) = chosen {
+        entries.push(
+            ReportEntry::new(
+                Code::imp(251),
+                Severity::Warning,
+                DxfSay::UnitChosen { unit: unit.word() },
+            )
+            .at(loc(None)),
+        );
+    }
     for key in &notes.malformed {
         entries.push(
             ReportEntry::new(Code::MALFORMED_ITEM, Severity::Error, DxfSay::ItemNotNumber)
                 .at(loc(Some(key.clone()))),
         );
     }
-    for key in &cx.bad {
+    for key in bad {
         entries.push(
             ReportEntry::new(Code::MALFORMED_ITEM, Severity::Error, DxfSay::ItemOutOfRange)
                 .at(loc(Some(key.clone()))),
@@ -414,14 +433,7 @@ pub fn convert(
             .at(loc(None)),
         );
     }
-    let extents = item_bounds(&cx.items);
-    Ok(Converted {
-        items: cx.items,
-        extents,
-        unit,
-        version: d.version.clone(),
-        entries,
-    })
+    entries
 }
 
 /// The entities of the paper-space layout `name`, with the model space drawn through its viewports.

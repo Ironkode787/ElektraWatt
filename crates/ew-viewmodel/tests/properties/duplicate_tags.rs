@@ -78,8 +78,8 @@ fn duplicate(s: &mut ShellModel, rep: Uuid) -> Vec<String> {
     labels(s, new[0])
 }
 
-/// A terminal of -X1031 duplicated: the copy's strip comes with it and is numbered (-X1032, the next strip of folio
-/// 103), so the terminal prints its strip and its designation whole.
+/// A terminal of -X1031 duplicated: the copy goes on with the strip its page draws (doc 08 §6.11) and prints its strip
+/// and its designation whole.
 #[test]
 fn a_duplicated_terminal_prints_its_strip_and_designation() {
     let tmp = Tmp::new("ft924-terminal");
@@ -97,7 +97,7 @@ fn a_duplicated_terminal_prints_its_strip_and_designation() {
     done(&mut s, "tool.select", json!({}));
     let (rep, _) = select(&mut s, "-X1031:71");
     assert_eq!(labels(&s, rep), ["-X1031:71/a", "-X1031:71/b"]);
-    assert_eq!(duplicate(&mut s, rep), ["-X1032:71/a", "-X1032:71/b"]);
+    assert_eq!(duplicate(&mut s, rep), ["-X1031:72/a", "-X1031:72/b"]);
 }
 
 /// -102F1 with the frozen tag F51 duplicated: the copy loses the frozen tag and takes the page's free counter.

@@ -460,7 +460,7 @@ impl Area<State> {
             .filter(|u| t.waits_here(u))
             .map(|u| Waiting::Device(u.device, u.part, u.added))
             .collect();
-        if !t.plate
+        if self.glands_waiting(t.surface).1
             && let Some(session) = self.project_session()
         {
             out.extend(session.waiting_glands(t.surface).into_iter().map(Waiting::Gland));

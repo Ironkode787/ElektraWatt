@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ew_checks::{CheckReport, FindingState};
 use ew_derive::{
-    BomMode, BomRows, CpRef, DevicePartLines, DeviceTag, EndKind, MainRep, PageOrder, PageRef,
+    BomMode, BomRows, BridgeGroup, CpRef, DevicePartLines, DeviceTag, EndKind, MainRep, PageOrder, PageRef,
     PageRefStructure, PageTitle, Potential, PotentialAttrsOf, PotentialFlow, PotentialId, PropSource, Q,
     RepAnchorCell, ResolvedStructure, SizeRule, WireRecord, XrefTextOf, main_part, manufacturer_name,
     tech_data_text,
@@ -20,10 +20,10 @@ use ew_derive::{
 use ew_ids::Id;
 use ew_mltext::{NaturalKey, natural_key};
 use ew_rds::{Aspect, RdsSyntax};
-use ew_schema::{AcDc, Device, DeviceState, FnRole, FunctionKind, LengthSource};
+use ew_schema::{AcDc, BridgeKind, Device, DeviceState, FnRole, FunctionKind, LengthSource};
 use rusqlite::types::Value as SqlValue;
 
-use crate::conn::{self, Bridge, Wires, cp_of, device_of, ip_name, tag_short};
+use crate::conn::{self, Wires, cp_of, device_of, ip_name, tag_short};
 use crate::rows::{Row, colour_iec, csa_parts, enum_text, json_array, ml_json, non_empty};
 use crate::schema::{
     self, BOM_ASSEMBLY, BOM_COMPONENT, BOND, CABLE, CONDUCTOR, DEVICE, FLUID_LINE, FUNCTION, MEDIUM, MESSAGE,
@@ -45,6 +45,9 @@ pub struct BuildInput<'a> {
     pub checks: Option<&'a CheckReport>,
 }
 
+/// One terminal bridge: its label `BR<n>`, its strip and its group.
+type Bridge = (String, Id<Device>, BridgeGroup);
+
 /// What a view's rows are read from: the model, the caller's facts and the wires and bridges every wire view shares.
 pub(crate) struct Source<'a> {
     q: &'a Q,
@@ -62,7 +65,7 @@ pub(crate) type Tables = Vec<(&'static View, Vec<Vec<SqlValue>>)>;
 /// Reads every table.
 pub(crate) fn tables(q: &Q, input: &BuildInput<'_>) -> Tables {
     let wires = Wires::of(q);
-    let bridges = conn::bridges(q);
+    let bridges = ew_derive::bridge_groups(q);
     let source = Source {
         q,
         input,
@@ -320,7 +323,7 @@ pub(crate) fn devices(s: &Source<'_>) -> Vec<Row> {
                 .set("tag_full", tag.map(|t| t.full.clone()))
                 .set("letter", d.tag.letter.as_str())
                 .set("counter", d.tag.counter)
-                .set("frozen", d.tag.frozen.is_some())
+                .set("frozen", d.frozen_tag().is_some())
                 .set("kind", d.kind.as_ref().map(enum_text))
                 .set("parent_id", d.parent.map(uuid))
                 .set(
@@ -443,16 +446,21 @@ fn source_words(q: &Q, s: &PropSource) -> String {
         PropSource::ColourRow { profile, .. } => {
             ew_derive::text!("prop-source-colour-profile", profile.as_str())
         }
-        // A size from the rating of the protecting device: the device and its rating, and the table (as Properties).
+        // A size from the rating of what protects the wire: that and its rating, and the table (as Properties).
         PropSource::SizeRow {
-            rule: SizeRule::Rating { device, current },
+            rule: SizeRule::Rating(rating),
             ..
-        } => ew_derive::text!(
-            "prop-source-rating",
-            tag(*device),
-            current.to_string(),
-            ew_derive::current_table_basis()
-        ),
+        } => {
+            use ew_derive::Reach;
+            let (by, amps) = (rating.by.words(q), rating.current.to_string());
+            let basis = ew_derive::current_table_basis();
+            match rating.reach {
+                Reach::Behind => ew_derive::text!("prop-source-rating", by, amps, basis),
+                Reach::Through => ew_derive::text!("prop-source-rating-through", by, amps, basis),
+                Reach::Return => ew_derive::text!("prop-source-rating-return", by, amps, basis),
+                Reach::Returns => ew_derive::text!("prop-source-rating-returns", by, amps, basis),
+            }
+        }
         PropSource::SizeRow { profile, .. } => ew_derive::text!("prop-source-size-profile", profile.as_str()),
         PropSource::BuiltIn { profile } => ew_derive::text!("prop-source-built-in", profile.as_str()),
     }
@@ -609,12 +617,7 @@ fn potential_uuid(p: PotentialId) -> String {
     }
 }
 
-/// The potential a bridge joins, by the first terminal's first connected CP.
-fn bridge_potential(q: &Q, wires: &Wires, b: &Bridge) -> Option<PotentialId> {
-    let t = b.terminals.first()?;
-    terminal_potential(q, wires, *t)
-}
-
+/// The potential of a terminal, by its first connected CP.
 fn terminal_potential(q: &Q, wires: &Wires, t: Id<Device>) -> Option<PotentialId> {
     for f in q.idx().functions_of_device(t) {
         for cp in q.get::<ew_derive::FunctionCps>(f).iter() {
@@ -626,26 +629,40 @@ fn terminal_potential(q: &Q, wires: &Wires, t: Id<Device>) -> Option<PotentialId
     None
 }
 
-fn bridge_row(q: &Q, wires: &Wires, b: &Bridge, seq: usize) -> Row {
+fn bridge_row(q: &Q, wires: &Wires, (label, strip, b): &Bridge, seq: usize) -> Row {
     let mut r = Row::new(&WIRE);
-    let potential = bridge_potential(q, wires, b);
-    r.set("id", format!("{}/bridge/{}", uuid(b.strip), b.group))
+    let potential = b.potential(q);
+    let kind = match &b.kind {
+        BridgeKind::PlugIn => "plug-in",
+        BridgeKind::Saddle => "saddle",
+        BridgeKind::Wire => "wire",
+        BridgeKind::InterLevel => "inter-level",
+        BridgeKind::Unknown(_) => "bridge",
+    };
+    // The page of its first drawn connection, in ID order.
+    let mut drawn = b.connections.clone();
+    drawn.sort_unstable();
+    let page = drawn.iter().find_map(|c| q.connections().get(*c)?.page);
+    r.set("id", format!("{}/bridge/{}", uuid(*strip), b.group))
         .set("seq", seq)
-        .set("number", b.label.as_str())
+        .set("number", label.as_str())
         .set("kind", "bridge")
-        .set("bridge_kind", b.kind)
+        .set("bridge_kind", kind)
         .set("potential_id", potential.map(potential_uuid))
         .set(
             "potential_name",
             potential.map(|p| wires.potential_name(p).to_owned()),
         )
         .set("ips", "[]")
-        .set("pages", folios_json(q, b.page.map(PageRef::Drawn)));
+        .set("pages", folios_json(q, page.map(PageRef::Drawn)));
     for (prefix, t) in [("from", b.terminals.first()), ("to", b.terminals.last())] {
         if let Some(t) = t {
             r.set(&format!("{prefix}_end"), "device")
                 .set(&format!("{prefix}_device_id"), uuid(*t))
-                .set(&format!("{prefix}_tag"), tag_short(q, *t));
+                .set(
+                    &format!("{prefix}_tag"),
+                    non_empty(ew_derive::level_short_tag(q, *t, b.levels.get(t).copied())),
+                );
         }
     }
     r
@@ -696,7 +713,11 @@ pub(crate) fn terminals(s: &Source<'_>) -> Vec<Row> {
                 .iter()
                 .find(|l| l.is_own())
                 .and_then(|l| l.part_number(q));
-            let bridge = bridges.iter().find(|b| b.terminals.contains(&t));
+            // A block has a bridge on each level it is bridged at.
+            let bridged: Vec<&str> = (bridges.iter())
+                .filter(|(_, _, b)| b.terminals.contains(&t))
+                .map(|(label, _, _)| label.as_str())
+                .collect();
             let potential = terminal_potential(q, wires, t);
             let ptype = potential.and_then(|p| {
                 q.get::<PotentialAttrsOf>(p)
@@ -709,7 +730,7 @@ pub(crate) fn terminals(s: &Source<'_>) -> Vec<Row> {
                 DeviceState::Reserved => "reserved",
                 DeviceState::NotFitted => "not fitted",
                 DeviceState::Used | DeviceState::Unknown(_) => {
-                    if wired.contains(&t) || bridge.is_some() {
+                    if wired.contains(&t) || !bridged.is_empty() {
                         "used"
                     } else {
                         "unused"
@@ -747,7 +768,7 @@ pub(crate) fn terminals(s: &Source<'_>) -> Vec<Row> {
                 )
                 .set("potential_type", ptype)
                 .set("state", state)
-                .set("bridge", bridge.map(|b| b.label.clone()))
+                .set("bridge", non_empty(bridged.join(", ")))
                 .set("rail_bonded", term.rail_bonded)
                 .set("page_id", page)
                 .set("cell", cell);
@@ -794,7 +815,7 @@ pub(crate) fn cables(s: &Source<'_>) -> Vec<Row> {
                 // An end of no device (an external point) by its name, after the devices, as the cable overview has it.
                 let point = |f: Option<Id<ew_schema::Function>>| {
                     f.filter(|f| device_of(q, *f).is_none())
-                        .map(|f| ew_derive::bus_end_label(q, f))
+                        .map(|f| ew_derive::bus_end_label(q, f, &ew_derive::short_names(q)))
                         .filter(|t| !t.is_empty())
                 };
                 (point_a, point_b) = (point(line.a.function()), point(line.b.function()));
@@ -898,7 +919,13 @@ pub(crate) fn conductors(s: &Source<'_>) -> Vec<Row> {
                 .set("wire_id", by_core.get(&id).map(|w| uuid(w.wire.id)));
             // A bus cable's core over which no wire runs is used by the cable's bus line.
             if !by_core.contains_key(&id) {
-                let [a, b] = ew_derive::bus_core_ends(q, c.cable, c.core.as_str(), c.shield);
+                let [a, b] = ew_derive::bus_core_ends(
+                    q,
+                    c.cable,
+                    c.core.as_str(),
+                    c.shield,
+                    &ew_derive::short_names(q),
+                );
                 r.set("bus_end_a", a).set("bus_end_b", b);
             }
             if let Some((value, unit)) = c.csa.as_ref().and_then(csa_parts) {
@@ -969,15 +996,16 @@ pub(crate) fn potentials(s: &Source<'_>) -> Vec<Row> {
             for page in ew_derive::bus_line_pages(q, &wires.partition, p.id) {
                 pages.insert((order.position(PageRef::Drawn(page)).unwrap_or(usize::MAX), page));
             }
-            let protected = flow.as_ref().as_ref().and_then(|f| f.protected_by);
-            let protected_device = protected.and_then(|f| device_of(q, f));
-            let protected_cp = flow.as_ref().as_ref().and_then(|f| {
-                let up = f.upstream.as_ref()?;
-                if Some(up.function) == f.protected_by {
-                    Some(conn::cp_designation(q, CpRef::new(up.function, up.to_idx)))
-                } else {
-                    None
-                }
+            // The protective device, with its pin where it stands directly before the potential; empty for a supply.
+            let protected_device = match ew_derive::protected(q, p.id).by {
+                Some(ew_derive::Protector::Device(d)) => Some(d),
+                _ => None,
+            };
+            let protected_cp = protected_device.and_then(|d| {
+                let up = flow.as_ref().as_ref()?.upstream?;
+                let before = q.get::<ew_derive::FunctionLinksOf>(up.function).protection
+                    && q.functions().get(up.function)?.device == Some(d);
+                before.then(|| conn::cp_designation(q, CpRef::new(up.function, up.to_idx)))
             });
             let bond_ids: Vec<String> = wires
                 .partition
@@ -1315,6 +1343,7 @@ pub(crate) fn media(s: &Source<'_>) -> Vec<Row> {
         .iter()
         .filter_map(|m| {
             let rec = media.get(m.medium)?;
+            let sources: Vec<String> = m.sources.iter().map(|cp| ew_derive::cp_label(q, *cp)).collect();
             let mut r = Row::new(&MEDIUM);
             r.set("id", uuid(m.medium))
                 .set("name", rec.name.neutral_or_first().unwrap_or_default().to_owned())
@@ -1322,7 +1351,7 @@ pub(crate) fn media(s: &Source<'_>) -> Vec<Row> {
                 .set("discipline", enum_text(&rec.discipline))
                 .set("p_nom", rec.p_nom.to_string())
                 .set("quality", rec.quality.as_ref().map(|c| c.as_str().to_owned()))
-                .set("source_cps", json_array(&m.sources))
+                .set("source_cps", json_array(&sources))
                 .set("consumer_count", m.consumers.len())
                 .set(
                     "default_tube",

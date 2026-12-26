@@ -17,6 +17,7 @@ workspace = true
 [dependencies]
 ew-interop-api = { path = "../ew-interop-api" }
 ew-schema = { path = "../ew-schema" }
+ew-rds = { path = "../ew-rds" }
 ew-units = { path = "../ew-units" }
 ew-ids = { path = "../ew-ids" }
 ew-mltext = { path = "../ew-mltext" }

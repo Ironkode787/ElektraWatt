@@ -1,6 +1,6 @@
 row,Potential,Type,Voltage,Class,Colour,mm²,Aliases,Members,Pages
-data,-104A1:A,,,,(cable),(cable),0,3,105
-data,0V,M,24 V DC,,WH,0.75,0,18,"101, 102, 104"
+data,(104A1:A),,,,(cable),(cable),0,3,105
+data,0V,M,24 V DC,,WH,2.5,0,18,"101, 102, 104"
 data,1L1,,,,BK,2.5,0,3,"101, 103"
 data,1L1/101F1:2,L,,,,2.5,0,2,101
 data,1L1/102Q1:2,L1,,,BK,2.5,0,3,103
@@ -24,6 +24,6 @@ data,L3,L3,400 V AC,,BK,2.5,0,3,101
 data,N,N,,,,2.5,0,3,101
 data,N/101F1:4,N,,,,2.5,0,2,101
 data,PE,PE,,,GNYE,2.5,0,8,101–103
-data,Q1.1,,,,,0.75,0,2,104
-data,Q1.2,,,,,0.75,0,2,104
+data,Q1.1,signal,24 V DC,,DBU,0.75,0,2,104
+data,Q1.2,signal,24 V DC,,DBU,0.75,0,2,104
 data,B1 (0V ⇄ PE),Bond,,,,,,,"101, 102"

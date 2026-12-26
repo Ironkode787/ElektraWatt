@@ -5,7 +5,7 @@
 //! the order list of a project in the other language prints them too, never the words of the starter part it came from.
 
 use crate::common::{Tmp, done};
-use crate::parts_placed_as_made::{field, in_my_parts, place, project};
+use crate::parts_placed_as_made::{field, in_my_parts, place, project, reps, sheet};
 use ew_viewmodel::ew_api::Session;
 use ew_viewmodel::ew_api::output::{ListFormat, RowExport, RowsOutput, list_output, workbook_dump};
 use ew_viewmodel::shell::ShellModel;
@@ -18,14 +18,24 @@ const STARTER_DUTCH: &str = "Magneetschakelaar met drie hoofdcontacten";
 /// The ways a part is started from the starter contactor.
 const WAYS: [&str; 3] = ["Another like it", "Make my own from it", "New part like"];
 
-/// The sheet of a new part started from the starter contactor by `way`, with its maker, its number and, where one is
+/// The sheet of a new part started from the starter part `from` by `way`, with its maker, its number and, where one is
 /// given, a description; saved.
 fn made(s: &mut ShellModel, way: &str, number: &str, description: Option<&str>) {
+    started(s, way, STARTER, number);
+    if let Some(d) = description {
+        field(s, "description", d);
+    }
+    done(s, "parts.save", json!({}));
+    done(s, "parts.back", json!({}));
+}
+
+/// The open sheet of a new part `number` started from the starter part `from` by `way`.
+fn started(s: &mut ShellModel, way: &str, from: &str, number: &str) {
     if way == "New part like" {
         done(s, "parts.new", json!({"like": true}));
-        done(s, "parts.open", json!({"part": STARTER}));
+        done(s, "parts.open", json!({"part": from}));
     } else {
-        done(s, "parts.open", json!({"part": STARTER}));
+        done(s, "parts.open", json!({"part": from}));
         match way {
             "Another like it" => done(s, "parts.new", json!({"like": true})),
             _ => done(s, "parts.own", json!({})),
@@ -33,11 +43,6 @@ fn made(s: &mut ShellModel, way: &str, number: &str, description: Option<&str>) 
     }
     field(s, "manufacturer", "Walk");
     field(s, "part_number", number);
-    if let Some(d) = description {
-        field(s, "description", d);
-    }
-    done(s, "parts.save", json!({}));
-    done(s, "parts.back", json!({}));
 }
 
 /// A description typed over the one of part `number`, and Save.
@@ -48,9 +53,14 @@ fn described(s: &mut ShellModel, number: &str, description: &str) {
     done(s, "parts.back", json!({}));
 }
 
-/// The project's order list as Export list… writes it, in the project's language as its page prints: the project in
-/// Dutch; it is in English again after.
+/// The order list of the project in Dutch.
 fn dutch_order_list(s: &mut ShellModel, tmp: &Tmp) -> String {
+    list_in(s, tmp, "order_list", "nl-NL")
+}
+
+/// The project's list `kind` as Export list… writes it, in the project's language as its page prints: the project in
+/// `tag`; it is in English again after.
+fn list_in(s: &mut ShellModel, tmp: &Tmp, kind: &str, tag: &str) -> String {
     let language = |s: &mut ShellModel, tag: &str| {
         let params = json!({"member": "languages", "value": {"source": tag}});
         done(
@@ -59,17 +69,17 @@ fn dutch_order_list(s: &mut ShellModel, tmp: &Tmp) -> String {
             json!({"cmd": "project.settings.set", "params": params}),
         );
     };
-    language(s, "nl-NL");
+    language(s, tag);
     done(s, "file.save", json!({}));
     let (session, _) = Session::open_read_only(&tmp.0.join("p.ew"), "test").expect("the project");
     let list = list_output(
         &session.query(),
-        &RowExport::Kind("order_list".to_owned()),
+        &RowExport::Kind(kind.to_owned()),
         None,
         &ListFormat::Xlsx(session.workbook_meta(None).date),
     );
     language(s, "en-GB");
-    let RowsOutput::Xlsx(bytes) = list.expect("the order list").output else {
+    let RowsOutput::Xlsx(bytes) = list.expect("the list").output else {
         panic!("a workbook")
     };
     workbook_dump(&bytes).expect("its sheet")
@@ -123,6 +133,88 @@ fn a_description_typed_on_a_new_part_prints_in_every_language() {
     assert!(row(&list, "WALK-EMPTY").contains("My relay"), "{list}");
     for unchanged in [STARTER, "WALK-PLAIN"] {
         assert!(row(&list, unchanged).contains(STARTER_DUTCH), "{list}");
+    }
+    s.shutdown();
+}
+
+/// A terminal of part `number` placed at `at`, in its blue form.
+fn place_blue(s: &mut ShellModel, number: &str, at: (i64, i64)) {
+    let before = reps(s);
+    place(s, "Terminal…", number, None, at, true).expect("a terminal");
+    let laid: Vec<String> = (reps(s).into_iter()).filter(|r| !before.contains(r)).collect();
+    done(s, "select.set", json!({"ids": laid}));
+    let blue = json!({"row": "device/derived.variant", "value": "BU"});
+    done(s, "props.set", blue);
+}
+
+/// The blue form of a terminal of his own prints his words for the terminal and the name its sheet shows for the form, in
+/// the document's language. A terminal as version 0.4.5 saved it (`fixtures/my-parts-0.4.5.ewlib`, made there from the
+/// starter's) prints what its sheet shows for its blue form: the starter's words it was saved with, also after a Save of
+/// something else; the words typed there, in every language; and emptied, his words and the name.
+#[test]
+fn a_variant_of_an_own_terminal_prints_his_words_and_its_name() {
+    let tmp = Tmp::new("own-words-variant");
+    let older = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/my-parts-0.4.5.ewlib");
+    let mine = tmp.0.join("data/libraries/user-parts.ewlib");
+    crate::common::copy_dir(std::path::Path::new(older), &mine);
+    let mut s = project(&tmp);
+    for (n, way) in WAYS.into_iter().enumerate() {
+        started(&mut s, way, "EW-GEN-TRM-1", &format!("WALK-T{n}"));
+        field(&mut s, "description", &format!("Terminal {n}, 10 mm²"));
+        field(&mut s, "variants[0].part_number", &format!("WALK-T{n}-BU"));
+        done(&mut s, "parts.save", json!({}));
+        done(&mut s, "parts.back", json!({}));
+        // A correction that leaves the description alone changes nothing of it.
+        done(&mut s, "parts.open", json!({"part": format!("WALK-T{n}")}));
+        field(&mut s, "order_number", &format!("O-{n}"));
+        done(&mut s, "parts.save", json!({"confirm": true}));
+        done(&mut s, "parts.back", json!({}));
+        if n == 0 {
+            done(&mut s, "strip.new", json!({"letter": "X"}));
+        }
+        place_blue(&mut s, &format!("WALK-T{n}"), (10 + 20 * n as i64, 20));
+    }
+    for kind in ["parts_list", "order_list"] {
+        for (tag, name) in [("en-GB", "Blue"), ("nl-NL", "Blauw")] {
+            let list = list_in(&mut s, &tmp, kind, tag);
+            for (n, way) in WAYS.iter().enumerate() {
+                let row = row(&list, &format!("WALK-T{n}-BU"));
+                let words = format!("Terminal {n}, 10 mm², {name}");
+                assert!(row.contains(&words), "{way} in {kind}, {tag}: {row}");
+            }
+        }
+    }
+    let at = (10 + 20 * WAYS.len() as i64, 20);
+    place_blue(&mut s, "OLD-T10", at);
+    let own = "variants[0].description";
+    let starters = "Feed-through terminal, blue";
+    let steps = [
+        (None, starters, [starters, "Doorgangsklem, blauw"]),
+        (
+            Some(("order_number", "O-1")),
+            starters,
+            [starters, "Doorgangsklem, blauw"],
+        ),
+        (Some((own, "Blue, 10 mm²")), "Blue, 10 mm²", ["Blue, 10 mm²"; 2]),
+        (
+            Some((own, "")),
+            "",
+            ["Terminal 10 mm2, grey, Blue", "Doorgangsklem, Blauw"],
+        ),
+    ];
+    for (typed, shown, printed) in steps {
+        done(&mut s, "parts.open", json!({"part": "OLD-T10"}));
+        if let Some((f, text)) = typed {
+            field(&mut s, f, text);
+            done(&mut s, "parts.save", json!({"confirm": true}));
+        }
+        assert_eq!(sheet(&s).text(own), shown, "{typed:?}");
+        done(&mut s, "parts.back", json!({}));
+        for (tag, words) in ["en-GB", "nl-NL"].into_iter().zip(printed) {
+            let list = list_in(&mut s, &tmp, "parts_list", tag);
+            let row = row(&list, "OLD-T10-BU");
+            assert!(row.contains(words), "{typed:?} in {tag}: {row}");
+        }
     }
     s.shutdown();
 }

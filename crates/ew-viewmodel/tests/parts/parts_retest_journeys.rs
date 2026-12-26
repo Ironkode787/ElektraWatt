@@ -258,7 +258,8 @@ fn three_terminals_given_a_rail_are_saved_in_one_step() {
 }
 
 /// Every field that names another part offers the parts it can name: his cabinet's mounting plate offers his plate
-/// (and no terminal), his terminal's Comes with row his end plate; chosen, it goes into the field by its number. A
+/// (and no terminal), his terminal's Comes with row his end plate; chosen, it goes into the field by its number, with
+/// its maker before it where another maker's part has that number, and the field takes each choice as it stands. A
 /// terminal's sheet says under Technical data where its clamps' cross-sections are given.
 #[test]
 fn a_field_that_names_a_part_offers_the_parts_it_can_name() {
@@ -268,6 +269,9 @@ fn a_field_that_names_a_part_offers_the_parts_it_can_name() {
     done(&mut s, "parts.open", json!({}));
     make(&mut s, "plate", "SM-MP-7090", &[]);
     make(&mut s, "accessory", "SM-EP-25", &[]);
+    for maker in ["Acme", "Borealis"] {
+        make(&mut s, "accessory", "EP 9", &[("manufacturer", maker)]);
+    }
     make(&mut s, "enclosure", "SM-WC-8010", &[]);
     let open = s
         .parts_place()
@@ -306,10 +310,10 @@ fn a_field_that_names_a_part_offers_the_parts_it_can_name() {
         .iter()
         .map(|(n, _)| n.as_str())
         .collect();
-    assert_eq!(
-        brought.first(),
-        Some(&"SM-EP-25"),
-        "his end plate first: {brought:?}"
+    let his = ["SM-EP-25", "Acme EP 9", "Borealis EP 9"];
+    assert!(
+        his.iter().all(|n| brought[..his.len()].contains(n)),
+        "his end plates first: {brought:?}"
     );
     assert!(
         ew_viewmodel::shell::parts::parts_place::group_note(
@@ -319,6 +323,13 @@ fn a_field_that_names_a_part_offers_the_parts_it_can_name() {
         .is_some_and(|n| n.contains("Connection points")),
         "Technical data says where the clamps are given"
     );
+    for chosen in his {
+        done(
+            &mut s,
+            "parts.field",
+            json!({"field": "accessories[0].part", "value": chosen}),
+        );
+    }
 }
 
 /// (c) A terminal made in the window without a width: its sheet names the assembly list among what it lacks, as the

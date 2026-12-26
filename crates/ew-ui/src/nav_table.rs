@@ -69,6 +69,9 @@ pub(crate) struct TableUi {
     chooser_active: usize,
     /// The grid's width last frame (a resize re-fills the capped columns).
     pane_width: Option<f32>,
+    /// The headings on show last frame: a column shown or hidden, and another language, share the room out again, as a
+    /// resize does.
+    headings: Vec<String>,
     /// The key of the column the rows were sorted by last frame: a new sort column re-sizes it and the old one, so that
     /// a header keeps its whole word beside its sort icon.
     sorted_by: Option<String>,
@@ -182,7 +185,10 @@ impl TableUi {
         let area = ui.available_rect_before_wrap();
         // A resize of the grid re-sizes the capped columns (the Pages Title, the Libraries Name) to the
         // new room, and a column's range scales with the grid: `size.table_column.max` or the grid's width.
-        let resized = self.pane_width.is_some_and(|w| (w - area.width()).abs() > 0.5);
+        let headings: Vec<String> = shown.iter().map(|c| table.columns[*c].label.clone()).collect();
+        let reheaded = !self.headings.is_empty() && self.headings != headings;
+        self.headings = headings;
+        let resized = self.pane_width.is_some_and(|w| (w - area.width()).abs() > 0.5) || reheaded;
         // A table without a filling column shares the room its columns leave among them, so a resize
         // sizes every column again.
         let shares = !shown.iter().any(|c| capped(kind, &table.columns[*c].key));
@@ -723,20 +729,22 @@ pub(crate) fn keys(ui: &Ui, nav: &Navigator, card: bool, events: &mut Vec<Event>
 /// A cell's rect: the whole cell, or in egui_table's sizing pass (the first frame) `size.table_column` wide or as
 /// wide as `content` (the unwrapped content's width) plus `space.4` on either side when that is wider, so that a
 /// column starts at `size.table_column` and fits its widest cell on show (doc 16a §6.21; as built every column
-/// shrank to its 40-px minimum). A column with a cap ([`fill_cap`]) does not grow past it: its cells elide. `share` is
-/// the column's part of the room the columns leave ([`Delegate::share`]).
+/// shrank to its 40-px minimum). A column with a cap ([`fill_cap`]) does not grow past it: its cells elide. `roomy` is
+/// the column's width where the columns leave room ([`Delegate::roomy`]), else 0.
 fn cell_rect(
     ui: &Ui,
     t: &Tokens,
     kind: NavKind,
     key: &str,
     cap: impl FnOnce() -> Option<f32>,
-    share: f32,
+    roomy: f32,
     content: impl FnOnce() -> f32,
 ) -> Rect {
     let rect = ui.max_rect();
     if ui.is_sizing_pass() {
-        let mut width = (content() + 2.0 * t.space_4).max(start_width(t, kind, key)) + share;
+        let mut width = (content() + 2.0 * t.space_4)
+            .max(start_width(t, kind, key))
+            .max(roomy);
         if let Some(cap) = cap() {
             width = width.min(cap);
         }
@@ -775,6 +783,12 @@ fn start_width(t: &Tokens, kind: NavKind, key: &str) -> f32 {
 /// table's Part (it gives way first).
 fn fills(kind: NavKind, key: &str) -> bool {
     (kind == NavKind::Pages && key == "title") || (kind == NavKind::Unplaced && key == "part")
+}
+
+/// Whether a column of a table that shares its room gives way where the columns do not fit: the Actuator table's
+/// Function text shortens, with the whole of it in its tooltip, before a value goes out of view.
+fn gives_way(kind: NavKind, key: &str) -> bool {
+    kind == NavKind::Actuators && key == "function"
 }
 
 /// Whether a column has a cap that depends on the grid's width (the Pages Title, [`fill_cap`]; the Libraries Name,
@@ -858,30 +872,34 @@ struct Delegate<'a> {
     cursor_cell: Option<Rect>,
     /// The right edge of the frozen key column this frame.
     key_right: Option<f32>,
-    /// The width the columns other than the filling one need ([`fill_cap`]), measured once in a sizing pass.
-    others: Option<f32>,
+    /// The widths the shown columns other than the filling one need ([`Self::others_widths`]), measured once in a sizing
+    /// pass.
+    others: Option<Vec<f32>>,
     /// The cells of a column without a cap cut with an ellipsis this frame: (column key, text).
     cut: Vec<(String, String)>,
 }
 
 impl Delegate<'_> {
-    /// The cap of the column `key`: the Libraries Name ([`libraries_name_cap`]), the Pages Title ([`fill_cap`]),
-    /// `None` for any other column.
+    /// The cap of the column `key`: the Libraries Name ([`libraries_name_cap`]), the Pages Title ([`fill_cap`]), a column
+    /// that gives way ([`gives_way`]) where the columns do not fit, `None` for any other column.
     fn cap(&mut self, ui: &Ui, key: &str) -> Option<f32> {
         if self.kind == NavKind::Libraries && key == "name" {
             return Some(libraries_name_cap(&self.tokens, self.area.width()));
         }
+        if gives_way(self.kind, key) {
+            let (room, least) = (self.area.width(), self.tokens.size_table_column_min);
+            let at = self
+                .shown
+                .iter()
+                .position(|c| self.table.columns[*c].key == key)?;
+            let fitted = self.others(ui);
+            let lack = fitted.iter().sum::<f32>() - room;
+            return (lack > 0.0).then(|| (fitted[at] - lack).max(least));
+        }
         if !fills(self.kind, key) {
             return None;
         }
-        let others = match self.others {
-            Some(w) => w,
-            None => {
-                let w = self.others_width(ui);
-                self.others = Some(w);
-                w
-            }
-        };
+        let others: f32 = self.others(ui).iter().sum();
         // The Unplaced devices table's Part gives way first, down to the column minimum.
         if self.kind == NavKind::Unplaced {
             return Some((self.area.width() - others).max(self.tokens.size_table_column_min));
@@ -889,11 +907,12 @@ impl Delegate<'_> {
         Some(fill_cap(&self.tokens, self.area.width(), others))
     }
 
-    /// Each column's part of the room the columns leave in the grid (at 2560 × 1440 the Bus, Devices and
-    /// Medium tables kept their columns at their start width and left the panel's right half empty): the grid's width
-    /// less the columns' fitted widths ([`Self::others_width`]) and a scroll bar's room, shared evenly; none for a
+    /// The width of the column `c` of the table where its columns leave room in the grid (at 2560 × 1440 the Bus, Devices
+    /// and Medium tables kept their columns at their start width and left the panel's right half empty): its fitted width
+    /// ([`Self::others_widths`], of a row further down too, so that the columns fill the grid whatever rows are on show)
+    /// and an even share of the grid's width less all of these and a scroll bar's room; 0 for a
     /// table with a filling or capped column (it takes that room itself) or one whose columns do not fit.
-    fn share(&mut self, ui: &Ui) -> f32 {
+    fn roomy(&mut self, ui: &Ui, c: usize) -> f32 {
         if self
             .shown
             .iter()
@@ -901,21 +920,32 @@ impl Delegate<'_> {
         {
             return 0.0;
         }
-        let others = match self.others {
-            Some(w) => w,
-            None => {
-                let w = self.others_width(ui);
-                self.others = Some(w);
-                w
-            }
-        };
-        let room = self.area.width() - others - ui.spacing().scroll.allocated_width() - self.tokens.space_2;
-        (room / self.shown.len().max(1) as f32).max(0.0)
+        let bar = ui.spacing().scroll.allocated_width();
+        let at = self.shown.iter().position(|s| *s == c);
+        let fitted = self.others(ui);
+        let (sum, own) = (
+            fitted.iter().sum::<f32>(),
+            at.and_then(|i| fitted.get(i)).copied().unwrap_or_default(),
+        );
+        let room = self.area.width() - sum - bar - self.tokens.space_2;
+        if room > 0.0 {
+            own + room / self.shown.len().max(1) as f32
+        } else {
+            0.0
+        }
+    }
+
+    /// [`Self::others_widths`], measured once.
+    fn others(&mut self, ui: &Ui) -> &[f32] {
+        if self.others.is_none() {
+            self.others = Some(self.others_widths(ui));
+        }
+        self.others.as_deref().unwrap_or_default()
     }
 
     /// The widths the shown columns other than the filling one size to (as [`cell_rect`] sizes them: the widest of
-    /// the header and the cells on show plus `space.4` on either side, at least the column's start width), summed.
-    fn others_width(&self, ui: &Ui) -> f32 {
+    /// the header and the cells plus `space.4` on either side, at least the column's start width).
+    fn others_widths(&self, ui: &Ui) -> Vec<f32> {
         let t = &self.tokens;
         let cell_font = theme::font(&t.type_small);
         let header_font = small_strong(t);
@@ -939,7 +969,7 @@ impl Delegate<'_> {
                     .fold(0.0_f32, f32::max);
                 (header.max(cells) + 2.0 * t.space_4).max(start_width(t, self.kind, &column.key))
             })
-            .sum()
+            .collect()
     }
 
     /// The cell editor in its cell (doc 16a §6.21 "Editing", the value cell of §6.8): inset `space.1`, the panel fill,
@@ -1050,9 +1080,9 @@ impl TableDelegate for Delegate<'_> {
             return;
         };
         let t = self.tokens.clone();
-        let (cap, share) = if ui.is_sizing_pass() {
+        let (cap, roomy) = if ui.is_sizing_pass() {
             let table = self.table;
-            (self.cap(ui, &table.columns[c].key), self.share(ui))
+            (self.cap(ui, &table.columns[c].key), self.roomy(ui, c))
         } else {
             (None, 0.0)
         };
@@ -1075,7 +1105,7 @@ impl TableDelegate for Delegate<'_> {
             self.kind,
             &column.key,
             || cap,
-            share,
+            roomy,
             || crate::components::text_width(ui, &column.label, small_strong(&t)) + icon_room,
         );
         let response = ui.allocate_rect(rect, Sense::click());
@@ -1093,6 +1123,8 @@ impl TableDelegate for Delegate<'_> {
                 content.bottom(),
             ),
         );
+        let cut =
+            crate::components::text_width(ui, &column.label, small_strong(&t)) > text_rect.width() + 0.5;
         let width = crate::components::paint_text(ui, text_rect, &column.label, small_strong(&t), colour);
         let mut x = content.left() + width + t.space_2;
         for (id, colour) in icons {
@@ -1120,6 +1152,8 @@ impl TableDelegate for Delegate<'_> {
             response.tip(strings::text(key!("table-derived")))
         } else if ordered {
             response.tip(strings::text(key!("table-air-order")))
+        } else if cut {
+            response.tip(column.label.as_str())
         } else {
             response
         };
@@ -1179,9 +1213,9 @@ impl TableDelegate for Delegate<'_> {
         };
         self.painted += 1;
         let t = self.tokens.clone();
-        let (cap, share) = if ui.is_sizing_pass() {
+        let (cap, roomy) = if ui.is_sizing_pass() {
             let table = self.table;
-            (self.cap(ui, &table.columns[c].key), self.share(ui))
+            (self.cap(ui, &table.columns[c].key), self.roomy(ui, c))
         } else {
             (None, 0.0)
         };
@@ -1247,14 +1281,12 @@ impl TableDelegate for Delegate<'_> {
             self.kind,
             &column.key,
             || cap,
-            share,
+            roomy,
             || crate::components::text_width(ui, &text, font.clone()) + mark_room,
         );
         // An unplaced terminal row is a drag source onto a canvas (its terminal device; the drop arms
         // Place with the terminal's main function).
-        let unplaced = (node.role == NavRole::Terminal && node.badges.iter().any(|b| b == "unplaced"))
-            .then(|| node.records.first())
-            .flatten();
+        let unplaced = ew_viewmodel::navigators::undrawn_function(node);
         // A PLC channel row is a drag source onto a connection point (`navigator.bind`).
         let channel = (node.role == NavRole::Channel)
             .then(|| node.records.first())

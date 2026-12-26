@@ -41,6 +41,16 @@ fn sample_without_medium(tmp: &Tmp) -> ShellModel {
     s
 }
 
+/// Air consumption and force opens on its page's columns, Load N among them, but Cylinder (doc 11 §5.7).
+#[test]
+fn the_tab_opens_on_its_pages_columns() {
+    let on = ew_viewmodel::navigators::table::opening_columns(NavKind::Air).expect("an opening set");
+    assert!(on.iter().any(|k| k == "load"), "{on:?}");
+    for off in ["cylinder", "function", "cylinder_nl", "tubes_nl"] {
+        assert!(!on.iter().any(|k| k == off), "{off}: {on:?}");
+    }
+}
+
 /// The labels of the Air consumption's rows on show, in display order.
 fn shown(s: &ShellModel) -> Vec<String> {
     let n = s.nav(NavKind::Air).expect("the Air consumption tab");
@@ -66,6 +76,14 @@ fn a_filter_keeps_its_supplys_frame_and_drops_a_supply_with_nothing_that_matches
         json!({"name": "Station 2", "p_nom": "4"}),
     );
     choose_medium(&mut s, "Compressed air");
+    // A second air supply carries Station 2, so both supplies appear on Air consumption and force.
+    done(&mut s, "select.set", json!({"refs": ["tag:-201X1"]}));
+    done(&mut s, "edit.copy", json!({}));
+    done(&mut s, "cursor.set", json!({"x_mm": 60, "y_mm": 60}));
+    done(&mut s, "edit.paste_clip", json!({}));
+    done(&mut s, "canvas.activate", json!({}));
+    done(&mut s, "tool.select", json!({}));
+    choose_medium_of(&mut s, "-201X8", "Station 2");
     done(&mut s, "navigator.show", json!({"kind": "air", "on": true}));
     let all = shown(&s);
     assert!(all.iter().any(|l| l == "Station 2"), "{all:?}");
@@ -83,7 +101,7 @@ fn a_filter_keeps_its_supplys_frame_and_drops_a_supply_with_nothing_that_matches
     );
     assert_eq!(
         shown(&s),
-        ["Compressed air", "-201M1", leakage.as_str(), "-201X1"]
+        ["Compressed air", "+FLD-201M1", leakage.as_str(), "-201X1"]
     );
     // A supply's own name keeps its frame and none of its cylinders.
     done(
@@ -91,12 +109,17 @@ fn a_filter_keeps_its_supplys_frame_and_drops_a_supply_with_nothing_that_matches
         "navigator.filter",
         json!({"kind": "air", "text": "Station"}),
     );
-    assert_eq!(shown(&s), ["Station 2", leakage.as_str()]);
+    assert_eq!(shown(&s), ["Station 2", leakage.as_str(), "-201X8"]);
 }
 
 /// Chooses the medium whose words start with `words` in the Medium row of the air supply -201X1.
 fn choose_medium(s: &mut ShellModel, words: &str) {
-    done(s, "select.set", json!({"refs": ["tag:-201X1"]}));
+    choose_medium_of(s, "-201X1", words);
+}
+
+/// Chooses the medium whose words start with `words` in the Medium row of device `tag`.
+fn choose_medium_of(s: &mut ShellModel, tag: &str, words: &str) {
+    done(s, "select.set", json!({"refs": [format!("tag:{tag}")]}));
     done(s, "props.edit", json!({"row": "device/derived.medium"}));
     let at = s
         .property_grid()

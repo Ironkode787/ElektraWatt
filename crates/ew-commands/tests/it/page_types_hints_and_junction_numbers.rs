@@ -215,9 +215,10 @@ fn a_hint_onto_a_wire_splits_it_with_a_junction() {
         .collect();
     assert_eq!(new_wires.len(), 2, "the feed half of W and the hint's wire");
     assert_eq!(j.sequence.len(), 3);
-    assert_eq!(j.sequence[1], W);
-    assert!(new_wires.contains(&j.sequence[0]) && new_wires.contains(&j.sequence[2]));
-    let hint_wire = row(&e, j.sequence[2]);
+    // The hint's wire taps the line, so it comes before the rest of it (doc 08 §3.2).
+    assert_eq!(j.sequence[2], W);
+    assert!(new_wires.contains(&j.sequence[0]) && new_wires.contains(&j.sequence[1]));
+    let hint_wire = row(&e, j.sequence[1]);
     assert_eq!(hint_wire.b, at_junction(junctions[0]));
     assert_eq!(hint_wire.page, Some(PAGE_102));
     let first = row(&e, j.sequence[0]);

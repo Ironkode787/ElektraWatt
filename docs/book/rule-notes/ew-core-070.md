@@ -18,7 +18,8 @@ Draw a wire whose route runs horizontally through a coil's tag.
 
 ## How to fix
 
-Select the wire and use Route, or move the text. There is no quick fix.
+Select the wire and use Route, or move the text (a wire's number or a cable's text follows its wire). There is no quick
+fix.
 
 ## Waiving
 

@@ -104,11 +104,11 @@ pub(crate) fn set_pressure(s: &mut Session, device: Uuid, value: &Value) -> Resu
     try_run(s, "fields.set", params).map(drop)
 }
 
-/// The text of a cell of the table `kind` in the row labelled `tag`.
+/// The text of a cell of the table `kind` in the row labelled `tag`, with its location where the table prints it.
 pub(crate) fn cell(s: &Session, kind: NavKind, tag: &str, column: &str) -> String {
     let table = s.navigator_table(kind);
     let row = (table.nodes.iter())
-        .find(|n| n.table_row && n.label == tag)
+        .find(|n| n.table_row && n.label.trim_start_matches("+FLD") == tag)
         .expect(tag);
     let at = (table.columns.iter())
         .position(|c| c.key == column)

@@ -325,6 +325,7 @@ fn what_was_read(ui: &mut Ui, shown: &ImportSet) {
     let rows = shown.set.iter().flat_map(|s| &s.rows);
     let lines: Vec<(bool, String)> = (project_stays(shown).into_iter().map(|l| (false, l)))
         .chain(rows.filter_map(|r| row_sentence(r).map(|l| (matches!(r.status, SetStatus::Refused(_)), l))))
+        .chain((shown.set.iter()).filter_map(|s| Some((false, s.not_listed_said(strings::rule_language())?))))
         .collect();
     if lines.is_empty() {
         ui.label(components::body_secondary(

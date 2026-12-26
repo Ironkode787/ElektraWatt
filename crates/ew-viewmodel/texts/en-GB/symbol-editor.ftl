@@ -21,8 +21,11 @@ symbol-function-key-taken = The library already holds another symbol's function 
 symbol-file-unreadable = This file cannot be read as a symbol. It may be damaged, or not a symbol file.
 symbol-export-failed = The draft could not be written to that file. Check that the folder exists and that you may write to it.
 symbol-saved-new = Saved { $p0 } as a new symbol; the symbol with the earlier key stays in the library.
-symbol-saved-to = Saved { $p0 } to the library { $p1 }. Draw ▸ Symbol places it on a page.
-symbol-saved-version = Saved { $p0 } as version { $p2 } to the library { $p1 }. Draw ▸ Symbol places it on a page.
+symbol-saved-to = Saved { $p0 } to the library { $p1 }.
+symbol-saved-version = Saved { $p0 } as version { $p2 } to the library { $p1 }.
+# The sentence behind either, by what the symbol is.
+symbol-saved-place-symbol = Draw ▸ Symbol places it on a page.
+symbol-saved-place-terminal = Draw ▸ Terminal… places it on a page.
 symbol-unsaved = This symbol has unsaved changes. Save it or choose Discard changes.
 symbol-not-open = Open a symbol in Parts first.
 symbol-untitled = New symbol
@@ -105,7 +108,6 @@ symbol-graphic-item = { $p0 } { $p1 }
 
 symbol-more-shapes = More shapes
 
-symbol-place-new-page = Place on a new page with its grid
 
 symbol-end-x = End x (mm)
 symbol-end-y = End y (mm)
@@ -162,7 +164,6 @@ symbol-not-saved = Not saved yet
 symbol-file-required = Choose a symbol file first.
 symbol-scratch-title = Symbol test: { $p0 }
 symbol-placed = Test copy placed on this page.
-symbol-not-published = The symbol is not in a library as drawn. Save it to a library first.
 symbol-confirm-title = Save the symbol { $p0 }?
 symbol-confirm-text = The symbol has changes that are not in a library. Leaving without saving drops them.
 symbol-save-symbol = Save symbol
@@ -181,7 +182,7 @@ symbol-confirm-replace = The symbol draft has changes that are not in a library.
 symbol-version-taken = The library holds { $p0 } at version { $p1 } with other content. Give the change a new version.
 symbol-version-older = The library holds { $p0 } at the newer version { $p2 }; version { $p1 } would replace it. Give the change a version above { $p2 }.
 symbol-item-symbol = the symbol { $p0 }
-symbol-item-function = the function definition of { $p0 }
+symbol-item-function = the pins of { $p0 }
 symbol-candidate-invalid = Choose one of the drawings this file holds.
 symbol-variant-invalid = Choose a variant from A to H.
 symbol-angle-invalid = Give the arc's start and sweep in whole degrees, from −360 to 360.

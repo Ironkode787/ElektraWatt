@@ -1238,3 +1238,71 @@ fn the_rail_terminal_findings_are_worded_by_their_patterns() {
         "{nl}"
     );
 }
+
+/// Two separate earth screws on one device both named "PE" are two physical clamps (doc 08 §3.7): one wire on each
+/// raises no EW-POT-026, while two wires on the same screw still do.
+#[test]
+fn two_earth_screws_with_the_same_name_do_not_raise_pot026() {
+    const PE_POINT: (u128, u128) = (0x5DE, 0x5DF);
+    const BOX: (u128, u128) = (0x5E0, 0x5E1);
+    const PART_TWO_PE: u128 = 0x6E0;
+    const PART_ONE_PE: u128 = 0x6E1;
+    let build = |same_screw: bool| {
+        let mut fx = Fx::base();
+        let pe = json!({"potential_role": "pe"});
+        fx.fndef_with(
+            PE_POINT.0,
+            PE_POINT.1,
+            &[(0, "PE", pe.clone())],
+            &json!([]),
+            &json!({"category": ["EarthingBar", "ProtectiveEarth", "Point"]}),
+        );
+        fx.fndef_with(
+            BOX.0,
+            BOX.1,
+            &[(0, "PE", pe.clone()), (1, "PE", pe.clone())],
+            &json!([]),
+            &json!({"contact_kind": "black_box"}),
+        );
+        fx.part(
+            PART_TWO_PE,
+            "TWO-PE",
+            &json!({
+                "cp_pattern": [
+                    {"idx": 0, "designation": "PE", "potential_role": "pe"},
+                    {"idx": 1, "designation": "PE", "potential_role": "pe"},
+                ],
+            }),
+        );
+        fx.part(
+            PART_ONE_PE,
+            "ONE-PE",
+            &json!({
+                "cp_pattern": [
+                    {"idx": 0, "designation": "PE", "potential_role": "pe"},
+                ],
+            }),
+        );
+        // Earth source (PE bar/point), a box with two PE screws both named "PE", and a downstream device.
+        fx.func_of(0x1001, PE_POINT.0, PE_POINT.1, P1);
+        fx.func_of(0x1002, BOX.0, BOX.1, P1);
+        fx.rec_mut(&us(0x1002))["kind"] = json!("black_box");
+        fx.with_parts(0x2_1002, &[PART_TWO_PE]);
+        fx.func_of(0x1003, BOX.0, BOX.1, P1);
+        fx.rec_mut(&us(0x1003))["kind"] = json!("black_box");
+        fx.with_parts(0x2_1003, &[PART_ONE_PE]);
+        fx.conn(0x2001, P1, Ep::Cp(0x1001, 0), Ep::Cp(0x1002, 0), &none());
+        let out_pin = if same_screw { 0 } else { 1 };
+        fx.conn(0x2002, P1, Ep::Cp(0x1002, out_pin), Ep::Cp(0x1003, 0), &none());
+        fx.build()
+    };
+    assert!(
+        findings_of(&build(false), "EW-POT-026").is_empty(),
+        "one wire on each PE screw must not raise EW-POT-026"
+    );
+    assert_eq!(
+        findings_of(&build(true), "EW-POT-026").len(),
+        1,
+        "two wires on the same PE screw still raise EW-POT-026"
+    );
+}

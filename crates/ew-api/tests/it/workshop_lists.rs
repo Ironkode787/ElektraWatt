@@ -65,7 +65,7 @@ fn copy(s: &Session, number: &str) -> String {
 fn x1031(s: &Session) -> Vec<String> {
     lines(s, "assembly_list")
         .into_iter()
-        .skip_while(|l| !l.starts_with("heading,-X1031 "))
+        .skip_while(|l| !l.starts_with("heading,+CAB-X1031 "))
         .skip(1)
         .take_while(|l| !l.starts_with("heading,"))
         .collect()
@@ -188,11 +188,16 @@ fn the_cut_increment_rounds_each_piece_once() {
         2,
         "{cut:#?}"
     );
-    assert!(cut.iter().any(|l| l.contains(",103.8,1,800,0.8")), "{cut:#?}");
+    assert!(
+        cut.iter()
+            .any(|l| l.contains(",103.8,") && l.contains(",1,800,0.8")),
+        "{cut:#?}"
+    );
     assert!(
         lines(&s, "assembly_list")
             .iter()
-            .any(|l| l.starts_with("heading,-X1011 · on rail 1 from 30 to 78.2 mm · rail cut to 475 mm · ")),
+            .any(|l| l
+                .starts_with("heading,+CAB-X1011 · on rail 1 from 30 to 78.2 mm · rail cut to 475 mm · ")),
         "the heading"
     );
 }
@@ -229,6 +234,40 @@ fn the_cut_list_says_at_its_head_what_a_tubes_piece_holds() {
         !order.iter().any(|l| l.contains("mm more at each end")),
         "{order:#?}"
     );
+}
+
+/// A tube cut to the project's estimate prints after "≈", and both cut lists say once at their head what that means;
+/// with every length typed they do not.
+#[test]
+fn the_cut_list_says_at_its_head_that_a_tubes_length_is_an_estimate() {
+    const WORDS: &str = "is the project's estimate for its two locations: measure the tube before it is cut";
+    let mut s = common::sample();
+    let lines_typed: Vec<String> = {
+        let q = s.query();
+        let rows = q.get::<ew_derive::TubeRows>(());
+        let typed = rows
+            .iter()
+            .filter(|t| matches!(t.length, ew_derive::TubeLength::Typed(_)));
+        let lines = typed.flat_map(|t| &t.constituents);
+        lines.map(|l| l.as_uuid().to_string()).collect()
+    };
+    let emptied = json!({"kind": "connection", "targets": lines_typed, "path": "tube_length", "value": null});
+    run(&mut s, "fields.set", emptied);
+    for (s, times) in [(&s, 1), (&common::sample(), 0)] {
+        for kind in ["cut_list", "tube_cut_list"] {
+            let cut = lines(s, kind);
+            assert_eq!(
+                cut.iter().any(|l| l.contains(",≈ ")),
+                times > 0,
+                "{kind}: {cut:#?}"
+            );
+            assert_eq!(
+                cut.iter().filter(|l| l.contains(WORDS)).count(),
+                times,
+                "{kind}: {cut:#?}"
+            );
+        }
+    }
 }
 
 /// A list that holds the cabinet's share alone says so at its head: the sample has tubes to the field, and here single
@@ -538,7 +577,7 @@ fn every_cut_list_row_names_what_it_is_cut_for() {
         .collect();
     let q = s.query();
     for t in q.get::<ew_derive::TubeRows>(()).iter() {
-        let name = ew_derive::text_in(&t.name(), None).to_owned();
+        let name = t.name_arg(&q, &ew_derive::short_names(&q)).english();
         assert_eq!(name, t.tag, "a numbered tube is named by its tag");
         assert_eq!(
             rows.iter().any(|l| l.contains(&format!(",{name},"))),
@@ -583,6 +622,102 @@ fn the_cut_list_tells_the_rails_of_two_surfaces_apart() {
     assert_eq!(named("Rail 1 · Mounting plate, page 90"), 1, "{rails:#?}");
 }
 
+/// Each cabinet has its own door, plate and Rail 1, so with a second enclosure every heading of the shop lists names
+/// its enclosure, and where both are -UC1 in their own location, each by its full designation.
+#[test]
+fn the_shop_lists_name_the_enclosure_of_a_place_where_the_project_has_two() {
+    let mut s = common::sample();
+    let headings = |s: &Session| -> Vec<String> {
+        (lines(s, "assembly_list").into_iter().chain(lines(s, "cut_list")))
+            .filter(|l| {
+                ["Rail 1 ·", " · devices without a rail", " · on rail "]
+                    .iter()
+                    .any(|w| l.contains(w))
+            })
+            .collect()
+    };
+    let one = headings(&s);
+    assert!(
+        !one.is_empty() && one.iter().all(|l| !l.contains("UC1")),
+        "{one:#?}"
+    );
+    let field = s
+        .query()
+        .structure_nodes()
+        .iter()
+        .find(|(_, n)| n.code.as_str() == "FLD")
+        .map(|(id, _)| id.to_string())
+        .expect("+FLD");
+    let before: Vec<_> = s.query().table::<ew_schema::MountingSurface>().ids().collect();
+    let part = copy(&s, "EW-GEN-ENC-1");
+    run(
+        &mut s,
+        "layout.enclosure.create_from_part",
+        json!({"location": field, "part": part}),
+    );
+    let plate = (s.query().table::<ew_schema::MountingSurface>().ids())
+        .find(|id| !before.contains(id))
+        .expect("the new plate");
+    run(
+        &mut s,
+        "layout.carrier.add",
+        json!({"surface": plate.to_string(), "kind": "rail",
+               "path": [[25_000_000, 120_000_000], [495_000_000, 120_000_000]],
+               "params": {"rail": {"profile": "ts35x7_5"}}}),
+    );
+    run(
+        &mut s,
+        "page.create",
+        json!({"number": 920, "kind": "panel_layout", "title": "Field cabinet"}),
+    );
+    let page = (s.page_rows().into_iter().find(|r| r.folio == "920")).expect("page 920");
+    run(
+        &mut s,
+        "page.surface_view.set",
+        json!({"page": page.id.to_string(), "surface": plate.to_string(), "datum_at": [40_000_000, 160_000_000]}),
+    );
+    let two = headings(&s);
+    assert!(
+        two.iter().all(|l| l.contains("-UC1 ") || l.contains("-UC2 ")),
+        "{two:#?}"
+    );
+    let of = |all: &[String], what: &str| all.iter().filter(|l| l.contains(what)).count();
+    assert_eq!(of(&two, "Rail 1 · -UC1 mounting plate, page 902"), 2, "{two:#?}");
+    assert_eq!(of(&two, "Rail 1 · -UC2 mounting plate, page 920"), 2, "{two:#?}");
+    assert_eq!(of(&two, "heading,\"-UC1 door, page "), 1, "{two:#?}");
+    // Drilling… offers its surfaces by the same words.
+    let offered: Vec<String> = (s.drilling_surfaces(ew_derive::layout::Paper::A4).iter())
+        .map(|o| ew_api::catalogue().text_for(&o.words, None))
+        .collect();
+    assert_eq!(of(&offered, "-UC1 door"), 1, "{offered:?}");
+    assert!(offered.iter().all(|o| o.starts_with("-UC")), "{offered:?}");
+    let device = {
+        let q = s.query();
+        let enclosure = q
+            .table::<ew_schema::MountingSurface>()
+            .get(plate)
+            .unwrap()
+            .enclosure;
+        q.table::<ew_schema::Enclosure>().get(enclosure).unwrap().device
+    };
+    run(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [device.to_string()], "path": "tag.frozen", "value": {"text": "UC1"}}),
+    );
+    let alike = headings(&s);
+    assert_eq!(
+        of(&alike, "Rail 1 · +CAB-UC1 mounting plate, page 902"),
+        2,
+        "{alike:#?}"
+    );
+    assert_eq!(
+        of(&alike, "Rail 1 · +FLD-UC1 mounting plate, page 920"),
+        2,
+        "{alike:#?}"
+    );
+}
+
 /// The sample's records changed by `change` (given the IDs of -X1011, -X1021 and -X1031), as a session.
 fn sample_changed(
     change: impl FnOnce(&mut Vec<ew_schema::Record>, [ew_ids::Id<ew_schema::Device>; 3]),
@@ -603,7 +738,7 @@ fn strip_rows(s: &Session, tag: &str) -> Vec<String> {
         .iter()
         // A heading with a comma in it stands in quotes.
         .position(|l| {
-            l.starts_with(&format!("heading,{tag} ")) || l.starts_with(&format!("heading,\"{tag} "))
+            l.starts_with(&format!("heading,+CAB{tag} ")) || l.starts_with(&format!("heading,\"+CAB{tag} "))
         })
         .unwrap_or_else(|| panic!("no heading of {tag}: {all:#?}"));
     let mut rows = vec![all[at].clone()];
@@ -656,8 +791,8 @@ fn the_assembly_heading_says_against_turned_on_no_rail_and_at_least() {
     // end plate and says that -X1011's bracket closes it.
     let x1011 = strip_rows(&s, "-X1011");
     assert!(
-        x1011[0].starts_with("heading,-X1011 · on rail ")
-            && x1011[0].contains(" · its end bracket against -X1031 · 5 terminals · ")
+        x1011[0].starts_with("heading,+CAB-X1011 · on rail ")
+            && x1011[0].contains(" · its end bracket against +CAB-X1031 · 5 terminals · ")
             && x1011[0].contains(" mm with its end brackets,"),
         "{x1011:#?}"
     );
@@ -667,7 +802,7 @@ fn the_assembly_heading_says_against_turned_on_no_rail_and_at_least() {
     );
     let x1031 = strip_rows(&s, "-X1031");
     assert!(
-        x1031[0].contains(" · closed by the end bracket of -X1011 · ")
+        x1031[0].contains(" · closed by the end bracket of +CAB-X1011 · ")
             && x1031[0].contains(" mm with its end bracket,"),
         "{x1031:#?}"
     );
@@ -705,7 +840,7 @@ fn the_assembly_heading_says_against_turned_on_no_rail_and_at_least() {
     let x1031 = strip_rows(&s, "-X1031");
     assert_eq!(
         x1031[0],
-        "heading,-X1031 · on no rail · 5 terminals · at least 43 mm with its end brackets,,,,,,,,,,",
+        "heading,+CAB-X1031 · on no rail · 5 terminals · at least 43 mm with its end brackets,,,,,,,,,,",
         "{x1031:#?}"
     );
     assert!(x1031[1].starts_with("data,1,End bracket,"), "{x1031:#?}");
@@ -741,8 +876,9 @@ fn a_cable_with_a_length_is_cut_up_once() {
     });
     let cut = lines(&s, "cut_list");
     assert!(
-        cut.iter()
-            .any(|l| l.starts_with("data,EW-GEN-CBL-17,") && l.ends_with(",-101W1,1,10005,10.005,")),
+        cut.iter().any(|l| l.starts_with("data,EW-GEN-CBL-17,")
+            && l.contains(",-101W1,")
+            && l.ends_with(",1,10005,10.005,")),
         "{cut:#?}"
     );
 }
@@ -881,16 +1017,16 @@ fn the_assembly_lists_count_from_a_datum_corner_on_the_right() {
     );
     let strip = all
         .iter()
-        .find(|l| l.contains(",Strip,-X1011,"))
+        .find(|l| l.contains(",Strip,+CAB-X1011,"))
         .expect("-X1011 on its rail");
     assert!(strip.contains(",391.8–440,"), "{strip}");
     assert!(
-        row("heading,-X1011 ").contains("on rail 1 from 391.8 to 440 mm"),
+        row("heading,+CAB-X1011 ").contains("on rail 1 from 391.8 to 440 mm"),
         "{all:#?}"
     );
     let terminals: Vec<String> = all
         .iter()
-        .skip_while(|l| !l.starts_with("heading,-X1011 "))
+        .skip_while(|l| !l.starts_with("heading,+CAB-X1011 "))
         .skip(1)
         .take_while(|l| !l.starts_with("heading,"))
         .filter(|l| l.contains(",Terminal,"))
@@ -906,7 +1042,7 @@ fn the_assembly_lists_count_from_a_datum_corner_on_the_right() {
     );
     let handle = all
         .iter()
-        .find(|l| l.contains(",Device,-101Q1,") && l.contains("EW-GEN-HDL-1"))
+        .find(|l| l.contains(",Device,+CAB-101Q1,") && l.contains("EW-GEN-HDL-1"))
         .expect("the door's handle");
     assert!(handle.contains("X 429.8, Y 620"), "{handle}");
 }
@@ -932,7 +1068,7 @@ fn the_plate_the_duct_and_what_mounts_on_another_device_have_their_place() {
         heading.contains("measured from the enclosure's bottom-left corner, seen from the front"),
         "{heading}"
     );
-    let plate = find(&all, "data,,Mounting plate,-UC1-U1,");
+    let plate = find(&all, "data,,Mounting plate,+CAB-UC1-U1,");
     assert!(plate.contains(",\"X 40–560, Y 40–760\","), "{plate}");
     let duct = find(
         &all,
@@ -952,13 +1088,13 @@ fn the_plate_the_duct_and_what_mounts_on_another_device_have_their_place() {
     );
     let on_tube = |all: &[String], silencer: &str| {
         all.iter()
-            .find(|l| l.contains(&format!(",Device,{silencer},")))
+            .find(|l| l.contains(&format!(",Device,+CAB{silencer},")))
             .unwrap_or_else(|| panic!("no {silencer}: {all:#?}"))
             .clone()
     };
     for (silencer, port) in [("-201X2", "-201K1:3"), ("-201X3", "-201K1:5")] {
         let r = on_tube(&all, silencer);
-        assert!(r.contains(&format!(",on the tube from {port},")), "{r}");
+        assert!(r.contains(&format!(",on the tube from +CAB{port},")), "{r}");
     }
     // A silencer of one's own on -201X2.
     let x2 = ew_ids::Id::from_uuid(s.resolve_reference("tag:-201X2").expect("-201X2"));
@@ -983,7 +1119,7 @@ fn the_plate_the_duct_and_what_mounts_on_another_device_have_their_place() {
     );
     let own = on_tube(&lines(&s, "assembly_list"), "-201X2");
     assert!(
-        own.contains(",SIL-OWN,") && own.contains(",on the tube from -201K1:3,"),
+        own.contains(",SIL-OWN,") && own.contains(",on the tube from +CAB-201K1:3,"),
         "{own}"
     );
 }
@@ -1007,7 +1143,7 @@ fn the_plate_has_no_place_in_an_enclosure_of_no_known_size() {
         let s = common::session_of(project, records, lib);
         lines(&s, "assembly_list")
             .into_iter()
-            .find(|l| l.starts_with("data,,Mounting plate,-UC1-U1,"))
+            .find(|l| l.starts_with("data,,Mounting plate,+CAB-UC1-U1,"))
             .expect("the plate's row")
     };
     let (_, _, lib) = common::sample_records();
@@ -1070,12 +1206,12 @@ fn a_gap_after_a_device_without_a_width_is_not_known() {
     let all = lines(&s, "assembly_list");
     let at = all
         .iter()
-        .position(|l| l.contains(",Device,-201X1,"))
+        .position(|l| l.contains(",Device,+CAB-201X1,"))
         .expect("-201X1 on its rail");
     assert!(all[at].contains("width missing"), "{}", all[at]);
     let next = &all[at + 1];
     assert!(
-        next.starts_with("data,,Gap,") && next.ends_with(",after -201X1: not known"),
+        next.starts_with("data,,Gap,") && next.ends_with(",after +CAB-201X1: not known"),
         "{next}"
     );
     assert!(!next.contains('–'), "no span: {next}");
@@ -1366,14 +1502,14 @@ fn a_silencer_drawn_on_a_port_is_screwed_into_it() {
     assert!(
         assembly
             .iter()
-            .any(|l| l.contains(",-201X2,,EW-GEN-SIL-1,") && l.contains(",in port -201K1:3,")),
+            .any(|l| l.contains(",+CAB-201X2,,EW-GEN-SIL-1,") && l.contains(",in port +CAB-201K1:3,")),
         "{assembly:#?}"
     );
     let parts = lines(&s, "parts_list");
     assert!(
         parts
             .iter()
-            .any(|l| l.starts_with("data,-201X2,1,pc,") && l.contains("EW-GEN-SIL-1")),
+            .any(|l| l.starts_with("data,+CAB-201X2,1,pc,") && l.contains("EW-GEN-SIL-1")),
         "{parts:#?}"
     );
     let q = s.query();
@@ -1447,4 +1583,104 @@ fn main_switch_and_its_door_handle_line_up_across_the_cabinet() {
         (enc[1].0.x, enc[1].0.y),
         "main switch and door handle must line up in enclosure coordinates: {enc:?}"
     );
+}
+
+/// A duct is cut into the pieces it lies in (FR-MFG-030): crossed right through by one duct two, by two ducts three, met
+/// at its end one shorter piece; two pieces of one length are one row with the count 2. Its cover is cut to the same
+/// pieces, its Length and the assembly list say them, and its metres are the pieces' sum. A rail that a duct crosses
+/// stays whole.
+#[test]
+fn a_crossed_duct_and_its_cover_are_listed_by_the_pieces_they_are_cut_to() {
+    const MM: i64 = 1_000_000;
+    let mut s = common::sample();
+    let (duct_1, plate, part, rail) = {
+        let q = s.query();
+        let carriers = q.table::<ew_schema::Carrier>();
+        let (id, c) = (carriers.iter())
+            .find(|(_, c)| c.kind == ew_schema::CarrierKind::Duct)
+            .expect("Duct 1");
+        let rail = (carriers.iter())
+            .find(|(_, r)| r.kind == ew_schema::CarrierKind::Rail && r.path[0].y.0 == 270 * MM)
+            .expect("the rail at 270 mm");
+        (id, c.surface, c.part.as_ref().map(|p| p.copy), rail.0)
+    };
+    let draw = |s: &mut Session, path: [[i64; 2]; 2]| {
+        let path = path.map(|p| p.map(|x| x * MM));
+        let add = AnyCommand {
+            name: "layout.carrier.add".into(),
+            params: json!({"surface": plate, "kind": "duct", "part": part, "path": path,
+                           "params": {"duct": {"width": 40 * MM, "height": 60 * MM}}}),
+        };
+        let receipt = s.execute(&add).expect("the duct");
+        receipt.outcome.primary.expect("the new duct").1.as_uuid()
+    };
+    // The rows of a carrier: pieces, length and metres, each part's by itself.
+    let rows = |s: &Session, c: ew_ids::Uuid| -> Vec<[String; 4]> {
+        let q = s.query();
+        let set = ew_reports::project_rows(&q, &ew_schema::ReportKind::CutList, None).expect("the cut list");
+        let ids: std::collections::BTreeSet<_> = set.rows.iter().map(|r| r.id.to_string()).collect();
+        assert_eq!(ids.len(), set.rows.len(), "each row has an ID of its own");
+        let cell = |r: &ew_reports::Row, key: &str| {
+            let at = set.column(key).expect("a column");
+            ew_reports::render::render(&q, &r.cells[at], &Default::default())
+        };
+        (set.rows.iter())
+            .filter(|r| r.sources.iter().any(|x| x.as_uuid() == c))
+            .map(|r| ["part_number", "pieces", "piece_length", "total"].map(|k| cell(r, k)))
+            .collect()
+    };
+    let with_cover = |cuts: &[(&str, &str, &str)]| -> Vec<[String; 4]> {
+        (cuts.iter())
+            .flat_map(|(n, mm, m)| {
+                ["EW-GEN-DUCT-1", "EW-GEN-COV-40"].map(|p| [p, n, mm, m].map(str::to_owned))
+            })
+            .collect()
+    };
+    let note = |s: &Session, c: ew_ids::Uuid| {
+        let sheet = s.property_sheet(&[c]);
+        (sheet.sections.iter().flat_map(|x| &x.rows))
+            .find(|r| r.key == "carrier/derived.length")
+            .and_then(|r| r.note.as_ref().map(ew_api::Text::english))
+    };
+    let duct = draw(&mut s, [[10, 100], [480, 100]]);
+    /// Where other ducts cross it, its rows (count, length, metres) and the lengths its words name.
+    type Case<'a> = (&'a [i64], &'a [(&'a str, &'a str, &'a str)], Option<&'a str>);
+    let cases: [Case<'_>; 5] = [
+        (&[], &[("1", "470", "0.47")], None),
+        (
+            &[180],
+            &[("1", "150", "0.15"), ("1", "280", "0.28")],
+            Some("150 and 280"),
+        ),
+        (&[245], &[("2", "215", "0.43")], Some("2 × 215")),
+        (
+            &[130, 320],
+            &[("1", "100", "0.1"), ("1", "150", "0.15"), ("1", "140", "0.14")],
+            Some("100, 150 and 140"),
+        ),
+        (&[480], &[("1", "450", "0.45")], Some("450")),
+    ];
+    for (across, cuts, said) in cases {
+        for x in across {
+            draw(&mut s, [[*x, 40], [*x, 160]]);
+        }
+        assert_eq!(rows(&s, duct), with_cover(cuts), "crossed at {across:?}");
+        let words = said.map(|mm| format!("Cut to {mm} mm where ducts meet"));
+        assert_eq!(note(&s, duct), words, "crossed at {across:?}");
+        let heading = said.map_or("cut to 470 mm".to_owned(), |mm| format!("cut to {mm} mm"));
+        assert!(
+            lines(&s, "assembly_list")
+                .iter()
+                .any(|l| l.contains("at Y 100 mm, from X 10 to 480 mm") && l.contains(&heading)),
+            "{heading}: {:#?}",
+            lines(&s, "assembly_list")
+        );
+        for _ in across {
+            s.undo(&ew_api::Origin::Gui).expect("undo");
+        }
+    }
+    assert_eq!(rows(&s, duct_1.as_uuid()), with_cover(&[("1", "470", "0.47")]));
+    draw(&mut s, [[245, 200], [245, 340]]);
+    let whole = ["EW-GEN-RAIL-1", "1", "470", "0.47"].map(str::to_owned);
+    assert_eq!(rows(&s, rail.as_uuid()), [whole], "a rail is never cut by a duct");
 }

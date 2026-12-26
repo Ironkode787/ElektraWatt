@@ -76,11 +76,9 @@ impl Area<State> {
         })
     }
 
-    /// The free text `text.edit` would open: its UUID text, its label point (the bounds' top-left corner, page nm) and
-    /// its text. Errors: `reason-text-bound` for a bound text, `reason-select-one-text` for anything else.
-    pub(crate) fn text_edit_target(
-        &self,
-    ) -> Result<(ew_api::output::Uuid, (i64, i64), String), Key<'static>> {
+    /// The free text `text.edit` would open: its UUID and its label point (the bounds' top-left corner, page nm).
+    /// Errors: `reason-text-bound` for a bound text, `reason-select-one-text` for anything else.
+    pub(crate) fn text_edit_target(&self) -> Result<(ew_api::output::Uuid, (i64, i64)), Key<'static>> {
         let Some(c) = self.canvas() else {
             return Err(key!("reason-select-one-text"));
         };
@@ -95,11 +93,7 @@ impl Area<State> {
         if item.bind.is_some() {
             return Err(key!("reason-text-bound"));
         }
-        Ok((
-            item.id,
-            (item.bounds[0], item.bounds[1]),
-            item.text.clone().unwrap_or_default(),
-        ))
+        Ok((item.id, (item.bounds[0], item.bounds[1])))
     }
 
     // -----------------------------------------------------------------------------------------------------------
@@ -151,8 +145,9 @@ impl Area<State> {
             return Outcome::Refused { reason: reason_key };
         }
         match self.text_edit_target() {
-            Ok((item, at, text)) => {
-                self.activate_tool(Box::new(TextEditTool::new(item, at, text)));
+            Ok((item, at)) => {
+                let base = self.member_base("page_item", item, crate::tools::text::FREE_TEXT);
+                self.activate_tool(Box::new(TextEditTool::new(item, at, base)));
                 Outcome::Done
             }
             Err(reason_key) => Outcome::Refused {

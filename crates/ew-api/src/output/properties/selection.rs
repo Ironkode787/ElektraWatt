@@ -327,8 +327,7 @@ pub(super) fn connection_filter(q: &Q, c: Id<Connection>) -> Option<String> {
     if matches!(conn.kind, ew_schema::ConnectionKind::Fluid(_)) {
         let rows = q.get::<ew_derive::TubeRows>(());
         let row = rows.iter().find(|r| r.constituents.contains(&c))?;
-        let en = "en-GB".parse().ok()?;
-        return row.name().text_for(&en).map(str::to_owned);
+        return Some(row.name_arg(q, &ew_derive::short_names(q)).english());
     }
     if wire_number(q, c).is_some() {
         return None;

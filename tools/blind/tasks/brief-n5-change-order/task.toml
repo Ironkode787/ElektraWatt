@@ -1,0 +1,31 @@
+# A persona brief of the round before 0.5.0's second candidate, job 5: persona `eplan-maintainer`, picture-only. The
+# prelude draws a small finished machine and exports it as `as-built.ewz`; the tester makes a change order in it and a
+# rework list against that archive. No release is made: the program takes one only from a person at the window, never
+# from a script. `check-brief brief-n5-change-order` proves it runnable by replaying `solution.uiscript` and deciding
+# `acceptance.toml` on its exports.
+kind = "brief"
+grade = 3
+version = 1
+turn_budget = 220
+senses = ["text", "visual"]
+requires = [
+    "part: EW-GEN-CON-1",
+    "part: EW-GEN-PRX-1",
+    "part: EW-GEN-TRM-1",
+    "part: EW-GEN-TRM-2",
+    "part: EW-GEN-CBL-20",
+    "part: EW-GEN-CBL-29",
+    "action: parts.own",
+    "action: part.replace",
+    "action: tool.wire",
+    "action: edit.delete_selection",
+    "action: edit.move_to_page",
+    "action: cable.from_wires",
+    "action: rework.archive",
+    "action: rework.export",
+    "action: file.export_ewz",
+    "action: file.export_pdf",
+]
+areas = ["someone else's project", "own part", "replace part", "terminal strips", "relay contacts", "cables", "move to page", "rework list", "check", "save and export"]
+task_id = "N5"
+rounds = ["RC2"]

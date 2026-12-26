@@ -8,11 +8,13 @@ mod box_pins;
 pub mod dialogs;
 mod editing;
 mod interruption;
-mod terminals;
+pub(in crate::shell) mod terminals;
 // What comes in here: the one form of Supply… and Supply comes in here….
 mod supply_form;
 // Supply comes in here… on terminals and interruption points.
 mod supply_in;
+// What it is… of an imported element.
+mod element_function;
 // The notice above the canvas tool bar while no supply reaches a protective device.
 mod supply_notice;
 // The Draw tab's Supply: its marks float on the pointer.
@@ -26,7 +28,7 @@ mod cables;
 // Joining an existing device from the window.
 mod join;
 // The strip editor's row gestures.
-mod strip_editor;
+pub(in crate::shell) mod strip_editor;
 // A strip's accessories in the strip editor: Add accessory's form, their row menus.
 mod strip_accessories;
 // The fields of the shell that only this area names.

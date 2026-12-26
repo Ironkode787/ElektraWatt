@@ -135,6 +135,7 @@ fn a_fluid_line_continued_across_pages_is_one_tube() {
         rows[0]["From"].ends_with(":2") && rows[0]["To"].ends_with(":A"),
         "{rows:?}"
     );
+    assert_eq!(rows[0]["Length"], "length missing", "nobody typed it");
     let projection = s.sql_projection(None).expect("the projection builds");
     let reader = projection.reader(Profile::EW_SQL).unwrap();
     let set = reader

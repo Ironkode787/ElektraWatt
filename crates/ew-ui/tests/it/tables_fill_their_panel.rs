@@ -40,6 +40,21 @@ fn the_devices_table_fills_its_panel_at_2560() {
         grid - cells < 40.0,
         "the columns end at {cells}, the grid at {grid}"
     );
+    // A column taken out and put back stands in view again: the others make room for it.
+    for set in ["hide", "show"] {
+        dispatch(
+            &mut h,
+            "table.columns",
+            json!({"kind": "devices", set: ["location"]}),
+        );
+        settle(&mut h);
+        settle(&mut h);
+        let (cells, grid) = edges(&h, "Devices table");
+        assert!(
+            (grid - 40.0..=grid).contains(&cells),
+            "{set}: the columns end at {cells}, the grid at {grid}"
+        );
+    }
     h.state_mut().shell_mut().shutdown();
 }
 
@@ -78,4 +93,50 @@ fn the_connections_table_opens_with_its_lengths_in_view_at_1920() {
         "the Length cell {cell:?} lies outside the grid {grid:?}"
     );
     h.state_mut().shell_mut().shutdown();
+}
+
+/// An Actuator table that stays open while the language changes sizes its columns as one opened in that language: its
+/// Dutch headings stood cut in the English widths. What a column does cut stands whole in the cell's tooltip.
+#[test]
+fn the_actuator_table_fits_its_headings_after_a_change_of_language_and_tells_a_cut_text_whole() {
+    let text = "Clamp the workpiece before the conveyor starts to run";
+    let mut widths = Vec::new();
+    for first in ["nl", "en"] {
+        let tmp = Tmp::new();
+        let mut h = on_sample(&tmp, "201");
+        h.set_size(egui::vec2(1920.0, 1080.0));
+        dispatch(&mut h, "select.set", json!({"refs": ["tag:-201M1"]}));
+        dispatch(
+            &mut h,
+            "props.set",
+            json!({"row": "device/function_text", "value": text}),
+        );
+        dispatch(&mut h, "select.set", json!({"refs": []}));
+        dispatch(&mut h, "view.language", json!({ "value": first }));
+        dispatch(&mut h, "navigator.show", json!({"kind": "actuators", "on": true}));
+        settle(&mut h);
+        settle(&mut h);
+        dispatch(&mut h, "view.language", json!({"value": "nl"}));
+        settle(&mut h);
+        settle(&mut h);
+        widths.push(
+            h.get_all_by_role(egui::Role::Cell)
+                .map(|n| n.rect().width().round())
+                .collect::<Vec<_>>(),
+        );
+        assert_eq!(h.query_all_by_label(text).count(), 0, "the column cuts it");
+        h.get_all_by_role(egui::Role::Cell)
+            .find(|n| n.accesskit_node().label().is_some_and(|l| l.contains(text)))
+            .expect("the Function text cell")
+            .hover();
+        settle(&mut h);
+        settle(&mut h);
+        assert_eq!(h.query_all_by_label(text).count(), 1, "its tooltip");
+        dispatch(&mut h, "view.language", json!({"value": "en"}));
+        h.state_mut().shell_mut().shutdown();
+    }
+    assert_eq!(
+        widths[1], widths[0],
+        "opened in English, then Dutch; opened in Dutch"
+    );
 }

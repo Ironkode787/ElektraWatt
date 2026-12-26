@@ -63,7 +63,8 @@ impl Rule for MarkerDoesNotFit {
                 let Some((connection, _)) = ew_derive::end_connection(q, &r.wire, i) else {
                     continue;
                 };
-                let (form, needs, limit) = match (ew_derive::chars_needed(text, lines), chars) {
+                let (form, needs, limit) = match (ew_derive::chars_needed(text, end.marker_tag, lines), chars)
+                {
                     (Some(needs), Some(c)) => ("chars", needs, c),
                     _ => ("lines", text.len(), lines.unwrap_or(0)),
                 };
@@ -152,7 +153,7 @@ fn labels_finding(q: &Q, set: LabelSet, found: &[&LabelRecord]) -> Option<Findin
     // The characters the longest of them needs; a text of more lines than the marker has fits on none, however long.
     let needs: Option<Vec<usize>> = found
         .iter()
-        .map(|l| ew_derive::chars_needed(&l.lines, marker.lines))
+        .map(|l| ew_derive::chars_needed(&l.lines, l.tag, marker.lines))
         .collect();
     let (form, needs) = match needs {
         Some(chars) => ("chars", chars.into_iter().max().unwrap_or(0)),
@@ -236,14 +237,16 @@ impl Rule for EndCannotBeMade {
                 let EndTreatment::Unknown { reason } = end.treatment else {
                     continue;
                 };
+                let reason = match reason {
+                    Undecided::FineIntoIdc => "fine_into_idc",
+                    // Missing core cross-section is a part-data gap, not an IDC mismatch (FT-2786).
+                    Undecided::NoCrossSection => continue,
+                };
                 let Some((connection, _)) = ew_derive::end_connection(q, &r.wire, i) else {
                     continue;
                 };
                 let wire = wire_text(q, &r.wire);
                 let at = cp_label(q, r.wire.ends[i].cp);
-                let reason = match reason {
-                    Undecided::FineIntoIdc => "fine_into_idc",
-                };
                 out.push(
                     Finding::new(
                         &END_CANNOT_BE_MADE,
@@ -483,14 +486,21 @@ impl Rule for ClampCapacity {
                 if let Some(max) = clamp.max_conductors
                     && count > usize::from(max)
                 {
-                    out.push(
-                        finding(cp.idx.to_string(), "count")
-                            .arg("max", TextArg::Number(i64::from(max)))
-                            .arg("count", TextArg::Number(i64::try_from(count).unwrap_or(i64::MAX)))
-                            .arg("range", "")
-                            .arg("wire", "")
-                            .arg("csa", ""),
-                    );
+                    let found = finding(cp.idx.to_string(), "count")
+                        .arg("max", TextArg::Number(i64::from(max)))
+                        .arg("count", TextArg::Number(i64::try_from(count).unwrap_or(i64::MAX)))
+                        .arg("range", "")
+                        .arg("wire", "")
+                        .arg("csa", "");
+                    // Wires that meet at a junction: its order gives the clamp of another device two of them.
+                    out.push(match meeting_junction(q, &records, at) {
+                        Some(junction) => found.with_fix(QuickFix {
+                            label: text!("fix-junction-sequence"),
+                            command: "junction.open".to_owned(),
+                            params: serde_json::json!({ "junction": junction.to_string() }),
+                        }),
+                        None => found,
+                    });
                 }
                 // A wire of a size outside the clamp's range, where its part names one.
                 let (min, max) = clamp.csa;
@@ -538,4 +548,27 @@ impl Rule for ClampCapacity {
         }
         out
     }
+}
+
+/// The junction at which two wires that land on `at` meet: the other end of the one drawn connection both land by.
+fn meeting_junction(
+    q: &Q,
+    records: &[ew_derive::WireRecord],
+    at: CpRef,
+) -> Option<ew_ids::Id<ew_schema::Junction>> {
+    let mut landed = std::collections::BTreeSet::new();
+    for r in records {
+        for i in (0..r.wire.ends.len()).filter(|i| r.wire.ends[*i].cp == at) {
+            let Some((id, by_a)) = ew_derive::end_connection(q, &r.wire, i) else {
+                continue;
+            };
+            let c = q.connections().get(id)?;
+            if let ew_schema::Endpoint::Junction(j) = if by_a { &c.b } else { &c.a }
+                && !landed.insert(id)
+            {
+                return Some(*j);
+            }
+        }
+    }
+    None
 }

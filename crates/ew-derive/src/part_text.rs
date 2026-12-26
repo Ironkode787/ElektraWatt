@@ -127,11 +127,11 @@ pub fn manufacturer_copy(q: &Q, m: &LibRef) -> Option<Arc<LibCopy<Manufacturer>>
 }
 
 /// The printed name of a manufacturer reference: the name of the embedded manufacturer copy it
-/// resolves to (its neutral text, else its first language); without a copy, the `key` member a file written before
+/// resolves to, as the project's pages print it; without a copy, the `key` member a file written before
 /// manufacturer copies keeps on the reference; else empty.
 pub fn manufacturer_name(q: &Q, m: &LibRef) -> String {
     if let Some(copy) = manufacturer_copy(q, m) {
-        return copy.item.name.neutral_or_first().unwrap_or_default().to_owned();
+        return crate::printed_text(q, &copy.item.name).to_owned();
     }
     m.extra
         .get("key")
@@ -223,52 +223,249 @@ pub fn part_name(part: &Part) -> Option<&str> {
         .or_else(|| (!part.is_placeholder()).then(|| part.part_number.as_str()))
 }
 
-/// How the cores of a cable part take the conductors of a cable that carry wires ([`cable_room`]).
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct CableRoom {
-    /// The part's core each conductor takes, by its index; `None` where none is left for it.
-    pub given: Vec<Option<usize>>,
-    /// The conductors that need a core, and the part's cores.
-    pub cores: (usize, usize),
-    /// The conductors that need a shield, and the part's shields.
-    pub shields: (usize, usize),
+/// What a wire needs: the core it was given or has, and the place it needs where the part has no core of that name
+/// (doc 08 §7.2.1).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct CoreNeed<'a> {
+    /// The core name the wire already has or was given, if any.
+    pub core: Option<&'a str>,
+    /// The kind of place the wire needs when the part does not name `core`.
+    pub place: CorePlace,
 }
 
-/// How the cores `cores` of a cable part take the conductors `used` of a cable that carry wires, each its core's
-/// designation and whether it is a shield (doc 08 §7): a conductor whose core the part names keeps it, the others take
-/// the part's other cores in order. A shield is no core: a conductor on a core takes a core and one on a shield a
-/// shield, so each kind is counted by itself.
-pub fn cable_room(cores: &[ew_schema::CableCore], used: &[(&str, bool)]) -> CableRoom {
-    let mut taken = vec![false; cores.len()];
-    let mut given: Vec<Option<usize>> = Vec::with_capacity(used.len());
-    for (core, _) in used {
-        let named = (0..cores.len()).find(|&i| !taken[i] && cores[i].core.as_str() == *core);
-        if let Some(i) = named {
-            taken[i] = true;
-        }
-        given.push(named);
-    }
-    let has = |shield: bool| cores.iter().filter(|k| k.shield == shield).count();
-    let mut needs = (0, 0);
-    for ((_, shield), at) in used.iter().zip(given.iter_mut()) {
-        let shield = at.map_or(*shield, |i| cores[i].shield);
-        if at.is_none() {
-            *at = (0..cores.len()).find(|&i| !taken[i] && cores[i].shield == shield);
-            if let Some(i) = *at {
-                taken[i] = true;
+/// Which kind of conductor a wire needs when the part has no core of the name it already has (doc 08 §7.2.1).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum CorePlace {
+    /// Any non-shield, non-green-yellow core.
+    Core,
+    /// A green-yellow protective conductor core.
+    GreenYellow,
+    /// A cable shield conductor.
+    Shield,
+}
+
+/// Why a cable part has no place for every wire ([`cable_room`], doc 08 §7.2.1).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum CableShort {
+    /// One or more wires are left without a place, and the part has at least as many shields free.
+    ShieldFree,
+    /// A PE wire has no green-yellow core left.
+    GreenYellow,
+    /// More non-PE, non-shield wires need a core than the part has non-PE cores.
+    Cores {
+        /// Non-PE, non-shield cores on the part.
+        have: usize,
+        /// Wires needing such a core.
+        need: usize,
+    },
+    /// A shield's wire has no shield left.
+    Shields,
+}
+
+impl CableShort {
+    /// The one wording of this shortage, shared by the Cable form, the part dialog and `part.assign`
+    /// (doc 08 §7.2.1).
+    pub fn text(&self) -> ew_l10n::Text {
+        match *self {
+            Self::ShieldFree => text!("cable-short-shield-free"),
+            Self::GreenYellow => text!("cable-short-green-yellow"),
+            Self::Cores { have, need } => {
+                text!("cable-short-cores", have.to_string(), need.to_string())
             }
+            Self::Shields => text!("cable-short-shields"),
         }
-        if shield {
-            needs.1 += 1;
+    }
+}
+
+/// The core of the part each wire takes, and what is short, if anything ([`cable_room`], doc 08 §7.2.1).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct CableRoom {
+    /// The part's core each wire takes, by its index; `None` where none is left for it.
+    pub given: Vec<Option<usize>>,
+    /// What is short, if any wire was left without a place.
+    pub short: Option<CableShort>,
+}
+
+/// Whether a pin or terminal name identifies a shield's wire (doc 08 §7.2.1 rule 8): `SH` (with or without a number)
+/// or `SHIELD`. No other place reads that name.
+fn is_shield_name(name: &str) -> bool {
+    let s = name.trim();
+    if s.eq_ignore_ascii_case("SHIELD") {
+        return true;
+    }
+    s.len() >= 2
+        && s.as_bytes()[..2].eq_ignore_ascii_case(b"SH")
+        && s[2..].bytes().all(|b| b.is_ascii_digit())
+}
+
+/// Whether `end` is at a pin or a terminal named `SH` (with or without a number) or `SHIELD` (doc 08 §7.2.1 rule 8).
+fn end_is_shield_named(q: &Q, end: &ew_schema::Endpoint) -> bool {
+    let ew_schema::Endpoint::Cp(f, idx) = end else {
+        return false;
+    };
+    if q.get::<crate::FunctionCps>(*f)
+        .iter()
+        .any(|cp| cp.idx == *idx && is_shield_name(&cp.designation))
+    {
+        return true;
+    }
+    q.functions()
+        .get(*f)
+        .and_then(|func| func.device)
+        .and_then(|dev| q.devices().get(dev))
+        .and_then(|dev| dev.aspects.terminal.as_ref())
+        .is_some_and(|t| is_shield_name(t.designation.as_str()))
+}
+
+/// What `conn`'s potential says of its type, from [`crate::PotentialFlow`] (propagated through pass-through pairs) and
+/// [`crate::said_type`] (own type or conductor-named potential).
+fn wire_potential_type(
+    q: &Q,
+    partition: &crate::Partition,
+    conn: &ew_schema::Connection,
+) -> Option<ew_schema::PotentialType> {
+    let pot = ew_model::EndpointKey::of(&conn.a)
+        .or_else(|| ew_model::EndpointKey::of(&conn.b))
+        .and_then(|ep| partition.potential_at(ep))?;
+    q.get::<crate::PotentialFlow>(pot.id)
+        .as_ref()
+        .as_ref()
+        .and_then(|e| e.ptype.as_ref().map(|a| a.value.clone()))
+        .or_else(|| crate::said_type(q, pot.id))
+}
+
+/// The one answer to whether `conn` is the shield's wire (doc 08 §7.2.1 rule 8): its core says so when it has one;
+/// without a core, an end named `SH` (with or without a number) or `SHIELD` counts only where the wire's potential
+/// is said to be protective earth (`PE`) or functional earth (`FE`).
+fn is_shield_wire(q: &Q, partition: &crate::Partition, conn: &ew_schema::Connection) -> bool {
+    if let ew_schema::ConnectionKind::Core(k) = conn.kind {
+        return q.conductors().get(k).is_some_and(|c| c.shield);
+    }
+    if !matches!(
+        wire_potential_type(q, partition, conn),
+        Some(ew_schema::PotentialType::Pe | ew_schema::PotentialType::Fe)
+    ) {
+        return false;
+    }
+    end_is_shield_named(q, &conn.a) || end_is_shield_named(q, &conn.b)
+}
+
+/// Whether `colour` is green-yellow, a protective conductor's: the one answer for a core of a part, of a written type
+/// and of the cable group in Parts.
+pub fn is_green_yellow(colour: Option<&ew_schema::ColourSpec>) -> bool {
+    colour
+        == Some(&ew_schema::ColourSpec::two(
+            ew_schema::ColourCode::Iec(ew_schema::IecColour::Gn),
+            ew_schema::ColourCode::Iec(ew_schema::IecColour::Ye),
+        ))
+}
+
+/// Whether `c` is a green-yellow protective conductor core (not a shield).
+fn is_green_yellow_core(c: &ew_schema::CableCore) -> bool {
+    !c.shield && is_green_yellow(c.colour.as_ref())
+}
+
+/// One need per core: its wires, several where a cable's core runs on over pages, and the name of the core they were
+/// given or have. The one answer to which wire is a PE's and which the shield's (doc 08 §7.2.1 rule 8).
+pub fn core_needs<'a>(q: &Q, cores: &[(&[Id<ew_schema::Connection>], Option<&'a str>)]) -> Vec<CoreNeed<'a>> {
+    let partition = q.get::<crate::PotentialPartition>(());
+    let connections = q.connections();
+    cores
+        .iter()
+        .map(|(wires, core)| {
+            let core = core.map(str::trim).filter(|s| !s.is_empty());
+            let mut shield = false;
+            let mut is_pe = false;
+            for w in *wires {
+                let Some(conn) = connections.get(*w) else {
+                    continue;
+                };
+                if is_shield_wire(q, &partition, conn) {
+                    shield = true;
+                }
+                if wire_potential_type(q, &partition, conn) == Some(ew_schema::PotentialType::Pe) {
+                    is_pe = true;
+                }
+            }
+            let place = if shield {
+                CorePlace::Shield
+            } else if is_pe {
+                CorePlace::GreenYellow
+            } else {
+                CorePlace::Core
+            };
+            CoreNeed { core, place }
+        })
+        .collect()
+}
+
+/// The core of `cores` each wire in `wires` takes, and what is short, if anything (doc 08 §7.2.1): a core that was
+/// given or that the wire has, and that the part names, goes first, whatever its colour; of the rest each wire takes
+/// a place of its own kind (no wire but a PE's takes a green-yellow core, and none but the shield's a shield).
+/// `CableShort::ShieldFree` when wires are left without a place and the part has at least as many shields free.
+pub fn cable_room(cores: &[ew_schema::CableCore], wires: &[CoreNeed<'_>]) -> CableRoom {
+    let mut taken = vec![false; cores.len()];
+    let mut given: Vec<Option<usize>> = vec![None; wires.len()];
+    for (idx, need) in wires.iter().enumerate() {
+        let Some(name) = need.core else {
+            continue;
+        };
+        if let Some(i) = (0..cores.len()).find(|&i| !taken[i] && cores[i].core.as_str() == name) {
+            taken[i] = true;
+            given[idx] = Some(i);
+        }
+    }
+    for (idx, need) in wires.iter().enumerate() {
+        if given[idx].is_some() {
+            continue;
+        }
+        let at = (0..cores.len()).find(|&i| {
+            !taken[i]
+                && match need.place {
+                    CorePlace::Shield => cores[i].shield,
+                    CorePlace::GreenYellow => is_green_yellow_core(&cores[i]),
+                    CorePlace::Core => !cores[i].shield && !is_green_yellow_core(&cores[i]),
+                }
+        });
+        if let Some(i) = at {
+            taken[i] = true;
+            given[idx] = Some(i);
+        }
+    }
+    let unmatched: Vec<usize> = given
+        .iter()
+        .enumerate()
+        .filter_map(|(i, g)| g.is_none().then_some(i))
+        .collect();
+    let short = if unmatched.is_empty() {
+        None
+    } else {
+        let free_shields = (0..cores.len()).filter(|&i| !taken[i] && cores[i].shield).count();
+        if free_shields >= unmatched.len() {
+            Some(CableShort::ShieldFree)
+        } else if unmatched.iter().any(|&i| wires[i].place == CorePlace::Shield) {
+            Some(CableShort::Shields)
+        } else if unmatched
+            .iter()
+            .any(|&i| wires[i].place == CorePlace::GreenYellow)
+        {
+            Some(CableShort::GreenYellow)
         } else {
-            needs.0 += 1;
+            let have = cores
+                .iter()
+                .filter(|c| !c.shield && !is_green_yellow_core(c))
+                .count();
+            let unmatched_core = unmatched
+                .iter()
+                .filter(|&&i| wires[i].place == CorePlace::Core)
+                .count();
+            Some(CableShort::Cores {
+                have,
+                need: have + unmatched_core,
+            })
         }
-    }
-    CableRoom {
-        given,
-        cores: (needs.0, has(false)),
-        shields: (needs.1, has(true)),
-    }
+    };
+    CableRoom { given, short }
 }
 
 /// A cable's type in writing, the one wording of every place that shows it (the Cable form's type and its list of parts,
@@ -380,10 +577,248 @@ pub fn tech_value(q: &Q, device: Id<Device>, key: &str) -> Option<TechVal> {
 }
 
 /// The rated current of `device` in A: its technical data's `rated_current` (the device's own, else its main part's),
-/// when it is a quantity in A.
+/// when it is a quantity in A or mA.
 pub(crate) fn rated_current(q: &Q, device: Id<Device>) -> Option<ew_units::Dec3> {
-    match tech_value(q, device, "rated_current")? {
+    amperes(q, device, "rated_current")
+}
+
+/// The output current of `device` in A, the protection it states of what it supplies (doc 08 §4.2.1): its technical data's
+/// `output_current`, read as [`rated_current`] is.
+pub(crate) fn output_current(q: &Q, device: Id<Device>) -> Option<ew_units::Dec3> {
+    amperes(q, device, "output_current")
+}
+
+fn amperes(q: &Q, device: Id<Device>, key: &str) -> Option<ew_units::Dec3> {
+    match tech_value(q, device, key)? {
         TechVal::Quantity(rated) if rated.unit == Unit::A => Some(rated.value),
+        TechVal::Quantity(rated) if rated.unit == Unit::Ma => {
+            let scaled = if rated.value.0 > 0 {
+                (rated.value.0 - 1) / 1_000 + 1
+            } else {
+                rated.value.0 / 1_000
+            };
+            Some(ew_units::Dec3(scaled))
+        }
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ew_model::Model;
+    use ew_schema::{LibDocument, Project, Record};
+    use serde_json::json;
+
+    fn uid(n: u128) -> String {
+        ew_ids::Uuid::from_u128(n).hyphenated().to_string()
+    }
+
+    fn model_with(
+        term_desig: &str,
+        other_pin: Option<&str>,
+        ptype: Option<&str>,
+        voltage: Option<&str>,
+        shield_core: bool,
+    ) -> (Model, Id<ew_schema::Connection>) {
+        let project: Project =
+            serde_json::from_value(json!({"id": uid(1), "derivation_profile": "2027.1"})).unwrap();
+        let fndef = |fid: u128, pin: &str| -> LibDocument {
+            serde_json::from_value(json!({
+                "$k": "fndef",
+                "id": uid(fid),
+                "library_id": uid(100),
+                "item_id": uid(fid + 100),
+                "version": "1.0.0",
+                "sha256": format!("sha256:{}", "00".repeat(32)),
+                "meta": {},
+                "category": ["test", "test", "test"],
+                "contact_kind": "pole",
+                "cps": [{"idx": 0, "designation": pin}]
+            }))
+            .unwrap()
+        };
+        let mut raw = vec![
+            json!({"$k": "device", "id": uid(10), "tag": {"letter": "X", "counter": 1}, "kind": "terminal_strip", "strip": {}}),
+            json!({"$k": "device", "id": uid(11), "tag": {"letter": "X", "counter": 2}, "kind": "terminal", "terminal": {"strip": uid(10), "seq": 1, "designation": term_desig}}),
+            json!({"$k": "function", "id": uid(12), "device": uid(11), "def": uid(30)}),
+        ];
+        let other_cp_name = match other_pin {
+            Some(pin) => {
+                raw.push(json!({"$k": "device", "id": uid(20), "tag": {"letter": "M", "counter": 1}}));
+                pin
+            }
+            None => {
+                raw.push(json!({"$k": "device", "id": uid(19), "tag": {"letter": "X", "counter": 2}, "kind": "terminal_strip", "strip": {}}));
+                raw.push(json!({"$k": "device", "id": uid(20), "tag": {"letter": "X", "counter": 3}, "kind": "terminal", "terminal": {"strip": uid(19), "seq": 1, "designation": "7"}}));
+                "a"
+            }
+        };
+        raw.push(json!({"$k": "function", "id": uid(21), "device": uid(20), "def": uid(31)}));
+        let kind = if shield_core {
+            raw.push(json!({"$k": "device", "id": uid(50), "tag": {"letter": "W", "counter": 1}, "kind": "cable", "cable": {}}));
+            raw.push(
+                json!({"$k": "conductor", "id": uid(51), "cable": uid(50), "core": "SHIELD", "shield": true}),
+            );
+            json!({"core": uid(51)})
+        } else {
+            json!("wire")
+        };
+        raw.push(json!({
+            "$k": "connection",
+            "id": uid(40),
+            "a": {"cp": [uid(12), 0]},
+            "b": {"cp": [uid(21), 0]},
+            "kind": kind
+        }));
+        if ptype.is_some() || voltage.is_some() {
+            let mut def =
+                json!({"$k": "potential_def", "id": uid(60), "at": {"cp": [uid(12), 0]}, "name": "P"});
+            if let Some(t) = ptype {
+                def["ptype"] = json!(t);
+            }
+            if let Some(v) = voltage {
+                def["voltage"] = json!(v);
+            }
+            raw.push(def);
+        }
+        let records: Vec<Record> = raw
+            .into_iter()
+            .map(|v| serde_json::from_value(v).unwrap())
+            .collect();
+        let model = Model::from_records(project, records, vec![fndef(30, "a"), fndef(31, other_cp_name)])
+            .expect("valid test model");
+        (model, Id::from_uuid(ew_ids::Uuid::from_u128(40)))
+    }
+
+    /// Doc 08 §7.2.1 rule 8: `is_shield_wire` / `core_needs` takes a shield core, or a wire named `SH`/`SH<n>`/`SHIELD`
+    /// (any case) ONLY where its potential says PE or FE; every other wire is not the shield's.
+    #[test]
+    fn rule_8_shield_wire_table() {
+        use CorePlace::{Core, GreenYellow, Shield};
+        let cases = [
+            (
+                "shield core always Shield",
+                "U",
+                Some("U1"),
+                Some("l1"),
+                Some("400"),
+                true,
+                Shield,
+            ),
+            (
+                "SH terminal to PE pin on PE",
+                "SH",
+                Some("PE"),
+                Some("pe"),
+                None,
+                false,
+                Shield,
+            ),
+            (
+                "sh lowercase terminal to PE pin on PE",
+                "sh",
+                Some("PE"),
+                Some("pe"),
+                None,
+                false,
+                Shield,
+            ),
+            (
+                "SH terminal to terminal 7 on FE",
+                "SH",
+                None,
+                Some("fe"),
+                None,
+                false,
+                Shield,
+            ),
+            (
+                "PLC signal from SH4 to terminal 7",
+                "SH4",
+                None,
+                None,
+                None,
+                false,
+                Core,
+            ),
+            (
+                "M without voltage from SH to terminal 7",
+                "SH",
+                None,
+                Some("m"),
+                None,
+                false,
+                Core,
+            ),
+            (
+                "Signal from SH to terminal 7",
+                "SH",
+                None,
+                Some("signal"),
+                None,
+                false,
+                Core,
+            ),
+            (
+                "PEN from SH to terminal 7",
+                "SH",
+                None,
+                Some("pen"),
+                None,
+                false,
+                Core,
+            ),
+            (
+                "untyped wire from SH to terminal 7",
+                "SH",
+                None,
+                None,
+                None,
+                false,
+                Core,
+            ),
+            (
+                "SH terminal to U1 on L1 400V",
+                "SH",
+                Some("U1"),
+                Some("l1"),
+                Some("400"),
+                false,
+                Core,
+            ),
+            (
+                "U terminal to SH pin on L1 400V",
+                "U",
+                Some("SH"),
+                Some("l1"),
+                Some("400"),
+                false,
+                Core,
+            ),
+            (
+                "S1 clamp to PE pin on PE",
+                "S1",
+                Some("PE"),
+                Some("pe"),
+                None,
+                false,
+                GreenYellow,
+            ),
+        ];
+        let mut failures = Vec::new();
+        for (name, term, other_pin, ptype, voltage, shield_core, want) in cases {
+            let (model, wire) = model_with(term, other_pin, ptype, voltage, shield_core);
+            let q = Q::new(&model);
+            let got = core_needs(&q, &[(&[wire], None)])[0].place;
+            if got != want {
+                failures.push(format!("{name}: got {got:?}, want {want:?}"));
+            }
+        }
+        assert!(
+            failures.is_empty(),
+            "rule 8 unit table failures:\n{}",
+            failures.join("\n")
+        );
     }
 }

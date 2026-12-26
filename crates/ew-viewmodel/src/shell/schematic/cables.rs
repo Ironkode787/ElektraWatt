@@ -31,7 +31,8 @@ use super::State;
 use crate::canvas::PageId;
 use crate::key;
 use crate::shell::forms::{
-    BUS_CABLE, CABLE_FROM_WIRES, CABLE_NEW, NEW_BUS_PART, NEW_CABLE_TYPE, coreless, retype,
+    BUS_CABLE, CABLE_FROM_WIRES, CABLE_NEW, NEW_BUS_PART, NEW_CABLE_TYPE, SKIPPED_CABLE_PREFIX,
+    cable_part_choice, cable_refused_text, coreless, retype,
 };
 use crate::shell::whole::Area;
 use crate::shell::{Dialog, FormDialog, FormField, Mode, Outcome, failed};
@@ -106,7 +107,7 @@ impl Area<State> {
                 }
                 Mode::Gui => {
                     let options = new_cable_options(&project.session);
-                    let form = Self::cable_form(
+                    let mut form = Self::cable_form(
                         CABLE_NEW,
                         key!("cable-new-title"),
                         key!("dialog-create"),
@@ -114,6 +115,14 @@ impl Area<State> {
                         key!("form-cable-part"),
                         options,
                     );
+                    if let Some(first) = form
+                        .fields
+                        .first()
+                        .and_then(|f| f.options.iter().find(|o| o.0 != NEW_CABLE_TYPE))
+                        .map(|o| o.0.clone())
+                    {
+                        form.fields[0].value = first;
+                    }
                     self.read_without_gland();
                     self.open_dialog(Dialog::Form(form))
                 }
@@ -339,13 +348,12 @@ impl Area<State> {
         (self.state().without_gland.get(value("part")?)).map(strings::render)
     }
 
-    /// Why the Cable form `form` proposes the size it does, while the type is still the one proposed, before the note
-    /// that says how a type is written.
+    /// Why the Cable form `form` proposes the size it does (or why no part fits, rule 5), while the type is still what
+    /// the form opened with.
     pub(in crate::shell) fn cable_size_note(&self, form: &FormDialog) -> Option<String> {
-        let (proposed, why) = self.state().size_from.as_ref()?;
+        let (proposed, note) = self.state().size_from.as_ref()?;
         let typed = form.fields.iter().find(|f| f.name == "type")?;
-        let stands = form.action == CABLE_FROM_WIRES && typed.value == *proposed;
-        stands.then(|| format!("{why} {}", strings::text(key!("form-cable-type-note"))))
+        (form.action == CABLE_FROM_WIRES && typed.value == *proposed).then(|| note.clone())
     }
 
     /// Why the wire `wire` has the cross-section it has, in the words of its Cross-section row; `None` where it is set
@@ -361,6 +369,19 @@ impl Area<State> {
             key!("form-cable-size-from"),
             &[&size, &self.wire_words(wire), &strings::render(via)],
         ))
+    }
+
+    /// Why a wire whose drawn size exceeds the chosen cable size was not counted (doc 08 §7.2.1 rule 1): a shared
+    /// return drawn thicker in the cabinet than the cable's own wires.
+    fn size_under_words(&self, wire: Uuid) -> Option<String> {
+        let sheet = self.project_session()?.property_sheet(&[wire]);
+        let (_, csa_row) = crate::properties::find_row(&sheet, "connection/derived.csa")?;
+        let size = strings::measured(&crate::properties::value_text(csa_row));
+        let name = crate::properties::find_row(&sheet, "connection/derived.potential")
+            .map(|(_, r)| crate::properties::value_text(r))
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| self.wire_words(wire));
+        Some(strings::format(key!("form-cable-size-under"), &[&name, &size]))
     }
 
     /// Reads the parts of the Cable form's list that no gland can be proposed for ([`Self::cable_part_note`]).
@@ -536,6 +557,16 @@ impl Area<State> {
                 false
             ))),
         };
+        // One `cable.apply`, the length with it: one undo step, whole or not at all. Checked first so a cable part
+        // that cannot take these wires is refused with the same sentence its greyed row shows.
+        let command =
+            match project
+                .session
+                .cable_apply(cable, frozen, &type_text, &rows, length, pre_assembled)
+            {
+                Ok(command) => command,
+                Err(refused) => return self.form_failed(CABLE_FROM_WIRES, cable_refused_text(&refused)),
+            };
         // Every selected wire becomes a core of a new cable, or nothing is made and the form says which wire cannot.
         if cable.is_none() {
             let cores = project
@@ -543,27 +574,16 @@ impl Area<State> {
                 .cable_type(None, &row_wires, &type_text)
                 .map(|(c, _)| c)
                 .unwrap_or_default();
-            let words: Vec<(String, String)> = rows
+            let places = project.session.core_places(&row_wires);
+            let words: Vec<(String, String, ew_api::window::CorePlace)> = rows
                 .iter()
-                .map(|(w, core)| (self.wire_words(*w), core.clone()))
+                .zip(places)
+                .map(|((w, core), place)| (self.wire_words(*w), core.clone(), place))
                 .collect();
             if let Some(message) = coreless(&cores, &words).filter(|_| !cores.is_empty()) {
                 return self.form_failed(CABLE_FROM_WIRES, strings::render(&message));
             }
         }
-        // One `cable.apply`, the length with it: one undo step, whole or not at all.
-        let command =
-            match project
-                .session
-                .cable_apply(cable, frozen, &type_text, &rows, length, pre_assembled)
-            {
-                Ok(command) => command,
-                Err(refused) => {
-                    let args: Vec<&str> = refused.args.iter().map(String::as_str).collect();
-                    let message = strings::format(Key::run_time(refused.key), &args);
-                    return self.form_failed(CABLE_FROM_WIRES, message);
-                }
-            };
         if let Some(cmd) = &command {
             match self.commit_from_host(cmd) {
                 Outcome::Done => {}
@@ -635,25 +655,17 @@ impl Area<State> {
                 // One Cable form in two uses: the cable type, the tag, the length, then the cores (here) or
                 // the plugs (a bus line's).
                 let mut fields = Vec::new();
-                let mut type_text = form.type_text.clone();
-                let mut pre_assembled = form.pre_assembled;
+                let type_text = form.type_text.clone();
+                let pre_assembled = form.pre_assembled;
+                let mut cable_other = std::collections::BTreeSet::new();
+                let mut can_choose = true;
                 if form.cable.is_none() {
-                    let options = from_wires_options(&project.session, &wires, &form.type_text);
-                    // The best part that fits, else no part (never New cable type…, the list's last entry). For a
-                    // device's lead the part proposed for it, else the size.
-                    let best = if form.lead {
-                        options.iter().find(|o| o.0 == form.type_text)
-                    } else {
-                        options.get(1)
-                    };
-                    let value = best
-                        .map(|o| o.0.clone())
-                        .filter(|v| v != NEW_CABLE_TYPE)
-                        .unwrap_or_default();
-                    if !value.is_empty() {
-                        type_text.clone_from(&value);
-                    }
-                    pre_assembled = project.session.maker_made(&wires, &type_text);
+                    let offers = project.session.cable_type_offers(&wires);
+                    can_choose = (offers.iter()).any(|o| !matches!(o.fit, ew_api::window::CableFit::Skip(_)));
+                    cable_other = non_fitting_choosable(&offers);
+                    let options = from_wires_options(&offers);
+                    // One lookup turns the form's proposed type into the list's choice, for leads and other wires alike.
+                    let value = cable_part_choice(&options, &type_text);
                     fields.push(FormField {
                         label: None,
                         name: "part".into(),
@@ -694,11 +706,54 @@ impl Area<State> {
                 };
                 let row_wires: Vec<Uuid> = form.rows.iter().map(|r| r.0).collect();
                 retype(Some(&project.session), &row_wires, &mut dialog);
-                // A lead takes its size from its device's part.
-                let sized = (wires.first()).filter(|_| form.cable.is_none() && !form.lead);
-                let why = sized.and_then(|w| self.size_words(*w));
-                let typed = dialog.fields.iter().find(|f| f.name == "type");
-                let size_from = typed.map(|f| f.value.clone()).zip(why);
+                // Why the wires' size is what it is (doc 08 §7.2.1 rule 1), plus a sentence when a shared
+                // return is drawn thicker in the cabinet, or rule 5's line when no part fits.
+                let show_size_note = form.cable.is_none() && (!form.lead || form.type_text.is_empty());
+                let why = form
+                    .size_wire
+                    .filter(|_| show_size_note)
+                    .and_then(|w| self.size_words(w));
+                let under = form
+                    .under_drawn_wire
+                    .filter(|_| show_size_note)
+                    .and_then(|w| self.size_under_words(w));
+                let why = match (why, under) {
+                    (Some(w), Some(u)) => Some(format!("{w} {u}")),
+                    (Some(w), None) => Some(w),
+                    (None, Some(u)) => Some(u),
+                    (None, None) => None,
+                };
+                let typed = dialog
+                    .fields
+                    .iter()
+                    .find(|f| f.name == "type")
+                    .map(|f| f.value.clone())
+                    .unwrap_or_default();
+                let size_from = if form.cable.is_none() && typed.is_empty() {
+                    if !form.written_size.is_empty() {
+                        let mut note = strings::format(key!("form-cable-none-fits"), &[&form.written_size]);
+                        if let Some(why) = why {
+                            note.push(' ');
+                            note.push_str(&why);
+                        }
+                        Some((String::new(), note))
+                    } else {
+                        let note = if can_choose {
+                            key!("form-cable-none-fits-wires")
+                        } else {
+                            key!("form-cable-none-takes-wires")
+                        };
+                        Some((String::new(), strings::text(note).to_owned()))
+                    }
+                } else {
+                    why.map(|w| {
+                        (
+                            typed,
+                            format!("{w} {}", strings::text(key!("form-cable-type-note"))),
+                        )
+                    })
+                };
+                self.state_mut().cable_other = cable_other;
                 self.state_mut().size_from = size_from;
                 self.state_mut().tick_set = false;
                 self.read_without_gland();
@@ -708,76 +763,174 @@ impl Area<State> {
     }
 }
 
-/// New cable…'s list: the cable parts by their number and description, then New cable type….
+/// New cable…'s list: New cable type… first (in sight), then the cable parts by their number and description,
+/// naming shielded cables when their description, in whichever language it is written, does not say so.
 fn new_cable_options(session: &ew_api::Session) -> Vec<(String, String)> {
-    session
-        .layout_part_offers("cable")
-        .iter()
-        .map(|o| {
-            let words = if o.description.is_empty() {
+    let shielded_word = strings::text(key!("form-cable-shielded"));
+    let says_shielded = |words: &str| {
+        let words = words.to_lowercase();
+        (strings::shipped_texts("form-cable-shielded").iter()).any(|(_, w)| words.contains(&w.to_lowercase()))
+    };
+    std::iter::once(new_type_entry())
+        .chain(session.layout_part_offers("cable").iter().map(|o| {
+            let mut words = if o.description.is_empty() {
                 o.number.clone()
             } else {
                 format!("{} \u{b7} {}", o.number, o.description)
             };
+            let has_shield = session
+                .create_cable(o.part)
+                .is_some_and(|cmd| cmd.conductors.iter().any(|c| c.shield));
+            if has_shield && !says_shielded(&words) {
+                words.push_str(" \u{b7} ");
+                words.push_str(shielded_word);
+            }
             (o.part.to_string(), words)
-        })
-        .chain([new_type_entry()])
+        }))
         .collect()
 }
 
-/// Cable…'s list of cable types for the wires `wires` and the size `proposed`: no part (the size typed), the cable
-/// parts that fit, best first, then New cable type….
-fn from_wires_options(session: &ew_api::Session, wires: &[Uuid], proposed: &str) -> Vec<(String, String)> {
-    std::iter::once((
-        String::new(),
-        strings::text(key!("form-cable-no-part")).to_owned(),
-    ))
-    .chain(session.cable_parts_for(wires, proposed))
-    .chain([new_type_entry()])
-    .collect()
+/// Part numbers of `offers` that can be chosen but do not fit (`ShieldFree`, `Thinner`, `NoSize`).
+fn non_fitting_choosable(offers: &[ew_api::window::CableTypeOffer]) -> std::collections::BTreeSet<String> {
+    use ew_api::window::CableFit;
+    offers
+        .iter()
+        .filter(|o| matches!(o.fit, CableFit::ShieldFree | CableFit::Thinner | CableFit::NoSize))
+        .map(|o| o.number.clone())
+        .collect()
+}
+
+/// Cable…'s list of cable types from `offers`: no part (the size typed), New cable type… in sight at the top, the
+/// choosable cable parts (`Fits`, `ShieldFree`, `Thinner`, `NoSize` in rule-3 order, noting what each is as a fact),
+/// and then the skipped cable parts greyed with [`ew_api::window::CableShort::text`].
+fn from_wires_options(offers: &[ew_api::window::CableTypeOffer]) -> Vec<(String, String)> {
+    use ew_api::window::{CableFit, CableShort};
+    let shielded_word = strings::text(key!("form-cable-shielded"));
+    let thinner_word = strings::text(key!("form-cable-thinner"));
+    let no_csa_word = strings::text(key!("form-cable-no-csa"));
+    let shield_free_word = strings::render(&CableShort::ShieldFree.text());
+    let mut out = vec![
+        (
+            String::new(),
+            strings::text(key!("form-cable-no-part")).to_owned(),
+        ),
+        new_type_entry(),
+    ];
+    for offer in offers {
+        let mut words = offer.words.clone();
+        match &offer.fit {
+            CableFit::ShieldFree => {
+                words.push_str(" \u{b7} ");
+                words.push_str(&shield_free_word);
+            }
+            CableFit::Thinner => {
+                words.push_str(" \u{b7} ");
+                words.push_str(thinner_word);
+            }
+            CableFit::NoSize => {
+                words.push_str(" \u{b7} ");
+                words.push_str(no_csa_word);
+            }
+            CableFit::Fits | CableFit::Skip(_) => {}
+        }
+        if offer.shielded {
+            words.push_str(" \u{b7} ");
+            words.push_str(shielded_word);
+        }
+        match &offer.fit {
+            CableFit::Skip(reason) => {
+                let why = strings::render(&reason.text());
+                out.push((
+                    format!("{SKIPPED_CABLE_PREFIX}{}", offer.number),
+                    format!("{words} \u{2014} {why}"),
+                ));
+            }
+            CableFit::Fits | CableFit::ShieldFree | CableFit::Thinner | CableFit::NoSize => {
+                out.push((offer.number.clone(), words));
+            }
+        }
+    }
+    out
 }
 
 impl Area<State> {
+    /// The three headings of Cable…'s list of cable types (doc 08 §7.2.1): "Fitting (n)" over those that `Fits`,
+    /// "Can be chosen, but do not fit (n)" over the rest that can be chosen (`ShieldFree`, `Thinner`, `NoSize`), and
+    /// "Cannot be chosen here (n)" over `Skip`.
+    pub(in crate::shell) fn cable_option_heading(&self, form: &FormDialog, choice: &str) -> Option<String> {
+        let options = &form.fields.iter().find(|f| f.name == "part")?.options;
+        let other = &self.state().cable_other;
+        let is_skip = |v: &str| v.starts_with(SKIPPED_CABLE_PREFIX);
+        let is_other = |v: &str| other.contains(v);
+        let is_fit = |v: &str| !v.is_empty() && v != NEW_CABLE_TYPE && !is_skip(v) && !is_other(v);
+        let first_fit = options.iter().find(|(v, _)| is_fit(v)).map(|(v, _)| v.as_str());
+        if first_fit == Some(choice) {
+            let count = options.iter().filter(|(v, _)| is_fit(v)).count();
+            return Some(strings::format(
+                key!("form-cable-heading-fit"),
+                &[&count.to_string()],
+            ));
+        }
+        let first_other = options.iter().find(|(v, _)| is_other(v)).map(|(v, _)| v.as_str());
+        if first_other == Some(choice) {
+            let count = options.iter().filter(|(v, _)| is_other(v)).count();
+            return Some(strings::format(
+                key!("form-cable-heading-other"),
+                &[&count.to_string()],
+            ));
+        }
+        let first_skip = options.iter().find(|(v, _)| is_skip(v)).map(|(v, _)| v.as_str());
+        if first_skip == Some(choice) {
+            let count = options.iter().filter(|(v, _)| is_skip(v)).count();
+            return Some(strings::format(
+                key!("form-cable-heading-unfit"),
+                &[&count.to_string()],
+            ));
+        }
+        None
+    }
+
     /// Back in the Cable form `form` after New cable type… saved the cable part `number`: the form's list again,
-    /// the new type in it and chosen (in Cable… from wires also as the type, its cores proposed again).
+    /// the new type in it and chosen (in Cable… from wires also as the type, its cores proposed again; if it cannot
+    /// take these wires, kept greyed and refused with the same reason).
     pub(in crate::shell) fn cable_type_made(&mut self, mut form: FormDialog, number: &str) {
         let Some(project) = &self.project else {
             return;
         };
-        let (mut options, value) = if form.action == CABLE_NEW {
+        if form.action == CABLE_NEW {
             let offers = project.session.layout_part_offers("cable");
-            let value = offers
+            let Some(value) = offers
                 .iter()
                 .find(|o| o.number == number)
-                .map(|o| o.part.to_string());
-            (new_cable_options(&project.session), value)
-        } else {
-            let wires = self.cable_wires();
-            let size = form
-                .fields
-                .iter()
-                .find(|f| f.name == "type")
-                .map(|f| f.value.clone())
-                .unwrap_or_default();
-            (
-                from_wires_options(&project.session, &wires, &size),
-                Some(number.to_owned()),
-            )
-        };
-        let Some(value) = value else {
+                .map(|o| o.part.to_string())
+            else {
+                self.dialog = Some(Dialog::Form(form));
+                return;
+            };
+            if let Some(f) = form.fields.iter_mut().find(|f| f.name == "part") {
+                f.options = new_cable_options(&project.session);
+            }
+            self.read_without_gland();
             self.dialog = Some(Dialog::Form(form));
+            self.set_form_field("part", &value);
             return;
-        };
-        // A type that does not fit the wires is listed all the same: it is the one just made.
-        if !options.iter().any(|(v, _)| *v == value) {
-            options.insert(options.len() - 1, (value.clone(), number.to_owned()));
         }
+        let wires = self.cable_wires();
+        let offers = project.session.cable_type_offers(&wires);
+        let cable_other = non_fitting_choosable(&offers);
+        let options = from_wires_options(&offers);
+        let chosen = cable_part_choice(&options, number);
         if let Some(f) = form.fields.iter_mut().find(|f| f.name == "part") {
             f.options = options;
         }
+        self.state_mut().cable_other = cable_other;
         self.read_without_gland();
         self.dialog = Some(Dialog::Form(form));
-        self.set_form_field("part", &value);
+        if chosen.is_empty() || chosen.starts_with(SKIPPED_CABLE_PREFIX) {
+            self.set_form_field("type", number);
+        } else {
+            self.set_form_field("part", &chosen);
+        }
     }
 }
 

@@ -14,6 +14,7 @@
 use std::fmt::Write as _;
 
 use ew_caex::escape;
+use ew_mltext::LangTag;
 use ew_plcaddr::Purpose;
 
 use crate::image::Projection;
@@ -31,7 +32,7 @@ pub struct GvlOptions {
     pub date: String,
     /// The version of the writing program.
     pub writer_version: String,
-    /// The language of the documentation; `None`: the text without a language.
+    /// The language the documentation's texts are printed in ([`ew_mltext::MlText::text_in`]).
     pub lang: Option<String>,
 }
 
@@ -46,6 +47,7 @@ pub fn write_gvl(projection: &Projection, options: &GvlOptions) -> String {
     let iec = ew_derive::builtin_profiles()
         .iter()
         .find(|p| p.reference().starts_with("iec-61131-3@"));
+    let lang: Option<LangTag> = options.lang.as_deref().and_then(|l| l.parse().ok());
     let name = escape(&projection.image.project.name);
     let stamp = format!("{}T00:00:00", options.date);
     let mut s = String::from("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n");
@@ -100,14 +102,9 @@ pub fn write_gvl(projection: &Projection, options: &GvlOptions) -> String {
                 );
             }
         }
-        let text = info.function_text.as_ref().and_then(|t| {
-            options
-                .lang
-                .as_deref()
-                .and_then(|l| l.parse().ok())
-                .and_then(|l| t.text_for(&l))
-                .or_else(|| t.as_neutral())
-        });
+        let text = (info.function_text.as_ref())
+            .map(|t| t.text_in(lang.as_ref()))
+            .filter(|t| !t.is_empty());
         let documentation: Vec<&str> = text.into_iter().chain(info.pin.as_deref()).collect();
         if !documentation.is_empty() {
             let _ = writeln!(

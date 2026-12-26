@@ -10,10 +10,11 @@ use ew_derive::{
 };
 use ew_ids::Id;
 use ew_mltext::{MlText, NaturalKey, natural_key};
-use ew_schema::{Channel, ChannelKind, Device, Endpoint, ReportBlock, ReportKind};
+use ew_schema::{Channel, ChannelKind, Device, Endpoint, ReportBlock, ReportKind, Representation};
 
 use super::conn::{put, words_cell};
 use crate::kind::{EmbeddedLayout, ReportKindDef};
+use crate::names::Names;
 use crate::rowset::{Cell, CellType, ColumnDef, LinkRef, LinkTarget, Row, RowId, RowKey, RowSet};
 
 /// The PLC overview.
@@ -44,7 +45,7 @@ impl ReportKindDef for PlcOverview {
 
     fn columns(&self) -> Vec<ColumnDef> {
         vec![
-            ColumnDef::new("module", CellType::Ident, text!("column-module")).weighted(9),
+            ColumnDef::new("module", CellType::Tag, text!("column-module")).weighted(9),
             ColumnDef::new("part", CellType::Ident, text!("column-part")).weighted(8),
             ColumnDef::new("address", CellType::Address, text!("column-address")).weighted(8),
             ColumnDef::new("channel", CellType::Number, text!("column-channel")).weighted(7),
@@ -56,7 +57,7 @@ impl ReportKindDef for PlcOverview {
             ColumnDef::new("symbol", CellType::Ident, text!("column-symbol")).weighted(9),
             ColumnDef::new("function", CellType::Text, text!("column-function-text")).weighted(12),
             ColumnDef::new("process_tag", CellType::Ident, text!("column-process-tag")).weighted(11),
-            ColumnDef::new("terminal", CellType::Ident, text!("column-terminal")).weighted(9),
+            ColumnDef::new("terminal", CellType::Tag, text!("column-terminal")).weighted(9),
             ColumnDef::new("target", CellType::Tag, text!("column-target")).weighted(11),
             ColumnDef::new("state", CellType::Text, text!("column-state")).weighted(10),
             ColumnDef::new("page", CellType::CellRef, text!("column-page")).weighted(8),
@@ -189,7 +190,7 @@ fn ident(text: Option<&str>) -> Cell {
 
 fn plc_row(q: &Q, columns: &[ColumnDef], r: &PlcRow) -> Row {
     let mut cells = vec![Cell::Empty; columns.len()];
-    put(columns, &mut cells, "module", Cell::Ident(short_tag(q, r.module)));
+    put(columns, &mut cells, "module", Cell::Tag(r.module));
     if let Some((part, _)) = ew_derive::module_part(q, r.module) {
         put(
             columns,
@@ -230,12 +231,13 @@ fn plc_row(q: &Q, columns: &[ColumnDef], r: &PlcRow) -> Row {
         "process_tag",
         ident(r.text.process_tag.as_deref()),
     );
+    let names = Names::new(q);
     // The terminals on the way, each once: the trace names both clamps it passes.
     let mut passed: Vec<String> = (r.passed.iter())
-        .filter_map(|cp| Some(short_tag(q, super::conn::device_of(q, cp.function)?)))
+        .filter_map(|cp| Some(names.device(super::conn::device_of(q, cp.function)?)))
         .collect();
     passed.dedup();
-    put(columns, &mut cells, "terminal", Cell::ident(&passed.join(", ")));
+    put(columns, &mut cells, "terminal", names.neutral(&passed.join(", ")));
     if let Some(d) = r.target_device {
         put(columns, &mut cells, "target", Cell::Tag(d));
     }
@@ -261,11 +263,16 @@ pub(super) fn address_cell(address: &ChannelAddr) -> Cell {
 
 /// Sets the `page` cell of a channel row, the frame cell of the bound coil's representation (or of the target), and
 /// returns the row's link to the bound CP, the coil's position (doc 10 §5): shared by the PLC overview and the I/O
-/// list.
+/// list. A channel without a target is drawn on its card alone: nothing, or the page of its share of a card that is
+/// drawn over several.
 pub(super) fn page_cell(q: &Q, columns: &[ColumnDef], cells: &mut [Cell], r: &PlcRow) -> Vec<LinkRef> {
     let page_col = columns.iter().position(|c| c.key == "page");
     let mut links = Vec::new();
-    if let Some(rep) = r.rep {
+    let shared = |rep: &Id<Representation>| {
+        let idx = q.idx();
+        (idx.functions_of_device(r.module)).any(|f| idx.reps_of_function(f).any(|other| other != *rep))
+    };
+    if let Some(rep) = r.rep.filter(|rep| r.target.is_some() || shared(rep)) {
         let cell = q.get::<RepAnchorCell>(rep).as_ref().clone();
         if let (Some(cell), Some(page)) = (cell, q.reps().get(rep).map(|x| x.page)) {
             put(columns, cells, "page", Cell::CellRef(PageRef::Drawn(page), cell));

@@ -32,6 +32,19 @@ pub(super) fn keyed(key: &str, text: &'static str, key_column: bool) -> NavColum
     column(key, super::key_text(text), key_column)
 }
 
+/// The columns the table Air consumption and force opens on after its key: those its report's page prints but
+/// Cylinder, for which the dock has no room at 1920 × 1080 and which Part names (doc 11 §5.7).
+pub fn air_opening_columns() -> Vec<String> {
+    (ew_reports::Registry::builtin().get(&ReportKind::AirConsumption))
+        .map(|k| {
+            (k.columns().into_iter().skip(1))
+                .filter(|c| !c.offered && c.key != "cylinder")
+                .map(|c| c.key)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// The columns of a report kind, the first one the key column, each headed by the list's own heading (in every
 /// language of the list texts) except the columns `own` heads by the session's words (key, `column-…`), where the
 /// navigator words a heading apart from the printed list.

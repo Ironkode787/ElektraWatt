@@ -26,7 +26,7 @@ use crate::catalog::{
 };
 use crate::eplan::FndefMap;
 use crate::part_cable::{PRE_ASSEMBLED, TickAndUnit};
-use crate::part_editor::{PartDraftError, PartSheet};
+use crate::part_editor::{DraftMessage, PartDraftError, PartSheet};
 use crate::part_store::{Functions, Word, put};
 use crate::{Session, library};
 
@@ -330,6 +330,18 @@ impl PartialEq for PartsSet {
 }
 
 impl PartsSet {
+    /// How many findings of the file its report does not list, in a sentence of `lang`; `None` where it lists all.
+    pub fn not_listed_said(&self, lang: &str) -> Option<String> {
+        (self.import.report.entries.iter())
+            .find(|e| {
+                e.code == crate::import::Code::LIMIT
+                    && e.location
+                        .as_ref()
+                        .is_none_or(|l| l.line.is_none() && l.member.is_none())
+            })
+            .map(|e| crate::import::said(&e.say, lang))
+    }
+
     /// How many rows are new, changed, the same (repeats counted with them) and refused.
     pub fn counts(&self) -> (usize, usize, usize, usize) {
         let mut c = (0, 0, 0, 0);
@@ -593,8 +605,9 @@ impl Session {
         if let Ok(k) = serde_json::from_value(Value::String(sheet.text("kind").to_owned())) {
             shape.kind = k;
         }
-        // A cable's cores: a count gives that many numbered cores of the cross-section's column, as the sheet's Cores
-        // form makes them ("Cores: n, Named: Numbers"); an empty count leaves the cores as they are.
+        // A cable's cores: a count gives that many numbered cores of the cross-section's column, else of the part it is
+        // like, as the sheet's Cores form makes them ("Cores: n, Named: Numbers"). An empty count, or the count of the
+        // cores it has already, leaves the cores as they are.
         let cable = shape.kind == ew_schema::PartKind::Cable;
         let cell = |m: &str| {
             texts
@@ -603,8 +616,29 @@ impl Session {
                 .filter(|t| !t.is_empty())
         };
         let (count, csa) = (cell(CABLE_CORES[0]), cell(CABLE_CORES[1]));
-        if cable && let Some(n) = count {
-            let cores = Member::field(CABLE_CORES[0]);
+        let as_it_is = (held.is_some() || texts.contains_key(&Member::Like))
+            && count.is_some_and(|n| n == sheet.text("cable.cores").trim());
+        if cable
+            && !as_it_is
+            && let Some(n) = count
+        {
+            let (cores, size) = (Member::field(CABLE_CORES[0]), Member::field(CABLE_CORES[1]));
+            // Neither the row nor the part it is like gives them a size: the column that would is named.
+            if csa.is_none() && sheet.text("cable.csa").trim().is_empty() {
+                let column = if headers.contains_key(&size) {
+                    &size
+                } else {
+                    &cores
+                };
+                let member = ew_derive::part_fields::member_text(&size.name(), "");
+                return Err(refused(
+                    column,
+                    PartDraftError::Field(DraftMessage {
+                        field: "cable.csa".to_owned(),
+                        text: text!("error-cable-row-no-size", n, member),
+                    }),
+                ));
+            }
             for (f, v) in [
                 ("cable.marking", "numbers"),
                 ("cable.pe", "false"),
@@ -833,21 +867,27 @@ impl Session {
         let norm = ew_interop_api::pn_norm(text);
         let mut found = self.parts_numbered(&norm).map(|(c, ..)| c);
         let first = found.next().ok_or_else(|| SetRefusal::Like(text.to_owned()))?;
-        let maker = |c: &LibCopy<Part>| self.library_manufacturer(&c.item.manufacturer);
-        let mut makers = vec![maker(&first)];
-        for c in found {
-            if !makers.iter().any(|m| self.names_maker(&c.item.manufacturer, m)) {
-                makers.push(maker(&c));
-            }
-        }
+        let makers = self.makers_of(std::iter::once(&first).chain(&found.collect::<Vec<_>>()));
         if makers.len() == 1 {
             return Ok(first);
         }
-        makers.sort_by(|a, b| ew_mltext::natural_cmp(a, b));
         Err(SetRefusal::LikeSeveral {
             number: text.to_owned(),
             makers,
         })
+    }
+
+    /// The makers of `parts` by name, each once, in the names' order: a number that several have names no one part.
+    pub(crate) fn makers_of<'a>(&self, parts: impl IntoIterator<Item = &'a LibCopy<Part>>) -> Vec<String> {
+        let mut makers: Vec<String> = Vec::new();
+        for c in parts {
+            let name = self.library_manufacturer(&c.item.manufacturer);
+            if !(makers.iter()).any(|m| *m == name || self.names_maker(&c.item.manufacturer, m)) {
+                makers.push(name);
+            }
+        }
+        makers.sort_by(|a, b| ew_mltext::natural_cmp(a, b));
+        makers
     }
 
     /// The parts he can read whose number `pn_norm` reads as `norm`: those of My parts first, then those the project

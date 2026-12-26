@@ -804,7 +804,7 @@ to a station). `fluid.line.draw` is `connection.draw` with kind `fluid`; `valve_
 is built (§5.5); `RouteTubes` is 1.x.
 
 `valve.set_occupancy {module, position, occupancy, copies?}`
-(`{"valve": {state, part?}}`, `{"blank": {part?}}` or `"empty"`, one undo step; a blank removes the valve with its
+(`{"valve": {state, part?, part_variant?}}`, `{"blank": {part?}}` or `"empty"`, one undo step; a blank removes the valve with its
 delete plan and makes a `blanking_plate` child with the position's tag; a new valve of a part with a PLC section is
 refused as `valve.add` refuses it) and `fluid.port.close {function, idx,
 closure?, copies?}` (refused on a port that is no fluid port or has a fluid line; a line drawn to a closed port takes
@@ -820,5 +820,7 @@ or moved device joins it as `assembly.attach` makes it, in the same undo step: a
 supply plate (its function a supply's, or a part whose fluid section taps a gallery) without a position; a device already on it, any other device,
 and a valve when no position is free, stay as they are. A valve symbol inside a valve terminal's box is a new device,
 never an auxiliary function of the terminal ([06](06-schematic-editor.md) §2.7). The toast names the position. A
-valve's **Valve position** is a Main row of Properties, typed into to move it to a free position (`assembly.attach`).
+valve's or a blanking plate's **Valve position** is a Main row of Properties, typed into to move it to a free position
+(`assembly.attach`). Another child of the terminal, a supply plate, has the row only while it has a number (an older
+project), and emptying it takes the number off. A supply plate feeds and stays the terminal's supply with a number too.
 

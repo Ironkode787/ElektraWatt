@@ -220,23 +220,23 @@ impl Area<State> {
             Ok(s) => s,
             Err(why) => return self.import_failed(name, &why),
         };
+        let (errors, warnings, infos) = ew_api::import::migration_counts(&session);
         self.dialog = None;
         self.close_project(&leave);
         let outcome = self.create_and_install(&leave, session, dir, key!("error-import-write"), None);
         if outcome == Outcome::Done {
+            self.show_import_findings();
+            let devices = batch.report.stats.per_kind.get("device").copied().unwrap_or(0);
             self.notify(
                 strings::format(
                     key!("toast-eplan-report-imported"),
                     &[
                         name,
-                        &batch
-                            .report
-                            .stats
-                            .per_kind
-                            .get("device")
-                            .copied()
-                            .unwrap_or(0)
-                            .to_string(),
+                        &strings::format_count(crate::count_key!("import-card-devices"), devices as usize),
+                        &strings::format_count(
+                            crate::count_key!("import-card-findings"),
+                            errors + warnings + infos,
+                        ),
                     ],
                 ),
                 false,

@@ -17,9 +17,9 @@ use ew_ids::Id;
 use ew_mltext::{NaturalKey, natural_key};
 use ew_rds::Aspect;
 use ew_schema::{
-    Carrier, CarrierKind, CarrierParams, CarrierRef, CategoryKey, Device, Enclosure, LayoutSpace, LibCopy,
-    MechData, MountKind, MountingSurface, Page, Part, PartRef, PartUse, Placement, Realisation, Realised,
-    StructureNode,
+    Carrier, CarrierKind, CarrierParams, CarrierRef, CategoryKey, Device, Enclosure, Function, LayoutSpace,
+    LibCopy, MechData, MountKind, MountingSurface, Page, Part, PartRef, PartUse, Placement, Realisation,
+    Realised, StructureNode,
 };
 use ew_units::{Nm, Pt2, Rect};
 
@@ -28,7 +28,7 @@ use super::fit::Profile;
 use super::pose::{Quarter, clip_offset};
 use crate::Q;
 use crate::query::{Policy, Query};
-use crate::structure::{DevicesByStructure, PageDisplayStructure, StructureOf};
+use crate::structure::{DevicesByStructure, PageDisplayStructure, StructureOf, structure_parent};
 use crate::tag::DeviceTag;
 
 /// The side of the unknown footprint: a 20 × 20 mm square about the pose.
@@ -40,6 +40,22 @@ pub const UNKNOWN_SIDE: i64 = 20_000_000;
 pub fn is_earth_point(category: &CategoryKey) -> bool {
     let (a, _, c) = category;
     a.as_str() == "EarthingBar" && c.as_str() == "Point"
+}
+
+/// Whether the function `f` is a bar or a point of the family `EarthingBar`.
+pub fn is_earthing(q: &Q, f: Id<Function>) -> bool {
+    let def = q.functions().get(f).and_then(|f| q.fndefs().get(f.def));
+    def.is_some_and(|d| d.item.category.0.as_str() == "EarthingBar")
+}
+
+/// Whether the device of the function `f` may carry an earth on to others (doc 08 §3.7): a terminal, an earthing bar or
+/// an earth symbol. Any other device takes the earth of those behind it along when it is taken out.
+pub fn carries_earth(q: &Q, f: Id<Function>) -> bool {
+    is_earthing(q, f)
+        || q.functions()
+            .get(f)
+            .and_then(|f| q.devices().get(f.device?))
+            .is_some_and(|d| d.aspects.terminal.is_some())
 }
 
 /// Whether a device is an earth connection (D8 case 8): it has functions, every one drawn with an earth point
@@ -86,12 +102,6 @@ fn mech_of(q: &Q, part: Id<Part>) -> Option<&MechData> {
 /// The mount kind of a part use's part (`None`: the part has no `mech.mount_kind`, or the copy is missing).
 fn mount_kind_of(q: &Q, part: &PartRef) -> Option<MountKind> {
     mech_of(q, part.copy).and_then(|m| m.mount_kind.clone())
-}
-
-/// Whether a mount kind mounts the part in its own right (D8 case 5): every kind but `none` and `on_parent`, a kind of a
-/// newer format included.
-fn mounts(kind: &MountKind) -> bool {
-    !matches!(kind, MountKind::None | MountKind::OnParent)
 }
 
 /// The terminals of a strip in strip order (`seq`, then ID).
@@ -380,7 +390,7 @@ impl Query for LayoutExemptDevices {
 
 /// Whether a mount kind of the device's parts mounts it in a cabinet in its own right (D8 case 5).
 fn a_part_mounts(q: &Q, device: &Device) -> bool {
-    (device.parts.iter()).any(|u| mount_kind_of(q, &u.part).as_ref().is_some_and(mounts))
+    (device.parts.iter()).any(|u| mount_kind_of(q, &u.part).as_ref().is_some_and(MountKind::mounts))
 }
 
 /// `cabinets()` (doc 13 §2.1): every location a cabinet holds, with that cabinet's location, the nearest at or above it
@@ -476,7 +486,7 @@ fn mountability_of_kind(q: &Q, dev: Id<Device>, device: &Device) -> Mountability
     }
     let kinds: Vec<Option<MountKind>> = device.parts.iter().map(|u| mount_kind_of(q, &u.part)).collect();
     // The primary part where it mounts by itself, the uses without an added-part number first ([`primary_index`]).
-    let primary = primary_index(q, device).filter(|i| kinds[*i].as_ref().is_some_and(mounts));
+    let primary = primary_index(q, device).filter(|i| kinds[*i].as_ref().is_some_and(MountKind::mounts));
     let with_parent = primary.is_none() && !kinds.is_empty() && kinds.iter().all(Option::is_some);
     // 5: one whose every part mounts on its parent is asked for that parent first (6), which `on_what` names.
     if !with_parent && device_placement(q, device).is_none() && crate::mounted_port(q, dev).is_some() {
@@ -497,7 +507,7 @@ fn mountability_of_kind(q: &Q, dev: Id<Device>, device: &Device) -> Mountability
                 .filter(|(j, (u, k))| {
                     *j == i
                         || *k == &Some(MountKind::DoorCutout)
-                        || (u.added.is_some() && k.as_ref().is_some_and(mounts))
+                        || (u.added.is_some() && k.as_ref().is_some_and(MountKind::mounts))
                 })
                 .map(|(_, (u, _))| u.clone())
                 .collect();
@@ -648,13 +658,20 @@ impl Query for Unplaced {
 /// natural order of their full tag (then ID): the devices no layout space lists, which Auto-fill rail offers to give its
 /// cabinet's location.
 pub fn unlocated(q: &Q) -> Vec<Id<Device>> {
-    let mut out: Vec<(NaturalKey, Id<Device>)> = q
-        .devices()
-        .iter()
-        .filter(|(d, _)| super::device_place(q, Some(*d), None) == super::EndPlace::Inside)
-        .filter(|(d, device)| mountability_of_kind(q, *d, device).is_mountable())
-        .filter(|(_, device)| device_placement(q, device).is_none())
-        .map(|(d, _)| d)
+    by_tag(
+        q,
+        q.devices()
+            .iter()
+            .filter(|(d, _)| super::device_place(q, Some(*d), None) == super::EndPlace::Inside)
+            .filter(|(d, device)| mountability_of_kind(q, *d, device).is_mountable())
+            .filter(|(_, device)| device_placement(q, device).is_none())
+            .map(|(d, _)| d),
+    )
+}
+
+/// `devices` in natural order of their full tag (then ID).
+fn by_tag(q: &Q, devices: impl IntoIterator<Item = Id<Device>>) -> Vec<Id<Device>> {
+    let mut out: Vec<(NaturalKey, Id<Device>)> = (devices.into_iter())
         .map(|d| {
             let tag = q.get::<DeviceTag>(d);
             let full = tag.as_ref().as_ref().map_or("", |t| t.full.as_str());
@@ -665,38 +682,163 @@ pub fn unlocated(q: &Q) -> Vec<Id<Device>> {
     out.into_iter().map(|(_, d)| d).collect()
 }
 
-/// The [`unlocated`] devices drawn on a wiring page (multi-line or single-line; a strip through its terminals), each
-/// with whether it stands behind terminals, in the field: a wire or core from it ends, past junctions, at a
-/// terminal's field side (its strip's `field_side`), and every one does. What a layout page's Give location offers the
-/// cabinet's location in one step, the field devices unticked.
+/// Who has no location yet (doc 12 §5.6): the devices drawn on a wiring page (multi-line or single-line) without one,
+/// whatever their part says of mounting, placed or not, by tag, each with whether it stands outside the cabinet
+/// ([`stands_outside`]). A terminal, a child and a sensor on an actuator stand where their [`structure_parent`] does,
+/// which is listed for them; a cable, which runs between places, and an earth connection are not listed.
 pub fn unlocated_drawn(q: &Q) -> Vec<(Id<Device>, bool)> {
-    let (pages, reps) = (q.pages(), q.table::<ew_schema::Representation>());
-    let wiring = |f: Id<ew_schema::Function>| {
-        q.idx().reps_of_function(f).any(|r| {
-            reps.get(r).and_then(|r| pages.get(r.page)).is_some_and(|p| {
-                matches!(
-                    p.kind,
-                    ew_schema::PageType::MultiLine | ew_schema::PageType::SingleLine
-                )
-            })
+    let devices = q.devices();
+    let without = |d: Id<Device>| location_of(q, d).is_none();
+    let listed: BTreeSet<Id<Device>> = (devices.ids())
+        .filter(|d| without(*d) && on_wiring_page(q, *d))
+        .filter_map(|d| {
+            // As many steps as there are devices: a parent cycle no valid snapshot holds ends.
+            std::iter::successors(Some(d), |d| structure_parent(q, *d).filter(|p| without(*p)))
+                .take(devices.len())
+                .last()
         })
-    };
-    unlocated(q)
-        .into_iter()
         .filter(|d| {
-            std::iter::once(*d)
-                .chain(q.idx().terminals_of_strip(*d))
-                .any(|d| q.idx().functions_of_device(d).any(wiring))
+            (devices.get(*d)).is_some_and(|x| x.aspects.cable.is_none() && !is_earth_connection(q, x))
         })
-        .map(|d| (d, behind_terminals(q, d)))
+        .collect();
+    (by_tag(q, listed).into_iter())
+        .map(|d| (d, stands_outside(q, d)))
         .collect()
 }
 
-/// Whether every wire and core from `device` ends, past junctions and its own points, at a terminal's field side, and
-/// one does at least (see [`unlocated_drawn`]).
-fn behind_terminals(q: &Q, device: Id<Device>) -> bool {
+/// Whether a wiring page (multi-line or single-line) draws `device`.
+fn on_wiring_page(q: &Q, device: Id<Device>) -> bool {
+    let (pages, reps, idx) = (q.pages(), q.reps(), q.idx());
+    idx.functions_of_device(device)
+        .flat_map(|f| idx.reps_of_function(f))
+        .filter_map(|r| pages.get(reps.get(r)?.page))
+        .any(|p| {
+            matches!(
+                p.kind,
+                ew_schema::PageType::MultiLine | ew_schema::PageType::SingleLine
+            )
+        })
+}
+
+/// The locations a supply comes from (an external reference names them: "+Supply"): no cabinet of the project stands
+/// there.
+pub fn supply_locations(q: &Q) -> BTreeSet<Id<StructureNode>> {
+    q.external_refs().iter().filter_map(|(_, x)| x.location).collect()
+}
+
+/// Of the locations `of` takes, the one that most devices drawn on the wiring pages have; of equals the first in the
+/// structure's order. Never a supply's; `None` where no device has one.
+fn location_of_most(q: &Q, of: impl Fn(Id<StructureNode>) -> bool) -> Option<Id<StructureNode>> {
+    let supplies = supply_locations(q);
+    let mut count: BTreeMap<Id<StructureNode>, usize> = BTreeMap::new();
+    for d in q.devices().ids().filter(|d| on_wiring_page(q, *d)) {
+        if let Some(l) = location_of(q, d).filter(|l| !supplies.contains(l) && of(*l)) {
+            *count.entry(l).or_default() += 1;
+        }
+    }
+    crate::structure_order(q)
+        .into_iter()
+        .filter_map(|(l, _)| Some((*count.get(&l)?, l)))
+        .rev()
+        .max_by_key(|(n, _)| *n)
+        .map(|(_, l)| l)
+}
+
+/// The location Create enclosure… means, opened on `page` (doc 12 §5.6). First match wins, a supply's counting only as
+/// the first:
+///
+/// 1. that of the enclosure the page shows;
+/// 2. the one the page prints in its title block ([`PageDisplayStructure`], typed or derived);
+/// 3. the one most devices on the wiring pages have ([`location_of_most`]);
+/// 4. the only one with an enclosure; with several none, which is the person's to choose;
+/// 5. the first in the structure's order.
+pub fn proposed_cabinet_location(q: &Q, page: Option<Id<Page>>) -> Option<Id<StructureNode>> {
+    if let Some(shown) = page.and_then(|p| shown_location(q, p)) {
+        return Some(shown);
+    }
+    let supplies = supply_locations(q);
+    let printed = page.and_then(|p| q.get::<PageDisplayStructure>(p).node(Aspect::Location));
+    if let Some(known) = (printed.filter(|l| !supplies.contains(l))).or_else(|| location_of_most(q, |_| true))
+    {
+        return Some(known);
+    }
+    let laid = super::laid_locations(q);
+    let mut laid = laid.difference(&supplies);
+    match (laid.next(), laid.next()) {
+        (Some(_), Some(_)) => None,
+        (Some(only), None) => Some(*only),
+        (None, _) => {
+            let nodes = q.structure_nodes();
+            (crate::structure_order(q).into_iter().map(|(l, _)| l)).find(|l| {
+                !supplies.contains(l)
+                    && (nodes.get(*l))
+                        .is_some_and(|n| matches!(n.aspect, ew_schema::Open::Known(Aspect::Location)))
+            })
+        }
+    }
+}
+
+/// The location that devices outside the cabinet are proposed: of those outside every cabinet the one most devices on
+/// the wiring pages have ([`location_of_most`]).
+pub fn proposed_field_location(q: &Q) -> Option<Id<StructureNode>> {
+    location_of_most(q, |l| super::cabinet_of(q, l).is_none())
+}
+
+/// Whether `device`, which has no location, stands outside the cabinet as far as the project says (doc 12 §5.6): the
+/// guess the ticks of Give location… and Auto-fill rail… start from. First match wins:
+///
+/// 1. it stands on the machine ([`OnMachine`]): outside;
+/// 2. its every wire and core ends past junctions and its own points at a terminal's field side or, as a cable's core,
+///    at a device in the cabinet ([`hangs_outside`]): outside;
+/// 3. a part of it declares how it mounts (rail, screws, cut-out, busbar): inside; its parts all declare that they are
+///    not mounted: outside; a part mounted on its parent, or one that says nothing, leaves it to the next rule;
+/// 4. its category is field equipment (the category table's `field` flag, `ew_rds::category_flags`: a sensor, a motor):
+///    outside; anything else: inside.
+fn stands_outside(q: &Q, device: Id<Device>) -> bool {
+    if q.get::<OnMachine>(()).contains(&device) || hangs_outside(q, device) {
+        return true;
+    }
+    if let Some(d) = q.devices().get(device) {
+        if a_part_mounts(q, d) {
+            return false;
+        }
+        let not_mounted = |u: &PartUse| mount_kind_of(q, &u.part) == Some(MountKind::None);
+        if !d.parts.is_empty() && d.parts.iter().all(not_mounted) {
+            return true;
+        }
+    }
+    let (functions, fndefs) = (q.functions(), q.fndefs());
+    q.idx().functions_of_device(device).any(|f| {
+        (functions.get(f))
+            .and_then(|f| fndefs.get(f.def))
+            .is_some_and(|def| ew_rds::category_flags(def.item.category.0.as_str()).field)
+    })
+}
+
+/// Whether every wire and core from `device`, one at least, ends past junctions and its own points
+///
+/// - at a terminal's field side (its strip's `field_side`), or
+/// - as a cable's core at a device in the cabinet: one of a cabinet's location, or without a location with a wire of
+///   its own (a drive with its supply, whose motor hangs on the cable alone).
+fn hangs_outside(q: &Q, device: Id<Device>) -> bool {
     use ew_model::EndpointKey;
     let (connections, functions, devices) = (q.connections(), q.functions(), q.devices());
+    let in_cabinet = |f: Id<ew_schema::Function>| {
+        let Some(d) = functions.get(f).and_then(|f| f.device) else {
+            return false;
+        };
+        match location_of(q, d) {
+            Some(l) => super::cabinet_of(q, l).is_some(),
+            None => q.idx().functions_of_device(d).any(|f| {
+                q.idx()
+                    .connected_cps_of_function(f)
+                    .into_iter()
+                    .flat_map(|(idx, _)| q.idx().connections_at_cp(f, idx).collect::<Vec<_>>())
+                    .filter_map(|c| connections.get(c))
+                    .any(|c| matches!(c.kind, ew_schema::ConnectionKind::Wire))
+            }),
+        }
+    };
     let own: std::collections::BTreeSet<Id<ew_schema::Function>> =
         q.idx().functions_of_device(device).collect();
     let mut stack: Vec<EndpointKey> = own
@@ -738,7 +880,8 @@ fn behind_terminals(q: &Q, device: Id<Device>) -> bool {
                                 .iter()
                                 .any(|c| c.idx == idx && c.side.as_ref() == Some(&side))
                         });
-                    if !field {
+                    let core = matches!(c.kind, ew_schema::ConnectionKind::Core(_));
+                    if !field && !(core && in_cabinet(f)) {
                         return false;
                     }
                     reached = true;
@@ -750,46 +893,48 @@ fn behind_terminals(q: &Q, device: Id<Device>) -> bool {
     reached
 }
 
-/// The devices Auto-fill rail offers for a rail of the layout space `space` (doc 12 §3.3): the space's
-/// [`Unplaced`] devices, then the [`unlocated`] ones, each with its first guess of whether it goes on the rail. The
-/// guess reads what the model says of a device, first match wins:
-///
-/// 1. its primary part's mount kind: a rail profile goes on the rail, any other kind (screwed, in the door, on a
-///    busbar) does not;
-/// 2. it has the space's location: it goes;
-/// 3. a function category of field equipment (the category table's `field` flag, `ew_rds::category_flags`: a sensor,
-///    a cylinder, a motor, a valve terminal), or
-///    it stands behind terminals in the field (every wire from it ends at a terminal's field side): it does not;
-/// 4. otherwise it goes.
-pub fn fill_candidates(q: &Q, space: Id<LayoutSpace>) -> Vec<(Id<Device>, bool)> {
-    let located = q.get::<Unplaced>(space);
-    let devices = q.devices();
-    let guess = |d: Id<Device>, in_space: bool| {
-        let mount = devices
-            .get(d)
-            .and_then(|dev| primary_part(q, dev))
-            .and_then(|p| mount_kind_of(q, &p));
-        if let Some(kind) = mount.filter(mounts) {
-            return super::fit::Profile::of(&kind).is_some();
-        }
-        if in_space {
-            return true;
-        }
-        let (fns, fndefs) = (q.functions(), q.fndefs());
-        let field = q.idx().functions_of_device(d).any(|f| {
-            fns.get(f)
-                .and_then(|f| fndefs.get(f.def))
-                .is_some_and(|def| ew_rds::category_flags(def.item.category.0.as_str()).field)
-        });
-        !field && !behind_terminals(q, d)
+/// Why Auto-fill rail does not put a device on a rail ([`fill_candidates`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum NotOnRail {
+    /// It has no part yet.
+    NoPart,
+    /// Its part does not say what it mounts on.
+    NotStated(PartRef),
+    /// Its part mounts otherwise: screwed, in a cut-out, on a busbar.
+    Otherwise(MountKind),
+}
+
+/// Why `device` does not go on a rail (`None` for a strip with terminals or a device whose primary part is known to
+/// mount on a rail profile): shared by [`fill_candidates`] and `layout.auto_fill`'s default list.
+pub fn not_on_rail(q: &Q, device: Id<Device>) -> Option<NotOnRail> {
+    let d = q.devices().get(device)?;
+    if is_strip_with_terminals(q, d) {
+        return None;
+    }
+    let Some(part) = primary_part(q, d) else {
+        return Some(NotOnRail::NoPart);
     };
+    match mount_kind_of(q, &part) {
+        None => Some(NotOnRail::NotStated(part)),
+        Some(kind) if Profile::of(&kind).is_none() => Some(NotOnRail::Otherwise(kind)),
+        Some(_) => None,
+    }
+}
+
+/// The devices Auto-fill rail lists for a rail of the layout space `space` (doc 12 §3.3): the space's [`Unplaced`]
+/// devices, then the [`unlocated`] ones, each with why it does not go on a rail (`None` for one that does:
+/// [`not_on_rail`]), and whether it seems to stand outside the cabinet ([`stands_outside`]; never one of the space,
+/// whose location says where it stands).
+pub fn fill_candidates(q: &Q, space: Id<LayoutSpace>) -> Vec<(Id<Device>, Option<NotOnRail>, bool)> {
+    let located = q.get::<Unplaced>(space);
     // A device that waits is offered for its primary part: a part use beside its place (a door coupling handle, an added
     // block) is not a fill's.
     located
         .iter()
         .filter(|w| w.device_waits)
-        .map(|w| (w.device, guess(w.device, true)))
-        .chain(unlocated(q).into_iter().map(|d| (d, guess(d, false))))
+        .map(|w| (w.device, false))
+        .chain(unlocated(q).into_iter().map(|d| (d, stands_outside(q, d))))
+        .map(|(d, outside)| (d, not_on_rail(q, d), outside))
         .collect()
 }
 
@@ -1357,12 +1502,17 @@ pub struct CarrierGeom {
     /// on the surface (vertical segments extend to the outer edge of meeting horizontal ducts; horizontal segments
     /// retract flush to the vertical duct's side wall). Empty when the width or path is unknown.
     pub outline: Vec<Rect>,
+    /// The straight pieces it is cut into, each from its start to its end on the axis or the centreline, in the path's
+    /// direction: a duct's as its butt joints cut it, a rail's path. What its fixing holes are spaced on.
+    pub pieces: Vec<[Pt2; 2]>,
 }
 
 /// One axis-parallel segment of a valid duct in surface coordinates (i128 nanometres).
 #[derive(Clone, Copy)]
 struct DuctSeg {
     horizontal: bool,
+    /// Whether the path runs from `hi` to `lo`.
+    back: bool,
     fixed: i128,
     lo: i128,
     hi: i128,
@@ -1390,6 +1540,7 @@ impl DuctSeg {
                 if ay == by {
                     DuctSeg {
                         horizontal: true,
+                        back: bx < ax,
                         fixed: ay,
                         lo: ax.min(bx),
                         hi: ax.max(bx),
@@ -1398,6 +1549,7 @@ impl DuctSeg {
                 } else {
                     DuctSeg {
                         horizontal: false,
+                        back: by < ay,
                         fixed: ax,
                         lo: ay.min(by),
                         hi: ay.max(by),
@@ -1409,12 +1561,13 @@ impl DuctSeg {
     }
 }
 
-/// Computes the butt-jointed outline rectangles and total cut length of a valid duct `c` among all valid ducts on
-/// `c.surface`. Vertical segments are continuous across 4-way through-crossings and extend across corners to the outer
-/// edge of meeting horizontal ducts (even when drawn to the near wall rather than the centreline). Horizontal segments
-/// retract flush against vertical ducts' side walls and split across 4-way through-crossings; a vertical branch ending
-/// on a continuous horizontal duct stops flush against that horizontal duct's wall.
-fn duct_butt_geometry(q: &Q, c: &Carrier) -> (Vec<Rect>, i128) {
+/// Computes the butt-jointed outline rectangles, the total cut length and the pieces ([`CarrierGeom::pieces`]) of a
+/// valid duct `c` among all valid ducts on `c.surface`. Vertical segments are continuous across 4-way through-crossings
+/// and extend across corners to the outer edge of meeting horizontal ducts (even when drawn to the near wall rather
+/// than the centreline). Horizontal segments retract flush against vertical ducts' side walls and split across 4-way
+/// through-crossings; a vertical branch ending on a continuous horizontal duct stops flush against that horizontal
+/// duct's wall.
+fn duct_butt_geometry(q: &Q, c: &Carrier) -> (Vec<Rect>, i128, Vec<[Pt2; 2]>) {
     let segs = DuctSeg::of_carrier(c);
     let carriers = q.table::<Carrier>();
     let mut all_segs: Vec<DuctSeg> = Vec::new();
@@ -1424,6 +1577,7 @@ fn duct_butt_geometry(q: &Q, c: &Carrier) -> (Vec<Rect>, i128) {
         }
     }
     let mut rects = Vec::with_capacity(segs.len());
+    let mut pieces = Vec::with_capacity(segs.len());
     let mut length = 0i128;
     for seg in segs {
         if seg.horizontal {
@@ -1462,6 +1616,7 @@ fn duct_butt_geometry(q: &Q, c: &Carrier) -> (Vec<Rect>, i128) {
                 }
                 spans = next;
             }
+            let mut along = Vec::with_capacity(spans.len());
             for (a, b) in spans {
                 if a >= b {
                     continue;
@@ -1470,10 +1625,19 @@ fn duct_butt_geometry(q: &Q, c: &Carrier) -> (Vec<Rect>, i128) {
                 let Some(rect) = pt(a, seg.fixed - seg.half)
                     .and_then(|p0| pt(b, seg.fixed + seg.half).map(|p1| Rect::from_points(p0, p1)))
                 else {
-                    return (Vec::new(), length);
+                    return (Vec::new(), length, Vec::new());
                 };
                 rects.push(rect);
+                along.extend(pt(a, seg.fixed).zip(pt(b, seg.fixed)));
             }
+            if seg.back {
+                along.reverse();
+            }
+            pieces.extend(
+                along
+                    .into_iter()
+                    .map(|(a, b)| if seg.back { [b, a] } else { [a, b] }),
+            );
         } else {
             let (mut new_lo, mut new_hi) = (seg.lo, seg.hi);
             for h in all_segs.iter().filter(|o| o.horizontal) {
@@ -1509,12 +1673,16 @@ fn duct_butt_geometry(q: &Q, c: &Carrier) -> (Vec<Rect>, i128) {
             let Some(rect) = pt(seg.fixed - seg.half, new_lo)
                 .and_then(|p0| pt(seg.fixed + seg.half, new_hi).map(|p1| Rect::from_points(p0, p1)))
             else {
-                return (Vec::new(), length);
+                return (Vec::new(), length, Vec::new());
             };
             rects.push(rect);
+            pieces.extend(
+                (pt(seg.fixed, new_lo).zip(pt(seg.fixed, new_hi)))
+                    .map(|(a, b)| if seg.back { [b, a] } else { [a, b] }),
+            );
         }
     }
-    (rects, length)
+    (rects, length, pieces)
 }
 
 /// `carrier_geometry(carrier)`: the axis check, length, rail axis and outline of a carrier (doc 12 §2.4). `None`
@@ -1540,10 +1708,11 @@ impl Query for CarrierGeometry {
             (CarrierKind::Rail, CarrierParams::Rail(r)) => Profile::of(&r.profile).map(Profile::width),
             _ => None,
         };
-        let (outline, length) = match width.filter(|_| valid) {
+        let path = || c.path.windows(2).map(|s| [s[0], s[1]]).collect::<Vec<_>>();
+        let (outline, length, pieces) = match width.filter(|_| valid) {
             Some(_) if c.kind == CarrierKind::Duct => {
-                let (outline, len) = duct_butt_geometry(q, &c);
-                (outline, Some(len))
+                let (outline, len, pieces) = duct_butt_geometry(q, &c);
+                (outline, Some(len), pieces)
             }
             Some(w) => {
                 let outline = c
@@ -1566,9 +1735,9 @@ impl Query for CarrierGeometry {
                     })
                     .collect::<Option<Vec<_>>>()
                     .unwrap_or_default();
-                (outline, Some(path_length(&c.path)))
+                (outline, Some(path_length(&c.path)), path())
             }
-            None => (Vec::new(), valid.then(|| path_length(&c.path))),
+            None => (Vec::new(), valid.then(|| path_length(&c.path)), path()),
         };
         Arc::new(Some(CarrierGeom {
             surface: c.surface,
@@ -1579,6 +1748,7 @@ impl Query for CarrierGeometry {
                 .then(|| RailAxis::of(&c.path))
                 .flatten(),
             outline,
+            pieces,
         }))
     }
 }

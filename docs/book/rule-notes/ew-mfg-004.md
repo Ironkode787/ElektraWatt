@@ -1,8 +1,8 @@
 ## What it checks
 
 A wire end's marker whose text does not fit the wire marker of the workshop stock, its characters per line or its
-lines, after the marker is shortened (the product sign dropped, a long line broken after its last `:`, `-` or `+`). One
-finding per end.
+lines, after the marker is shortened (the product sign of a tag dropped, a long line broken after its last `:`, `-` or `+`).
+One finding per end.
 
 ## Why
 

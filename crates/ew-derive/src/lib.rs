@@ -76,6 +76,7 @@ mod fluid_fittings;
 mod fluid_media;
 mod fluid_printed;
 mod fluid_rows;
+mod imported_drawing;
 mod index;
 mod ip;
 mod items;
@@ -97,6 +98,7 @@ mod pages;
 pub mod part_fields;
 mod part_fit;
 pub mod part_lay;
+mod part_pins;
 mod part_text;
 mod pattern;
 mod piece_symbol;
@@ -104,6 +106,7 @@ mod plc;
 mod port_ends;
 mod potentials;
 mod profile;
+mod protection;
 mod q;
 mod query;
 mod rep_row;
@@ -165,14 +168,19 @@ pub use cp_point::{
     strip_segment_of, strip_terminal_end, terminal_drawn_function,
 };
 pub use cps::{
-    ClampData, Cp, FunctionCps, actuator_working_ports, base_cp_designation, ports_of_role, terminal_levels,
+    ClampData, Cp, FunctionCps, actuator_working_ports, base_cp_designation, cp_level, ports_of_role,
+    terminal_levels,
 };
-pub use cut_list::{CUT_INCREMENT, CutFor, CutGroup, CutRow, CutWhat, OrderLength, cut_rows, cut_to};
+pub use cut_list::{
+    CUT_INCREMENT, CutFor, CutGroup, CutRow, CutWhat, OrderLength, carrier_cuts, cut_rows, cut_to,
+};
 pub use drawn_path::{
     dir_vertical, drawn_path, on_segment, oriented_dir, page_grid, read_connection, read_junction,
     stored_path,
 };
-pub use part_fit::{Misfit, fit_report, kind_misfit, part_fit};
+pub use imported_drawing::{DrawnNumber, imported_numbers, keeps_imported_drawing, names_and};
+pub use part_fit::{Misfit, counts_cores, fit_report, kind_misfit, kind_stands, part_fit};
+pub use part_pins::{OwnFunction, PartPin, TakenPiece, own_function, part_pins, piece_owners};
 pub use piece_symbol::{piece_symbol_copy, placed_symbol};
 // The derived-index families of the connectivity (ARCH §6.3 rule 5) and the interruption-point
 // pairing split out of the stitch graph.
@@ -187,7 +195,7 @@ pub use items::{
     effective_marker_text, free_text, group_marker, grouped_connections, live_connections, marker_mode,
     outline_area2, outline_contains, shows_marker, strips_named_on,
 };
-pub use joins::{JoinWiring, cp_label, cp_pin, cp_tag_from, wire_join};
+pub use joins::{JoinWiring, cp_device, cp_label, cp_label_with, cp_pin, cp_tag_from, wire_join};
 pub use links::{
     BondPathsQ, DeclaredLink, FunctionLinksOf, RailBondsQ, RailLocation, RailTerminalOf, device_location,
     joined_points, own_locations,
@@ -208,7 +216,7 @@ pub use bus_symbol::{
     part_bus_symbol, socket_mismatch, texts_clear,
 };
 pub use drive_column::{FieldFit, Growth, field_fit};
-pub use flow::{Flow, FlowBfs, Load, PotentialFlow, Upstream};
+pub use flow::{Feeder, Flow, FlowBfs, FlowEntry, Load, PotentialFlow, Upstream, final_type};
 pub use flow_distance::{CpFlowDistanceOf, CpFlowDistances};
 pub use fluid::{
     FluidNets, FluidTube, FluidTubes, Galleries, PartPositions, PositionCount, SetOnTube, ValvePort,
@@ -237,7 +245,7 @@ pub use fluid_rows::{
 };
 pub use names::{
     AttrConflict, DefAttr, PotentialAttrsOf, PotentialAttrsV, PotentialNameOf, PotentialNames, VoltageSide,
-    cp_text, is_near, potential_named, ranked_defs, role_compatible, voltages_meet,
+    cp_text, is_near, potential_named, ranked_defs, role_compatible, said_type, voltages_meet,
 };
 pub use nets::{CpRef, NetId, PageIpNets, PageLocalNets, ZeroVoltIps};
 pub use note::{DeriveNote, NoteFact, SchemeIssue};
@@ -251,9 +259,10 @@ pub use pages::{
     print_language, printed_tag, printed_text, section_ranks, text_in,
 };
 pub use part_text::{
-    CableRoom, cable_room, cable_type_text, coil_voltage, lacks_part, main_part, manufacturer_copy,
-    manufacturer_name, part_confidence, part_contacts, part_data_text, part_name, part_values,
-    printed_number, printed_part, tech_data_text, tech_data_with_value, tech_value,
+    CableRoom, CableShort, CoreNeed, CorePlace, cable_room, cable_type_text, coil_voltage, core_needs,
+    is_green_yellow, lacks_part, main_part, manufacturer_copy, manufacturer_name, part_confidence,
+    part_contacts, part_data_text, part_name, part_values, printed_number, printed_part, tech_data_text,
+    tech_data_with_value, tech_value,
 };
 pub use pattern::{PatternError, expand_pattern};
 pub use plc::{
@@ -281,6 +290,10 @@ pub use profile::{
     CounterScope, NumberingScheme, NumberingSettingsOf, ProfileStatus, XrefFormat,
     by_version as profile_by_version, numbering_settings, scheme_for, shipped as shipped_profiles,
 };
+pub use protection::{
+    ProjectSupply, Protected, Protection, Protector, Raised, Reach, StatedSupply, Supply as WireSupply,
+    drawn_supply, is_protective_device, protected, raised_ratings, takes_current,
+};
 pub use q::{Cycle, IdxView, Q, TableView};
 pub use query::{Changes, Policy, Query};
 pub use rep_row::{Quiet, QuietSlotsOf, RepRows, RepRowsOf, slot_line, slot_prints, slot_quiet, text_is_set};
@@ -300,31 +313,33 @@ pub use sensors::{
     ActuatorRow, ActuatorRows, DrivenBy, FreeInput, MarkPlace, Mount, Mounts, SensorCell, SensorInput,
     SensorMounts, SensorWay, auto_function_text, channel_address_text, connecting_cables, driving_station,
     driving_valves, electrical_function, electrical_place, field_location, free_inputs, held_by, input_rep,
-    input_words, is_actuator, is_actuator_def, leaves_at, mark_function, mount_of, mountable, part_mountable,
-    position_rank, rep_place_text, round_free, sensor_input, sensor_mark_place, sensors_of, socket_text,
+    input_text, input_words, is_actuator, is_actuator_def, leaves_at, mark_function, mount_of, mountable,
+    part_mountable, position_rank, rep_place_text, round_free, sensor_input, sensor_mark_place, sensors_of,
+    socket_text, through_words,
 };
 pub use signal_way::{WayStation, signal_ways, ways_of};
 pub use slot_place::{
-    SlotLine, align_parts, centre_radii, placed_align, slot_align, slot_angle, slot_places, transform_dir,
-    turned_with_body, upright_angle,
+    SlotLine, align_parts, centre_radii, line_height, placed_align, slot_align, slot_angle, slot_places,
+    transform_dir, turned_with_body, upright_angle,
 };
 pub use slot_words::{bus_part_words, port_box_label, slot_words};
 pub use stitch::{EdgeKind, IpInfo, Level, PairMode, ShortSource, StitchGraph, StitchGraphQ};
 pub use strip_assembly::{AssemblyItem, AssemblyItemKind, OnRail, StripAssembly, assembly_rows};
-pub use strip_bridges::{BridgeGroup, StripBridges, bridge_designations, bridge_groups};
+pub use strip_bridges::{BridgeGroup, StripBridges, bridge_groups, bridge_over, selected_decks};
 pub use structure::{
     DevicesByStructure, NodePath, PAGE_ASPECTS, PageDisplayStructure, PageStructure, ResolvedSlot,
     ResolvedStructure, SlotSource, StructureOf, StructurePath, list_display_structure, page_assignment,
-    structure_order, structure_parent, structure_without_mount, would_print_location,
+    project_heading, structure_order, structure_parent, structure_without_mount,
 };
 pub use supply::{
     FedFrom, Feed, OutputVoltage, UnfedDevice, UnfedDevices, conductor_of_name, fed_from, first_drawn_at,
-    is_return, is_return_output, is_supply_mark, name_of_conductor, output_at, supply_marks, supply_origin,
+    is_return, is_return_output, is_supply_device, is_supply_mark, name_of_conductor, output_at,
+    silent_channel, supply_marks, supply_origin,
 };
 pub use tag::{
-    DeviceTag, DisplayedTag, FormatIssue, MainFunction, MainRep, MainRepRows, Tag, TagSource, cable_connects,
-    cable_core_page, format_issue, level_short_tag, main_rep_with, numbering_format, part_levels, rep_level,
-    rule_product, short_tag, tag_against,
+    DeviceTag, DisplayedTag, FormatIssue, MainFunction, MainRep, MainRepRows, Naming, Tag, TagSource,
+    cable_connects, cable_core_page, format_issue, level_short_tag, list_names, list_tag, main_rep_with,
+    numbering_format, part_levels, rep_level, rule_product, short_names, short_tag, tag_against,
 };
 pub use terminal_side::{StripSides, asked_side, field_side, strip_sides, told_side};
 // How a value of the domain is printed.
@@ -345,8 +360,8 @@ pub use text::{
 };
 pub use text_frame::{TextFrame, shown_by_hand, slot_shown, tag_slot_shown, terminal_symbol, text_frame};
 pub use title_block::{
-    TbValue, TitleBlock, TitleBlockValues, current_revision, last_changed_in, last_released_revision,
-    open_revision, placeholder_paths, recorded_changed_pages, revision_label_key,
+    TbValue, TitleBlock, TitleBlockValues, current_revision, form_shows, last_changed_in,
+    last_released_revision, open_revision, placeholder_paths, recorded_changed_pages, revision_label_key,
 };
 pub use toc::{TocRow, TocRows};
 pub use tracker::{DepKey, Recorded, RecordingTracker};
@@ -367,9 +382,9 @@ pub use wire_profile::{
     current_table_basis,
 };
 pub use wire_props::{
-    ConnWireProps, EffectiveProps, EndClass, EndRating, EndScope, PropSource, Prov, SizeRule, Unrated,
-    WirePropsMap, WirePropsOf, pick, unfed_protection, unrated, wire_part_of, wire_props_below_overrides,
-    wire_rating,
+    ConnWireProps, EffectiveProps, EndClass, EndRating, EndScope, PropSource, Prov, ReturnRating, SizeRule,
+    Unrated, WirePropsMap, WirePropsOf, own_csa, pick, required_rating, unfed_protection, unrated,
+    wire_part_of, wire_props_below_overrides, wire_rating,
 };
 pub use wire_record::{
     EndRecord, WireLength, WireRecord, WireRecordFlags, WireRecordSet, leaves_cabinet, wire_length,

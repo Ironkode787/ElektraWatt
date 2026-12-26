@@ -11,17 +11,21 @@
 use std::sync::Arc;
 
 use ew_api::commands::{CreateDevice, JoinDevice, KindName, SetFields};
-use ew_api::output::{CatalogueSymbol, Id, PageTables, PlaceCatalogue, PlacedBy, Uuid};
+use ew_api::output::{
+    CataloguePart, CatalogueSymbol, CatalogueTemplateFn, Id, PageTables, PlaceCatalogue, PlacedBy, Uuid,
+};
 use ew_dl::EntityRef;
 use serde_json::{Map, Value, json};
 
 use super::State;
 use super::editing::Pick;
 use crate::key;
+use crate::shell::forms::earth_name;
+use crate::shell::supply_rows::typed_names;
 use crate::shell::whole::Area;
 use crate::shell::{Outcome, failed, flag, string_param};
 use crate::strings;
-use crate::tools::{CanvasEvent, Picker, PickerMode, PickerRow, PlaceTarget, PlaceTool};
+use crate::tools::{CanvasEvent, PartChoice, Picker, PickerMode, PickerRow, PlaceTarget, PlaceTool};
 use ew_api::AnyCommand;
 
 /// The names of a terminal's designation in `place.pick` and `picker.choose`: `terminal_designation`, and
@@ -45,27 +49,36 @@ pub(super) fn terminal_designation(p: &Map<String, Value>) -> Result<Option<&str
     }
 }
 
-/// The page's terminal kinds, Terminal…'s Kind: its terminal symbols a device places, allowed and on its grid, by their
-/// names ("Terminal" before "Terminal, protective earth").
+/// The page's terminal kinds, Terminal…'s Kind: the terminal symbols a device places that its type allows, the
+/// starter's first, each by their names ("Terminal" before "Terminal, protective earth"): so the first of a function
+/// is the symbol that draws it where no part names one. Those drawn on another grid than the page's stand behind them
+/// and are placed as their copies drawn on it (`row_on_page`).
 fn terminal_kinds(cat: &PlaceCatalogue) -> Vec<&CatalogueSymbol> {
     let mut kinds: Vec<&CatalogueSymbol> = cat
         .symbols
         .iter()
-        .filter(|s| s.terminal && s.placed_by == PlacedBy::Device && s.allowed && s.grid_mismatch.is_none())
+        .filter(|s| s.terminal && s.placed_by == PlacedBy::Device && s.allowed)
         .collect();
-    kinds.sort_by(|a, b| a.name.cmp(&b.name));
+    kinds.sort_by_key(|s| (s.grid_mismatch.is_some(), !s.starter, &s.name));
     kinds
 }
 
-/// The function definition of the main function of the catalogue's part `i` (its first where none is marked); `None`
-/// without a template.
+/// The main function of the part `part` (its first where none is marked); `None` without a template.
+fn main_piece(part: &CataloguePart) -> Option<&CatalogueTemplateFn> {
+    (part.functions.iter().find(|f| f.main)).or(part.functions.first())
+}
+
+/// The function definition of the main function of the catalogue's part `i`; `None` without a template.
 fn part_fndef(cat: &PlaceCatalogue, i: usize) -> Option<&str> {
-    let functions = &cat.parts.get(i)?.functions;
-    functions
-        .iter()
-        .find(|f| f.main)
-        .or(functions.first())
-        .map(|f| f.fndef_key.as_str())
+    main_piece(cat.parts.get(i)?).map(|f| f.fndef_key.as_str())
+}
+
+/// The symbol that draws a terminal of part `part`, as the catalogue answers it for its main function; `None` for a
+/// part without a function template.
+fn part_symbol(cat: &PlaceCatalogue, part: Uuid) -> Option<usize> {
+    let part = cat.parts.iter().find(|r| r.copy == part)?;
+    let key = main_piece(part)?.symbol.as_ref()?;
+    cat.symbols.iter().position(|s| s.key == *key)
 }
 
 /// The catalogue's parts of terminal kind `kind`, by their indices: a part is of a kind when its main function is the
@@ -74,13 +87,58 @@ fn kind_parts<'a>(cat: &'a PlaceCatalogue, kind: &'a CatalogueSymbol) -> impl It
     (0..cat.parts.len()).filter(move |&i| part_fndef(cat, i) == Some(kind.fndef_key.as_str()))
 }
 
+/// Terminal…'s Strip "New strip" with the tag it gets: the one typed, else the one the page proposes.
+fn new_strip_words(tag: Option<&str>) -> String {
+    match tag {
+        Some(tag) => strings::format(key!("form-terminal-strip-new"), &[tag]),
+        None => strings::text(key!("form-terminal-strip-new-plain")).to_owned(),
+    }
+}
+
+/// The kind a terminal named PE has: the protective-earth terminal of `kinds`.
+fn earth_kind<'a>(kinds: &[&'a CatalogueSymbol]) -> Option<&'a CatalogueSymbol> {
+    kinds.iter().find(|k| k.category == "TerminalEarth").copied()
+}
+
+/// Terminal…'s choice for the PE of a row, its field `earth`: a protective-earth terminal of its own (the kind's key),
+/// or a terminal as the others.
+const EARTH_AS_OTHERS: &str = "same";
+
 /// Whether the catalogue's part `i` is a terminal of two levels (its pins carry two), the part Terminal…'s Levels 2
 /// proposes.
 fn two_level_part(cat: &PlaceCatalogue, i: usize) -> bool {
     cat.parts[i].levels == 2
 }
 
-/// Terminal…'s Levels for the part `part` chosen (a copy ID, or `none`): a part's levels as its pins carry them, the one
+/// A part and its variant (its key) as the one text of Terminal…'s Part: the copy ID, with the key behind it.
+pub(in crate::shell) fn part_value(copy: Uuid, variant: Option<&str>) -> String {
+    match variant {
+        Some(key) => format!("{copy} {key}"),
+        None => copy.to_string(),
+    }
+}
+
+/// The catalogue's part a text of Terminal…'s Part names (a part number, or a [`part_value`]): its index, and the choice
+/// of its variant, of its own numbers where it has no such variant any more.
+fn named_part(cat: &PlaceCatalogue, value: &str) -> Option<(usize, PartChoice)> {
+    let at = |copy: &str| cat.parts.iter().position(|r| r.copy.to_string() == copy);
+    let own = at(value).or_else(|| cat.parts.iter().position(|r| r.part_number == value));
+    if let Some(i) = own {
+        return Some((i, PartChoice::of(&cat.parts[i])));
+    }
+    let (copy, variant) = value.split_once(' ')?;
+    let i = at(copy)?;
+    let mut choice = PartChoice::of(&cat.parts[i]);
+    let _ = choice.choose(variant);
+    Some((i, choice))
+}
+
+/// The choice `choice` as a value of Terminal…'s Part; No part without one.
+fn choice_value(choice: Option<&PartChoice>) -> String {
+    choice.map_or_else(|| NO_PART.to_owned(), |c| part_value(c.copy(), c.variant()))
+}
+
+/// Terminal…'s Levels for the part `part` chosen (a [`part_value`], or `none`): a part's levels as its pins carry them, the one
 /// choice there is (a part cannot be another number of levels); without a part, one level or a block of two.
 fn levels_choices(cat: &PlaceCatalogue, part: &str) -> Vec<(String, String)> {
     let word = |n: u8| match n {
@@ -88,11 +146,7 @@ fn levels_choices(cat: &PlaceCatalogue, part: &str) -> Vec<(String, String)> {
         2 => strings::text(key!("terminal-levels-two")).to_owned(),
         n => strings::format(key!("terminal-levels-many"), &[&n.to_string()]),
     };
-    let levels = cat
-        .parts
-        .iter()
-        .find(|r| r.copy.to_string() == part)
-        .map(|r| r.levels);
+    let levels = named_part(cat, part).map(|(i, _)| cat.parts[i].levels);
     match levels {
         Some(n) => vec![(n.to_string(), word(n))],
         None => [1, 2].map(|n| (n.to_string(), word(n))).to_vec(),
@@ -110,30 +164,27 @@ fn part_fits(cat: &PlaceCatalogue, i: usize, kind: &CatalogueSymbol, levels: u8)
 }
 
 /// A terminal part in Terminal…'s Part list as the part dialog names it: `<part number> (<maker>) · <description>`,
-/// without the parts it lacks.
-fn terminal_part_words(cat: &PlaceCatalogue, i: usize) -> String {
+/// without the parts it lacks; a variant `choice` by its number, its name last.
+fn terminal_part_words(cat: &PlaceCatalogue, i: usize, choice: &PartChoice) -> String {
     let part = &cat.parts[i];
-    let mut words = part.part_number.clone();
+    let mut words = choice.ordered_number().to_owned();
     if !part.manufacturer.is_empty() {
         words.push_str(&format!(" ({})", part.manufacturer));
     }
     if !part.description.is_empty() {
         words.push_str(&format!(" \u{b7} {}", part.description));
     }
-    words
+    choice.label(words)
 }
 
-/// Adds part `copy` to Terminal…'s Part list `options` where it is missing: a strip's held part without a function
-/// template, which the proposal may name.
-fn offer_part(cat: &PlaceCatalogue, options: &mut Vec<(String, String)>, copy: Option<Uuid>) {
-    let Some(copy) = copy.map(|c| c.to_string()) else {
-        return;
-    };
-    if options.iter().any(|(v, _)| *v == copy) {
+/// Adds the part `value` names to Terminal…'s Part list `options` where it is missing: a strip's held part without a
+/// function template, or the variant its last terminal has, which the proposal may name.
+fn offer_part(cat: &PlaceCatalogue, options: &mut Vec<(String, String)>, value: &str) {
+    if options.iter().any(|(v, _)| v == value) {
         return;
     }
-    if let Some(i) = cat.parts.iter().position(|r| r.copy.to_string() == copy) {
-        options.push((copy, terminal_part_words(cat, i)));
+    if let Some((i, choice)) = named_part(cat, value) {
+        options.push((value.to_owned(), terminal_part_words(cat, i, &choice)));
     }
 }
 
@@ -349,11 +400,9 @@ impl Area<State> {
         let page_strip: Option<String> = self.page_terminal_strip();
         if p.is_empty() && self.mode == crate::shell::Mode::Gui {
             self.tools.terminal_part_note = None;
+            self.tools.terminal_before_earth = None;
             let example = self.tag_example("strip", "X");
-            let new_words = match &example {
-                Some(tag) => strings::format(key!("form-terminal-strip-new"), &[tag]),
-                None => strings::text(key!("form-terminal-strip-new-plain")).to_owned(),
-            };
+            let new_words = new_strip_words(example.as_deref());
             let mut strips: Vec<(String, String)> = cat
                 .strips
                 .iter()
@@ -374,13 +423,18 @@ impl Area<State> {
                             .iter()
                             .any(|k| part_fndef(&cat, i) == Some(k.fndef_key.as_str()))
                     })
-                    .map(|i| (cat.parts[i].copy.to_string(), terminal_part_words(&cat, i))),
+                    .map(|i| {
+                        let own = PartChoice::of(&cat.parts[i]);
+                        (own.copy().to_string(), terminal_part_words(&cat, i, &own))
+                    }),
             );
             let strip = Self::catalogue_strip(&cat, &chosen).map(|i| cat.strips[i].id);
             let proposal = self.terminal_part_proposal(&cat, strip, kinds[0], 1);
-            offer_part(&cat, &mut parts, proposal);
-            let proposal = proposal.map_or_else(|| NO_PART.to_owned(), |c| c.to_string());
+            let proposal = choice_value(proposal.as_ref());
+            offer_part(&cat, &mut parts, &proposal);
             let levels = levels_choices(&cat, &proposal);
+            let earth = self.earth_options(&cat, strip);
+            let earth_value = earth.first().map(|(v, _)| v.clone()).unwrap_or_default();
             let field = |name: &'static str, label_key, options: Vec<(String, String)>, value: String| {
                 crate::shell::FormField {
                     label: None,
@@ -400,7 +454,11 @@ impl Area<State> {
                     field(
                         "kind",
                         key!("form-kind"),
-                        kinds.iter().map(|s| (s.key.clone(), s.name.clone())).collect(),
+                        kinds
+                            .iter()
+                            .filter(|s| !self.held_on_page_grid(&cat, s))
+                            .map(|s| (s.key.clone(), s.name.clone()))
+                            .collect(),
                         kinds[0].key.clone(),
                     ),
                     // A block of levels is one terminal of one part with a number on each level (doc 08 §6.3); a part
@@ -414,6 +472,8 @@ impl Area<State> {
                     field("part", key!("form-terminal-part"), parts, proposal),
                     field("count", key!("form-terminal-count"), Vec::new(), "1".to_owned()),
                     field("from", key!("form-terminal-from"), Vec::new(), String::new()),
+                    // A PE among the names is a protective-earth terminal, unless the person says otherwise.
+                    field("earth", key!("form-terminal-earth"), earth.clone(), earth_value),
                     field(
                         "spacing",
                         key!("form-terminal-spacing"),
@@ -442,8 +502,10 @@ impl Area<State> {
             .filter(|s| !s.is_empty())
             .or(page_strip)
             .unwrap_or_else(|| "new".to_owned());
-        let mut kind = Some(text("kind"))
-            .filter(|k| !k.is_empty())
+        let mut names = typed_names(&text("from"));
+        let earth = earth_kind(&kinds).filter(|_| names.iter().any(|n| earth_name(n)));
+        let mut kind = (Some(text("kind")).filter(|k| !k.is_empty()))
+            .or_else(|| Some(earth.filter(|_| names.iter().all(|n| earth_name(n)))?.key.clone()))
             .unwrap_or_else(|| kinds[0].key.clone());
         let most = ew_api::part_pieces::MOST_LEVELS;
         let levels: u8 = match text("levels").as_str() {
@@ -455,31 +517,27 @@ impl Area<State> {
                 }
             },
         };
-        // The part (its copy ID or its part number; `none` or empty: none): a terminal part of one of the kinds, whose
+        // The part (its copy ID, with a variant's key behind it, or its part number; `none` or empty: none): a terminal part of one of the kinds, whose
         // kind it sets (a held part without a function template keeps the kind given). Left out, the form's proposal.
         let part = match p.get("part") {
             Some(_) if matches!(text("part").as_str(), "" | NO_PART) => None,
             Some(_) => {
                 let given = text("part");
-                let found = cat
-                    .parts
-                    .iter()
-                    .position(|r| r.copy.to_string() == given || r.part_number == given)
-                    .and_then(|i| {
-                        let Some(fndef) = part_fndef(&cat, i) else {
-                            return Some((cat.parts[i].copy, kind.clone()));
-                        };
-                        let k = kinds
-                            .iter()
-                            .find(|k| k.key == kind && k.fndef_key == fndef)
-                            .or_else(|| kinds.iter().find(|k| k.fndef_key == fndef))?;
-                        Some((cat.parts[i].copy, k.key.clone()))
-                    });
-                let Some((copy, k)) = found else {
+                let found = named_part(&cat, &given).and_then(|(i, choice)| {
+                    let Some(fndef) = part_fndef(&cat, i) else {
+                        return Some((choice, kind.clone()));
+                    };
+                    let k = kinds
+                        .iter()
+                        .find(|k| k.key == kind && k.fndef_key == fndef)
+                        .or_else(|| kinds.iter().find(|k| k.fndef_key == fndef))?;
+                    Some((choice, k.key.clone()))
+                });
+                let Some((choice, k)) = found else {
                     return self.form_failed(ACTION, strings::format(key!("error-terminal-part"), &[&given]));
                 };
                 kind = k;
-                Some(copy)
+                Some(choice)
             }
             None => kinds.iter().find(|k| k.key == kind).and_then(|k| {
                 let strip = Self::catalogue_strip(&cat, &strip).map(|i| cat.strips[i].id);
@@ -493,6 +551,12 @@ impl Area<State> {
         else {
             return self.form_failed(ACTION, strings::text(key!("error-terminal-kind")).to_owned());
         };
+        // The form always gives a Kind: only one that is not its function's first is a choice, which the part follows.
+        let fndef = &cat.symbols[symbol].fndef_key;
+        let chosen = kinds
+            .iter()
+            .find(|k| k.fndef_key == *fndef)
+            .is_some_and(|k| k.key != kind);
         let count_text = Some(text("count"))
             .filter(|c| !c.is_empty())
             .unwrap_or_else(|| "1".to_owned());
@@ -512,11 +576,11 @@ impl Area<State> {
             Ok(s) => s,
             Err(message) => return self.form_failed(ACTION, message),
         };
+        // The PE of a row of other names is a protective-earth terminal with a part of its own kind.
+        let earth = earth
+            .filter(|k| levels == 1 && k.key != kind && text("earth") != EARTH_AS_OTHERS)
+            .map(|k| k.key.clone());
         // One name counts on (1, L1); several, with commas between them, name every terminal of the row.
-        let mut names: Vec<String> = (text("from").split(','))
-            .map(|n| n.trim().to_owned())
-            .filter(|n| !n.is_empty())
-            .collect();
         let from = if names.is_empty() {
             String::new()
         } else {
@@ -582,17 +646,78 @@ impl Area<State> {
         }
         self.tools.picker = None;
         // Every terminal of the row carries the part, in the step that places it.
-        let pick = match part.and_then(|copy| cat.parts.iter().position(|r| r.copy == copy)) {
-            Some(pi) => Pick::PartSymbol(pi, symbol),
+        let pick = match part.filter(|c| cat.parts.iter().any(|r| r.copy == c.copy())) {
+            Some(part) => {
+                let symbol = (part_symbol(&cat, part.copy()).filter(|_| !chosen)).unwrap_or(symbol);
+                Pick::PartSymbol(part, symbol)
+            }
             None => Pick::Symbol(symbol),
         };
-        let out = self.arm(cat, pick, &params);
+        let strip = params["strip"].as_str().and_then(|s| s.parse().ok());
+        let out = self.arm(Arc::clone(&cat), pick, &params);
+        if out == Outcome::Done
+            && let Some(key) = earth
+        {
+            let armed = self.arm_earth(&cat, &key, strip);
+            if armed != Outcome::Done {
+                return self.form_done(ACTION, armed);
+            }
+        }
         self.form_done(ACTION, out)
+    }
+
+    /// The Place tool's row lays its terminals named PE with the symbol of kind `key` and the part Terminal… proposes
+    /// for it.
+    fn arm_earth(&mut self, cat: &PlaceCatalogue, key: &str, strip: Option<Uuid>) -> Outcome {
+        let Some(row) = cat.symbols.iter().find(|s| s.key == key) else {
+            return Outcome::Done;
+        };
+        let part = self.terminal_part_proposal(cat, strip, row, 1);
+        let copy = part.as_ref().map(PartChoice::copy);
+        let row = (copy.and_then(|p| part_symbol(cat, p))).map_or(row, |i| &cat.symbols[i]);
+        let (row, copies) = match self.row_embedded(row.clone(), copy) {
+            Ok(r) => r,
+            Err(out) => return out,
+        };
+        let Some(shape) = self.row_shape(&row) else {
+            return Outcome::refused(key!("reason-unknown-symbol"));
+        };
+        let _ = self.with_tool(|t, _| {
+            if let Some(p) = t.as_any_mut().and_then(|a| a.downcast_mut::<PlaceTool>()) {
+                p.set_earth(shape, part, copies, earth_name);
+            }
+        });
+        Outcome::Done
+    }
+
+    /// Whether the copy of `kind` drawn on the page's grid is a kind of the page itself: placed once, the symbol would
+    /// stand twice under one name in Terminal…'s Kind.
+    fn held_on_page_grid(&self, cat: &PlaceCatalogue, kind: &CatalogueSymbol) -> bool {
+        kind.grid_mismatch
+            .and_then(|[_, page]| self.symbol_on_page_grid(&kind.key, page).ok())
+            .is_some_and(|(_, copy)| cat.symbols.iter().any(|s| s.copy == Some(copy)))
+    }
+
+    /// The choices for the PE of a row on strip `strip`: the PE kind with the part it gets, and as the others; none
+    /// where the page has no PE kind.
+    fn earth_options(&self, cat: &PlaceCatalogue, strip: Option<Uuid>) -> Vec<(String, String)> {
+        let Some(kind) = earth_kind(&terminal_kinds(cat)) else {
+            return Vec::new();
+        };
+        let part = choice_value(self.terminal_part_proposal(cat, strip, kind, 1).as_ref());
+        let words = match named_part(cat, &part) {
+            Some((i, choice)) => {
+                format!("{} \u{b7} {}", kind.name, terminal_part_words(cat, i, &choice))
+            }
+            None => kind.name.clone(),
+        };
+        let others = strings::text(key!("form-terminal-earth-same")).to_owned();
+        vec![(kind.key.clone(), words), (EARTH_AS_OTHERS.to_owned(), others)]
     }
 
     /// The spacing of the next terminal row in grid steps: the one last chosen, in this session or an earlier one
     /// (the user setting `terminal_spacing`), else the default.
-    fn terminal_spacing(&self) -> u32 {
+    pub(in crate::shell) fn terminal_spacing(&self) -> u32 {
         self.settings
             .terminal_spacing
             .unwrap_or(crate::shell::TERMINAL_SPACING_DEFAULT)
@@ -734,8 +859,8 @@ impl Area<State> {
     }
 
     /// The part Terminal… proposes for a terminal of kind `kind` with `levels` levels on strip `strip` (`None`: a new
-    /// strip), by its copy ID: among the kind's parts of that many levels ([`two_level_part`]; every part of the kind
-    /// where none has), the part of the strip's last terminal of that kind where the catalogue offers it (or holds it
+    /// strip): among the kind's parts of that many levels ([`two_level_part`]; every part of the kind
+    /// where none has), the part and variant of the strip's last terminal of that kind where the catalogue offers it (or holds it
     /// without a function template), else the starter part, else the first part (the project's own come first);
     /// `None` where no part is of the kind.
     fn terminal_part_proposal(
@@ -744,7 +869,7 @@ impl Area<State> {
         strip: Option<Uuid>,
         kind: &CatalogueSymbol,
         levels: u8,
-    ) -> Option<Uuid> {
+    ) -> Option<PartChoice> {
         let all: Vec<usize> = kind_parts(cat, kind).collect();
         let fitting: Vec<usize> = all
             .iter()
@@ -764,7 +889,7 @@ impl Area<State> {
                         .terminal
                         .as_ref()
                         .filter(|t| t.strip.as_uuid() == strip)?;
-                    Some((t.seq, id.as_uuid(), d.own_part().map(|u| u.part.copy.as_uuid())))
+                    Some((t.seq, id.as_uuid(), d.own_part().map(|u| u.part.clone())))
                 })
                 .filter(|(_, id, _)| {
                     session
@@ -777,21 +902,27 @@ impl Area<State> {
         let starter = ew_api::library::starter_parts_library();
         // A held part without a function template cannot be of another kind.
         let untyped = |c: &Uuid| cat.parts.iter().any(|r| r.copy == *c && r.functions.is_empty());
-        last.filter(|c| parts.contains(c) || untyped(c))
-            .or_else(|| {
-                offered
-                    .iter()
-                    .copied()
-                    .find(|&i| cat.parts[i].library.is_some_and(|(l, _)| l == starter))
-                    .map(|i| cat.parts[i].copy)
-            })
-            .or_else(|| parts.first().copied())
+        let last = last.and_then(|part| {
+            let copy = part.copy.as_uuid();
+            let mut choice = PartChoice::of(cat.parts.iter().find(|r| r.copy == copy)?);
+            // A variant the part no longer has: its own numbers.
+            if let Some(variant) = &part.variant {
+                let _ = choice.choose(variant.as_str());
+            }
+            (parts.contains(&copy) || untyped(&copy)).then_some(choice)
+        });
+        let starters = |i: &&usize| cat.parts[**i].library.is_some_and(|(l, _)| l == starter);
+        last.or_else(|| {
+            let i = offered.iter().find(starters).or(offered.first())?;
+            Some(PartChoice::of(&cat.parts[*i]))
+        })
     }
 
     /// Terminal…'s form after a choice (`changed`, the field's name): a part chosen sets the kind it draws; another kind
     /// or number of levels keeps the part while it is of that kind and has that many levels, else proposes its part
     /// again, which the line under Part says ([`Self::terminal_part_note`]), so that Kind and Part never
-    /// contradict each other. Another strip changes no other field: a part fits every strip.
+    /// contradict each other. Another strip changes no other field: a part fits every strip. The tag typed for a new strip
+    /// is the one New strip says; the name PE alone proposes the PE's kind and part, and another name takes them back.
     pub(in crate::shell) fn terminal_form_follow(&mut self, changed: &str) {
         let Some(cat) = self.catalogue() else { return };
         if !matches!(self.dialog, Some(crate::shell::Dialog::Form(_))) {
@@ -799,6 +930,24 @@ impl Area<State> {
         }
         if matches!(changed, "kind" | "levels" | "part") {
             self.tools.terminal_part_note = None;
+            self.tools.terminal_before_earth = None;
+        }
+        if changed == "tag" {
+            let example = self.tag_example("strip", "X");
+            if let Some(crate::shell::Dialog::Form(form)) = &mut self.dialog {
+                let typed = (form.fields.iter().find(|f| f.name == "tag"))
+                    .map(|f| f.value.trim().to_owned())
+                    .filter(|t| !t.is_empty());
+                let words = new_strip_words(typed.or(example).as_deref());
+                let options = form.fields.iter_mut().find(|f| f.name == "strip");
+                if let Some(o) = options.and_then(|f| f.options.iter_mut().find(|(v, _)| v == "new")) {
+                    o.1 = words;
+                }
+            }
+            return;
+        }
+        if changed == "from" {
+            return self.terminal_form_earth(&cat);
         }
         // A part chosen says how many levels a terminal of it has; without one, Levels offers one or two again.
         if changed == "part"
@@ -830,11 +979,7 @@ impl Area<State> {
         let kinds = terminal_kinds(&cat);
         let (name, new) = match changed {
             "part" if part != NO_PART => {
-                let fndef = cat
-                    .parts
-                    .iter()
-                    .position(|r| r.copy.to_string() == part)
-                    .and_then(|i| part_fndef(&cat, i));
+                let fndef = named_part(&cat, &part).and_then(|(i, _)| part_fndef(&cat, i));
                 let fits = |k: &CatalogueSymbol| Some(k.fndef_key.as_str()) == fndef;
                 if kinds.iter().any(|k| k.key == kind && fits(k)) {
                     return;
@@ -848,27 +993,23 @@ impl Area<State> {
                 let Some(k) = kinds.iter().find(|k| k.key == kind) else {
                     return;
                 };
-                let held = cat.parts.iter().position(|r| r.copy.to_string() == part);
-                if part == NO_PART || held.is_none_or(|i| part_fits(&cat, i, k, levels)) {
+                let held = named_part(&cat, &part);
+                if (held.as_ref()).is_none_or(|(i, _)| part_fits(&cat, *i, k, levels)) {
                     return;
                 }
                 let strip = Self::catalogue_strip(&cat, &strip).map(|i| cat.strips[i].id);
                 let proposal = self.terminal_part_proposal(&cat, strip, k, levels);
-                let words = |i: Option<usize>| {
-                    i.map_or_else(
+                let words = |choice: Option<&PartChoice>| {
+                    choice.map_or_else(
                         || ew_api::TextArg::Text(key!("draw-options-no-part").into()),
-                        |i| cat.parts[i].part_number.clone().into(),
+                        |c| c.ordered_number().to_owned().into(),
                     )
                 };
-                let now = proposal.and_then(|c| cat.parts.iter().position(|r| r.copy == c));
                 self.tools.terminal_part_note = Some(strings::keyed(
                     key!("form-terminal-part-replaced"),
-                    vec![words(held), words(now)],
+                    vec![words(held.as_ref().map(|h| &h.1)), words(proposal.as_ref())],
                 ));
-                (
-                    "part",
-                    proposal.map_or_else(|| NO_PART.to_owned(), |c| c.to_string()),
-                )
+                ("part", choice_value(proposal.as_ref()))
             }
             _ => return,
         };
@@ -876,9 +1017,50 @@ impl Area<State> {
             && let Some(f) = form.fields.iter_mut().find(|f| f.name == name)
         {
             if name == "part" {
-                offer_part(&cat, &mut f.options, new.parse().ok());
+                offer_part(&cat, &mut f.options, &new);
             }
             f.value = new;
+        }
+    }
+
+    /// The names of Terminal…'s form changed: PE alone (and nothing else) proposes the PE's kind and part; other names put
+    /// back the kind and part that stood there, unless the person chose them since.
+    fn terminal_form_earth(&mut self, cat: &PlaceCatalogue) {
+        let kinds = terminal_kinds(cat);
+        let before = self.tools.terminal_before_earth.take();
+        let Some(crate::shell::Dialog::Form(form)) = &self.dialog else {
+            return;
+        };
+        let value = |name: &str| {
+            let field = form.fields.iter().find(|f| f.name == name);
+            field.map(|f| f.value.clone()).unwrap_or_default()
+        };
+        let names = typed_names(&value("from"));
+        let alone = !names.is_empty() && names.iter().all(|n| earth_name(n));
+        let (kind, part) = match (earth_kind(&kinds), before) {
+            (Some(k), None) if alone && value("kind") != k.key && value("levels") == "1" => {
+                let strip = Self::catalogue_strip(cat, &value("strip")).map(|i| cat.strips[i].id);
+                let part = self.terminal_part_proposal(cat, strip, k, 1);
+                self.tools.terminal_before_earth = Some((value("kind"), value("part")));
+                (k.key.clone(), choice_value(part.as_ref()))
+            }
+            (_, Some(before)) if !alone => before,
+            (_, before) => {
+                self.tools.terminal_before_earth = before;
+                return;
+            }
+        };
+        if let Some(crate::shell::Dialog::Form(form)) = &mut self.dialog {
+            for f in &mut form.fields {
+                match &*f.name {
+                    "kind" => f.value.clone_from(&kind),
+                    "part" => {
+                        offer_part(cat, &mut f.options, &part);
+                        f.value.clone_from(&part);
+                    }
+                    _ => {}
+                }
+            }
         }
     }
 

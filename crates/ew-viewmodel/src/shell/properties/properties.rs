@@ -16,9 +16,10 @@
 //! with its old parameters: Apply checks the edited member against the base value and refuses
 //! `reason-changed-meanwhile` when it moved, else rebuilds the edit on the current values and shows a fresh card.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use ew_api::output::Uuid;
 use ew_api::{AnyCommand, CmdError};
 use ew_dl::{Destination, EntityRef};
 use serde_json::{Map, Value};
@@ -464,10 +465,17 @@ impl Area<State> {
         let (Some(epoch), Some(rev)) = (self.project_epoch(), self.revision()) else {
             return;
         };
+        let ids = self.sheet_ids();
+        let decks = if ids == self.tools.selection.items {
+            self.tools.selection.decks.clone()
+        } else {
+            BTreeMap::new()
+        };
         let key = SheetKey {
             epoch,
             rev,
-            ids: self.sheet_ids(),
+            ids,
+            decks,
             language: strings::generation(),
             frame: self.frame_choice().cloned(),
         };
@@ -478,7 +486,7 @@ impl Area<State> {
             .property_grid
             .key
             .as_ref()
-            .is_some_and(|k| k.epoch == key.epoch && k.ids == key.ids);
+            .is_some_and(|k| k.epoch == key.epoch && k.ids == key.ids && k.decks == key.decks);
         // Another language with the same records: what the sheet had open in words (a choice list, a popup, the notes
         // under rows) goes with them, and the edit and the card stay, which the row's key, its path and the typed text
         // identify. The error under a row stays: a text by key is worded in the new language, words made in the old one
@@ -517,7 +525,7 @@ impl Area<State> {
         let before = self.property_grid.sheet.as_deref().map(kinds);
         let sheet = match key.frame.as_ref().and_then(|c| self.frame_sheet(c)) {
             Some(frame) => frame,
-            None => self.fetch_sheet(&key.ids),
+            None => self.fetch_sheet_decks(&key.ids, &key.decks),
         };
         // A filter typed for one kind of thing does not hide the rows of another ("grid" typed on a page hid a
         // breaker's rows): it clears when the selection changes kind.
@@ -530,6 +538,11 @@ impl Area<State> {
 
     /// One `Session::property_sheet` call, counted, with the shell's read-only reason.
     pub(in crate::shell) fn fetch_sheet(&self, ids: &[EntityRef]) -> PropertySheet {
+        self.fetch_sheet_decks(ids, &BTreeMap::new())
+    }
+
+    /// [`Self::fetch_sheet`] with explicit terminal row levels `decks` from the selection.
+    fn fetch_sheet_decks(&self, ids: &[EntityRef], decks: &BTreeMap<Uuid, BTreeSet<u8>>) -> PropertySheet {
         let Some(p) = &self.project else {
             return PropertySheet {
                 rev: 0,
@@ -542,7 +555,7 @@ impl Area<State> {
         };
         bump(&self.calls, |c| c.property_sheet += 1);
         let uuids: Vec<_> = ids.iter().map(|e| e.0).collect();
-        let mut sheet = p.session.property_sheet(&uuids);
+        let mut sheet = p.session.property_sheet_decks(&uuids, decks);
         sheet.read_only = self.read_only_reason().map(str::to_owned);
         crate::properties::grid_in_words(&mut sheet, strings::LengthOf::Project(p.session.decimal_comma()));
         crate::properties::style_in_words(&mut sheet);

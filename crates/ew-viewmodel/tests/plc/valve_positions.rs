@@ -11,8 +11,9 @@ use crate::common::{Tmp, click_at, done, failed, grid_point, make_project, refus
 use ew_viewmodel::area::{RackFact, StationCursor, StationKind};
 use ew_viewmodel::ew_api::commands::ValveStateParam;
 use ew_viewmodel::ew_api::output::Uuid;
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use ew_viewmodel::shell::typed::Field;
-use ew_viewmodel::shell::{CardOrigin, Mode, ShellModel};
+use ew_viewmodel::shell::{CardOrigin, Dialog, Mode, ShellModel};
 use ew_viewmodel::tools::Ghost;
 use serde_json::json;
 
@@ -189,11 +190,16 @@ fn a_range_is_filled_in_one_previewed_step() {
         )
     );
     let valve = catalogue_part(&s, VALVE);
+    // A refusal stands under the rack until a command of the range is shown.
+    let said = |s: &ShellModel| s.station_tab().is_some_and(|t| t.error.is_some());
+    failed(&mut s, "plc.rack_positions", json!({"op": "fill_down"}));
+    assert!(said(&s), "nothing to fill down");
     done(
         &mut s,
         "plc.rack_positions",
         json!({"op": "fill", "part": valve.to_string()}),
     );
+    assert!(!said(&s), "the refusal went with the preview");
     assert_eq!(holds(&s, terminal), vec!["-"; 6], "a preview changes nothing");
     done(&mut s, "preview.apply", json!({}));
     assert_eq!(
@@ -338,6 +344,39 @@ fn a_plate_keeps_its_part_down_the_range() {
         .map(|c| c.at.holder.and_then(|h| session.device_part(h)))
         .collect();
     assert_eq!(parts, [None, Some(valve), Some(valve), Some(valve)]);
+}
+
+/// Choose part… on a blanking plate, which has no function: the list holds what can be a plate, and the line under a
+/// part says so. It said the plate "has no function to fit yet: any part can stand there."
+#[test]
+fn a_blanking_plates_part_says_it_can_be_one() {
+    let tmp = Tmp::new("positions-plate-choose");
+    let (mut s, terminal) = terminal(&tmp, 4);
+    select(&mut s, terminal, 1, false);
+    done(&mut s, "plc.rack_positions", json!({"op": "blank"}));
+    done(&mut s, "preview.apply", json!({}));
+    let plate = s.rack_view(terminal).expect("its rack").cells[0]
+        .at
+        .holder
+        .expect("the plate's device");
+    done(&mut s, "select.set", json!({ "ids": [plate] }));
+    done(&mut s, "part.choose", json!({}));
+    let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = s.dialog() else {
+        panic!("the part dialog: {:?}", s.dialog());
+    };
+    let tag = c.tag.clone().expect("the plate's tag");
+    let at = (c.offers.iter())
+        .position(|o| o.stands)
+        .unwrap_or_else(|| panic!("a part that can be a plate"));
+    done(&mut s, "part.search", json!({"row": at + 1}));
+    assert_eq!(
+        s.part_replace_words(at).expect("its words").stands,
+        (
+            true,
+            format!("It can stand there. {tag} is a blanking plate, and this part can be one.")
+        )
+    );
+    s.shutdown();
 }
 
 /// Doc 10 "the station's view", the header: Positions typed in place is `valve_terminal.set_count`, previewed; Order

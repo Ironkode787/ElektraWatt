@@ -202,7 +202,8 @@ pin name the target prints already, the arriving group is named in the same step
 1.1 and 1.2, [03](03-devices-tags.md) §7); a slot fill renames nothing. The toast says the join, the part that is now
 the target's and the names its pins took, with Undo. A library symbol's address `library:<library>:<item>` names it
 before and after its first placement. **A part's function that a device of the part has
-unplaced fills that device**: the browser's function row names it ("join -K1"), the Place tool arms that
+unplaced fills that device** (with a variant chosen, a device of that variant only, [07](07-choose-part.md) §5.11.1): the
+browser's function row names it ("join -K1"), the Place tool arms that
 join with the part's new device as its "New device", and once the device has no more of that function the next
 placement is a new device of the part. **From a part:** the picker and the part dialog list the generic starter parts of a system library after the
 project's embedded copies ([07](07-symbols-parts-macros.md) §2.1); a placement from one embeds it with its closure in a
@@ -237,8 +238,12 @@ installed library's symbol by its key as well as by its address, before its firs
 - **A junction goes with its circuit**: on a move on one page, a junction moves when every wire at it leads, straight
   or over other junctions, to what moves; one that still holds a wire to something that stays, stays. The ghost, the
   routes of the window and `rep.move` ask the same function (`junctions_moved`).
-- **A floating symbol turns where it floats**: a symbol drawn beside its insertion point (a silencer) is turned and
-  mirrored about its own middle while the Place tool carries it, so it stays at the pointer.
+- **A floating symbol hangs by its middle**: the pointer holds a symbol by the middle of its body and pins, turned or
+  not (a regulator, a silencer, whose insertion point is a corner of the square it is drawn in). One with a pin's line
+  through its insertion point (a coil, a terminal) is held at that point, so that the pin lands on the wire under the
+  pointer. Over a valve terminal's box a symbol is held at its insertion point, which decides its cell, and the keyboard
+  cursor names the insertion point itself. The number of each pin stands beyond its end, none at a terminal, whose first
+  wire turns it ([08](08-terminals.md) §6.3).
 - **A turned or mirrored symbol stays where it stands**: `rep.transform` turns it about the grid point nearest
   the middle of its body (its graphics' bounding box, a black box's outline), not about its insertion point, so a
   turned cylinder does not land on its neighbour. Four quarter turns bring it back exactly; its wires and tubes
@@ -341,14 +346,15 @@ installed library's symbol by its key as well as by its address, before its firs
   OQ7). `sequence` stores connection IDs; the editor shows each member by its far endpoint, e.g. (+#1, -102F1:1,
   +#2) for J3. The initial sequence lists the two parts of the split connection ordered by flow distance from the
   potential's source ([08](08-connections-terminals-cables.md) §3.2, §3.6), with reading order (row, then column of
-  the far endpoints' anchor cells) as the tie-break, so the feeding device comes first, and appends the new branch
-  (PQ-27). The junction's property page shows its sequence as a
+  the far endpoints' anchor cells) as the tie-break, so the feeding device comes first, and puts the new branch
+  before the rest of a line it taps, else last (08 §3.2; PQ-27). The junction's property page shows its sequence as a
   reorderable list together with the
   **physical wires it produces** ("W13 F55:2 → E55:L; W14 F55:2 → E56:X2"), so the user edits the wiring order the
   shop will cut, not a graphic. A junction whose feed cannot be determined is reported by EW-POT-011
   ([15](15-checks-revisions-collaboration.md) §4.4).
 - **Interruption points.** An IP is a `Function{kind: Ip}` with one CP. It is placed on its own and wired afterwards,
-  or created at the free end of a wire being routed (`P`, §4.4). The name field proposes the potential's name,
+  or created at the free end of a wire being routed (`P`, §4.4). Placed level with a free pin it joins that pin by the
+  rule that joins a placed symbol, and the bar names the pin first; Alt places it free. The name field proposes the potential's name,
   then the next name in a numbered series ("24VDC-2" after "24VDC-1"). **The direction is one state of the tool**:
   the tool options card's Source and Target show it, and the next click places it wherever it lands. It starts as
   Source, as a new pair begins with its source, unless the name typed for the point has its source already: then

@@ -1533,7 +1533,7 @@ pub struct ChannelTarget {
     /// The target function's device.
     pub device: Option<Id<Device>>,
     /// The representation that draws the bound CP's function (the coil on 203–206), else the target's; for a pin of
-    /// the module, the one that draws that pin ([`crate::cp_rep`]).
+    /// the module without a target, the one that draws that pin ([`crate::cp_rep`]).
     pub rep: Option<Id<Representation>>,
     /// The bound CP (the coil's internal CP), the link destination of the channel's row (doc 10 §5).
     pub cp: Option<crate::CpRef>,
@@ -1723,9 +1723,10 @@ impl Query for ChannelTargets {
                     channel: c.id,
                     function,
                     device: function.and_then(|f| functions.get(f).and_then(|f| f.device)),
-                    // An internal coil is drawn in its valve's symbol; a traced target by its own symbol; a pin of
-                    // the module by the box that draws that pin (a card's share, doc 10 §3.6), none where none does.
-                    rep: if source == Some(TargetSource::Traced) {
+                    // An internal coil is drawn in its valve's symbol; the target of a pin of the module, traced or
+                    // chosen by hand, by its own symbol; such a pin without a target by the box that draws it (a card's
+                    // share, doc 10 §3.6), none where none does.
+                    rep: if on_module && function.is_some() {
                         function.and_then(rep_of)
                     } else if on_module {
                         cp.and_then(|cp| crate::cp_rep(q, cp.function, cp.idx))
@@ -1758,7 +1759,7 @@ pub struct SolenoidSlot {
     /// The channel number the map assigns; `None` when the entry does not resolve at this position or the
     /// number is not below the part's channel count.
     pub channel: Option<u16>,
-    /// The device at that position among the module's children (the lowest ID when several hold it).
+    /// The valve or blanking plate that holds the position ([`crate::ValveSlots`]).
     pub valve: Option<Id<Device>>,
     /// The valve's coil CP for the solenoid ([`solenoid_coil`]); `None` when the valve does not declare the
     /// solenoid or no valve sits at the position.
@@ -1787,21 +1788,15 @@ impl Query for SolenoidPositions {
             return Arc::new(Vec::new());
         };
         let channel_count = plc.channel_count();
-        let devices = q.devices();
-        // the child at each position, the lowest ID first
-        let mut at: BTreeMap<u32, Id<Device>> = BTreeMap::new();
-        let mut children: Vec<Id<Device>> = q.idx().device_children(*key).collect();
-        children.sort();
-        // A child module stands in the row of modules, not on a valve position (doc 10 §3.7).
-        for c in children {
-            let on_position = devices.get(c).filter(|d| !crate::in_module_row(d));
-            if let Some(p) = on_position.and_then(|d| d.position) {
-                at.entry(p).or_insert(c);
-            }
-        }
+        let held = q.get::<crate::ValveSlots>(*key);
         let mut out = Vec::new();
         for position in 1..=u32::from(map.count) {
-            let valve = at.get(&position).copied();
+            let valve = match held.slots.get(position as usize - 1) {
+                Some(crate::ValveSlot::Valve { device, .. } | crate::ValveSlot::Blank { device }) => {
+                    Some(*device)
+                }
+                _ => None,
+            };
             for entry in &map.map {
                 let channel = solenoid_channel(entry, position - 1).filter(|c| *c < channel_count);
                 let coil = valve.and_then(|v| solenoid_coil(q, v, &entry.solenoid));
@@ -2157,7 +2152,7 @@ impl Query for ChannelTexts {
                             "target.dt" => device.and_then(product),
                             "target.function_text" => function_text
                                 .as_ref()
-                                .and_then(|t| t.neutral_or_first().map(str::to_owned)),
+                                .map(|t| crate::printed_text(q, t).to_owned()),
                             "pin" => target.and_then(|t| t.pin).and_then(|pin| {
                                 q.get::<crate::FunctionCps>(pin.function)
                                     .iter()

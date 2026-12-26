@@ -138,9 +138,9 @@ fn replacing_a_part_through_fields_set_drops_the_choice_too() {
 }
 
 /// The correction of a library's copy may change what the part brings with it and its variants (doc 07 §2.5); an accessory
-/// that is a ferrule and a variant without a number of its own are refused at their rows.
+/// that is a ferrule is refused at its row.
 #[test]
-fn a_correction_changes_accessories_and_variants_and_refuses_a_ferrule_or_a_variant_without_a_number() {
+fn a_correction_changes_accessories_and_variants_and_refuses_a_ferrule() {
     use ew_commands::commands::EditPartCopy;
     let mut e = engine_with_choice();
     let item = |accessory: u128, variants: serde_json::Value| {
@@ -155,19 +155,13 @@ fn a_correction_changes_accessories_and_variants_and_refuses_a_ferrule_or_a_vari
         copies: vec![],
         redraw: vec![],
     };
-    // EP2 instead of EP, and a red variant with its own number: the part takes them.
-    let red = json!([{"key": "RD", "name": {"en": "Red"}, "part_number": "T-A-RD"}]);
+    // EP2 instead of EP, and a red variant, which its name alone tells apart: the part takes them.
+    let red = json!([{"key": "RD", "name": {"en": "Red"}}]);
     let p = e.preview(&edit(item(EP2, red.clone()))).expect("its preview");
     e.commit(p).expect("corrected");
     // A ferrule is no accessory: the consumables count it.
     match e.preview(&edit(item(FER, red))) {
         Err(CmdError::InvalidParams { path, .. }) => assert_eq!(path, "/part/accessories/0"),
-        other => panic!("refused: {other:?}"),
-    }
-    // A variant without a number of its own is refused at its row.
-    let bare = json!([{"key": "RD", "name": {"en": "Red"}}]);
-    match e.preview(&edit(item(EP, bare))) {
-        Err(CmdError::InvalidParams { path, .. }) => assert_eq!(path, "/part/variants/0"),
         other => panic!("refused: {other:?}"),
     }
 }

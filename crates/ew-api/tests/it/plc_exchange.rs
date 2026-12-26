@@ -593,6 +593,56 @@ fn a_module_the_project_lacks_is_parked_and_created_on_request() {
     assert!(again.plan.parking.is_empty(), "{:?}", again.plan.parking);
 }
 
+/// A station the project lacks, created unplaced: its tag is the designation the file gives, without its place, else its
+/// whole name; its letter that of the last level that has one.
+#[test]
+fn a_station_the_project_lacks_is_created_under_its_whole_name() {
+    let mut s = exchange();
+    let exported = aml(&mut s);
+    let first = format!("<InternalElement ID=\"{}\"", device(&s, "-201K1"));
+    assert!(exported.contains(&first));
+    let cases = [
+        ("PLC-1", "", "-PLC-1", "PLC"),
+        ("IM 155", "", "-IM 155", "IM"),
+        ("Rack", "-A7-K1", "-A7-K1", "K"),
+        ("Rack", "=A1+S1-K77", "-K77", "K"),
+        ("Rack", "-77", "-77", "K"),
+    ];
+    for (name, designation, tag, letter) in cases {
+        let iec = if designation.is_empty() {
+            String::new()
+        } else {
+            format!("<Attribute Name=\"ProductDesignation IEC\"><Value>{designation}</Value></Attribute>")
+        };
+        let station = format!(
+            "<InternalElement ID=\"foreign-station\" Name=\"{name}\">{iec}\
+             <SupportedRoleClass RefRoleClassPath=\"AutomationProjectConfigurationRoleClassLib/Device\"/>\
+             </InternalElement>"
+        );
+        let theirs = exported.replacen(&first, &format!("{station}{first}"), 1);
+        let options = PlcOptions {
+            resolutions: [("foreign-station".to_owned(), "create".to_owned())].into(),
+            ..PlcOptions::default()
+        };
+        let mut s = exchange();
+        let create = s
+            .plc_import("plc.aml", theirs.as_bytes(), &options)
+            .expect("the file is read");
+        let before: BTreeSet<Id<Device>> = s.query().devices().iter().map(|(d, _)| d).collect();
+        bulk(&mut s, &create.apply);
+        let q = s.query();
+        let made: Vec<(String, String)> = (q.devices().iter())
+            .filter(|(d, _)| !before.contains(d))
+            .map(|(id, d)| (ew_derive::short_tag(&q, id), d.tag.letter.to_string()))
+            .collect();
+        assert_eq!(
+            made,
+            [(tag.to_owned(), letter.to_owned())],
+            "{name} {designation}"
+        );
+    }
+}
+
 /// FR-PLC-033, doc 10 §3.9: a start the PLC software changed is applied as a manual start, and from that import on the
 /// starts are the PLC's: an edit is refused in words until `plc.unlock` lifts the protection.
 #[test]
@@ -876,6 +926,41 @@ fn an_instrument_list_reserves_spare_channels() {
         .expect("the list is read");
     let preview = s.preview(&again).expect("the preview");
     assert_eq!(preview.op_count(), 0, "the same list changes nothing");
+}
+
+/// The columns of an instrument list by their Dutch names as by the English ones; where two columns could be one, the
+/// more exact name wins, whichever stands first.
+#[test]
+fn an_instrument_list_is_read_by_dutch_column_names_and_the_more_exact_one() {
+    let s = exchange();
+    let row = |list: &str| {
+        let command = s
+            .instrument_list(None, "list.csv", list.as_bytes())
+            .expect("the list is read");
+        let r = command.rows[0].clone();
+        [
+            r.description,
+            r.signal.word().to_owned(),
+            r.range,
+            r.location,
+            r.station,
+        ]
+    };
+    // The value under Signal is no signal type, so the one under Type is read.
+    for list in [
+        "Tag;Omschrijving;Type\nCV-V-40;Klep 40;DO\n",
+        "Tag;Beschrijving;Type;Signal\nCV-V-40;Klep 40;DO;24 V\n",
+    ] {
+        assert_eq!(row(list), ["Klep 40", "DO", "", "", ""]);
+    }
+    for list in [
+        "Tag;Type;Signaaltype;Omschrijving;Bereik;Locatie;Veldlocatie;Voorkeursstation\n\
+         CV-L-01;EX-100;AI;Niveau;4..20 mA;Kast;Hal 1;-104A1\n",
+        "Tag;Type;Signal type;Description;Range;Location;Field location;Preferred station\n\
+         CV-L-01;EX-100;AI;Niveau;4..20 mA;Kast;Hal 1;-104A1\n",
+    ] {
+        assert_eq!(row(list), ["Niveau", "AI", "4..20 mA", "Hal 1", "-104A1"]);
+    }
 }
 
 /// Doc 14 §11: what is no exchange file is refused in words, and the model stays as it was.
@@ -1656,9 +1741,11 @@ fn row_of<'a>(rows: &'a mut [Vec<String>], symbol: &str) -> &'a mut Vec<String> 
     rows.iter_mut().find(|r| r[0] == symbol).expect("the row")
 }
 
-/// Doc 10 §4.5: a comment of several languages is never replaced whole by one value. A table's
-/// comment without a language is a conflict that keeps the languages and cannot be taken; a table in a language
-/// gives its comment to that language only.
+/// Doc 10 §4.5: a comment of several languages is never replaced whole by one value. A table
+/// is in the project's language where none is asked for. In a project without a language an edited comment is a
+/// conflict that keeps the languages and cannot be taken; a table in a language
+/// gives its comment to that language only (its own form of it, `nl-NL` for `nl`), and a cell that prints another
+/// language's text for want of its own comes back as no change, also once that text changed in the project.
 #[test]
 fn a_comment_in_one_language_never_replaces_the_others() {
     let mut s = exchange();
@@ -1674,6 +1761,24 @@ fn a_comment_in_one_language_never_replaces_the_others() {
         }),
     );
     let comment = |s: &Session| s.query().table::<Channel>().get(channel).unwrap().comment.clone();
+    let table = export(&mut s, PlcFormat::TiaXlsx);
+    assert_eq!(import(&s, &table).plan.changes, []);
+    let edited = edited_table(&table, |rows| {
+        let cell = &mut row_of(rows, FIRST)[4];
+        assert_eq!(cell, "Feed", "the project's language, English");
+        *cell = "Infeed".to_owned();
+    });
+    let applied = import(&s, &edited).apply;
+    bulk(&mut s, &applied);
+    assert_eq!(comment(&s).get(&"en-GB".parse().unwrap()), Some("Infeed"));
+    assert_eq!(comment(&s).get(&"nl-NL".parse().unwrap()), Some("Toevoer"));
+    s.undo(&Origin::Gui).expect("the import undone");
+
+    let none = AnyCommand {
+        name: "project.settings.set".into(),
+        params: json!({"member": "languages", "value": null}),
+    };
+    bulk(&mut s, &none);
     let table = export(&mut s, PlcFormat::TiaXlsx);
     let neutral = edited_table(&table, |rows| row_of(rows, FIRST)[4] = "Changed".to_owned());
     let back = import(&s, &neutral);
@@ -1707,6 +1812,37 @@ fn a_comment_in_one_language_never_replaces_the_others() {
         .plc_export(PlcFormat::TiaXlsx, &german)
         .expect("the German table");
     s.execute(e.record.as_ref().unwrap()).unwrap();
+    let comments = |s: &Session, table: &[u8]| {
+        let plan = s.plc_import("plc.aml", table, &german).unwrap().plan;
+        (plan.changes.into_iter())
+            .filter(|c| c.field.starts_with("comment"))
+            .collect::<Vec<_>>()
+    };
+    edited_table(&e.bytes, |rows| assert_eq!(row_of(rows, FIRST)[4], "Feed"));
+    assert_eq!(comments(&s, &e.bytes), []);
+    run(
+        &mut s,
+        "fields.set",
+        json!({"kind": "channel", "targets": [channel.to_string()], "path": "comment",
+            "value": {"en-GB": "Feed line", "nl-NL": "Toevoer"}}),
+    );
+    assert_eq!(
+        comments(&s, &e.bytes),
+        [],
+        "the English changed in the project alone"
+    );
+    // The export that prints the new English records it: that table too comes back as no change.
+    let again = s
+        .plc_export(PlcFormat::TiaXlsx, &german)
+        .expect("the German table again");
+    s.execute(again.record.as_ref().unwrap()).unwrap();
+    run(
+        &mut s,
+        "fields.set",
+        json!({"kind": "channel", "targets": [channel.to_string()], "path": "comment",
+            "value": {"en-GB": "Feed", "nl-NL": "Toevoer"}}),
+    );
+    assert_eq!(comments(&s, &again.bytes), [], "what the last export printed");
     let edited = edited_table(&e.bytes, |rows| row_of(rows, FIRST)[4] = "Zufuhr".to_owned());
     let applied = s.plc_import("plc.aml", &edited, &german).unwrap().apply;
     bulk(&mut s, &applied);
@@ -1714,6 +1850,19 @@ fn a_comment_in_one_language_never_replaces_the_others() {
     for (lang, text) in [("en-GB", "Feed"), ("nl-NL", "Toevoer"), ("de-DE", "Zufuhr")] {
         assert_eq!(c.get(&lang.parse().unwrap()), Some(text), "{lang}");
     }
+
+    let dutch = PlcOptions {
+        lang: Some("nl".to_owned()),
+        ..PlcOptions::default()
+    };
+    let e = s.plc_export(PlcFormat::TiaXlsx, &dutch).expect("the Dutch table");
+    s.execute(e.record.as_ref().unwrap()).unwrap();
+    let edited = edited_table(&e.bytes, |rows| row_of(rows, FIRST)[4] = "Voeding".to_owned());
+    let applied = s.plc_import("plc.aml", &edited, &dutch).unwrap().apply;
+    bulk(&mut s, &applied);
+    let c = comment(&s);
+    assert_eq!(c.get(&"nl-NL".parse().unwrap()), Some("Voeding"));
+    assert_eq!(c.languages().count(), 3, "no second Dutch");
 }
 
 /// FR-PLC-036, doc 10 §4.4: a tag the table no longer has is listed as removed only when the table is complete, and

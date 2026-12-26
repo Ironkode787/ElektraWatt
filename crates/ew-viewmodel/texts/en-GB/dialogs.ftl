@@ -258,6 +258,10 @@ rework-count-move-end = { $p0 ->
         [one] 1 end to move
        *[other] { $p0 } ends to move
     }
+rework-count-reconnect = { $p0 ->
+        [one] 1 end to take off and connect again
+       *[other] { $p0 } ends to take off and connect again
+    }
 rework-count-remake-end = { $p0 ->
         [one] 1 end to re-make
        *[other] { $p0 } ends to re-make
@@ -381,8 +385,18 @@ package-stood-infos = { $p0 ->
         [one] 1 is an info
        *[other] { $p0 } are infos
     }
+package-stood-alone = { $p0 ->
+        [one] Check project does not show 1 of them
+       *[other] Check project does not show { $p0 } of them
+    }.
+package-stood-raised = { $p0 ->
+        [one] Check project shows 1 of them as less serious
+       *[other] Check project shows { $p0 } of them as less serious
+    }.
 package-check-note = The release check, which the release runs too. An error stops a release package; a warning or an info is shown and stops nothing.
 package-stops = stops a release
+package-not-in-project = not in Check project
+package-less-in-project = less serious in Check project
 package-revision = Revision
 package-chip-draft = Draft
 package-chip-released = Released

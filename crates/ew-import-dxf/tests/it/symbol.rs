@@ -3,7 +3,7 @@
 
 //! The DXF→symbol wizard's automatic steps (doc 14 §6.2, FR-IMP-034) and the part outline (FR-IMP-035).
 
-use ew_import_dxf::{outline, symbols};
+use ew_import_dxf::{Unit, outline, symbols};
 use ew_interop_api::Limits;
 use ew_interop_api::ew_schema::Dir4;
 use ew_units::{Grid, Nm, Pt2};
@@ -112,8 +112,10 @@ fn a_block_without_connection_points_says_so() {
     assert_eq!(s[0].entries[0].code.to_string(), "EW-IMP-004");
 }
 
+/// The outline's own drawing says nothing beside it; without a unit, with a line on a frozen layer and a solid the
+/// reader does not take, it says each, but nothing of the font of a text, which is no outline.
 #[test]
-fn the_outline_is_in_the_part_frame_from_the_lower_left_corner() {
+fn the_outline_is_in_the_part_frame_from_the_lower_left_corner_and_says_what_it_left_out() {
     let mut d = Dxf::new("AC1015", Some(4));
     d.section("ENTITIES");
     d.ps(&[
@@ -128,10 +130,65 @@ fn the_outline_is_in_the_part_frame_from_the_lower_left_corner() {
     ]);
     d.ps(&[(10, "145"), (20, "140"), (10, "100"), (20, "140")]);
     d.end();
-    let lines = outline(&d.ascii(), &Limits::default(), None).unwrap();
+    let front = outline(&d.ascii(), &Limits::default(), None, "v.dxf").unwrap();
     let mm = |x: i64, y: i64| Pt2::new(Nm(x * 1_000_000), Nm(y * 1_000_000));
     assert_eq!(
-        lines,
+        front.lines,
         [vec![mm(0, 0), mm(45, 0), mm(45, 90), mm(0, 90), mm(0, 0)]]
     );
+    assert!(front.entries.is_empty(), "{:?}", front.entries);
+
+    let mut d = Dxf::new("AC1015", None);
+    d.section("TABLES");
+    d.ps(&[
+        (0, "TABLE"),
+        (2, "LAYER"),
+        (0, "LAYER"),
+        (2, "OLD"),
+        (70, "1"),
+        (62, "7"),
+    ]);
+    d.ps(&[(0, "ENDTAB")]).end();
+    d.section("ENTITIES");
+    for layer in ["0", "OLD"] {
+        d.ps(&[
+            (0, "LINE"),
+            (8, layer),
+            (10, "0"),
+            (20, "0"),
+            (11, "2"),
+            (21, "0"),
+        ]);
+    }
+    d.ps(&[(0, "3DSOLID"), (8, "0")]);
+    d.ps(&[(0, "TEXT"), (8, "0"), (10, "0"), (20, "0"), (40, "1"), (1, "A1")]);
+    d.end();
+    let front = outline(&d.ascii(), &Limits::default(), Some(Unit::Inch), "v.dxf").unwrap();
+    assert_eq!(front.lines, [vec![mm(0, 0), Pt2::new(Nm(50_800_000), Nm(0))]]);
+    let codes: Vec<String> = front.entries.iter().map(|e| e.code.to_string()).collect();
+    assert_eq!(codes, ["EW-IMP-251", "EW-IMP-004", "EW-IMP-253"]);
+}
+
+/// A filled area is outline by its boundary: a solid hatch with a hole gives both loops, its outer one first and the
+/// extents' corner, and a `SOLID` its own.
+#[test]
+fn a_filled_area_gives_its_boundary_to_the_outline() {
+    let mut d = Dxf::new("AC1015", Some(4));
+    d.section("ENTITIES");
+    d.ps(&[(0, "HATCH"), (8, "0"), (2, "SOLID"), (70, "1"), (91, "2")]);
+    for (path, lo, hi) in [("3", "0", "20"), ("2", "5", "15")] {
+        d.ps(&[(92, path), (72, "0"), (73, "1"), (93, "4")]);
+        d.ps(&[(10, lo), (20, lo), (10, hi), (20, lo)]);
+        d.ps(&[(10, hi), (20, hi), (10, lo), (20, hi), (97, "0")]);
+    }
+    d.ps(&[(75, "0"), (76, "1"), (98, "0")]);
+    d.ps(&[(0, "SOLID"), (8, "0"), (10, "30"), (20, "0")]);
+    d.ps(&[(11, "40"), (21, "0"), (12, "30"), (22, "10")]);
+    d.end();
+    let front = outline(&d.ascii(), &Limits::default(), None, "v.dxf").unwrap();
+    let mm = |x: i64, y: i64| Pt2::new(Nm(x * 1_000_000), Nm(y * 1_000_000));
+    let square = |lo, hi| vec![mm(lo, lo), mm(hi, lo), mm(hi, hi), mm(lo, hi), mm(lo, lo)];
+    let triangle = vec![mm(30, 0), mm(40, 0), mm(30, 10), mm(30, 0)];
+    assert_eq!(front.lines, [square(0, 20), square(5, 15), triangle]);
+    assert!(front.entries.is_empty(), "{:?}", front.entries);
 }

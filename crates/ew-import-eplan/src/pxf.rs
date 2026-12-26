@@ -6,7 +6,7 @@
 
 use crate::{
     Budget, ImportedSymbol, OVER_MEMBER, OVER_XML_ATTRIBUTES, OVER_XML_DEPTH, OVER_XML_NODES,
-    OVER_XML_PER_ELEMENT, OVER_XML_VALUE, Pin,
+    OVER_XML_PER_ELEMENT, OVER_XML_VALUE, PIN_STEP, Pin,
 };
 use roxmltree::{Document, Node, ParsingOptions};
 use serde_json::json;
@@ -214,14 +214,28 @@ pub(crate) fn read(
                 ),
                 "O17" => {
                     if let Some(position) = n.children().find(|n| n.has_tag_name("S40x1201")) {
-                        let name = n.attribute("A185").unwrap_or("");
-                        if !name.is_empty() {
+                        // The file places the function, not each of its points: they stand below one another from
+                        // there, and below a pin of another function that stands there, for a person to move.
+                        let named = crate::macro_fns::points(n, "A185")
+                            .into_iter()
+                            .filter(|p| !p.is_empty());
+                        let mut next = None;
+                        for name in named {
+                            let [x, mut y] = match next {
+                                Some(place) => place,
+                                None => point(position, "A762", origin)?,
+                            };
                             budget.item(symbol.pins.len())?;
+                            let column = symbol.pins.iter().map(|p| p.position).filter(|p| p[0] == x);
+                            if column.clone().any(|p| p[1] == y) {
+                                y = column.map(|p| p[1]).max().unwrap_or(y) + PIN_STEP;
+                            }
                             symbol.pins.push(Pin {
-                                designation: name.into(),
-                                position: point(position, "A762", origin)?,
+                                designation: name,
+                                position: [x, y],
                                 direction: None,
                             });
+                            next = Some([x, y + PIN_STEP]);
                         }
                     }
                     incomplete = true;

@@ -12,7 +12,8 @@
 //! a date serial) and the Excel presets can write a decimal comma.
 //!
 //! [`Table::from_rowset`] prints its headings and every cell as the folio does ([`crate::render::render`]) in the
-//! language it is given: the project's for an Excel file, none (English) for a CSV, which programs read. A number, a
+//! language it is given: the project's for an Excel file, none for a CSV, which programs read: its headings are English
+//! then, and its cells in the project's language all the same. A number, a
 //! quantity without a physical unit and a date take their neutral form whatever the language (an order unit, the
 //! legend's `0.47 m`, has a Unit column of its own): a quantity with a physical unit (`1.5 mm²`) stays text, as do a
 //! missing or stale value in a number column.
@@ -82,7 +83,7 @@ impl TableCell {
 }
 
 impl Table {
-    /// The table of a row set in the language `lang` (`None`: English, as a CSV holds it): its columns with their labels
+    /// The table of a row set in the language `lang` (`None`: as a CSV holds it, its headings English): its columns with their labels
     /// (every column read-only), and each row with its ID (none for a heading) and its cells as the module documentation
     /// says.
     pub fn from_rowset(q: &Q, set: &RowSet, name: &str, key: &str, lang: Option<&LangTag>) -> Table {
@@ -136,10 +137,13 @@ impl Table {
             .iter()
             .filter_map(|&(i, _, heading)| {
                 let mut c = whole.columns.get(i)?.clone();
-                c.label = match lang {
-                    Some(lang) => ew_derive::text_in(heading, Some(lang)).to_owned(),
-                    None => ew_derive::text_in(heading, "en-GB".parse().ok().as_ref()).to_owned(),
-                };
+                // A heading of the block's own is a text of the project, which a CSV holds as the page prints it.
+                if *heading != set.columns[i].label {
+                    c.label = match lang {
+                        Some(lang) => ew_derive::text_in(heading, Some(lang)).to_owned(),
+                        None => ew_derive::printed_text(q, heading).to_owned(),
+                    };
+                }
                 Some(c)
             })
             .collect();

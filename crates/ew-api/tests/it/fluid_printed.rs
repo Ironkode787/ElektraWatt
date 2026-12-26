@@ -283,6 +283,42 @@ fn a_spare_valve_says_so_until_it_is_used() {
     assert!(!word(&s, "Reserve"));
 }
 
+/// The printed tube list has the room for its texts at one size: the roles, the line kind and the length's source are
+/// columns a person ticks in List columns…, and its file keeps them: `ew export report`'s and Export list…'s. The
+/// package holds the list as a page of its PDF only.
+#[test]
+fn the_tube_list_prints_its_rows_at_one_size() {
+    let s = sample();
+    let q = s.query();
+    let page = (q.get::<ew_derive::PageOrder>(()).entries.iter())
+        .find(|e| e.folio == "930")
+        .map(|e| e.page)
+        .expect("the tube list's page");
+    let layer = ew_api::output::page_layer(&q, page, ew_dl::Layer::Tables);
+    let sizes: std::collections::BTreeMap<i64, Vec<String>> =
+        (layer.list.items.iter()).fold(Default::default(), |mut by, i| {
+            if let ew_dl::ItemKind::Glyphs(run) = &i.kind {
+                by.entry(run.size.0)
+                    .or_insert_with(Vec::new)
+                    .push(run.text.clone());
+            }
+            by
+        });
+    assert_eq!(sizes.len(), 1, "{sizes:#?}");
+    let list = csv(&s, "tube_list");
+    let format = ew_api::output::ListFormat::Csv(Default::default());
+    let file = ew_api::output::list_output(&q, &RowExport::Kind("tube_list".to_owned()), None, &format);
+    let ew_api::output::RowsOutput::Csv(for_people) = file.expect("Export list…").output else {
+        panic!("a CSV");
+    };
+    for file in [list, for_people] {
+        let header = file.lines().next().unwrap_or_default();
+        for word in ["Role at From", "Role at To", "Line", "Source"] {
+            assert!(header.split(',').any(|h| h == word), "{word} in {header}");
+        }
+    }
+}
+
 /// Rules 21 and 22: the tube list's Medium cell is the medium and the pressure in the tube, and the list ends with the
 /// closed ports, by what closes them.
 #[test]
@@ -303,9 +339,9 @@ fn the_tube_list_ends_with_what_is_no_tube() {
     run(&mut s, "fluid.port.close", bare);
     let list = csv(&s, "tube_list");
     let has = |text: &str| assert!(list.contains(text), "{text} in {list}");
-    has("Closed with plug EW-GEN-STP-1: -201K1-Q3:2, -201K1-Q3:4.");
-    has("Closed with plug EW-GEN-STP-2: -201K1-Q4:2.");
-    has("Closed with a plug, no part: -201K1-Q4:4.");
+    has("Closed with plug EW-GEN-STP-1: +CAB-201K1-Q3:2, +CAB-201K1-Q3:4.");
+    has("Closed with plug EW-GEN-STP-2: +CAB-201K1-Q4:2.");
+    has("Closed with a plug, no part: +CAB-201K1-Q4:4.");
     has("\"Compressed air, 6 bar\"");
     assert!(!list.contains("Compressed air →"), "{list}");
 }

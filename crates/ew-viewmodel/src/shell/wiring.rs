@@ -334,8 +334,20 @@ impl Whole {
     }
 
     /// `junction.open`: the editor of exactly one selected junction (the registry disables it otherwise, naming
-    /// what to select). A script selects the junction first (`select.set` with its ID).
-    pub(crate) fn act_junction_open(&mut self) -> Outcome {
+    /// what to select). A script selects the junction first (`select.set` with its ID). With `junction` (a finding's fix)
+    /// the page of that junction shows and it is selected first.
+    pub(crate) fn act_junction_open(&mut self, p: &Map<String, Value>) -> Outcome {
+        if let Some(id) = or_return!(string_param(p, "junction")) {
+            let found = id.parse::<ew_api::output::Uuid>().ok().and_then(|u| {
+                let q = self.project.as_ref()?.session.query();
+                let page = q.junctions().get(id.parse().ok()?)?.page.as_uuid();
+                Some((u, crate::canvas::PageId(ew_dl::Destination::Page(page))))
+            });
+            let Some(((junction, page), g)) = found.zip(self.area.as_ref().map(|a| a.focused)) else {
+                return Outcome::refused(key!("reason-one-junction"));
+            };
+            self.land(g, page, &[junction], None);
+        }
         let Some(c) = self.canvas() else {
             return Outcome::refused(key!("reason-no-page"));
         };
@@ -868,7 +880,7 @@ impl Whole {
         let tables = Arc::clone(&self.canvas()?.page().tables);
         let kinds = selection_kinds(&self.tools.selection, &tables);
         match kinds.as_slice() {
-            [(_, EntityKind::Junction)] => Some(self.act_junction_open()),
+            [(_, EntityKind::Junction)] => Some(self.act_junction_open(&Map::new())),
             _ => None,
         }
     }

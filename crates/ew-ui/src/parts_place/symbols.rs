@@ -220,6 +220,13 @@ pub(super) fn pieces_section(
         if d.shows("cp_pattern[].clamp_type") {
             note = format!("{note} {}", strings::text(key!("parts-pieces-note-clamps")));
         }
+        let greyed = |i: usize, pins: &[String]| {
+            (d.piece_standards(i).iter().enumerate())
+                .any(|(k, s)| !s.is_empty() && pins.get(k).is_none_or(String::is_empty))
+        };
+        if editable && d.pieces.iter().enumerate().any(|(i, p)| greyed(i, &p.pins)) {
+            note = format!("{note} {}", strings::text(key!("parts-pieces-note-greyed")));
+        }
         ui.add(egui::Label::new(components::small_secondary(&t, note)).wrap());
     }
     if editable {

@@ -58,7 +58,8 @@ use connection_rows::{ip_ends, potential_records, prop_via};
 pub(crate) use context::{SheetCx, aspect_label, cable_length_text};
 pub(crate) use device_rows::{
     base_cp_designation, cable_gland, cp_designation_command, device_cp_entries, duplicate_cp_host,
-    gland_part, no_gland_why, strip_accessory_rows, tech_data_with, variant_parts, variant_use,
+    gland_part, holds_valve_position, no_gland_why, strip_accessory_rows, tech_data_with, variant_parts,
+    variant_use,
 };
 pub use fluid_rows::DeviceMedia;
 pub(crate) use fluid_rows::{medium_points, mounted_words, source_port};
@@ -914,20 +915,28 @@ fn terminal_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid], built: &mut Vec<Buil
     built.splice(at..at, rows);
 }
 
-/// The Bridge row of terminals (doc 08 §6.5): the label of the bridge each is joined by (`BR3`), and under it, where
-/// they share one, what it joins and passes ("Joins 1 and 3, passes 2"), or that none is bridged. Bridge terminals and
+/// The Bridge row of terminals (doc 08 §6.5): the label of the bridge each is joined by (`BR3`; of a block its selected
+/// symbol's level, of a block taken whole every level's, `BR1, BR2`), and under it, where they share one, what it joins and passes ("Joins 1 and 3, passes 2"), or that none is bridged. Bridge terminals and
 /// Take out of the bridge are the row's menu (the window's).
 fn bridge_row(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid], depth: u8) -> Built {
     let groups = ew_derive::bridge_groups(q);
-    let of = |t: &Uuid| {
-        let t: Id<Device> = Id::from_uuid(*t);
-        groups.iter().find(|(_, _, g)| g.terminals.contains(&t))
+    let of = |t: &Uuid| -> Vec<&String> {
+        let id: Id<Device> = Id::from_uuid(*t);
+        let whole = BTreeSet::new();
+        let decks = cx.decks.get(&id).unwrap_or(&whole);
+        (groups.iter().filter(|(_, _, g)| g.joins_any(id, decks)))
+            .map(|(label, _, _)| label)
+            .collect()
+    };
+    let named = |labels: Vec<&String>| {
+        let labels: Vec<&str> = labels.into_iter().map(String::as_str).collect();
+        (!labels.is_empty()).then(|| Value::String(labels.join(", ")))
     };
     let per: Vec<(Option<Value>, Provenance)> = targets
         .iter()
         .map(|t| {
             (
-                of(t).map(|(label, _, _)| Value::String(label.clone())),
+                named(of(t)),
                 Provenance::Derived {
                     via: text!("via-strip-bridges"),
                 },
@@ -947,11 +956,12 @@ fn bridge_row(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid], depth: u8) -> Built {
         actions: Vec::new(),
     });
     row.row.depth = depth;
-    let found: BTreeSet<Option<&String>> = targets.iter().map(|t| of(t).map(|(l, _, _)| l)).collect();
-    row.row.note = match found.into_iter().collect::<Vec<_>>().as_slice() {
-        [None] => Some(text!("props-bridge-none")),
-        [Some(label)] => groups.iter().find(|(l, _, _)| l == *label).map(|(_, _, g)| {
-            let (head, last, passed) = ew_derive::bridge_designations(q, &g.terminals, &g.passed);
+    let found: BTreeSet<Vec<&String>> = targets.iter().map(of).collect();
+    let found: Vec<Vec<&String>> = found.into_iter().collect();
+    row.row.note = match found.iter().map(Vec::as_slice).collect::<Vec<_>>().as_slice() {
+        [[]] => Some(text!("props-bridge-none")),
+        [[label]] => groups.iter().find(|(l, _, _)| l == *label).map(|(_, _, g)| {
+            let (head, last, passed) = g.designations(q);
             if passed.is_empty() {
                 text!("props-bridge-joins", head, last)
             } else {
@@ -1241,6 +1251,12 @@ impl Session {
     /// The property sheet of the records `ids` in the current snapshot. Deterministic; reads
     /// memoised queries only and adds no memoised family.
     pub fn property_sheet(&self, ids: &[Uuid]) -> PropertySheet {
+        self.property_sheet_decks(ids, &BTreeMap::new())
+    }
+
+    /// [`Self::property_sheet`] with explicit terminal levels `decks` from rows of the Terminal strips table (doc 08
+    /// §6.3, [`ew_derive::selected_decks`]).
+    pub fn property_sheet_decks(&self, ids: &[Uuid], decks: &BTreeMap<Uuid, BTreeSet<u8>>) -> PropertySheet {
         let q = self.query();
         // A library item a navigator row selected (a macro, a copy) is no record of a sheet kind: its own sheet, never
         // "no longer exists"; with others, the rows they share and the count, as records picked together.
@@ -1257,13 +1273,14 @@ impl Session {
             }
         }
         if !library.is_empty() {
-            let base = (!records.is_empty()).then(|| self.property_sheet(&records));
+            let base = (!records.is_empty()).then(|| self.property_sheet_decks(&records, decks));
             let mut sheets = base.into_iter().chain(library);
             if let Some(first) = sheets.next() {
                 return picked_together(first, sheets.collect());
             }
         }
-        let cx = SheetCx::new(&q, self);
+        let mut cx = SheetCx::new(&q, self);
+        cx.decks = ew_derive::selected_decks(&q, ids.iter().copied(), decks);
         let source = cx.source.clone();
         let rev = self.world().rev.0;
         let languages = q

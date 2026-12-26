@@ -415,7 +415,7 @@ fn tutorial_1_a_first_schematic_page_runs_as_its_page_says() {
             "row level 1 potential \"24VAC\" expanded",
             "row level 2 rule \"EW-CORE-041 Device without part\" badge \"3\" expanded",
             "row level 2 rule \"EW-MFG-023 No wire part for a wire\" badge \"1\" expanded",
-            "row level 2 rule \"EW-POT-009 Unconnected CP\" badge \"2\" badge \"fix all\" expanded",
+            "row level 2 rule \"EW-POT-009 Connection point without a wire\" badge \"2\" badge \"fix all\" expanded",
             "row level 2 rule \"EW-POT-023 No supply\" badge \"1\" expanded",
         ]
     );
@@ -530,7 +530,7 @@ fn tutorial_4_reports_and_pdf_runs_as_its_page_says() {
         lines_of(&parts, &["toast"]),
         [
             "toast \"The tutorial's practice project is under Tutorials in your projects folder.\" show_folder",
-            "toast \"Added the report block Parts list from folio 916.\" undo",
+            "toast \"Added the report block Parts list from page 916.\" undo",
         ]
     );
     // The preview stands on the second of the project's pages.
@@ -624,11 +624,11 @@ fn tutorial_6_importing_a_qelectrotech_project_runs_as_its_page_says() {
             "label \"The file was imported. 8 points are worth a look, and none stops you from working.\"",
             "group \"Worth a look\"",
             "kind \"4 × Device without part\"",
-            "kind \"2 × Unconnected CP\"",
-            "kind \"1 × Element without function semantics\"",
+            "kind \"2 × Connection point without a wire\"",
+            "kind \"1 × Element that came in as a box\"",
             "kind \"1 × No wire part for a wire\"",
             "group \"For your information\"",
-            "kind \"2 × Label kept as a frozen tag\"",
+            "kind \"2 × Label kept as the drawing had it\"",
             "kind \"2 × Tag deviates from the scheme\"",
             "kind \"1 × Font substituted\"",
             "kind \"1 × Default folio-index formula\"",
@@ -640,12 +640,12 @@ fn tutorial_6_importing_a_qelectrotech_project_runs_as_its_page_says() {
         lines_of(&imported, &report),
         [
             "messages scheme \"Migration report\" errors 0 warnings 8 infos 7 waived 0 pending 0",
+            "row level 2 rule \"EW-IMP-119 Element that came in as a box\" badge \"1\" expanded",
             "row level 2 rule \"EW-CORE-041 Device without part\" badge \"4\" expanded",
-            "row level 2 rule \"EW-IMP-119 Element without function semantics\" badge \"1\" expanded",
             "row level 2 rule \"EW-MFG-023 No wire part for a wire\" badge \"1\" expanded",
-            "row level 2 rule \"EW-POT-009 Unconnected CP\" badge \"2\" badge \"fix all\" expanded",
+            "row level 2 rule \"EW-POT-009 Connection point without a wire\" badge \"2\" badge \"fix all\" expanded",
             "row level 2 rule \"EW-IMP-006 Font substituted\" badge \"1\" expanded",
-            "row level 2 rule \"EW-IMP-103 Label kept as a frozen tag\" badge \"2\" badge \"fix all\" expanded",
+            "row level 2 rule \"EW-IMP-103 Label kept as the drawing had it\" badge \"2\" badge \"fix all\" expanded",
             "row level 2 rule \"EW-IMP-117 Default folio-index formula\" badge \"1\" expanded",
             "row level 2 rule \"EW-IMP-122 Unlabelled element, tag synthesised\" badge \"1\" expanded",
             "row level 2 rule \"EW-NUM-001 Tag deviates from the scheme\" badge \"2\" expanded",
@@ -659,10 +659,12 @@ fn tutorial_6_importing_a_qelectrotech_project_runs_as_its_page_says() {
     assert_eq!(
         lines_of(&end, &report),
         [
-            "messages scheme \"Migration report\" errors 0 warnings 1 infos 7 waived 0 pending 0",
-            "row level 2 rule \"EW-IMP-119 Element without function semantics\" badge \"1\" expanded",
+            "messages scheme \"Migration report\" errors 0 warnings 4 infos 7 waived 0 pending 0",
+            "row level 2 rule \"EW-IMP-119 Element that came in as a box\" badge \"1\" expanded",
+            "row level 2 rule \"EW-POT-009 Connection point without a wire\" badge \"2\" badge \"fix all\" expanded",
+            "row level 2 rule \"EW-POT-023 No supply\" badge \"1\" expanded",
             "row level 2 rule \"EW-IMP-006 Font substituted\" badge \"1\" expanded",
-            "row level 2 rule \"EW-IMP-103 Label kept as a frozen tag\" badge \"2\" badge \"fix all\" expanded",
+            "row level 2 rule \"EW-IMP-103 Label kept as the drawing had it\" badge \"2\" badge \"fix all\" expanded",
             "row level 2 rule \"EW-IMP-117 Default folio-index formula\" badge \"1\" expanded",
             "row level 2 rule \"EW-IMP-122 Unlabelled element, tag synthesised\" badge \"1\" expanded",
             "row level 2 rule \"EW-NUM-001 Tag deviates from the scheme\" badge \"2\" expanded",
@@ -789,7 +791,7 @@ fn tutorial_a_plc_with_its_modules_runs_as_its_page_says() {
     assert!(
         overview
             .lines()
-            .any(|l| l == "toast \"Added the report block PLC overview from folio 2.\" undo"),
+            .any(|l| l == "toast \"Added the report block PLC overview from page 2.\" undo"),
         "{overview}"
     );
     // Step 14: the export.
@@ -925,35 +927,35 @@ fn tutorial_a_pneumatic_circuit_runs_as_its_page_says() {
     assert_eq!(
         lines_of(&tubes, &["row \"2."]),
         [
-            "row \"2.1\" \"-2M1:A\" \"-2R1:1\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            "row \"2.1\" \"-2M1:A\" \"-2R1:1\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"length missing\" \
              \"missing\" \"\" \"\" \"\" cursor \"Tag\"",
-            "row \"2.2\" \"-2Q1:4\" \"-2R1:2\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            "row \"2.2\" \"-2Q1:4\" \"-2R1:2\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"length missing\" \
              \"missing\" \"\" \"\" \"\"",
-            "row \"2.3\" \"-2M1:B\" \"-2R2:1\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            "row \"2.3\" \"-2M1:B\" \"-2R2:1\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"length missing\" \
              \"missing\" \"\" \"\" \"\"",
-            "row \"2.4\" \"-2Q1:2\" \"-2R2:2\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            "row \"2.4\" \"-2Q1:2\" \"-2R2:2\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"length missing\" \
              \"missing\" \"\" \"\" \"\"",
-            "row \"2.5\" \"-2X1:1\" \"-2V1:1\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            "row \"2.5\" \"-2X1:1\" \"-2V1:1\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"length missing\" \
              \"missing\" \"\" \"\" \"\"",
-            "row \"2.6\" \"-2V1:2\" \"-2Q1:1\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            "row \"2.6\" \"-2V1:2\" \"-2Q1:1\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"length missing\" \
              \"missing\" \"\" \"\" \"\"",
             // Step 19: the terminal's own supply port 1.
-            "row \"2.7\" \"-2X2:1\" \"-2K1:1\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            "row \"2.7\" \"-2X2:1\" \"-2K1:1\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"length missing\" \
              \"missing\" \"\" \"\" \"\"",
             // Steps 21 and 22: the terminal's valve -2K1-Q1 drives the cylinder -2M2, fed through the terminal.
             // An end at the terminal's ports says they take the tube itself.
-            "row \"2.8\" \"-2K1-Q1:4\" \"-2M2:A\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            "row \"2.8\" \"-2K1-Q1:4\" \"-2M2:A\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"length missing\" \
              \"missing\" \"push-in port\" \"\" \"\"",
-            "row \"2.9\" \"-2K1-Q1:2\" \"-2M2:B\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            "row \"2.9\" \"-2K1-Q1:2\" \"-2M2:B\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"length missing\" \
              \"missing\" \"push-in port\" \"\" \"\"",
             // Step 23: Drive a cylinder… on -2K1-Q2, each working line through its flow control.
-            "row \"2.10\" \"-2K1-Q2:4\" \"-2R3:2\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            "row \"2.10\" \"-2K1-Q2:4\" \"-2R3:2\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"length missing\" \
              \"missing\" \"push-in port\" \"\" \"\"",
-            "row \"2.11\" \"-2R3:1\" \"-2M3:A\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            "row \"2.11\" \"-2R3:1\" \"-2M3:A\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"length missing\" \
              \"missing\" \"\" \"\" \"\"",
-            "row \"2.12\" \"-2K1-Q2:2\" \"-2R4:2\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            "row \"2.12\" \"-2K1-Q2:2\" \"-2R4:2\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"length missing\" \
              \"missing\" \"push-in port\" \"\" \"\"",
-            "row \"2.13\" \"-2R4:1\" \"-2M3:B\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            "row \"2.13\" \"-2R4:1\" \"-2M3:B\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"length missing\" \
              \"missing\" \"\" \"\" \"\"",
         ]
     );

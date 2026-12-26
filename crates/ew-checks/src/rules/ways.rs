@@ -382,18 +382,21 @@ impl Rule for StaleWay {
                     StaleWhy::Unplaced(d) => {
                         (Target::new(Kind::Device, d), "unplaced", device_name(q, d).into())
                     }
+                    StaleWhy::OverFront(d) => {
+                        (Target::new(Kind::Device, d), "front", device_name(q, d).into())
+                    }
                     StaleWhy::DuctChanged(c) => match duct_name(q, c) {
                         Some(name) => (Target::new(Kind::Carrier, c), "duct", name),
                         None => (
                             Target::new(Kind::Carrier, c),
                             "gone",
-                            ew_derive::text::stale_why(q, why).into(),
+                            ew_derive::text::stale_why(q, why, &ew_derive::short_names(q)).into(),
                         ),
                     },
                     StaleWhy::DuctGone(c) => (
                         Target::new(Kind::Carrier, c),
                         "gone",
-                        ew_derive::text::stale_why(q, why).into(),
+                        ew_derive::text::stale_why(q, why, &ew_derive::short_names(q)).into(),
                     ),
                     StaleWhy::EndChanged { from, to } => {
                         let (form, _, _) = end_changed_form(q, from, to);

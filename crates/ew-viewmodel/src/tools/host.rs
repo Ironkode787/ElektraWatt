@@ -13,7 +13,7 @@ use ew_api::{CmdError, DerivedDiff, Preview};
 use ew_dl::EntityRef;
 use serde_json::Value;
 
-use super::{Chooser, IpMemory, JunctionEditor, Overlay, Picker, SelectTool, Selection, Tool};
+use super::{Chooser, IpMemory, JunctionEditor, Overlay, PartChoice, Picker, SelectTool, Selection, Tool};
 use crate::canvas::CanvasModel;
 
 /// The pane of the link hover preview, in logical points.
@@ -167,6 +167,9 @@ pub(crate) struct ToolHost {
     pub last_primary: Option<String>,
     /// The page tables before the last commit, for dropping deleted records from the selection.
     pub before_commit: Option<Arc<PageTables>>,
+    /// The size and colour of every wire before a drawing step, for what the step did to the size of the wires it did not
+    /// draw; `None` where the step says that itself.
+    pub looks_before: Option<Vec<ew_api::output::WireLook>>,
     /// The junction sequence editor popup, while open.
     pub junction_editor: Option<JunctionEditor>,
     /// The text of a canvas key the host or a tool refused (C, connect on move; an inside-out grip): the status bar
@@ -208,6 +211,8 @@ pub(crate) struct ToolHost {
     /// The line under Terminal…'s Part after a choice of Kind or Levels replaced a part that was not of them;
     /// cleared by the next choice and when the form opens.
     pub terminal_part_note: Option<ew_api::Text>,
+    /// Terminal…'s kind and part before the name PE proposed those of a protective-earth terminal.
+    pub terminal_before_earth: Option<(String, String)>,
     /// The devices the last Cut left unplaced (a terminal's strip, not the terminal), with their tags as they read
     /// before it: a paste that brings them back to another page says how their tags followed it (doc 06 §3.6). It
     /// outlives the clipboard's content: an Undo of the Cut and a later copy leave it until the next paste.
@@ -218,17 +223,17 @@ pub(crate) struct ToolHost {
     /// The work the action's commits lost ([`ew_api::lost_work`]), until its end says it in a toast of its own
     /// (`Whole::say_lost`).
     pub commit_lost: Vec<ew_api::Text>,
-    /// What the commits of the action moved out of the way ([`ew_api::output::texts_stepped_aside`]) and the pages a move
+    /// What the commits of the action left to say of the pages ([`ew_api::output::said_after_any_edit`]) and the pages a move
     /// left worse ([`ew_api::left_worse`]), until the end of the action says it in a toast of its own (`Whole::say_aside`).
     pub commit_aside: Vec<ew_api::Text>,
     /// The last committed interruption point's name and direction, kept across tools.
     pub ip_memory: IpMemory,
     /// `tool.black_box` is choosing: a row that is no black box is refused. The picker's, before the tool exists.
     pub black_box_pick: bool,
-    /// The station part the device browser was placing when Put a station on this page asked first: its copy, the
+    /// The station part the device browser was placing when Put a station on this page asked first: the choice, the
     /// letter given and the part's template entry it placed; "A new station" places it. The open form Put a station on
     /// this page holds it, no tool.
-    pub put_station_part: Option<(ew_api::output::Uuid, Option<String>, u16)>,
+    pub put_station_part: Option<(PartChoice, Option<String>, u16)>,
     /// The last commit drew the bus interfaces of a device the project had already (a station put on a bus page): its
     /// rack does not open as for a station placed new (it opened unasked).
     pub drew_existing: bool,
@@ -314,6 +319,19 @@ pub enum TubeChoice {
     Part(ew_api::output::Uuid),
 }
 
+/// Terminals removed from the project, as they were before (doc 08 §6.7): the toast says what went with them.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct RemovedTerminals {
+    /// How many.
+    pub count: usize,
+    /// Their names, `-X1021:5, 6`.
+    pub words: String,
+    /// The number of each part they had.
+    pub parts: Vec<String>,
+    /// Each bridge that joined one of them: the terminals it joined, by name and by ID and level.
+    pub bridges: Vec<(String, Vec<(ew_api::output::Uuid, u8)>)>,
+}
+
 /// A commit's result line, said in the toast once the page tables show the result.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum ResultNote {
@@ -332,6 +350,8 @@ pub enum ResultNote {
         into: bool,
         /// The far autoconnect hits it did not join (`Ghost::Place::far`), the first offered by the toast.
         far: Vec<((i64, i64), String, ew_api::output::Uuid, u16)>,
+        /// The tags it changed, in words: a device's follows the page its main function is drawn on.
+        retagged: Option<String>,
     },
     /// The IP tool's `connection.draw_to_ip` from the pin under the point's CP: its committed name and the pin in
     /// words, which says where it stands.
@@ -366,6 +386,8 @@ pub enum ResultNote {
         /// The cables that connected something before the delete, each with its tag then: the toast names those that
         /// connect nothing now, and offers to remove them as the terminals.
         cables: Vec<(EntityRef, String)>,
+        /// The terminals removed from the project by their rows of Terminal strips.
+        removed: Option<RemovedTerminals>,
     },
     /// A cut (Ctrl+X): how many symbols it took, whether all are terminals, the wires drawn to their pins that it
     /// removes with them (a paste brings back only the wires between the cut items), the page folio and the page's

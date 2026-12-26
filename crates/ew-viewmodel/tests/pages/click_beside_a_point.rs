@@ -34,7 +34,7 @@ fn click(s: &mut ShellModel, q: (i64, i64)) {
     }
 }
 
-/// A part placed with its anchor at grid index `k`, joined to nothing.
+/// A part placed with the pointer at grid index `k`, joined to nothing.
 fn place(s: &mut ShellModel, part: &str, k: (i64, i64)) -> TableRep {
     let before = tables(s).reps.clone();
     done(s, "place.pick", json!({"part": part, "template": 0}));
@@ -155,8 +155,8 @@ fn the_tube_tool_takes_a_port_ten_points_off_and_says_a_click_beside_one() {
     let mut s = project(&tmp, "201", "fluid");
     let (one, two, three) = (
         place(&mut s, "EW-GEN-FCV-1", (20, 20)),
-        place(&mut s, "EW-GEN-FCV-1", (40, 30)),
-        place(&mut s, "EW-GEN-FCV-1", (40, 45)),
+        place(&mut s, "EW-GEN-FCV-1", (42, 30)),
+        place(&mut s, "EW-GEN-FCV-1", (42, 45)),
     );
     let (a, b, c) = (
         pin(&s, &one, Dir::Right),
@@ -164,6 +164,39 @@ fn the_tube_tool_takes_a_port_ten_points_off_and_says_a_click_beside_one() {
         pin(&s, &three, Dir::Left),
     );
     reach_and_beside(&mut s, "tool.fluid_line", (&a, &b, &c));
+}
+
+/// A click on the grid point beside a pin says so wherever the pin stands on the grid: at about a third of the places
+/// the rounding of the 2.65 mm grid made the step 1 nm longer and the click was refused as one in free space.
+#[test]
+fn a_click_one_step_beside_a_pin_says_so_at_every_place_on_the_grid() {
+    let tmp = Tmp::new("beside-every-place");
+    let mut s = project(&tmp, "102", "multi_line");
+    // Zoomed in, so that a step is more than the reach of a click.
+    done(
+        &mut s,
+        "view.zoom_to",
+        json!({"percent": 400, "x_mm": 100.0, "y_mm": 100.0}),
+    );
+    for k in [(20, 20), (24, 25), (28, 30), (33, 35), (37, 20), (41, 25)] {
+        let lamp = place(&mut s, "EW-GEN-LMP-1", k);
+        let b = pin(&s, &lamp, ew_api::geometry::Dir::Up);
+        let beside = {
+            let sn = &s.canvas().unwrap().page().snapper;
+            let g = ew_viewmodel::tools::wire::PageGridMap::new(tables(&s).grid);
+            sn.page_to_sheet((b.at.0, g.coord(g.index(b.at.1) - 1)))
+        };
+        done(&mut s, "tool.wire", json!({}));
+        for a in ["canvas.pointer", "canvas.press", "canvas.release"] {
+            let _ = s.dispatch(a, &at(beside, json!({})));
+        }
+        assert!(
+            s.tool_hint().contains("was beside a "),
+            "{k:?}: {}",
+            s.tool_hint()
+        );
+        done(&mut s, "tool.select", json!({}));
+    }
 }
 
 /// FT-2209 (c): the Wire tool clicked in free space, far from any point, did nothing and said nothing. It stays a tool

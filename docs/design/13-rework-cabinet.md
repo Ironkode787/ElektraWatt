@@ -68,8 +68,8 @@ step is the order of this table, and `ReworkAction::step` stays the one place of
 | 1 | Slide (Opschuiven) | devices of one rail keep their order and stand further along it: one row per run of neighbours that slid the same distance the same way, No. the rail | `Mounting plate, page 902 · 5.2 mm further from its left end: -102Q1 now from 315.2 mm, -103F1 now from 360.2 mm` (`nearer to`); `5,2 mm verder van het linkeruiteinde: -102Q1 nu vanaf 315,2 mm, …` (`dichter bij`) |
 | 1 | Move device (Apparaat verplaatsen) | a place of a kept device is on another rail or face, elsewhere on its face, past a neighbour on its rail, at another position of its parent, or turned; one row for the device, whatever else moved it (another location, a rail drawn from its other end). Of a device with several places each is named by its part: `HDL-1: Door, page 904 · …` | both places; the face once where it is the same: `Door, page 904 · X 240, Y 560 → X 390, Y 480 mm from its bottom-left corner, in hole H8`; a turn alone `turn it 90° clockwise on its place` (or `anti-clockwise`; a half turn without a side); `draai het 90° rechtsom op zijn plaats` (`linksom`); now without a place: `… → place missing` |
 | 1 | Move terminal (Klem verplaatsen) | a kept terminal passes a neighbour in its strip or goes to another strip | `after -X1021:4`; `na -X1021:4`; at the start `first on -X1021`; `eerste op -X1021` |
-| 1 | Mount device (exists) | also a new device without a part, an enclosure and a plate; a new strip, in one row with what it holds (§3.5) | its place as today; in another part's port `in port -201M3:A`, `in poort -201M3:A` ([11](11-port-ends.md) §2.8 rule 9), a moved device's too; outside the cabinet `in +FLD` or `on the machine`; without a part, after it, `no part is chosen for it`; `er is geen artikel voor gekozen` |
-| 1 | Add terminal (exists) | a new terminal in a strip the release had | where: `after -X1021:8`, as Move terminal says it |
+| 1 | Mount device (exists) | also a new device without a part, an enclosure and a plate; a new strip, in one row with what it holds (§3.5) | its place as today, then its parts, its own first (`EW-GEN-SW-3, EW-GEN-HDL-1`, `2 × …`); where no cabinet is drawn, its location and its page instead of a place (`in +CAB, see page 102-D6`; `in +CAB, zie pagina 102-D6`); in another part's port `in port -201M3:A`, `in poort -201M3:A` ([11](11-port-ends.md) §2.8 rule 9), a moved device's too; outside the cabinet `in +FLD` or `on the machine`; without a part, after it, `no part is chosen for it`; `er is geen artikel voor gekozen` |
+| 1 | Add terminal (exists) | a new terminal in a strip the release had | where: `after -X1021:8`, as Move terminal says it, then its part |
 | 2 | Remove device (exists) | also a device without a part, an enclosure and a plate | as today |
 | 2 | Take out (Verwijderen) | a rail or a duct is gone | its place in the release |
 | 2 | Replace (Vervangen) | a kept rail or duct has another length, part or duct size | `cut to 470 → 600 mm`; `afgezaagd op 470 → 600 mm`; `part … → …`; its new place where it differs; a rail: `what stands on it goes over to the new one`; `wat erop staat, gaat over op de nieuwe` |
@@ -145,6 +145,7 @@ walks it. This design adds no list beside it; it changes that table's entries:
 | A terminal's place in its strip | a row: Move terminal; Add terminal says where |
 | A value set on a device | a row: Check setting |
 | A new or removed device without a part | a row: Mount device, Remove device |
+| A tube or a bus cable that stays on a device that is replaced | a named exception: see the drawings (a wire's end has its row, Take off and connect again) |
 | A PLC address | a named exception: no work in the cabinet |
 | The place of an end plate or a partition in its strip; a door's hinge side; the earth bond of a rail or a plate | a named exception: see the drawings |
 | A lock, a moved label, the usable area, the edge margin, the corner measured from; a layout space's name; a stored way | a named exception: no work (a way's length is the wire's row) |
@@ -157,12 +158,13 @@ exception of §3.5's table in it, it reads:
 
 - "Not on this list, so see the drawings: where an end plate or a partition stands in its strip; the side a door hinges
   on; the earth bond of a rail or a plate; a cable, a tube or a wire that Route has not laid, in a duct that moved or
-  went. No work in the cabinet: a PLC address, which the PLC program takes; a wire or a tube whose part has a name now
-  and had none, in the size and colour it had; a wire that only moved on a page or took another route; a new wire number
-  that no marker prints."
+  went; a tube or a bus cable that stays on a replaced device, which comes off and goes back on. No work in the cabinet:
+  a PLC address, which the PLC program takes; a wire or a tube whose part has a name now and had none, in the size and
+  colour it had; a wire that only moved on a page or took another route; a new wire number that no marker prints."
 - "Niet op deze lijst, kijk dus op de tekeningen: waar een eindplaat of een scheidingsplaat in zijn strook staat; de kant
   waar een deur scharniert; de PE-potentiaalverbinding van een rail of een montageplaat; een kabel, een slang of een
-  draad die Routeren niet heeft gelegd, in een kabelgoot die is verplaatst of verwijderd. Geen werk in de kast: een
+  draad die Routeren niet heeft gelegd, in een kabelgoot die is verplaatst of verwijderd; een slang of een buskabel die
+  op een vervangen apparaat blijft, die eraf en er weer op gaat. Geen werk in de kast: een
   PLC-adres, dat het PLC-programma overneemt; een draad of slang waarvan het artikel nu een naam heeft en die er geen
   had, met dezelfde maat en kleur; een draad die alleen op een pagina verschoof of een andere loop kreeg; een nieuw
   draadnummer dat op geen merker staat."

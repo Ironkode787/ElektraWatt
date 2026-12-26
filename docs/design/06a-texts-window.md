@@ -42,14 +42,15 @@ stand over its tag.
 | Tag, address and cross-reference of a cylinder sensor's mark ([11](11-actuators-sensors.md) §3.4 rule 3) | one block whatever their gaps, its texts in their order, level, aligned at the edge they start from, its places taken from the mark's square as it stands (turned and mirrored), not from its slots: beside the square on its outer side, the way its texts run; for a block running left the same with its tag above the square's top; above the square on the page, one grid step beyond the first place and starting over the square's edge nearer its cylinder's middle (none where the first place is above already), then up to four steps higher over a mark that stands above its cylinder. None of a kind | 2 |
 | Name of a terminal | right below the terminal's point; left below it | 1 |
 | Strip designation | left of the strip's first terminal, level with it; above it; above the terminal's name, where it stands over the terminal; above it, ending at its left edge; centred below it; right of it, level with it (where a wire comes to the terminal round its left and over its top) | 4 |
-| Wire number, tube tag | each wire's number once on the page, on a segment it runs through (`PageWireNumbers`, [03](03-project-pages.md) §5.1). Along the wire (`along_wire`): on a vertical stretch right of the line, turned to read from the bottom; on a horizontal stretch above the line. Tried first on the parts of its straight stretches that no other wire of the page runs along (a chain drawn as one line) and that are at least the text's length plus two steps long (`NUMBER_ROOM`), then on each straight stretch that long, each in the same order: first level with the number of a parallel wire beside it that is already placed (`NUMBER_LEVEL`), then at the middle and quarters (`NUMBER_AT`), then sliding offsets along the stretch down to `LABEL_CLEAR` of its ends, then the same on the other side of the line. When no stretch reaches `NUMBER_ROOM`, every straight stretch (longest first) offers sliding offsets along its clear interior (`±HALF`, `±TICKS_PER_STEP`, and tight-end bounds `lo + half(w) + LABEL_CLEAR` / `hi − half(w) − LABEL_CLEAR`, or small `±HALF` / `±TICKS_PER_STEP` shifts anchored to the stretch when shorter than `w`) before collapsing to the midpoint alone | 5 |
+| Wire number, tube tag | each wire's number once on the page, on a segment it runs through (`PageWireNumbers`, [03](03-project-pages.md) §5.1). Along the wire (`along_wire`): on a vertical stretch right of the line, turned to read from the bottom; on a horizontal stretch above the line. Tried first on the parts of its straight stretches that no other wire of the page runs along (a chain drawn as one line) and that are at least the text's length plus two steps long (`NUMBER_ROOM`), then on each straight stretch that long, each in the same order: first level with the number of a parallel wire beside it that is already placed (`NUMBER_LEVEL`), then at the middle and quarters (`NUMBER_AT`), then sliding offsets along the stretch down to `LABEL_CLEAR` of its ends, then the same on the other side of the line. When no stretch reaches `NUMBER_ROOM`, every straight stretch (longest first) offers sliding offsets along its clear interior (`±HALF`, `±TICKS_PER_STEP`, and tight-end bounds `lo + half(w) + LABEL_CLEAR` / `hi − half(w) − LABEL_CLEAR`, or small `±HALF` / `±TICKS_PER_STEP` shifts anchored to the stretch when shorter than `w`) before collapsing to the midpoint alone. After all of these, each stretch under the text's length plus `NUMBER_ROOM` offers a level place beside its middle, right of a vertical one or above a horizontal one, then on the other side: at `LABEL_CLEAR`, one step and two steps from the line, past the numbers of the pins a short wire joins, and only where every other wire stands at least twice as far from the text as its own wire does, so that it reads as this wire's. A number is never left out: with no place clear the least bad stands, and EW-CORE-075 (on a text) or EW-CORE-076 (on a symbol) names it | 5 |
 | Type text of a cable mark; the cable's tag | horizontal mark (bar across vertical wires): the type left of the bar, the tag right of it; both right (tag over type); both left (tag over type); then above/below the bar ends clear of core labels; last, where a run is too short for these, the tag of a mark that prints no type takes the type's places under the bar, right of it, then left, and the type stands over the bar one step, then two steps past its right end, past the last core's name; the tag's last place is over the type right of the bar, past the core names, since an upright name of the last core stands over the bar's end. Vertical mark (bar across horizontal wires): the type centred above the bar, the tag centred below it; both below (tag over type); both above (tag over type); then left of the bar and right of it (tag over type). `m.line` is the bounding box of the bar and crossing ticks only—never unioned with core-name text boxes—so `m.line.centre()` stays on the bar axis while core names stay `FixedText` obstacles | 5 |
 
 A device's function text prints through its symbol's function-text slot, which every symbol of the starter IEC and ISO
 sets has ([07a](07a-symbol-design-standard.md), "Text"); which of a device's symbols print it is §5.6's to say. A slot
 hidden by Hide text stays hidden, and a symbol without a slot (an imported element) prints none.
 
-The texts of one part on one side are a block: they keep their order and stand line under line. Where tags of a
+The texts of one part on one side are a block: they keep their order, stand line under line, flush or a little apart
+(§5.6.1), and move together. Where tags of a
 row are wider than the row's pitch, every second one takes its "one line lower" place: two rows, as a
 draughtsman staggers them.
 
@@ -91,7 +92,9 @@ counted: a text never stands outside the area. Where every place of a label leav
 its own part's body too, are its places. There the first place of another text of the same symbol (its tag,
 cross-reference, data, contact list) not yet placed costs nothing, as that text moves on, and a neighbour's first place
 costs as a text: a symbol's texts stand by their own symbol before a neighbour's. A sensor mark's block with no clear
-place stays at its first place in the area instead, where the check names it. One repair round follows: for each such label, each label
+place stays at its first place in the area instead, where the check names it. So does a text that lies there on its own
+pins' numbers alone, as a valve's long function text in its terminal, where the place of least cost is on another
+symbol: it would read as that one's. One repair round follows: for each such label, each label
 it lies on, and then each on the place it would take by cost alone, whatever stands there (that place may come clear),
 is tried at each of its other clear places in turn, and the label without a clear place then at its first clear place; the first change that leaves fewer texts on texts, or as many at less cost, is kept, and while the label still lies on
 another, the next one it lay on is tried. The result does not depend on the order of the page's lists.
@@ -107,7 +110,8 @@ rectangles touch or overlap (`a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.
 with no inward `grown(-1)` shrink. Flush contact and 1–2 tick overlaps are therefore rejected in `Ground::clear` and
 `labels_clear` and counted as clashes in `unit_cost` and `measure` (`texts_on_texts`, `texts_on_parts`).
 `measure::parts_on_parts` checks interior body overlap (`overlaps`) so abutting part outlines are not conflated with
-text collisions.
+text collisions. Two texts of one symbol lie on each other only where their boxes overlap (§5.6.1):
+`geom::on_each_other` asks the one or the other.
 
 **Crossing a wire vs sliding clear.** When a label has no fully clear place (`unit_cost`) or moves during repair,
 crossing any wire costs strictly more than stepping down the label's candidate list to a slid clear position: the rank
@@ -293,7 +297,7 @@ The adapter is the scene's (`ew-scene`, `draft.rs`): it builds the page's `Draft
 what the Labels layer draws, and `Session::page_draft` adds the supply ranks and the page's kind; `role` is
 `Other` in the scene's draft. A symbol's slot, where its author put the text, is a label's first
 place; there a label only must not lie on a fixed text or a text of its own part, and two texts of one part both at
-their author's places do not count against each other. After §5.2's places each kind has a few more, tried in this order: one
+their author's places need only not overlap (§5.6.1). After §5.2's places each kind has a few more, tried in this order: one
 line lower (a tag in a row); above the upper corners; a strip designation above it, ending at its left edge; a
 mark's name one line higher; a drawn box's data under the earlier data, and above the box over its tag; a
 terminal's name turned a quarter, and beside its body; a mark's cross-reference beyond the arrow, under then over
@@ -304,7 +308,7 @@ own), and a label of a part without pins stays inside its outline or clear of it
 place of a label not yet placed is taken only when no other is clear. A text whose author's place lies on a text
 of its own part placed before it has the place under that text second (line under line). A text of more lines than its
 author's place holds (`overfull`: a value under a function text, a second line typed) is no longer where its author
-put it: it may share the gap between two lines with a text of its own part and nothing more, its second place is the
+put it: it may stand flush with a text of its own part and no nearer (§5.6.1), its second place is the
 line over or under the text it lies on, on its own side of it first, and two set texts of one part of which one is
 overfull are a finding (C5) where they lie on each other. The name of a mark whose pin leaves up or down has the places
 beside its body last, right then left. A clashing label is then moved by the repair round of §5.3.
@@ -345,7 +349,8 @@ gave up. What was missing is one notion: **the row a symbol stands in**.
    stands at the n-th slot of the column, so a column closes towards its symbol's tag, also where its texts stand over
    its points. A slot further from the one above it is a place its author chose for itself and does not move; neither
    does the tag or a pin's designation. A column with a set line, or with a line the program keeps elsewhere than its
-   closed place (§5.5), stands as its author drew it: no line closes up past one that stays.
+   closed place (§5.5), stands as its author drew it: no line closes up past one that stays. How near two lines then
+   stand is §5.6.1's to say.
 6. **A function text is as wide as its row allows.** Symbols with the same pins that stand level, each at most twelve
    steps (`TEXT_ROW_PITCH`) from the next, stand in a row for this rule, whatever their devices. The room of a text
    beside its symbol runs from the text's edge at that symbol to the nearest edge of the next symbol on that side, its
@@ -393,6 +398,72 @@ breaks: its tag rises a line.) A page's revision status does not change for it
 move, and old pages keep three names. Setting a row's function texts on one line under the lowest wire puts them eleven
 steps from their lamps, against §1.3's "within one step of what it names". Another order of the starter symbols' slots
 leaves the hole wherever a middle line is empty, and a person's own symbols keep theirs.
+
+#### 5.6.1 How near two lines stand
+
+**Two lines of a symbol never stand nearer than a line is high: the next begins, at the earliest, where the one before
+it ends.** The grid does not scale that height: data are 3.3 mm high, whether a step is 2.65 or 4 mm. A symbol's slots
+give the order of its lines and the earliest place of each, not their distance.
+
+**The one function:** `slot_places(def, variant, high, line)`, with `high(slot)` the height of one line of the slot's
+style by `ew_derive::line_height(em, typeface)`: ascent and descent of the typeface (1.37 em; Routed Gothic 1.62 em),
+rounded up to a whole tick of the symbol's grid. It works in two steps:
+
+1. *Close up* as rule 5 says: the n-th line that prints takes the n-th slot of its column.
+2. *Open.* Of all printing slots with one edge, one alignment across and one way of reading, the tag among them, each
+   line that would begin before the one before it ends moves to where that ends. The tag stands still and the lines give
+   way from it; without a tag the end the column closes towards stands still. This step holds also where a column does
+   not close up, and for the texts placed anew on a symbol turned a quarter (a step and a half, or the height of the
+   line before where that is more). A set line is passed over.
+
+So boxes of one symbol's lines may stand flush and never overlap, and that is the one test after it: **two texts of
+one symbol lie on each other when their boxes overlap** (`Rect::overlaps`), at home or away, whichever way they read.
+Texts of different owners keep the contact test of §5.3. A text's box is rounded from its symbol's origin, not from the
+page's, so flush lines stay flush on a symbol that stands off the grid; on a symbol drawn for another grid than its
+page's, where a line may end between two ticks, both ends go to the nearest tick. A pin's number at its author's place
+stays its pin's.
+
+**A block is judged by its lines.** At every place of its list each line of a block is clear, or lies on something, in
+its own box (`unit_clear`, `unit_cost`). The box round the block takes in the empty room beside its short lines: judged
+by that, a block of four or five lines never fits between two sensors of a card, where the neighbour's pin is named
+beside its short lines. Only whether a block reads as another symbol's (§5.3) is asked of its whole box.
+
+| Place today | Becomes |
+|---|---|
+| `slot_places`, `columns` (closes up, no height) | the two steps above; its callers (page, strip tag, anchor cell, preview in Parts, Drive a cylinder) give `high` |
+| `LINE` in `bus_symbol` (1.37 em for every typeface) | `line_height` |
+| slots 0.75 or 1 step apart (`proximity-sensor-pnp`, `cylinder-sensor`, `terminal`, `pn-port`, `valve-solenoid`, `blackbox`, and a tag over its text: `pe`, `fe`, `silencer`, `air-supply`) | unchanged: harmless, as in a symbol a person draws |
+| `units` (a block joins lines sharing up to a quarter) | joins lines whose boxes do not overlap, at most `LINE_GAP` apart, also through a line between them |
+| `blocks`, `refit` (kept lines, sharing up to a half) | joins by order down the page; `refit` opens lines that overlap, away from the body |
+| `places_of` (`labels.rs:622`: a quarter, a half) | a text's first place is taken unless it overlaps a text of its own symbol |
+| `both_authors`, `authors_layout` (`labels.rs:893`, `:902`: a half; a quarter where `overfull`) | gone; `labels_clear`, `unit_cost` and `touch` ask the one test |
+| `as_drawn` in `hold.rs:808` (a half) | the one test |
+| `stacked`, `line_gaps_only` in `geom.rs` | gone |
+| `authors`, `off` in `measure.rs`, with the exception for a sensor mark's block | gone: EW-CORE-075 asks the one test; a sensor mark's lines stand flush already |
+
+| What a person does | The window says |
+|---|---|
+| 2.65 mm grid: places a sensor with "24 V" and "Vessel filled" | the lines stand 3.3 mm apart (were 2.0), no finding |
+| Leads its first wire round the left side | tag and lines go to the right together, still 3.3 mm apart; no EW-CORE-075 |
+| The same on the 4 mm grid | 3.5 mm apart (were 3.0), one block, no EW-CORE-075: the boxes no longer overlap, and nobody compares offsets |
+| Draws a card with eight sensors on 2.65 mm | no line prints over another; a block with a text of two lines ends 2.7 mm lower than before and 1.3 mm above where its author's slots end it, so the page holds it |
+| 4 mm, twelve devices, a wire round the sensor's left, no room for the block elsewhere | the block stays whole on the wire and EW-CORE-070 names it; a drag clears it. *Not settled here* |
+| 4 mm, a card with eight sensors, a function text too long to be broken beside its sensor | it prints across the neighbour's body and EW-CORE-076 names it; a drag clears it. *Not settled here* |
+| Draws a symbol of his own with lines half a step apart, level or upward | they print line under line |
+| Drags a line onto another | it stays there (§5.5 rule 7) |
+
+**A column that grows** grows away from its tag, by a step at most for the starter symbols with three lines. What it
+then meets, a wire or a neighbour's text, is §5.3's to settle as for any block: the block moves, or a check names it.
+
+**An older project.** The slots' texts follow the rule when the page is drawn. A kept place (`kept_texts`) is the
+program's: its lines open too, the file unchanged until an edit moves them. A set place never moves. In the sample only
+page 104 changes to the eye: -201B1 and -201B2 print address, reference, 24 V, function in their author's order, where
+the reference stood last; on page 201 "Compressed air, 6 bar" moves 0.3 mm. The release note says it as
+`behaviour-change`.
+
+**Left out:** a new check, field, setting or format; other slots; taking a block apart that has no clear place as a
+whole, which the old overlap did by accident; a place for a block a line too tall to stand beside its sensor; and the
+sizes by which Arrange and route judges a plan (rule 6). Lines that read upward need no direction in the test.
 
 ---
 
@@ -514,13 +585,14 @@ shared run (§3.4): of two wires that turn away from each other there, the one t
 of one going on and one turning, the turning one; a run or a way on shorter than a step keeps its corner. A
 symbol dropped on a shared run is refused ("two wires run here; place the symbol where they have parted").
 
-*The straight line.* Between two ends on one line the tool takes the straight line where it crosses
-nothing (`ew_drafting::route`, `crosses_nothing`): it leaves a pin end along its side and enters the other against
-it, takes no turn back after a fixed bend, and on it lies no pin or junction but at its ends, no wire (along it, across
-it, or meeting it but at its ends), no body but its ends' own parts' (nor a body's edge) and no text that cannot step
-aside, nor along the wire's own route so far. A pin's stub and the step round a body close nothing here, as they do
+*The straight line.* Between two ends on one line the tool takes the straight line where nothing stands in
+its way (`ew_drafting::route`, `runs_straight`): it leaves a pin end along its side and enters the other against
+it, takes no turn back after a fixed bend, and on it lies no pin or junction but at its ends, no wire along it and none
+that ends or turns on it, no body but its ends' own parts' (nor a body's edge) and no text that cannot step
+aside, nor anything of the wire's own route so far. It crosses other wires at a right angle, however many, from one grid
+step outside their pins onwards. A free pin's stub and the step round a body close nothing here, as they do
 to the search (§3.6): a person who draws
-a rail one step over a row of pins gets it as drawn, and each tap he then draws drops down a stub onto it. Where something stands on the straight line the tool goes round, and its hint says so ("Something stands on
+a rail one step over a row of pins, wired or not, gets it as drawn, and each tap he then draws drops down a stub onto it. Where something stands on the straight line the tool goes round, and its hint says so ("Something stands on
 the straight line between these two points, so the wire goes round it"). Route keeps such a rail and its taps: no way
 round costs less (§3.9).
 
@@ -544,7 +616,8 @@ program draws them on a box.
 
 - **What a card is.** A device of the station whose part's pin map gives its channels pins: inputs are digital and
   analogue inputs, counters, IO-Link and multi-function ports; outputs are digital and analogue outputs. Its box is
-  `pins × CARD_PIN_PITCH` and two steps wide, the row centred (half a step to the left), `CARD_HEIGHT` (6 steps)
+  `pins × CARD_PIN_PITCH` and two steps wide (`CARD_PIN_PITCH_CLOSE`, 7 steps, where only that keeps the whole row on
+  the drawing area: eight channels on an A4 page of 4 mm grid), the row centred (half a step to the left), `CARD_HEIGHT` (6 steps)
   high; its other pins (the supply) stand down its left side `MARK_PITCH` apart, the lowest that far above the lower
   edge of a card of inputs and the highest that far under the upper edge of a card of outputs. The CPU and any
   device without channel pins keep their box; so does a box a person draws (the Black box tool).
@@ -595,7 +668,8 @@ the potential arrives, so that one terminal carries them all. A bevel is a chain
 to terminal in the junction's sequence, two on each terminal between the first and the last, and the bevel shows
 which terminal carries two (the one it leads into). So a tap drawn in a new drawing gives as many wires as
 before with other ends: a potential looped from device to device, where the star gave several wires on the
-feeding terminal. The junction's Properties show the wires it produces, and the sequence can be
+feeding terminal. A new sequence turns the bevel with it, unless the same
+edit says how it stands. The junction's Properties show the wires it produces, and the sequence can be
 reordered there.
 
 **Drawings made before keep their junctions as stored.** The default is written into a junction when it is

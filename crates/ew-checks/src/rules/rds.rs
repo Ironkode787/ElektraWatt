@@ -401,7 +401,7 @@ impl Rule for LetterAgainstFunction {
             return Vec::new();
         };
         let tag = full_tag(q, device, ew_derive::text::record_name(ew_schema::Kind::Device));
-        let severity = if d.tag.frozen.is_some() {
+        let severity = if d.frozen_tag().is_some() {
             FROZEN_SEVERITY
         } else {
             LETTER_AGAINST_FUNCTION.severity
@@ -557,7 +557,7 @@ fn confusables(text: &str) -> Option<Vec<(String, String)>> {
 /// terminal, its designation.
 fn identifiers(d: &Device) -> Vec<(&'static str, String)> {
     let mut out = vec![("letter code", d.tag.letter.as_str().to_owned())];
-    if let Some(f) = &d.tag.frozen {
+    if let Some(f) = d.frozen_tag() {
         out.push(("frozen tag", f.text.as_str().to_owned()));
     }
     if let Some(t) = &d.aspects.terminal {

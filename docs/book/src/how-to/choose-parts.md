@@ -73,7 +73,8 @@ says the rule ("Ferrules · the first that fits"), whatever the list showed befo
 Each change is one step, which **Undo** takes back. A part's own sheet says the same: a part of the stock where it
 stands ("number 1 of the 13 of its kind"), with **Up**, **Down** and **Take out**; a wire, ferrule, lug, marker or gland
 not in it, with **Add to the stock** and where that puts it. **Add the generic stock** (also Project ▸ Add the generic
-stock) adds the starter's wires, ferrules, lugs, markers and glands the stock lacks, after its own parts.
+stock) adds the starter's wires, ferrules, lugs, markers and glands the stock lacks, after its own parts; its tooltip
+names the sizes of the wires. For a thicker wire, make a part of your own and add it under Wires.
 
 **Use this stock for new projects** keeps the stock, in its order, for every project you make next; until you use it
 a new project starts with the starter's generic wires, ferrules, lugs, markers and glands; a project made

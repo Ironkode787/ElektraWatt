@@ -273,12 +273,18 @@ pub fn plan(ui: &Ui, input: &ChipInput<'_>, canvas: &CanvasModel, shell: &ShellM
     if input.focused {
         let overlay = shell.tool_overlay();
         let floating = floating_bounds(overlay, canvas, &screen);
+        // The labels that keep their place first, so that the others stand clear of them.
+        for item in &overlay.items {
+            if let OverlayItem::Label { at, text, anchor } = item
+                && let tools::Anchor::Beyond { towards } = anchor
+            {
+                placer.put_beyond(ChipKind::Label, text.clone(), screen(*at), screen(*towards));
+            }
+        }
         for item in &overlay.items {
             if let OverlayItem::Label { at, text, anchor } = item {
                 match (floating, anchor) {
-                    (_, tools::Anchor::Beyond { towards }) => {
-                        placer.put_beyond(ChipKind::Label, text.clone(), screen(*at), screen(*towards));
-                    }
+                    (_, tools::Anchor::Beyond { .. }) => {}
                     // The pointer moves the shape, so its box is inside the target already: the label keeps its
                     // place beside the shape.
                     (Some(shape), tools::Anchor::Beside) => {

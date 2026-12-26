@@ -395,8 +395,9 @@ impl CardPins {
             if row.is_empty() {
                 continue;
             }
+            let pitch = crate::part_box::card_pitch(row.len(), room);
             for part in row.chunks(crate::part_box::card_share(row.len(), room)) {
-                out.push(crate::part_box::card_box(part, up, others));
+                out.push(crate::part_box::card_box(part, up, others, pitch));
                 others = &[];
             }
         }
@@ -445,7 +446,8 @@ impl CardPins {
     /// inputs (else the lower), its other pins down the left side ([`crate::part_box::card_box`]).
     pub fn one_box(&self) -> crate::part_box::BoxSteps {
         let row: Vec<u16> = self.inputs.iter().chain(&self.outputs).copied().collect();
-        crate::part_box::card_box(&row, !self.inputs.is_empty(), &self.others)
+        let pitch = crate::part_box::card_pitch(row.len(), i64::MAX);
+        crate::part_box::card_box(&row, !self.inputs.is_empty(), &self.others, pitch)
     }
 }
 
@@ -1537,7 +1539,7 @@ impl Session {
                     .devices()
                     .get(*device)
                     .and_then(|d| d.own_part())
-                    .map(|u| u.part.copy.as_uuid()),
+                    .map(|u| u.part.clone()),
                 _ => None,
             })
         };
@@ -1558,7 +1560,7 @@ impl Session {
                     .into_iter()
                     .flatten()
                     .find(|m| ew_derive::valve_positions(&q, *m).is_some())?;
-                self.library_valve_part(&q, module)
+                (self.library_valve_part(&q, module)).map(|p| ew_schema::PartRef::new(Id::from_uuid(p)))
             });
         let open_ports = ew_derive::valve_functions(&q, id)
             .into_iter()
@@ -2128,12 +2130,15 @@ impl Session {
         (main.as_uuid() == function && ew_derive::is_fluid_terminal(&q, device)).then(|| device.as_uuid())
     }
 
-    /// Whether the valve terminal of `device` (the terminal itself, one of its modules or one of their valves) is drawn as
-    /// its positions on a page: a valve that takes a position then stands in its cell by itself.
-    pub fn drawn_as_positions(&self, device: Uuid) -> bool {
+    /// Whether valve `valve` stands in its cell: its terminal is drawn as its positions on a page and it is drawn.
+    pub fn valve_in_cell(&self, valve: Uuid) -> bool {
         let q = self.query();
+        let mut functions = ew_derive::valve_functions(&q, Id::from_uuid(valve)).into_iter();
+        if !functions.any(|f| q.idx().reps_of_function(f).next().is_some()) {
+            return false;
+        }
         let mut seen: Vec<Id<Device>> = Vec::new();
-        let mut at = Some(Id::<Device>::from_uuid(device));
+        let mut at = Some(Id::<Device>::from_uuid(valve));
         while let Some(d) = at.filter(|d| !seen.contains(d)) {
             if ew_derive::is_fluid_terminal(&q, d) {
                 return slotted(&q, d);
@@ -2249,8 +2254,8 @@ pub struct FluidMenu {
     pub positions: Vec<(u32, &'static str)>,
     /// A valve's or plate's own place: (module, position, its state word or `blank`).
     pub own: Option<(Uuid, u32, String)>,
-    /// The part copy a new valve on the module takes.
-    pub valve_part: Option<Uuid>,
+    /// The part a new valve on the module takes, with the variant of the valve it is taken from.
+    pub valve_part: Option<ew_schema::PartRef>,
     /// The open working ports: (function, CP index, designation).
     pub open_ports: Vec<(Uuid, u16, String)>,
     /// Its closed ports, in the same form.

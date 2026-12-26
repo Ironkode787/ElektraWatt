@@ -168,6 +168,9 @@ Accepted on 2026-10-18. The decision text above is unchanged; these entries refi
    Applied again in 0.5.0 (doc 08 §14.6) to the optional member `CpData.output`, what a part's pin gives (a voltage,
    and AC or DC), appended after the released members and written only when typed: a part without it reads as before,
    by its definition's pins, its pins' names and its Output voltage. An older build keeps it in `extra`.
+   Applied again in 0.5.0 (doc 15 §5.6) to the optional member `ReleaseRecord.page_digest_recipe`, the recipe that made
+   the release's page digests, appended after the released members: a release without it holds digests of the first
+   recipe. An older build keeps it in `extra`.
 5. **The project fragment widens within v1 for macros** (2026-10-30, WP-S1.19 part 5, cycle 36; lead programmer,
    delegated; [architecture](../design/04-architecture.md) §5.5, [project format](../design/05-project-format-and-persistence.md)
    §12, [symbols, parts and macros](../design/07-symbols-parts-macros.md) §2.7). WP-S1.19 D12 makes a macro variant a
@@ -292,11 +295,13 @@ Accepted on 2026-10-18. The decision text above is unchanged; these entries refi
    - What still holds without exception is decision 8's promise: a project made by an earlier release opens in this
      build and loses nothing. Where a change needs it, a step on open brings an older project's data to the new
      form (a wire's number, 0.4.0), tested with the fixture of the format it comes from.
-   - Each change is said in the release notes' format section. `cargo xtask api-guard` passes a new optional member
-     and a new kind without a line; a new value with its line `format-variant: <kind> <path> <value>`; a removed
-     property or definition with its line `format-removed: <kind> <path>: <what brings an older project over>`. It
-     passes no other change to a released format (a changed type, a new required member, a changed constraint, a value
-     taken from a member that stays, a removed kind) and none to its frozen copy.
+   - Each change is said in the release notes' format section. `cargo xtask api-guard` compares the format with what
+     every release up to the tree's version wrote, and fails where the clone lacks the tag of an earlier release that
+     `docs/release-notes/<X.Y.Z>.md` names. It passes a new optional member and a new kind without a line; a new value
+     with its line `format-variant: <kind> <path> <value>`; a removed property or definition with its line
+     `format-removed: <kind> <path>: <what brings an older project over>`. It passes no other change to a released
+     format (a changed type or default, a new required member, a changed constraint, a value taken from a member that
+     stays, a removed kind) and none to its frozen copy.
 
 ## Consequences
 

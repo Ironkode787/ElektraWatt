@@ -205,7 +205,7 @@ fn broken_by(rule: Rule, mut parts: Vec<PartId>) -> Broken {
 fn states(w: &Wiring<'_>) -> BTreeSet<Broken> {
     let mut out = BTreeSet::new();
     for (p, o) in parts_on_parts(w.page) {
-        out.insert(broken_by(Rule::A1, o.into_iter().chain([p]).collect()));
+        out.insert(broken_by(Rule::A1, o.part().into_iter().chain([p]).collect()));
     }
     match w.page.kind {
         PageKind::Electrical => {

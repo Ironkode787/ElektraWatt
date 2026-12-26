@@ -56,6 +56,8 @@ struct Context {
     lenient: bool,
     /// Refuse a tag that names no known variant instead of keeping it as `Unknown` (the parameters of a command).
     closed: bool,
+    /// Put a keyed list in the order of its keys instead of refusing it for its order (rows a person typed).
+    typed: bool,
     path: Vec<Seg>,
     findings: Vec<MalformedVariant>,
     /// The JSON Pointer of each member read into an `extra` map: a member this reader does not know.
@@ -494,6 +496,23 @@ pub fn from_value_open<T: DeserializeOwned>(value: &Value) -> Result<T, SchemaEr
         ..Context::default()
     };
     run_in(context, || de_here(value)).0
+}
+
+/// [`from_value_open`] for a document whose lists a person typed: the order of the rows is not data, so each keyed list is
+/// put in the order of its keys ([`KeyedList::from_vec`](crate::KeyedList::from_vec)); an error names a row by its place in
+/// `value`.
+pub fn from_value_typed<T: DeserializeOwned>(value: &Value) -> Result<T, SchemaError> {
+    let context = Context {
+        active: true,
+        typed: true,
+        ..Context::default()
+    };
+    run_in(context, || de_here(value)).0
+}
+
+/// Whether the current context puts a keyed list in order ([`from_value_typed`]).
+pub(crate) fn is_typed() -> bool {
+    CTX.with(|c| c.borrow().typed)
 }
 
 /// Whether the current context refuses a tag that names no known variant ([`from_value_tracked`]).

@@ -146,6 +146,20 @@ impl Motion {
         self.turn.map_or(o, |t| o.then(t.orient))
     }
 
+    /// A bevel junction's new orientation (`R0`–`R270`): maps the two square arms its stroke joins through the
+    /// motion and takes the rotation that joins that turned pair (`connection::bevel_for_pair`).
+    pub(super) fn bevel_orient(&self, o: Orient2) -> Orient2 {
+        let Some(t) = self.turn else { return o };
+        let combined = o.then(t.orient);
+        let unit = |p: Pt2| {
+            let q = combined.apply(p);
+            (q.x.0, q.y.0)
+        };
+        let a = unit(Pt2::new(Nm(-1), Nm(0)));
+        let b = unit(Pt2::new(Nm(0), Nm(1)));
+        crate::commands::connection::bevel_for_pair(a, b).unwrap_or(o)
+    }
+
     /// A direction (10⁻³ degree, counter-clockwise from +x in the y-down frame) after the motion: mirrored to
     /// `180° − a`, then turned clockwise by the quarter turns, in `[0°, 360°)`; unchanged by a move.
     pub(super) fn angle(&self, a: Angle2) -> Angle2 {

@@ -13,6 +13,7 @@ use ew_schema::{Device, ReportBlock, ReportKind};
 
 use super::conn::{is_listed_device, ml_cell, put};
 use crate::kind::ReportKindDef;
+use crate::names::Names;
 use crate::rowset::{Cell, CellType, ColumnDef, LinkRef, LinkTarget, Row, RowId, RowSet};
 
 /// The device list.
@@ -81,8 +82,9 @@ impl ReportKindDef for DeviceList {
                     Cell::Text(dev.function_text.clone()),
                 );
             }
-            let parts = match super::cable_overview::comes_with(q, id) {
-                Some(words) => Cell::Text(words),
+            let names = Names::new(q);
+            let parts = match super::cable_overview::comes_with(q, id, &|d, level| names.name(d, level)) {
+                Some(words) => names.cell(words),
                 None => Cell::ident(&parts_text(q, id)),
             };
             put(&columns, &mut cells, "parts", parts);

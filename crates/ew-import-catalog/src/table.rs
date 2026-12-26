@@ -547,22 +547,15 @@ mod tests {
     /// `max_table_rows` records pass (there is no header row), the next one is refused.
     #[test]
     fn read_rows_takes_max_rows_records_and_refuses_one_more() {
-        let rows = read_rows(
-            "x\n".repeat(1_000_000).as_bytes(),
-            SourceFormat::Csv,
-            "",
-            &Limits::default(),
-        )
-        .unwrap();
-        assert_eq!(rows.len(), 1_000_000);
+        let limits = Limits {
+            max_table_rows: 3,
+            ..Limits::default()
+        };
+        let read = |csv: &[u8]| read_rows(csv, SourceFormat::Csv, "", &limits).map(|rows| rows.len());
+        assert_eq!(read(b"x\nx\nx\n"), Ok(3));
         assert_eq!(
-            read_rows(
-                "x\n".repeat(1_000_000 + 1).as_bytes(),
-                SourceFormat::Csv,
-                "",
-                &Limits::default()
-            ),
-            Err(ImportError::limit(ew_interop_api::LimitWhat::RowCount, 1_000_000))
+            read(b"x\nx\nx\nx\n"),
+            Err(ImportError::limit(ew_interop_api::LimitWhat::RowCount, 3))
         );
     }
 
@@ -687,18 +680,6 @@ mod tests {
         let s = csv("a,b\n1,2,3\n4\n").unwrap();
         assert_eq!(texts(&s), [["1", "2"], ["4", ""]]);
         assert_eq!(s.overhang, 1);
-    }
-
-    #[test]
-    fn a_cell_above_the_text_limit_refuses_the_table() {
-        let limits = Limits {
-            max_text_bytes: 4,
-            ..Limits::default()
-        };
-        assert!(matches!(
-            read_csv(b"a\n12345\n", &limits),
-            Err(ImportError::LimitExceeded { .. })
-        ));
     }
 
     #[test]

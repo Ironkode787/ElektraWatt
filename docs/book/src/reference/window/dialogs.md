@@ -101,7 +101,9 @@ without unpacking. Open it with File ▸ Import…, which takes a QElectroTech p
 A DXF or DWG drawing, or a PDF, chosen with File ▸ Import…. Add as page makes the drawing a new graphic page after
 the last page. Place under page puts it under the shown page as a locked underlay to redraw over: no check, report
 or export reads it, unless an export prints underlays. An underlay is kept outside the project unless you choose
-Place and embed; a customer's drawing may be confidential. A drawing that names no unit is read in millimetres. A
+Place and embed; a customer's drawing may be confidential. A drawing that names no unit is read in millimetres. What
+the import left out (a layer that is off or frozen, a type it does not read) or assumed stands in the migration report,
+on which Messages then opens. A
 DWG is read through the ODA File Converter, which ElektraWatt does not include: install it, and choose its program
 when the import asks for it.
 
@@ -119,7 +121,7 @@ project does not have is never added to it ([Make your own parts](../../how-to/o
 
 For a report, the dialog offers the mappings that fit the file's column headers: your saved one, and the shipped German
 and English ones for a device list, a terminal diagram and a connection list. The result is a new project without
-drawings. A file that no mapping fits is mapped column by column (Map the columns…: the kind of report and what each column is; Import saves the mapping, which the next file of the report is offered first), or read in Parts as a parts table.
+drawings, which opens with what the import found in the Messages pane. A file that no mapping fits is mapped column by column (Map the columns…: the kind of report and what each column is; Import saves the mapping, which the next file of the report is offered first), or read in Parts as a parts table.
 
 ## Set up merge driver
 

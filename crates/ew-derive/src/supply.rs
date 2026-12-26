@@ -11,9 +11,12 @@ use std::sync::Arc;
 use ew_ids::Id;
 use ew_mltext::natural_cmp;
 use ew_model::EndpointKey;
-use ew_schema::{AcDc, ConnectionKind, Device, Function, FunctionKind, PotentialType, TechVal, Unit};
+use ew_schema::{
+    AcDc, Channel, ChannelKind, ConnectionKind, Device, Function, FunctionKind, PotentialType, TechVal, Unit,
+};
 use ew_units::Dec3;
 
+use crate::channel_index::ChannelsByCp;
 use crate::cps::Cp;
 use crate::flow::{FlowBfs, PotentialFlow};
 use crate::links::FunctionLinksOf;
@@ -24,7 +27,7 @@ use crate::query::{Policy, Query};
 use crate::{DeviceTag, DrawnPageOrder, FunctionCps, PageRef, Q, RepAnchorCell};
 
 /// Whether `t` is an earth (PE, PEN, FE).
-fn is_earth(t: &PotentialType) -> bool {
+pub(crate) fn is_earth(t: &PotentialType) -> bool {
     matches!(t, PotentialType::Pe | PotentialType::Pen | PotentialType::Fe)
 }
 
@@ -161,6 +164,19 @@ pub fn is_return_output(q: &Q, cp: CpRef) -> bool {
     (cps.iter().find(|c| c.idx == cp.idx)).is_some_and(output_returns)
 }
 
+/// Whether the pin `cp` is a digital output of a PLC card whose part does not say what it gives: nothing feeds its wire,
+/// and nobody says so. The supply such a pin switches is not read from the card's other pins, since a relay output's
+/// is another one.
+pub fn silent_channel(q: &Q, cp: CpRef) -> bool {
+    let channels = q.get::<ChannelsByCp>(());
+    // A channel may also be bound to what it switches (a coil): the pin meant is the card's own.
+    let card = q.functions().get(cp.function).and_then(|f| f.device);
+    let digital = |c: &Channel| c.kind == ChannelKind::Do && Some(c.module) == card;
+    (channels.at_cp(cp.function, cp.idx)).any(|c| q.table::<Channel>().get(c).is_some_and(|c| digital(c)))
+        && (q.get::<FunctionCps>(cp.function).iter())
+            .any(|c| c.idx == cp.idx && c.pin.is_some() && !c.source_output)
+}
+
 /// The voltage the output `c` itself says: what its part's pin gives, else what its name states.
 fn own_voltage(c: &Cp) -> Option<Stated> {
     let named = stated_voltage(&c.designation);
@@ -228,19 +244,19 @@ pub fn output_at(q: &Q, cp: CpRef) -> Option<OutputVoltage> {
     })
 }
 
-/// AC or DC by what the pin `c` carries.
-fn role_current(c: &Cp) -> Option<AcDc> {
+/// AC or DC by the type `t` of a conductor.
+pub(crate) fn current_of(t: &PotentialType) -> Option<AcDc> {
     use PotentialType::{L, L1, L2, L3, LMinus, LPlus, M, N};
-    match &c.potential_role {
-        Some(LPlus | LMinus | M) => Some(AcDc::Dc),
-        Some(L | L1 | L2 | L3 | N) => Some(AcDc::Ac),
+    match t {
+        LPlus | LMinus | M => Some(AcDc::Dc),
+        L | L1 | L2 | L3 | N => Some(AcDc::Ac),
         _ => None,
     }
 }
 
 /// AC or DC by what the pin `c` carries, else by what its part's pin gives.
 fn said_current(c: &Cp) -> Option<AcDc> {
-    role_current(c).or_else(|| c.output.as_ref()?.ac_dc.clone())
+    (c.potential_role.as_ref().and_then(current_of)).or_else(|| c.output.as_ref()?.ac_dc.clone())
 }
 
 /// The connection points of `device`, by function and index.
@@ -378,6 +394,59 @@ pub(crate) fn source_outputs(q: &Q, p: &Potential) -> Vec<CpRef> {
     p.cps.iter().filter(is_output).copied().collect()
 }
 
+/// The device that supplies what is wired to the source output `cp`: a power supply, a battery, a transformer. `None` for an
+/// output of a PLC card, whose current is that of the supply it switches.
+pub(crate) fn supply_device(q: &Q, cp: CpRef) -> Option<Id<Device>> {
+    let device = q.functions().get(cp.function)?.device?;
+    let plc = crate::part_text::main_part(q, device).is_some_and(|c| c.item.sections.plc.is_some());
+    let card = plc || q.get::<ChannelsByCp>(()).is_bound(cp.function, cp.idx);
+    (!card).then_some(device)
+}
+
+/// Whether `device` is a supply of its own wires ([`supply_device`]).
+pub fn is_supply_device(q: &Q, device: Id<Device>) -> bool {
+    (device_cps(q, device).into_iter()).any(|(cp, c)| c.source_output && supply_device(q, cp).is_some())
+}
+
+/// The pins of the function `f` that a supply can come in at: no output, no earth and none that is not physical.
+fn input_points(q: &Q, f: Id<Function>) -> Vec<u16> {
+    let links = q.get::<FunctionLinksOf>(f);
+    let cps = q.get::<FunctionCps>(f);
+    let earth = |c: &Cp| c.potential_role.as_ref().is_some_and(is_earth);
+    (cps.iter())
+        .filter(|c| c.physical && !earth(c) && !links.source_outputs.contains(&c.idx))
+        .map(|c| c.idx)
+        .collect()
+}
+
+/// The functions of a source that its input can stand at: those without a contact (its "DC OK" contact is no input).
+fn source_functions(q: &Q, device: Id<Device>) -> Vec<Id<Function>> {
+    let without_contact = |f: &Id<Function>| {
+        let links = q.get::<FunctionLinksOf>(*f);
+        links.passes.is_empty() && !links.terminal_contact
+    };
+    let functions = q.idx().functions_of_device(device);
+    functions.filter(without_contact).collect()
+}
+
+/// The outputs of each device that supplies its own wires and has no input (a battery), in the order of the drawing.
+pub(crate) fn own_supplies(q: &Q) -> Vec<Vec<CpRef>> {
+    let part = q.get::<PotentialPartition>(());
+    let mut found: BTreeMap<Id<Device>, Vec<CpRef>> = BTreeMap::new();
+    for (f, links) in part.functions() {
+        for idx in &links.source_outputs {
+            let cp = CpRef::new(f, *idx);
+            if let Some(d) = supply_device(q, cp) {
+                found.entry(d).or_default().push(cp);
+            }
+        }
+    }
+    found.retain(|d, _| (source_functions(q, *d).into_iter()).all(|f| input_points(q, f).is_empty()));
+    let mut found: Vec<Vec<CpRef>> = found.into_values().collect();
+    found.sort_by_cached_key(|cps| cps.iter().map(|cp| (first_drawn_at(q, cp.function), *cp)).min());
+    found
+}
+
 /// Where a function is drawn first, in the order of the drawing: the page's position, the row and the column, then the
 /// point on the page; the greatest numbers where it is not drawn.
 pub fn first_drawn_at(q: &Q, f: Id<Function>) -> (usize, u32, u32, i64, i64) {
@@ -408,7 +477,8 @@ pub struct UnfedDevice {
 /// `unfed_devices()`: the protective devices and the devices with a source output that have a wire and that no supply
 /// reaches at any input pin, in drawing order (page, row, column), then by tag. An earth pin is no input: the
 /// protective conductor feeds nothing. A source's inputs are the pins that are no outputs of its functions without a
-/// contact (its "DC OK" contact is no input); a source without an input (a battery) is a supply of its own. Policy
+/// contact (its "DC OK" contact is no input); a source without an input (a battery) is a supply of its own. An output of
+/// a PLC card makes no source of it: what waits for a supply there is said of the breakers and supplies. Policy
 /// Memo: it runs once per change of the topology, the flow or a wire, when the check or the window asks.
 #[derive(Debug)]
 pub struct UnfedDevices;
@@ -437,40 +507,32 @@ fn unfed_devices(q: &Q) -> Vec<UnfedDevice> {
     let flow = q.get::<FlowBfs>(());
     let mut judged: BTreeMap<Id<Device>, Judged> = BTreeMap::new();
     for (f, links) in part.functions() {
-        let source = !links.source_outputs.is_empty();
+        let Some(d) = q.functions().get(f).and_then(|x| x.device) else {
+            continue;
+        };
+        let source = (links.source_outputs.iter()).any(|idx| supply_device(q, CpRef::new(f, *idx)).is_some());
         if !links.protection && !source {
             continue;
         }
-        if let Some(d) = q.functions().get(f).and_then(|x| x.device) {
-            let of = judged.entry(d).or_default();
-            of.functions.insert(f);
-            of.source |= source;
-            of.protects |= links.protection;
-        }
+        let of = judged.entry(d).or_default();
+        of.functions.insert(f);
+        of.source |= source;
+        of.protects |= links.protection;
     }
     let mut out: Vec<(Place, UnfedDevice)> = Vec::new();
     for (device, mut of) in judged {
         if of.source {
-            of.functions
-                .extend(q.idx().functions_of_device(device).filter(|f| {
-                    let links = q.get::<FunctionLinksOf>(*f);
-                    links.passes.is_empty() && !links.terminal_contact
-                }));
+            of.functions.extend(source_functions(q, device));
         }
         let mut wired = false;
         let mut fed = false;
         let mut takes_input = false;
         let mut inputs: Vec<PotentialId> = Vec::new();
         for f in &of.functions {
-            let links = q.get::<FunctionLinksOf>(*f);
-            for cp in q.get::<FunctionCps>(*f).iter() {
-                wired |= has_wire(q, *f, cp.idx);
-                let earth = cp.potential_role.as_ref().is_some_and(is_earth);
-                if earth || !cp.physical || links.source_outputs.contains(&cp.idx) {
-                    continue;
-                }
+            wired |= (q.get::<FunctionCps>(*f).iter()).any(|cp| has_wire(q, *f, cp.idx));
+            for idx in input_points(q, *f) {
                 takes_input = true;
-                let Some(p) = part.potential_at(EndpointKey::Cp(*f, cp.idx)) else {
+                let Some(p) = part.potential_at(EndpointKey::Cp(*f, idx)) else {
                     continue;
                 };
                 fed |= flow.entries.get(&p.id).is_some_and(|e| e.distance.is_some());

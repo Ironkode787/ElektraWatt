@@ -5,16 +5,21 @@
 //! header's Positions and Order code fields, a range of positions and what the view's bar does on it (Fill…,
 //! Blanking plate, Empty, State, Fill down, Paste of part numbers), and the Part and State cells of the positions
 //! table. Each range command is one `valve.set_positions`, previewed in the Preview tab; a cell is a one-row call
-//! committed at once, as a table cell is.
+//! committed at once, as a table cell is; with a valve set spare its open ports are plugged in the same step.
 
-use ew_api::commands::{NewPartPage, OccupancyParam, PositionRow, SetCount, SetPositions, ValveStateParam};
+use ew_api::AnyCommand;
+use ew_api::commands::{
+    FixAll, FixCommand, NewPartPage, OccupancyParam, PositionRow, SetCount, SetPositions, ValveStateParam,
+};
 use ew_api::output::{CataloguePart, Id, RackView, Uuid};
+use ew_api::symbols::schema::PartRef;
 use serde_json::{Map, Value};
 
 use crate::area::{RackFact, StationCursor, rack_range};
 use crate::key;
 use crate::shell::copies::valve_copies;
 use crate::shell::plc::State;
+use crate::shell::tools::command_failed;
 use crate::shell::whole::Area;
 use crate::shell::{CardOrigin, Outcome, failed, flag, string_param};
 use crate::strings;
@@ -93,6 +98,7 @@ fn match_line(line: &str, parts: &[CataloguePart], plates: &[Uuid]) -> Line {
         [p] if p.terminal_valve => Line::Holds(OccupancyParam::Valve {
             state: ValveStateParam::Used,
             part: Some(Id::from_uuid(p.copy)),
+            part_variant: None,
         }),
         [p] => Line::Out(strings::format(key!("rack-paste-not-valve"), &[&p.part_number])),
         _ => Line::Out(strings::format(key!("rack-paste-two"), &[line])),
@@ -136,10 +142,30 @@ impl Area<State> {
     }
 
     /// The `valve.set_positions` of `rows` (`(module, position, holds)`) on the terminal on show, with the copies its
-    /// library valve parts need and the symbols that draw them in their cells.
-    fn positions_command(&self, terminal: Uuid, rows: Vec<(Uuid, u32, OccupancyParam)>) -> SetPositions {
+    /// library valve parts need and the symbols that draw them in their cells. A valve it sets spare has its open working
+    /// ports plugged in the same step, as its menu's Set spare plugs them (doc 11 §8.4 rule 7).
+    fn positions_command(
+        &self,
+        view: &RackView,
+        terminal: Uuid,
+        rows: Vec<(Uuid, u32, OccupancyParam)>,
+    ) -> Result<AnyCommand, Outcome> {
         let mut copies: Vec<Value> = Vec::new();
+        let mut closes = Vec::new();
         if let Some(session) = self.project_session() {
+            let spare = OccupancyParam::Valve {
+                state: ValveStateParam::Spare,
+                part: None,
+                part_variant: None,
+            };
+            let set_spare = |m: Uuid, n: u32| rows.iter().any(|r| *r == (m, n, spare.clone()));
+            let ports: Vec<(Uuid, u16)> = (view.cells.iter())
+                .filter(|c| set_spare(c.module, c.position))
+                .filter_map(|c| c.at.holder)
+                .flat_map(|valve| session.fluid_menu(valve).open_ports)
+                .map(|(function, idx, _)| (function, idx))
+                .collect();
+            closes = session.close_ports(&ports);
             for (module, _, holds) in &rows {
                 if let OccupancyParam::Valve { part: Some(part), .. } = holds {
                     for doc in valve_copies(session, *module, part.as_uuid()) {
@@ -150,7 +176,7 @@ impl Area<State> {
                 }
             }
         }
-        SetPositions {
+        let set = AnyCommand::of(&SetPositions {
             terminal: Id::from_uuid(terminal),
             rows: rows
                 .into_iter()
@@ -161,14 +187,26 @@ impl Area<State> {
                 })
                 .collect(),
             copies,
-        }
+        });
+        let step = set.and_then(|set| {
+            if closes.is_empty() {
+                return Ok(set);
+            }
+            let mut fixes = vec![FixCommand {
+                cmd: set.name,
+                params: set.params,
+            }];
+            fixes.extend(closes.iter().map(ew_api::plugs::as_fix));
+            AnyCommand::of(&FixAll { fixes })
+        });
+        step.map_err(|e| command_failed(&e, &Value::Null))
     }
 
     /// `plc.rack_positions {op, part?, state?, column?, text?}`: what the view's bar and the table's menu do on the
     /// range of positions (else the cursor's position), each one `valve.set_positions` previewed in the Preview tab
     /// (doc 10 §3.7): `fill` puts valve part `part` on every position (a held valve takes it in place), `blank` a
     /// blanking plate, `empty` empties them, `state` sets every valve's state (`used`, `spare`, `reserved`,
-    /// `not_fitted`), `fill_down` puts the first row's part (with `column` `state`, its state) on the other rows, and
+    /// `not_fitted`), `fill_down` puts the first row's part and variant (with `column` `state`, its state) on the other rows, and
     /// `paste` puts the lines of `text` (the clipboard's) one a position from the cursor's (paste rules 1 to 5).
     pub(crate) fn act_plc_rack_positions(&mut self, p: &Map<String, Value>) -> Outcome {
         let op = match string_param(p, "op") {
@@ -205,6 +243,7 @@ impl Area<State> {
                         let holds = OccupancyParam::Valve {
                             state,
                             part: Some(Id::from_uuid(part)),
+                            part_variant: None,
                         };
                         (*m, *n, holds)
                     })
@@ -227,7 +266,17 @@ impl Area<State> {
                 range
                     .iter()
                     .filter(|(m, n)| cell(*m, *n).is_some_and(|c| c.at.state.is_some()))
-                    .map(|(m, n)| (*m, *n, OccupancyParam::Valve { state, part: None }))
+                    .map(|(m, n)| {
+                        (
+                            *m,
+                            *n,
+                            OccupancyParam::Valve {
+                                state,
+                                part: None,
+                                part_variant: None,
+                            },
+                        )
+                    })
                     .collect()
             }
             "fill_down" => {
@@ -238,15 +287,20 @@ impl Area<State> {
                 let by_state = string_param(p, "column").ok().flatten() == Some("state");
                 let holds = match first {
                     Some(at) if by_state && at.state.is_some() => {
-                        at.state.map(|state| OccupancyParam::Valve { state, part: None })
+                        at.state.map(|state| OccupancyParam::Valve {
+                            state,
+                            part: None,
+                            part_variant: None,
+                        })
                     }
                     // A plate's part goes down with it.
                     Some(at) if !by_state && at.blank => Some(OccupancyParam::Blank {
-                        part: self.holder_part(at.holder).map(Id::from_uuid),
+                        part: self.holder_part(at.holder).map(|p| p.copy),
                     }),
                     Some(at) if !by_state => self.holder_part(at.holder).map(|part| OccupancyParam::Valve {
                         state: ValveStateParam::Used,
-                        part: Some(Id::from_uuid(part)),
+                        part: Some(part.copy),
+                        part_variant: part.variant,
                     }),
                     _ => None,
                 };
@@ -259,11 +313,16 @@ impl Area<State> {
                 rest.iter()
                     .map(|(m, n)| {
                         let holds = match &holds {
-                            OccupancyParam::Valve { part: Some(part), .. } => OccupancyParam::Valve {
+                            OccupancyParam::Valve {
+                                part: Some(part),
+                                part_variant,
+                                ..
+                            } => OccupancyParam::Valve {
                                 state: cell(*m, *n)
                                     .and_then(|c| c.at.state)
                                     .unwrap_or(ValveStateParam::Used),
                                 part: Some(*part),
+                                part_variant: part_variant.clone(),
                             },
                             other => other.clone(),
                         };
@@ -280,36 +339,63 @@ impl Area<State> {
         if rows.is_empty() {
             return self.rack_refuse(cursor, strings::text(key!("rack-range-no-valve")).to_owned());
         }
-        let command = self.positions_command(terminal, rows);
-        let out = self.preview_bulk(&command);
+        let command = or_return!(self.positions_command(&view, terminal, rows));
+        let origin = CardOrigin::Bulk {
+            rows: Vec::new(),
+            lead: None,
+            made: None,
+            title: Some(key!("command-valve-set_positions")),
+        };
+        let out = self.preview_host_card_as(&command, key!("reason-bulk"), origin);
         self.range_refused(cursor, out)
     }
 
-    /// The part copy of the valve or blanking plate `holder`, as its row names it; `None` for an empty position or a
-    /// holder without a part.
-    fn holder_part(&self, holder: Option<Uuid>) -> Option<Uuid> {
-        let session = self.project_session()?;
-        session.device_part(holder?)
+    /// The part of the valve or blanking plate `holder`, with its variant; `None` for an empty position or a holder
+    /// without a part.
+    fn holder_part(&self, holder: Option<Uuid>) -> Option<PartRef> {
+        let q = self.project_session()?.query();
+        let device = q.devices().get(Id::from_uuid(holder?))?;
+        Some(device.own_part()?.part.clone())
     }
 
-    /// Whether `holds` leaves a position holding `at` as it is: the same valve part in the same state, a blanking plate
+    /// Whether `holds` leaves a position holding `at` as it is: the same valve part in the same state (and in the variant
+    /// named; a command that names none keeps the valve's), a blanking plate
     /// (of the same part where one is named), or nothing where nothing is.
     fn holds_already(&self, at: &ew_api::output::RackPosition, holds: &OccupancyParam) -> bool {
-        let same_part = |part: Option<Uuid>| part.is_none_or(|p| self.holder_part(at.holder) == Some(p));
+        let same_part = |part: Option<Uuid>| {
+            part.is_none_or(|p| self.holder_part(at.holder).is_some_and(|h| h.copy.as_uuid() == p))
+        };
         match holds {
-            OccupancyParam::Valve { state, part } => {
-                at.state == Some(*state) && same_part(part.map(|p| p.as_uuid()))
+            OccupancyParam::Valve {
+                state,
+                part,
+                part_variant,
+            } => {
+                at.state == Some(*state)
+                    && same_part(part.map(|p| p.as_uuid()))
+                    && (part_variant.is_none()
+                        || self
+                            .holder_part(at.holder)
+                            .is_some_and(|h| h.variant == *part_variant))
             }
             OccupancyParam::Blank { part } => at.blank && same_part(part.map(|p| p.as_uuid())),
             OccupancyParam::Empty => at.holder.is_none(),
         }
     }
 
-    /// A range command's preview that was refused stays at the cursor in the view, in the command's words.
+    /// A range command's preview that was refused stays at the cursor in the view, in the command's words; one that is
+    /// shown takes the refusal before it away.
     fn range_refused(&mut self, cursor: Option<StationCursor>, out: Outcome) -> Outcome {
         match out {
             Outcome::Failed { message } => self.rack_refuse(cursor, message),
-            other => other,
+            other => {
+                if other == Outcome::Done
+                    && let Some(tab) = self.station_tab_mut()
+                {
+                    tab.error = None;
+                }
+                other
+            }
         }
     }
 
@@ -384,6 +470,7 @@ impl Area<State> {
                                 .and_then(|c| c.at.state)
                                 .unwrap_or(ValveStateParam::Used),
                             part,
+                            part_variant: None,
                         },
                         other => other,
                     };
@@ -407,7 +494,7 @@ impl Area<State> {
                 !at.is_some_and(|c| self.holds_already(&c.at, holds))
             })
             .count();
-        let command = self.positions_command(terminal, rows);
+        let command = or_return!(self.positions_command(view, terminal, rows));
         let lead = (!out.is_empty()).then(|| {
             ew_api::Text::bare(strings::format_counts(
                 crate::count_key!("rack-paste-lead"),
@@ -422,6 +509,7 @@ impl Area<State> {
                 .collect(),
             lead,
             made: None,
+            title: Some(key!("command-valve-set_positions")),
         };
         let out = self.preview_host_card_as(&command, key!("reason-bulk"), origin);
         self.range_refused(cursor, out)
@@ -469,7 +557,11 @@ impl Area<State> {
             if at.as_ref().and_then(|a| a.state).is_none() {
                 return self.rack_refuse(cursor, strings::text(key!("rack-state-no-valve")).to_owned());
             }
-            OccupancyParam::Valve { state, part: None }
+            OccupancyParam::Valve {
+                state,
+                part: None,
+                part_variant: None,
+            }
         } else {
             let text = match string_param(p, "text") {
                 Ok(Some(t)) => t.to_owned(),
@@ -512,15 +604,19 @@ impl Area<State> {
                 Line::Holds(OccupancyParam::Valve { part, .. }) => OccupancyParam::Valve {
                     state: at.and_then(|a| a.state).unwrap_or(ValveStateParam::Used),
                     part,
+                    part_variant: None,
                 },
                 Line::Holds(other) => other,
             }
         };
-        let command = self.positions_command(terminal, vec![(module, position, holds)]);
+        let command = or_return!(self.positions_command(&view, terminal, vec![(module, position, holds)]));
+        let before = self.history_cursor();
         let out = self.rack_commit(cursor, &command);
         if out != Outcome::Done {
             return out;
         }
+        self.name_step(before, Some(key!("command-valve-set_positions")));
+        self.notify_closed(&ew_api::plugs::closes_of(&command));
         if let Some(tab) = self.station_tab_mut() {
             tab.part_cell = None;
         }

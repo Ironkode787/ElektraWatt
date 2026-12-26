@@ -36,14 +36,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use ew_commands::commands::{
-    ApplyCable, AssignModeParam, AssignPart, ConductorSpec, KindName, SetFields, TargetRef,
-};
-use ew_derive::{PotentialPartition, core_colour};
+use ew_commands::commands::{ApplyCable, AssignModeParam, AssignPart, KindName, SetFields, TargetRef};
+use ew_derive::{CableShort, CoreNeed, CorePlace, PotentialPartition, cable_room, core_colour, core_needs};
 use ew_ids::Id;
+use ew_mltext::Ident;
 use ew_model::EndpointKey;
 use ew_schema::{
-    ColourCode, ColourSpec, Conductor, Connection, ConnectionKind, Csa, Device, IecColour, PotentialType,
+    CableCore, ColourCode, ColourSpec, Conductor, Connection, ConnectionKind, Csa, Device, IecColour,
+    PotentialType,
 };
 use ew_units::Dec3;
 use serde_json::{Value, json};
@@ -75,11 +75,19 @@ impl TypeCore {
 
     /// Whether the core is green-yellow, the protective conductor's colour.
     pub fn green_yellow(&self) -> bool {
-        self.colour
-            == Some(ColourSpec::two(
-                ColourCode::Iec(IecColour::Gn),
-                ColourCode::Iec(IecColour::Ye),
-            ))
+        !self.shield && ew_derive::is_green_yellow(self.colour.as_ref())
+    }
+
+    /// This core as a [`CableCore`] for [`ew_derive::cable_room`].
+    fn as_cable_core(&self) -> CableCore {
+        CableCore {
+            core: Ident::from_input(&self.core).unwrap_or_else(|_| Ident::from_checked_literal("1")),
+            colour: self.colour.clone(),
+            csa: self.csa.clone(),
+            shield: self.shield,
+            pair: self.pair,
+            extra: Default::default(),
+        }
     }
 }
 
@@ -90,8 +98,18 @@ pub struct CableForm {
     pub cable: Option<Uuid>,
     /// That cable's tag as printed, else empty.
     pub tag: String,
-    /// That cable's type in writing (`3G1.5`), else a proposal for the wires (`2X1.5`).
+    /// That cable's type in writing (`3G1.5`), else the proposed part's number (`EW-GEN-CBL-16`), else empty when no
+    /// part fits (or the written size in the pins' colours for a lead when nothing is known).
     pub type_text: String,
+    /// The written type of rule 1's size (`3X16`, `4G2.5`) when no cable part fits a new cable (rule 5's line); empty
+    /// otherwise.
+    pub written_size: String,
+    /// The selected non-shield wire that sets the wires' size (rule 1), whose cross-section source the note under Type
+    /// explains.
+    pub size_wire: Option<Uuid>,
+    /// The thickest selected non-shield wire without an own cross-section whose drawn size exceeds the wires' size
+    /// (doc 08 §7.2.1 rule 1): named in the note under Type when the form goes under a drawn size.
+    pub under_drawn_wire: Option<Uuid>,
     /// The wires and the core each has or gets, in order.
     pub rows: Vec<(Uuid, String)>,
     /// That cable's length in metres as typed (`25`), for a new lead the length proposed (`2`, or the words of a length
@@ -104,14 +122,83 @@ pub struct CableForm {
     pub lead: bool,
 }
 
-/// A cable part that fits a form's wires ([`Session::cable_parts_for`]).
-struct FittingCable {
-    /// Its number.
-    number: String,
-    /// Its words in the list.
-    words: String,
-    /// Its cores' colours, the shield left out.
-    colours: Vec<Option<ColourSpec>>,
+/// Result of rule 1 (`Session::wires_size`): the chosen cross-section, which wire sets it, whether any wire's size
+/// was typed by hand, and the thickest non-shield wire without an own size drawn thicker in the cabinet.
+struct WiresSize {
+    wire: Option<Uuid>,
+    csa: Csa,
+    area: Dec3,
+    any_hand: bool,
+    under_drawn: Option<Uuid>,
+}
+
+/// How a cable part suits the wires, best first: the list's order (doc 08 §7.2.1). Only `Fits` and `ShieldFree`
+/// are ever proposed for non-lead wires (or for a lead whose wires carry a size set by hand).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum CableFit {
+    /// Has a place for every wire and every non-shield core is at least as thick as the wires.
+    Fits,
+    /// One or more wires are left without a place, the part has at least as many shields free, and every non-shield
+    /// core is at least as thick as the wires.
+    ShieldFree,
+    /// Has a place for every wire (or a shield free for what is left), every non-shield core states a cross-section,
+    /// and at least one is thinner than the wires.
+    Thinner,
+    /// Has a place for every wire (or a shield free for what is left), and at least one non-shield core states no
+    /// cross-section.
+    NoSize,
+    /// Cannot take the wires (greyed in the list with its [`CableShort::text`]).
+    Skip(CableShort),
+}
+
+/// One cable part in the Cable form's type list ([`Session::cable_type_offers`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct CableTypeOffer {
+    /// Its part number.
+    pub number: String,
+    /// Its summary (`number · 7G0.75 · 1 2 3 4 5 6 GNYE`), without the shielded, thinner, shield-free or no
+    /// cross-section words.
+    pub words: String,
+    /// Whether the cable part has a shield conductor.
+    pub shielded: bool,
+    /// Its non-shield cores' colours, in core order.
+    pub colours: Vec<Option<ColourSpec>>,
+    /// How well this cable part suits the selected wires (doc 08 §7.2.1).
+    pub fit: CableFit,
+}
+
+/// The one rule for how a cable part's cores suit `needs` and the wires' size `wire_area` (doc 08 §7.2.1 rule 2):
+/// asks [`cable_room`] first; `Skip` where a wire has no place and no shield is free for it; `NoSize` where a
+/// non-shield core states no cross-section; `Thinner` where a non-shield core is thinner than `wire_area`;
+/// `ShieldFree`; else `Fits`.
+fn cable_fit(cores: &[CableCore], needs: &[CoreNeed<'_>], wire_area: Dec3) -> CableFit {
+    let room = cable_room(cores, needs);
+    let shield_free = match room.short {
+        None => false,
+        Some(CableShort::ShieldFree) => true,
+        Some(short) => return CableFit::Skip(short),
+    };
+    let mut areas = Vec::new();
+    for core in cores.iter().filter(|c| !c.shield) {
+        let Some(area) = core.csa.as_ref().and_then(Csa::area_mm2) else {
+            return CableFit::NoSize;
+        };
+        areas.push(area);
+    }
+    if areas.is_empty() {
+        return CableFit::NoSize;
+    }
+    if areas
+        .iter()
+        .any(|area| *area < wire_area && !Csa::same_area(*area, wire_area))
+    {
+        return CableFit::Thinner;
+    }
+    if shield_free {
+        CableFit::ShieldFree
+    } else {
+        CableFit::Fits
+    }
 }
 
 /// The wires of a device's lead (module documentation).
@@ -317,10 +404,16 @@ impl Session {
         })
     }
 
-    /// The type and the length proposed for the new lead `lead` on `wires`, whose cross-section makes the type `size`
-    /// (module documentation); `None` where no cable, no part the device brings one with and no cable part has cores of
-    /// the pins' colours.
-    fn lead_proposal(&self, lead: &Lead, wires: &[Uuid], size: &str) -> Option<(String, String)> {
+    /// The type and the length proposed for the new lead `lead` on `wires`, using `needs` and the ranked `offers`
+    /// (doc 08 §7.2.1 rule 9); `None` where no cable, no part the device brings one with and no cable part has cores
+    /// of the pins' colours.
+    fn lead_proposal(
+        &self,
+        lead: &Lead,
+        wires: &[Uuid],
+        needs: &[CoreNeed<'_>],
+        offers: &[CableTypeOffer],
+    ) -> Option<(String, String)> {
         let q = self.query();
         let device = lead.device;
         let number = |copy| Some(q.parts().get(copy)?.item.part_number.as_str().to_owned());
@@ -329,20 +422,29 @@ impl Session {
                 .and_then(|d| number(d.own_part()?.part.copy))
                 .unwrap_or_else(|| self.cable_type_text(cable.as_uuid()))
         };
+        let has_room = |text: &str| {
+            let Some((cores, _)) = self.cable_type(None, wires, text) else {
+                return false;
+            };
+            let cc: Vec<CableCore> = cores.iter().map(TypeCore::as_cable_core).collect();
+            cable_room(&cc, needs).short.is_none()
+        };
         if let Some(cable) =
             ew_derive::last_lead(&q, device).or_else(|| ew_derive::last_wired_alike(&q, device))
         {
             let type_text = type_of(cable);
-            // One cut from the reel is as long as its own way.
-            let own = q.devices().get(cable)?.aspects.cable.as_ref();
-            let length = match own.filter(|c| c.pre_assembled).map(|c| &c.length) {
-                Some(ew_schema::LengthSource::FromPart) => {
-                    crate::output::properties::cable_length_text(&q, &ew_schema::LengthSource::FromPart)
-                }
-                Some(length) => length_metres(length),
-                None => String::new(),
-            };
-            return Some((type_text, length));
+            if has_room(&type_text) {
+                // One cut from the reel is as long as its own way.
+                let own = q.devices().get(cable)?.aspects.cable.as_ref();
+                let length = match own.filter(|c| c.pre_assembled).map(|c| &c.length) {
+                    Some(ew_schema::LengthSource::FromPart) => {
+                        crate::output::properties::cable_length_text(&q, &ew_schema::LengthSource::FromPart)
+                    }
+                    Some(length) => length_metres(length),
+                    None => String::new(),
+                };
+                return Some((type_text, length));
+            }
         }
         let brought = (q.get::<ew_derive::PartAccessories>(device).iter())
             .find(|a| {
@@ -350,7 +452,8 @@ impl Session {
                     .get(a.part.copy)
                     .is_some_and(|p| p.item.kind == ew_schema::PartKind::Cable)
             })
-            .and_then(|a| number(a.part.copy));
+            .and_then(|a| number(a.part.copy))
+            .filter(|t| has_room(t));
         // The cable made last whose cores have the pins' colours (record IDs follow the time they were made in).
         let last = || {
             (q.get::<ew_derive::LeadDevices>(()).keys().rev())
@@ -360,11 +463,16 @@ impl Session {
                     lead.has_the_colours(plain)
                 })
                 .map(|c| type_of(*c))
+                .filter(|t| has_room(t))
         };
         let fits = || {
-            (self.cables_for(wires, size).into_iter())
-                .find(|c| lead.has_the_colours(c.colours.iter().map(Option::as_ref)))
-                .map(|c| c.number)
+            offers
+                .iter()
+                .find(|o| {
+                    matches!(o.fit, CableFit::Fits | CableFit::Thinner)
+                        && lead.has_the_colours(o.colours.iter().map(Option::as_ref))
+                })
+                .map(|o| o.number.clone())
         };
         let type_text = brought.or_else(last).or_else(fits)?;
         Some((type_text, String::new()))
@@ -496,30 +604,99 @@ impl Session {
         rows
     }
 
-    /// The cable parts that fit the wires `wires` (the Cable form's type list): power and control cables (each
-    /// core states its cross-section, in mm², AWG or kcmil, which a bus cable's do not) with a core for every wire: a
-    /// green-yellow one for
-    /// each wire whose potential says PE, and one of another colour for each other wire (a green-yellow core is never
-    /// given to another wire, so a 3G cable takes two wires that are no PE); the closest core count first, then
-    /// the cross-section of the size `proposed`, then the part of the cable made last (of cables alike the next one is
-    /// proposed the same), then unshielded, then by number. Each is its number and its words,
-    /// `number · 3G1.5 · BN BU GNYE`, the type as [`ew_derive::cable_type_text`] words it (`3G AWG18` for another unit);
-    /// a part whose cores differ in cross-section is called by its name, and its number stands once.
-    pub fn cable_parts_for(&self, wires: &[Uuid], proposed: &str) -> Vec<(String, String)> {
-        (self.cables_for(wires, proposed).into_iter())
-            .map(|c| (c.number, c.words))
-            .collect()
+    /// The [`CorePlace`] of each wire in `wires`, from the one answer [`ew_derive::core_needs`] (doc 08 §7.2.1
+    /// rule 8).
+    pub fn core_places(&self, wires: &[Uuid]) -> Vec<CorePlace> {
+        let q = self.query();
+        let ids: Vec<[Id<Connection>; 1]> = wires.iter().map(|w| [Id::from_uuid(*w)]).collect();
+        let entries: Vec<(&[Id<Connection>], Option<&str>)> =
+            ids.iter().map(|w| (w.as_slice(), None)).collect();
+        core_needs(&q, &entries).into_iter().map(|n| n.place).collect()
     }
 
-    /// The cable parts of [`Self::cable_parts_for`], each with its cores' colours.
-    fn cables_for(&self, wires: &[Uuid], proposed: &str) -> Vec<FittingCable> {
-        let pe_wires = wires
-            .iter()
-            .filter(|w| self.wires_say_pe(std::slice::from_ref(*w)))
-            .count();
-        let want = written_type(proposed).and_then(|t| ew_derive::text::csa_text(&t.2));
-        // The parts of the project's cables, the one made last first (record IDs follow the time they were made in).
+    /// The wires' size (doc 08 §7.2.1 rule 1): the largest cross-section among the selected non-shield wires that have
+    /// one of their own ([`ew_derive::own_csa`]); where none has one of its own, the largest cross-section they are
+    /// drawn with (`ConnWireProps`), else 1.5 mm². Also reports whether any non-shield wire carries a cross-section
+    /// set by hand (level 7 override), and the thickest wire without an own cross-section whose drawn size exceeds the
+    /// chosen size. The shield's wire is not asked.
+    fn wires_size(&self, wires: &[Uuid], needs: &[CoreNeed<'_>]) -> WiresSize {
         let q = self.query();
+        let mut best_own: Option<(Uuid, Csa, Dec3)> = None;
+        let mut best_drawn: Option<(Uuid, Csa, Dec3)> = None;
+        let mut best_without_own: Option<(Uuid, Dec3)> = None;
+        let mut any_hand = false;
+        for (w, need) in wires.iter().zip(needs) {
+            if need.place == CorePlace::Shield {
+                continue;
+            }
+            let id = Id::from_uuid(*w);
+            if let Some(prov) = ew_derive::own_csa(&q, id) {
+                if matches!(prov.source, ew_derive::PropSource::Override(_)) {
+                    any_hand = true;
+                }
+                if let Some(area) = prov.value.area_mm2()
+                    && best_own.as_ref().is_none_or(|(_, _, best)| area > *best)
+                {
+                    best_own = Some((*w, prov.value, area));
+                }
+            } else if let Some(prov) = q
+                .get::<ew_derive::ConnWireProps>(id)
+                .first()
+                .and_then(|(_, e)| e.csa.as_ref())
+                && let Some(area) = prov.value.area_mm2()
+            {
+                if best_without_own.as_ref().is_none_or(|(_, best)| area > *best) {
+                    best_without_own = Some((*w, area));
+                }
+                if best_drawn.as_ref().is_none_or(|(_, _, best)| area > *best) {
+                    best_drawn = Some((*w, prov.value.clone(), area));
+                }
+            }
+        }
+        match best_own {
+            Some((w, csa, area)) => {
+                let under_drawn = best_without_own
+                    .filter(|(_, drawn)| *drawn > area && !Csa::same_area(*drawn, area))
+                    .map(|(uw, _)| uw);
+                WiresSize {
+                    wire: Some(w),
+                    csa,
+                    area,
+                    any_hand,
+                    under_drawn,
+                }
+            }
+            None => match best_drawn {
+                Some((w, csa, area)) => WiresSize {
+                    wire: Some(w),
+                    csa,
+                    area,
+                    any_hand,
+                    under_drawn: None,
+                },
+                None => WiresSize {
+                    wire: None,
+                    csa: Csa::Mm2(Dec3(1_500)),
+                    area: Dec3(1_500),
+                    any_hand,
+                    under_drawn: None,
+                },
+            },
+        }
+    }
+
+    /// Every cable part of the project and libraries for the Cable form's type list, read once, in the order of doc 08
+    /// §7.2.1 rules 1 to 3: `Fits`, `ShieldFree`, `Thinner`, `NoSize` (each by size nearest to the wires', exact size
+    /// first, then fewest spare cores, then made last, unshielded, number), then `Skip` by reason and number.
+    pub fn cable_type_offers(&self, wires: &[Uuid]) -> Vec<CableTypeOffer> {
+        let q = self.query();
+        let ids: Vec<[Id<Connection>; 1]> = wires.iter().map(|w| [Id::from_uuid(*w)]).collect();
+        let entries: Vec<(&[Id<Connection>], Option<&str>)> =
+            ids.iter().map(|w| (w.as_slice(), None)).collect();
+        let needs = core_needs(&q, &entries);
+        let wire_area = self.wires_size(wires, &needs).area;
+        let non_shield_wires = needs.iter().filter(|n| n.place != CorePlace::Shield).count();
+        // The parts of the project's cables, the one made last first (record IDs follow the time they were made in).
         let mut used: Vec<Uuid> = Vec::new();
         for (_, d) in q.devices().iter().collect::<Vec<_>>().into_iter().rev() {
             if d.aspects.cable.is_some()
@@ -529,124 +706,120 @@ impl Session {
                 used.push(own.part.copy.as_uuid());
             }
         }
-        let mut fit: Vec<((usize, bool, usize, bool), FittingCable)> = Vec::new();
-        // One read of the offers; each makes its command from itself (each offer read every library again).
+        // Sort key: (fit_rank, not_exact_size, size_distance, spare_cores, since, shielded).
+        type OfferKey = (u8, bool, u64, usize, usize, bool);
+        let mut ranked: Vec<(OfferKey, CableTypeOffer)> = Vec::new();
+        // One read of the offers; each reads its own `sections.cable_cores` directly.
         for offer in self.layout_part_offers("cable") {
             let number = offer.number.clone();
             let name = offer.type_designation.clone();
             let since = used.iter().position(|p| *p == offer.part).unwrap_or(used.len());
-            let all = super::cable_edit::cable_command(offer).conductors;
+            let all = &offer.sections.cable_cores;
             let shielded = all.iter().any(|c| c.shield);
-            let cores: Vec<&ConductorSpec> = all.iter().filter(|c| !c.shield).collect();
-            let gnye = ColourSpec::two(ColourCode::Iec(IecColour::Gn), ColourCode::Iec(IecColour::Ye));
-            let green_yellow_cores = cores.iter().filter(|c| c.colour.as_ref() == Some(&gnye)).count();
-            // A cross-section in mm², AWG or kcmil is a word (`1.5`, `AWG18`); a core without one has none.
-            let csas: BTreeSet<Option<String>> = cores
-                .iter()
-                .map(|c| c.csa.as_ref().and_then(ew_derive::text::csa_text))
-                .collect();
-            let short =
-                cores.len() - green_yellow_cores < wires.len() - pe_wires || green_yellow_cores < pe_wires;
-            if csas.is_empty() || csas.contains(&None) || short {
-                continue;
-            }
-            let csa = match csas.into_iter().collect::<Vec<_>>().as_slice() {
-                [Some(one)] => Some(one.clone()),
-                _ => None,
-            };
-            // The type as the cable will read it (`3G1.5`, `3G AWG18`).
+            let cores: Vec<&CableCore> = all.iter().filter(|c| !c.shield).collect();
+            let colours: Vec<Option<ColourSpec>> = cores.iter().map(|c| c.colour.clone()).collect();
+            // The type as the cable will read it (`3G1.5`, `3G AWG18`, or its part/type name without sizes).
             let kind = ew_derive::cable_type_text(
                 cores.iter().map(|c| (c.colour.as_ref(), c.csa.as_ref())),
                 Some(name.as_deref().unwrap_or(&number)),
             );
             let names: Vec<&str> = cores.iter().map(|c| c.core.as_str()).collect();
             let mut said = vec![number.clone(), kind, names.join(" ")];
+            said.retain(|s| !s.is_empty());
             said.dedup();
             let words = said.join(" \u{b7} ");
-            let off = want.is_none() || want != csa;
-            let colours = cores.iter().map(|c| c.colour.clone()).collect();
-            fit.push((
-                (cores.len() - wires.len(), off, since, shielded),
-                FittingCable {
+            let fit = cable_fit(all, &needs, wire_area);
+            let key: OfferKey = match &fit {
+                CableFit::Fits | CableFit::ShieldFree | CableFit::Thinner => {
+                    let rank = match fit {
+                        CableFit::Fits => 0u8,
+                        CableFit::ShieldFree => 1u8,
+                        CableFit::Thinner => 2u8,
+                        _ => unreachable!(),
+                    };
+                    let cable_area = cores
+                        .iter()
+                        .filter_map(|c| c.csa.as_ref().and_then(Csa::area_mm2))
+                        .min()
+                        .unwrap_or(wire_area);
+                    let (not_same, diff) = if Csa::same_area(cable_area, wire_area) {
+                        (false, 0)
+                    } else {
+                        (true, cable_area.0.abs_diff(wire_area.0))
+                    };
+                    let spare = cores.len().saturating_sub(non_shield_wires);
+                    (rank, not_same, diff, spare, since, shielded)
+                }
+                CableFit::NoSize => {
+                    let spare = cores.len().saturating_sub(non_shield_wires);
+                    (3u8, true, u64::MAX, spare, since, shielded)
+                }
+                CableFit::Skip(reason) => {
+                    let rank = match reason {
+                        CableShort::Shields => 4u8,
+                        CableShort::GreenYellow => 5u8,
+                        CableShort::Cores { .. } => 6u8,
+                        CableShort::ShieldFree => 7u8,
+                    };
+                    (rank, false, 0, 0, 0, false)
+                }
+            };
+            ranked.push((
+                key,
+                CableTypeOffer {
                     number,
                     words,
+                    shielded,
                     colours,
+                    fit,
                 },
             ));
         }
-        fit.sort_by(|(a, x), (b, y)| {
-            a.cmp(b)
-                .then_with(|| (&x.number, &x.words).cmp(&(&y.number, &y.words)))
+        ranked.sort_by(|(ka, oa), (kb, ob)| {
+            ka.cmp(kb)
+                .then_with(|| (&oa.number, &oa.words).cmp(&(&ob.number, &ob.words)))
         });
-        fit.into_iter().map(|(_, c)| c).collect()
+        ranked.into_iter().map(|(_, o)| o).collect()
     }
 
-    /// Why the part `pick` does not fit the cable `cable` (the cable's part dialog shows it greyed with this):
-    /// fewer cores than the cable has wires on cores (`part-misfit-cores`: the part's cores, the wires), a shield being
-    /// no core on either side; fewer shields than it has wires on shields (`part-misfit-shield`); or no green-yellow
-    /// core where a wire's potential says PE (`part-misfit-pe`); `None` when it fits, for a part that is no cable part
-    /// with cores, and for a record that is no cable. The counts are those `part.assign` refuses by
-    /// ([`ew_derive::cable_room`]).
-    pub fn cable_part_misfit(&self, cable: Uuid, pick: &crate::PartPick) -> Option<CableRefused> {
-        let part = self.offer_part(pick)?;
-        let cores: Vec<_> = part.sections.cable_cores.iter().filter(|c| !c.shield).collect();
-        if cores.is_empty() {
+    /// Why `part` does not fit the cable `cable` (the cable's part dialog and Save and use for show it greyed with
+    /// this): the same [`ew_derive::core_needs`] and [`ew_derive::cable_room`] count `part.assign` refuses by, with
+    /// the one [`CableShort::text`] shared by both dialogs; `None` when it fits, for a part that is no cable part
+    /// with cores, and for a record that is no cable.
+    pub(crate) fn cable_part_misfit(&self, cable: Uuid, part: &ew_schema::Part) -> Option<crate::Text> {
+        let q = self.query();
+        let is_cable = q
+            .devices()
+            .get(Id::from_uuid(cable))
+            .is_some_and(|d| d.aspects.cable.is_some());
+        if !ew_derive::counts_cores(part) || !is_cable {
             return None;
         }
-        let used: Vec<(String, bool)> = {
-            let q = self.query();
-            let on: BTreeSet<Id<Conductor>> = (q.connections().iter())
-                .filter_map(|(_, w)| match w.kind {
-                    ConnectionKind::Core(c) => Some(c),
-                    _ => None,
-                })
-                .collect();
-            (self.conductors_of(cable).into_iter())
-                .filter(|c| on.contains(&c.id))
-                .map(|c| (c.core.as_str().to_owned(), c.shield))
-                .collect()
-        };
-        let used: Vec<(&str, bool)> = used.iter().map(|(c, shield)| (c.as_str(), *shield)).collect();
-        let room = ew_derive::cable_room(&part.sections.cable_cores, &used);
-        if room.cores.0 > room.cores.1 {
-            return Some(CableRefused {
-                key: key!("part-misfit-cores"),
-                args: vec![room.cores.1.to_string(), room.cores.0.to_string()],
-            });
+        let mut wired_by_cond: BTreeMap<Id<Conductor>, Vec<Id<Connection>>> = BTreeMap::new();
+        for (id, w) in q.connections().iter() {
+            if let ConnectionKind::Core(c) = w.kind {
+                wired_by_cond.entry(c).or_default().push(id);
+            }
         }
-        if room.shields.0 > room.shields.1 {
-            return Some(CableRefused {
-                key: key!("part-misfit-shield"),
-                args: Vec::new(),
-            });
-        }
-        let wires: Vec<Uuid> = self.cable_wires(cable).into_iter().map(|(w, _)| w).collect();
-        let green_yellow = cores
+        let conductors: Vec<Conductor> = self
+            .conductors_of(cable)
+            .into_iter()
+            .filter(|c| wired_by_cond.contains_key(&c.id))
+            .collect();
+        let entries: Vec<(&[Id<Connection>], Option<&str>)> = conductors
             .iter()
-            .any(|c| serde_json::to_value(&c.colour).ok() == Some(json!(["GN", "YE"])));
-        (!green_yellow && self.wires_say_pe(&wires)).then(|| CableRefused {
-            key: key!("part-misfit-pe"),
-            args: Vec::new(),
-        })
+            .map(|c| (wired_by_cond[&c.id].as_slice(), Some(c.core.as_str())))
+            .collect();
+        let needs = core_needs(&q, &entries);
+        let room = cable_room(&part.sections.cable_cores, &needs);
+        room.short.map(|s| s.text())
     }
 
-    /// Whether the potential of one of the wires `wires` says PE.
-    fn wires_say_pe(&self, wires: &[Uuid]) -> bool {
-        let q = self.query();
-        let partition = q.get::<PotentialPartition>(());
-        wires.iter().any(|w| {
-            q.connections()
-                .get(Id::<Connection>::from_uuid(*w))
-                .and_then(|wire| partition.potential_at(EndpointKey::of(&wire.a)?))
-                .and_then(|p| crate::output::said_type(&q, p.id))
-                == Some(PotentialType::Pe)
-        })
-    }
-
-    /// The Cable form of the wires `wires` (module documentation). Without a cable among them the type proposed is
-    /// `<n>X<cross-section>` with the first wire's effective cross-section in its unit (`2X1.5`, `2X AWG18`; 1.5 mm²
-    /// when it has none), or `<n>G<cross-section>` when the potential of one of the wires says PE; for a device's lead
-    /// what [`Self::lead_proposal`] knows, else that size in the pins' colours.
+    /// The Cable form of the wires `wires` (doc 08 §7.2, §7.2.1): without a cable among them, proposes the first
+    /// `CableFit::Fits` or `CableFit::ShieldFree` offer of [`Self::cable_type_offers`], or empty with `written_size`
+    /// set to the written type of rule 1's thickest wire when it has a place for every wire (rule 5); for a device's
+    /// lead without a hand-set wire cross-section, [`Self::lead_proposal`] (rule 9), else the written size in the
+    /// pins' colours.
     pub fn cable_form(&self, wires: &[Uuid]) -> CableForm {
         let q = self.query();
         let cable = wires.iter().find_map(|w| self.cable_of_wire(*w));
@@ -655,6 +828,9 @@ impl Session {
             None => self.lead_of(wires),
         };
         let mut length = String::new();
+        let mut written_size = String::new();
+        let mut size_wire = None;
+        let mut under_drawn_wire = None;
         let (tag, type_text, mut rows) = match cable {
             Some(c) => (
                 self.device_tag(c).unwrap_or_default(),
@@ -662,32 +838,52 @@ impl Session {
                 self.cable_wires(c),
             ),
             None => {
-                let csa = wires
-                    .first()
-                    .and_then(|w| {
-                        q.get::<ew_derive::ConnWireProps>(Id::from_uuid(*w))
-                            .first()
-                            .and_then(|(_, e)| e.csa.as_ref().map(|p| p.value.clone()))
-                    })
-                    .filter(|c| !matches!(c, Csa::Unknown(_)))
-                    .unwrap_or(Csa::Mm2(Dec3(1_500)));
-                // With a protective conductor among the wires the type has its green-yellow core (`3G2.5`), or the
-                // PE wire would get no core.
-                let pe = self.wires_say_pe(wires);
+                let ids: Vec<[Id<Connection>; 1]> = wires.iter().map(|w| [Id::from_uuid(*w)]).collect();
+                let entries: Vec<(&[Id<Connection>], Option<&str>)> =
+                    ids.iter().map(|w| (w.as_slice(), None)).collect();
+                let needs = core_needs(&q, &entries);
+                let sized = self.wires_size(wires, &needs);
+                size_wire = sized.wire;
+                under_drawn_wire = sized.under_drawn;
+                let (csa, any_hand) = (sized.csa, sized.any_hand);
+                let non_shield = needs.iter().filter(|n| n.place != CorePlace::Shield).count();
+                let pe = needs.iter().any(|n| n.place == CorePlace::GreenYellow);
                 let green_yellow = |l: &Lead| l.pins.iter().any(|(_, name, _)| name == "GNYE");
                 let pe = lead.as_ref().map_or(pe, green_yellow);
-                let cores = written_cores(wires.len(), pe, csa);
-                let size = ew_derive::cable_type_text(
-                    cores.iter().map(|c| (c.colour.as_ref(), c.csa.as_ref())),
-                    None,
-                );
-                let known = (lead.as_ref()).and_then(|l| self.lead_proposal(l, wires, &size));
-                let text = match known {
-                    Some((text, known)) => {
-                        length = known;
-                        text
+                let written = if non_shield > 0 && (non_shield > 1 || !pe) {
+                    let cores = written_cores(non_shield, pe, csa);
+                    let cc: Vec<CableCore> = cores.iter().map(TypeCore::as_cable_core).collect();
+                    let size = ew_derive::cable_type_text(
+                        cores.iter().map(|c| (c.colour.as_ref(), c.csa.as_ref())),
+                        None,
+                    );
+                    (size, cable_room(&cc, &needs).short.is_none())
+                } else {
+                    (String::new(), false)
+                };
+                let offers = self.cable_type_offers(wires);
+                let text = if let Some(l) = lead.as_ref().filter(|_| !any_hand) {
+                    match self.lead_proposal(l, wires, &needs, &offers) {
+                        Some((text, known)) => {
+                            length = known;
+                            text
+                        }
+                        None if written.1 => written.0,
+                        None => String::new(),
                     }
-                    None => size,
+                } else {
+                    match offers
+                        .first()
+                        .filter(|o| matches!(o.fit, CableFit::Fits | CableFit::ShieldFree))
+                    {
+                        Some(best) => best.number.clone(),
+                        None => {
+                            if written.1 {
+                                written_size = written.0;
+                            }
+                            String::new()
+                        }
+                    }
                 };
                 (String::new(), text, Vec::new())
             }
@@ -712,23 +908,35 @@ impl Session {
             length,
             pre_assembled: held.map_or_else(|| self.maker_made(wires, &type_text), |c| c.pre_assembled),
             type_text,
+            written_size,
+            size_wire,
+            under_drawn_wire,
             lead: lead.is_some(),
         }
     }
 
-    /// The rows with their cores (module documentation): a row keeps a core of `cores` it has; of a device's lead a row
-    /// without one takes the core of its pin's colour; then a row without one whose wire's potential says N takes the blue core, one that says PE the green-yellow core, and every other row, in
-    /// order, the next core of `cores` no row has that is not green-yellow; with none left a row stays without, and a PE
-    /// row without a free green-yellow core stays without.
+    /// The rows with their cores (doc 08 §7.2.1 rules 7 and 8): a row keeps a core of `cores` it has; of a device's
+    /// lead a row without one takes the core of its pin's colour; then [`core_needs`] gives the shield's wire a free
+    /// shield, an N wire the blue core, a PE wire the green-yellow core (none of them where more wires say PE than
+    /// free green-yellow cores and a shield is free), and every other row the next free core that is neither a shield
+    /// nor green-yellow.
     pub fn assign_cores(&self, cores: &[TypeCore], rows: &[(Uuid, String)]) -> Vec<(Uuid, String)> {
         let q = self.query();
         let partition = q.get::<PotentialPartition>(());
+        let ids: Vec<[Id<Connection>; 1]> = rows.iter().map(|(w, _)| [Id::from_uuid(*w)]).collect();
+        let entries: Vec<(&[Id<Connection>], Option<&str>)> = ids
+            .iter()
+            .zip(rows)
+            .map(|(w, (_, c))| (w.as_slice(), (!c.is_empty()).then_some(c.as_str())))
+            .collect();
+        let places: Vec<CorePlace> = core_needs(&q, &entries).into_iter().map(|n| n.place).collect();
         let said: Vec<Option<PotentialType>> = rows
             .iter()
             .map(|(w, _)| {
                 let wire = q.connections().get(Id::<Connection>::from_uuid(*w))?;
-                let p = partition.potential_at(EndpointKey::of(&wire.a)?)?;
-                crate::output::said_type(&q, p.id)
+                let p =
+                    partition.potential_at(EndpointKey::of(&wire.a).or_else(|| EndpointKey::of(&wire.b))?)?;
+                ew_derive::said_type(&q, p.id)
             })
             .collect();
         let wires: Vec<Uuid> = rows.iter().map(|(w, _)| *w).collect();
@@ -745,7 +953,7 @@ impl Session {
                 row.1.clone_from(&t.core);
             }
         }
-        assign_cores(cores, &rows, &said)
+        assign_cores(cores, &rows, &places, &said)
     }
 
     /// The one `cable.apply` of the Cable form (module documentation): the cable `cable` (none: a new one), the tag
@@ -996,10 +1204,12 @@ impl Session {
     }
 }
 
-/// [`Session::assign_cores`] with the type each row's potential says, `said`, in the rows' order.
+/// [`Session::assign_cores`] with each row's [`CorePlace`] (from [`core_needs`]) and its potential's type `said`,
+/// in the rows' order (doc 08 §7.2.1 rules 7 and 8).
 fn assign_cores(
     cores: &[TypeCore],
     rows: &[(Uuid, String)],
+    places: &[CorePlace],
     said: &[Option<PotentialType>],
 ) -> Vec<(Uuid, String)> {
     let mut out: Vec<(Uuid, String)> = rows.to_vec();
@@ -1008,34 +1218,67 @@ fn assign_cores(
         .filter(|(_, c)| cores.iter().any(|t| t.core == *c))
         .map(|(_, c)| c.clone())
         .collect();
-    // The N and PE rows first, on their own cores; then the others in order on what is left.
-    let mut others: Vec<usize> = Vec::new();
+    let mut unassigned: Vec<usize> = Vec::new();
     for (i, (_, c)) in rows.iter().enumerate() {
-        if taken.contains(c) {
+        if !taken.contains(c) {
+            out[i].1 = String::new();
+            unassigned.push(i);
+        }
+    }
+    // 1. Shield's wires take free shields first.
+    for &i in &unassigned {
+        if places.get(i).copied() == Some(CorePlace::Shield)
+            && let Some(t) = cores.iter().find(|t| t.shield && !taken.contains(&t.core))
+        {
+            taken.insert(t.core.clone());
+            out[i].1 = t.core.clone();
+        }
+    }
+    // 2. N wires take the blue core.
+    for &i in &unassigned {
+        if !out[i].1.is_empty() || places.get(i).copied() != Some(CorePlace::Core) {
             continue;
         }
-        out[i].1 = String::new();
-        let said = said.get(i).cloned().flatten();
-        let own = match said {
-            Some(PotentialType::N) => cores
+        if said.get(i).cloned().flatten() == Some(PotentialType::N)
+            && let Some(t) = cores
                 .iter()
-                .find(|t| t.is(IecColour::Bu) && !taken.contains(&t.core)),
-            Some(PotentialType::Pe) => cores
+                .find(|t| !t.shield && t.is(IecColour::Bu) && !taken.contains(&t.core))
+        {
+            taken.insert(t.core.clone());
+            out[i].1 = t.core.clone();
+        }
+    }
+    // 3. PE wires take green-yellow cores — unless more wires say PE than free green-yellow cores and a shield is
+    // free (rule 7: which one is the shield's is not known).
+    let pe_rows: Vec<usize> = unassigned
+        .iter()
+        .copied()
+        .filter(|&i| out[i].1.is_empty() && places.get(i).copied() == Some(CorePlace::GreenYellow))
+        .collect();
+    let free_gnye = cores
+        .iter()
+        .filter(|t| t.green_yellow() && !taken.contains(&t.core))
+        .count();
+    let free_shields = cores
+        .iter()
+        .filter(|t| t.shield && !taken.contains(&t.core))
+        .count();
+    if !(pe_rows.len() > free_gnye && free_shields > 0) {
+        for i in pe_rows {
+            if let Some(t) = cores
                 .iter()
-                .find(|t| t.green_yellow() && !taken.contains(&t.core)),
-            _ => None,
-        };
-        match own {
-            Some(t) => {
+                .find(|t| t.green_yellow() && !taken.contains(&t.core))
+            {
                 taken.insert(t.core.clone());
                 out[i].1 = t.core.clone();
             }
-            // A PE is never put on another core's colour.
-            None if said == Some(PotentialType::Pe) => {}
-            None => others.push(i),
         }
     }
-    for i in others {
+    // 4. Every other non-shield, non-PE wire takes the next free core that is neither a shield nor green-yellow.
+    for &i in &unassigned {
+        if !out[i].1.is_empty() || places.get(i).copied() != Some(CorePlace::Core) {
+            continue;
+        }
         if let Some(t) = cores
             .iter()
             .find(|t| !t.shield && !t.green_yellow() && !taken.contains(&t.core))
@@ -1076,7 +1319,12 @@ mod tests {
         let (a, b, c) = (Uuid::from_u128(1), Uuid::from_u128(2), Uuid::from_u128(3));
         let rows = vec![(a, "BU".to_owned()), (b, String::new()), (c, String::new())];
         assert_eq!(
-            assign_cores(&t, &rows, &[None, None, Some(PotentialType::Pe)]),
+            assign_cores(
+                &t,
+                &rows,
+                &[CorePlace::Core, CorePlace::Core, CorePlace::GreenYellow],
+                &[None, None, Some(PotentialType::Pe)]
+            ),
             [(a, "BU".to_owned()), (b, "BN".to_owned()), (c, "GNYE".to_owned())]
         );
     }
@@ -1094,23 +1342,39 @@ mod tests {
             cores(assign_cores(
                 &three,
                 &empty(&[a, b, c]),
+                &[CorePlace::Core, CorePlace::GreenYellow, CorePlace::Core],
                 &[Some(N), Some(Pe), Some(L1)]
             )),
             ["BU", "GNYE", "BN"]
         );
         let two = written_cores(2, false, Csa::Mm2(Dec3(1_500)));
         assert_eq!(
-            cores(assign_cores(&two, &empty(&[a, b]), &[None, Some(N)])),
+            cores(assign_cores(
+                &two,
+                &empty(&[a, b]),
+                &[CorePlace::Core, CorePlace::Core],
+                &[None, Some(N)]
+            )),
             ["BN", "BU"]
         );
         assert_eq!(
-            cores(assign_cores(&two, &empty(&[a, b]), &[Some(N), None])),
+            cores(assign_cores(
+                &two,
+                &empty(&[a, b]),
+                &[CorePlace::Core, CorePlace::Core],
+                &[Some(N), None]
+            )),
             ["BU", "BN"]
         );
         // A wire of no known type never takes the green-yellow core.
         let pe = written_cores(2, true, Csa::Mm2(Dec3(1_500)));
         assert_eq!(
-            cores(assign_cores(&pe, &empty(&[a, b]), &[None, None])),
+            cores(assign_cores(
+                &pe,
+                &empty(&[a, b]),
+                &[CorePlace::Core, CorePlace::Core],
+                &[None, None]
+            )),
             ["BN", ""]
         );
     }

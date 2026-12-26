@@ -43,9 +43,6 @@ pub const REPORT_IMPORTER_VERSION: &str = "1";
 /// The key of the project record a report import creates.
 const PROJECT_KEY: &str = "eplan:project";
 
-/// The most findings one report import lists (doc 14 §11 "Report volume").
-const MAX_ENTRIES: usize = 1_000;
-
 /// What a report spreadsheet lists.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -147,6 +144,8 @@ pub struct ReportTable {
 impl ReportTable {
     /// The table of `records` (every row of a sheet with text): the header row is the 1-based `header_row`, else the one
     /// of the first 20 that holds most of the `wanted` headers (the earliest on a tie); the rows after it are the data.
+    /// A row that repeats the header, as a report prints it on each page, stands as an empty one, which no table reads,
+    /// so that the rows after it keep their numbers.
     pub fn from_records(
         records: &[Vec<String>],
         header_row: Option<u32>,
@@ -166,7 +165,11 @@ impl ReportTable {
             }
         };
         let headers: Vec<String> = records.get(at)?.iter().map(|h| h.trim().to_owned()).collect();
-        let rows = records[at + 1..].iter().map(|r| r.to_vec()).collect();
+        let repeated = |r: &[String]| r.iter().map(|c| c.trim()).eq(headers.iter().map(String::as_str));
+        let rows = records[at + 1..]
+            .iter()
+            .map(|r| if repeated(r) { Vec::new() } else { r.clone() })
+            .collect();
         Some(ReportTable { headers, rows })
     }
 }
@@ -180,7 +183,7 @@ struct Notes {
 
 impl Notes {
     fn push(&mut self, code: Code, severity: Severity, line: usize, say: EplanSay) {
-        if self.entries.len() >= MAX_ENTRIES {
+        if self.entries.len() >= crate::MAX_ENTRIES {
             *self.suppressed.entry(code).or_default() += 1;
             return;
         }
@@ -213,8 +216,6 @@ impl Ids {
     }
 }
 
-/// The product designation of a designation such as `-X1031`, `=P01+J-E-2416-X1031` or `X1031`: after the last `-`,
-/// else the text itself; the part before is the structure prefix.
 /// The member `member` of a map as the target's own table names it (a map holds only members of the table, so the
 /// name of the table's entry is the member's; a name it does not hold, which a map read from a file refuses before this
 /// is asked, is told apart by being empty).
@@ -227,11 +228,13 @@ fn report_member(target: &ReportTarget, member: &str) -> ew_interop_api::ReportM
     ew_interop_api::ReportMember::of(name)
 }
 
+/// The structure prefix and the product designation of a designation: one that begins with `=` or `+` has its place
+/// before the last `-` (`=P01+J-E-2416-X1031`), any other is all product (`-X1031`, `X1031`, `-A1-K1` of two levels).
 fn split_dt(text: &str) -> (&str, &str) {
     let t = text.trim();
     match t.rfind('-') {
-        Some(i) if i + 1 < t.len() => (&t[..i], &t[i + 1..]),
-        _ => (t.trim_start_matches('-'), t.trim_start_matches('-')),
+        Some(i) if t.starts_with(['=', '+']) && i + 1 < t.len() => (&t[..i], &t[i + 1..]),
+        _ => ("", t.trim_start_matches('-')),
     }
 }
 
@@ -239,9 +242,18 @@ fn ident(text: &str) -> Option<Ident> {
     Ident::from_input(text.trim()).ok()
 }
 
+/// The letters of a product designation: those its last level that has any begins with (`A1-K1`: `K`, `X1-2`: `X`).
+fn letters_of(product: &str) -> String {
+    product
+        .rsplit('-')
+        .map(|level| level.chars().take_while(|c| c.is_alphabetic()).collect())
+        .find(|l: &String| !l.is_empty())
+        .unwrap_or_default()
+}
+
 /// The frozen tag of a product designation: its letters as the letter code, the designation as printed.
 fn tag_of(product: &str) -> Option<TagSpec> {
-    let letters: String = product.chars().take_while(|c| c.is_alphabetic()).collect();
+    let letters = letters_of(product);
     let letter = ident(if letters.is_empty() { "X" } else { &letters })?;
     Some(TagSpec {
         letter,
@@ -254,6 +266,13 @@ fn tag_of(product: &str) -> Option<TagSpec> {
         }),
         extra: BTreeMap::new(),
     })
+}
+
+/// Whether the terminal designation `text` is `name`, alone or with a number on either side (`PE`, `PE1`, `PE.2`, `PE-3`,
+/// `PE 4`, `PE/5`, `1PE`).
+fn is_numbered(text: &str, name: &str) -> bool {
+    text.trim_matches(|c: char| c.is_ascii_digit() || "-. /".contains(c))
+        .eq_ignore_ascii_case(name)
 }
 
 /// The terminal level in the cell `text` of the terminal `end` (`-X1:2`): 1 for an empty cell, and for a cell that is
@@ -289,8 +308,9 @@ fn find<'t>(row: &'t [String], headers: &[String], map: &ReportMap, member: &str
 ///
 /// # Errors
 ///
-/// [`ImportError::Malformed`] when a required column of the map is not in the table's headers or a function
-/// definition is missing; an optional column the table lacks and item-level problems are report entries.
+/// [`ImportError::Malformed`] when a required column of the map is not in the table's headers, a column of the map
+/// stands there twice or a function definition is missing; an optional column the table lacks and item-level problems
+/// are report entries.
 pub fn read_report(
     table: &ReportTable,
     map: &ReportMap,
@@ -301,7 +321,16 @@ pub fn read_report(
     let (file, sha256, size) = source;
     let mut missing = Vec::new();
     for (member, header) in &map.columns {
-        if !table.headers.iter().any(|h| h == header.trim()) {
+        let columns = table.headers.iter().filter(|h| *h == header.trim()).count();
+        if columns > 1 {
+            return Err(ImportError::malformed(
+                ew_interop_api::RefuseSay::ColumnTwice {
+                    header: ew_interop_api::Datum::from_file(header.as_str()),
+                },
+                None,
+            ));
+        }
+        if columns == 0 {
             let required = map.target.members().iter().any(|(m, r)| m == member && *r);
             if required {
                 return Err(ImportError::malformed(
@@ -469,7 +498,7 @@ pub fn read_report(
                         for member in ["from", "to"] {
                             // Only a terminal strip ("X…") names terminals; a device pin is no terminal.
                             if let Some((s, d)) = find(row, &table.headers, map, member).rsplit_once(':')
-                                && split_dt(s).1.starts_with(['X', 'x'])
+                                && letters_of(split_dt(s).1).starts_with(['X', 'x'])
                             {
                                 rows.push((
                                     n + 2,
@@ -598,7 +627,17 @@ pub fn read_report(
                 let n = seq.entry(strip.clone()).or_insert(0);
                 *n += 1;
                 let device: Id<Device> = ids.id(&tkey);
-                let pe = designation.eq_ignore_ascii_case("PE");
+                let pe = is_numbered(&designation, "PE");
+                if is_numbered(&designation, "PEN") {
+                    notes.push(
+                        Code::FOREIGN_VALUE,
+                        Severity::Warning,
+                        line,
+                        EplanSay::PenTerminal {
+                            terminal: ew_interop_api::Datum::from_file(format!("{strip}:{designation}")),
+                        },
+                    );
+                }
                 records.push(Record::Device(Device {
                     id: device,
                     v: 1,
@@ -620,7 +659,8 @@ pub fn read_report(
                             seq: *n,
                             designation: desig,
                             levels: Vec::new(),
-                            rail_bonded: pe,
+                            // A report says what a terminal is for, not how it is mounted: a person ticks the bond.
+                            rail_bonded: false,
                             extra: BTreeMap::new(),
                         }),
                         ..DeviceAspects::default()
@@ -869,7 +909,7 @@ pub fn read_report(
     }
     report.stats.dropped = dropped;
     report.stats.inferred = folded;
-    report.entries = notes.entries;
+    report.entries = crate::with_not_listed(notes.entries, &notes.suppressed, file);
     report.stats.suppressed = notes.suppressed;
     Ok(ImportBatch {
         records,

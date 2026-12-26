@@ -140,9 +140,9 @@ rule-ew-core-026 = { $family ->
     .title = Report coverage gap
     .hint = Add a report block of that kind, or exclude the records from the report on purpose.
 
-rule-ew-core-027 = the list on folio { $list } prints { $pages } outside the folio range { $from }–{ $to } of section { $section }; widen the section's range or start the list on an earlier folio
+rule-ew-core-027 = the list on page { $list } prints { $pages } outside the page range { $from }–{ $to } of section { $section }; widen the section's range or start the list on an earlier page
     .title = List page outside its section
-    .hint = Widen the section's folio range in Edit section…, or give the list an earlier first folio, so its pages fit.
+    .hint = Widen the section's page range in Edit section…, or give the list an earlier First page, so its pages fit.
 
 rule-ew-core-028 = title page { $page } prints empty cells: { $cells }. Fill them in with Title block fields…
     .title = Empty cells on the title page
@@ -245,9 +245,12 @@ rule-ew-core-044 = { $form ->
     .title = Open Tbd value
     .hint = Enter the value that is still marked TBD before the release.
 
-rule-ew-core-045 = { $device } uses { $need_no } NO, { $need_nc } NC, { $need_co } changeover contacts; its parts have { $have_no } NO, { $have_nc } NC, { $have_co } changeover
+rule-ew-core-045 = { $form ->
+        [pins] { $device } has { $count } contacts with the same pins { $pins }: a wire at one of them is listed at the other too. Give each contact pins of its own.
+       *[count] { $device } uses { $need_no } NO, { $need_nc } NC, { $need_co } changeover contacts; its parts have { $have_no } NO, { $have_nc } NC, { $have_co } changeover
+    }
     .title = Auxiliary contacts exceed the part
-    .hint = Remove contacts from the drawing, or choose a part with enough main and auxiliary contacts.
+    .hint = Remove contacts from the drawing, or choose a part with enough main and auxiliary contacts. Two contacts with the same pins: choose a part, which gives each contact its own, or type other pins in Properties ▸ Connection points.
 
 rule-ew-core-047 = { $form ->
         [cable] { $device } connects nothing: no wire is on its cores, and the lists still count it. Put wires on its cores, or delete it.
@@ -358,7 +361,7 @@ rule-ew-core-070 = { $line ->
     .hint = Select the wire and use Route, or move the text.
 
 rule-ew-core-071 = a graphic line ends on { $cp }, which joins nothing electrically; draw a connection instead
-    .title = Graphic line on a CP
+    .title = Graphic line on a connection point
     .hint = Replace the graphic line by a connection, so that it takes part in the connectivity.
 
 rule-ew-core-072 = { $place ->
@@ -397,7 +400,7 @@ rule-ew-core-075 = { $owner ->
        *[cell] at { $cell }
     }, so neither can be read. Move one of them.
     .title = Text on a text
-    .hint = Drag one of the texts to a free place, or move its symbol; a text you moved stays where you put it.
+    .hint = Drag one of the texts to a free place, or move its symbol; a text you moved stays where you put it. A wire's number and a cable's texts cannot be dragged: they take a free place when you move the wire or the other text. A wire's number needs a wire longer than itself: move the parts further apart, or use Arrange and route.
 
 rule-ew-core-076 = { $owner ->
         [free-text] The free text “{ $text }”
@@ -412,9 +415,13 @@ rule-ew-core-076 = { $owner ->
     } { $place ->
         [off-grid] on folio { $page }
        *[cell] at { $cell }
-    }. Move the text or the symbol.
+    }. { $owner ->
+        [wire] Move the symbol or the wire.
+        [mark] Move the symbol or the wire.
+       *[text] Move the text or the symbol.
+    }
     .title = Text on a symbol
-    .hint = Drag the text to a free place, or move the symbol it lies on.
+    .hint = Drag the text to a free place, or move the symbol it lies on. A wire's number and a cable's texts cannot be dragged: move the symbol or the wire. A wire's number needs a wire longer than itself: move the parts further apart, or use Arrange and route.
 
 rule-ew-core-077 = { $symbol ->
         [ip] Interruption point { $device }
@@ -424,6 +431,13 @@ rule-ew-core-077 = { $symbol ->
         [outside] stands outside the drawing area of page { $page }. { $symbol ->
             [sensor-mark] Drag the mark into the frame; it stays where it is put.
            *[device] Move it into the frame.
+        }
+        [pin] stands on { $other_symbol ->
+            [ip] interruption point { $other }
+           *[device] { $other }
+        }, and the page shows no { $line ->
+            [tube] tube between them. Move one of them three grid steps off and draw the tube.
+           *[wire] wire between them. Move one of them three grid steps off and draw the wire.
         }
        *[part] lies on { $other_symbol ->
             [ip] interruption point { $other }
@@ -462,7 +476,11 @@ rule-ew-core-086 = { $form ->
         } { $count ->
             [one] has
            *[many] have
-        } no voltage, so the check does not judge the project for { $rules }. Type it at Voltage in the potential's Properties.
+        } no voltage, so the check does not judge the project for { $rules }. { $how ->
+            [gives] Set what the output gives in Parts, at the card's pins.
+            [both] Type it at Voltage in the potential's Properties, or set what the output gives in Parts.
+           *[voltage] Type it at Voltage in the potential's Properties.
+        }
        *[device] { $device } has no location: it is in no cabinet's layout, and the check does not judge it for { $rules }. Give it one in its Properties, or with Location… in the Devices list.
     }
     .title = Not judged
@@ -651,10 +669,12 @@ rule-ew-fl-029 = { $form ->
 
 rule-ew-fl-030 = { $form ->
         [one] { $device }: the tube at port { $ports } has no fitting for its thread, so no parts list has one; Propose fittings… gives it one
+        [no_data_one] { $device }: its part gives port { $ports } no thread and no push-in size, so the tube there gets no fitting and no parts list has one; fill them in for the port in Parts
+        [no_data_more] { $device }: its part gives ports { $ports } no thread and no push-in size, so the tubes there get no fittings and no parts list has them; fill them in for the ports in Parts
        *[more] { $device }: the tubes at ports { $ports } have no fittings for their threads, so no parts list has them; Propose fittings… gives them theirs
     }
-    .title = Threaded port without a fitting
-    .hint = Propose fittings… on the Fluid tab gives each tube end the fitting for the port's thread and the tube's size. Without one that fits, make the fitting in Parts first, or choose any on the tube's row in the Tube table.
+    .title = Tube without a fitting at a port
+    .hint = Propose fittings… on the Fluid tab gives each tube end the fitting for the port's thread and the tube's size. Without one that fits, make the fitting in Parts first, or choose any on the tube's row in the Tube table. A port whose part gives neither a thread nor a push-in size gets one of the two in Parts first.
 rule-ew-fl-031 = { $form ->
         [two] { $why }
         [fitting] Fitting { $part } does not go on port { $port } of { $device }: { $fitting ->
@@ -864,6 +884,10 @@ rule-ew-lay-011 = { $form ->
         [pin] { $count ->
             [one] The way of 1 wire at { $at } no longer holds: the pin stands elsewhere on its device (its part or its drawing changed). Route gives it a new one.
            *[other] The ways of { $count } wires at { $at } no longer hold: the pin stands elsewhere on its device (its part or its drawing changed). Route gives them new ones.
+        }
+        [front] { $count ->
+            [one] The way of 1 wire runs over the front of { $at }, while the ducts give it another way. Route gives it a new one.
+           *[other] The ways of { $count } wires run over the front of { $at }, while the ducts give them other ways. Route gives them new ones.
         }
         [door] { $count ->
             [one] The way of 1 wire through { $at } into { $door } no longer holds: the duct or the door changed. Route gives it a new one.
@@ -1263,7 +1287,7 @@ rule-ew-mfg-023 = The workshop stock has no wire of { DECIMAL($kinds) }{ $more -
        *[many] { $n } wires
     }.
     .title = No wire part for a wire
-    .hint = Add the generic stock adds the usual sizes and colours after your own. For another size or colour, add a wire part to the stock under Edit stock…, or give the wire a part in its Properties.
+    .hint = Where Add the generic stock is offered here, it has a wire of one of these sizes and colours. For any other, add a wire part to the stock under Edit stock…, or give the wire a part in its Properties.
 
 rule-ew-pot-004 = Wire { $wire } is green-yellow but carries { $potential }{ $typed ->
         [yes] {" "}({ $type })
@@ -1311,7 +1335,7 @@ rule-ew-pot-009 = { $cp_shared ->
            *[no] . Draw one to it, or right-click it and choose Mark not used.
         }
     }
-    .title = Unconnected CP
+    .title = Connection point without a wire
     .hint = Open the message: its page opens with the device selected. Draw a wire to the connection point, or right-click it and choose Mark not used when it stays free on purpose.
 
 rule-ew-pot-010 = { $form ->
@@ -1328,7 +1352,7 @@ rule-ew-pot-010 = { $form ->
         }; { $count } land on it. Land one on another clamp, or give two of one size a twin ferrule.
     }
     .title = Clamp capacity exceeded
-    .hint = Land a wire on another clamp, give two wires of one size a twin ferrule where the clamp takes one, or land a wire of another size on a clamp made for it.
+    .hint = Land a wire on another clamp, give two wires of one size a twin ferrule where the clamp takes one, or land a wire of another size on a clamp made for it. Where the two wires meet at a junction, right-click it and give another clamp the two in Junction sequence….
 
 rule-ew-pot-011 = { $potential }: it is unclear which wire feeds { $place ->
         [junction] the junction { $at ->
@@ -1339,7 +1363,7 @@ rule-ew-pot-011 = { $potential }: it is unclear which wire feeds { $place ->
        *[other] a junction or a group of interruption points
     }; draw one wire into it from the supply side
     .title = Junction feed ambiguous
-    .hint = Draw the junction so that one end feeds it, or set its wiring order.
+    .hint = Draw the junction so that one end feeds it, or right-click it and set its wiring order in Junction sequence….
 
 rule-ew-pot-012 = { $form ->
         [ring] The wire { $wire } closes a ring: its wires lead back to where they started, so it is left out of the wire list. Take one wire of the ring away, or confirm that the ring is meant.
@@ -1369,7 +1393,7 @@ rule-ew-pot-014 = { $form ->
 
 rule-ew-pot-015 = Wire number { $number } is printed on { $count } wires that are not one conductor
     .title = Wire-number conflict
-    .hint = Give each wire its own number, or join the wires if they are one conductor.
+    .hint = Give each wire its own number, or join the wires if they are one conductor. Where the wires of a potential share its number on purpose, choose Number wires by potential (Draw ▸ Connect ▸ Wire numbers).
 
 rule-ew-pot-016 = Wire { $wire } has { $member ->
         [csa] its cross-section { DECIMAL($value) }
@@ -1422,6 +1446,64 @@ rule-ew-pot-024 = Cable { $cable } has { $count ->
     } of { DECIMAL($size) }, below the { DECIMAL($needed) } that the { DECIMAL($current) } A rating of { $device } needs by the current table (IEC 60204-1 Table 6, method B2). Choose a cable with larger cores, or protect it by a device of a lower rating.
     .title = Cable cores below their protection
     .hint = Choose another part for the cable, or write a larger size in Cable… where it has none; or put a device of a lower rating before it.
+
+rule-ew-pot-025 = { $protection ->
+        [unrated] { $origin } has no rated current: { $count ->
+            [one] wire { $wires } behind it is
+           *[many] wires { $wires }{ $more ->
+                [none] {""}
+               *[other] {" "}and { $more } more
+            } behind it are
+        } not sized by it. { $form ->
+            [bare] Choose a part for { $origin } that states its Rated current.
+           *[device] Type the Rated current of { $origin } at its part in Parts, or in its Properties.
+        }
+       *[supply] { $count ->
+            [one] Wire { $wires } takes its
+           *[many] Wires { $wires }{ $more ->
+                [none] {""}
+               *[other] {" "}and { $more } more
+            } take their
+        } current from the supply{ $supply ->
+            [none] {""}
+           *[named] {" "}{ $origin }
+        } before any protective device, and nothing says what protects that supply, so { $count ->
+            [one] its
+           *[many] their
+        } size does not answer to it. { $form ->
+            [project] Type the rated current of the protection before the supply point under Upstream rating in Project properties, or draw a protective device before { $count ->
+                [one] it
+               *[many] them
+            }.
+            [device] Type the Output current of { $origin }, in its Properties or in Parts, or draw a protective device before { $count ->
+                [one] it
+               *[many] them
+            }.
+            [bare] Choose a part for { $origin } that states its Output current, or draw a protective device before { $count ->
+                [one] it
+               *[many] them
+            }.
+           *[other] Draw the protective device that stands before { $count ->
+                [one] it
+               *[many] them
+            }.
+        }
+    }
+    .title = Wires whose protection is not known
+    .hint = Type what protects the supply: for the project's supply the Upstream rating in Project properties, for a power supply, a battery or a transformer its Output current; or draw the protective device that stands before these wires. For a protective device, enter its Rated current at its part in Parts.
+
+rule-ew-pot-026 = Clamp { $clamp } carries the protective earth on to { $lost }{ $more ->
+        [none] {""}
+       *[other] {" "}and { $more } more
+    }, which { $count ->
+        [one] loses
+       *[many] lose
+    } it when { $device } is taken out. Join the wires at { $form ->
+        [named] { $join }
+       *[none] a PE terminal or a PE bar
+    } instead, and take one wire from there to { $device }.
+    .title = Earth carried on by a device
+    .hint = Join the protective conductors at a PE terminal, a PE bar or an earth symbol, and take one wire from there to each device. Where wires meet at a junction, open Junction sequence… and put the device last, or switch it to a star.
 
 ## EW-RDS (EW-IEC81346): reference designations
 
@@ -1612,8 +1694,8 @@ rule-ew-imp-007 =
     .hint = Check the mapped value; revert it or choose another where the alias is wrong.
 
 rule-ew-imp-008 =
-    .title = Value kept as foreign or opaque text
-    .hint = Map the value to one the project knows, with the quick fix where it offers one.
+    .title = Value ElektraWatt does not have
+    .hint = Do what the message says, or choose a value the project knows. Some messages have a quick fix.
 
 rule-ew-imp-009 =
     .title = Print-equivalence deviation
@@ -1629,11 +1711,11 @@ rule-ew-imp-011 = { $record } was changed both in { $file } and here; this proje
 
 rule-ew-imp-101 =
     .title = Stored label differs from the formula result
-    .hint = Use the computed tag, or keep the stored label as a frozen tag.
+    .hint = Use the computed tag, or keep the stored label as a tag of its own (Frozen tag in Properties).
 
 rule-ew-imp-103 =
-    .title = Label kept as a frozen tag
-    .hint = Convert the tag to the scheme where it conforms, or keep it frozen.
+    .title = Label kept as the drawing had it
+    .hint = Keep it, or let the numbering give the tag with the quick fix.
 
 rule-ew-imp-104 =
     .title = Per-folio title-block value conflict
@@ -1660,8 +1742,8 @@ rule-ew-imp-118 =
     .hint = Set the junction's wiring to Chain where the source wired it so.
 
 rule-ew-imp-119 =
-    .title = Element without function semantics
-    .hint = Map the symbol to a function definition, or keep the generic black box.
+    .title = Element that came in as a box
+    .hint = Click one on the page and choose What it is… in its Properties, or keep the box.
 
 rule-ew-imp-120 =
     .title = Shared element UUID disambiguated
@@ -1670,6 +1752,10 @@ rule-ew-imp-120 =
 rule-ew-imp-122 =
     .title = Unlabelled element, tag synthesised
     .hint = Give the device a label; its tag prints "?" until then.
+
+rule-ew-imp-124 = { $device } is drawn with { $drawn }, and the lists print the pins of its part there: { $printed }. Change symbol… draws it as its part
+    .title = Drawing prints other pins than the part
+    .hint = The element keeps the drawing it was imported with. Choose Change symbol… in the symbol's menu and take one that prints the part's pins. If the wires then cross in the symbol, mirror it top to bottom. Or leave the drawing as it is.
 
 rule-ew-imp-102 =
     .title = Structure-code spelling variants
@@ -1713,7 +1799,11 @@ fix-choose-part = Choose part…
 fix-place-gland-bottom = Place on the bottom
 fix-choose-gland = Choose gland…
 fix-open-cable = Open the cable…
+fix-junction-sequence = Junction sequence…
 fix-say-supply = Say what comes in…
+fix-open-project-supply = Open Project properties
+fix-type-output-current = Type the output current…
+fix-type-rated-current = Type the rated current…
 fix-edit-stock = Edit stock…
 fix-add-generic-stock = Add the generic stock
 fix-make-cable = Make a cable of them…
@@ -1730,6 +1820,7 @@ fix-turn-round = Turn it round
 fix-screw-in = Screw it in
 fix-take-fitting-off = Take the fitting off
 fix-number-tubes-anew = Number the others anew
+fix-number-by-potential = Number wires by potential
 fix-take-tube-number-off = Take the number off the others
 terminal-parts-no-folio = ; the section has no free page number after { $p0 }
 fix-plug-open-ports = Plug the open ports

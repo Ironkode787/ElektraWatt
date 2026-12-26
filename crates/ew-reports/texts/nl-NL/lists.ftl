@@ -141,7 +141,7 @@ column-speed = Snelheid mm/s
 column-force-adv = Kracht uit N
 column-force-retr = Kracht in N
 column-load-share = Belastingsgraad
-column-air-cycle = Lucht/cyclus Nl
+column-air-cycle = Nl/cyclus
 column-air-min = Lucht Nl/min
 column-flow-needed = Benodigd debiet Nl/min
 column-valve-flow = Ventieldebiet l/min
@@ -150,7 +150,7 @@ column-consumer = Verbruiker
 column-cylinder = Cilinder
 column-cylinder-nl = Cilinder Nl
 column-tubes-nl = Slangen Nl
-column-nominal-flow = Nominaal l/min
+column-nominal-flow = Nom. l/min
 column-process-tag = Proceskenmerk
 column-qty = Aantal
 column-quality = Kwaliteit
@@ -240,6 +240,8 @@ title-sizes-mains = DRAADDOORSNEDEN: HOOFDSTROOMCIRCUITS
 cell-sizes-note = Staat in het schema geen doorsnede of markering, dan geldt de standaarddoorsnede of -markering.
 # A plugged sensor without a connecting cable in its part (doc 11 §8.4 rule 17).
 cell-plugged-no-cable = ingestoken, zijn artikel noemt geen kabel
+cell-cable-no-csa = geen doorsnede
+cell-cable-type-no-csa = { $p0 } · geen doorsnede
 cell-cable-overview = Kabeloverzicht
 cell-bridges = Bruggen
 read-head = Zo leest u deze papieren
@@ -247,7 +249,7 @@ read-length = Lengte mm is de lengte om af te knippen: { $p0 }.
 read-length-routed = gerouteerd, de weg langs de kabelgoten met { $p0 } mm aan elk eind
 read-length-routed-door = gerouteerd, de weg langs de kabelgoten met { $p0 } mm aan elk eind en { $p1 } mm over een deurscharnier
 read-length-typed = met de hand ingevuld, zoals ingevuld
-read-length-stale = Een lengte na ≈ is gelegd langs een weg die sindsdien veranderd is: controleer hem.
+read-length-stale = Een draadlengte na ≈, los of in een som, hoort bij een loop die niet meer klopt en kan te kort of te lang zijn: routeer op de paneelpagina van de kast voordat er iets wordt geknipt of besteld.
 read-length-missing = Bij — is er geen lengte: de monteur meet de draad.
 read-marker-destination = De merker van een draad noemt zijn andere eind; zijn twee regels staan hier met /.
 read-marker-destination-plain = De merker van een draad noemt zijn andere eind.
@@ -296,6 +298,7 @@ list-ends-left-out = { $count ->
     }
 list-tube-allowance = Slang is geteld zoals zij wordt geknipt: de lengte van elke slang en { $p0 } mm extra aan elk eind.
 list-cut-allowance = Een stuk slang is haar lengte met een kniptoeslag van { $p0 } mm aan elk eind.
+list-cut-estimate = Een slanglengte na ≈ is de schatting van het project voor haar twee locaties: meet de slang voordat zij wordt geknipt.
 read-order = Werk in deze volgorde: boren (boortekeningen, gatentabel), monteren (montagelijsten), knippen (afkortlijst), bedraden (draadlijst), merken (labelbestanden).
 cell-structure = Structuur
 cell-device = Apparaat
@@ -500,7 +503,10 @@ cell-label-does-not-fit = past niet op het merkerartikel
 
 cell-assembly-heading = { $strip } · { $rail ->
         [0] op geen rail
-       *[other] op rail { $rail } van { $from } tot { $to } mm{ $cut ->
+       *[other] op rail { $rail }{ $surface ->
+            [none] {""}
+           *[other] {" · "}{ $surface } ·
+        } van { $from } tot { $to } mm{ $cut ->
             [none] {""}
            *[other] {" · "}rail afgezaagd op { $cut } mm
         }{ $abuts ->

@@ -20,7 +20,11 @@ ferrules then land on clamp a of the PE terminal -X1011:PE, which takes two.
 ## How to fix
 
 Land a wire on another clamp or a further terminal, or give two wires of one size a twin ferrule where the clamp takes
-one. There is no quick fix.
+one.
+
+Where three lines meet at a junction, one of their clamps takes two wires: the first of its sequence with Star, the
+middle one with Chain. Right-click the junction and choose Junction sequence… to give a clamp that takes two that place.
+The quick fix opens it.
 
 ## Waiving
 

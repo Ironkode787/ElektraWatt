@@ -702,7 +702,12 @@ fn replace_part_on_a_row_changes_that_use_alone_on_every_kind_of_device() {
                 "{reference}: a part that can stand there"
             );
         }
+        // Enter or a double click on that row says the same; a script that names the part is refused by the command.
         match s.dispatch("part.pick", &json!({"index": idx + 1})) {
+            Outcome::Refused { reason } => assert_eq!(reason.english(), said, "{reference}"),
+            other => panic!("{reference}: a greyed row picked: {other:?}"),
+        }
+        match s.dispatch("part.pick", &json!({"part": copy(&own)})) {
             Outcome::Failed { message } => assert!(
                 message.contains("as its own part already") && !message.contains("item"),
                 "{reference}: {message}"

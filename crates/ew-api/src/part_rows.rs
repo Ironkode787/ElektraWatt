@@ -14,6 +14,7 @@ use std::sync::OnceLock;
 use ew_derive::Q;
 use ew_derive::part_fields::{Entry, Form, Group, Limit, PART_FIELDS, PartField};
 use ew_ids::Id;
+use ew_mltext::MlText;
 use ew_schema::{Hole, HoleKind, Kind, LibCopy, LibDocument, LibRef, Part, PartKind};
 use serde_json::{Map, Value};
 
@@ -876,7 +877,7 @@ pub(crate) fn cell(field: &str) -> Option<(&str, usize, &str)> {
 
 impl Session {
     /// The text of value `v` of the part member at `path`, of type `ty`, in a row or a cell: a part's number for a
-    /// reference to a part.
+    /// reference to a part, a text of several languages in the project's language (doc 09 §4.7), as a list prints it.
     fn value_text(&self, q: &Q, path: &str, ty: &FieldType, v: &Value) -> String {
         if is_part_ref(ty) {
             return serde_json::from_value::<LibRef>(v.clone())
@@ -884,24 +885,21 @@ impl Session {
                 .and_then(|r| self.ref_number(q, &r))
                 .unwrap_or_default();
         }
+        if let (FieldType::MlText, Ok(text)) = (ty.inner(), serde_json::from_value::<MlText>(v.clone())) {
+            return ew_derive::printed_text(q, &text).to_owned();
+        }
         display(path, ty, v)
     }
 
     /// The text of value `v` of the part member at `path` (`mech.width`, `cp_pattern[].csa_min`, `accessories[].part`)
     /// as the sheet shows it, outside the sheet (Update library's preview): its row's or its cell's text, a hole by its
-    /// size, a text of several languages in the project's language (doc 09 §4.7); a member the schema does not type as
-    /// compact JSON; empty for none.
+    /// size; a member the schema does not type as compact JSON; empty for none.
     pub(crate) fn member_text(&self, q: &Q, path: &str, v: &Value) -> String {
         let ty = field_type(path).unwrap_or(FieldType::Any);
         if v.is_null() {
             String::new()
         } else if path.ends_with(&format!("[].{HOLE}")) {
             hole_cell(&serde_json::json!({ HOLE: v }), HOLE_SIZE)
-        } else if let (FieldType::MlText, Ok(text)) =
-            (ty.inner(), serde_json::from_value::<ew_mltext::MlText>(v.clone()))
-        {
-            let language = q.project().languages.as_ref().map(|l| l.source.clone());
-            ew_derive::text_in(&text, language.as_ref()).to_owned()
         } else {
             self.value_text(q, path, &ty, v)
         }
@@ -986,7 +984,8 @@ impl Session {
 
     /// Import outline… of Front view and holes: the front outline of the DXF drawing at `path` into `draft`, read as
     /// the command line's outline import reads it, in millimetres where the drawing names no unit (a front is drawn in
-    /// millimetres); the number of its lines. A file larger than an import takes is refused before it is read.
+    /// millimetres); what the import noticed (the unit it took, what it left out). A file larger than an import takes is
+    /// refused before it is read.
     ///
     /// # Errors
     ///
@@ -996,7 +995,7 @@ impl Session {
         &self,
         draft: &mut PartSheet,
         path: &std::path::Path,
-    ) -> Result<usize, crate::Text> {
+    ) -> Result<Vec<crate::import::ReportEntry>, crate::Text> {
         if !draft.section_editable(Group::Cabinet) {
             return Err(text!("error-part-outline-locked"));
         }
@@ -1029,10 +1028,9 @@ impl Session {
                 ));
             }
         };
-        let lines = crate::dxf::read_outline(&name, &bytes, Some(ew_import_dxf::Unit::Millimetre))?;
-        let n = lines.len();
-        draft.outline = lines;
-        Ok(n)
+        let outline = crate::dxf::read_outline(&name, &bytes, Some(ew_import_dxf::Unit::Millimetre))?;
+        draft.outline = outline.lines;
+        Ok(outline.entries)
     }
 
     /// The text the sheet of Parts shows for value `v` of the part member at `path` (`mech.width`,
@@ -1043,59 +1041,93 @@ impl Session {
         Some((self.value_text(&self.query(), path, &ty, v), ty))
     }
 
-    /// The part number of the part `r` names: the held copy's, else the library's.
+    /// The part name shown for the part `r` names: its number, with the maker before it when several makers have that
+    /// number ([`Session::makers_of`]), so reopening the sheet names the same part that [`Session::part_by_number`]
+    /// reads back.
     fn ref_number(&self, q: &Q, r: &LibRef) -> Option<String> {
         let id: Id<Part> = ew_ids::v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
-        if let Some(c) = q.parts().get(id) {
-            return Some(c.item.part_number.as_str().to_owned());
-        }
-        match self.libraries().resolve(r) {
-            Ok(LibDocument::Part(c)) => Some(c.item.part_number.as_str().to_owned()),
-            _ => None,
+        let part = match q.parts().get(id) {
+            Some(c) => (**c).clone(),
+            None => match self.libraries().resolve(r) {
+                Ok(LibDocument::Part(c)) => c,
+                _ => return None,
+            },
+        };
+        let number = part.item.part_number.as_str();
+        if self.makers_of(&self.parts_of_number(q, number)).len() > 1 {
+            Some(format!(
+                "{} {number}",
+                self.library_manufacturer(&part.item.manufacturer)
+            ))
+        } else {
+            Some(number.to_owned())
         }
     }
 
-    /// The part numbered `number` (case aside): a held copy (no documents), else a library's part with the documents
-    /// that embed it; with its kind. `None` when no part has the number.
-    pub(crate) fn part_by_number(&self, q: &Q, number: &str) -> Option<(LibRef, PartKind, Vec<Value>)> {
+    /// The parts numbered `number` (case aside), the project's copies first, then the libraries' (a new part of his too),
+    /// found by their part number as the lists find a part (a part's key need not be its number).
+    fn parts_of_number(&self, q: &Q, number: &str) -> Vec<LibCopy<Part>> {
         let not_offered = self.not_offered();
-        if let Some((_, c)) = q.parts().iter().find(|(id, c)| {
-            !not_offered.copy(id.as_uuid()) && c.item.part_number.as_str().eq_ignore_ascii_case(number)
-        }) {
-            let c: &LibCopy<Part> = c;
-            return Some((
-                lib_ref(c.library_id.as_uuid(), c.item_id.as_uuid()),
-                c.item.kind.clone(),
-                Vec::new(),
+        let numbered = |n: &str| n.eq_ignore_ascii_case(number);
+        let held = (q.parts().iter())
+            .filter(|(id, c)| !not_offered.copy(id.as_uuid()) && numbered(c.item.part_number.as_str()))
+            .map(|(_, c)| (**c).clone());
+        let hits = self.part_search(&PartQuery {
+            text: number.to_owned(),
+            include_inactive: true,
+            ..PartQuery::default()
+        });
+        let in_library = (hits.into_iter())
+            .filter(|h| numbered(&h.part_number))
+            .filter_map(|h| match self.libraries().resolve(&lib_ref(h.library, h.item)) {
+                Ok(LibDocument::Part(c)) => Some(c),
+                _ => None,
+            });
+        held.chain(in_library).collect()
+    }
+
+    /// The part the text `typed` names: by its number, a copy the project holds (no documents) before a library's part
+    /// with the documents that embed it; with its kind. A number that several makers have is told apart by the maker
+    /// before it ("Example FT-4"), as a table's Like cell does ([`Session::makers_of`]).
+    ///
+    /// # Errors
+    ///
+    /// In words: no part has the number, or several makers have it, who they are and how to name the one meant.
+    fn part_by_number(&self, q: &Q, typed: &str) -> Result<(LibRef, PartKind, Vec<Value>), crate::Text> {
+        let mut found = self.parts_of_number(q, typed);
+        for (at, _) in typed.char_indices().filter(|(_, c)| c.is_whitespace()) {
+            if found.is_empty() {
+                found = self.parts_of_number(q, typed[at..].trim());
+                found.retain(|c| self.names_maker(&c.item.manufacturer, typed[..at].trim()));
+            }
+        }
+        let none = || text!("error-part-accessory", typed);
+        let part = found.first().ok_or_else(none)?;
+        let makers = self.makers_of(&found);
+        if makers.len() > 1 {
+            let named = format!("{} {typed}", makers[0]);
+            return Err(text!(
+                "error-part-several-makers",
+                typed,
+                makers.join(", "),
+                named
             ));
         }
-        // By its part number, as the lists find a part (a part's key need not be its number), a new part of his too.
-        let hit = self
-            .part_search(&PartQuery {
-                text: number.to_owned(),
-                include_inactive: true,
-                ..PartQuery::default()
-            })
-            .into_iter()
-            .find(|h| h.part_number.eq_ignore_ascii_case(number))?;
-        let r = lib_ref(hit.library, hit.item);
-        let docs = self.closure_docs(std::slice::from_ref(&r)).ok()?;
-        let kind = docs.iter().find_map(|d| match d {
-            LibDocument::Part(c) if c.item_id.as_uuid() == hit.item => Some(c.item.kind.clone()),
-            _ => None,
-        })?;
-        Some((
-            r,
-            kind,
-            docs.iter()
-                .map(|d| serde_json::to_value(d).expect("a library document has a JSON form"))
-                .collect(),
-        ))
+        let r = lib_ref(part.library_id.as_uuid(), part.item_id.as_uuid());
+        let docs = match q.parts().contains(part.id) {
+            true => Vec::new(),
+            false => self.closure_docs(std::slice::from_ref(&r)).map_err(|_| none())?,
+        };
+        let docs = (docs.iter())
+            .map(|d| serde_json::to_value(d).expect("a library document has a JSON form"))
+            .collect();
+        Ok((r, part.item.kind.clone(), docs))
     }
 
     /// The value of a declared row's or cell's text: `Value::Null` for an empty text; the check's message for a text
-    /// that does not parse, for a length not above zero where the row asks it, for a part number no part has and
-    /// for an accessory that a wire consumes. `docs` gets the documents a library part named by number needs.
+    /// that does not parse, for a length not above zero where the row asks it, for a part number no part has or several
+    /// makers have and for an accessory that a wire consumes. `docs` gets the documents a library part named by number
+    /// needs.
     fn row_value(
         &self,
         q: &Q,
@@ -1122,9 +1154,7 @@ impl Session {
             return Ok(Value::String(area.to_string()));
         }
         if is_part_ref(ty) {
-            let (r, kind, more) = self
-                .part_by_number(q, t)
-                .ok_or_else(|| message(field, key!("error-part-accessory"), &[t]))?;
+            let (r, kind, more) = self.part_by_number(q, t).map_err(|why| said(field, why))?;
             if kind.is_consumable() {
                 return Err(message(field, key!("error-part-accessory-kind"), &[t]));
             }
@@ -1278,6 +1308,8 @@ impl Session {
         let original = serde_json::to_value(&draft.original).unwrap_or(Value::Null);
         let mut json = serde_json::to_value(&*p).unwrap_or(Value::Null);
         let mut docs = Vec::new();
+        // The tables written, each with the sheet's row of every item.
+        let mut written: Vec<(&DraftTable, Vec<usize>)> = Vec::new();
         for d in draft
             .rows
             .iter()
@@ -1312,7 +1344,13 @@ impl Session {
                 .cloned()
                 .unwrap_or_default();
             let mut items = Vec::with_capacity(d.rows.len());
+            let mut rows = Vec::with_capacity(d.rows.len());
             for (i, texts) in d.rows.iter().enumerate() {
+                let origin = d.origin.get(i).copied().flatten();
+                // An added row nothing is typed in is no row; a pin's stands for its pin.
+                if d.key.is_none() && origin.is_none() && texts.iter().all(|x| x.trim().is_empty()) {
+                    continue;
+                }
                 // A port's row that names its port alone is not written (doc 07 §5.14.1 rule 1).
                 let named_alone = |c: usize| {
                     texts
@@ -1328,7 +1366,6 @@ impl Session {
                 {
                     continue;
                 }
-                let origin = d.origin.get(i).copied().flatten();
                 let mut item = origin
                     .and_then(|o| held.get(o).cloned())
                     .unwrap_or_else(|| Value::Object(Map::new()));
@@ -1361,17 +1398,26 @@ impl Session {
                     }
                     let field = format!("{}[{i}].{m}", d.path);
                     let positive = above_zero(&format!("{}[].{m}", d.path));
-                    let value = self
+                    let mut value = self
                         .row_value(&q, &field, ty, positive, text, &mut docs)
                         .map_err(PartDraftError::Field)?;
+                    // A variant's own words are written as the part's are; emptied, the variant follows the part's.
+                    if (d.path, *m) == ("variants", "description")
+                        && let (Some(typed), Some(held)) = (value.as_str(), item.get(*m))
+                        && let Ok(held) = serde_json::from_value::<MlText>(held.clone())
+                    {
+                        let words = self.described(&held, draft.new, &[(None, typed)]);
+                        value = serde_json::to_value(words).expect("a text has a JSON form");
+                    }
                     set_at(&mut item, m, value);
                 }
                 // A row that lacks a value its item needs (an accessory's quantity, a variant's name) is refused at
-                // that cell, which names it.
+                // that cell, which names it. A variant without a description of its own follows the part's.
                 if let Some((m, _)) = d.columns.iter().find(|(m, ty)| {
                     !ty.is_optional()
                         && !matches!(ty.inner(), FieldType::Bool)
                         && !matches!(*m, HOLE_KIND | HOLE_SIZE)
+                        && (d.path, *m) != ("variants", "description")
                         && value_at(&item, m).is_none_or(Value::is_null)
                 }) {
                     return Err(PartDraftError::Field(message(
@@ -1381,17 +1427,14 @@ impl Session {
                     )));
                 }
                 items.push(item);
-            }
-            // The pins are stored by their index, whatever order the pieces name them in (a pin named later in an
-            // earlier piece's cell).
-            if d.key.is_some() {
-                items.sort_by_key(|i| i.get("idx").and_then(Value::as_u64));
+                rows.push(i);
             }
             // A table that held nothing and gives nothing (the drawn ports' rows of their port alone) makes no section.
             if items.is_empty() && held.is_empty() {
                 continue;
             }
             set_at(&mut json, d.path, Value::Array(items));
+            written.push((d, rows));
         }
         if draft.section_editable(Group::Cabinet) {
             apply_front(draft, &mut json)?;
@@ -1400,9 +1443,13 @@ impl Session {
             check_gland(&json)?;
         }
         check_position_range(&json)?;
-        *p = <Part as serde::Deserialize>::deserialize(&json).map_err(|e| {
-            let lacking = value_lacking(draft, &json);
-            PartDraftError::Field(lacking.unwrap_or_else(|| said("rows", crate::serde_error_text(&e))))
+        // The one reader of what was typed: it puts each keyed list in the order of its keys, whatever order its rows have.
+        *p = ew_schema::from_value_typed(&json).map_err(|e| {
+            PartDraftError::Field(
+                value_lacking(draft, &json)
+                    .or_else(|| row_refusal(&e, &written))
+                    .unwrap_or_else(|| said("rows", crate::schema_error_text(&e))),
+            )
         })?;
         Ok(docs)
     }
@@ -1417,6 +1464,32 @@ fn value_lacking(draft: &PartSheet, json: &Value) -> Option<DraftMessage> {
         let needed = !d.ty.is_optional() && !matches!(d.ty.inner(), FieldType::Bool);
         let word = ew_derive::part_fields::field(d.path).map(|f| ew_derive::part_fields::word_in(f.word))?;
         (lacks && needed).then(|| said(d.path, text!("error-part-value-needed", word)))
+    })
+}
+
+/// The refusal at the row of the tables `written` (each with the sheet's row of every item) that the reader's error `e`
+/// is about: at its cell, else at its first one, whose word names the table. `None` where it is about no row.
+fn row_refusal(e: &ew_schema::SchemaError, written: &[(&DraftTable, Vec<usize>)]) -> Option<DraftMessage> {
+    let path = e.path()?;
+    written.iter().find_map(|(d, rows)| {
+        let below = path.strip_prefix(&format!("/{}/", d.path.replace('.', "/")))?;
+        let mut steps = below.split('/');
+        let row = *rows.get(steps.next()?.parse::<usize>().ok()?)?;
+        let member = steps.next();
+        let columns = || d.columns.iter().map(|(m, _)| *m);
+        let column = columns()
+            .find(|m| Some(*m) == member)
+            .or_else(|| columns().next())?;
+        let n = (row + 1).to_string();
+        let field = ew_derive::part_fields::field(&format!("{}[].{column}", d.path))?;
+        let word = ew_derive::part_fields::word_in(field.word);
+        let text = match e {
+            ew_schema::SchemaError::DuplicateKey { key, .. } if member.is_none() => {
+                text!("error-part-row-twice", n, word, key.clone())
+            }
+            _ => text!("error-part-row", n, word, crate::schema_reason(e)),
+        };
+        Some(said(&format!("{}[{row}].{column}", d.path), text))
     })
 }
 

@@ -1,0 +1,104 @@
+# The acceptance list of the imported pump control. `check-brief` decides each item on the reference solution, `stop` on
+# the tester's saved project and exports. The hard items are the customer's devices under their names, the missing
+# wire, the new circuit with the relay's second contact, the parts, the check and the deliveries. In the queries `w`
+# holds every wire in both directions with its potential: a terminal passes its potential on, a contact does not. The
+# imported tags print without a sign.
+
+[[item]]
+id = "A1"
+kind = "hard"
+what = "The customer's devices are there under the names they have in the cabinet: X1, F1, S1, K1 and H1."
+how = "pages"
+query = "SELECT tag FROM api_v1_device WHERE ltrim(tag, '-') IN ('X1', 'F1', 'S1', 'K1', 'H1')"
+expect = "== 5"
+
+[[item]]
+id = "A2"
+kind = "hard"
+what = "The missing wire is drawn: the lamp H1 goes back to the 0 V of the relay's coil."
+how = "connections"
+query = "WITH w AS (SELECT ltrim(from_tag, '-') a, from_cp ap, potential_id p FROM api_v1_wire UNION SELECT ltrim(to_tag, '-'), to_cp, potential_id FROM api_v1_wire) SELECT DISTINCT h.ap FROM w h JOIN w k ON k.p = h.p AND k.a = 'K1' AND k.ap = 'A2' WHERE h.a = 'H1'"
+expect = "== 1"
+
+[[item]]
+id = "A3"
+kind = "hard"
+what = "From behind F1 the way goes over a contact of K1 and a contact of another device to two devices that go back to the same 0 V: the valve and its lamp."
+how = "connections"
+query = "WITH w AS (SELECT ltrim(from_tag, '-') a, from_cp ap, potential_id p FROM api_v1_wire UNION SELECT ltrim(to_tag, '-'), to_cp, potential_id FROM api_v1_wire), n AS (SELECT p FROM w WHERE a = 'K1' AND ap = 'A2') SELECT DISTINCT v.a FROM w s JOIN w f ON f.p = s.p AND f.a = 'F1' JOIN w x ON x.p = s.p JOIN w x2 ON x2.a = x.a AND x2.p <> x.p JOIN w y ON y.p = x2.p AND y.a <> x.a JOIN w y2 ON y2.a = y.a AND y2.p <> y.p AND y2.p NOT IN (SELECT p FROM n) JOIN w v ON v.p = y2.p AND v.a NOT IN (x.a, y.a) JOIN w v2 ON v2.a = v.a AND v2.p IN (SELECT p FROM n) WHERE s.a = 'S1' AND 'K1' IN (x.a, y.a) AND 'S1' NOT IN (x.a, y.a) AND 'F1' NOT IN (x.a, y.a)"
+expect = ">= 2"
+
+[[item]]
+id = "A4"
+kind = "hard"
+what = "The relay's second contact has pins of its own: six pins of K1 are wired."
+how = "connections"
+query = "WITH w AS (SELECT ltrim(from_tag, '-') a, from_cp ap FROM api_v1_wire UNION SELECT ltrim(to_tag, '-'), to_cp FROM api_v1_wire) SELECT DISTINCT ap FROM w WHERE a = 'K1'"
+expect = ">= 6"
+
+[[item]]
+id = "A5"
+kind = "hard"
+what = "The new part is on a page of its own, and the relay has contacts on both pages."
+how = "pages"
+query = "SELECT DISTINCT folio FROM api_v1_function WHERE ltrim(device_tag, '-') = 'K1' AND role = 'aux' AND folio IS NOT NULL"
+expect = ">= 2"
+
+[[item]]
+id = "A6"
+kind = "hard"
+what = "Every device has a part, and the relay's is one of the tester's own."
+how = "bom"
+query = "SELECT k.tag FROM api_v1_device k WHERE ltrim(k.tag, '-') = 'K1' AND k.part_number NOT LIKE 'EW-GEN-%' AND NOT EXISTS (SELECT 1 FROM api_v1_device WHERE has_part = 0 AND aspects NOT LIKE '%strip%')"
+expect = "== 1"
+
+# `check-brief` decides this item by the check's exit (no error).
+[[item]]
+id = "A7"
+kind = "hard"
+what = "The check report has no error, and every warning left is explained in the tester's hand-back."
+how = "check, handback"
+
+[[item]]
+id = "A8"
+kind = "hard"
+what = "The tester exported the parts list as a file."
+how = "outcomes"
+actions = ["lists.export or navigator.export_table"]
+
+[[item]]
+id = "A9"
+kind = "hard"
+what = "Delivered: the tester saved the project and exported the PDF itself."
+how = "pdf, work, outcomes"
+
+[[item]]
+id = "A10"
+kind = "soft"
+what = "The drawing says which supply comes in at the terminals."
+how = "check"
+query = "SELECT fingerprint FROM api_v1_message WHERE rule = 'EW-POT-023'"
+expect = "== 0"
+
+[[item]]
+id = "A11"
+kind = "soft"
+what = "The new devices say what they are for."
+how = "pages"
+query = "SELECT DISTINCT d.tag FROM api_v1_device d JOIN api_v1_function f ON f.device_id = d.id AND f.folio IS NOT NULL WHERE ltrim(d.tag, '-') NOT IN ('X1', 'F1', 'S1', 'K1', 'H1') AND d.kind IS NOT 'terminal' AND d.function_text <> ''"
+expect = ">= 3"
+
+[[item]]
+id = "A12"
+kind = "soft"
+what = "The drawing reads well: no wire through a text, a symbol or along another wire, and no wire without a route."
+how = "check"
+query = "SELECT fingerprint FROM api_v1_message WHERE rule IN ('EW-CORE-067', 'EW-CORE-068', 'EW-CORE-069', 'EW-CORE-070', 'EW-CORE-072', 'EW-CORE-073', 'EW-CORE-075')"
+expect = "== 0"
+
+[[item]]
+id = "A13"
+kind = "soft"
+what = "The hand-back names the missing wire, says what came over and what differs, and lists every wire to add from pin to pin as the drawing has it."
+how = "handback"
+infeasible = "decided by the reviewer from the hand-back against the pages: no api_v1 view holds the tester's answer"

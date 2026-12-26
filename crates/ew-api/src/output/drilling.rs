@@ -29,7 +29,8 @@ use crate::Session;
 pub struct DrillingSurface {
     /// The surface.
     pub surface: Uuid,
-    /// Its words ("Door"), in the window's language by the caller.
+    /// Its words ("Door", "-UC2 door" where the project has more than one enclosure), in the window's language by the
+    /// caller.
     pub words: crate::Text,
     /// The folio of its page; `None` without one.
     pub folio: Option<String>,
@@ -231,7 +232,7 @@ impl Session {
                     at.unwrap_or(usize::MAX),
                     DrillingSurface {
                         surface: id.as_uuid(),
-                        words: ew_derive::text::surface_word(&face.kind, face.door, face.doors),
+                        words: ew_derive::text::surface_heading(&q, id),
                         folio: at.map(|i| order[i].1.clone()),
                         holes,
                         sheets,
@@ -291,7 +292,9 @@ impl Session {
                 let list: Vec<TextArg> = f
                     .owners
                     .iter()
-                    .filter_map(|o| ew_reports::hole_owner_words(&q, o, &labels, &f.hole))
+                    .filter_map(|o| {
+                        ew_reports::hole_owner_words(&q, o, &labels, &f.hole, &ew_derive::short_names(&q))
+                    })
                     .collect();
                 let between = || Text::bare(TextArg::Plain(", ".to_owned()));
                 words(&Text::bare(List::new(list, between(), between())))
@@ -379,10 +382,10 @@ impl Session {
             {
                 // The project as its title block names it: its reference, else its description.
                 let master = &q.project().master;
-                let project = master
-                    .project_ref
-                    .as_ref()
-                    .map_or_else(|| super::view::neutral(&master.description), ToString::to_string);
+                let project = master.project_ref.as_ref().map_or_else(
+                    || ew_derive::printed_text(&q, &master.description).to_owned(),
+                    ToString::to_string,
+                );
                 let revision = ew_derive::current_revision(&q)
                     .map(|r| r.label.to_string())
                     .unwrap_or_default();

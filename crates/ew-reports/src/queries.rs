@@ -5,9 +5,7 @@
 
 use std::sync::Arc;
 
-use ew_derive::{
-    Cycle, GeneratedPage, Policy, Q, Query, ReportPagesProvider, folio_label, map_ml, short_tag,
-};
+use ew_derive::{Cycle, GeneratedPage, Policy, Q, Query, ReportPagesProvider, folio_label, map_ml};
 use ew_ids::Id;
 use ew_schema::{Device, ManualSelection, ReportBlock, ReportKind, ReportSource};
 
@@ -65,24 +63,29 @@ impl Query for BlockRows {
         if is_toc(block) || !rows.is_derived() {
             return Arc::new(rows);
         }
-        Arc::new(arranged(q, block, with_added_rows(rows, block)))
+        Arc::new(arranged(q, block, with_added_rows(q, rows, [&**block])))
     }
 }
 
-/// `rows` with the block's added rows after them (doc 09 §3.8): each a data row of its texts by column key (a column
-/// it does not name empty), keyed `n:added/i:<k>` by its place in the list, linking nowhere. A text in a column of
+/// `rows` with the added rows of `blocks` after them (doc 09 §3.8), for a page and a file alike: each a data row of its
+/// texts by column key (a column it does not name empty), keyed `n:added/i:<k>` by its place in the list, linking nowhere. A text in a column of
 /// identifiers or addresses is one of them, a whole number in a column of numbers is that number, so that the block's
 /// sorting places the row among the model's rows; every other text is a text cell.
-fn with_added_rows(mut rows: RowSet, block: &ReportBlock) -> RowSet {
-    for (k, added) in block.added_rows.iter().enumerate() {
+pub fn with_added_rows<'b>(
+    q: &Q,
+    mut rows: RowSet,
+    blocks: impl IntoIterator<Item = &'b ReportBlock>,
+) -> RowSet {
+    let added = blocks.into_iter().flat_map(|b| &b.added_rows);
+    for (k, added) in added.enumerate() {
         let cells = rows
             .columns
             .iter()
             .map(|c| {
-                let Some(text) = c.stored_text(&added.cells) else {
+                let Some(text) = c.stored_text(q, &added.cells) else {
                     return Cell::Empty;
                 };
-                let plain = ew_derive::text_in(&text, None).trim().to_owned();
+                let plain = ew_derive::printed_text(q, &text).trim().to_owned();
                 match c.ty {
                     CellType::Ident => Cell::Ident(plain),
                     CellType::Address => Cell::Address(plain),
@@ -105,7 +108,7 @@ fn with_added_rows(mut rows: RowSet, block: &ReportBlock) -> RowSet {
 /// `rows` after the block's manual selection, filter, sort and grouping: the tail of [`BlockRows`], shared
 /// with the exports that bring their own rows (`ew export bom --mode`).
 pub fn arranged(q: &Q, block: &ReportBlock, rows: RowSet) -> RowSet {
-    let how = Arrangement::of_block(block).with_group_context(q, block);
+    let how = Arrangement::of_block(block).with_heading(q, block);
     arrange(q, rows, &how)
 }
 
@@ -285,8 +288,8 @@ fn profile_tables_fit_one_page(q: &Q, block: &ReportBlock, rows: &RowSet, layout
     ew_scene::embedded::cover_fits_height(units, height)
 }
 
-/// The page-title format with `{strip}`, `{device}` and `{layout}` resolved: the short tag of the first device of the
-/// block's manual selection (the first strip for `{strip}`), so that renaming or renumbering the device renames the
+/// The page-title format with `{strip}`, `{device}` and `{layout}` resolved: the first device of the block's
+/// manual selection (the first strip for `{strip}`) as the list names it ([`ew_derive::list_tag`]), so that renaming or renumbering the device renames the
 /// pages ("Terminal Diagram {strip}"), and the folio of the layout page a legend list follows ("Legend of layout
 /// {layout}"). A
 /// placeholder without such a device or page stays as written.
@@ -299,7 +302,12 @@ fn resolve_title(q: &Q, block: &ReportBlock, title: &ew_mltext::MlText) -> ew_ml
         .map(|a| Id::<Device>::from_uuid(a.as_uuid()))
         .filter(|d| q.devices().contains(*d))
         .collect();
-    let tag = |d: Id<Device>| short_tag(q, d);
+    let page = ew_derive::PageRef::Generated {
+        block: block.id,
+        index: 0,
+    };
+    let heading = ew_derive::list_display_structure(q, page);
+    let tag = |d: Id<Device>| ew_derive::list_tag(q, d, None, &heading);
     let strip = devices
         .iter()
         .find(|d| q.devices().get(**d).is_some_and(|x| x.aspects.strip.is_some()))

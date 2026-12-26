@@ -25,6 +25,7 @@ use ew_schema::{
 use super::cable_overview::length_cell;
 use super::conn::{put, text_cell, words_cell};
 use crate::kind::ReportKindDef;
+use crate::names::Names;
 use crate::rowset::{Cell, CellType, ColumnDef, Row, RowId, RowKey, RowSet};
 
 /// The configuration projects of the project's stations, in station order, each once.
@@ -74,9 +75,9 @@ impl ReportKindDef for PlcCardList {
 
     fn columns(&self) -> Vec<ColumnDef> {
         vec![
-            ColumnDef::new("station", CellType::Ident, text!("column-station")).weighted(10),
+            ColumnDef::new("station", CellType::Tag, text!("column-station")).weighted(10),
             ColumnDef::new("slot", CellType::Ident, text!("column-slot")).weighted(5),
-            ColumnDef::new("module", CellType::Ident, text!("column-module")).weighted(10),
+            ColumnDef::new("module", CellType::Tag, text!("column-module")).weighted(10),
             ColumnDef::new("part", CellType::Ident, text!("column-part")).weighted(10),
             ColumnDef::new("input_start", CellType::Address, text!("column-input-start")).weighted(8),
             ColumnDef::new("input_length", CellType::Number, text!("column-input-bytes")).weighted(7),
@@ -96,14 +97,14 @@ impl ReportKindDef for PlcCardList {
             for m in q.get::<ModuleOrder>(cfg).iter() {
                 let mut cells = vec![Cell::Empty; set.columns.len()];
                 let c = &set.columns;
-                put(c, &mut cells, "station", Cell::ident(&short_tag(q, m.station)));
+                put(c, &mut cells, "station", Cell::Tag(m.station));
                 put(
                     c,
                     &mut cells,
                     "slot",
                     Cell::ident(&ew_derive::slot_text(m.slot).unwrap_or_default()),
                 );
-                put(c, &mut cells, "module", Cell::ident(&short_tag(q, m.module)));
+                put(c, &mut cells, "module", Cell::Tag(m.module));
                 if let Some((copy, _)) = module_part(q, m.module) {
                     put(c, &mut cells, "part", Cell::ident(copy.item.part_number.as_str()));
                 }
@@ -188,7 +189,7 @@ impl ReportKindDef for NetworkAddressList {
     fn columns(&self) -> Vec<ColumnDef> {
         vec![
             ColumnDef::new("net", CellType::Ident, text!("column-logical-net")).weighted(10),
-            ColumnDef::new("station", CellType::Ident, text!("column-station")).weighted(12),
+            ColumnDef::new("station", CellType::Tag, text!("column-station")).weighted(12),
             ColumnDef::new("device_type", CellType::Ident, text!("column-device-type")).weighted(10),
             ColumnDef::new("address", CellType::Ident, text!("column-address-or-name")).weighted(10),
             ColumnDef::new("ip", CellType::Ident, text!("column-ip-address")).weighted(9),
@@ -289,7 +290,7 @@ fn port_row(
         put(c, &mut cells, "net", Cell::ident(net));
     }
     if let Some(d) = q.functions().get(f).and_then(|func| func.device) {
-        put(c, &mut cells, "station", Cell::ident(&short_tag(q, d)));
+        put(c, &mut cells, "station", Cell::Tag(d));
         let part = q
             .devices()
             .get(d)
@@ -373,12 +374,12 @@ impl ReportKindDef for BusOverview {
         vec![
             ColumnDef::new("net", CellType::Ident, text!("column-logical-net")).weighted(10),
             ColumnDef::new("position", CellType::Number, text!("column-position")).weighted(6),
-            ColumnDef::new("station", CellType::Ident, text!("column-station")).weighted(12),
+            ColumnDef::new("station", CellType::Tag, text!("column-station")).weighted(12),
             ColumnDef::new("port", CellType::Ident, text!("column-port")).weighted(8),
             ColumnDef::new("address", CellType::Ident, text!("column-address")).weighted(10),
-            ColumnDef::new("connector", CellType::Ident, text!("column-connector")).weighted(9),
+            ColumnDef::new("connector", CellType::Tag, text!("column-connector")).weighted(9),
             ColumnDef::new("termination", CellType::Text, text!("column-termination")).weighted(8),
-            ColumnDef::new("cable", CellType::Ident, text!("column-cable")).weighted(8),
+            ColumnDef::new("cable", CellType::Tag, text!("column-cable")).weighted(8),
             ColumnDef::new("length", CellType::Qty, text!("column-length")).weighted(7),
             ColumnDef::new("external", CellType::Bool, text!("column-external")).weighted(6),
         ]
@@ -409,7 +410,7 @@ impl ReportKindDef for BusOverview {
                 put(c, &mut cells, "net", Cell::ident(&net));
                 let row_id = match m {
                     SegmentMember::Cable(cable) => {
-                        put(c, &mut cells, "cable", Cell::ident(&short_tag(q, *cable)));
+                        put(c, &mut cells, "cable", Cell::Tag(*cable));
                         put(c, &mut cells, "length", length_cell(q, *cable));
                         RowId::entity(*cable)
                     }
@@ -421,7 +422,7 @@ impl ReportKindDef for BusOverview {
                         put(c, &mut cells, "external", Cell::Bool(external));
                         match (func.and_then(|x| x.bus_port.clone()), func.and_then(|x| x.device)) {
                             (Some(p), Some(d)) if p.role == PortRole::Passive && !switch_port(q, d, &p) => {
-                                put(c, &mut cells, "connector", Cell::ident(&short_tag(q, d)));
+                                put(c, &mut cells, "connector", Cell::Tag(d));
                                 put(
                                     c,
                                     &mut cells,
@@ -431,7 +432,7 @@ impl ReportKindDef for BusOverview {
                             }
                             (Some(p), device) => {
                                 if let Some(d) = device {
-                                    put(c, &mut cells, "station", Cell::ident(&short_tag(q, d)));
+                                    put(c, &mut cells, "station", Cell::Tag(d));
                                 }
                                 put(c, &mut cells, "port", Cell::ident(p.interface.as_str()));
                                 let address = match &p.address {
@@ -454,7 +455,7 @@ impl ReportKindDef for BusOverview {
                                     c,
                                     &mut cells,
                                     "station",
-                                    Cell::ident(&ew_derive::bus_end_label(q, *f)),
+                                    text_cell(ew_derive::bus_end_label(q, *f, &ew_derive::short_names(q))),
                                 );
                             }
                         }
@@ -517,12 +518,12 @@ impl ReportKindDef for BusCableList {
 
     fn columns(&self) -> Vec<ColumnDef> {
         vec![
-            ColumnDef::new("cable", CellType::Ident, text!("column-cable")).weighted(9),
+            ColumnDef::new("cable", CellType::Tag, text!("column-cable")).weighted(9),
             ColumnDef::new("bus", CellType::Text, text!("column-bus-system")).weighted(10),
             ColumnDef::new("part", CellType::Ident, text!("column-part")).weighted(10),
             ColumnDef::new("length", CellType::Qty, text!("column-length")).weighted(7),
-            ColumnDef::new("from", CellType::Ident, text!("column-from")).weighted(12),
-            ColumnDef::new("to", CellType::Ident, text!("column-to")).weighted(12),
+            ColumnDef::new("from", CellType::Tag, text!("column-from")).weighted(12),
+            ColumnDef::new("to", CellType::Tag, text!("column-to")).weighted(12),
             ColumnDef::new("segment", CellType::Ident, text!("column-segment")).weighted(9),
         ]
     }
@@ -559,7 +560,7 @@ impl ReportKindDef for BusCableList {
                 .find_map(|f| functions.get(f).and_then(|x| x.bus_port.clone()));
             let mut cells = vec![Cell::Empty; set.columns.len()];
             let c = &set.columns;
-            put(c, &mut cells, "cable", Cell::ident(&short_tag(q, cable)));
+            put(c, &mut cells, "cable", Cell::Tag(cable));
             if let Some(p) = &port {
                 let bus = match &p.bus {
                     BusSystem::Unknown(_) => words_cell(&text!("cell-other")),
@@ -580,10 +581,15 @@ impl ReportKindDef for BusCableList {
             put(c, &mut cells, "part", Cell::ident(&part.unwrap_or_default()));
             put(c, &mut cells, "length", length_cell(q, cable));
             let end = |f: Id<Function>, plug: Option<Id<Part>>| {
-                let words = ew_derive::bus_end_label(q, f);
+                let names = Names::new(q);
+                let words = ew_derive::bus_end_label(q, f, &|d, level| names.name(d, level));
                 match plug.and_then(|p| q.parts().get(p)) {
-                    Some(p) => words_cell(&text!("cell-end-plug", words, p.item.part_number.to_string())),
-                    None => Cell::ident(&words),
+                    Some(p) => names.cell(crate::words::in_languages(&text!(
+                        "cell-end-plug",
+                        words,
+                        p.item.part_number.to_string()
+                    ))),
+                    None => names.neutral(&words),
                 }
             };
             put(c, &mut cells, "from", end(a, plug_a));
@@ -617,16 +623,16 @@ impl ReportKindDef for IolinkPortList {
 
     fn columns(&self) -> Vec<ColumnDef> {
         vec![
-            ColumnDef::new("master", CellType::Ident, text!("column-master")).weighted(10),
+            ColumnDef::new("master", CellType::Tag, text!("column-master")).weighted(10),
             ColumnDef::new("port", CellType::Number, text!("column-port")).weighted(5),
             ColumnDef::new("mode", CellType::Text, text!("column-mode")).weighted(8),
             ColumnDef::new("class", CellType::Ident, text!("column-class")).weighted(5),
-            ColumnDef::new("device", CellType::Ident, text!("column-device")).weighted(10),
+            ColumnDef::new("device", CellType::Tag, text!("column-device")).weighted(10),
             ColumnDef::new("vendor_id", CellType::Number, text!("column-vendor-id")).weighted(7),
             ColumnDef::new("device_id", CellType::Number, text!("column-device-id")).weighted(7),
             ColumnDef::new("input_bits", CellType::Number, text!("column-input-bits")).weighted(6),
             ColumnDef::new("output_bits", CellType::Number, text!("column-output-bits")).weighted(6),
-            ColumnDef::new("cable", CellType::Ident, text!("column-cable")).weighted(8),
+            ColumnDef::new("cable", CellType::Tag, text!("column-cable")).weighted(8),
         ]
     }
 
@@ -650,7 +656,7 @@ impl ReportKindDef for IolinkPortList {
                     };
                     let mut cells = vec![Cell::Empty; set.columns.len()];
                     let c = &set.columns;
-                    put(c, &mut cells, "master", Cell::ident(&short_tag(q, m.module)));
+                    put(c, &mut cells, "master", Cell::Tag(m.module));
                     put(c, &mut cells, "port", Cell::Number(i64::from(w.number) + 1));
                     let mode = match w.mode {
                         PortMode::IoLink => text_cell("IO-Link"),
@@ -666,7 +672,7 @@ impl ReportKindDef for IolinkPortList {
                         _ => "",
                     };
                     put(c, &mut cells, "class", Cell::ident(class_text));
-                    put(c, &mut cells, "device", Cell::ident(&short_tag(q, device)));
+                    put(c, &mut cells, "device", Cell::Tag(device));
                     if let Some(d) = iolink_device(q, device) {
                         if let Some(v) = d.vendor_id {
                             put(c, &mut cells, "vendor_id", Cell::Number(i64::from(v)));
@@ -692,7 +698,7 @@ impl ReportKindDef for IolinkPortList {
                         _ => None,
                     };
                     if let Some(cable) = cable {
-                        put(c, &mut cells, "cable", Cell::ident(&short_tag(q, cable)));
+                        put(c, &mut cells, "cable", Cell::Tag(cable));
                     }
                     set.rows.push(Row::data(
                         RowId::entity(w.channel).with(RowKey::Name("port".to_owned())),
@@ -727,12 +733,12 @@ impl ReportKindDef for SafetyIoList {
         vec![
             ColumnDef::new("f_dest", CellType::Number, text!("column-f-destination")).weighted(7),
             ColumnDef::new("f_source", CellType::Number, text!("column-f-source")).weighted(7),
-            ColumnDef::new("module", CellType::Ident, text!("column-module")).weighted(10),
+            ColumnDef::new("module", CellType::Tag, text!("column-module")).weighted(10),
             ColumnDef::new("channel", CellType::Number, text!("column-channel")).weighted(6),
             ColumnDef::new("pair", CellType::Number, text!("column-pair")).weighted(5),
             ColumnDef::new("target", CellType::Tag, text!("column-sensor-or-actuator")).weighted(12),
             ColumnDef::new("requirement", CellType::Ident, text!("column-requirement")).weighted(8),
-            ColumnDef::new("test_pulse", CellType::Ident, text!("column-test-pulse")).weighted(10),
+            ColumnDef::new("test_pulse", CellType::Tag, text!("column-test-pulse")).weighted(10),
         ]
     }
 
@@ -764,7 +770,7 @@ impl ReportKindDef for SafetyIoList {
                             put(c, &mut cells, "f_source", Cell::Number(i64::from(a)));
                         }
                     }
-                    put(c, &mut cells, "module", Cell::ident(&short_tag(q, m.module)));
+                    put(c, &mut cells, "module", Cell::Tag(m.module));
                     put(c, &mut cells, "channel", Cell::Number(i64::from(ch.number)));
                     if let Some(p) = s.pair.and_then(|p| channels.get(p)) {
                         put(c, &mut cells, "pair", Cell::Number(i64::from(p.number)));
@@ -782,17 +788,14 @@ impl ReportKindDef for SafetyIoList {
                             .find(|cp| cp.idx == *idx)
                             .map(|cp| cp.designation.clone())
                             .unwrap_or_default();
-                        let device = q
-                            .functions()
-                            .get(*f)
-                            .and_then(|x| x.device)
-                            .map(|d| short_tag(q, d))
-                            .unwrap_or_default();
+                        let names = Names::new(q);
+                        let device = (q.functions().get(*f).and_then(|x| x.device))
+                            .map_or_else(String::new, |d| names.device(d));
                         put(
                             c,
                             &mut cells,
                             "test_pulse",
-                            Cell::ident(&format!("{device}:{pin}")),
+                            names.neutral(&format!("{device}:{pin}")),
                         );
                     }
                     set.rows.push(Row::data(

@@ -1284,5 +1284,6 @@ fn a_valve_that_lists_its_ports_is_proposed_where_it_is_offered() {
     let (_, terminal) = own_terminal(&s, "OWN-VT", None, 4);
     let terminal = place(&mut s, &terminal, None, (40_000_000, 40_000_000)).expect("placed");
     let own_copy = ew_ids::v5::lib_copy_id::<Part>(lib, item).as_uuid();
-    assert_eq!(s.fluid_menu(terminal).valve_part, Some(own_copy));
+    let taken = s.fluid_menu(terminal).valve_part;
+    assert_eq!(taken.map(|p| p.copy.as_uuid()), Some(own_copy));
 }

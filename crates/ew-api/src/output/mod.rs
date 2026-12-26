@@ -33,7 +33,7 @@
 //! writer (`written`). The phases are one function for both ([`export_pages_with`] runs it without the job's controller), so the job's
 //! bytes are the synchronous export's on the same revision. No pool and no memo snapshot in the job.
 //!
-//! **Metadata** ([`pdf_options`], doc 09 §4.3). Title: the project description (neutral). Creator: `ElektraWatt
+//! **Metadata** ([`pdf_options`], doc 09 §4.3). Title: the project description, in the project's language. Creator: `ElektraWatt
 //! <version>`. Date (FR-OUT-026): the caller's (`SOURCE_DATE_EPOCH` in the CLI), else the model's edited date, else
 //! its created date, else 1980-01-01; never the wall clock. Document ID: krilla's hash of the text
 //! `ew-pdf/1 <project id> <derivation profile> <date> <pages>[ mono] ew <version> sha256:<digest>` (doc 09 §4.3
@@ -130,7 +130,7 @@ use ew_derive::{PageEntry, PageOrder, PageOrderV, PageTitle, Q, TableView};
 use ew_dl::{DisplayList, FontKey};
 use ew_export::{PdfError, PdfOptions, PdfPage, SvgError, SvgFace, SvgOptions, par_map};
 use ew_render_cpu::FontBytes;
-use ew_scene::page::PageFinding;
+pub use ew_scene::page::PageFinding;
 use ew_schema::Section;
 use sha2::{Digest, Sha256};
 
@@ -152,8 +152,8 @@ pub use ew_text::DEFAULT_STYLE_KEY;
 // A valve port's side of EW-FL-012, which the page tables and symbol shapes carry for autoconnect.
 pub use editing::starter_piece_symbol;
 pub(crate) use editing::{
-    starter_fndef_by_key, starter_fndef_key, starter_function_keywords, starter_function_name,
-    starter_piece_fndefs, starter_pinned_fndefs, starter_symbol_name,
+    starter_fndef_by_key, starter_fndef_key, starter_function, starter_function_keywords,
+    starter_function_name, starter_piece_fndefs, starter_pinned_fndefs, starter_symbol_name,
 };
 pub use enclosure_part::EnclosurePartPlan;
 pub use ew_derive::ValvePort;
@@ -216,14 +216,14 @@ pub use ew_scene::forms::SheetMap;
 pub use ew_scene::page::SlotTextBox;
 pub use ew_scene::panel::LabelShow;
 pub(crate) use held_texts::WindowTexts;
-pub use held_texts::texts_stepped_aside;
+pub use held_texts::{pins_on_one_point, said_after_any_edit};
 pub(crate) use move_points::MovedPages;
 pub use natures::Natures;
 pub use navigators::{
     AIR_LACK, Drawable, EARTH_CONNECTION, FIX_ALL, HighlightTarget, LibraryCopyDetail, MacroDetail,
     MacroThumbnail, MacroVariable, NOT_DRAWN, NaturalKey, NavColumn, NavKind, NavNode, NavRole, NavTable,
-    StructureNodeRow, Uuid, names_subject, nav_natural_key, navigator_columns, tokens as nav_tokens, v5,
-    wrong_sign,
+    StructureNodeRow, Uuid, air_opening_columns, names_subject, nav_natural_key, navigator_columns,
+    tokens as nav_tokens, v5, wrong_sign,
 };
 pub use panel::{
     LEGEND_COLUMNS, LegendOffer, PanelAxis, PanelBlock, PanelCarrier, PanelFeature, PanelPlacement,
@@ -232,7 +232,6 @@ pub use panel::{
 pub(crate) use potential_edit::volts_text;
 pub use potential_edit::{DefineAt, WireLook};
 pub use potential_offer::PotentialOffer;
-pub(crate) use potential_offer::said_type;
 pub use preview::PreviewEntity;
 pub use project_diff::textconv;
 pub use properties::{
@@ -249,7 +248,9 @@ pub use rack::{
 pub use rack_parts::{PartsChange, RackPart};
 pub use raster::{DEFAULT_DPI, DPI_RANGE, page_png, sheet_image};
 pub(crate) use release_digests::Provider;
-pub use revisions::{PageDigest, changed_now, changed_pages, last_changed_in, page_digest, page_digests};
+pub use revisions::{
+    PAGE_DIGEST_RECIPE, PageDigest, changed_now, changed_pages, last_changed_in, page_digest, page_digests,
+};
 pub use route_measures::{
     Landing, LayoutBends, LayoutCrossing, LayoutError, LayoutJunction, LayoutPair, LayoutParts, LayoutTexts,
     LayoutThrough, LayoutTouch, PageLayout, Relocated,
@@ -267,8 +268,8 @@ pub use ew_schema::starter::{self, A3_GRID_FRAME, COVER_FRAME, GRID_FRAME, NOGRI
 pub use frame_facts::{FrameAxis, FrameCell, FrameFacts, SheetLine, SheetRect};
 pub use list_look::{ListColumn, ListLook};
 pub use strip_edit::{
-    ACCESSORY_KINDS, AccessoryPartChoice, BridgeRow, StripCell, StripEdit, StripEditError,
-    accessory_kind_word, accessory_kind_words, accessory_none_text, accessory_part_kinds,
+    ACCESSORY_KINDS, AccessoryPartChoice, BridgeRow, GoesOn, NEW_STRIP, StripCell, StripEdit, StripEditError,
+    StripTarget, accessory_kind_word, accessory_kind_words, accessory_none_text, accessory_part_kinds,
 };
 pub(crate) use strip_edit::{accessory_carriers, said_as};
 pub use table_io::{
@@ -763,6 +764,10 @@ pub fn page_findings_summary(findings: &[PageFindingAt]) -> Option<String> {
                 ("text with conflicting links", "texts with conflicting links")
             }
             PageFinding::Image(_) => ("image not drawn", "images not drawn"),
+            PageFinding::DrawnWhole => (
+                "page with shapes a DXF cannot clip or make transparent, drawn whole and opaque",
+                "pages with shapes a DXF cannot clip or make transparent, drawn whole and opaque",
+            ),
         };
         match kinds.iter_mut().find(|(k, _)| *k == kind) {
             Some((_, n)) => *n += 1,
@@ -885,7 +890,8 @@ pub struct DxfExport {
     pub files: Vec<ew_export::DxfFile>,
     /// The picture files the pages name, to be written beside them.
     pub pictures: Vec<ew_export::DxfPicture>,
-    /// The findings of the page scenes, and the images that cannot be drawn.
+    /// The findings of the page scenes, the images that cannot be drawn, and the pages with shapes drawn whole
+    /// ([`PageFinding::DrawnWhole`]).
     pub findings: Vec<PageFindingAt>,
     /// The drawing pages and the section divider pages among them.
     pub kinds: PageKinds,
@@ -970,6 +976,12 @@ pub fn export_dxf_with(
             undecodable_rasters(&mut list.items, &mut decodes, &mut issues);
         }
         findings.extend(image_findings(&entry.folio, issues));
+        if lists.iter().any(|(_, l)| ew_export::draws_whole(&l.items)) {
+            findings.push(PageFindingAt {
+                folio: entry.folio.clone(),
+                finding: PageFinding::DrawnWhole,
+            });
+        }
         let attributes = attributes
             .into_iter()
             .map(|(e, lines)| {
@@ -1168,7 +1180,7 @@ pub fn pdf_options(
     let selection = labels.map_or_else(|| "all".to_owned(), |l| l.join(","));
     let mono = if options.monochrome { " mono" } else { "" };
     PdfOptions {
-        title: Some(view::neutral(&q.project().master.description)),
+        title: Some(ew_derive::printed_text(q, &q.project().master.description).to_owned()),
         creator: Some(format!("ElektraWatt {}", env!("CARGO_PKG_VERSION"))),
         monochrome: options.monochrome,
         document_id: format!(

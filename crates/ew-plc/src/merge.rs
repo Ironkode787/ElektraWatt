@@ -30,7 +30,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use ew_caex::ExchangeImage;
 use ew_schema::{AnyId, ExchangeObject, FieldGroup, Owner, Ownership};
 
-use crate::fields::{FieldClass, Object, Snapshot, class, objects, ours};
+use crate::fields::{FieldClass, Object, Snapshot, class, objects, ours, printed_comment};
 use crate::image::Projection;
 
 /// Which fields a foreign file carries.
@@ -53,18 +53,17 @@ impl Vocabulary {
     }
 
     /// The comment field a table's comment column is for a tag whose project values are `ours`: the one the table
-    /// names, or `comment` where the project's comment has no language and not that one (a text without a language
-    /// reads the same in every language).
-    fn column(&self, ours: &BTreeMap<String, String>) -> &str {
-        match self {
-            Vocabulary::Tags { comment }
-                if comment != "comment" && !ours.contains_key(comment) && ours.contains_key("comment") =>
-            {
-                "comment"
-            }
-            Vocabulary::Tags { comment } => comment,
-            Vocabulary::All => "comment",
-        }
+    /// names, or the one it prints there where that has the column's language (`comment.nl-NL` in a table in `nl`) or
+    /// none (a text without a language reads the same in every language). A text in another language that the table
+    /// prints for want of its own is no value of the column ([`is_printed`]).
+    fn column(&self, ours: &BTreeMap<String, String>) -> String {
+        let Vocabulary::Tags { comment } = self else {
+            return "comment".to_owned();
+        };
+        let language = |f: &str| f.split('-').next().map(str::to_ascii_lowercase);
+        printed_comment(ours, comment)
+            .filter(|f| f == "comment" || language(f) == language(comment))
+            .unwrap_or_else(|| comment.clone())
     }
 
     /// Whether the file carries `field` of an object of kind `object` whose project values are `ours`.
@@ -76,6 +75,14 @@ impl Vocabulary {
                     && (matches!(field, "name" | "data_type" | "address") || field == self.column(ours))
             }
         }
+    }
+
+    /// Whether an export in this format writes `field` of an object of kind `object` whose project values are `ours`:
+    /// what the file carries, and the comment in another language that a table prints for want of its own.
+    pub fn writes(&self, object: &ExchangeObject, field: &str, ours: &BTreeMap<String, String>) -> bool {
+        self.carries(object, field, ours)
+            || matches!(self, Vocabulary::Tags { comment }
+                if printed_comment(ours, comment).as_deref() == Some(field))
     }
 
     /// What the snapshot holds for an object after an exchange of this format: the `carried` values, and for a
@@ -411,10 +418,13 @@ pub fn merge(
         let mut theirs_fields = t.fields.clone();
         if let Vocabulary::Tags { comment } = &options.vocabulary {
             let column = options.vocabulary.column(&m.object.fields);
-            if column != comment
-                && let Some(text) = theirs_fields.remove(comment)
-            {
-                theirs_fields.insert(column.to_owned(), text);
+            // A cell as an export printed it from a text in another language is no change of the file's.
+            let untouched = |text: &str| {
+                (std::iter::once(&m.object.fields).chain(s))
+                    .any(|fields| !fields.contains_key(&column) && is_printed(fields, comment, text))
+            };
+            if let Some(text) = theirs_fields.remove(comment).filter(|t| !untouched(t)) {
+                theirs_fields.insert(column, text);
             }
         }
         for field in theirs_fields.keys() {
@@ -493,6 +503,14 @@ pub fn merge(
         }
     }
     plan
+}
+
+/// Whether `text` is what a table whose comment column is `comment` prints of `fields`.
+fn is_printed(fields: &BTreeMap<String, String>, comment: &str, text: &str) -> bool {
+    printed_comment(fields, comment)
+        .and_then(|f| fields.get(&f))
+        .map(String::as_str)
+        == Some(text)
 }
 
 /// Whether the file's value of comment field `field` would replace a project comment of the other form: a text

@@ -182,13 +182,21 @@ cross; the stretch from a duct's end to that point belongs to the joint. Wires l
 
 **Into a duct.** From its pin a wire leaves straight out of its edge (up from the top edge, down from the bottom one)
 to the first duct that line meets; or back across its own device's front to the first duct on the other side. A line
-that meets another footprint first stops there: that way is not taken. The **stub** is the distance from the pin to
-the duct's centreline; the **climb** the difference between the pin's height and the duct's half height.
+that meets another footprint first stops there: that way is not taken. The first leaves the terminal the way a fitter
+does; the second is for a pin that no way through the ducts leaves straight out ("Over a front" below). The **stub**
+is the distance from the pin to the duct's centreline; the **climb** the difference between the pin's height and the
+duct's half height.
 
 **A direct way.** Between two pins of one device, or of two devices that stand side by side on one rail (no footprint
-between them), a wire may run straight from pin to pin over the fronts: across plus along, plus the difference of the
-two heights. Route takes it where it is shorter than the way through the ducts: the sample's jumper 101.15 from
--101G1:+1 to -101G1:+2, and 101.13 from -101F1:2 to -101G1:L, run so.
+between them), a wire may run straight from pin to pin: across plus along, plus the difference of the two heights.
+Along one edge it crosses no front, as the sample's jumper 101.15 from -101G1:+1 to -101G1:+2; from the bottom of one
+device to the top of the next it crosses one, as 101.13 from -101F1:2 to -101G1:L, whose top has no duct above it.
+
+**Over a front.** A wire never runs over the front of a device, its own or another's, while a way through the ducts
+runs over none, however much longer that is: nobody wires across the front of a drive, and a length measured so is cut
+too short. The rule is the order in which ways are compared (`Cost` in `ways.rs`), the first before the next: how
+often the way runs over a front, whether it takes a duct over its fill limit (§8.4), its length. A way over a front is
+taken only where the ducts give no other; the wire's Length then says so (§9).
 
 **To the door.** A wire to a device in a door (§2.8) runs through the ducts to the end or the corner of a duct from
 which the rest is shortest; from there in free air to the plate's edge on the door's hinge side
@@ -239,20 +247,20 @@ Of the cabinet's wires, a wire gets no way, and is told why in words with what t
 
 ### 8.3 The search
 
-A way is the shortest path through the graph of §8.1 from one pin's entries to the other's, the direct way and the
-door's crossing included, by its length in integer nanometres. Every length is a sum of coordinate differences
-(carriers are axis-parallel, turns are quarter turns), and ties go to the lower duct ID, then the lower position
-along it, so the same cabinet gives the same ways on every machine and in every order of its records (NFR-REL-07).
-The search is a plain shortest path over a graph of tens of nodes per duct; it shares nothing with the router of
-schematic pages ([06a](06a-drafting.md)), whose lattice and prices are a page's.
+A way is the path through the graph of §8.1 from one pin's entries to the other's, the direct way and the door's
+crossing included, that runs over the fewest fronts, and of those the shortest, in integer nanometres. Every length is
+a sum of coordinate differences (carriers are axis-parallel, turns are quarter turns), and ties go to the lower duct
+ID, then the lower position along it, so the same cabinet gives the same ways on every machine and in every order of
+its records (NFR-REL-07). The search is a plain shortest path over a graph of tens of nodes per duct; it shares
+nothing with the router of schematic pages ([06a](06a-drafting.md)), whose lattice and prices are a page's.
 
 ### 8.4 One pass
 
 The planned wires (§8.5) are laid one after another in the order of the wire list
 ([08](08-connections-terminals-cables.md) §5.2). Each takes the shortest way that **has room**: a way along which no
-piece of duct goes over the project's fill limit (§8.6) with this wire in it, or the direct way where it is shorter.
-Where no way has room, the wire takes the shortest way all the same, and its duct goes over its limit (EW-LAY-008,
-§8.6). The ways not planned hold their room.
+piece of duct goes over the project's fill limit (§8.6) with this wire in it, or the direct way where it is shorter;
+it goes over the limit before it goes over a front (§8.1). Where no way has room, the wire takes the shortest way all
+the same, and its duct goes over its limit (EW-LAY-008, §8.6). The ways not planned hold their room.
 
 No second pass moves wires out of a full duct to make room for others. Route already avoids a full duct where a way
 with room exists, and the sample needs none: the fullest piece of its one duct holds 18 wires, 8 % of its area. A
@@ -306,14 +314,16 @@ amendment 4). It no longer holds (it is **stale**) when:
 - an end's device is no longer placed;
 - a duct on its way moved, changed its height, no longer reaches a stretch or a pin of the way, or is gone ("duct 1
   changed"). A duct only made wider keeps its ways: the way runs along its centreline, so its run is the same, and
-  the fill follows the new width at once.
+  the fill follows the new width at once;
+- it runs over the front of a device while the ducts give the wire a way over fewer fronts (§8.1): a duct was drawn
+  since, or an earlier version laid it ("it runs over the front of -101A2, while the ducts give it another way").
 
-Nothing else stales a way: not another wire, not a new duct (Route again uses it), not a renumbering, not the wire's
-size or colour (the fill follows them at once), and not the settings of §9 (the length follows them at once). A stale
-way keeps its length: the lists print it with "≈" ([09](09-output.md) §12 item 12), and the Connections table's
-Length from says "stale". EW-LAY-011 reports one finding per cause, a moved device or a changed duct, with its wires as
-targets: "The ways of 5 wires at -X1031 no longer hold: it moved. Route gives them new ones." (warning; error in
-release mode), with Route as its quick fix.
+Nothing else stales a way: not another wire, not any other new duct (Route again uses it), not a renumbering, not the
+wire's size or colour (the fill follows them at once), and not the settings of §9 (the length follows them at once). A
+stale way keeps its length: the lists print it with "≈" ([09](09-output.md) §12 item 12), and the Connections table's
+Length from says "stale". EW-LAY-011 reports one finding per cause, a moved device, a changed duct or a device whose
+front they run over, with its wires as targets: "The ways of 5 wires at -X1031 no longer hold: it moved. Route gives
+them new ones." (warning; error in release mode), with Route as its quick fix.
 
 **An edit on a page keeps the way.** A move to another page (which cuts the wire at a pair of interruption points), a
 junction made or gone and any other edit can make another connection the carrier of a wire. While the wire runs between
@@ -406,9 +416,10 @@ A typed length wins and stays as typed. Route still lays a typed wire, so that i
 say both: "Entered by hand. Route gives it 180 mm: clear the length to take it." No length is estimated before Route:
 a wire of the cabinet has a length when Route has laid it or when one is typed.
 
-**What a person is told.** Properties of a wire explain its length as one text with its numbers: "Routed: 772.5 mm of way,
-50 mm reserve at each end and a 300 mm door loop, rounded up to 1,175 mm"; "Stale: -X1031 moved. Route gives it a new
-way"; "No way yet: Route on page 902 gives it one, or type its length here"; "No way: -102S1 is not placed".
+**What a person is told.** Properties of a wire explain its length as one text with its numbers: "Routed: 772.5 mm of
+way, 50 mm reserve at each end and a 300 mm door loop, rounded up to 1,175 mm", and of a way over a front (§8.1) "It
+runs over a device's front: the ducts give it no other way."; "Stale: -X1031 moved. Route gives it a new way"; "No way
+yet: Route on page 902 gives it one, or type its length here"; "No way: -102S1 is not placed".
 
 **What reads the length.** The record is the one source (ADR-0018):
 
@@ -612,8 +623,9 @@ schematic page the same button routes the drawing) shows the preview. The canvas
 card is open (and the page as it was when it closes): every planned way as a line from its pins into the ducts and
 along them, in `canvas.ghost`, the ways in a duct side by side across its width; the wires to a door as one arrow
 to the hinge side with their count; and on each duct a chip with its fill where it is fullest ("8 %"; over the limit
-the chip takes the warning icon, "72 % · over 60 %"). A row of the card hovered or selected shows its way alone, in
-the accent. In the Preview tab the card:
+the chip takes the warning icon, "72 % · over 60 %"). The page of a door or a wall shows what runs on that surface
+alone: the ways between two devices of the door, and no duct's chip. A row of the card hovered or selected shows its way
+alone, in the accent. In the Preview tab the card:
 
 - the lead: "Route: cabinet +CAB. 41 wires get a way through the ducts; 3 are made on site. Nothing has changed
   yet.";

@@ -58,7 +58,7 @@ parts there are that cannot and shows them on request, greyed under "Cannot stan
 greyed, as the measure: on its row the lead says that it changes nothing ("-102F1 already has EW-GEN-MCB-1"), and
 Replace waits for another row; but for a cabinet that stands apart from its part (doc 12 §2.8) that row is Change its
 cabinet…'s way to the part's sizes, and stays, not greyed. No row is chosen for the person: a click or Down chooses one, and Replace and Enter wait
-for it.
+for it. On a greyed row Enter and a double click do what Replace does there, nothing, and say the row's reason.
 
 **A row shows what tells two candidates apart:** the part number, the maker, the description in the reader's
 language; **Data**, the values the device's symbol prints of the part ("C16", "24 V", "9 A, 24 V"), a cable's cores
@@ -93,16 +93,18 @@ lists last:
    every wire on a pin of the same name staying there: the normaliser `part_functions`), and a line says so, each
    symbol by its name as Parts shows it ("Miniature circuit breaker, 3 poles"), never its file's key. Where it
    cannot be (a wired pin the new part lacks, no symbol of the project or of a library that draws it on the page's grid
-   as the representation's type; the command carries the one the normaliser takes, `drawing_symbol`), the line says that the pages
+   as the representation's type, the new part's own symbol on another grid; the command carries the one the normaliser
+   takes, `ew_derive::placed_symbol`), the line says that the pages
    still draw it as before, why, and how to draw it anew. Both are read from the preview the command makes; the toast
    after Replace says it again. **One rule for both ways a part comes to draw otherwise:** a device is drawn as its
    part draws it, whether another part took the place of its part (here) or the part it keeps changed (Save of a part
    the project uses, §5.4; Update library, [07-algorithms](07-algorithms.md) §4.5), by the same normaliser in the same undo step. Only a wired pin the
    new drawing lacks differs: Replace by a part of another definition keeps the device as it was, with the line that
-   says why; Replace by a part of the same definition, whose pins follow the part by themselves, is refused in words
-   with the pin and the wire, as it would leave the wire on no pin; at Save and Update, one step over every device that
-   uses the part, the piece that would lose the pin stays in the project as it is, and a line of What changes names the
-   device, what is attached and the pin ([14](14-eplan-dxf-step.md) §5.2.3 rule 8). A function that
+   says why; Replace by a part of the same definition — and for a device drawn as a box without points of its own —
+   is refused in words with the pin and the wire, as it would leave the wire on no pin or on another pin (a symbol of
+   the same definition keeps its points and says where a wired point prints another number); at Save and Update, one
+   step over every device that uses the part, the piece that would lose the pin stays in the project as it is, and a
+   line of What changes names the device, what is attached and the pin ([14](14-eplan-dxf-step.md) §5.2.3 rule 8). A function that
    follows another part of its device (two parts that share a definition) does not follow this one: a replacement of
    the device's own part follows its own functions only, one of an added part only that part's functions, entry by
    entry whatever an entry's main flag. **A renamed pin** belongs to the pin, never to the name it replaced: Replace,
@@ -219,7 +221,70 @@ the first terminal and after the last, the end plate after the last terminal who
 toast says so. The Part cell of a terminal whose part has variants chooses the variant (by its number, its name or
 the part's own number): no column of its own, so that the side columns stay on show at 1920 × 1080. The strip editor
 opens with the cursor on the strip's first terminal. The place browser's detail of a part lists its variants as a
-choice and what it brings ("Comes with": kind, part, quantity and per what); the choice (`place.variant`, by a
-variant's key, name or number) is the one the Place tool it arms takes, `device.place`'s `part_variant`, kept across
-placements and named in the tool's label. A greyed row of a part no symbol draws on the page says what it is ("No
+choice and what it brings ("Comes with": kind, part, quantity and per what); what is chosen there is what is placed
+(§5.11.1). A greyed row of a part no symbol draws on the page says what it is ("No
 symbol draws a cylinder double-acting on this page").
+
+#### 5.11.1 What is placed is the part and the variant chosen
+
+**What a person chose in the device browser is one value, the part with its variant: it is made once, where the choice
+is made, and every way to a placed device carries that value unchanged into the command.** Nothing on the way reads the
+variant again from a window, which another may have replaced by then. A variant changes a part's numbers and values and
+none of its pins (§2.5), so only the command, the tool's label and the search for a free function read it.
+
+```rust
+/// What a person chose to place: a part and its variant, else the part's own numbers. (`tools/picker.rs`)
+pub struct PartChoice { /* private: the part copy, its number, its variants, the one chosen */ }
+
+impl PartChoice {
+    pub fn of(part: &CataloguePart) -> PartChoice;                  // the part's own numbers
+    pub fn choose(&mut self, variant: &str) -> Result<(), String>;  // its key, name or number; empty: the own numbers
+    pub fn has_variants(&self) -> bool;
+    pub fn copy(&self) -> Uuid;
+    pub fn variant(&self) -> Option<&str>;                          // the key
+    pub fn target(&self, members: Value) -> Value;                  // with `part`, and `part_variant` where one is chosen
+    pub fn label(&self, what: String) -> String;                    // "… · Blue" where one is chosen
+}
+```
+
+The browser holds the `PartChoice` of the part its Variant row was last used on, and gives it with that part's rows
+only; any other part's is `PartChoice::of`. Place, Enter and a double click are one action (`picker.choose`), which
+takes it from there. `place.pick`, which asks no variant, makes it with `of`; Terminal… by its Part (`named_part`). `Pick::PartFn` and
+`Pick::PartSymbol` hold the choice in place of the part's index, so nothing is armed for a part without one, and
+`target` alone writes a placement's `part`.
+
+| Place | What it does with the choice |
+|---|---|
+| The browser's Variant row (`place.variant`) | sets the `PartChoice` of the current row's part |
+| Arming (`arm`) | reads the `Pick` |
+| The strip chooser (`PendingTerminal`) | holds the choice, with the template entry or the symbol chosen |
+| The Place tool: a new device, a terminal, a part added to a device by J | the target holds the choice |
+| A free function of a device of the part (`template_slots`, "join -K1") | with a variant chosen, only a device of that variant is filled, else a new one is made; the row's "join -K1" follows the Variant row, and an armed tool follows `place.variant`. With the own numbers, any device of the part, as its row says |
+| A box (`arm_black_box`, `BoxTarget::Part`), from Device or Black box: a card, a CPU, a valve terminal | the target holds the choice; `box.black` takes `part_variant` |
+| The bus symbol (`arm_part_ports`, `BoxTarget::Ports`) | the target holds the choice; `from_part` of `bus.place_ports` takes an optional `part_variant` |
+| Put a station on this page, "A new station" (`put_station_part`), on a bus page and on an electrical one | holds the choice and arms with it on both |
+| A valve terminal's position (Fill…, Replace…: `fill_cell`) | `valve.set_positions` and `valve.set_occupancy` take an optional `part_variant` beside `part`: a valve made there, or one that takes another part, has it, absent the own numbers. A valve that has the part already changes its variant alone, by the edit of the Variant row of Properties; without the member the commands leave its variant as it is |
+| `place.variant` while a tool is armed | sets the armed tool's choice, a box's and a bus symbol's too |
+
+Two ways ask no variant and place the own numbers: Use it now on a new part's toast, and
+`place.pick` in a script (`place.variant` after it chooses). **One more like the one that stands there has its variant:**
+Place terminals… in a terminal's menu, Terminal…, which proposes the part and variant of the strip's last terminal and
+names the variant in its Part list, and Add valve and Fill down on a valve terminal. No part is dragged from the browser onto a page; what is
+dragged from a navigator is a function or a device the project has, with the variant it has.
+
+| What a person does | The window says |
+|---|---|
+| EW-GEN-TRM-1, Variant Blue, Place; no strip in the project | "The terminal goes on a new terminal strip: click where it is to stand."; at the pointer "terminal 1 on the new strip (no tag yet) · Blue". Placed: blue, and the parts list has 1 × EW-GEN-TRM-1-BU |
+| The same with a strip in the project | the strip chooser; -X1031 chosen, at the pointer "terminal 3 on -X1031 · Blue"; the same line in the parts list. The chooser offers the strips there are; a new one is made first, with New terminal strip |
+| A CPU of one's own, drawn as a box, with a variant of one's own, "24 V" | "… has no symbol of its own and is drawn as a box …"; at the pointer "new device CPU-OWN · 24 V". The parts list has the variant's number |
+| The same on a bus page | its bus symbol at the pointer with the same words and the same line in the parts list |
+| The project has a station of that part this page does not draw | Put a station on this page asks. "A new station" goes on with "new device CPU-OWN · 24 V"; "Put -1A1 here" draws -1A1 with the variant it has |
+| A second click with the tool still armed | the same part and variant. After a box placed by one click the tool gives way to Select; the browser opened again starts at the own numbers |
+| A part without variants | no Variant row and no "·" in the label |
+
+**An older project** opens and prints as it did: nothing stored changes. A device placed without its variant keeps the
+part's own numbers, since nothing tells it from one meant so; its Variant row in Properties gives it the variant. The
+new members of the three commands are left out where no variant is chosen, so an older command log replays unchanged.
+
+**Left out:** a Variant field in Terminal…, in Drive a cylinder…, in the station view's catalogue and in the positions
+table; a variant the browser remembers between two openings; a check that looks for devices placed without their variant.

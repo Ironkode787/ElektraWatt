@@ -21,7 +21,9 @@ use std::sync::atomic::AtomicBool;
 
 use ew_api::ew_jobs::{Gate, Job, JobCtl, JobEnd, JobError, JobOptions, Progress, Waker};
 use ew_api::file::{FileSetError, Staged, write_file_set};
-use ew_api::output::{CsvOptions, DXF_SET_EXTENSIONS, DxfExportJob, ExportJob, Table, WorkbookMeta};
+use ew_api::output::{
+    CsvOptions, DXF_SET_EXTENSIONS, DxfExportJob, ExportJob, PageFinding, Table, WorkbookMeta,
+};
 
 use crate::key;
 use crate::strings;
@@ -119,7 +121,7 @@ pub enum JobStatus {
 }
 
 /// What the export job's body hands back.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ExportDone {
     /// The pages of the PDF.
     pub pages: usize,
@@ -127,6 +129,8 @@ pub struct ExportDone {
     pub kinds: ew_api::output::PageKinds,
     /// The bytes written.
     pub bytes: usize,
+    /// The folios of a DXF set's pages with shapes drawn whole ([`PageFinding::DrawnWhole`]).
+    pub drawn_whole: Vec<String>,
 }
 
 /// One entry of the Jobs pane.
@@ -573,6 +577,7 @@ fn export_body(
         pages,
         kinds,
         bytes: bytes.len(),
+        drawn_whole: Vec::new(),
     })
 }
 
@@ -617,6 +622,10 @@ fn dxf_body(job: DxfExportJob, ctl: &JobCtl, dir: &Path, hooks: &TestHooks) -> R
         pages: set.files.len(),
         kinds: set.kinds,
         bytes: files.iter().map(|(_, b)| b.len()).sum(),
+        drawn_whole: (set.findings.iter())
+            .filter(|f| f.finding == PageFinding::DrawnWhole)
+            .map(|f| f.folio.clone())
+            .collect(),
     })
 }
 

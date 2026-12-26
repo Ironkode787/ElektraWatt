@@ -364,7 +364,7 @@ fn changed_since_a_release_lists_the_labels_it_will_print() {
         // Its For says where the label goes: the pushbutton's place in the door.
         of("Device labels")
             .iter()
-            .any(|n| n.starts_with("-102S7 · Door, page 904 · ") && n.ends_with(" · -102S7")),
+            .any(|n| n.starts_with("+CAB-102S7 · Door, page 904 · ") && n.ends_with(" · -102S7")),
         "{printed:?}"
     );
     let wires = of("Wire markers");

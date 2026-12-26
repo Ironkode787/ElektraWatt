@@ -14,8 +14,8 @@ use ew_mltext::{Ident, MlText};
 use std::sync::Arc;
 
 use ew_schema::{
-    Device, DeviceAspects, DeviceLink, DeviceLinkKind, Extra, FnDef, FnRole, Kind, LibCopy, Page, PartUse,
-    Representation, SensorPosition, StructureAssignment, TagScheme, TagSpec,
+    Device, DeviceAspects, DeviceLink, DeviceLinkKind, Extra, FnDef, FnRole, Kind, LibCopy, Page, Part,
+    PartUse, Representation, SensorPosition, StructureAssignment, TagScheme, TagSpec, TemplateFn,
 };
 use ew_units::{Nm, Pt2};
 use schemars::JsonSchema;
@@ -25,6 +25,7 @@ use crate::command::{Command, Outcome};
 use crate::commands::device::insert_function;
 use crate::error::CmdError;
 use crate::meta::CommandMeta;
+use crate::normalise::part_functions::{followed, says_other_grid, symbol_for};
 use crate::proxy::{IdentS, UuidS};
 use crate::tx::TxBuilder;
 
@@ -184,6 +185,9 @@ impl Command for AttachChildren {
                     swaps.push((*holder, old));
                     continue;
                 }
+                if let Some(why) = crate::commands::fluid::numbered_only(tx, self.parent, *holder, *p) {
+                    return tx.reject(why);
+                }
                 return tx.reject(text!(
                     "refusal-assembly-position-held",
                     p.to_string(),
@@ -294,15 +298,8 @@ pub(crate) fn cells_in(tx: &TxBuilder<'_>, terminal: Id<Device>) -> Vec<CellIn> 
         else {
             continue;
         };
-        let mut children = tx.children_of(m);
-        children.sort();
         for p in 1..=u32::from(count) {
-            let holder = children.iter().copied().find(|c| {
-                tx.get::<Device>(*c).is_some_and(|d| {
-                    d.position == Some(p)
-                        && (d.kind == Some(ew_schema::DeviceKind::BlankingPlate) || is_valve_device(tx, *c))
-                })
-            });
+            let holder = crate::commands::fluid::child_at(tx, m, p).map(|d| d.id);
             out.push((m, p, holder));
         }
     }
@@ -513,26 +510,26 @@ pub(super) fn supply_of(tx: &TxBuilder<'_>, terminal: Id<Device>) -> Option<Id<e
     })
 }
 
-/// The symbol that draws a function on FnDef copy `def` in a valve terminal's box on `page`: the lowest-ID
-/// embedded fluid symbol on the page's grid that draws `def`; `None` when the project embeds none (the window embeds
-/// it with the command that fills a position, `Session::cell_copies`).
+/// The symbol that draws a function of FnDef copy `def`, following template entry `entry`, in a valve terminal's box on
+/// `page` ([`symbol_for`]); `None` when the project embeds none for the page's grid (the window embeds it with the command
+/// that fills a position, `Session::cell_copies`).
 pub(crate) fn cell_symbol(
     tx: &TxBuilder<'_>,
+    entry: Option<&TemplateFn>,
     def: Id<FnDef>,
     page: Id<Page>,
 ) -> Option<Id<ew_schema::SymbolDef>> {
     let grid = tx.get::<Page>(page)?.grid;
-    tx.iter::<LibCopy<ew_schema::SymbolDef>>()
-        .into_iter()
-        .find(|s| {
-            s.item.rep_type == ew_schema::RepType::Fluid
-                && s.item.grid == grid
-                && ew_ids::v5::lib_copy_id::<FnDef>(
-                    s.item.fndef.library.as_uuid(),
-                    s.item.fndef.item.as_uuid(),
-                ) == def
-        })
-        .map(|s| s.id)
+    symbol_for(tx, entry, def, &ew_schema::RepType::Fluid, grid)
+}
+
+/// The FnDef copy of function `f` and the template entry it follows.
+fn def_and_entry(tx: &TxBuilder<'_>, f: Id<ew_schema::Function>) -> Option<(Id<FnDef>, Option<TemplateFn>)> {
+    let func = tx.get::<ew_schema::Function>(f)?;
+    let entry = (func.device.and_then(|d| tx.get::<Device>(d)))
+        .and_then(|d| followed(tx, &d.parts, &func, None))
+        .and_then(|(part, n)| Some(tx.get::<LibCopy<Part>>(part)?.item.function_template[n].clone()));
+    Some((func.def, entry))
 }
 
 /// A new upright representation of `function` with symbol copy `symbol` at `pos` on `page` (a valve in its cell,
@@ -684,11 +681,10 @@ pub(crate) fn seat_reps(tx: &mut TxBuilder<'_>, parent: Id<Device>) -> Result<()
         else {
             continue;
         };
-        let (Some(def), Some((b, frame, held))) = (tx.get::<ew_schema::Function>(f).map(|f| f.def), home(i))
-        else {
+        let (Some((def, entry)), Some((b, frame, held))) = (def_and_entry(tx, f), home(i)) else {
             continue;
         };
-        if let Some(symbol) = cell_symbol(tx, def, b.page) {
+        if let Some(symbol) = cell_symbol(tx, entry.as_ref(), def, b.page) {
             let extent = tx
                 .get::<LibCopy<ew_schema::SymbolDef>>(symbol)
                 .and_then(|s| ew_derive::graphics_x_extent(&s.item));
@@ -700,8 +696,12 @@ pub(crate) fn seat_reps(tx: &mut TxBuilder<'_>, parent: Id<Device>) -> Result<()
                 None,
             )?;
         } else if let Some(valve) = holder.filter(|v| put_on_position(tx, *v)) {
-            // A valve put on its position without a symbol for its cell (a script without `copies`) says so.
-            tx.notice_naming(valve, |tag| text!("notice-valve-not-in-cell", tag));
+            // A valve put on its position without a symbol for its cell says so: its own stands on another grid, or the
+            // project holds none (a script without `copies`).
+            let grid = tx.require::<Page>(b.page)?.grid;
+            if !says_other_grid(tx, valve, entry.as_ref(), grid) {
+                tx.notice_naming(valve, |tag| text!("notice-valve-not-in-cell", tag));
+            }
         }
     }
     if let Some((first, frame, _)) = home(0).filter(|(_, frame, _)| !frame.cuts().0) {
@@ -713,7 +713,7 @@ pub(crate) fn seat_reps(tx: &mut TxBuilder<'_>, parent: Id<Device>) -> Result<()
                     .into_iter()
                     .find(|d| ew_derive::is_supply_def(&d.item))
                     .map(|d| d.id)
-                    .filter(|d| cell_symbol(tx, *d, first.page).is_some());
+                    .filter(|d| cell_symbol(tx, None, *d, first.page).is_some());
                 match def {
                     Some(def) => Some(insert_function(tx, Some(terminal), def, FnRole::Aux)?),
                     None => None,
@@ -721,8 +721,8 @@ pub(crate) fn seat_reps(tx: &mut TxBuilder<'_>, parent: Id<Device>) -> Result<()
             }
         };
         if let Some(f) = supply.filter(|f| !drawn(tx, *f))
-            && let Some(def) = tx.get::<ew_schema::Function>(f).map(|f| f.def)
-            && let Some(symbol) = cell_symbol(tx, def, first.page)
+            && let Some((def, entry)) = def_and_entry(tx, f)
+            && let Some(symbol) = cell_symbol(tx, entry.as_ref(), def, first.page)
         {
             // The terminal's own supply prints its ports, not the terminal's tag a second time.
             let own = tx.get::<ew_schema::Function>(f).and_then(|f| f.device) == Some(terminal);
@@ -1215,6 +1215,9 @@ impl Command for AddValve {
         let position = match self.position {
             Some(p) => {
                 if let Some(holder) = taken.get(&(false, p)) {
+                    if let Some(why) = crate::commands::fluid::numbered_only(tx, self.module, *holder, p) {
+                        return tx.reject(why);
+                    }
                     // The module and the holder in words.
                     return tx.reject(text!(
                         "refusal-valve-position-held",

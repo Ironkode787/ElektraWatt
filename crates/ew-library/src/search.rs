@@ -7,8 +7,8 @@
 //! 1. with a compatibility filter, compatible parts before the others (doc 07 §4.3: "offers MCB 1P+N parts first");
 //!    when the filter names the function's FnDef ([`FnCompat::fndef`]), the parts whose function
 //!    template declares that FnDef come before the other compatible ones;
-//! 2. the rank tier: exact `pn_norm` (1), `pn_norm` prefix (2), trigram substring (3), full text or what the part is
-//!    for (4); a query without text lists every part in tier 0;
+//! 2. the rank tier: exact `pn_norm` (1), `pn_norm` prefix (2), trigram substring (3), every word typed at the start of
+//!    a word of the part or what the part is for (4), a word typed inside a word (5, [`ew_mltext::found`]); a query without text lists every part in tier 0;
 //! 3. inside a tier: the parts found by what they are for ([`PartQuery::purpose_categories`],
 //!    [`PartQuery::purpose_kinds`]) before the others, then parts the project holds, then the caller's boost list
 //!    (favourites, recently used);
@@ -90,7 +90,7 @@ pub struct PartHit {
     /// Whether the part's function template declares [`FnCompat::fndef`] (the same library and item at any version);
     /// `None` without a filter or without `fndef`.
     pub same_fndef: Option<bool>,
-    /// 0 (no text), 1 exact part number, 2 prefix, 3 trigram, 4 full text or what it is for.
+    /// 0 (no text), 1 exact part number, 2 prefix, 3 trigram, 4 full text or what it is for, 5 inside a word.
     pub rank_tier: u8,
     /// Whether the part was found by what it is for ([`PartQuery::purpose_categories`], [`PartQuery::purpose_kinds`]).
     pub purpose: bool,

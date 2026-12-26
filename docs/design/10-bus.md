@@ -128,8 +128,9 @@ present only on a connector or device with a termination switch (FR-BUS-004).
     editor refuses in words, and takes back, an edit of a bus symbol of one's own that puts a text outside the body or
     into a socket's way out, on any of the four edges.
   - **Placing.** `bus.place_ports` draws the symbol in one step, for a new device of a part (from the device browser,
-    the template functions made as `device.place` makes them, none drawn there) or an existing one (Place here, or
-    Place port `<interface>` on a station's row while a bus-topology page is shown, and the Bus panel's Ports not
+    with the variant chosen there, [07](07-choose-part.md) §5.11.1; the template functions made as
+    `device.place` makes them, none drawn there) or an existing one
+    (Place here, or Place port `<interface>` on a station's row while a bus-topology page is shown, and the Bus panel's Ports not
     drawn yet). Each interface takes the function that carries it, else a port-less bus-port function of the
     device, else a new port function of its bus's starter FnDef (the PROFINET port's for a bus without one), whose
     port it gets as N5 gives one. `replace` names representations of the same device on the page that the symbol

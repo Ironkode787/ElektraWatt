@@ -34,8 +34,8 @@ use crate::navigators::paste::{parse_tsv, write_tsv};
 use crate::navigators::pattern::Template;
 use crate::navigators::table::{
     CellEdit, CellValue, Compiled, Gesture, GestureCell, GestureKind, MemberBase, STRIP_ROUTE, TableMode,
-    cell_text, compile, define_point, gesture_rows, mark_conflicts, pattern_texts, route_type, row_targets,
-    row_terminal, rows_word, strip_route, strip_targets,
+    cell_text, compile, define_point, gesture_rows, mark_conflicts, pattern_texts, route_type, row_deck,
+    row_targets, row_terminal, rows_word, strip_route, strip_targets,
 };
 use crate::navigators::table::{GestureCellText as _, TableGesture};
 use crate::properties::{Card, Decision, PendingEdit, policy};
@@ -138,7 +138,7 @@ fn strip_edit_of(path: &str, row: &str, targets: &[Uuid], text: &str) -> Option<
     }
     if path.starts_with("bridge_part:") {
         return Some(StripEdit::BridgePart {
-            terminals: vec![row_terminal(row)?],
+            terminals: vec![row_deck(row)?],
             part: text.to_owned(),
         });
     }
@@ -1238,7 +1238,7 @@ impl Whole {
         };
         let i = view.rows[r];
         // F2 on the Bridge cell over the marked rows of two or more terminals bridges them, each at the level its row
-        // is (its symbol of that level, else the terminal); fewer rows say how a bridge is made, below.
+        // is (drawn or not, carrying `row_deck` into the selection); fewer rows say how a bridge is made, below.
         if kind == NavKind::Strips && view.table.columns[col].key == "bridge" {
             let rows: Vec<&NavNode> = view
                 .acted
@@ -1247,17 +1247,37 @@ impl Whole {
                 .filter(|n| row_terminal(&n.key).is_some())
                 .collect();
             if rows.len() >= 2 {
-                let items: Vec<ew_dl::EntityRef> = rows
-                    .iter()
-                    .flat_map(|n| match n.drawables.first() {
-                        Some(d) => vec![d.record],
-                        None => n.records.clone(),
-                    })
-                    .map(ew_dl::EntityRef)
-                    .collect();
+                let mut decks: std::collections::BTreeMap<Uuid, std::collections::BTreeSet<u8>> =
+                    std::collections::BTreeMap::new();
+                let mut drawn: std::collections::BTreeSet<Uuid> = std::collections::BTreeSet::new();
+                for n in &rows {
+                    if let Some((terminal, level)) = row_deck(&n.key) {
+                        decks.entry(terminal).or_default().insert(level);
+                        if !n.drawables.is_empty() {
+                            drawn.insert(terminal);
+                        }
+                    }
+                }
+                let mut items: Vec<ew_dl::EntityRef> = Vec::new();
+                for n in &rows {
+                    match n.drawables.first() {
+                        Some(d) => items.push(ew_dl::EntityRef(d.record)),
+                        None => {
+                            for &u in &n.records {
+                                if !drawn.contains(&u) {
+                                    items.push(ew_dl::EntityRef(u));
+                                }
+                            }
+                        }
+                    }
+                }
                 self.tools
                     .selection
-                    .apply(&crate::tools::SelectionChange::Replace(items));
+                    .apply_with_decks(&crate::tools::SelectionChange::Replace(items), decks);
+                let generation = self.tools.selection.generation;
+                if let Some(n) = self.generic_mut(NavKind::Strips) {
+                    n.applied = Some(generation);
+                }
                 return self.act_strip_bridge();
             }
         }
@@ -1793,24 +1813,33 @@ impl Frame {
 
 impl Whole {
     /// `table.clear` (Delete): the cursor column of the marked rows (else the cursor row) cleared; in the Strips table
-    /// with the cursor in its key column (Strip), their terminals deleted.
+    /// with the cursor in its key column (Strip) or in no cell, their terminals deleted.
     pub(crate) fn act_table_clear(&mut self, p: &Map<String, Value>) -> Outcome {
         let kind = or_return!(self.table_kind(p));
         let Some(view) = self.table_view(kind) else {
             return Outcome::Done;
         };
+        // Without a cell, or with the cursor in the Strips table's key column, the rows are chosen whole: Delete
+        // deletes them.
+        if kind == NavKind::Strips
+            && !view.acted.is_empty()
+            && view.cursor_col.is_none_or(|c| view.table.columns[c].key_column)
+            && let Some(out) = self.delete_strip_rows()
+        {
+            return out;
+        }
         let Some(col) = view.cursor_col else {
             return Outcome::Done;
         };
         if view.acted.is_empty() {
             return Outcome::refused(key!("reason-no-nav-row"));
         }
-        // With the cursor in the Strips table's key column the rows are chosen whole: Delete deletes them.
-        if kind == NavKind::Strips
-            && view.table.columns[col].key_column
-            && let Some(out) = self.delete_strip_rows()
-        {
-            return out;
+        // With the cursor in the Medium table's key column (Medium) Delete deletes the medium rows rather than trying
+        // to empty a medium's name.
+        if kind == NavKind::Media && view.table.columns[col].key_column {
+            let mut params = Map::new();
+            params.insert("kind".into(), Value::String(kind.word().to_owned()));
+            return self.act_navigator_delete(&params);
         }
         let cells: Vec<GestureCell> = view
             .acted
@@ -1865,9 +1894,26 @@ impl Whole {
                 id: Id::from_uuid(w.0),
             }))
             .collect();
+        let removed = {
+            let q = session.query();
+            let uses = (terminals.iter())
+                .filter_map(|t| q.devices().get(Id::from_uuid(*t)))
+                .flat_map(|d| d.parts.iter());
+            crate::tools::RemovedTerminals {
+                count: terminals.len(),
+                words: session.terminals_in_words(terminals),
+                parts: uses
+                    .filter_map(|u| Some(q.parts().get(u.part.copy)?.item.part_number.to_string()))
+                    .collect(),
+                bridges: (session.bridges().into_iter())
+                    .filter(|b| b.terminals.iter().any(|(t, ..)| terminals.contains(t)))
+                    .map(|b| (b.words(), b.terminals.iter().map(|(t, l, _)| (*t, *l)).collect()))
+                    .collect(),
+            }
+        };
         let cables = self.cables_of(wires.iter().map(|w| w.0));
         let out = self.commit_from_host(&DeleteSelection { targets });
-        if out == Outcome::Done && !wires.is_empty() {
+        if out == Outcome::Done {
             self.tools.result_note = Some(crate::tools::ResultNote::Deleted {
                 names: Vec::new(),
                 wires: Vec::new(),
@@ -1875,6 +1921,7 @@ impl Whole {
                 unplaced: Vec::new(),
                 undrawn: Vec::new(),
                 cables,
+                removed: Some(removed),
             });
         }
         out

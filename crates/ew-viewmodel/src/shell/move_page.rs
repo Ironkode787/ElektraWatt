@@ -181,6 +181,7 @@ impl Frame {
             rows,
             lead,
             made: None,
+            title: None,
         };
         Some(self.preview_host_card_as(cmd, reason, origin))
     }

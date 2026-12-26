@@ -293,6 +293,12 @@ pub(crate) fn chooser(
                 0.0,
             )
             .clicked();
+        // An imported element no part of its kind can stand for: another kind may be what it is.
+        if let Some(what) = shell.part_element_link()
+            && crate::components::link(ui, egui::Link::new(&what.label)).clicked()
+        {
+            events.push(Event::Action(what.id, what.params));
+        }
     });
     let naming = words.is_some();
     let opened = opened || preset;

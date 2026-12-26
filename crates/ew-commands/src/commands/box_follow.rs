@@ -13,7 +13,6 @@ use ew_schema::{
 };
 use ew_units::{Nm, Orient2, Pt2};
 
-use crate::commands::common::function_cp_indices;
 use crate::commands::connection::follow_moved_cps;
 use crate::error::CmdError;
 use crate::tx::TxBuilder;
@@ -36,6 +35,7 @@ pub(crate) fn follow_part_boxes(
     tx: &mut TxBuilder<'_>,
     part: Id<Part>,
     remap: &BTreeMap<(Id<Function>, u16), u16>,
+    dropped: &BTreeSet<(Id<Function>, u16)>,
 ) -> Result<(), CmdError> {
     let devices: Vec<std::sync::Arc<Device>> = tx
         .iter::<Device>()
@@ -43,32 +43,57 @@ pub(crate) fn follow_part_boxes(
         .filter(|d| d.parts.iter().any(|u| u.part.copy == part))
         .collect();
     for dev in devices {
-        // A PLC card's pins the part gains are drawn by no box: the card's row says how many are drawn, and Draw the
-        // rest on pages of their own draws them (doc 10 §3.6).
-        let card = crate::normalise::channel_instantiation::module_section(tx, &dev)
-            .is_some_and(|plc| plc.pin_of.is_some());
         for f in tx.functions_of_device(dev.id) {
-            let Some(func) = tx.get::<Function>(f) else {
-                continue;
-            };
-            let cps = function_cp_indices(tx, &func, &dev);
-            let reps: Vec<std::sync::Arc<Representation>> = (tx.reps_of_function(f).into_iter())
-                .filter_map(|rid| tx.get::<Representation>(rid))
-                .collect();
-            // The pins each box draws, as the part numbers them now.
-            let drawn = |rep: &Representation| -> BTreeSet<u16> {
-                (rep.box_.iter().flat_map(|b| &b.cps))
-                    .map(|c| remap.get(&(f, c.idx)).copied().unwrap_or(c.idx))
-                    .collect()
-            };
-            for rep in &reps {
-                let elsewhere: BTreeSet<u16> = (reps.iter())
-                    .filter(|r| r.id != rep.id && r.functions.first() == Some(&f))
-                    .flat_map(|r| drawn(r))
-                    .collect();
-                follow_box(tx, rep, f, &cps, remap, (card, &elsewhere))?;
-            }
+            follow_function_boxes(tx, &dev, f, &|idx| {
+                (!dropped.contains(&(f, idx))).then(|| remap.get(&(f, idx)).copied().unwrap_or(idx))
+            })?;
         }
+    }
+    Ok(())
+}
+
+/// The drawn boxes of function `f` on `dev` after its part changed: each kept CP moves through `map_cp` (`None`: gone
+/// from the new part), unwired gone CPs leave, and new CPs of the function are placed after the last CP of the edge
+/// that holds the highest-indexed CP (a PLC card's box takes none: its row says how many of its pins are drawn, doc 10
+/// §3.6). Shared by `part.edit_copy`, `library.update` and `part_functions`.
+pub(crate) fn follow_function_boxes(
+    tx: &mut TxBuilder<'_>,
+    dev: &Device,
+    f: Id<Function>,
+    map_cp: &dyn Fn(u16) -> Option<u16>,
+) -> Result<(), CmdError> {
+    if tx.get::<Function>(f).is_none() {
+        return Ok(());
+    }
+    // A PLC card's pins the part gains are drawn by no box: the card's row says how many are drawn, and Draw the
+    // rest on pages of their own draws them (doc 10 §3.6).
+    let card = crate::normalise::channel_instantiation::module_section(tx, dev)
+        .is_some_and(|plc| plc.pin_of.is_some());
+    // Ask the owner (`ew_derive::FunctionCps`) which connection points `f` has now and whether each comes from a part
+    // pattern (`cp.pin.is_some()`): a box whose part names no pins keeps its own named pins (`box_pin_cps`) with
+    // their `BoxCp.name` intact.
+    let cps: BTreeMap<u16, bool> = {
+        let q = ew_derive::Q::new(tx.planning_model()?);
+        q.get::<ew_derive::FunctionCps>(f)
+            .iter()
+            .map(|c| (c.idx, c.pin.is_some()))
+            .collect()
+    };
+    let reps: Vec<std::sync::Arc<Representation>> = (tx.reps_of_function(f).into_iter())
+        .filter_map(|rid| tx.get::<Representation>(rid))
+        .collect();
+    // The pins each box draws, as the part numbers them now.
+    let drawn = |rep: &Representation| -> BTreeSet<u16> {
+        (rep.box_.iter().flat_map(|b| &b.cps))
+            .filter_map(|c| map_cp(c.idx))
+            .collect()
+    };
+    for rep in &reps {
+        let elsewhere: BTreeSet<u16> = (reps.iter())
+            .filter(|r| r.id != rep.id && r.functions.first() == Some(&f))
+            .flat_map(|r| drawn(r))
+            .collect();
+        follow_box(tx, rep, f, &cps, map_cp, (card, &elsewhere))?;
     }
     Ok(())
 }
@@ -178,14 +203,15 @@ pub(crate) fn follow_bus_symbols_of(
     Ok(done)
 }
 
-/// One box of [`follow_part_boxes`]: the box `rep` of function `f`, whose CPs are `cps` now. It takes no CP that
-/// another box of `f` draws (`elsewhere`: a card drawn as several boxes) and, for a PLC card (`card`), no CP at all.
+/// One box of [`follow_function_boxes`]: the box `rep` of function `f`, whose CPs are `cps` now (each mapped to
+/// whether a part pattern supplies it: `true` clears `BoxCp.name`, `false` keeps it). It takes no CP that another box
+/// of `f` draws (`elsewhere`: a card drawn as several boxes) and, for a PLC card (`card`), no CP at all.
 fn follow_box(
     tx: &mut TxBuilder<'_>,
     rep: &Representation,
     f: Id<Function>,
-    cps: &BTreeSet<u16>,
-    remap: &BTreeMap<(Id<Function>, u16), u16>,
+    cps: &BTreeMap<u16, bool>,
+    map_cp: &dyn Fn(u16) -> Option<u16>,
     (card, elsewhere): (bool, &BTreeSet<u16>),
 ) -> Result<(), CmdError> {
     let Some(b) = rep.box_.as_ref().filter(|b| b.slots.is_none()) else {
@@ -210,14 +236,22 @@ fn follow_box(
     let mut kept: Vec<BoxCp> = b
         .cps
         .iter()
-        .map(|c| BoxCp {
-            idx: remap.get(&(f, c.idx)).copied().unwrap_or(c.idx),
-            ..c.clone()
+        .filter_map(|c| {
+            let idx = map_cp(c.idx)?;
+            let from_part = cps.get(&idx).copied();
+            (from_part.is_some() || ends_here(tx, idx)).then(|| BoxCp {
+                idx,
+                name: if from_part == Some(true) {
+                    None
+                } else {
+                    c.name.clone()
+                },
+                ..c.clone()
+            })
         })
-        .filter(|c| cps.contains(&c.idx) || ends_here(tx, c.idx))
         .collect();
     let new: Vec<u16> = cps
-        .iter()
+        .keys()
         .copied()
         .filter(|i| !card && !elsewhere.contains(i) && !kept.iter().any(|c| c.idx == *i))
         .collect();

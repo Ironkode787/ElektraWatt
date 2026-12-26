@@ -75,7 +75,8 @@ is a second format, read as narrowly as the part file: a few attributes of one v
 
    Such a part reads no function, neither its templates nor its macro: it has no piece and no pin. A tube part's
    template on a connection (EPLAN's category 4, whose designation is the connection's colour or number) gives its
-   colour, `fluid.tube.colour`, where the designation is a colour code as EW writes one (BU, BK, GNYE), else nothing.
+   colour, `fluid.tube.colour`, where the designation is a colour code of EW (BU, BK, GNYE) in any letter case; another
+   word is said and left out (EW-IMP-002), a number says nothing.
    Every other part's kind follows its pieces (doc 07 §5.14 rule 3): a product group names no valve's way and no
    cylinder's acting, and the import takes no piece from one.
 2. **Where the functions come from.** A part's function templates; a part with none, the functions of its schematic
@@ -197,7 +198,7 @@ says, row by row, where the pieces came from and what each lacks: "Row 3, EXA.10
 EXA.100200, comes in without what a list or a check needs of it: Without a piston rod diameter, air consumption and
 force pass this cylinder by. …". Save 7 to My parts writes them. Opened, the cylinder is a Cylinder drawn as
 "Cylinder, double-acting" with ports 1 and 2, each with Port thread G1/8; Piston diameter 32 and Stroke 100 carry
-"Read from its type CY-32-100-XA.";
+"Its type CY-32-100-XA reads the same.";
 Piston rod diameter is empty and Lacks something marks it. The solenoid valve is a Valve, "5/2 valve, solenoid and
 spring", ports 1 to 5, its coil x1, x2, Solenoids 14, and Coil voltage asked. The piloted valve is "5/2 valve, pilot
 and spring" with its pilot port 14 and no coil. The flow control is a Flow or check valve drawn as the one-way flow
@@ -467,6 +468,10 @@ target_b = "Ziel 2"
 - Header row and CSV dialect (delimiter, decimal mark, encoding) are auto-detected on the first 20 rows; the user
   confirms or edits the mapping, which is saved in the company basic project for the next file. Column names are
   localised in EPLAN, so presets per UI language ship as data.
+- **What a name says.** A designation that begins with `=` or `+` has its place before the last `-`, kept under
+  `eplan.structure`; any other is the tag, whole (`-A1-K1`), with the letters of its last level that has any. A terminal called `PE`,
+  alone or with a number on either side (`PE1`, `PE.2`, `PE-3`, `1PE`), is a PE terminal; one called `PEN` is an ordinary one, and EW-IMP-008
+  names it. No report claims a rail bond ([08](08-connections-terminals-cables.md) §6.4).
 - Full DTs (`=P01+J-E-2416-102F2:13`, `+J-E-2416-X1031:1`) are parsed by `ew-rds`; devices are created unplaced, with functions whose
   CPs are created on demand by designation; connections join CPs without graphics. Consecutive same-designation
   terminals with rising levels fold into one multi-level terminal (EW-IMP-207, [08](08-connections-terminals-cables.md)
@@ -528,11 +533,12 @@ emits a project without drawings: unplaced devices with a black-box function, st
 designation folded, EW-IMP-207), connections between terminals only (at the levels the map's `from_level` and
 `to_level` columns name, above), since a device's connection points need its part
 (an end that no terminal answers is EW-IMP-003); an unmapped column is EW-IMP-206, and so is an optional mapped column
-the table lacks (a required one refuses the file); a terminal listed twice in a diagram, and a level that is no number
+the table lacks (a required one refuses the file, and so does a mapped column that stands twice); a row that repeats the
+header is no row; a terminal listed twice in a diagram, and a level that is no number
 (taken as 1), are said; the part column of a terminal diagram is read (`eplan.part`, as a device's); the lineage is `eplan` anchored on the
 mapping's key, so a newer export keeps the IDs. EW-IMP-206 and -207 are rules of the EW-IMP pack. `ew import
 eplan-report` writes the new project; the window's File ▸ Import… offers the mappings that fit the file's headers and
-has the column mapper: the detected columns (the header row found below a title), a kind of report and a member per column, saved under the file's source key as `eplan-report-<key>.toml` in the configuration directory, which the next file of the scheme is offered first; `File ▸ Import…` is the one entry for every file: a csv or xlsx that no mapping fits and that reads as no parts table asks for the mapper or the parts import. **Not built:** the picture and the drilling positions
+has the column mapper: the detected columns (the header row found below a title), a kind of report and a member per column, saved under the file's source key as `eplan-report-<key>.toml` in the configuration directory, which the next file of the scheme is offered first; the new project opens on its migration report, as a QElectroTech import and a re-import do (`show_import_findings`), and the toast counts the findings; a file with more than 1,000 findings ends with one EW-IMP-001 line that counts the rest; `File ▸ Import…` is the one entry for every file: a csv or xlsx that no mapping fits and that reads as no parts table asks for the mapper or the parts import. **Not built:** the picture and the drilling positions
 (above), device connection points from a report, a re-import of a report into an existing project, import as a copy
 (FR-IMP-045, Could). The fuzz targets `edz_7z`, `edz_zip`, `parts_xml` and `eplan_table` are the hostile corpus's
 `eplan/` class read by `eplan_part_inputs` (the repository has no fuzz crate).
@@ -603,7 +609,9 @@ a layout) when the header's extents hold the converted geometry (its `$EXTMIN` b
 0.01 mm), else the top of the converted geometry: extents that do not hold the drawing are stale and would put it off
 the sheet. `\U+XXXX` escapes are resolved in every code page, a pair of surrogate units as the one character. A unitless drawing is refused with EW-IMP-251's words until the
 caller names the unit (`--units`, or the dialog, which offers millimetres). Each import is a new graphic page; a
-second import of the same file is a copy (§2.3).
+second import of the same file is a copy (§2.3). In the window a page or an underlay whose import has findings (other
+than the DWG conversion provenance note EW-IMP-257) says how many in its toast, and Messages opens on the migration
+report, as after a QElectroTech or an EPLAN import.
 
 ### 6.2 Import targets
 
@@ -633,9 +641,11 @@ Steps 1 to 4, 6 and 7 run in `ew-import-dxf` for every named block; each block o
 drawing in Parts (its Import… takes a `.dxf`; `ew import dxf --as symbol --library <dir>` saves the drafts),
 whose connection-point tool is step 5 and whose save is step 8. A block that moves a CP more than 0.1 mm reports
 EW-IMP-256 with the uniform scale that would put the CP spacing on the grid, in the draft's details only (no shipped
-rule: a draft is no project). **Part
+rule: a draft is no project). The details also name what the import left out of the block, in the words of a page
+import's report, and a block that lost all it draws is a drawing too. **Part
 outline:** `ew import dxf --as outline --library <dir> --part <number>` writes the drawing's lines as the part's
-`mech.front_2d`, as its next patch version. The drilling half needs the `FeaturePattern` record
+`mech.front_2d`, as its next patch version, and prints what it left out or took as chosen, as `--as page` does; in the
+window (Import outline…) that is the Import report under the outline's line. The drilling half needs the `FeaturePattern` record
 ([12](12-panel-layout.md) §10), which is not built.
 
 ### 6.3 SHX and font substitution

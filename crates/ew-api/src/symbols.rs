@@ -304,6 +304,23 @@ impl crate::Session {
     }
 }
 
+/// A polyline that says whether it is closed, as an earlier version drew it and its exported drafts hold it, is the open
+/// polyline or the closed polygon it says: only a polygon has that member.
+fn read_closed(shape: &mut schema::Primitive) {
+    let schema::Primitive::Polyline(line) = shape else {
+        return;
+    };
+    if line.extra.remove("closed") == Some(Value::Bool(true)) {
+        *shape = schema::Primitive::Polygon(schema::PolygonPrim {
+            points: std::mem::take(&mut line.points),
+            closed: true,
+            stroke: line.stroke.take(),
+            fill: None,
+            extra: std::mem::take(&mut line.extra),
+        });
+    }
+}
+
 /// The starter function of key `key` (`ew.fn.coil`), as What it is sets it on a drawing.
 pub fn starter_function(key: &str) -> Option<&'static ew_schema::FnDef> {
     crate::output::starter_fndef_by_key(key).map(|c| &c.item)
@@ -580,7 +597,7 @@ impl SymbolDraft {
         // Bytes that are no text (an archive, say) are no authoring document: refused in words, not by the decoder.
         let text = std::str::from_utf8(bytes).map_err(|_| Error::Refused(text!("symbol-input-object")))?;
         let value = ew_schema::parse_value(text).map_err(Error::Schema)?;
-        let draft = match Self::deserialize(&value) {
+        let mut draft = match Self::deserialize(&value) {
             Ok(draft) => draft,
             Err(e) => {
                 // Read again from the bytes only to word the refusal: the reader then gives the place (line and
@@ -600,6 +617,7 @@ impl SymbolDraft {
         {
             return Err(too_many_items());
         }
+        draft.symbol.graphics.iter_mut().for_each(read_closed);
         Ok(draft)
     }
 
@@ -1189,6 +1207,11 @@ impl SymbolDraft {
         Ok(report)
     }
 
+    /// Whether it draws a terminal, which goes on a strip.
+    pub fn is_terminal(&self) -> bool {
+        ew_rds::category_flags(self.function.category.0.as_str()).terminal
+    }
+
     /// Verify an assigned function before publishing or placing the draft.
     ///
     /// # Errors
@@ -1380,6 +1403,7 @@ fn qet(bytes: &[u8], name: &str, key: &str) -> Result<SymbolDraft, Error> {
         &lineage,
         Id::from_uuid(DRAFT_LIBRARY),
         &Limits::element_definition(),
+        &crate::output::starter_function,
     )
     .map_err(refused)?;
     let function = match imported.fndef {

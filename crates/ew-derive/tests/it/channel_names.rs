@@ -171,6 +171,6 @@ fn two_configuration_projects_name_the_card_before_the_address() {
     );
     let (name, by_channel) = names(&fx).remove(0);
     assert!(by_channel);
-    let card = name.strip_suffix(":I0.0").unwrap_or_else(|| panic!("{name}"));
+    let card = name.strip_suffix("/I0.0").unwrap_or_else(|| panic!("{name}"));
     assert!(card.contains('A') && !card.starts_with('-'), "{name}");
 }

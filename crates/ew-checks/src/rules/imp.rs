@@ -18,6 +18,7 @@ use ew_schema::{ImportLineage, ImportRun, Kind, RunSeverity};
 
 use crate::finding::{Finding, QuickFix, Severity, Target};
 use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
+use crate::rules::term::full_tag;
 
 /// The metadata of `EW-IMP-<n>` with its code `160<n>`.
 const fn imp(
@@ -108,17 +109,30 @@ fn runs(q: &Q) -> Vec<std::sync::Arc<ImportRun>> {
         .collect()
 }
 
-/// A run entry's source location in words: its folio, cell and item, else its file.
-fn place(location: Option<&ew_schema::RunLocation>) -> ew_l10n::TextArg {
+/// A run entry's source location in words: its folio, cell and item, else its file. An item the source knows by an ID
+/// alone is named by the tag of the device it became (the first of `targets`), or not at all.
+fn place(q: &Q, location: Option<&ew_schema::RunLocation>, targets: &[Target]) -> ew_l10n::TextArg {
     let Some(l) = location else {
         return String::new().into();
+    };
+    let is_id = |item: &str| ew_ids::Uuid::parse_str(item.trim_matches(['{', '}'])).is_ok();
+    let item: Option<ew_l10n::TextArg> = match &l.item {
+        Some(item) if is_id(item) => (targets.iter())
+            .find(|t| t.kind == Kind::Device)
+            .map(|t| full_tag(q, t.id.cast(), ew_derive::text::record_name(Kind::Device)).into()),
+        // An element's definition by its file, as its program shows it.
+        Some(item) if item == "definition" => (l.member.as_deref())
+            .and_then(|m| m.rsplit('/').next())
+            .or(Some(item))
+            .map(|m| m.to_owned().into()),
+        item => item.clone().map(Into::into),
     };
     let parts: Vec<ew_l10n::TextArg> = [
         l.folio
             .as_ref()
             .map(|f| text!("word-scope-folio", f.to_string()).into()),
         l.cell.clone().map(Into::into),
-        l.item.clone().map(Into::into),
+        item,
     ]
     .into_iter()
     .flatten()
@@ -337,23 +351,21 @@ impl Rule for ImportEntries {
                 .enumerate()
                 .filter(|(_, e)| e.code == self.0.id)
             {
-                let targets = e.targets.iter().filter_map(|t| {
-                    Some(Target {
-                        kind: Kind::from_name(&t.kind)?,
-                        id: t.id,
+                let targets: Vec<Target> = (e.targets.iter())
+                    .filter_map(|t| {
+                        Some(Target {
+                            kind: Kind::from_name(&t.kind)?,
+                            id: t.id,
+                        })
                     })
-                });
+                    .collect();
+                let place = place(q, e.location.as_ref(), &targets);
                 let severity = match e.severity {
                     RunSeverity::Error => Severity::Error,
                     RunSeverity::Warning => Severity::Warning,
                     _ => Severity::Info,
                 };
-                let f = Finding::new(
-                    self.0,
-                    targets,
-                    format!("{}#{i}", run.id),
-                    place(e.location.as_ref()),
-                );
+                let f = Finding::new(self.0, targets, format!("{}#{i}", run.id), place);
                 // A re-import's entry is worded by its rule's pattern from the record and the file it names; every
                 // other entry by the message kind it stores, an older run's by the sentence it stored.
                 let reimport = matches!(e.code.as_str(), "EW-IMP-010" | "EW-IMP-011");
@@ -382,6 +394,55 @@ impl Rule for ImportEntries {
     }
 }
 
+/// EW-IMP-124 "Drawing prints other pins than the part" (doc 14 §2.5): hygiene, o r, info, device.
+pub const DRAWN_NUMBERS: RuleMeta = RuleMeta {
+    modes: Modes::letters("or"),
+    scope: ScopeKind::Device,
+    ..imp("EW-IMP-124", key!("rule-ew-imp-124"), "160124", H, I)
+};
+
+/// EW-IMP-124: an imported element keeps the drawing it came with, and the numbers in it are not the pins its part
+/// prints in the lists ([`ew_derive::imported_numbers`], those the drawing shows). No fact of an import run: it is so
+/// from the choice of the part until the symbol is changed. One finding per device: target the device, discriminator
+/// `drawn`.
+#[derive(Clone, Copy, Debug)]
+pub struct DrawnNumbers;
+
+impl Rule for DrawnNumbers {
+    fn meta(&self) -> &'static RuleMeta {
+        &DRAWN_NUMBERS
+    }
+
+    fn run(&self, q: &Q, scope: &Scope) -> Vec<Finding> {
+        let Scope::Device(device) = *scope else {
+            return Vec::new();
+        };
+        let mut numbers = ew_derive::imported_numbers(q, device);
+        numbers.retain(|n| n.shown);
+        if numbers.is_empty() {
+            return Vec::new();
+        }
+        let tag = full_tag(q, device, ew_derive::text::record_name(Kind::Device));
+        vec![
+            Finding::new(
+                &DRAWN_NUMBERS,
+                [Target::new(Kind::Device, device)],
+                "drawn",
+                tag.clone(),
+            )
+            .arg("device", tag)
+            .arg(
+                "drawn",
+                ew_derive::names_and(numbers.iter().map(|n| n.drawn.as_str())),
+            )
+            .arg(
+                "printed",
+                ew_derive::names_and(numbers.iter().map(|n| n.printed.as_str())),
+            ),
+        ]
+    }
+}
+
 /// The quick fix of an entry that names none, for the one rule whose remedy is deterministic:
 /// EW-IMP-103's label kept as a frozen tag is unfrozen (`fields.set` of `tag.frozen` to null, the property grid's
 /// Unfreeze), while the device's tag is still frozen. Every other EW-IMP rule's remedy asks for a judgement or a
@@ -394,7 +455,7 @@ fn remedy(q: &Q, rule: &str, targets: &[Target]) -> Option<QuickFix> {
     let ids: Vec<String> = targets
         .iter()
         .filter(|t| t.kind == Kind::Device)
-        .filter(|t| devices.get(t.id.cast()).is_some_and(|d| d.tag.frozen.is_some()))
+        .filter(|t| devices.get(t.id.cast()).is_some_and(|d| d.frozen_tag().is_some()))
         .map(|t| t.id.to_string())
         .collect();
     (!ids.is_empty()).then(|| QuickFix {

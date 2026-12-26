@@ -3,7 +3,7 @@
 
 //! A type of the workspace that refuses a value inside its own `Deserialize` keeps its own error through every reader:
 //! serde's `custom` takes a message, and the one place that asks ([`refused_cause`]) names the type's error, so a person
-//! is told the cause in the words of the program and not in the reader's English. One test per type, for the strict
+//! is told the cause in the words of the program and not in the reader's English. One row per type, for the strict
 //! reader ([`SchemaError::Cause`]) and for a reader that has no place (`serde_json`'s).
 
 use ew_ids::Id;
@@ -59,53 +59,62 @@ fn untracked<T: DeserializeOwned>(text: &str) -> Option<Cause> {
     refused_cause(body)
 }
 
-#[test]
-fn an_identifier_keeps_the_reason_it_is_refused_for() {
-    for (value, why) in [
-        (json!(""), TextError::EmptyIdent),
-        (json!(" x"), TextError::SurroundingWhitespace),
-        (json!("a\tb"), TextError::ControlCharacter),
-        (json!("e\u{301}"), TextError::NotNfc),
-    ] {
-        assert_eq!(refused::<Ident>(value.clone()), cause(Cause::Text(why)));
-        assert_eq!(untracked::<Ident>(&value.to_string()), Some(Cause::Text(why)));
+/// One row of the table below: `text` is refused as a `T` for `why`, by the reader that keeps no place and, where the
+/// reader of values can hold it (`as_value`), by the strict one.
+fn refuses<T: DeserializeOwned>(name: &str, text: &str, as_value: bool, why: Cause) {
+    if as_value {
+        let value = serde_json::from_str(text).expect("a JSON text");
+        assert_eq!(refused::<T>(value), cause(why.clone()), "{name}: {text}");
     }
+    assert_eq!(untracked::<T>(text), Some(why), "{name}, without a place: {text}");
 }
 
+/// Every type of the workspace that refuses in its own `Deserialize` keeps its typed error. A new one is a row.
 #[test]
-fn a_multilingual_text_keeps_the_reason_it_is_refused_for() {
-    for (value, why) in [
-        (json!("e\u{301}"), TextError::NotNfc),
-        (json!({"nl": ""}), TextError::EmptyLanguageText),
-        (json!({"nl": "e\u{301}"}), TextError::NotNfc),
-        (json!({}), TextError::NoLanguages),
-        (json!({"!": "x"}), TextError::InvalidLangTag),
-        (json!({"nl_NL": "x"}), TextError::NonCanonicalLangTag),
-    ] {
-        assert_eq!(refused::<MlText>(value.clone()), cause(Cause::Text(why)));
-        assert_eq!(untracked::<MlText>(&value.to_string()), Some(Cause::Text(why)));
+fn every_type_keeps_the_reason_it_refuses_for() {
+    macro_rules! rows {
+        ($as_value:literal: $($t:ty, $text:expr => $why:expr;)+) => {
+            $(refuses::<$t>(stringify!($t), $text, $as_value, $why);)+
+        };
     }
-    // Language keys out of order can be written, not held in a value: the reader of the text finds them.
-    assert_eq!(
-        untracked::<MlText>(r#"{"nl":"x","en":"y"}"#),
-        Some(Cause::Text(TextError::UnsortedLanguages))
-    );
-}
-
-#[test]
-fn a_language_tag_keeps_the_reason_it_is_refused_for() {
-    assert_eq!(
-        refused::<LangTag>(json!("!")),
-        cause(Cause::Text(TextError::InvalidLangTag))
-    );
-    assert_eq!(
-        refused::<LangTag>(json!("NL-nl")),
-        cause(Cause::Text(TextError::NonCanonicalLangTag))
-    );
-    assert_eq!(
-        untracked::<LangTag>(r#""NL-nl""#),
-        Some(Cause::Text(TextError::NonCanonicalLangTag))
-    );
+    use Cause::{Rds, Text, Units};
+    let value = Cause::Value;
+    rows! { true:
+        Ident, r#""""# => Text(TextError::EmptyIdent);
+        Ident, r#"" x""# => Text(TextError::SurroundingWhitespace);
+        Ident, r#""a\tb""# => Text(TextError::ControlCharacter);
+        Ident, "\"e\u{301}\"" => Text(TextError::NotNfc);
+        MlText, "\"e\u{301}\"" => Text(TextError::NotNfc);
+        MlText, r#"{"nl":""}"# => Text(TextError::EmptyLanguageText);
+        MlText, "{\"nl\":\"e\u{301}\"}" => Text(TextError::NotNfc);
+        MlText, "{}" => Text(TextError::NoLanguages);
+        MlText, r#"{"!":"x"}"# => Text(TextError::InvalidLangTag);
+        MlText, r#"{"nl_NL":"x"}"# => Text(TextError::NonCanonicalLangTag);
+        LangTag, r#""!""# => Text(TextError::InvalidLangTag);
+        LangTag, r#""NL-nl""# => Text(TextError::NonCanonicalLangTag);
+        Id<()>, r#""not-an-id""# => Cause::Id(ew_ids::ParseIdError);
+        Aspect, r#""nope""# => Cause::Aspect(UnknownAspect);
+        LetterCode, r#""a1""# => Rds(RdsError::InvalidLetterCode);
+        Nm, "9007199254740993" => Units(UnitsError::IntegerOutOfRange);
+        Dec3, r#""1.2.3""# => Units(UnitsError::InvalidDecimal);
+        Dec3, r#""1.50""# => Units(UnitsError::NonCanonicalDecimal);
+        Grid, r#"{"num":0,"den":1}"# => Units(UnitsError::ZeroGrid);
+        Grid, r#"{"num":1,"den":2}"# => Units(UnitsError::GridTooFine);
+        Quat9, "[0,0,0,0]" => Units(UnitsError::NotUnitQuaternion);
+        Date, r#""2026-13-45""# => value(ValueCause::Date);
+        Sha256, r#""x""# => value(ValueCause::Hash);
+        ColourSpec, "[]" => value(ValueCause::ColourCount);
+        Bounds, "[[5,5],[0,0]]" => value(ValueCause::ReversedRect);
+        Rgb, r#""red""# => value(ValueCause::Rgb("red".into()));
+        Digest128, r#""xyz""# => value(ValueCause::Digest("xyz".into()));
+        Conflict, r#"{"id":"00000000-0000-7000-8000-000000000001","kind":"page"}"# => value(ValueCause::ConflictShape);
+    }
+    // A member twice, or languages out of order, can be written but not held in a value.
+    rows! { false:
+        MlText, r#"{"nl":"x","en":"y"}"# => Text(TextError::UnsortedLanguages);
+        Grid, r#"{"num":4,"num":2,"den":1}"# => Units(UnitsError::DuplicateGridMember);
+        Pose3, r#"{"t":[0,0,0],"t":[0,0,0],"q":[1000000000,0,0,0]}"# => Units(UnitsError::DuplicatePoseMember);
+    }
 }
 
 /// The place of a refused member is the place in the document, as for every error of the strict reader.
@@ -117,178 +126,6 @@ fn a_refused_member_names_its_place() {
             path: "/name".into(),
             cause: Cause::Text(TextError::SurroundingWhitespace),
         }
-    );
-}
-
-#[test]
-fn an_id_keeps_its_error() {
-    assert_eq!(
-        refused::<Id<()>>(json!("not-an-id")),
-        cause(Cause::Id(ew_ids::ParseIdError))
-    );
-    assert_eq!(
-        untracked::<Id<()>>(r#""not-an-id""#),
-        Some(Cause::Id(ew_ids::ParseIdError))
-    );
-}
-
-#[test]
-fn an_aspect_keeps_its_error() {
-    assert_eq!(
-        refused::<Aspect>(json!("nope")),
-        cause(Cause::Aspect(UnknownAspect))
-    );
-    assert_eq!(
-        untracked::<Aspect>(r#""nope""#),
-        Some(Cause::Aspect(UnknownAspect))
-    );
-}
-
-#[test]
-fn a_letter_code_keeps_its_error() {
-    assert_eq!(
-        refused::<LetterCode>(json!("a1")),
-        cause(Cause::Rds(RdsError::InvalidLetterCode))
-    );
-    assert_eq!(
-        untracked::<LetterCode>(r#""a1""#),
-        Some(Cause::Rds(RdsError::InvalidLetterCode))
-    );
-}
-
-#[test]
-fn a_length_keeps_its_error() {
-    assert_eq!(
-        refused::<Nm>(json!(9_007_199_254_740_993_u64)),
-        cause(Cause::Units(UnitsError::IntegerOutOfRange))
-    );
-    assert_eq!(
-        untracked::<Nm>("9007199254740993"),
-        Some(Cause::Units(UnitsError::IntegerOutOfRange))
-    );
-}
-
-#[test]
-fn a_decimal_keeps_its_error() {
-    assert_eq!(
-        refused::<Dec3>(json!("1.2.3")),
-        cause(Cause::Units(UnitsError::InvalidDecimal))
-    );
-    assert_eq!(
-        refused::<Dec3>(json!("1.50")),
-        cause(Cause::Units(UnitsError::NonCanonicalDecimal))
-    );
-    assert_eq!(
-        untracked::<Dec3>(r#""1.50""#),
-        Some(Cause::Units(UnitsError::NonCanonicalDecimal))
-    );
-}
-
-#[test]
-fn a_grid_step_keeps_its_error() {
-    assert_eq!(
-        refused::<Grid>(json!({"num": 0, "den": 1})),
-        cause(Cause::Units(UnitsError::ZeroGrid))
-    );
-    assert_eq!(
-        refused::<Grid>(json!({"num": 1, "den": 2})),
-        cause(Cause::Units(UnitsError::GridTooFine))
-    );
-    // A member twice can be written, not held in a value.
-    assert_eq!(
-        untracked::<Grid>(r#"{"num":4,"num":2,"den":1}"#),
-        Some(Cause::Units(UnitsError::DuplicateGridMember))
-    );
-}
-
-#[test]
-fn a_rotation_and_a_pose_keep_their_errors() {
-    assert_eq!(
-        refused::<Quat9>(json!([0, 0, 0, 0])),
-        cause(Cause::Units(UnitsError::NotUnitQuaternion))
-    );
-    assert_eq!(
-        untracked::<Pose3>(r#"{"t":[0,0,0],"t":[0,0,0],"q":[1000000000,0,0,0]}"#),
-        Some(Cause::Units(UnitsError::DuplicatePoseMember))
-    );
-}
-
-/// The value types of the schema that refuse in their own `Deserialize` are typed causes of the schema, not the reader's
-/// message.
-#[test]
-fn a_date_and_a_hash_keep_their_errors() {
-    assert_eq!(
-        refused::<Date>(json!("2026-13-45")),
-        cause(Cause::Value(ValueCause::Date))
-    );
-    assert_eq!(
-        untracked::<Date>(r#""2026-13-45""#),
-        Some(Cause::Value(ValueCause::Date))
-    );
-    assert_eq!(
-        refused::<Sha256>(json!("x")),
-        cause(Cause::Value(ValueCause::Hash))
-    );
-    assert_eq!(
-        untracked::<Sha256>(r#""x""#),
-        Some(Cause::Value(ValueCause::Hash))
-    );
-}
-
-#[test]
-fn a_colour_specification_and_a_rectangle_keep_their_errors() {
-    assert_eq!(
-        refused::<ColourSpec>(json!([])),
-        cause(Cause::Value(ValueCause::ColourCount))
-    );
-    assert_eq!(
-        untracked::<ColourSpec>("[]"),
-        Some(Cause::Value(ValueCause::ColourCount))
-    );
-    assert_eq!(
-        refused::<Bounds>(json!([[5, 5], [0, 0]])),
-        cause(Cause::Value(ValueCause::ReversedRect))
-    );
-    assert_eq!(
-        untracked::<Bounds>("[[5,5],[0,0]]"),
-        Some(Cause::Value(ValueCause::ReversedRect))
-    );
-}
-
-#[test]
-fn a_colour_keeps_its_error() {
-    assert_eq!(
-        refused::<Rgb>(json!("red")),
-        cause(Cause::Value(ValueCause::Rgb("red".into())))
-    );
-    assert_eq!(
-        untracked::<Rgb>("\"#ff\""),
-        Some(Cause::Value(ValueCause::Rgb("#ff".into())))
-    );
-}
-
-#[test]
-fn a_digest_keeps_its_error() {
-    assert_eq!(
-        refused::<Digest128>(json!("xyz")),
-        cause(Cause::Value(ValueCause::Digest("xyz".into())))
-    );
-    assert_eq!(
-        untracked::<Digest128>(r#""xyz""#),
-        Some(Cause::Value(ValueCause::Digest("xyz".into())))
-    );
-}
-
-#[test]
-fn a_conflict_keeps_its_error() {
-    let shapeless = json!({"id": "00000000-0000-7000-8000-000000000001", "kind": "page"});
-    assert_eq!(
-        refused::<Conflict>(shapeless.clone()),
-        cause(Cause::Value(ValueCause::ConflictShape))
-    );
-    assert_eq!(
-        untracked::<Conflict>(&shapeless.to_string()),
-        Some(Cause::Value(ValueCause::ConflictShape))
     );
 }
 

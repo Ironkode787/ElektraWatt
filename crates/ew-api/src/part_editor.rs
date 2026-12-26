@@ -143,8 +143,8 @@ pub struct PartSheet {
     /// §8.1): `top` or `bottom` as the first device of the part (by ID) is drawn, empty where no device draws it.
     /// Connections' Wired at shows it in place of an empty choice.
     pub drawn_faces: Vec<String>,
-    /// That symbol's function definition, the new part's main template entry.
-    pub(crate) fndef: Option<LibRef>,
+    /// The new part's main template entry: that symbol's function definition, drawn with that symbol.
+    pub(crate) drawn_piece: Option<ew_schema::TemplateFn>,
     /// The library and the item the part was opened from (the project's ID for a part only in this project); `None`
     /// for a new part.
     pub source: Option<(Uuid, Uuid)>,
@@ -747,9 +747,32 @@ pub(crate) fn pin_changes(before: &Q, after: &Q, devices: &[Id<Device>]) -> Vec<
                 before.get::<ew_derive::FunctionCps>(*f),
                 after.get::<ew_derive::FunctionCps>(*f),
             );
-            let pins: BTreeSet<(u16, u16)> = match was.def == is.def {
-                true => new.iter().map(|cp| (cp.idx, cp.idx)).collect(),
-                false => wired(*f),
+            let bare_box = before
+                .fndefs()
+                .get(was.def)
+                .is_some_and(|d| d.item.cps.is_empty());
+            let pins: BTreeSet<(u16, u16)> = match (was.def == is.def, bare_box) {
+                (true, false) => new.iter().map(|cp| (cp.idx, cp.idx)).collect(),
+                // A bare box whose old part named no pins pairs by name: no old pin is renamed when a part's pins
+                // arrive (an unwired pin that leaves is dropped, not renamed to a new pin placed at its old spot).
+                (true, true) if old.iter().all(|c| c.pin.is_none()) => wired(*f),
+                (true, true) => {
+                    let mut pairs = wired(*f);
+                    for r in after.idx().reps_of_function(*f) {
+                        let (Some(rb), Some(ra)) = (before.reps().get(r), after.reps().get(r)) else {
+                            continue;
+                        };
+                        if let (Some(bb), Some(ba)) = (rb.box_.as_ref(), ra.box_.as_ref()) {
+                            for cb in &bb.cps {
+                                if let Some(ca) = ba.cps.iter().find(|c| c.pos == cb.pos) {
+                                    pairs.insert((cb.idx, ca.idx));
+                                }
+                            }
+                        }
+                    }
+                    pairs
+                }
+                (false, _) => wired(*f),
             };
             for (i, j) in pins {
                 if let Some(o) = old.iter().find(|o| o.idx == i)
@@ -1261,7 +1284,7 @@ impl Session {
             type_read: None,
             drawn_with: None,
             drawn_faces: drawn_faces(q, copy, p),
-            fndef: None,
+            drawn_piece: None,
             manufacturer: (p.manufacturer.clone(), Vec::new()),
             listed: self.listed_under(q, p),
             fndefs: self.part_fndefs(q, p),
@@ -1741,7 +1764,7 @@ impl Session {
     }
 
     /// The description `held` with the texts `written` for it, each in its language or, typed on a sheet, in none (doc 07
-    /// §5.5): the one way a part's description is written. On a `new` part they are all there is, whatever the part it was
+    /// §5.5): the one way the description of a part, and of a variant of it, is written. On a `new` part they are all there is, whatever the part it was
     /// made from says. On a saved part a text without a language is written over the one the sheet shows, and the other
     /// languages stay, but for one that is still a starter part's own words, which the person never wrote. Nothing
     /// written, or a held text without a language written again, gives `held`.
@@ -1768,7 +1791,14 @@ impl Session {
             for tag in others {
                 let words = out.get(&tag);
                 let a_starters = (starters.iter())
-                    .any(|d| matches!(d, LibDocument::Part(c) if c.item.description.get(&tag) == words));
+                    .filter_map(|d| match d {
+                        LibDocument::Part(c) => Some(&c.item),
+                        _ => None,
+                    })
+                    .flat_map(|p| {
+                        std::iter::once(&p.description).chain(p.variants.iter().map(|v| &v.description))
+                    })
+                    .any(|d| d.get(&tag) == words);
                 if a_starters {
                     out.remove_lang(&tag);
                 }

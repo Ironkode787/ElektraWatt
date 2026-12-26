@@ -135,9 +135,9 @@ rule-ew-core-026 = { $family ->
     .title = Rapport dekt niet alle records
     .hint = Voeg een rapportblok van die soort toe, of sluit de records bewust uit van het rapport.
 
-rule-ew-core-027 = de lijst op folio { $list } drukt { $pages } af buiten het foliobereik { $from }–{ $to } van sectie { $section }; vergroot het bereik van de sectie of laat de lijst op een eerder folio beginnen
+rule-ew-core-027 = de lijst op pagina { $list } drukt { $pages } af buiten het paginabereik { $from }–{ $to } van sectie { $section }; vergroot het bereik van de sectie of laat de lijst op een eerdere pagina beginnen
     .title = Lijstpagina buiten zijn sectie
-    .hint = Vergroot het foliobereik van de sectie in Sectie bewerken…, of geef de lijst een eerder eerste folio, zodat haar pagina's passen.
+    .hint = Vergroot het paginabereik van de sectie in Sectie bewerken…, of geef de lijst een eerdere Eerste pagina, zodat haar pagina's passen.
 
 rule-ew-core-028 = titelpagina { $page } drukt lege cellen af: { $cells }. Vul ze in met Titelblokvelden…
     .title = Lege cellen op de titelpagina
@@ -246,9 +246,12 @@ rule-ew-core-044 = { $form ->
     .title = Open TBD-waarde
     .hint = Vul vóór de vrijgave de waarde in die nog als TBD gemarkeerd is.
 
-rule-ew-core-045 = { $device } gebruikt { $need_no } maakcontacten, { $need_nc } verbreekcontacten en { $need_co } wisselcontacten; zijn artikelen hebben er { $have_no }, { $have_nc } en { $have_co }
+rule-ew-core-045 = { $form ->
+        [pins] { $device } heeft { $count } contacten met dezelfde pinnen { $pins }: een draad op het ene contact staat in de lijsten ook bij het andere. Geef elk contact eigen pinnen.
+       *[count] { $device } gebruikt { $need_no } maakcontacten, { $need_nc } verbreekcontacten en { $need_co } wisselcontacten; zijn artikelen hebben er { $have_no }, { $have_nc } en { $have_co }
+    }
     .title = Meer hulpcontacten dan het artikel heeft
-    .hint = Verwijder contacten uit de tekening, of kies een artikel met genoeg hoofd- en hulpcontacten.
+    .hint = Verwijder contacten uit de tekening, of kies een artikel met genoeg hoofd- en hulpcontacten. Twee contacten met dezelfde pinnen: kies een artikel, dat elk contact zijn eigen pinnen geeft, of typ andere pinnen bij Eigenschappen ▸ Aansluitpunten.
 
 rule-ew-core-047 = { $form ->
         [cable] { $device } verbindt niets: op zijn aders zit geen draad, en de lijsten tellen hem nog mee. Leg draden op zijn aders, of verwijder hem.
@@ -398,7 +401,7 @@ rule-ew-core-075 = { $owner ->
        *[cell] in { $cell }
     }, zodat geen van beide te lezen is. Verplaats een van beide.
     .title = Tekst op een tekst
-    .hint = Sleep een van de teksten naar een vrije plek, of verplaats het symbool; een tekst die u verplaatst, blijft waar u hem zet.
+    .hint = Sleep een van de teksten naar een vrije plek, of verplaats het symbool; een tekst die u verplaatst, blijft waar u hem zet. Het nummer van een draad en de teksten van een kabel kunt u niet slepen: ze nemen een vrije plek als u de draad of de andere tekst verplaatst. Een draadnummer heeft een draad nodig die langer is dan het nummer: zet de onderdelen verder uit elkaar, of gebruik Schikken en routeren.
 
 rule-ew-core-076 = { $owner ->
         [free-text] De vrije tekst “{ $text }”
@@ -413,9 +416,13 @@ rule-ew-core-076 = { $owner ->
     } { $place ->
         [off-grid] op folio { $page }
        *[cell] in { $cell }
-    }. Verplaats de tekst of het symbool.
+    }. { $owner ->
+        [wire] Verplaats het symbool of de draad.
+        [mark] Verplaats het symbool of de draad.
+       *[text] Verplaats de tekst of het symbool.
+    }
     .title = Tekst op een symbool
-    .hint = Sleep de tekst naar een vrije plek, of verplaats het symbool waar hij op staat.
+    .hint = Sleep de tekst naar een vrije plek, of verplaats het symbool waar hij op staat. Het nummer van een draad en de teksten van een kabel kunt u niet slepen: verplaats het symbool of de draad. Een draadnummer heeft een draad nodig die langer is dan het nummer: zet de onderdelen verder uit elkaar, of gebruik Schikken en routeren.
 
 rule-ew-core-077 = { $symbol ->
         [ip] Onderbrekingspunt { $device }
@@ -425,6 +432,13 @@ rule-ew-core-077 = { $symbol ->
         [outside] staat buiten het tekengebied van pagina { $page }. { $symbol ->
             [sensor-mark] Sleep de markering binnen het kader; daar blijft ze staan.
            *[device] Verplaats het binnen het kader.
+        }
+        [pin] staat op { $other_symbol ->
+            [ip] onderbrekingspunt { $other }
+           *[device] { $other }
+        }, en de pagina toont geen { $line ->
+            [tube] slang ertussen. Verplaats een van beide drie rasterstappen en teken de slang.
+           *[wire] draad ertussen. Verplaats een van beide drie rasterstappen en teken de draad.
         }
        *[part] ligt op { $other_symbol ->
             [ip] onderbrekingspunt { $other }
@@ -466,7 +480,11 @@ rule-ew-core-086 = { $form ->
         } { $count ->
             [one] heeft
            *[many] hebben
-        } geen spanning, dus de controle beoordeelt het project niet op { $rules }. Vul die in bij Spanning in de Eigenschappen van de potentiaal.
+        } geen spanning, dus de controle beoordeelt het project niet op { $rules }. { $how ->
+            [gives] Vul in Artikelen bij de pennen van de kaart in wat de uitgang levert.
+            [both] Vul die in bij Spanning in de Eigenschappen van de potentiaal, of geef in Artikelen op wat de uitgang levert.
+           *[voltage] Vul die in bij Spanning in de Eigenschappen van de potentiaal.
+        }
        *[device] { $device } heeft geen locatie: het staat in de layout van geen enkele kast, en de controle beoordeelt het niet op { $rules }. Geef het er een in zijn Eigenschappen, of met Locatie… in de lijst Apparaten.
     }
     .title = Niet beoordeeld
@@ -651,10 +669,12 @@ rule-ew-fl-029 = { $form ->
 
 rule-ew-fl-030 = { $form ->
         [one] { $device }: de slang aan poort { $ports } heeft geen koppeling voor de schroefdraad, dus staat die op geen stuklijst; Koppelingen voorstellen… geeft er een
+        [no_data_one] { $device }: het artikel geeft poort { $ports } geen schroefdraad en geen steekmaat, dus krijgt de slang daar geen koppeling en staat er geen op een stuklijst; vul er bij de poort een in in Artikelen
+        [no_data_more] { $device }: het artikel geeft poorten { $ports } geen schroefdraad en geen steekmaat, dus krijgen de slangen daar geen koppelingen en staan die op geen stuklijst; vul er bij de poorten een in in Artikelen
        *[more] { $device }: de slangen aan poorten { $ports } hebben geen koppelingen voor de schroefdraad, dus staan die op geen stuklijst; Koppelingen voorstellen… geeft ze de hunne
     }
-    .title = Poort met schroefdraad zonder koppeling
-    .hint = Koppelingen voorstellen… op het tabblad Fluïdum geeft elk slangeinde de koppeling voor de schroefdraad van de poort en de maat van de slang. Past er geen, maak de koppeling dan eerst in Artikelen, of kies er een op de rij van de slang in de slangentabel.
+    .title = Slang zonder koppeling aan een poort
+    .hint = Koppelingen voorstellen… op het tabblad Fluïdum geeft elk slangeinde de koppeling voor de schroefdraad van de poort en de maat van de slang. Past er geen, maak de koppeling dan eerst in Artikelen, of kies er een op de rij van de slang in de slangentabel. Een poort waarvan het artikel geen schroefdraad en geen steekmaat geeft, krijgt eerst een van de twee in Artikelen.
 rule-ew-fl-031 = { $form ->
         [two] { $why }
         [fitting] Koppeling { $part } past niet op poort { $port } van { $device }: { $fitting ->
@@ -855,6 +875,10 @@ rule-ew-lay-011 = { $form ->
         [pin] { $count ->
             [one] De loop van 1 draad bij { $at } klopt niet meer: de aansluiting staat elders op het apparaat (het artikel of de tekening is veranderd). Routeren geeft een nieuwe.
            *[other] De lopen van { $count } draden bij { $at } kloppen niet meer: de aansluiting staat elders op het apparaat (het artikel of de tekening is veranderd). Routeren geeft nieuwe.
+        }
+        [front] { $count ->
+            [one] De loop van 1 draad gaat over de voorkant van { $at }, terwijl de kabelgoten een andere geven. Routeren geeft een nieuwe.
+           *[other] De lopen van { $count } draden gaan over de voorkant van { $at }, terwijl de kabelgoten andere geven. Routeren geeft nieuwe.
         }
         [door] { $count ->
             [one] De loop van 1 draad door { $at } naar { $door } klopt niet meer: de kabelgoot of de deur is veranderd. Routeren geeft een nieuwe.
@@ -1250,7 +1274,7 @@ rule-ew-mfg-023 = De werkplaatsvoorraad heeft geen draad van { DECIMAL($kinds) }
        *[many] { $n } draden
     }.
     .title = Geen draadartikel voor een draad
-    .hint = Algemene voorraad toevoegen zet de gangbare doorsneden en kleuren achter de uwe. Voeg voor een andere doorsnede of kleur een draadartikel aan de voorraad toe onder Voorraad bewerken…, of geef de draad een artikel in zijn Eigenschappen.
+    .hint = Waar Algemene voorraad toevoegen hier wordt aangeboden, heeft die een draad van een van deze doorsneden en kleuren. Voeg voor elke andere een draadartikel aan de voorraad toe onder Voorraad bewerken…, of geef de draad een artikel in zijn Eigenschappen.
 
 rule-ew-pot-004 = Draad { $wire } is groen-geel maar voert { $potential }{ $typed ->
         [yes] {" "}({ $type })
@@ -1310,7 +1334,7 @@ rule-ew-pot-010 = { $form ->
         }; er komen er { $count } op. Leg er een op een andere klem, of geef er twee van één doorsnede een twin-adereindhuls.
     }
     .title = Klemcapaciteit overschreden
-    .hint = Leg een draad op een andere klem, geef twee draden van één doorsnede een twin-adereindhuls waar de klem die neemt, of leg een draad van een andere doorsnede op een klem die ervoor gemaakt is.
+    .hint = Leg een draad op een andere klem, geef twee draden van één doorsnede een twin-adereindhuls waar de klem die neemt, of leg een draad van een andere doorsnede op een klem die ervoor gemaakt is. Komen de twee draden bij een aftakking samen, klik er dan met rechts op en geef een andere klem de twee in Volgorde van aftakking….
 
 rule-ew-pot-011 = { $potential }: het is niet duidelijk welke draad { $place ->
         [junction] de aftakking { $at ->
@@ -1321,7 +1345,7 @@ rule-ew-pot-011 = { $potential }: het is niet duidelijk welke draad { $place ->
        *[other] een aftakking of een groep onderbrekingspunten voedt
     }; teken één draad ernaartoe vanaf de voedingszijde
     .title = Voeding van aftakking onduidelijk
-    .hint = Teken de aftakking zo dat één draad haar voedt, of stel de bedradingsvolgorde in.
+    .hint = Teken de aftakking zo dat één draad haar voedt, of klik er met rechts op en stel de bedradingsvolgorde in met Volgorde van aftakking….
 
 rule-ew-pot-012 = { $form ->
         [ring] De draad { $wire } sluit een ring: zijn draden lopen terug naar waar ze begonnen, dus hij staat niet in de draadlijst. Haal één draad van de ring weg, of bevestig dat de ring bedoeld is.
@@ -1351,7 +1375,7 @@ rule-ew-pot-014 = { $form ->
 
 rule-ew-pot-015 = Draadnummer { $number } staat op { $count } draden die niet één geleider zijn
     .title = Draadnummerconflict
-    .hint = Geef elke draad een eigen nummer, of verbind de draden als ze één geleider zijn.
+    .hint = Geef elke draad een eigen nummer, of verbind de draden als ze één geleider zijn. Delen de draden van een potentiaal met opzet hun nummer, kies dan Draden nummeren per potentiaal (Tekenen ▸ Verbinden ▸ Draadnummers).
 
 rule-ew-pot-016 = Draad { $wire } heeft { $member ->
         [csa] zijn doorsnede { DECIMAL($value) }
@@ -1399,6 +1423,52 @@ rule-ew-pot-024 = Kabel { $cable } heeft { $count ->
     } van { DECIMAL($size) }, kleiner dan de { DECIMAL($needed) } die de nominale stroom van { DECIMAL($current) } A van { $device } volgens de stroomtabel vraagt (IEC 60204-1 tabel 6, methode B2). Kies een kabel met dikkere aders, of beveilig hem met een apparaat van een lagere nominale stroom.
     .title = Kabeladers kleiner dan de beveiliging vraagt
     .hint = Kies een ander artikel voor de kabel, of schrijf een grotere doorsnede in Kabel… als hij er geen heeft; of zet er een apparaat van een lagere nominale stroom voor.
+
+rule-ew-pot-025 = { $protection ->
+        [unrated] { $origin } heeft geen nominale stroom: de doorsnede van { $count ->
+            [one] draad { $wires }
+           *[many] de draden { $wires }{ $more ->
+                [none] {""}
+               *[other] {" "}en nog { $more }
+            }
+        } erachter is er niet op berekend. { $form ->
+            [bare] Kies voor { $origin } een artikel dat zijn Nominale stroom vermeldt.
+           *[device] Vul de Nominale stroom van { $origin } in, bij Artikelen of in de eigenschappen.
+        }
+       *[supply] { $count ->
+            [one] Draad { $wires } krijgt zijn
+           *[many] De draden { $wires }{ $more ->
+                [none] {""}
+               *[other] {" "}en nog { $more }
+            } krijgen hun
+        } stroom van de voeding{ $supply ->
+            [none] {""}
+           *[named] {" "}{ $origin }
+        } vóór elk beveiligingsapparaat, en nergens staat wat die voeding beveiligt: { $count ->
+            [one] zijn
+           *[many] hun
+        } doorsnede is daar niet op berekend. { $form ->
+            [project] Vul de nominale stroom van de beveiliging vóór het voedingspunt in bij Voorbeveiliging in de projecteigenschappen, of teken er een beveiligingsapparaat voor.
+            [device] Vul de Uitgangsstroom van { $origin } in, in de eigenschappen of bij Artikelen, of teken er een beveiligingsapparaat voor.
+            [bare] Kies voor { $origin } een artikel dat zijn Uitgangsstroom vermeldt, of teken er een beveiligingsapparaat voor.
+           *[other] Teken het beveiligingsapparaat dat ervoor staat.
+        }
+    }
+    .title = Draden waarvan de beveiliging niet bekend is
+    .hint = Vul in wat de voeding beveiligt: voor de voeding van het project de Voorbeveiliging in de projecteigenschappen, voor een voedingsapparaat, een accu of een transformator de Uitgangsstroom; of teken het beveiligingsapparaat dat vóór deze draden staat. Vul voor een beveiligingsapparaat de Nominale stroom in bij zijn artikel, onder Artikelen.
+
+rule-ew-pot-026 = Klem { $clamp } voert de beschermingsaarde door naar { $lost }{ $more ->
+        [none] {""}
+       *[other] {" "}en nog { $more }
+    }, { $count ->
+        [one] die zijn aarde kwijt is
+       *[many] die hun aarde kwijt zijn
+    } als { $device } wordt weggenomen. Verbind de draden op { $form ->
+        [named] { $join }
+       *[none] een PE-klem of een PE-rail
+    }, met één draad vandaar naar { $device }.
+    .title = Aarde doorgevoerd door een apparaat
+    .hint = Verbind de beschermingsleidingen op een PE-klem, een PE-rail of een aardsymbool, met vandaar één draad naar elk apparaat. Waar draden bij een aftakking samenkomen, open Volgorde van aftakking… en zet het apparaat achteraan, of schakel over op een ster.
 
 rule-ew-rds-001 = { $device } is geen geldige IEC 81346-aanduiding: { $reason ->
         [empty] lege referentieaanduiding
@@ -1584,8 +1654,8 @@ rule-ew-imp-007 =
     .hint = Controleer de omgezette waarde; zet hem terug of kies een andere als de alias niet klopt.
 
 rule-ew-imp-008 =
-    .title = Waarde als vreemde of ondoorzichtige tekst bewaard
-    .hint = Zet de waarde om naar een waarde die het project kent, met de snelle oplossing als die er is.
+    .title = Waarde die ElektraWatt niet heeft
+    .hint = Doe wat de melding zegt, of kies een waarde die het project kent. Sommige meldingen hebben een snelle oplossing.
 
 rule-ew-imp-009 =
     .title = Afwijking in de afdruk
@@ -1604,8 +1674,8 @@ rule-ew-imp-101 =
     .hint = Gebruik het berekende kenmerk, of behoud het opgeslagen label als vastgezet kenmerk.
 
 rule-ew-imp-103 =
-    .title = Label als vastgezet kenmerk behouden
-    .hint = Zet het kenmerk om naar het schema waar het past, of laat het vastgezet.
+    .title = Label gehouden zoals de tekening het had
+    .hint = Houd het, of laat de nummering het kenmerk geven met de snelle oplossing.
 
 rule-ew-imp-104 =
     .title = Conflict in een titelblokwaarde per folio
@@ -1632,8 +1702,8 @@ rule-ew-imp-118 =
     .hint = Zet de bedrading van de aftakking op Keten waar de bron het zo bedraadde.
 
 rule-ew-imp-119 =
-    .title = Element zonder functiebetekenis
-    .hint = Koppel het symbool aan een functiedefinitie, of behoud de algemene black box.
+    .title = Element dat als apparaatkast is binnengekomen
+    .hint = Klik er een aan op de pagina en kies Wat het is… bij de eigenschappen, of houd de apparaatkast.
 
 rule-ew-imp-120 =
     .title = Gedeelde element-UUID onderscheiden
@@ -1642,6 +1712,10 @@ rule-ew-imp-120 =
 rule-ew-imp-122 =
     .title = Element zonder label, kenmerk gemaakt
     .hint = Geef het apparaat een label; zijn kenmerk drukt tot dan "?" af.
+
+rule-ew-imp-124 = { $device } is getekend met { $drawn }, en de lijsten drukken daar de pennen van zijn artikel af: { $printed }. Symbool wisselen… tekent het als zijn artikel
+    .title = Tekening drukt andere pennen af dan het artikel
+    .hint = Het element houdt de tekening waarmee het is geïmporteerd. Kies Symbool wisselen… in het menu van het symbool en neem er een dat de pennen van het artikel afdrukt. Kruisen de draden dan in het symbool, spiegel het dan boven-onder. Of laat de tekening zoals ze is.
 
 rule-ew-imp-102 =
     .title = Spellingsvarianten van een structuurcode
@@ -1684,7 +1758,11 @@ fix-choose-part = Artikel kiezen…
 fix-place-gland-bottom = Op de onderkant plaatsen
 fix-choose-gland = Wartel kiezen…
 fix-open-cable = De kabel openen…
+fix-junction-sequence = Volgorde van aftakking…
 fix-say-supply = Opgeven wat er binnenkomt…
+fix-open-project-supply = Projecteigenschappen openen
+fix-type-output-current = Uitgangsstroom invullen…
+fix-type-rated-current = Nominale stroom invullen…
 fix-edit-stock = Voorraad bewerken…
 fix-add-generic-stock = Algemene voorraad toevoegen
 fix-make-cable = Maak er een kabel van…
@@ -1697,6 +1775,7 @@ fix-field-side = De veldzijde van { $p1 } op zijde { $p0 } zetten
 fix-drop-lost-choices = De keuzes zonder gat laten vallen
 fix-draw-valves = De ventielen in het ventieleiland tekenen
 fix-continue-drawing = De tekening voortzetten
+fix-number-by-potential = Draden nummeren per potentiaal
 fix-turn-round = Omdraaien
 fix-screw-in = Inschroeven
 fix-take-fitting-off = Koppeling weghalen

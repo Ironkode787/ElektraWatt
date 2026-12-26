@@ -261,6 +261,12 @@ impl Session {
         }
     }
 
+    /// Whether Save of the open sheet, a saved part's, would find nothing to save: its texts give the part it was opened
+    /// with.
+    pub fn sheet_unchanged(&self, sheet: &PartSheet) -> bool {
+        !sheet.new && (self.sectioned_item(sheet)).is_ok_and(|p| p == sheet.original)
+    }
+
     /// Where Listed under proposes the open sheet's part is listed while it names nothing: its main function's
     /// category as the sheet last read it ([`Session::reread`]), as `a/b/c` the field takes; `None` where it names one
     /// or has no function.

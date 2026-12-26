@@ -150,7 +150,7 @@ column-consumer = Consumer
 column-cylinder = Cylinder
 column-cylinder-nl = Cylinder Nl
 column-tubes-nl = Tubes Nl
-column-nominal-flow = Nominal l/min
+column-nominal-flow = Nom. l/min
 column-process-tag = Process tag
 column-qty = Qty
 column-quality = Quality
@@ -240,6 +240,8 @@ title-sizes-mains = WIRE SIZES: MAINS CIRCUITS
 cell-sizes-note = If size or sign is not indicated in diagram, standard size or sign is to be used.
 # A plugged sensor without a connecting cable in its part (doc 11 §8.4 rule 17).
 cell-plugged-no-cable = plugged in, its part names no cable
+cell-cable-no-csa = no cross-section
+cell-cable-type-no-csa = { $p0 } · no cross-section
 cell-cable-overview = Cable overview
 cell-bridges = Bridges
 read-head = How to read these papers
@@ -247,7 +249,7 @@ read-length = Length mm is the length to cut: { $p0 }.
 read-length-routed = routed, the way along the ducts with { $p0 } mm at each end
 read-length-routed-door = routed, the way along the ducts with { $p0 } mm at each end and { $p1 } mm across a door's hinge
 read-length-typed = entered by hand, as entered
-read-length-stale = A length after ≈ was laid along a way that has changed since: check it.
+read-length-stale = A wire's length after ≈, alone or in a sum, was laid along a way that no longer holds and can be too short or too long: run Route on the cabinet's panel page before anything is cut or ordered.
 read-length-missing = A length of — is none: the fitter measures the wire.
 read-marker-destination = A wire's marker names its far end; its two lines are written here with /.
 read-marker-destination-plain = A wire's marker names its far end.
@@ -297,6 +299,7 @@ list-ends-left-out = { $count ->
     }
 list-tube-allowance = Tube is counted by what is cut: each tube's length and { $p0 } mm more at each end.
 list-cut-allowance = A tube's piece is its length and a cut allowance of { $p0 } mm at each end.
+list-cut-estimate = A tube's length after ≈ is the project's estimate for its two locations: measure the tube before it is cut.
 read-order = Work in this order: drill (drawings for drilling, hole table), mount (assembly lists), cut (cut list), wire (wire list), mark (label files).
 cell-structure = Structure
 cell-device = Device
@@ -500,12 +503,16 @@ cell-label-does-not-fit = does not fit its marker part
 
 ## The workshop lists (doc 13 §3.6, §6, §9.3)
 
-# A strip's heading in the assembly list: $rail the rail's number (0: on no rail), $from and $to where the strip starts
-# and ends on it, $cut the rail's cut length ("none": not known), $abuts the strip it abuts ("none": none), $turned
-# "yes" when it is turned, $form how its length reads.
+# A strip's heading in the assembly list: $rail the rail's number (0: on no rail), $surface the surface it lies on
+# ("none": the project has one enclosure), $from and $to where the strip starts and ends on it, $cut the rail's cut
+# length ("none": not known), $abuts the strip it abuts ("none": none), $turned "yes" when it is turned, $form how its
+# length reads.
 cell-assembly-heading = { $strip } · { $rail ->
         [0] on no rail
-       *[other] on rail { $rail } from { $from } to { $to } mm{ $cut ->
+       *[other] on rail { $rail }{ $surface ->
+            [none] {""}
+           *[other] {" · "}{ $surface } ·
+        } from { $from } to { $to } mm{ $cut ->
             [none] {""}
            *[other] {" · "}rail cut to { $cut } mm
         }{ $abuts ->

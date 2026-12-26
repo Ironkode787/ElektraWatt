@@ -14,7 +14,7 @@ pub struct WhatChoice {
     pub key: String,
     /// What it is, in the window's language.
     pub words: String,
-    /// The word it was found by where that is not in its name (a keyword `make`, a purpose).
+    /// The word it was found by where that is not in its name (a keyword, `make`).
     pub found_by: Option<String>,
 }
 
@@ -24,11 +24,13 @@ pub struct WhatChoice {
 pub fn filter_choices(filter: &str, for_symbol: bool) -> Vec<WhatChoice> {
     let typed = filter.trim().to_owned();
     let needle = typed.to_lowercase();
-    let (categories, kinds) = if needle.is_empty() {
+    let (categories, mut kinds) = if needle.is_empty() {
         (Vec::new(), Vec::new())
     } else {
         purposes(&typed)
     };
+    // Every function that is no contact is of the kind pole, a cylinder too: it names nothing a person looks for.
+    kinds.retain(|k| k != "pole");
     let raw = if for_symbol {
         ew_api::part_pieces::symbol_kinds_ref()
     } else {
@@ -53,7 +55,7 @@ pub fn filter_choices(filter: &str, for_symbol: bool) -> Vec<WhatChoice> {
                 } else if let Some(w) = k.keywords.iter().find(|w| w.to_lowercase().starts_with(&needle)) {
                     Some(w.clone())
                 } else if categories.contains(&k.category) || kinds.contains(&k.contact_kind) {
-                    Some(typed.clone())
+                    None
                 } else {
                     return None;
                 }

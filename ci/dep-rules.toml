@@ -410,10 +410,6 @@ path = "crates/ew-viewmodel/src/shell/cabinet/layout.rs"
 reason = "Hide text's slot, the script's or the menu's parameter, which the engine reads and refuses past a slot's range (`SetRepText`)"
 
 [[command_names.bridge]]
-path = "crates/ew-viewmodel/src/shell/cabinet/layout/setup.rs"
-reason = "the new location's code typed in the set-up form: an `Ident` the engine reads (`CreateStructureNode`)"
-
-[[command_names.bridge]]
 path = "crates/ew-viewmodel/src/shell/creation/forms.rs"
 reason = "the creation forms' typed texts: a medium's name (`MlText`), an external reference's device, connection and project (`Ident`s), a report block's title (`MlText`)"
 
@@ -460,6 +456,10 @@ reason = "the New station form's typed tag, a parsed `tag.frozen` value, with th
 [[command_names.bridge]]
 path = "crates/ew-viewmodel/src/shell/properties/own_fields.rs"
 reason = "a field of your own: its label typed (`MlText`) and its key (`Ident`) read from the row (`DefineUserProp`, `RenameUserProp`, `RemoveUserProp`)"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/row_ops.rs"
+reason = "the new location's code typed in Create enclosure, Give location… and Location…: an `Ident` the engine reads (`CreateStructureNode`)"
 
 [[command_names.bridge]]
 path = "crates/ew-viewmodel/src/shell/schematic/supply_form.rs"

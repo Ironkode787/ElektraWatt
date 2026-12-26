@@ -7,7 +7,7 @@ use ew_mltext::MlText;
 use ew_schema::{ReportColumn, ReportKind};
 
 use crate::kind::Registry;
-use crate::rowset::RowSet;
+use crate::rowset::{Cell, RowKind, RowSet};
 
 /// One printed column: its column in the row set, its width and its heading.
 pub type Printed<'s> = (usize, u32, &'s MlText);
@@ -73,4 +73,40 @@ pub fn in_file<'s>(own: &'s [ReportColumn], kind: Option<&ReportKind>, set: &'s 
         }
     }
     out
+}
+
+/// `set` with the columns chosen for the list alone (`own`, [`printed`]), under their headings, and the Covers of the
+/// parts list's assembly mode, which no list can choose; `set` as it is where none are chosen.
+pub fn chosen_columns(own: &[ReportColumn], mut set: RowSet) -> RowSet {
+    if own.is_empty() {
+        return set;
+    }
+    let mut chosen: Vec<(usize, MlText)> = (printed(own, None, &set).into_iter())
+        .map(|(i, _, heading)| (i, heading.clone()))
+        .collect();
+    if let Some(i) = set.column("covers")
+        && !chosen.iter().any(|(at, _)| *at == i)
+    {
+        chosen.push((i, set.columns[i].label.clone()));
+    }
+    for row in &mut set.rows {
+        let cells = std::mem::take(&mut row.cells);
+        // A heading's words stand in its first cell and lead the row.
+        row.cells = (chosen.iter().enumerate())
+            .map(|(n, (i, _))| match (row.kind, n) {
+                (RowKind::Data, _) => cells.get(*i).cloned().unwrap_or(Cell::Empty),
+                (_, 0) => cells.first().cloned().unwrap_or(Cell::Empty),
+                _ => Cell::Empty,
+            })
+            .collect();
+        row.links.clear();
+    }
+    set.columns = (chosen.into_iter())
+        .map(|(i, label)| {
+            let mut c = set.columns[i].clone();
+            c.label = label;
+            c
+        })
+        .collect();
+    set
 }

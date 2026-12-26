@@ -25,6 +25,7 @@ use ew_api::{
 };
 use serde_json::{Map, Value};
 
+use crate::actions::ActionItem;
 use crate::key;
 use crate::shell::part_chooser::PartChooser;
 use crate::shell::parts_place_state::{BusPart, declared_text, declared_word, field_label};
@@ -269,9 +270,19 @@ pub struct AddedWords {
 
 /// Where a device `tag`'s part draws otherwise than before (`DrawnChange`, read from the command's own preview): the
 /// pages draw it anew as the part draws it, its wires on the pins of the same name; else they still draw it as before
-/// (the command's notice says why) and the way on (doc 07 §5.11). The part dialog, its toast, Save's question and the
-/// update card say it.
+/// (the command's notice says why) and the way on (doc 07 §5.11). A drawing an import brought stays, and so do the
+/// numbers in it: where the lists print others, it says which (§3.3.1). The part dialog, its toast, Save's question and
+/// the update card say it.
 fn drawing_words(tag: &str, d: &ew_api::part_replace::DrawnChange) -> ew_api::Text {
+    if d.keeps {
+        return match d.numbers.clone() {
+            None => strings::keyed(key!("part-replace-drawing-kept"), vec![tag.into()]),
+            Some((printed, drawn)) => strings::keyed(
+                key!("part-replace-drawing-numbers"),
+                vec![tag.into(), printed, drawn],
+            ),
+        };
+    }
     let key = if d.anew {
         key!("part-replace-drawing-anew")
     } else {
@@ -548,17 +559,17 @@ impl Area<State> {
             (Some(said), _) => (false, said),
             // It fits some of the devices only: "It can stand there" would be said over "Does not fit 8 of 17".
             (None, Some(why)) => (false, strings::format(key!("part-replace-stands-some"), &[&why])),
-            (None, None) => (
-                true,
-                strings::format(
-                    match offer.fit {
-                        Fit::SameFnDef => key!("part-replace-stands-function"),
-                        Fit::SameCategory => key!("part-replace-stands-category"),
-                        Fit::Other => key!("part-replace-stands-any"),
-                    },
-                    &[&tag],
-                ),
-            ),
+            (None, None) => {
+                let said = |key| strings::format(key, &[&tag]);
+                let words = match offer.fit {
+                    Fit::SameFnDef => said(key!("part-replace-stands-function")),
+                    Fit::SameCategory => said(key!("part-replace-stands-category")),
+                    // No function says what fits. A cable, a cabinet and the like narrow the list all the same.
+                    Fit::Other => (session.own_kind_stands(&c.target, &offer.pick))
+                        .map_or_else(|| said(key!("part-replace-stands-any")), |t| strings::render(&t)),
+                };
+                (true, words)
+            }
         };
         // The part the devices have now changes nothing: the lead says so, nothing follows, and Replace waits.
         let nothing = |lead: Option<Lead>, stands: (bool, String)| ReplaceWords {
@@ -579,7 +590,11 @@ impl Area<State> {
             return Some((None, Some(nothing(Some(lead), stands))));
         }
         let Some(plan) = session.replace_plan(&c.target, &offer.pick, c.unplace, &c.take_off) else {
-            let said = c.cannot_stand(i)?;
+            let said = c.cannot_stand(i).or_else(|| {
+                session
+                    .replace_refusal(&c.target, &offer.pick, c.unplace, &c.take_off)
+                    .map(|t| strings::sentence(&strings::render(&t)))
+            })?;
             return Some((
                 None,
                 Some(ReplaceWords {
@@ -695,6 +710,23 @@ impl Area<State> {
             Some(Dialog::Parts(PartsDialog::PartChoose(c))) => Some(c),
             _ => None,
         }
+    }
+
+    /// The devices the open part dialog chooses for; none where it is about something else.
+    pub(in crate::shell) fn part_dialog_devices(&self) -> Vec<Uuid> {
+        match self.part_chooser().map(|c| &c.target) {
+            Some(PartTarget::Devices { devices, .. }) => devices.clone(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// What it is… in the part dialog, where no part of the imported element's kind can stand there: another kind may
+    /// be what it is.
+    pub fn part_element_link(&self) -> Option<ActionItem> {
+        let c = self.part_chooser()?;
+        let of_its_kind =
+            (c.offers.iter().enumerate()).any(|(i, o)| o.fit != Fit::Other && c.cannot_stand(i).is_none());
+        if of_its_kind { None } else { self.element_link() }
     }
 
     /// The device tag of `d`, else its ID text.
@@ -870,22 +902,27 @@ impl Area<State> {
                 accessory: None,
             });
         }
-        // A bridge by one of its terminals (a new bridge's toast): the part of its group, as its Bridge part cell gives.
+        // Bridges of a strip, each by one of its terminals and the level it is at, with commas between (the toast of new
+        // bridges): the part of their groups, as their Bridge part cells give.
         if let Some(terminal) = or_return!(string_param(p, "bridge")) {
-            let group = terminal.parse::<Uuid>().ok().and_then(|t| {
-                self.project_session()?
-                    .bridges()
-                    .into_iter()
-                    .find(|g| g.terminals.iter().any(|(d, _)| *d == t))
-            });
-            let Some(group) = group else {
+            let bridges = self.project_session().map(|s| s.bridges()).unwrap_or_default();
+            let groups: Option<Vec<&ew_api::output::BridgeRow>> = (terminal.split(','))
+                .map(|deck| {
+                    let (t, level) = crate::navigators::table::deck(deck)?;
+                    bridges.iter().find(|g| g.joins(t, level))
+                })
+                .collect();
+            let Some(groups) = groups else {
                 return failed(key!("error-bad-param"), &["bridge"]);
             };
-            let label = format!("{} {}", self.tag_of(group.strip), group.label);
+            let labels: Vec<&str> = groups.iter().map(|g| g.label.as_str()).collect();
+            let label = format!("{} {}", self.tag_of(groups[0].strip), labels.join(", "));
             return self.open_part_chooser(Target {
                 text: strings::format(key!("part-choose-target-bridge"), &[&label]),
                 target: PartTarget::BridgePart {
-                    terminals: group.terminals.iter().map(|(d, _)| *d).collect(),
+                    terminals: (groups.iter().flat_map(|g| &g.terminals))
+                        .map(|(d, l, _)| (*d, *l))
+                        .collect(),
                 },
                 tag: None,
                 function: None,
@@ -1157,10 +1194,11 @@ impl Area<State> {
 
     /// Opens the part dialog for `t` with its offers.
     fn open_part_chooser(&mut self, t: Target) -> Outcome {
-        let devices = match &t.target {
-            PartTarget::Devices { devices, .. } => devices.clone(),
-            _ => Vec::new(),
-        };
+        // The part has to fit the devices whose own part it becomes; one that stands beside them has no function to fit.
+        let devices = (self.project.as_ref())
+            .map(|p| p.session.own_devices(&t.target))
+            .unwrap_or_default();
+        let function = t.function.filter(|_| !devices.is_empty());
         let in_use = match &t.target {
             PartTarget::Devices { mode, .. } => mode.replaced().filter(|from| {
                 (self.project.as_ref()).is_some_and(|p| p.session.placeholder_users(*from).is_none())
@@ -1176,7 +1214,7 @@ impl Area<State> {
             target_text: t.text,
             tag: t.tag,
             query: PartOfferQuery {
-                function: t.function,
+                function,
                 devices,
                 kinds: t.kinds,
                 accessory: t.accessory,
@@ -1397,10 +1435,18 @@ impl Area<State> {
     /// replacing its part ("Add it to -Q1 instead").
     pub(crate) fn act_part_pick(&mut self, p: &Map<String, Value>) -> Outcome {
         let offer = or_return!(self.part_offer_param(p));
-        // The part the devices have now changes nothing: refused in the words Replace is greyed with on its row.
+        // A row the list greys is refused in the words Replace is greyed with there. A script that names a part, not a
+        // row, is refused the one the devices have now, which changes nothing.
+        let greyed = |c: &PartChooser| {
+            let row = c.offers.iter().position(|o| *o == offer)?;
+            if p.contains_key("part") {
+                c.already_has(row)
+            } else {
+                c.greyed(row)
+            }
+        };
         if !flag(p, "add")
-            && let Some(said) = (self.part_chooser())
-                .and_then(|c| (c.offers.iter().position(|o| *o == offer)).and_then(|i| c.already_has(i)))
+            && let Some(said) = self.part_chooser().and_then(greyed)
         {
             return Outcome::Refused {
                 reason: ew_api::Text::bare(said.as_str()),
@@ -1524,6 +1570,7 @@ impl Area<State> {
                 rows,
                 lead: None,
                 made: None,
+                title: None,
             };
             return self.preview_host_card_as(&cmd, key!("reason-accessory-replace"), origin);
         }

@@ -99,6 +99,14 @@ impl Whole {
     ) -> (Vec<(String, String)>, Option<String>) {
         self.lens::<cabinet::State>().enclosure_part_choices(location)
     }
+    /// cabinet's `enclosure_part_made`.
+    pub(in crate::shell) fn enclosure_part_made(
+        &mut self,
+        form: crate::shell::FormDialog,
+        copy: Option<Uuid>,
+    ) {
+        self.lens_mut::<cabinet::State>().enclosure_part_made(form, copy)
+    }
     /// cabinet's `focused_page_id`.
     pub(in crate::shell) fn focused_page_id(&self) -> Option<Uuid> {
         self.lens::<cabinet::State>().focused_page_id()
@@ -176,6 +184,11 @@ impl Whole {
         self.lens_mut::<cabinet::State>()
             .place_layout_device(device, part, added, by_key)
     }
+    /// cabinet's `locate_ticks`.
+    pub(in crate::shell) fn locate_ticks(&self, location: &str) -> Vec<String> {
+        self.lens::<cabinet::State>().locate_ticks(location)
+    }
+
     /// cabinet's `proposed_location_code`.
     pub(in crate::shell) fn proposed_location_code(&self) -> String {
         self.lens::<cabinet::State>().proposed_location_code()

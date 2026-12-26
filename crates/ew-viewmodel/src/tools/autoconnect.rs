@@ -25,6 +25,10 @@
 //! first hit; [`ToolKey::NextProposal`](super::ToolKey::NextProposal) (Tab) cycles every ray to its next hit further
 //! along, wrapping.
 //!
+//! **Pin on pin.** A ray starts one grid step before its CP, since a wire has a length: a ghost CP that stands on a
+//! CP of the page ([`pins_met`]) is joined to nothing there. The Place tool therefore steps the symbol, or the whole row
+//! of terminals, three grid steps back, where the ray hits that CP; where it cannot, the ghost says which pins stand so.
+//!
 //! **Far hits.** A first hit more than [`SHORT_RUN`] grid steps away, or one whose run crosses a wire, is no proposal:
 //! the placement does not join it, its toast offers it with Connect. A far hit that Tab chose is a proposal.
 //!
@@ -278,6 +282,19 @@ fn ray_hits(
         });
     }
     hits
+}
+
+/// The CPs of `cps` that stand on a CP of the page, each with that one, a free one before a wired one (module
+/// documentation, pin on pin).
+pub fn pins_met<'a>(cps: &'a [GhostCp], tables: &'a PageTables) -> Vec<(&'a GhostCp, &'a TableCp)> {
+    let grid = PageGridMap::new(tables.grid);
+    let index = |p: (i64, i64)| (grid.index(p.0), grid.index(p.1));
+    cps.iter()
+        .filter_map(|c| {
+            let there = tables.cps.iter().filter(|q| index(q.at) == index(c.at));
+            Some((c, there.min_by_key(|q| !q.connections.is_empty())?))
+        })
+        .collect()
 }
 
 /// Whether the page's CP `q`, wherever it stands, may be the ghost CP `cp`'s hit: free, of another representation,

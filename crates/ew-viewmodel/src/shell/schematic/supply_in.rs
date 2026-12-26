@@ -227,7 +227,11 @@ impl Area<State> {
         let Some((page, places)) = places else {
             return match infeed {
                 Some(_) => failed(key!("error-bad-param"), &["infeed"]),
-                None => self.float_supply(&Map::new()),
+                // The marks float on the page on show, so it must be one that takes them.
+                None => match crate::actions::editable_page(self) {
+                    Ok(()) => self.float_supply(&Map::new()),
+                    Err(reason) => Outcome::Refused { reason },
+                },
             };
         };
         let _ = run_handler!(self, "tool.select", &Map::new());

@@ -18,6 +18,11 @@ pub(super) fn lay(held: &Part, new: &Part, used: &[UsedPin], defs: Defs<'_>) -> 
     let loses = |u: &UsedPin, k: usize| {
         let Some(m) = pair[k] else { return true };
         let old = ends(held, k, ours[k].def.as_ref());
+        // A bare box whose held part named no pins yet keeps its names on the box; `pin_moves` pairs them by name and
+        // refuses if a wired pin is missing.
+        if ours[k].is_box() && old.is_empty() {
+            return false;
+        }
         let now = ends(new, m, theirs[m].def.as_ref());
         let one = same_item(&ours[k].entry.fndef, &theirs[m].entry.fndef);
         let to = follow_ends(&old, &now, one);

@@ -189,7 +189,9 @@ pub struct EndOverride {                      // WireOverrides.end_a and .end_b:
   command that changes the wiring, one normaliser (`own_values`, [06](06-commands-connecting.md) §3.2) restores this
   from the states before and after, whatever the command was:
   - a wire with the same two clamps as before (matched by `wire_changes`, §3.5) has the same values, and so has one
-    whose ends only changed clamp on their terminals (Swap sides, [08](08-terminals.md) §6.3), its length too;
+    whose clamp the command moved with all that stands at it (Swap sides, [08](08-terminals.md) §6.3; a part whose
+    pins stand in another order, [07](07-behaviour-libraries.md) §3.3.1), its length too, each end with its
+    clamp, also where the two clamps of one wire change places;
   - a wire whose clamps changed has what divides of the wires it is made from (those that lost a clamp it ends at):
     its colour, size and the other members, each end set by hand from the wire that ended at its clamp, and no typed
     length, which nobody measured. A device placed on a wire cuts it into two such wires; a deleted arm or a junction
@@ -230,6 +232,7 @@ pub struct EndRecord {
     pub site: bool,                   // made on site, not in the shop (§2.1)
     pub treated_by: TreatedBy,        // Rule{row, assumed: Assumption} | Hand | Outside (an external end)
     pub marker: MarkerText,           // Lines(1 to 3 lines) | NotMarked(why) (§5)
+    pub marker_tag: bool,             // its text is a tag, whose product sign may go (§5.2)
     pub marked_by: MarkedBy,          // Setting | Hand
     pub marker_fits: bool,            // false: the text does not fit the wire markers' part (§5.2, EW-MFG-004)
 }
@@ -238,6 +241,7 @@ pub struct LabelRecord {              // label_rows(): every label in the order 
                                       //   | TubeMarkers | Plates
     pub target: LabelTarget,          // the wire end, terminal, strip, cable, device or tube end it labels
     pub lines: SmallVec<[String; 3]>,
+    pub tag: bool,                    // its text is a tag, whose product sign may go (§5.2)
     pub copies: u8,
     pub marker_part: Option<Id<Part>>,    // the stock's marker that marks its set (§5.3)
     pub fits: bool,                   // false: the text does not fit the marker part (§5.2)
@@ -367,21 +371,23 @@ To marker are editable there (§12).
 - **An external end** prints `ext.` and the point's name (`ext. L1`), no pin: it is made outside the project.
 - **The From end comes first**, by the orientation of [08](08-connections-terminals-cables.md) §3.8, on every list,
   label and rework row, so that a wire never reads reversed between two sheets.
-- **A tag prints without the structure its two ends share.** Inside one location a wire reads `-104A1-A2` to
-  `-104E1`; where its ends lie in two locations each end prints its own, `+FLD-104B1` and `+CAB-104A1-A2`, so the list
-  says that the wire leaves the cabinet and where it goes. Such an end, outside the cabinet's location, is a site end
-  (§2.1): the wire is cut on site, so the cut list leaves it out and the consumables count no metres of it
+- **A tag prints without the location the page's heading prints, and with every other.** Under a heading +CAB a wire of
+  the cabinet reads `-104A1-A2` to `-104E1`, one to the field `-104A1-A2` to `+FLD-104B1`, and one inside a junction
+  box in the field `+FLD-X1041` to `+FLD-104B1`, so the list says where each end is. Under a heading without a
+  location, as with two cabinets, and in a CSV every end prints its own ([09](09-reports-forms.md) §3.6). An end in the
+  field, outside the cabinet's location, is a site end (§2.1): the wire is cut on site, so the cut list leaves it out and the consumables count no metres of it
   ([the workshop lists](13-workshop-lists.md) §3.6, §9.3); the site lays and lands the whole wire, its cabinet end
-  too, and the consumables hold that end's ferrule and marker for it. An end prints its location only where the
-  other end has one of its own: a device without a location is no site end, so a wire from `+CAB-101F2` to a device
-  without one reads `-101F2` to `-102K2`, not as if it left the cabinet; its length is missing until the device has
-  its location, and the cut list and Contents say so.
+  too, and the consumables hold that end's ferrule and marker for it. A device without a location is no site end and
+  prints none; the length of its wire is missing until the device has its location, and the cut list and Contents say
+  so.
 - **A door end** (a device placed in the door, [12](12-panel-layout.md)) prints `(door)` after its tag, so that the
   fitter takes the wire through the hinge loop.
 - **A core** is a row of the wire list: the fitter treats, lands and (where the shop does) marks its ends. It is cut
-  with its cable, which the cable list and the cut list carry; its Length cell says `cable`. **A cable's shield**
-  prints the colour and the cross-section its cable's part states for it, as the cable overview does, and nothing
-  where the part states none: no rule, default or built-in gives it one; its ends take no ferrule (§4.2, row 5).
+  with its cable, which the cable list and the cut list carry; its Length cell says `cable`. A core prints the
+  cross-section its cable's part states for it (or one set by hand) and nothing where none is stated: no potential
+  definition, size row or built-in gives a core a size, no ferrule is proposed or counted without one, and the cable
+  overview's Cable type cell notes "no cross-section". **A cable's shield** prints the colour its part states for it
+  the same way and its ends take no ferrule (§4.2, row 5).
 
 ### 3.3 Lengths
 

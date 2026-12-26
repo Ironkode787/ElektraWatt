@@ -15,7 +15,7 @@ use crate::shell::symbol_document::{
 use crate::shell::whole::{Area, run_handler};
 use crate::shell::{Mode, Outcome, Prompt, failed};
 use crate::{key, strings};
-use ew_api::commands::{Command as _, EmbedLibraryCopies, PlaceSymbol};
+use ew_api::commands::{Command as _, PlaceSymbol};
 use ew_api::symbols::{self, SymbolDraft};
 use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
@@ -41,6 +41,18 @@ pub fn function_kinds(discipline: &str) -> &'static [&'static str] {
             "black_box",
         ],
     }
+}
+
+/// `draft` drawn on a page's connection grid `(num, den)`, under its own key ([`SymbolDraft::on_grid`]); itself where that
+/// is its grid.
+fn on_page_grid(draft: &SymbolDraft, (num, den): (u64, u64)) -> Result<SymbolDraft, Why> {
+    let grid = symbols::units::Grid::new(num, den).map_err(as_it_reads)?;
+    if draft.symbol.grid == grid {
+        return Ok(draft.clone());
+    }
+    let mut drawn = draft.on_grid(grid).map_err(symbol_error)?;
+    drawn.key.clone_from(&draft.key);
+    Ok(drawn)
 }
 
 /// The direction a wire leaves a connection point at `pos` (nm) in: the way the line or path that ends nearest it,
@@ -186,9 +198,6 @@ impl Area<State> {
         {
             return self.need_path(name, prompt, asked, p);
         }
-        if let Some(editor) = &mut self.symbol_editor {
-            editor.offer_new_page = false;
-        }
         // A bus symbol of his own keeps every text inside its body, clear of the sockets' ways out (doc 10 §2.7): an
         // edit that would put one elsewhere is taken back and refused in words.
         let bus_before = self
@@ -197,11 +206,7 @@ impl Area<State> {
             .filter(|e| matches!(e.purpose, Drawing::BusSymbol(_)))
             .map(|e| e.draft.symbol.clone())
             .filter(ew_api::texts_clear);
-        let mut result = if action == "new_page" {
-            self.place_published_on_new_page()
-        } else {
-            self.symbol_operation(action, p)
-        };
+        let mut result = self.symbol_operation(action, p);
         if let (Ok(()), Some(_), Some(editor)) = (&result, &bus_before, self.symbol_editor.as_mut())
             && !ew_api::texts_clear(&editor.draft.symbol)
         {
@@ -291,60 +296,8 @@ impl Area<State> {
         self.notes.push(Note::new("symbol", text).offering([Some(back)]));
     }
 
-    /// `symbol.new_page`: the published symbol of a draft saved to a library and unchanged
-    /// since, placed on a new page with its grid at 40/40 mm (Test on a new page's point) and selected, as the Insert
-    /// symbol picker's offer places it; the editor steps aside as after a test placement. Any other draft is refused:
-    /// its offer is Test on a new page.
-    fn place_published_on_new_page(&mut self) -> Result<(), Why> {
-        let editor = self
-            .symbol_editor
-            .as_ref()
-            .ok_or_else(|| why(key!("symbol-not-open"), &[]))?;
-        let address = editor
-            .published()
-            .ok_or_else(|| why(key!("symbol-not-published"), &[]))?
-            .to_owned();
-        let grid = json!(editor.draft.symbol.grid);
-        let back = self.current_folio().map(str::to_owned);
-        self.new_page_with_grid(grid, None)?;
-        let page = self.tools.last_primary.clone();
-        // Parts steps aside first, as after a test placement: the Place tool works on the project's page.
-        self.step_aside();
-        // The canvas and the tool's context follow the new page, so the placement's tool is not escaped by it.
-        self.sync_views();
-        self.sync_tool_context();
-        for (action, params) in [
-            ("place.pick", json!({ "symbol": address })),
-            ("cursor.set", json!({"x_mm": 40, "y_mm": 40})),
-            ("canvas.activate", json!({})),
-        ] {
-            let refusal = match self.dispatch(action, &params) {
-                Outcome::Done => continue,
-                Outcome::Failed { message } => as_it_reads(message),
-                Outcome::Refused { reason } => reason,
-            };
-            // The page was made for this symbol alone: a refused placement takes it back.
-            self.take_back_new_page(back.as_deref());
-            if let Some(place) = self.parts_place.as_deref_mut() {
-                place.aside = false;
-            }
-            return Err(refusal);
-        }
-        let placed = self
-            .tools
-            .last_primary
-            .clone()
-            .filter(|id| Some(id) != page.as_ref());
-        let _ = self.dispatch("ui.dismiss", &json!({}));
-        // The Place tool's own toast says what was placed where, with Undo; the Draw tab's Symbols returns to the draft.
-        if let Some(id) = placed {
-            let _ = self.dispatch("select.set", &json!({ "ids": [id] }));
-        }
-        Ok(())
-    }
-
     /// A new page with the connection grid `grid` (`{num, den}`), at the first free whole folio, titled `title`, then
-    /// shown: Test on a new page's and Place on a new page with its grid's page.
+    /// shown: Test on a new page's and the picker's Place on a new page with its grid's page.
     pub(in crate::shell) fn new_page_with_grid(
         &mut self,
         grid: Value,
@@ -679,15 +632,15 @@ impl Area<State> {
         let mut converted = Vec::new();
         for point in points {
             let params = json!({"x":point.get(0),"y":point.get(1)});
-            converted.push([
-                nm(params.as_object().ok_or_else(damaged)?, "x")?,
-                nm(params.as_object().ok_or_else(damaged)?, "y")?,
-            ]);
+            let at = |axis| nm(params.as_object().ok_or_else(damaged)?, axis);
+            converted.push([at("x")?, at("y")?]);
         }
-        let kind = if p.get("closed") == Some(&Value::Bool(true)) {
-            "polygon"
+        // Only a polygon says whether it is closed: a polyline is open by what it is, and has no such member.
+        let stroke = json!({"pen":"p026"});
+        let shape = if p.get("closed") == Some(&Value::Bool(true)) {
+            json!({"polygon":{"points":converted,"closed":true,"stroke":stroke}})
         } else {
-            "polyline"
+            json!({"polyline":{"points":converted,"stroke":stroke}})
         };
         let mut d = serde_json::to_value(&editor.draft).map_err(as_it_reads)?;
         d["symbol"]
@@ -697,7 +650,7 @@ impl Area<State> {
             .or_insert(json!([]))
             .as_array_mut()
             .ok_or_else(damaged)?
-            .push(json!({kind:{"points":converted,"closed":kind=="polygon","stroke":{"pen":"p026"}}}));
+            .push(shape);
         editor
             .replace(SymbolDraft::parse(&serde_json::to_vec(&d).map_err(as_it_reads)?).map_err(edit_error)?);
         editor.select_last(Item::Graphic(0));
@@ -1123,6 +1076,7 @@ impl Area<State> {
             }
         }
         editor.draft.version.clone_from(&draft.version);
+        let terminal = draft.is_terminal();
         let saved_version = (draft.version != version).then(|| draft.version.clone());
         editor.home = Some(target);
         // The published symbol as the Insert symbol picker addresses it, while the draft is this one.
@@ -1143,53 +1097,39 @@ impl Area<State> {
         self.libraries_changed();
         // What was saved where, and how it gets onto a page: the click's answer.
         self.notify_toned(
-            note.unwrap_or_else(|| match &saved_version {
-                Some(v) => strings::format(key!("symbol-saved-version"), &[&name, &library, v]),
-                None => strings::format(key!("symbol-saved-to"), &[&name, &library]),
+            note.unwrap_or_else(|| {
+                let saved = match &saved_version {
+                    Some(v) => strings::format(key!("symbol-saved-version"), &[&name, &library, v]),
+                    None => strings::format(key!("symbol-saved-to"), &[&name, &library]),
+                };
+                let place = if terminal {
+                    key!("symbol-saved-place-terminal")
+                } else {
+                    key!("symbol-saved-place-symbol")
+                };
+                format!("{saved} {}", strings::text(place))
             }),
             NoteTone::Success,
         );
         Ok(address)
     }
 
-    /// Test placement: a copy of `draft` under a key its content derives, placed at `x`/`y` on the current page in
-    /// orientation `variant`; refused when the page's connection grid differs.
-    fn symbol_place(
-        &mut self,
-        mut draft: SymbolDraft,
-        variant: u8,
-        p: &Map<String, Value>,
-    ) -> Result<(), Why> {
+    /// Test placement: a copy of `draft`, drawn on the page's connection grid, under a key its content derives, placed
+    /// at `x`/`y` on the current page in orientation `variant`.
+    fn symbol_place(&mut self, draft: SymbolDraft, variant: u8, p: &Map<String, Value>) -> Result<(), Why> {
         if let Some(project) = &self.project {
             draft
                 .check_function(project.session.libraries())
                 .map_err(symbol_error)?;
         }
-        let (docs, symbol) = self.placed_copies(&mut draft, "test")?;
         let page = self
             .current_page()
             .ok_or_else(|| why(key!("reason-no-page"), &[]))?;
         let canvas = self.canvas().ok_or_else(|| why(key!("reason-no-page"), &[]))?;
         let snapper = &canvas.page().snapper;
         let (num, den) = snapper.grid();
-        if (num, den) != (draft.symbol.grid.num() as i64, draft.symbol.grid.den() as i64) {
-            // The picker's words, both grids named; the editor then offers Place on a new page
-            // with its grid.
-            let grid = |(num, den): (u64, u64)| {
-                crate::status::grid_words(num as i64, den as i64, strings::LengthOf::Library)
-            };
-            let words = why(
-                key!("reason-symbol-grid"),
-                &[
-                    &grid((draft.symbol.grid.num(), draft.symbol.grid.den())),
-                    &grid((num.unsigned_abs(), den.unsigned_abs())),
-                ],
-            );
-            if let Some(editor) = &mut self.symbol_editor {
-                editor.offer_new_page = true;
-            }
-            return Err(words);
-        }
+        let mut draft = on_page_grid(&draft, (num.unsigned_abs(), den.unsigned_abs()))?;
+        let (docs, symbol) = self.placed_copies(&mut draft, "test")?;
         let pos = snapper
             .snap_grid(snapper.page_to_sheet((nm(p, "x")?, nm(p, "y")?)))
             .page_nm;
@@ -1204,49 +1144,26 @@ impl Area<State> {
     }
 
     /// The symbol of a catalogue row (`source`: a starter key, a library address or a project copy) on another
-    /// connection grid than the page's, as its copy drawn on the page's grid `grid` ([`SymbolDraft::on_grid`]), which
-    /// the project then holds: its copy ID, for `place.pick`. The same symbol on the same grid is the same copy.
+    /// connection grid than the page's, as its copy drawn on the page's grid `grid` ([`SymbolDraft::on_grid`]): the
+    /// library documents a placement embeds for it and its copy ID. The same symbol on the same grid is the same copy.
+    /// Nothing is committed here.
     pub(in crate::shell) fn symbol_on_page_grid(
-        &mut self,
+        &self,
         source: &str,
-        (num, den): (u64, u64),
-    ) -> Result<String, Why> {
+        grid: (u64, u64),
+    ) -> Result<(Vec<symbols::schema::LibDocument>, ew_api::output::Uuid), Why> {
         let project = self
             .project
             .as_ref()
             .ok_or_else(|| why(key!("reason-no-project"), &[]))?;
-        let grid = symbols::units::Grid::new(num, den).map_err(as_it_reads)?;
-        let held = project
+        let mut held = project
             .session
             .symbol_draft(source, "user.symbol")
             .map_err(symbol_error)?;
-        let mut draft = held.on_grid(grid).map_err(symbol_error)?;
-        draft.key = key_of_name(&name_words(&draft.symbol.name));
-        let (docs, symbol) = self.placed_copies(&mut draft, "grid")?;
-        let project = self
-            .project
-            .as_ref()
-            .ok_or_else(|| why(key!("reason-no-project"), &[]))?;
-        let q = project.session.query();
-        let lacking: Vec<Value> = docs
-            .iter()
-            .filter(|d| match d {
-                symbols::schema::LibDocument::Symbol(s) => !q.symbols().contains(s.id),
-                symbols::schema::LibDocument::Fndef(f) => q.fndefs().get(f.id).is_none(),
-                _ => true,
-            })
-            .filter_map(|d| serde_json::to_value(d).ok())
-            .collect();
-        drop(q);
-        if !lacking.is_empty() {
-            let command = EmbedLibraryCopies { copies: lacking };
-            match self.run_commit(&command) {
-                Outcome::Done => {}
-                Outcome::Failed { message } => return Err(as_it_reads(message)),
-                Outcome::Refused { reason } => return Err(reason),
-            }
-        }
-        Ok(symbol.to_string())
+        // The copy draws the function the symbol draws, so it draws the piece of a part whose symbol it is.
+        held.function_ref = Some(held.symbol.fndef.clone());
+        held.key = key_of_name(&name_words(&held.symbol.name));
+        self.placed_copies(&mut on_page_grid(&held, grid)?, "grid")
     }
 
     /// The library documents a placement of `draft` embeds and its symbol's copy ID: the draft under a key its
@@ -1280,7 +1197,12 @@ impl Area<State> {
         let mut docs = draft
             .documents(symbols::DRAFT_LIBRARY, &mut project.session.ids())
             .map_err(symbol_error)?;
-        if let Some(r) = &draft.function_ref {
+        // A function the project holds is there, whether or not its library is installed.
+        let held = |r: &symbols::schema::LibRef| {
+            let id = ew_api::output::v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
+            project.session.query().fndefs().contains(id)
+        };
+        if let Some(r) = draft.function_ref.as_ref().filter(|r| !held(r)) {
             docs.extend(
                 project
                     .session

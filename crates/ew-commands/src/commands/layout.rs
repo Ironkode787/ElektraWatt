@@ -338,7 +338,7 @@ fn check_fit(
                 .mech
                 .as_ref()
                 .and_then(|m| m.mount_kind.as_ref())
-                .is_some_and(|k| matches!(k, MountKind::None | MountKind::OnParent))
+                .is_some_and(|k| !k.mounts())
         }) {
             return tx.reject(text!(
                 "refusal-layout-part-no-surface",
@@ -2136,7 +2136,7 @@ fn free_enclosure_counter(tx: &TxBuilder<'_>, letter: &Ident) -> u32 {
     let held: BTreeSet<String> = tx
         .iter::<Device>()
         .into_iter()
-        .filter_map(|d| match &d.tag.frozen {
+        .filter_map(|d| match d.frozen_tag() {
             Some(f) => Some(f.text.as_str().to_owned()),
             None if d.tag.letter == *letter && d.tag.scheme == TagScheme::Default => {
                 d.tag.counter.map(|c| format!("UC{c}"))

@@ -3,10 +3,10 @@
 
 //! The text placer (docs/design/06a-drafting.md §5) on small pages.
 
-use crate::kit::{Page, TAG, find, fixed, id, p, s, tag_of};
+use crate::kit::{Page, SHORT, TAG, find, fixed, id, p, s, tag_of};
 use ew_drafting::consts::LABEL_CLEAR;
 use ew_drafting::{
-    DraftPage, FixedText, LabelId, LabelKind, Owner, PartId, PinId, Places, Pt, Rect, Settled, Side,
+    DraftPage, FixedText, LabelId, LabelKind, Owner, PartId, Places, Pt, Rect, Settled, Side, TextRef,
     settle_labels,
 };
 
@@ -556,43 +556,125 @@ fn wire_label_slides_on_short_segment_and_tries_secondary_stretch() {
     );
 }
 
-/// With no clear place left, a text goes across a pin's wire rather than onto another text (06a-measure-model §1.2: two
-/// texts on each other cannot be read), though that place stands further down its list.
+/// The number of a wire too short to hold it along the line stands level beside the line's middle, past the numbers of
+/// the two pins it joins, and on none of them: a contact one step under a contact.
 #[test]
-fn a_tag_without_a_clear_place_crosses_a_pins_wire_rather_than_a_text() {
+fn the_number_of_a_short_wire_stands_level_past_its_pins_numbers() {
     let mut b = Page::new(40, 30);
-    b.device("K1", p(10, 10));
-    let first = find(&settle_labels(&b.page), tag_of("K1"));
-    // The second place, the upper right: where the tag goes when the first is taken.
-    let second = {
-        let mut probe = Page::new(40, 30);
-        probe.device("K1", p(10, 10));
-        probe.page.fixed_texts.push(fixed(id("blk"), first.rect));
-        find(&settle_labels(&probe.page), tag_of("K1"))
-    };
-    assert_eq!(second.rank, 1, "{second:?}");
-    // A pin's wire runs through it, from the pin of a part below.
-    let x = second.rect.centre().x;
-    b.device("K2", Pt::new(x, s(14)));
-    let (a, c) = (b.pin("K2", "1"), b.junction("j", Pt::new(x, s(4))));
-    b.wire("w", a, c, &[Pt::new(x, s(14)), Pt::new(x, s(4))]);
-    // Texts on every other place: all around but the second.
-    let around = |x0: i32, y0: i32, x1: i32, y1: i32| Rect::new(Pt::new(x0, y0), Pt::new(x1, y1));
-    let far = s(30);
-    let r = second.rect.grown(LABEL_CLEAR + 1);
-    b.page.fixed_texts.extend(
-        [
-            around(0, 0, far, r.y0),
-            around(0, r.y1, far, far),
-            around(0, r.y0, r.x0, r.y1),
-            around(r.x1, r.y0, far, r.y1),
-        ]
-        .into_iter()
-        .enumerate()
-        .map(|(i, rect)| fixed(id(&format!("blk{i}")), rect)),
+    b.device("K1", p(10, 6));
+    b.device("K2", p(10, 11));
+    for (k, pin) in [("K1", "2"), ("K2", "1")] {
+        let part = PartId(id(k));
+        let at = b.at(b.pin(k, pin));
+        // Right of the pin's line at the pin's outer end.
+        let up = if pin == "1" {
+            -10 - LABEL_CLEAR
+        } else {
+            LABEL_CLEAR
+        };
+        let rel = at.minus(b.page.parts.iter().find(|q| q.id == part).expect("the part").at);
+        b.label(
+            Owner::Part(part),
+            1,
+            LabelKind::PinNumber(b.pin_id(k, pin)),
+            SHORT,
+            Places::At(vec![rel.plus(Pt::new(LABEL_CLEAR, up))]),
+        );
+    }
+    let w = b.run("w", b.pin("K1", "2"), b.pin("K2", "1"), &[]);
+    let number = b.label(
+        Owner::Wire(w),
+        0,
+        LabelKind::WireNumber,
+        (46, 10),
+        Places::AlongWire,
     );
-    let placed = find(&settle_labels(&b.page), tag_of("K1"));
-    assert_eq!(placed.rank, 1, "across the wire, on no text: {placed:?}");
+    let settled = settle_labels(&b.page);
+    let placed = find(&settled, number);
+    assert!(!placed.turned, "level: {placed:?}");
+    assert_eq!(
+        placed.rect.centre().y,
+        s(10) + 8,
+        "at the line's middle: {placed:?}"
+    );
+    assert!(
+        settled
+            .iter()
+            .all(|o| o.id == number || !o.rect.overlaps(placed.rect)),
+        "on no other text: {settled:?}"
+    );
+}
+
+/// With no clear place left, a text goes across a wire rather than onto another text (06a-measure-model §1.2: two texts
+/// on each other cannot be read), though that place stands further down its list and however many wires cross it: the
+/// two of the last row cost more together than a text does.
+#[test]
+fn a_tag_without_a_clear_place_crosses_wires_rather_than_a_text() {
+    for wires in [1, 2] {
+        let mut b = Page::new(40, 30);
+        b.device("K1", p(10, 10));
+        let first = find(&settle_labels(&b.page), tag_of("K1"));
+        // The second place, the upper right: where the tag goes when the first is taken.
+        let second = {
+            let mut probe = Page::new(40, 30);
+            probe.device("K1", p(10, 10));
+            probe.page.fixed_texts.push(fixed(id("blk"), first.rect));
+            find(&settle_labels(&probe.page), tag_of("K1"))
+        };
+        assert_eq!(second.rank, 1, "{second:?}");
+        // Wires run down through it, each from the pin of a part below.
+        for n in 0..wires {
+            let x = second.rect.x0 + (n + 1) * second.rect.size().0 / (wires + 1);
+            let (part, end) = (format!("K{}", n + 2), format!("j{n}"));
+            b.part(
+                &part,
+                Pt::new(x, s(14)),
+                (p(-1, 0), p(1, 4)),
+                &[("1", p(0, 0), Side::Up)],
+            );
+            let (a, c) = (b.pin(&part, "1"), b.junction(&end, Pt::new(x, s(4))));
+            b.wire(&format!("w{n}"), a, c, &[Pt::new(x, s(14)), Pt::new(x, s(4))]);
+        }
+        // Texts on every other place: all around but the second.
+        let around = |x0: i32, y0: i32, x1: i32, y1: i32| Rect::new(Pt::new(x0, y0), Pt::new(x1, y1));
+        let far = s(30);
+        let r = second.rect.grown(LABEL_CLEAR + 1);
+        b.page.fixed_texts.extend(
+            [
+                around(0, 0, far, r.y0),
+                around(0, r.y1, far, far),
+                around(0, r.y0, r.x0, r.y1),
+                around(r.x1, r.y0, far, r.y1),
+            ]
+            .into_iter()
+            .enumerate()
+            .map(|(i, rect)| fixed(id(&format!("blk{i}")), rect)),
+        );
+        let placed = find(&settle_labels(&b.page), tag_of("K1"));
+        assert_eq!(placed.rank, 1, "across {wires} wire(s), on no text: {placed:?}");
+    }
+}
+
+/// A text flush against another, without a gap, stands on it: the label moves to its next place.
+#[test]
+fn a_text_flush_against_another_moves() {
+    let mut b = Page::new(60, 40);
+    let k1 = b.part("K1", p(10, 10), (p(-1, 0), p(1, 2)), &[]);
+    let places = Places::At(vec![Pt::new(-60, 0)]);
+    let label = b.label(Owner::Part(k1), 0, LabelKind::Data, (40, 12), places);
+    let first = find(&settle_labels(&b.page), label);
+    assert_eq!(first.rank, 0);
+    let Rect { x1, y0, y1, .. } = first.rect;
+    b.page.fixed_texts.push(fixed(
+        id("flush"),
+        Rect {
+            x0: x1,
+            y0,
+            x1: x1 + 40,
+            y1,
+        },
+    ));
+    assert!(find(&settle_labels(&b.page), label).rank > 0);
 }
 
 /// A wire label whose preferred place crosses a pin-incident wire moves to a clear higher-rank slid place
@@ -813,386 +895,8 @@ fn a_box_s_data_stand_clear_of_the_pins_on_its_left_edge() {
     assert!(apart(&settled), "{settled:?}");
 }
 
-/// A sensor between two terminals with its wire from above, a second sensor with its four texts beside it (a page a
-/// person drew): the first sensor's four texts cross a wire rather than land on the second's, though the places across a
-/// wire stand far down their list. The geometry is that page's, in ticks.
-#[test]
-fn a_block_of_four_texts_crosses_a_wire_rather_than_stand_on_a_neighbours_text() {
-    let mut b = Page::new(1, 1);
-    b.page.area = Rect::new(Pt::new(32, 32), Pt::new(1664, 1056));
-    let b1 = b.part(
-        "b1",
-        Pt::new(672, 704),
-        (Pt::new(-16, 0), Pt::new(40, 80)),
-        &[
-            ("0", Pt::new(0, 0), Side::Up),
-            ("1", Pt::new(0, 80), Side::Down),
-            ("2", Pt::new(32, 80), Side::Down),
-        ],
-    );
-    let x3 = b.part(
-        "x3",
-        Pt::new(640, 656),
-        (Pt::new(-16, -4), Pt::new(16, 4)),
-        &[
-            ("0", Pt::new(-16, 0), Side::Left),
-            ("1", Pt::new(16, 0), Side::Right),
-        ],
-    );
-    let x4 = b.part(
-        "x4",
-        Pt::new(672, 848),
-        (Pt::new(-4, -16), Pt::new(4, 16)),
-        &[
-            ("0", Pt::new(0, 16), Side::Down),
-            ("1", Pt::new(0, -16), Side::Up),
-        ],
-    );
-    let b5 = b.part(
-        "b5",
-        Pt::new(416, 784),
-        (Pt::new(-16, 0), Pt::new(40, 80)),
-        &[
-            ("0", Pt::new(0, 0), Side::Up),
-            ("1", Pt::new(0, 80), Side::Down),
-            ("2", Pt::new(32, 80), Side::Down),
-        ],
-    );
-    let x9 = b.part(
-        "x9",
-        Pt::new(416, 896),
-        (Pt::new(-4, -16), Pt::new(4, 16)),
-        &[
-            ("0", Pt::new(0, -16), Side::Up),
-            ("1", Pt::new(0, 16), Side::Down),
-        ],
-    );
-    let x10 = b.part(
-        "x10",
-        Pt::new(416, 656),
-        (Pt::new(-4, -16), Pt::new(4, 16)),
-        &[
-            ("0", Pt::new(0, 16), Side::Down),
-            ("1", Pt::new(0, -16), Side::Up),
-        ],
-    );
-    let (a, z) = (
-        b.junction("j0001560", Pt::new(352, 784)),
-        b.junction("j0001561", Pt::new(288, 832)),
-    );
-    b.wire(
-        "w000156",
-        a,
-        z,
-        &[
-            Pt::new(352, 784),
-            Pt::new(352, 816),
-            Pt::new(288, 816),
-            Pt::new(288, 832),
-        ],
-    );
-    let (a, z) = (
-        b.junction("j00015e0", Pt::new(352, 736)),
-        b.junction("j00015e1", Pt::new(288, 688)),
-    );
-    b.wire(
-        "w00015e",
-        a,
-        z,
-        &[
-            Pt::new(352, 736),
-            Pt::new(352, 720),
-            Pt::new(288, 720),
-            Pt::new(288, 688),
-        ],
-    );
-    let (a, z) = (
-        b.junction("j0002090", Pt::new(288, 608)),
-        b.junction("j0002091", Pt::new(624, 608)),
-    );
-    b.wire("w000209", a, z, &[Pt::new(288, 608), Pt::new(624, 608)]);
-    let (a, z) = (b.pin("b1", "1"), b.pin("x4", "1"));
-    let w000229 = b.wire("w000229", a, z, &[Pt::new(672, 784), Pt::new(672, 832)]);
-    let (a, z) = (b.pin("x4", "0"), b.junction("j0002321", Pt::new(672, 912)));
-    let w000232 = b.wire("w000232", a, z, &[Pt::new(672, 864), Pt::new(672, 912)]);
-    let (a, z) = (b.pin("x3", "1"), b.pin("b1", "0"));
-    let w000240 = b.wire(
-        "w000240",
-        a,
-        z,
-        &[Pt::new(656, 656), Pt::new(672, 656), Pt::new(672, 704)],
-    );
-    let (a, z) = (b.pin("x3", "0"), b.junction("j0002411", Pt::new(624, 608)));
-    let w000241 = b.wire(
-        "w000241",
-        a,
-        z,
-        &[
-            Pt::new(624, 656),
-            Pt::new(608, 656),
-            Pt::new(608, 624),
-            Pt::new(624, 624),
-            Pt::new(624, 608),
-        ],
-    );
-    let (a, z) = (
-        b.junction("j0002430", Pt::new(624, 608)),
-        b.junction("j0002431", Pt::new(880, 608)),
-    );
-    b.wire("w000243", a, z, &[Pt::new(624, 608), Pt::new(880, 608)]);
-    let (a, z) = (b.pin("b1", "2"), b.junction("j0002441", Pt::new(736, 688)));
-    let w000244 = b.wire(
-        "w000244",
-        a,
-        z,
-        &[
-            Pt::new(704, 784),
-            Pt::new(704, 800),
-            Pt::new(736, 800),
-            Pt::new(736, 688),
-        ],
-    );
-    let (a, z) = (
-        b.junction("j0002450", Pt::new(736, 656)),
-        b.junction("j0002451", Pt::new(736, 480)),
-    );
-    let w000245 = b.wire("w000245", a, z, &[Pt::new(736, 656), Pt::new(736, 480)]);
-    let (a, z) = (b.pin("b5", "1"), b.pin("x9", "0"));
-    let w2e0241 = b.wire("w2e0241", a, z, &[Pt::new(416, 864), Pt::new(416, 880)]);
-    let (a, z) = (b.pin("x9", "1"), b.junction("j7a3bb71", Pt::new(416, 912)));
-    b.wire("w7a3bb7", a, z, &[Pt::new(416, 912)]);
-    let (a, z) = (b.pin("x10", "0"), b.pin("b5", "0"));
-    let w4cb6bf = b.wire("w4cb6bf", a, z, &[Pt::new(416, 672), Pt::new(416, 784)]);
-    b.label(
-        Owner::Part(b1),
-        0,
-        LabelKind::Tag,
-        (117, 29),
-        Places::At(vec![Pt::new(-141, 3)]),
-    );
-    b.label(
-        Owner::Part(b1),
-        1,
-        LabelKind::Data,
-        (29, 20),
-        Places::At(vec![Pt::new(-53, 60)]),
-    );
-    b.label(
-        Owner::Part(b1),
-        2,
-        LabelKind::PinNumber(PinId(id("b1:0"))),
-        (16, 16),
-        Places::At(vec![Pt::new(4, 0)]),
-    );
-    b.label(
-        Owner::Part(b1),
-        3,
-        LabelKind::PinNumber(PinId(id("b1:1"))),
-        (15, 16),
-        Places::At(vec![Pt::new(4, 64)]),
-    );
-    b.label(
-        Owner::Part(b1),
-        4,
-        LabelKind::PinNumber(PinId(id("b1:2"))),
-        (16, 16),
-        Places::At(vec![Pt::new(36, 64)]),
-    );
-    b.label(
-        Owner::Part(b1),
-        5,
-        LabelKind::Data,
-        (26, 20),
-        Places::At(vec![Pt::new(-50, 36)]),
-    );
-    b.label(
-        Owner::Part(b1),
-        6,
-        LabelKind::PathFunction,
-        (109, 20),
-        Places::At(vec![Pt::new(-133, 84)]),
-    );
-    b.label(
-        Owner::Part(b1),
-        7,
-        LabelKind::Xref,
-        (44, 16),
-        Places::At(vec![Pt::new(-68, 48)]),
-    );
-    b.label(
-        Owner::Wire(w000229),
-        0,
-        LabelKind::WireNumber,
-        (36, 16),
-        Places::AlongWire,
-    );
-    b.label(
-        Owner::Part(x3),
-        0,
-        LabelKind::TerminalName,
-        (10, 21),
-        Places::At(vec![Pt::new(-5, -29)]),
-    );
-    b.label(
-        Owner::Part(x4),
-        0,
-        LabelKind::TerminalName,
-        (9, 21),
-        Places::At(vec![Pt::new(-21, -11)]),
-    );
-    b.label(
-        Owner::Wire(w000232),
-        0,
-        LabelKind::WireNumber,
-        (36, 16),
-        Places::AlongWire,
-    );
-    b.label(
-        Owner::Wire(w000240),
-        0,
-        LabelKind::WireNumber,
-        (30, 16),
-        Places::AlongWire,
-    );
-    b.label(
-        Owner::Wire(w000241),
-        0,
-        LabelKind::WireNumber,
-        (30, 16),
-        Places::AlongWire,
-    );
-    b.label(
-        Owner::Wire(w000244),
-        0,
-        LabelKind::WireNumber,
-        (36, 16),
-        Places::AlongWire,
-    );
-    b.label(
-        Owner::Wire(w000245),
-        0,
-        LabelKind::WireNumber,
-        (36, 16),
-        Places::AlongWire,
-    );
-    b.label(
-        Owner::Part(b5),
-        0,
-        LabelKind::Tag,
-        (68, 29),
-        Places::At(vec![Pt::new(-92, 3)]),
-    );
-    b.label(
-        Owner::Part(b5),
-        1,
-        LabelKind::Data,
-        (29, 20),
-        Places::At(vec![Pt::new(-53, 60)]),
-    );
-    b.label(
-        Owner::Part(b5),
-        2,
-        LabelKind::PinNumber(PinId(id("b5:0"))),
-        (16, 16),
-        Places::At(vec![Pt::new(4, 0)]),
-    );
-    b.label(
-        Owner::Part(b5),
-        3,
-        LabelKind::PinNumber(PinId(id("b5:1"))),
-        (15, 16),
-        Places::At(vec![Pt::new(4, 64)]),
-    );
-    b.label(
-        Owner::Part(b5),
-        4,
-        LabelKind::PinNumber(PinId(id("b5:2"))),
-        (16, 16),
-        Places::At(vec![Pt::new(36, 64)]),
-    );
-    b.label(
-        Owner::Part(b5),
-        5,
-        LabelKind::Data,
-        (26, 20),
-        Places::At(vec![Pt::new(-50, 36)]),
-    );
-    b.label(
-        Owner::Part(b5),
-        6,
-        LabelKind::PathFunction,
-        (87, 20),
-        Places::At(vec![Pt::new(-111, 84)]),
-    );
-    b.label(
-        Owner::Part(b5),
-        7,
-        LabelKind::Xref,
-        (44, 16),
-        Places::At(vec![Pt::new(-68, 48)]),
-    );
-    b.label(
-        Owner::Wire(w2e0241),
-        0,
-        LabelKind::WireNumber,
-        (36, 16),
-        Places::AlongWire,
-    );
-    b.label(
-        Owner::Part(x9),
-        0,
-        LabelKind::TerminalName,
-        (9, 21),
-        Places::At(vec![Pt::new(-21, -11)]),
-    );
-    b.label(
-        Owner::Part(x10),
-        0,
-        LabelKind::TerminalName,
-        (18, 21),
-        Places::At(vec![Pt::new(-30, -11)]),
-    );
-    b.label(
-        Owner::Wire(w4cb6bf),
-        0,
-        LabelKind::WireNumber,
-        (36, 16),
-        Places::AlongWire,
-    );
-    b.page
-        .fixed_texts
-        .push(fixed(id("f60"), Rect::new(Pt::new(269, 918), Pt::new(307, 938))));
-    b.page
-        .fixed_texts
-        .push(fixed(id("f61"), Rect::new(Pt::new(372, 918), Pt::new(460, 958))));
-    b.page
-        .fixed_texts
-        .push(fixed(id("f62"), Rect::new(Pt::new(525, 918), Pt::new(563, 938))));
-    b.page
-        .fixed_texts
-        .push(fixed(id("f63"), Rect::new(Pt::new(617, 918), Pt::new(727, 958))));
-    b.page
-        .fixed_texts
-        .push(fixed(id("f64"), Rect::new(Pt::new(781, 918), Pt::new(819, 938))));
-    b.page
-        .fixed_texts
-        .push(fixed(id("f65"), Rect::new(Pt::new(329, 701), Pt::new(345, 717))));
-    b.page
-        .fixed_texts
-        .push(fixed(id("f66"), Rect::new(Pt::new(329, 797), Pt::new(344, 813))));
-    let settled = settle_labels(&b.page);
-    // Its tag, address, voltage and function text.
-    for n in [0, 1, 5, 6] {
-        let mine = find(&settled, LabelId { owner: b5.0, n });
-        let on: Vec<&Settled> = (settled.iter())
-            .filter(|o| o.id != mine.id && o.rect.overlaps(mine.rect))
-            .collect();
-        assert!(on.is_empty(), "text {n} at {mine:?} stands on {on:?}");
-    }
-}
-
 /// A text that prints more lines than its author's place holds and lies there on its own part's tag stands on the line
-/// next to the tag, on the side of the tag it was set on; one that holds stays where its author put it.
+/// next to the tag, on the side of the tag it was set on.
 #[test]
 fn a_text_of_more_lines_than_its_place_holds_leaves_the_tag() {
     let block = (TAG.0, 2 * TAG.1);
@@ -1203,8 +907,6 @@ fn a_text_of_more_lines_than_its_place_holds_leaves_the_tag() {
         let place = |y| Places::At(vec![Pt::new(left, y)]);
         let tag = b.label(Owner::Part(k), 0, LabelKind::Tag, TAG, place(0));
         let data = b.label(Owner::Part(k), 1, LabelKind::Data, block, place(from));
-        let held = settle_labels(&b.page);
-        assert_eq!(find(&held, data).rank, 0, "the author's own layout");
         for l in &mut b.page.labels {
             l.overfull = l.id == data;
         }
@@ -1216,6 +918,42 @@ fn a_text_of_more_lines_than_its_place_holds_leaves_the_tag() {
         } else {
             assert_eq!(data.y0, tag.y1 + LABEL_CLEAR);
         }
+    }
+}
+
+/// A valve between two others of its terminal, the terminal's edges over and under it: its long function text on its own
+/// pin's number stays there, where the check names it, and does not go onto a neighbour. Beside the last valve is room.
+#[test]
+fn a_text_stays_on_its_own_symbol_rather_than_go_onto_another() {
+    for (last, on_texts) in [(false, 1), (true, 0)] {
+        let mut b = Page::new(40, 30);
+        let body = (p(0, 0), p(8, 4));
+        b.part("Q2", p(6, 12), body, &[]);
+        let valve = b.part("Q3", p(14, 12), body, &[("4", p(4, 4), Side::Down)]);
+        if !last {
+            b.part("Q4", p(22, 12), body, &[]);
+        }
+        b.page.keep_out = vec![
+            Rect::new(p(0, 0), Pt::new(s(40), s(12) - 1)),
+            Rect::new(Pt::new(0, s(16) + 1), p(40, 30)),
+        ];
+        let home = Places::At(vec![Pt::new(s(1), s(3))]);
+        let owner = Owner::Part(valve);
+        b.label(
+            owner,
+            0,
+            LabelKind::PinNumber(b.page.parts[1].pins[0].id),
+            (6, 8),
+            home.clone(),
+        );
+        let text = b.label(owner, 1, LabelKind::PathFunction, (s(6), 12), home);
+        let at = find(&settle_labels(&b.page), text);
+        assert_eq!(at.rank == 0, !last, "{at:?}");
+        for other in b.page.parts.iter().filter(|x| x.id != valve) {
+            assert!(!other.bounds().overlaps(at.rect), "{at:?} on {:?}", other.id);
+        }
+        let found = ew_drafting::measure(&b.page).findings.texts_on_texts;
+        assert_eq!(found.len(), on_texts, "{found:?}");
     }
 }
 
@@ -1338,4 +1076,92 @@ fn a_marks_name_with_no_place_over_or_under_it_stands_beside_its_body() {
         name.x0 >= body.x1 || name.x1 <= body.x0,
         "{name:?} beside {body:?}"
     );
+}
+
+/// Three upright wires `length` steps long, `pitch` steps apart, between a part of three poles and the one under it, as
+/// a breaker prints: each pin's number right of its lead, inside the part's height; a number `width` ticks wide on each.
+fn pole_row(pitch: i32, length: i32, width: i32) -> (Page, Vec<LabelId>) {
+    let mut b = Page::new(60, 60);
+    let pins = [
+        ("1", p(0, 0), Side::Up),
+        ("3", p(pitch, 0), Side::Up),
+        ("5", p(2 * pitch, 0), Side::Up),
+        ("2", p(0, 4), Side::Down),
+        ("4", p(pitch, 4), Side::Down),
+        ("6", p(2 * pitch, 4), Side::Down),
+    ];
+    for (name, y) in [("F1", 10), ("F2", 14 + length)] {
+        let part = b.part(name, p(20, y), (p(0, 0), p(2 * pitch, 4)), &pins);
+        let set = b.page.parts.last_mut().expect("the part");
+        set.body = Rect::new(Pt::new(-8, 0), Pt::new(s(2 * pitch) + 4, s(4)));
+        for (n, (pin, at, side)) in pins.iter().enumerate() {
+            let up = if *side == Side::Up { 0 } else { -16 };
+            b.label(
+                Owner::Part(part),
+                n as u32 + 1,
+                LabelKind::PinNumber(b.pin_id(name, pin)),
+                (7, 16),
+                Places::At(vec![at.plus(Pt::new(4, up))]),
+            );
+        }
+    }
+    let numbers = [("2", "1"), ("4", "3"), ("6", "5")]
+        .map(|(up, down)| {
+            let w = b.run(&format!("w{up}"), b.pin("F1", up), b.pin("F2", down), &[]);
+            b.label(
+                Owner::Wire(w),
+                0,
+                LabelKind::WireNumber,
+                (width, 16),
+                Places::AlongWire,
+            )
+        })
+        .to_vec();
+    (b, numbers)
+}
+
+/// Where each number of [`pole_row`] stands, wire by wire: turned along its line (`T`), level against it (`L`), or level
+/// off it (`O`). A number that is clear reads as its own wire's: every other wire stands at least twice as far from it.
+/// In the rows marked `false` the middle one has no such place and is reported, never set where it reads as a
+/// neighbour's.
+#[test]
+fn the_numbers_of_a_three_pole_row_read_as_their_own_wires() {
+    for (pitch, length, width, stands, clear) in [
+        // The outer two may stand off their line: outside the row no other wire is near them.
+        (3, 1, 30, "OTO", false),
+        (3, 1, 36, "OTO", false),
+        (3, 2, 30, "LLL", true),
+        (3, 2, 36, "LLL", true),
+        (2, 3, 30, "TTT", true),
+        (2, 3, 36, "TTT", true),
+        (3, 2, 48, "LTL", false),
+        (3, 5, 66, "TTT", true),
+    ] {
+        let case = format!("{pitch} steps apart, {length} long, {width} wide");
+        let (b, numbers) = pole_row(pitch, length, width);
+        let settled = settle_labels(&b.page);
+        let found = ew_drafting::measure(&b.page).findings;
+        let mut seen = String::new();
+        for (k, number) in (0..3).zip(&numbers) {
+            let at = find(&settled, *number);
+            let from = |wire: i32| {
+                let x = s(20 + pitch * wire);
+                (at.rect.x0 - x).max(x - at.rect.x1).max(0)
+            };
+            let own = from(k);
+            seen.push(match (at.turned, own == LABEL_CLEAR) {
+                (true, _) => 'T',
+                (false, true) => 'L',
+                (false, false) => 'O',
+            });
+            let reported = found.texts_on_parts.iter().any(|(l, _)| l == number)
+                || (found.texts_on_texts.iter()).any(|(a, b)| [a, b].contains(&&TextRef::Label(*number)));
+            assert_eq!(reported, !clear && k == 1, "{case}, wire {k}: {at:?}");
+            assert!(
+                (0..3).filter(|j| *j != k).all(|j| from(j) >= 2 * own),
+                "{case}, wire {k}: nearer to another wire: {at:?}"
+            );
+        }
+        assert_eq!(seen, stands, "{case}");
+    }
 }

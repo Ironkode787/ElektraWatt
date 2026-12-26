@@ -19,7 +19,9 @@ use serde_json::Value;
 
 use crate::command::{Command, Outcome};
 use crate::commands::assign::embed_closure;
-use crate::commands::library_update::{apply_remap, pin_moves};
+use crate::commands::library_update::{
+    apply_remap, drawn_before, drop_gone_overrides, follow_drawn_cps, pin_moves,
+};
 use crate::error::CmdError;
 use crate::meta::CommandMeta;
 use crate::proxy::UuidS;
@@ -416,15 +418,6 @@ impl Command for EditPartCopy {
                 ));
             }
         }
-        // A variant gives its own part number, order number or description, so that a list can tell it apart.
-        for (i, v) in part.variants.iter().enumerate() {
-            if !v.has_own_number() {
-                return Err(bad(
-                    format!("/part/variants/{i}"),
-                    text!("refusal-part-edit-variant-number", v.key.as_str()),
-                ));
-            }
-        }
         let mfr = &part.manufacturer;
         let mfr_changed =
             mfr.library != held.item.manufacturer.library || mfr.item != held.item.manufacturer.item;
@@ -465,16 +458,29 @@ impl Command for EditPartCopy {
                 crate::words::list(out.blocked)
             ));
         }
+        let drawn = drawn_before(tx, &BTreeSet::new(), &out.remap);
+        drop_gone_overrides(tx, &out.dropped)?;
         apply_remap(tx, &out.remap)?;
         let mut copy = (*held).clone();
         copy.item = part;
         copy.version = ew_schema::next_patch(&held.version).unwrap_or(copy.version);
         copy.sha256 = hash(&copy)?;
         tx.put(copy);
+        for (f, entry) in &out.settled_entries {
+            if tx
+                .get::<ew_schema::Function>(*f)
+                .is_some_and(|x| x.template_entry.is_none())
+            {
+                tx.update::<ew_schema::Function>(*f, |x| {
+                    x.template_entry = u16::try_from(*entry).ok();
+                })?;
+            }
+        }
         // The drawn boxes of its devices take the pins and sockets the part has now, each kept pin under its new
         // index.
-        crate::commands::box_follow::follow_part_boxes(tx, self.copy, &out.remap)?;
+        crate::commands::box_follow::follow_part_boxes(tx, self.copy, &out.remap, &out.dropped)?;
         crate::commands::box_follow::follow_bus_symbols(tx, self.copy)?;
+        follow_drawn_cps(tx, drawn, &out.remap)?;
         for b in &self.redraw {
             b.run(tx)?;
         }

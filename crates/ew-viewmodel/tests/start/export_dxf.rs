@@ -9,10 +9,10 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use crate::common::{Tmp, done};
+use crate::common::{Tmp, done, tables};
 use ew_api::file::FILE_SET_MARK;
 use ew_api::output::PageSelection;
-use ew_viewmodel::shell::Outcome;
+use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
 use ew_viewmodel::strings;
 use serde_json::json;
 
@@ -85,7 +85,7 @@ fn the_dxf_set_goes_into_its_folder_and_a_folder_of_other_files_is_refused() {
         s.toast()
             .expect("a toast")
             .text
-            .ends_with(" What stood there under those names has been replaced.")
+            .starts_with("Earlier files of these names replaced. ")
     );
 
     // A folder of the person's own pictures (a file type a DXF set holds too): refused in words, nothing in it changes.
@@ -111,5 +111,73 @@ fn the_dxf_set_goes_into_its_folder_and_a_folder_of_other_files_is_refused() {
         "De map bevat “shot.png”, dat geen eerdere DXF-export daar schreef; kies een lege map of een map die een \
          eerdere DXF-export schreef"
     );
+    s.shutdown();
+}
+
+/// A picture whose art runs past its box, which a DXF cannot clip.
+const PAST_ITS_BOX: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 10"><path fill="#123456" d="M30 0H60V10H30Z"/></svg>"##;
+const PAST_ITS_BOX_HASH: &str = "sha256:d586dcbaf9aac72a954f24365a6933a85e505fffa87f5407cf3b05de448ac712";
+
+/// The export's end names the pages with shapes drawn whole, once each, in the window's language: such a logo is on so
+/// many pages that the toast names the first of them and the notifications' list every one; an export without such shapes
+/// says nothing of them.
+#[test]
+fn the_end_of_the_export_names_the_pages_drawn_whole() {
+    let tmp = Tmp::new("export-dxf-whole");
+    let mut s = tmp.sample_in(Mode::Headless, true, "101");
+    // What the export says beside its end, which stays the newest toast: what the toast shows, and the list.
+    let export = |s: &mut ShellModel| {
+        let before = s.notifications().entries().next().map_or(0, |n| n.serial);
+        let dir = path_text(&tmp.0.join("set"));
+        done(s, "file.export_dxf", json!({"dir": dir, "confirm": true}));
+        let mut said = s.notifications().entries().take_while(|n| n.serial > before);
+        assert!(said.next().expect("the end").text.contains(&dir));
+        said.map(|n| (n.shown().to_owned(), n.text.clone()))
+            .collect::<Vec<_>>()
+    };
+    let logo = |s: &mut ShellModel, svg: &str| {
+        let params = json!({"logo": ew_api::base64_encode(svg.as_bytes())});
+        done(
+            s,
+            "command.run",
+            json!({"cmd": "project.company.set", "params": params}),
+        );
+    };
+    let picture = |s: &mut ShellModel, folio: &str| {
+        done(s, "page.goto", json!({"folio": folio}));
+        let page = tables(s).page.to_string();
+        let kind = json!({"image": {"asset": PAST_ITS_BOX_HASH, "rect": [[0, 0], [40_000_000, 10_000_000]]}});
+        done(
+            s,
+            "command.run",
+            json!({"cmd": "item.place", "params": {"page": page, "kind": kind}}),
+        );
+    };
+    assert_eq!(export(&mut s), []);
+
+    logo(&mut s, PAST_ITS_BOX);
+    let [(toast, list)] = <[_; 1]>::try_from(export(&mut s)).expect("said once");
+    let said = " have shapes that a DXF cannot clip or make transparent. They are drawn whole and opaque.";
+    let named = toast.strip_suffix(said).expect("the pages, then what they are");
+    let (first, more) = named
+        .split_once(" and ")
+        .expect("the first pages and how many more");
+    assert!(more.ends_with(" more"), "{toast}");
+    assert!(
+        list.starts_with(first) && list.ends_with(said) && !list.contains(" more"),
+        "{list}"
+    );
+
+    // The logo off again, its picture on one page, then on a second.
+    logo(&mut s, "");
+    picture(&mut s, "101");
+    let one =
+        "Page 101 has shapes that a DXF cannot clip or make transparent. They are drawn whole and opaque.";
+    assert_eq!(export(&mut s), [(one.to_owned(), one.to_owned())]);
+    picture(&mut s, "102");
+    done(&mut s, "view.language", json!({"value": "nl"}));
+    let two = "Pagina's 101, 102 hebben vormen die een DXF niet kan afsnijden of doorzichtig maken. Ze zijn heel en \
+               dekkend getekend.";
+    assert_eq!(export(&mut s), [(two.to_owned(), two.to_owned())]);
     s.shutdown();
 }

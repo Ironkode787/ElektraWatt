@@ -57,6 +57,14 @@ impl Whole {
     pub fn device_part_card(&self, device: ew_api::output::Uuid) -> Option<crate::part_card::PartCardView> {
         self.lens::<parts::State>().device_part_card(device)
     }
+    /// parts' `part_dialog_devices`.
+    pub(in crate::shell) fn part_dialog_devices(&self) -> Vec<Uuid> {
+        self.lens::<parts::State>().part_dialog_devices()
+    }
+    /// parts' `part_element_link`.
+    pub fn part_element_link(&self) -> Option<crate::actions::ActionItem> {
+        self.lens::<parts::State>().part_element_link()
+    }
     /// parts' `drawing_parts`.
     pub fn drawing_parts(&self) -> Vec<ew_api::piece_symbols::DrawnPart> {
         self.lens::<parts::State>().drawing_parts()
@@ -197,6 +205,10 @@ impl Whole {
     pub fn stock_offers(&self, kind: &str) -> Vec<PartFound> {
         self.lens::<parts::State>().stock_offers(kind)
     }
+    /// parts' `stock_is_empty`.
+    pub fn stock_is_empty(&self) -> bool {
+        self.lens::<parts::State>().stock_is_empty()
+    }
     /// parts' `stock_place_of`.
     pub fn stock_place_of(&self, copy: ew_api::output::Uuid) -> Option<(usize, usize)> {
         self.lens::<parts::State>().stock_place_of(copy)
@@ -207,11 +219,11 @@ impl Whole {
     }
     /// parts' `symbol_on_page_grid`.
     pub(in crate::shell) fn symbol_on_page_grid(
-        &mut self,
+        &self,
         source: &str,
         grid: (u64, u64),
-    ) -> Result<String, ew_api::Text> {
-        self.lens_mut::<parts::State>().symbol_on_page_grid(source, grid)
+    ) -> Result<(Vec<ew_api::symbols::schema::LibDocument>, ew_api::output::Uuid), ew_api::Text> {
+        self.lens::<parts::State>().symbol_on_page_grid(source, grid)
     }
     /// parts' `symbol_refusal`.
     pub fn symbol_refusal(&self, action: &str) -> Option<ew_api::Text> {

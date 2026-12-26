@@ -446,18 +446,12 @@ fn the_span_boxes_of_a_shrunk_cell_follow_the_shrunk_text() {
     else {
         unreachable!()
     };
-    let header = items
-        .iter()
-        .find_map(|i| match &i.kind {
-            ItemKind::Glyphs(r) if r.text == "Folio" => Some(r.size),
-            _ => None,
-        })
-        .expect("a header in the default size");
+    let full = builtin().resolve_or_default(ew_text::DEFAULT_STYLE_KEY).size;
     assert!(
-        glyphs.size < header,
+        glyphs.size < full,
         "the list shrank: {} < {}",
         glyphs.size.0,
-        header.0
+        full.0
     );
     let text = ew_units::Rect::from_points(
         glyphs.to_parent(glyphs.layout_box.min()),

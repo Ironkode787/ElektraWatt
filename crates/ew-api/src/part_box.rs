@@ -108,18 +108,15 @@ pub use ew_derive::box_edges::{split, spread};
 
 /// A card's box as "Draw on a page" draws it from the station view (docs/design/06a-drafting.md §7.5): `row`, the pins
 /// of its channels, in one row on its upper edge (`up`: a card of inputs, set at the foot of the drawing area) or its
-/// lower edge (a card of outputs, set at its head), `CARD_PIN_PITCH` apart and centred (half a step to the left when
+/// lower edge (a card of outputs, set at its head), `pitch` steps ([`card_pitch`]) apart and centred (half a step to the left when
 /// they cannot be), the box as wide as the row's pitches and two steps more and `CARD_HEIGHT` high; `left`, its other
 /// pins (its supply), down its left side `MARK_PITCH` apart so that the marks of their wires stack, the lowest that far
 /// above the lower edge of a card of inputs, whose pin texts hang from its upper edge, the highest that far under the
 /// upper edge of a card of outputs, the box higher where they need it.
-pub fn card_box(row: &[u16], up: bool, left: &[u16]) -> BoxSteps {
-    use crate::drafting::consts::{CARD_HEIGHT, CARD_PIN_PITCH, MARK_PITCH, TICKS_PER_STEP};
+pub fn card_box(row: &[u16], up: bool, left: &[u16], pitch: i64) -> BoxSteps {
+    use crate::drafting::consts::{CARD_HEIGHT, MARK_PITCH, TICKS_PER_STEP};
     let count = |n: usize| i64::try_from(n).unwrap_or(i64::MAX / 64);
-    let (pitch, gap) = (
-        i64::from(CARD_PIN_PITCH / TICKS_PER_STEP),
-        i64::from(MARK_PITCH / TICKS_PER_STEP),
-    );
+    let gap = i64::from(MARK_PITCH / TICKS_PER_STEP);
     let w = count(row.len()).max(1) * pitch + 2;
     let h = i64::from(CARD_HEIGHT / TICKS_PER_STEP).max(gap * (count(left.len()) + 1));
     let start = (w - (count(row.len()) - 1).max(0) * pitch) / 2;
@@ -136,12 +133,22 @@ pub fn card_box(row: &[u16], up: bool, left: &[u16]) -> BoxSteps {
     BoxSteps { w, h, pins }
 }
 
+/// How far apart, in grid steps, a card's row of `pins` channel pins stands on a drawing area `room` steps wide:
+/// `CARD_PIN_PITCH`, or `CARD_PIN_PITCH_CLOSE` where only that keeps the whole row in one box.
+pub fn card_pitch(pins: usize, room: i64) -> i64 {
+    use crate::drafting::consts::{CARD_PIN_PITCH, CARD_PIN_PITCH_CLOSE, TICKS_PER_STEP};
+    let [usual, close] = [CARD_PIN_PITCH, CARD_PIN_PITCH_CLOSE].map(|p| i64::from(p / TICKS_PER_STEP));
+    let fits = |pitch: i64| i64::try_from(pins).is_ok_and(|n| n.saturating_mul(pitch) <= room - 2);
+    if !fits(usual) && fits(close) { close } else { usual }
+}
+
 /// How many of a row of `pins` channel pins one box of a card takes on a drawing area `room` grid steps wide
 /// ([`card_box`]): all of them where their box fits, else as many as fit and at most `CARD_PINS_MOST` (at least one).
 pub fn card_share(pins: usize, room: i64) -> usize {
-    use crate::drafting::consts::{CARD_PIN_PITCH, CARD_PINS_MOST, TICKS_PER_STEP};
-    let pitch = i64::from(CARD_PIN_PITCH / TICKS_PER_STEP);
-    let fit = usize::try_from((room - 2) / pitch).unwrap_or(0).max(1);
+    use crate::drafting::consts::CARD_PINS_MOST;
+    let fit = usize::try_from((room - 2) / card_pitch(pins, room))
+        .unwrap_or(0)
+        .max(1);
     if pins <= fit {
         pins
     } else {
@@ -166,7 +173,7 @@ fn rows_apart(b: &mut BoxSteps) {
 /// The device box of the pins `cps` (in the pattern's order) on a connection grid of `step` nanometres: with
 /// `layout` each listed pin on its edge in the layout's order, each distance (from the corner to the first pin, from
 /// pin to pin, from the last pin to the far corner) taken up to whole steps and at least one, so that a layout drawn
-/// on another grid keeps its order and sides and comes out no tighter; a pin the layout does not list on the bottom
+/// on another grid keeps its order and sides and comes out no tighter (by more than a quarter of a step); a pin the layout does not list on the bottom
 /// edge after the others. Without a layout, [`split`] and [`spread`] on a box as wide as its longer row needs.
 pub fn steps(cps: &[u16], outputs: &[u16], layout: Option<&PartBox>, step: i64) -> BoxSteps {
     let step = step.max(1);
@@ -192,10 +199,12 @@ pub fn steps(cps: &[u16], outputs: &[u16], layout: Option<&PartBox>, step: i64) 
             pins,
         };
     };
-    // A distance in whole steps, taken up to the next step: a layout drawn on another grid comes out no tighter.
+    // A distance in whole steps, taken up to the next step: a layout drawn on another grid comes out no tighter. One less
+    // than a quarter of a step over is not taken up: 8 mm is three steps of the QET grid (7.94 mm), as the poles of the
+    // starter's symbols stand on it.
     let up = |nm: i64| -> i64 {
-        let nm = i128::from(nm.max(0));
-        i64::try_from((nm + i128::from(step) - 1) / i128::from(step)).unwrap_or(i64::MAX / 4)
+        let (nm, step) = (i128::from(nm.max(0)), i128::from(step));
+        i64::try_from((nm + step - 1 - step / 4) / step).unwrap_or(i64::MAX / 4)
     };
     let mut sides: [Vec<(u16, i64)>; 4] = Default::default();
     let slot = |side: &Dir4| match side {
@@ -245,6 +254,20 @@ pub fn steps(cps: &[u16], outputs: &[u16], layout: Option<&PartBox>, step: i64) 
 }
 
 impl BoxSteps {
+    /// Puts pin `idx` on the edge `side` at the step `at`, the box made as long as that edge then needs.
+    fn put(&mut self, idx: u16, side: Dir4, at: i64) {
+        let length = if horizontal(&side) {
+            &mut self.w
+        } else {
+            &mut self.h
+        };
+        *length = (*length).max(at + 1);
+        match self.pins.iter_mut().find(|p| p.0 == idx) {
+            Some(pin) => (pin.1, pin.2) = (side, at),
+            None => self.pins.push((idx, side, at)),
+        }
+    }
+
     /// Sizes the box `w` by `h` steps with the change of width made at its left edge when `from_left` (else at its
     /// right) and of height at its top when `from_top` (else at its bottom): the pins on the edge that moves go with
     /// it, the others stay where they stand, and the box stops where a pin would come nearer than one step to its
@@ -345,7 +368,8 @@ impl PartSheet {
             && self.terminal.kind != crate::part_terminal::MULTIPIN;
         if card || !self.plc.role.trim().is_empty() {
             Some(PinsFrom::Channels)
-        } else if self.fndef.is_some() || !(self.box_part || self.original.function_template.is_empty()) {
+        } else if self.drawn_piece.is_some() || !(self.box_part || self.original.function_template.is_empty())
+        {
             Some(PinsFrom::Symbol)
         } else {
             None
@@ -386,7 +410,10 @@ impl PartSheet {
             .then(|| crate::part_plc::formed_pins(&self.plc))
             .flatten()
         {
-            Some(formed) => merged_pins(&self.pins, &formed),
+            Some(formed) => {
+                let outputs = self.plc.output_pins();
+                merged_pins(&self.pins, &formed, |name| !outputs.iter().any(|o| o == name))
+            }
             None => self.pins.clone(),
         }
     }
@@ -396,6 +423,12 @@ impl PartSheet {
     /// with the pins.
     pub fn given_by_form(&self, name: &str) -> bool {
         self.formed.iter().any(|n| n == name)
+    }
+
+    /// Whether the pin named `name` is a digital output of a card: the PLC form names it, and what it carries and gives is
+    /// typed at the pin, as at any source's output.
+    pub fn is_channel_output(&self, name: &str) -> bool {
+        self.given_by_form(name) && self.plc.output_pins().iter().any(|n| n == name)
     }
 
     /// The pins follow the PLC form (doc 07 §5.4) after a field of it changed, once it reads: a pin it gave when it last
@@ -438,8 +471,22 @@ impl PartSheet {
             }
         }
         self.pins.retain(|p| !before.contains(&p.name) || gives(&p.name));
+        // An output made an input carries and gives nothing any more. A terminal's plug clears only what the
+        // form itself gave (a signal): what a person typed for a pin of it stays.
+        let card = self.terminal.kind.is_empty();
+        let input = |p: &PinRow| {
+            (formed.iter()).any(|c| c.designation.as_str() == p.name && c.potential_role.is_none())
+        };
+        for p in self
+            .pins
+            .iter_mut()
+            .filter(|p| input(p) && (card || p.role == "signal"))
+        {
+            p.role.clear();
+            p.gives.clear();
+        }
         let had = self.pins.len();
-        self.pins = merged_pins(&self.pins, formed);
+        self.pins = merged_pins(&self.pins, formed, |_| true);
         // A terminal's new pin takes no index a pin of the part as opened has: what is wired to that one, before Kind
         // took it away, is never wired to another.
         if !self.terminal.kind.is_empty()
@@ -535,6 +582,9 @@ impl PartSheet {
         let boxes = card.boxes(area / EDIT_STEP);
         let first = boxes.first().map(up)?;
         let row: Vec<BoxSteps> = boxes.into_iter().take_while(|s| up(s) == first).collect();
+        if row.len() == 1 {
+            return None;
+        }
         let most = (row.iter())
             .map(|s| s.pins.iter().filter(|p| p.1 != Dir4::Left).count())
             .max()?;
@@ -603,22 +653,46 @@ impl PartSheet {
     /// Adds a pin named `name` (else the next number that no pin has) and returns its index. On a box with a layout
     /// it stands on the bottom edge, after the others.
     pub fn add_pin(&mut self, name: Option<&str>) -> u16 {
+        self.add_pin_after(None, name)
+    }
+
+    /// The pin [`PartSheet::add_pin`] adds next: its index, and its name where none is given.
+    pub fn next_pin(&self) -> (u16, String) {
         let idx = self.pins.iter().map(|p| p.idx + 1).max().unwrap_or(0);
-        let name = match name.map(str::trim).filter(|n| !n.is_empty()) {
-            Some(n) => n.to_owned(),
-            None => (1..)
-                .map(|n: u32| n.to_string())
-                .find(|n| !self.pins.iter().any(|p| p.name == *n))
-                .unwrap_or_default(),
-        };
-        self.pins.push(PinRow {
-            idx,
-            name,
-            role: String::new(),
-            gives: String::new(),
-        });
+        let name = (1..)
+            .map(|n: u32| n.to_string())
+            .find(|n| !self.pins.iter().any(|p| p.name == *n))
+            .unwrap_or_default();
+        (idx, name)
+    }
+
+    /// [`PartSheet::add_pin`] after pin `after`: listed after it, and on a box with a layout at the first free place past
+    /// it on its edge, the edge made longer where it needs it; the other pins stay.
+    pub fn add_pin_after(&mut self, after: Option<u16>, name: Option<&str>) -> u16 {
+        let (idx, free) = self.next_pin();
+        let at = after.and_then(|a| self.pins.iter().position(|p| p.idx == a));
+        self.pins.insert(
+            at.map_or(self.pins.len(), |at| at + 1),
+            PinRow {
+                idx,
+                name: name
+                    .map(str::trim)
+                    .filter(|n| !n.is_empty())
+                    .map_or(free, str::to_owned),
+                role: String::new(),
+                gives: String::new(),
+            },
+        );
         if self.box_.is_some() {
-            self.relayout(|_| {});
+            self.relayout(|b| {
+                let Some((_, side, at)) = b.pins.iter().find(|p| Some(p.0) == after).cloned() else {
+                    return;
+                };
+                b.pins.retain(|p| p.0 != idx);
+                let taken = |k: i64| b.pins.iter().any(|p| p.1 == side && p.2 == k);
+                let at = (at + 1..).find(|k| !taken(*k)).unwrap_or(at + 1);
+                b.put(idx, side, at);
+            });
         }
         self.pins_to_table();
         idx
@@ -854,8 +928,9 @@ impl PartSheet {
 
     /// Moves pin `idx` in the order the pin table lists them (the edges top, bottom, left, right, each from its
     /// start): onto the edge `side`, before pin `before` there, or last on it. On its own edge the pins keep the
-    /// edge's places and change order; on another edge that edge's pins are spread anew, a card's box as high as both
-    /// rows need ([`rows_apart`]). Whether the part has the pin.
+    /// edge's places and change order. Last on another edge it stands a step past that edge's last pin, or in the middle
+    /// of an empty edge, and the others stay where they stand; before a pin there that edge's pins are spread anew. A
+    /// card's box is made as high as both rows need ([`rows_apart`]). Whether the part has the pin.
     pub fn move_pin(&mut self, idx: u16, side: Dir4, before: Option<u16>) -> bool {
         if !self.pins.iter().any(|p| p.idx == idx) {
             return false;
@@ -870,6 +945,15 @@ impl PartSheet {
                 .map(|p| (p.0, p.2))
                 .collect();
             row.sort_by_key(|(_, at)| *at);
+            if !same && before.is_none() {
+                let length = if horizontal(&side) { b.w } else { b.h };
+                let at = row.last().map_or(spread(length, 1, 0), |(_, at)| at + 1);
+                b.put(idx, side, at);
+                if card {
+                    rows_apart(b);
+                }
+                return;
+            }
             let at = before
                 .and_then(|other| row.iter().position(|(i, _)| *i == other))
                 .unwrap_or(row.len());
@@ -915,7 +999,11 @@ impl PartSheet {
 /// holds in its order, with what the form gives it to carry where it carries nothing, then each pin the form gives
 /// that the sheet lacks with the next free index, in the form's order; so the pins stand in their indexes' order, as
 /// Save stores them.
-pub(crate) fn merged_pins(held: &[PinRow], formed: &[CpData]) -> Vec<PinRow> {
+pub(crate) fn merged_pins(
+    held: &[PinRow],
+    formed: &[CpData],
+    fill_role: impl Fn(&str) -> bool,
+) -> Vec<PinRow> {
     let carries = |cp: &CpData| {
         cp.potential_role
             .as_ref()
@@ -926,7 +1014,7 @@ pub(crate) fn merged_pins(held: &[PinRow], formed: &[CpData]) -> Vec<PinRow> {
         .iter()
         .map(
             |p| match formed.iter().find(|c| c.designation.as_str() == p.name) {
-                Some(cp) if p.role.is_empty() => PinRow {
+                Some(cp) if p.role.is_empty() && fill_role(&p.name) => PinRow {
                     role: carries(cp),
                     ..p.clone()
                 },

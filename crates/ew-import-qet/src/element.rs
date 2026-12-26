@@ -8,14 +8,15 @@ use std::collections::BTreeMap;
 
 use ew_ids::{Id, Uuid, v5};
 use ew_interop_api::{
-    ImportBatch, ImportContext, ImportError, ImportInput, ImportReport, InputNameError, Limits, LineageInfo,
-    QetSay, ReportEntry, SourceInfo, SourceRef, check_file_name,
+    Code, ImportBatch, ImportContext, ImportError, ImportInput, ImportReport, InputNameError, Limits,
+    LineageInfo, QetSay, ReportEntry, Severity, SourceInfo, SourceRef, check_file_name,
 };
 use ew_mltext::{Ident, LangTag, MlText};
 use ew_schema::{
     AnchorPolicy, CpDef, Discipline, FnDef, FnFlags, ImportLineage, ItemMeta, KeyedList, LibCopy,
     LibDocument, LibItem, LibRef, Library, LineageAnchor, Project, Record, RepType, Set, Sha256, SymbolCp,
     SymbolDef, starter,
+    starter::{as_own, stands_for},
 };
 use ew_units::Grid;
 use roxmltree::{Document, Node, ParsingOptions};
@@ -25,8 +26,9 @@ use sha2::Digest;
 
 use crate::canon;
 use crate::decimal::Decimal;
-use crate::fndef::{self, Resolution};
+use crate::fndef::{self, Told};
 use crate::prims::{self, Parsed, PrimCtx};
+use crate::project::builtins::Builtins;
 
 /// The semantic version of every imported library item: imports have no version of their own.
 pub const ITEM_VERSION: &str = "1.0.0";
@@ -64,6 +66,9 @@ impl<'a> ElementSource<'a> {
         self.path
     }
 }
+
+/// The starter FnDef of a key, as the host's starter content has it.
+pub type Starter<'a> = dyn Fn(&str) -> Option<FnDef> + Sync + 'a;
 
 /// One imported definition.
 #[derive(Clone, PartialEq, Debug)]
@@ -168,16 +173,22 @@ fn lib_copy<T: Serialize>(library: Id<Library>, item_id: Id<LibItem>, item: T) -
 /// definition with more than 65,535 terminals (`what` is `"terminals per element definition"`; EW-IMP-001
 /// for the file);
 /// [`ImportError::Unsupported`] if the root is not `<definition type="element">`.
+///
+/// `starter` gives the starter FnDef of a key, whose words the definition takes (doc 14 §4.18); without it the definition
+/// stays in QElectroTech's words.
 pub fn read_element(
     xml: &str,
     src: &ElementSource<'_>,
     lineage: &LineageInfo,
     project: Id<Project>,
     limits: &Limits,
+    starter: &Starter<'_>,
 ) -> Result<ElementImport, ImportError> {
     let depth = crate::xml::prescan(xml, limits)?;
     let library: Id<Library> = Id::from_uuid(project.as_uuid());
-    crate::xml::with_parser_stack(depth, || read_on_stack(xml, src, lineage, library, limits, false))
+    crate::xml::with_parser_stack(depth, || {
+        read_on_stack(xml, src, lineage, library, limits, starter, false)
+    })
 }
 
 /// [`read_element`] after the pre-scan, on the parser thread (the project importer calls it for every
@@ -189,6 +200,7 @@ pub(crate) fn read_on_stack(
     lineage: &LineageInfo,
     library: Id<Library>,
     limits: &Limits,
+    starter: &Starter<'_>,
     instance_texts: bool,
 ) -> Result<ElementImport, ImportError> {
     let doc = parse_xml(xml, limits)?;
@@ -316,9 +328,9 @@ pub(crate) fn read_on_stack(
     };
 
     // Function semantics.
-    let resolution = fndef::resolve(&link_type, &kind, src.path(), parsed.terminals.len());
-    let (fndef_ref, fndef_copy) = match resolution {
-        Resolution::Builtin(builtin) => {
+    let told = fndef::read(&link_type, &kind, src.path(), parsed.terminals.len());
+    let (fndef_ref, fndef_copy) = match told {
+        Told::Builtin(builtin) => {
             let item: Id<LibItem> = Id::from_uuid(v5::library_item_id(starter::LIBRARY, builtin));
             let mut extra = BTreeMap::new();
             extra.insert("key".to_owned(), Value::String(builtin.to_owned()));
@@ -330,10 +342,7 @@ pub(crate) fn read_on_stack(
             };
             (r, None)
         }
-        Resolution::Generated(g) => {
-            if let Some((code, severity, message)) = g.finding.map(|f| *f) {
-                ctx.report(root, code, severity, message);
-            }
+        Told::Generated(g) => {
             let cps = parsed
                 .terminals
                 .iter()
@@ -390,6 +399,11 @@ pub(crate) fn read_on_stack(
                 flags: FnFlags::default(),
                 extra,
             };
+            // What it is among the program's functions (doc 14 §4.18); the report says what stays a box.
+            if let Some(say) = g.box_say.filter(|_| stands_for(&def).is_none()) {
+                ctx.report(root, Code::BLACK_BOX, Severity::Warning, say);
+            }
+            let def = as_own(&def, starter).unwrap_or(def);
             let r = LibRef {
                 library,
                 item: fndef_item,
@@ -562,10 +576,19 @@ impl ElementImport {
 /// A file imported without a target lineage starts a new one anchored on the file's SHA-256
 /// (`FirstImportSha256`, importer `"qet"`), whose `ImportLineage` record (ID `v5(namespace, "qet:lineage")`)
 /// is part of the batch.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub struct QetElementImporter;
+#[derive(Clone, Debug, Default)]
+pub struct QetElementImporter {
+    starter: Builtins,
+}
 
 impl QetElementImporter {
+    /// The importer that writes what an element is by the starter content `docs` (`content/fndefs`; doc 14 §4.18).
+    pub fn with_library(docs: impl IntoIterator<Item = LibDocument>) -> QetElementImporter {
+        QetElementImporter {
+            starter: Builtins::new(docs),
+        }
+    }
+
     /// Imports one file.
     ///
     /// # Errors
@@ -620,7 +643,9 @@ impl QetElementImporter {
 
         let src = ElementSource::new(input.name(), None)
             .map_err(|e| ImportError::unsupported(ew_interop_api::Say::from(e)))?;
-        let el = read_element(xml, &src, &lineage, ctx.project, &limits)?;
+        let el = read_element(xml, &src, &lineage, ctx.project, &limits, &|key| {
+            self.starter.fndef(key).map(|c| c.item.clone())
+        })?;
 
         let mut report = ImportReport::new(
             crate::IMPORTER_ID,

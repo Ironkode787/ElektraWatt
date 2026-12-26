@@ -67,6 +67,11 @@ pub enum OccupancyParam {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[schemars(with = "Option<UuidS>")]
         part: Option<Id<Part>>,
+        /// The variant of the valve's part it takes (its key; doc 07 §2.5). Absent: a valve made here or one that takes
+        /// another part has the part's own numbers, a valve that has the part already keeps its variant.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "Option<IdentS>")]
+        part_variant: Option<Ident>,
     },
     /// A blanking plate, with its part when given.
     Blank {
@@ -87,7 +92,7 @@ pub enum OccupancyParam {
 /// - *valve:* a valve at the position takes the state (a `part` other than its own is refused); a blanking plate there
 ///   is removed, and on a position without a valve a valve is made as `valve.add` makes it (`part` required): the
 ///   child `{tag: child scheme, letter Q, counter = position, parts: [part]}` in the state, whose functions come from
-///   the part (N-FL-1).
+///   the part (N-FL-1). With `part_variant` the valve has that variant of its part.
 /// - *blank:* a valve at the position is removed with its delete plan (functions, representations, the connections
 ///   at its CPs, its `drives` links; channels bound to its coils are unbound), with notices; a plate there takes the
 ///   given part, the old part's template functions replaced by the new part's; otherwise a child `{kind: blanking_plate, tag: child scheme, letter Q, counter = position, parts:
@@ -126,13 +131,40 @@ pub(crate) fn count_in(tx: &TxBuilder<'_>, module: &Device) -> Option<ew_derive:
     })
 }
 
-/// The child of `module` at valve position `position`: of two, the lower ID. A module of the terminal stands in the row
-/// of modules ([`ew_derive::in_module_row`]) and is never read, so no command that sets a position replaces one.
+/// Whether a child of a module holds the valve position of its number, as `ew_derive::ValveSlots` counts it: a valve or
+/// a blanking plate. No other device does (a supply plate with a number, a module in the row of modules), so no command
+/// that sets a position replaces one.
+pub(crate) fn holds_position(tx: &TxBuilder<'_>, d: &Device) -> bool {
+    !ew_derive::in_module_row(d) && (is_plate(d) || crate::commands::assembly::is_valve_device(tx, d.id))
+}
+
+/// The refusal of position `p` of `module` where `holder` has that number and holds no valve position (a supply plate, a
+/// device without a valve function: [`holds_position`]); `None` where it holds it, and on a device without valve
+/// positions. The views show the position empty, so the words say which row of the device to clear.
+pub(crate) fn numbered_only(
+    tx: &TxBuilder<'_>,
+    module: Id<Device>,
+    holder: Id<Device>,
+    p: u32,
+) -> Option<Text> {
+    let d = tx.get::<Device>(holder)?;
+    let positions = tx.get::<Device>(module).and_then(|m| count_in(tx, &m)).is_some();
+    (positions && !ew_derive::in_module_row(&d) && !holds_position(tx, &d)).then(|| {
+        text!(
+            "refusal-valve-position-numbered",
+            p.to_string(),
+            crate::words::device(tx, module),
+            crate::words::device(tx, holder)
+        )
+    })
+}
+
+/// The child of `module` that holds valve position `position` ([`holds_position`]): of two, the lower ID.
 pub(crate) fn child_at(tx: &TxBuilder<'_>, module: Id<Device>, position: u32) -> Option<Arc<Device>> {
     tx.children_of(module)
         .into_iter()
         .filter_map(|c| tx.get::<Device>(c))
-        .filter(|d| d.position == Some(position) && !ew_derive::in_module_row(d))
+        .filter(|d| d.position == Some(position) && holds_position(tx, d))
         .min_by_key(|d| d.id)
 }
 
@@ -189,7 +221,7 @@ pub(crate) fn remove_child(
     Ok(())
 }
 
-/// Whether a child of a module is a blanking plate; every other child at a position is taken as its valve.
+/// Whether a child that holds a position ([`holds_position`]) is a blanking plate, not a valve.
 pub(crate) fn is_plate(d: &Device) -> bool {
     d.kind == Some(DeviceKind::BlankingPlate)
 }
@@ -207,7 +239,8 @@ fn part_use(part: Id<Part>) -> PartUse {
     }
 }
 
-/// A child of a module at a position, in the tag scheme of `valve.add`.
+/// A child of a module at a position, in the tag scheme of `valve.add`. Refused where a device that is neither a valve
+/// nor a blanking plate has the number: the program deletes or changes none for a position.
 fn new_child(
     tx: &mut TxBuilder<'_>,
     module: Id<Device>,
@@ -216,6 +249,12 @@ fn new_child(
     parts: Vec<PartUse>,
     state: DeviceState,
 ) -> Result<Id<Device>, CmdError> {
+    let numbered = (tx.children_of(module).into_iter())
+        .filter(|c| tx.get::<Device>(*c).is_some_and(|d| d.position == Some(position)))
+        .find_map(|c| numbered_only(tx, module, c, position));
+    if let Some(why) = numbered {
+        return tx.reject(why);
+    }
     let id: Id<Device> = tx.mint();
     tx.insert(Device {
         id,
@@ -334,7 +373,11 @@ pub(crate) fn set_position(
         OccupancyParam::Valve { part: None, .. } if in_place && held.as_ref().is_none_or(|h| is_plate(h)) => {
             held.map(|h| h.id)
         }
-        OccupancyParam::Valve { state, part } => {
+        OccupancyParam::Valve {
+            state,
+            part,
+            part_variant,
+        } => {
             let valve = match held {
                 Some(h) if !is_plate(&h) => Some(h),
                 Some(plate) => {
@@ -357,6 +400,16 @@ pub(crate) fn set_position(
                                 name
                             ));
                         }
+                        // The part chosen is the one ordered: clear the old part's variant before `part.assign` so it
+                        // neither carries over onto a part that shares the key nor emits a variant-lost notice when the
+                        // new part lacks it.
+                        if part_variant.is_none() {
+                            tx.update::<Device>(v.id, |d| {
+                                if let Some(own) = d.parts.iter_mut().find(|u| u.added.is_none()) {
+                                    own.part.variant = None;
+                                }
+                            })?;
+                        }
                         let assign = crate::commands::assign::AssignPart {
                             devices: vec![v.id],
                             part,
@@ -365,7 +418,7 @@ pub(crate) fn set_position(
                             from: None,
                             added: None,
                             qty: None,
-                            variant: None,
+                            variant: part_variant.clone(),
                             on_rail: crate::commands::assign::OnRail::default(),
                             take_off: Vec::new(),
                         };
@@ -373,6 +426,8 @@ pub(crate) fn set_position(
                         for n in out.notices {
                             tx.notice(n);
                         }
+                    } else if let Some(own) = own {
+                        crate::commands::device::give_device_variant(tx, v.id, own, part_variant.as_ref())?;
                     }
                     let state = state.state();
                     tx.update::<Device>(v.id, |d| d.state = state)?;
@@ -384,14 +439,9 @@ pub(crate) fn set_position(
                     };
                     let copy = tx.require::<LibCopy<Part>>(*part)?;
                     crate::commands::assembly::refuse_on_position(tx, &copy)?;
-                    Some(new_child(
-                        tx,
-                        module,
-                        p,
-                        None,
-                        vec![part_use(*part)],
-                        state.state(),
-                    )?)
+                    let made = new_child(tx, module, p, None, vec![part_use(*part)], state.state())?;
+                    crate::commands::device::give_device_variant(tx, made, *part, part_variant.as_ref())?;
+                    Some(made)
                 }
             }
         }
@@ -559,6 +609,7 @@ pub(super) fn set_closures(
                     description: None,
                     unused: false,
                     closure,
+                    by_program: false,
                     extra: Extra::new(),
                 }),
                 None => {}

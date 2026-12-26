@@ -132,7 +132,10 @@ import-tables-not-endpoint = { -dropped } “{ $value }” is geen eindpunt (`<a
 import-tables-terminal-cp-needs-selector = { -dropped } “{ $value }”: het aansluitpunt van een klem heeft een kiezer nodig (`/a`, `/s1`, `/field` …)
 import-tables-occurrence-bad = { -dropped } “{ $value }”: onjuist volgnummer
 import-tables-occurrence-from-one = { -dropped } “{ $value }”: volgnummers tellen vanaf 1
-import-tables-device-no-cp = { -dropped } apparaat “{ $device }” heeft geen aansluitpunt “{ $designation }”
+import-tables-device-no-cp = { -dropped } apparaat “{ $device }” heeft geen aansluitpunt “{ $designation }”{ $count ->
+        [0] { "" }
+       *[other] ; het heeft { $points }
+    }
 import-tables-endpoint-ambiguous = { -dropped } “{ $value }” is dubbelzinnig ({ $count } aansluitpunten “{ $designation }”; voeg `#<n>` toe)
 import-tables-occurrence-of = { -dropped } “{ $value }”: volgnummer { $index } van { $count }
 import-tables-terminal-no-cp = { -dropped } klem “{ $terminal }” heeft geen aansluitpunt “/{ $selector }”
@@ -277,14 +280,14 @@ import-qet-item-text-lines = item overgeslagen: tekst: te veel regels
 import-qet-item-text-line-range = item overgeslagen: tekst: een regel ligt buiten het bereik
 import-qet-item-text-from-bad = item overgeslagen: text_from “{ $value }” niet begrepen
 import-qet-item-composite-bad = item overgeslagen: qet.composite: { $ident_why }
-import-qet-label-shared = label “{ $label }” hoort bij meerdere elementen; bewaard als vastgezet kenmerk, zodat elk het laat zien net als QET
-import-qet-label-off-rule = label “{ $label }” past niet bij de paginaregel {"{"}page{"}"}{"{"}letter{"}"}{"{"}counter{"}"}; bewaard als vastgezet kenmerk
-import-qet-label-not-ident = label “{ $label }” is geen identificatie; bewaard als tekst, tag niet genummerd
+import-qet-label-shared = label “{ $label }” hoort bij meerdere elementen; elk houdt het als eigen kenmerk, zodat het staat zoals in QET
+import-qet-label-off-rule = label “{ $label }” past niet bij de paginaregel {"{"}page{"}"}{"{"}letter{"}"}{"{"}counter{"}"}; bewaard als eigen kenmerk, dat de nummering laat staan
+import-qet-label-not-ident = label “{ $label }” is geen identificatie; bewaard als tekst, kenmerk niet genummerd
 import-qet-slave-without-master = slave-element zonder gekoppelde master: eigen apparaat, functie tot hoofdfunctie gemaakt
 import-qet-elements-unlabelled =
     { $count ->
-        [one] 1 element zonder label: het apparaatkenmerk draagt de voorvoegselletter van het element (anders “{ $letter }”) en wordt bij de import genummerd; de pagina toont er geen kenmerk voor, net als QET
-       *[other] { $count } elementen zonder label: de apparaatkenmerken dragen de voorvoegselletter van het element (anders “{ $letter }”) en worden bij de import genummerd; de pagina toont er geen kenmerk voor, net als QET
+        [one] 1 element zonder label: het apparaatkenmerk draagt de voorvoegselletter van het element, anders de letter van wat het is (“{ $letter }” waar niets dat zegt), en wordt bij de import genummerd; de pagina toont er geen kenmerk voor, net als QET
+       *[other] { $count } elementen zonder label: de apparaatkenmerken dragen de voorvoegselletter van het element, anders de letter van wat het is (“{ $letter }” waar niets dat zegt), en worden bij de import genummerd; de pagina toont er geen kenmerk voor, net als QET
     }
 import-qet-element-info-kept = elementinformatie “{ $name }” bewaard als tekst bij { $count } elementen (niet overgebracht naar artikel-, gegevens- of structuurvelden)
 import-qet-element-text-bad-position = tekst { $number } van het element overgeslagen: onjuiste x/y
@@ -292,7 +295,7 @@ import-qet-element-dropped-position = element weggelaten: plaats buiten het bere
 import-qet-element-dropped-definition = element weggelaten: elementdefinitie “{ $path }” niet gevonden of geweigerd
 import-qet-element-uuid-shared = element-UUID gedeeld met een eerder element (kopiëren en plakken); onderscheiden door folio en volgnummer
 import-qet-thumbnail-graphic = miniatuurelement is een afbeelding; niet geïmporteerd (nog geen pagina-itemrecords)
-import-qet-black-box = element zonder functiebetekenis: algemene black box
+import-qet-black-box = QElectroTech zegt niet wat dit element is; het is binnengekomen als een apparaatkast met zijn pennen
 import-qet-pass-through-terminals = { $count } klemmen waar een doorgangspaar wordt verwacht: geen interne koppelingen gemaakt
 import-qet-project-findings-capped = { $count } verdere bevindingen niet vermeld (hoogstens { $limit } per project): { $per_code }
 import-qet-free-text-bad-position = vrije tekst overgeslagen: onjuiste x/y
@@ -419,6 +422,7 @@ import-eplan-part-pins-limit = artikel “{ $part }” heeft meer pinnen dan é�
 import-eplan-part-ident-not-valid = het { $ident } “{ $value }” van artikel “{ $part }” is geen geldige identificatie: weggelaten
 import-eplan-part-description-language = “{ $value }” in de omschrijving van artikel “{ $part }” is geen taal en tekst: weggelaten
 import-eplan-part-length-bad = de { $dimension } “{ $value }” van artikel “{ $part }” is geen lengte: weggelaten
+import-eplan-tube-colour = de kleur “{ $value }” van de slang “{ $part }” is geen kleurcode van ElektraWatt. Kies een kleur bij het artikel.
 import-eplan-part-free-property-name = de vrije eigenschap “{ $name }” van artikel “{ $part }” heeft geen bruikbare naam: weggelaten
 import-eplan-part-free-property-twice = de vrije eigenschap “{ $name }” van artikel “{ $part }” is twee keer gegeven: de laatste waarde blijft
 import-eplan-part-variants = artikel “{ $part }” heeft { $count } varianten: de eerste geeft de pinnen, de andere blijven als tekst onder `eplan.variants`
@@ -430,11 +434,13 @@ import-eplan-report-column-unmapped = de kolom “{ $header }” is niet gekoppe
 import-eplan-not-designation = “{ $value }” is geen aanduiding: rij overgeslagen
 import-eplan-listed-twice = “{ $value }” staat dubbel in de lijst: eenmaal bewaard
 import-eplan-not-strip-and-terminal = “{ $value }” is geen klemmenstrook met klem: rij overgeslagen
+import-eplan-pen-terminal = “{ $terminal }” komt binnen als gewone klem. Geef de potentiaal ervan het type PEN.
 import-eplan-level-folded = “{ $terminal }” etage { $level } samengevoegd tot één etageklem
 import-eplan-multi-level-terminal = “{ $terminal }” is één etageklem met de etages { $levels }
 import-eplan-connection-end-not-terminal = “{ $from }” naar “{ $to }”: een uiteinde is geen klem van deze lijst (de aansluitpunten van een apparaat hebben zijn artikel nodig): verbinding weggelaten
 import-eplan-connection-to-itself = “{ $value }” naar zichzelf: weggelaten
 import-eplan-connection-sides-assumed = een verbinding verbindt de eerste kant van zijn eerste klem met de tweede kant van zijn andere: de kanten staan niet in de lijst
+import-eplan-findings-capped = { $count } verdere bevindingen niet vermeld (hoogstens { $limit } per bestand)
 
 ## Artikelen uit een tabel
 
@@ -482,11 +488,23 @@ import-dxf-item-not-number = Een item heeft een coördinaat die geen getal is en
 import-dxf-item-out-of-range = Een item ligt buiten het coördinatenbereik van een pagina en is niet geïmporteerd.
 import-dxf-spline-too-large = Een item is niet geïmporteerd: de spline heeft meer dan { $limit } stuurpunten.
 import-dxf-block-too-deep = Een item is niet geïmporteerd: het blok { $block } is dieper genest dan { $limit } niveaus.
-import-dxf-layer-hidden = { $count } items op de laag { $layer }, die uit of bevroren is, zijn niet geïmporteerd.
+import-dxf-layer-hidden =
+    { $count ->
+        [one] 1 item op de laag { $layer }, die uit of bevroren is, is niet geïmporteerd.
+       *[other] { $count } items op de laag { $layer }, die uit of bevroren is, zijn niet geïmporteerd.
+    }
 import-dxf-shx-substituted = Teksten in het SHX-lettertype { $font } worden in { $family } getekend; hun breedtes kunnen verschillen.
-import-dxf-entities-unsupported = { $count } objecten van het type { $entity } zijn niet geïmporteerd.
+import-dxf-entities-unsupported =
+    { $count ->
+        [one] 1 object van het type { $entity } is niet geïmporteerd.
+       *[other] { $count } objecten van het type { $entity } zijn niet geïmporteerd.
+    }
 import-dxf-external-file = Het externe bestand { $name } is niet geopend; een kader staat in zijn plaats.
-import-dxf-hatch-pattern = { $count } arceringen met het patroon { $pattern } zijn teruggebracht tot hun omtrek.
+import-dxf-hatch-pattern =
+    { $count ->
+        [one] 1 arcering met het patroon { $pattern } is teruggebracht tot de omtrek.
+       *[other] { $count } arceringen met het patroon { $pattern } zijn teruggebracht tot hun omtrek.
+    }
 import-dxf-dwg-converted = { $name } is voor de import door de ODA File Converter naar DXF omgezet.
 import-dxf-block-no-pins = Het blok { $block } noemt geen aansluitpunten; zet ze met het aansluitpuntgereedschap.
 import-dxf-pins-snapped = Aansluitpunten van het blok { $block } zijn tot { DECIMAL($moved) } mm op het aansluitraster verschoven.

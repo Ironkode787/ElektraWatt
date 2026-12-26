@@ -36,9 +36,9 @@ use crate::Q;
 use crate::layout::{
     CarrierGeometry, DevicePlace, DuctGraph, DuctLine, Feature, MEET, Made, Mounted, Owner,
     PlacementGeometry, StripItemKind, StripLayout, SurfaceFeatures, Unplaced, UnplacedUse, carrier_label,
-    carrier_labels, carrier_length, carriers_in_order, choice_for, device_placement, device_places,
-    door_crossing, face_of, fitted_elsewhere, meets, mounted_from, part_holes, place_of, placement_holes,
-    placement_of_function, rail_assembly, strip_terminals, surface_page,
+    carrier_labels, carrier_length, carrier_pieces, carriers_in_order, choice_for, device_placement,
+    device_places, door_crossing, face_of, fitted_elsewhere, meets, mounted_from, part_holes, place_of,
+    placement_holes, placement_of_function, rail_assembly, strip_terminals, surface_page,
 };
 
 /// The metal of a face of now, as the release knows it.
@@ -99,6 +99,8 @@ pub(super) struct Cabinet<'a> {
     kept: BTreeSet<Id<Device>>,
     /// Those that went to another location, seat or strip.
     elsewhere: BTreeSet<Id<Device>>,
+    /// The heading the list names its devices against, in both states ([`crate::project_heading`] of now).
+    heading: crate::ResolvedStructure,
 }
 
 /// A placement of a kept device that is gone, new or stands elsewhere: what the fitter does with it.
@@ -384,6 +386,7 @@ impl<'a> Cabinet<'a> {
             slides: Vec::new(),
             kept: BTreeSet::new(),
             elsewhere: BTreeSet::new(),
+            heading: crate::project_heading(now),
         };
         // A strip that holds its first terminals, or none any more, goes in or comes out.
         let (stood, stand) = (super::strips(base), super::strips(now));
@@ -395,9 +398,19 @@ impl<'a> Cabinet<'a> {
         }
         out.pair_rails();
         out.pair_strips();
-        let went = |d: &Id<Device>| moved::moves(base, now, *d).next().is_some();
+        let went = |d: &Id<Device>| moved::moves(&out, base, now, *d).next().is_some();
         out.elsewhere = out.kept.iter().copied().filter(went).collect();
         out
+    }
+
+    /// How the list names the devices of the state `q`, the release or now: against the one heading of both.
+    pub(super) fn names<'q>(&'q self, q: &'q Q) -> impl Fn(Id<Device>, Option<u8>) -> String + 'q {
+        crate::list_names(q, &self.heading)
+    }
+
+    /// The device `d` of the state `q` as the list names it ([`Cabinet::names`]).
+    pub(super) fn tag(&self, q: &Q, d: Id<Device>) -> String {
+        self.names(q)(d, None)
     }
 
     /// The project as it is now.
@@ -523,7 +536,7 @@ impl<'a> Cabinet<'a> {
     /// main switch and its door handle), each then named by its part. A part beside the device's own that comes or goes
     /// says where it stands as a change of its parts.
     pub(super) fn moves(&self, d: Id<Device>) -> Vec<ReworkChange> {
-        let mut out: Vec<ReworkChange> = moved::moves(self.base, self.now, d).collect();
+        let mut out: Vec<ReworkChange> = moved::moves(self, self.base, self.now, d).collect();
         let device = self.now.devices().get(d);
         if let Some(t) = device.and_then(|x| x.aspects.terminal.clone()) {
             let strip = self
@@ -557,7 +570,7 @@ impl<'a> Cabinet<'a> {
             .any(|q| q.idx().placements_of_device(d).count() > 1);
         let mut out = Vec::new();
         for (b, a) in pairs {
-            let place = |q: &Q, p| place_of(q, p).map(|p| crate::text::device_place(q, &p));
+            let place = |q: &Q, p| place_of(q, p).map(|p| self.place_words(q, &p));
             let missing = || text!("rework-place-missing");
             let (action, words) = match (b, a) {
                 (Some(b), Some(a)) => (ReworkAction::MoveDevice, self.went(b, a)),
@@ -638,7 +651,12 @@ impl<'a> Cabinet<'a> {
                 && let Some(x) = (rail_b.map(|c| mounted_from(self.base, c, assembly.start)))
                     .and_then(|items| items.into_iter().find(|i| i.placement == b))
             {
-                out.push(words::along_rail(self.now, &to, (x.from, x.to)));
+                out.push(words::along_rail(
+                    self.now,
+                    &to,
+                    (x.from, x.to),
+                    &self.names(self.now),
+                ));
             }
         } else if rail_b.is_none() && rail_a.is_none() && was.surface == is.surface {
             // A part of another size on the same place is not moved: its placement says so.
@@ -650,18 +668,23 @@ impl<'a> Cabinet<'a> {
             let same_pose = matches!((at(self.base, b), at(self.now, a)), (Some(x), Some(y)) if meet(x, y));
             let (cb, ca) = (centre(was.footprint), centre(is.footprint));
             if !meets(cb, ca) && !(same_pose && was.part != is.part && was.turn == is.turn) {
-                out.push(words::across_face(self.now, &to, cb));
+                out.push(words::across_face(self.now, &to, cb, &self.names(self.now)));
             }
         } else {
             out.push(words::from_to(
-                crate::text::device_place(self.base, &from),
-                crate::text::device_place(self.now, &to),
+                self.place_words(self.base, &from),
+                self.place_words(self.now, &to),
             ));
         }
         if was.turn != is.turn && (one_rail || was.surface == is.surface) {
             out.push(words::turn((is.turn + 4 - was.turn) % 4, out.is_empty()));
         }
         (!out.is_empty()).then_some(out)
+    }
+
+    /// A place of a device of the state `q` in words.
+    fn place_words(&self, q: &Q, place: &DevicePlace) -> Text {
+        crate::text::device_place(q, place, &self.names(q))
     }
 
     /// What a thing on a face says whose part gives no holes; `None` for one on a rail, or whose part gives them.
@@ -687,13 +710,26 @@ impl<'a> Cabinet<'a> {
             .position(|x| x.id == t)
             .and_then(|i| terminals.get(i.checked_sub(1)?));
         match before {
-            Some(x) => text!("rework-after", crate::short_tag(self.now, x.id)),
-            None => text!("rework-first-on", crate::short_tag(self.now, strip)),
+            Some(x) => text!("rework-after", self.tag(self.now, x.id)),
+            None => text!("rework-first-on", self.tag(self.now, strip)),
         }
     }
 
+    /// Fills the row `action` of `d`, which goes in (Mount device, Add terminal, Add cable): where, then its parts.
+    pub(super) fn goes_in(&self, action: ReworkAction, d: Id<Device>, item: &mut ReworkItem) {
+        match action {
+            ReworkAction::MountDevice => self.mount(d, item),
+            ReworkAction::AddTerminal => (item.changes).push(ReworkChange::Layout(action, self.after(d))),
+            ReworkAction::AddCable => {}
+            _ => return,
+        }
+        let parts = super::parts_of_new(self.now, d).map(|t| ReworkChange::Layout(action, t));
+        item.changes.extend(parts);
+    }
+
     /// Fills the row of the device `d` that goes in: its places in the layout, else what it sits on or in, where it is
-    /// fitted outside the cabinet, or that its place is missing; and what its part does not say.
+    /// fitted outside the cabinet, that its place is missing, or, where no cabinet is drawn, its location and the page
+    /// that shows it; and what its part does not say.
     pub(super) fn mount(&self, d: Id<Device>, item: &mut ReworkItem) {
         let q = self.now;
         let mut say = |t: Text| {
@@ -702,12 +738,19 @@ impl<'a> Cabinet<'a> {
         };
         let places = device_places(q, d);
         if places.is_empty() {
-            if let Some(seat) = moved::seat_words(q, d) {
+            if let Some(seat) = moved::seat_words(self, q, d) {
                 item.changes.push(ReworkChange::Seat(None, Some(seat)));
-            } else if let Some(t) = stands_in(q, d) {
+            } else if let Some(t) = stands_in(q, d, &self.names(q)) {
                 say(t);
             } else if q.get::<crate::layout::Mountable>(d).is_mountable() {
                 say(text!("rework-place-missing"));
+            } else if let Some(page) = crate::valve_cells::main_place(q, d) {
+                let location = crate::fluid_rows::location_text(q, d);
+                say(if location.is_empty() {
+                    text!("rework-see-page", page)
+                } else {
+                    text!("rework-in-see-page", location, page)
+                });
             }
         } else {
             let unknown = q
@@ -931,7 +974,7 @@ impl<'a> Cabinet<'a> {
             .into_iter()
             .find(|s| metal(self.base, self.now, *s) == Metal::New);
         Some(match new.and_then(|s| bearer(self.now, s)) {
-            Some(d) => (Text::bare(crate::short_tag(self.now, d)), CarrierFate::Replaced),
+            Some(d) => (Text::bare(self.tag(self.now, d)), CarrierFate::Replaced),
             None => {
                 let hinge = text!("rework-reason-hinge", crate::text::surface_words(self.now, door));
                 (hinge, CarrierFate::Moved)
@@ -1027,7 +1070,7 @@ impl<'a> Cabinet<'a> {
         }
         for s in &self.slides {
             let subject = ReworkSubject::Carrier(s.rail);
-            let t = words::slide(self.now, s.rail, s.by, &s.items);
+            let t = words::slide(self.now, s.rail, s.by, &s.items, &self.names(self.now));
             out.extend(t.map(|t| row(ReworkAction::Slide, subject, vec![t])));
         }
         for surface in faces(self.base) {
@@ -1178,6 +1221,24 @@ impl<'a> Cabinet<'a> {
         }
     }
 
+    /// Whether the kept rail or duct `b` → `a` is cut into the same pieces, whichever end its line starts at; two lengths
+    /// the shop cuts alike are one piece.
+    fn cut_alike(&self, b: Id<Carrier>, a: Id<Carrier>) -> bool {
+        let pieces = |q: &Q, c| {
+            let mut pieces = carrier_pieces(q, c);
+            pieces.iter_mut().for_each(|p| p.sort_unstable());
+            pieces
+        };
+        let cut = |l: i128| crate::cut_to(self.now, l);
+        match (pieces(self.base, b), pieces(self.now, a)) {
+            (Some(b), Some(a)) => {
+                b.len() == a.len()
+                    && (b.iter().zip(&a)).all(|(b, a)| same_length(Some(*b), Some(*a)) || cut(*b) == cut(*a))
+            }
+            (b, a) => b == a,
+        }
+    }
+
     /// What the kept rail or duct `b` → `a` asks of the fitter: another one in its place (its length, its part or its
     /// size differ), or to another place; `None` where it lies as it did.
     fn carrier_changes(&self, b: Id<Carrier>, a: Id<Carrier>) -> Option<(ReworkAction, Vec<Text>)> {
@@ -1191,20 +1252,18 @@ impl<'a> Cabinet<'a> {
             _ => None,
         };
         let (length_b, length_a) = (carrier_length(self.base, b), carrier_length(self.now, a));
-        // Two lengths the shop cuts alike are one piece.
-        let cut = |l: Option<i128>| l.map(|l| crate::cut_to(self.now, l));
-        let longer = !same_length(length_b, length_a) && cut(length_b) != cut(length_a);
+        let recut = !self.cut_alike(b, a);
         let elsewhere = cb.surface != ca.surface
             || (!same_path(&cb.path, &ca.path)
-                && (longer || !same_cut_place(&cb.path, &ca.path, length_b, length_a)));
+                && (recut || !same_cut_place(&cb.path, &ca.path, length_b, length_a)));
         let (part_b, part_a) = (part(self.base, &cb), part(self.now, &ca));
         let mut texts = Vec::new();
         let other_part = part_b != part_a && part_b.is_some() && part_a.is_some();
         let other_size = size(&cb) != size(&ca);
-        if longer {
+        if recut {
             texts.push(words::cut(
-                length_b.map(|l| crate::cut_to(self.base, l)),
-                cut(length_a),
+                &crate::carrier_cuts(self.base, b),
+                &crate::carrier_cuts(self.now, a),
             ));
         }
         if other_part {
@@ -1214,7 +1273,7 @@ impl<'a> Cabinet<'a> {
         if other_size && let (Some(x), Some(y)) = (size(&cb), size(&ca)) {
             texts.push(words::duct_size(x, y));
         }
-        let anew = longer || other_part || other_size;
+        let anew = recut || other_part || other_size;
         let holds = ca.kind == CarrierKind::Rail && self.now.idx().placements_by_carrier(a).next().is_some();
         if anew {
             if elsewhere {
@@ -1418,10 +1477,7 @@ impl Going {
         let (Some(spot), Some(row)) = (spot(base, cabinet.now, p), base.table::<Placement>().get(p)) else {
             return;
         };
-        let name = now.map_or_else(
-            || crate::short_tag(base, row.device),
-            |d| crate::short_tag(cabinet.now, d),
-        );
+        let name = now.map_or_else(|| cabinet.tag(base, row.device), |d| cabinet.tag(cabinet.now, d));
         self.leaves.push(Leaves {
             name: Text::bare(name),
             at: vec![(spot.surface, spot.footprint)],
@@ -1566,14 +1622,14 @@ fn step(b: Rect, a: Rect) -> i128 {
 
 /// Where a device stands that the layout does not place: a plate in its enclosure, an enclosure in its location, a
 /// device outside every cabinet in its location or on the machine.
-fn stands_in(q: &Q, d: Id<Device>) -> Option<Text> {
+fn stands_in(q: &Q, d: Id<Device>, name: &crate::Naming) -> Option<Text> {
     let plate = q
         .table::<MountingSurface>()
         .iter()
         .find(|(_, s)| s.device == Some(d));
     if let Some((_, s)) = plate {
         let enclosure = q.table::<Enclosure>().get(s.enclosure)?.device;
-        return Some(text!("rework-in", crate::short_tag(q, enclosure)));
+        return Some(text!("rework-in", name(enclosure, None)));
     }
     let at = |node| text!("rework-in", crate::layout::location_text(q, node));
     if let Some((_, e)) = q.table::<Enclosure>().iter().find(|(_, e)| e.device == d) {

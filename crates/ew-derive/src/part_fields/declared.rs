@@ -41,7 +41,7 @@ const BOX: &[Reader] = &[r(Ft::Placing, Printed, key!("part-says-box"))];
 // A part without its size stands on the layout as a stand-in marked "unknown size": a gap shown, not a default a person
 // could have typed, so a warning. A duct drawn at the size Draw duct's fields give takes a default he can type: a note.
 const SIZE: &[Reader] = &[
-    r_on(Ft::Footprint, Skipped, key!("part-says-footprint"), Has::Placed),
+    r_on(Ft::Footprint, Skipped, key!("part-says-footprint"), Has::Stands),
     r_on(
         Ft::DuctSize,
         Assumed,
@@ -57,14 +57,7 @@ const WIDTH: &[Reader] = &[
         Ft::AssemblyList,
         Skipped,
         key!("part-says-assembly-width"),
-        Has::Kinds(&[
-            PartKind::Device,
-            PartKind::Terminal,
-            PartKind::Busbar,
-            PartKind::EndBracket,
-            PartKind::Accessory,
-            PartKind::Configured,
-        ]),
+        Has::Listed,
     ),
     SIZE[0],
     SIZE[1],
@@ -446,7 +439,12 @@ pub static PART_FIELDS: &[PartField] = &[
         key!("part-field-mech-depth"),
         G::Cabinet,
         Has::Placed,
-        &[r_on(Ft::DoorReach, Skipped, key!("part-says-depth"), Has::Placed)],
+        &[r_on(
+            Ft::DoorReach,
+            Skipped,
+            key!("part-says-depth"),
+            Has::Reaches,
+        )],
     ),
     f(
         "mech.mount_kind",
@@ -504,7 +502,12 @@ pub static PART_FIELDS: &[PartField] = &[
         key!("part-field-mech-clearance-front"),
         G::Cabinet,
         Has::Behind,
-        &[r(Ft::DoorReach, Assumed, key!("part-says-clearance-front"))],
+        &[r_on(
+            Ft::DoorReach,
+            Assumed,
+            key!("part-says-clearance-front"),
+            Has::Stands,
+        )],
     ),
     f(
         "mech.rail_offset",
@@ -1732,6 +1735,15 @@ pub static PART_FIELDS: &[PartField] = &[
     .called(key!("part-sheet-rated-current"))
     .unit("A"),
     f(
+        "tech_data.output_current",
+        key!("part-field-tech-output-current"),
+        G::Technical,
+        Has::Gives,
+        Field,
+        &[r(Ft::WireSizing, Printed, key!("part-says-output-current"))],
+    )
+    .unit("A"),
+    f(
         "tech_data.i_load",
         key!("part-field-tech-load-current"),
         G::Technical,
@@ -1748,6 +1760,7 @@ pub static PART_FIELDS: &[PartField] = &[
         Field,
         LOAD,
     )
+    .called(key!("part-sheet-load-power"))
     .unit("W"),
     f(
         "tech_data.voltage",
@@ -1757,6 +1770,7 @@ pub static PART_FIELDS: &[PartField] = &[
         Field,
         LOAD,
     )
+    .called(key!("part-sheet-load-voltage"))
     .unit("V"),
     f(
         "tech_data.colour",
@@ -1860,7 +1874,7 @@ pub static PART_FIELDS: &[PartField] = &[
         key!("part-field-variants-description"),
         G::GoesWith,
         Has::Mounted,
-        Shown,
+        Column("variants"),
         VARIANTS,
     ),
     stored(

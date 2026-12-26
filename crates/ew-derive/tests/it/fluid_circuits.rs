@@ -523,6 +523,8 @@ fn a_separator_splits_a_gallery_and_a_bulkhead_joins_its_lines() {
         .map(|s| s.members.clone())
         .collect();
     assert_eq!(supply, [vec![key(0x940, 0)], vec![key(0x942, 0), key(0x943, 0)]]);
+    // The plate that feeds the gallery is the supply its views draw, with a number too.
+    assert_eq!(ew_derive::terminal_supply(&q, id(VT)), Some(id(0x943 + 0x100)));
     let nets = q.get::<FluidNets>(());
     let net = nets.net_of(key(SRC, 0)).expect("a net");
     assert!(net.members.contains(&key(C1, 0)), "{:?}", net.members);

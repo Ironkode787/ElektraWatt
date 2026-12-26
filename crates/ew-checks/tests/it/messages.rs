@@ -320,6 +320,46 @@ fn built(rule: &str, discriminator: &str, args: &[(&'static str, TextArg)]) -> e
     f
 }
 
+/// EW-CORE-076 asks for a move that the window has: a wire's number and a cable's mark cannot be dragged.
+#[test]
+fn ew_core_076_asks_to_move_what_can_be_moved() {
+    for (owner, en, nl) in [
+        (
+            "symbol",
+            "Move the text or the symbol.",
+            "Verplaats de tekst of het symbool.",
+        ),
+        (
+            "wire",
+            "Move the symbol or the wire.",
+            "Verplaats het symbool of de draad.",
+        ),
+        (
+            "mark",
+            "Move the symbol or the wire.",
+            "Verplaats het symbool of de draad.",
+        ),
+    ] {
+        let f = built(
+            "EW-CORE-076",
+            "",
+            &[
+                ("owner", owner.into()),
+                ("text", "101.1".into()),
+                ("device", "-101W1".into()),
+                ("symbol", "device".into()),
+                ("part", "-101K1".into()),
+                ("place", "cell".into()),
+                ("cell", "C4".into()),
+                ("page", "101".into()),
+            ],
+        );
+        assert!(f.message().ends_with(en), "{owner}: {}", f.message());
+        let dutch = render(&f, "nl-NL");
+        assert!(dutch.ends_with(nl), "{owner}: {dutch}");
+    }
+}
+
 /// EW-TERM-002's prevent finding carries its pattern's arguments, so nl-NL words it with each remedy.
 #[test]
 fn nl_nl_words_ew_term_002_s_prevent_finding() {
@@ -714,4 +754,14 @@ fn short_language_tag_nl_resolves_to_nl_nl() {
     assert_eq!(title("EW-TERM-002", "nl"), title("EW-TERM-002", "nl-NL"));
     assert_eq!(hint("EW-TERM-002", "nl"), hint("EW-TERM-002", "nl-NL"));
     assert_eq!(render(&dup, "en"), render(&dup, "en-GB"));
+}
+
+/// EW-POT-026's hint tells a person how to fix a chain made by a junction as well as a direct wire (matching its rule
+/// note), in English and in Dutch.
+#[test]
+fn pot026_hint_names_junction_sequence_in_english_and_dutch() {
+    let en = hint("EW-POT-026", "en-GB").expect("en-GB hint");
+    assert!(en.contains("Junction sequence…"), "{en}");
+    let nl = hint("EW-POT-026", "nl-NL").expect("nl-NL hint");
+    assert!(nl.contains("Volgorde van aftakking…"), "{nl}");
 }

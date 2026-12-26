@@ -1057,6 +1057,16 @@ pub(super) fn one_ip(m: &Whole) -> Result<(), Text> {
     }
 }
 
+/// A writable project with an imported element selected, or in the open part dialog (What it is…).
+pub(super) fn element_to_say(m: &Whole) -> Result<(), Text> {
+    writable(m)?;
+    if m.element_to_say() {
+        Ok(())
+    } else {
+        Err(key!("reason-element-select").into())
+    }
+}
+
 /// A writable project with terminals or interruption points selected (Supply comes in here…): without them the command
 /// search says what to select ("supply" found it and nothing said what it needs).
 pub(super) fn supply_places_selected(m: &Whole) -> Result<(), Text> {

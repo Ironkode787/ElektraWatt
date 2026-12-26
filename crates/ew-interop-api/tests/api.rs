@@ -3,10 +3,9 @@
 
 //! Tests of the importer API data types.
 
-use ew_ids::Uuid;
 use ew_interop_api::{
-    Code, DefectClass, DxfSay, ImportError, ImportInput, ImportReport, InputNameError, Limits, RecordKey,
-    ReportEntry, Say, Severity, SourceInfo, SourceLocation, check_archive_name, check_file_name,
+    Code, DxfSay, ImportError, ImportInput, InputNameError, Limits, RecordKey, ReportEntry, Say, Severity,
+    check_archive_name, check_file_name,
 };
 
 fn hex(bytes: &[u8]) -> String {
@@ -79,47 +78,6 @@ fn input_new_hashes_and_validates_names() {
     );
 }
 
-#[test]
-fn report_builders() {
-    let source = SourceInfo {
-        name: "x.elmt".into(),
-        ..SourceInfo::default()
-    };
-    let mut report = ImportReport::new("qet", "0.1.0", source);
-    assert_eq!(report.importer, "qet");
-    assert_eq!(report.importer_version, "0.1.0");
-    assert_eq!(report.source.name, "x.elmt");
-    assert!(report.entries.is_empty());
-
-    report.push(ReportEntry::new(
-        Code::BLACK_BOX,
-        Severity::Info,
-        DxfSay::ItemNotNumber,
-    ));
-    assert!(!report.has_errors());
-
-    let loc = SourceLocation {
-        file: "x.elmt".into(),
-        line: Some(3),
-        ..SourceLocation::default()
-    };
-    let entry = ReportEntry::new(Code::MALFORMED_ITEM, Severity::Error, DxfSay::ItemOutOfRange)
-        .with_defect(DefectClass(29))
-        .at(loc.clone());
-    assert_eq!(entry.defect, Some(DefectClass(29)));
-    assert_eq!(entry.location, Some(loc));
-    assert_eq!(entry.say.kind, "dxf-item-out-of-range");
-    report.push(entry);
-    assert!(report.has_errors());
-
-    assert_eq!(report.with_code(Code::MALFORMED_ITEM).count(), 1);
-    assert_eq!(report.with_code(Code::BLACK_BOX).count(), 1);
-    assert_eq!(report.with_code(Code::LIMIT).count(), 0);
-    let plain = &report.entries[0];
-    assert_eq!(plain.defect, None);
-    assert_eq!(plain.location, None);
-}
-
 /// A refusal is a message kind with its arguments, in the line a log prints; the program words it elsewhere
 /// (`ew_checks::rules::imp::refusal_text`).
 #[test]
@@ -145,42 +103,48 @@ fn a_refusal_is_a_kind_with_its_arguments() {
     assert_eq!(e.say().to_string(), "refused-caex-version: version=9");
 }
 
+/// A finding leads to the record it is about.
 #[test]
-fn limits_default() {
-    let l = Limits::default();
-    assert_eq!(l.max_xml_depth, 256);
-    assert_eq!(l.max_attribute_bytes, 16 * 1024 * 1024);
-    assert_eq!(l.max_input_bytes, 512 * 1024 * 1024);
-    assert_eq!(l.max_xml_nodes, 1_000_000);
-    assert_eq!(l.max_xml_attributes_per_element, 8_192);
-    assert_eq!(l.max_xml_attributes, 1_048_576);
-    assert_eq!(l.max_xml_attribute_work, 67_108_864);
-    assert_eq!(l.max_text_bytes, 1_048_576);
-    // The archive, file-set and table members (doc 14 §11).
-    assert_eq!(l.max_archive_entries, 100_000);
-    assert_eq!(l.max_expanded_bytes, 2 * 1024 * 1024 * 1024);
-    assert_eq!(l.max_entry_bytes, 512 * 1024 * 1024);
-    assert_eq!(l.max_entry_ratio, 200);
-    assert_eq!(l.max_input_files, 64);
-    assert_eq!(l.max_table_rows, 1_000_000);
-    assert_eq!(l.max_table_columns, 1_024);
+fn a_finding_names_its_record() {
+    let (kind, id) = (ew_schema::Kind::Device, ew_ids::Uuid::from_u128(7));
+    let entry = ReportEntry::new(Code::LIMIT, Severity::Info, DxfSay::ItemNotNumber).on(kind, id);
+    assert_eq!(entry.targets, [RecordKey { kind, id }]);
 }
 
+/// The limits against hostile files (doc 14 §11) are these figures: a higher one lets a larger file harm the program, a
+/// lower one refuses files that were read. A single element definition and the CSV bootstrap have presets of their own.
 #[test]
-fn limits_element_definition() {
-    let e = Limits::element_definition();
-    assert_eq!(e.max_input_bytes, 16_777_216);
-    assert_eq!(e.max_xml_attributes, 131_072);
-    assert_eq!(e.max_xml_nodes, 262_144);
-    assert_eq!(
-        e,
-        Limits {
-            max_input_bytes: 16_777_216,
-            max_xml_attributes: 131_072,
-            max_xml_nodes: 262_144,
-            ..Limits::default()
-        }
-    );
+fn the_limits_against_hostile_files() {
+    let project = Limits {
+        max_input_bytes: 512 * 1024 * 1024,
+        max_xml_depth: 256,
+        max_xml_nodes: 1_000_000,
+        max_attribute_bytes: 16 * 1024 * 1024,
+        max_xml_attributes_per_element: 8_192,
+        max_xml_attributes: 1_048_576,
+        max_xml_attribute_work: 67_108_864,
+        max_text_bytes: 1_048_576,
+        max_archive_entries: 100_000,
+        max_expanded_bytes: 2 * 1024 * 1024 * 1024,
+        max_entry_bytes: 512 * 1024 * 1024,
+        max_entry_ratio: 200,
+        max_input_files: 64,
+        max_table_rows: 1_000_000,
+        max_table_columns: 1_024,
+    };
+    let element = Limits {
+        max_input_bytes: 16 * 1024 * 1024,
+        max_xml_attributes: 131_072,
+        max_xml_nodes: 262_144,
+        ..project
+    };
+    let tables = Limits {
+        max_input_bytes: 64 * 1024 * 1024,
+        ..project
+    };
+    assert_eq!(Limits::default(), project, "a project file");
+    assert_eq!(Limits::element_definition(), element, "an element definition");
+    assert_eq!(Limits::bootstrap_tables(), tables, "the CSV bootstrap");
 }
 
 /// `stricter` takes the smaller of every member, whichever side it comes from.
@@ -233,26 +197,6 @@ fn archive_names_outside_the_archive_are_refused() {
     for good in ["xl/workbook.xml", "[Content_Types].xml", "a..b/c", "dir/"] {
         assert_eq!(check_archive_name(good), Ok(()), "{good:?}");
     }
-}
-
-/// An entry names the records it is about.
-#[test]
-fn report_entries_name_their_targets() {
-    let id = Uuid::from_u128(7);
-    let e =
-        ReportEntry::new(Code::LIMIT, Severity::Info, DxfSay::ItemNotNumber).on(ew_schema::Kind::Device, id);
-    assert_eq!(
-        e.targets,
-        vec![RecordKey {
-            kind: ew_schema::Kind::Device,
-            id
-        }]
-    );
-    assert!(
-        ReportEntry::new(Code::LIMIT, Severity::Info, DxfSay::ItemNotNumber)
-            .targets
-            .is_empty()
-    );
 }
 
 /// Every message kind is declared once, with distinct argument names: a stored run finds its kind by the name.

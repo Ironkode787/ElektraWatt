@@ -115,7 +115,8 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
    0V; Own names. No title or label says "mains", so that a control voltage from elsewhere is not hidden.
 4. Every row is filled before the person types. Voltage starts as the project's supply voltage where the project has
    one of that system (for one phase of a three-phase supply the phase's: 230 V AC of 400 V AC), else 400 V AC for three
-   phases, 230 V AC for one and 24 V DC for 24 V DC. It fills the rows of L, L1, L2, L3,
+   phases, 230 V AC for one and 24 V DC for 24 V DC. Own names that are poles of a direct current without a phase or an
+   N beside them (0V alone) start with the voltage a pole states, else as 24 V DC does. It fills the rows of L, L1, L2, L3,
    L+, L− and M whose current it is; the rows of N, PE, PEN and FE stay empty. The row 0V holds the voltage of its
    circuit, 24 V DC. On marks and potentials that stand, Voltage starts as what they hold. A Voltage typed later goes to
    every row whose current it is and that has no voltage of its own (typed in the row, told by its name, or held by the
@@ -159,7 +160,9 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
 
 ### 14.3 Where the marks stand
 
-1. **At terminals, each mark stands at its own terminal**: two grid steps outside the terminal's free side, joined by a
+1. **Marks that stand free** are a column with the spacing of the terminal row placed last (the user setting
+   `terminal_spacing`, three grid steps until one is chosen), so that a strip drawn beside them meets every arrow.
+   **At terminals, each mark stands at its own terminal**: two grid steps outside the terminal's free side, joined by a
    wire with at most one corner. The arrow points right and the wire starts at its tip
    ([06](06-commands-connecting.md) §3.5), whatever side the terminal faces.
 2. The name stands at the left of its own arrow. Where a name does not fit between two terminals, each mark
@@ -203,12 +206,14 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
 3. Typing in any of the three defines the potential at the point it was picked at, or changes the definition it has. No
    one is told that a definition already exists. Several rows at once are typed only where all are defined. A value on
    show that comes from elsewhere counts as typed when a person confirms it: chosen from the list, typed again, or taken
-   with Enter. A field left as it was by Tab or a click writes nothing, and a name the program made is not confirmed.
+   with Enter. A field left as it was by Tab or a click writes nothing, and a name the program made is taken only where
+   it is typed again. Where one of several rows has no definition the line under Type says so.
    A terminal's potential is read at its wired clamp, on the level its symbol draws; a clamp without a wire shows what the
    clamp joined with it is on. Every place that names the potential at a clamp reads it so (R14): this row, the pin's
    tooltip, the page's description, and the name the Interruption tool and P in the Wire tool propose.
 4. Where only a type is typed on a potential without a name, its name is the one the program makes of a conductor
    (§14.6 rule 7): `0V`, `N`, `L1`, and `24V` for L+ on a potential that has 24 V DC, with `-2` where another bears it.
+   A type that is no conductor's (Signal) leaves the name it prints: the wire of output Q0.0 is defined as `Q0.0`.
    Where only a voltage is typed, the name is the printed one if a person gave it (a definition or an interruption
    point, steps 1, 2 and 2c); otherwise the field refuses (S6).
 5. The Type and Voltage cells of the Potentials table follow rules 2 to 4, by the same function. A refused cell says so
@@ -221,12 +226,14 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
    the first in that order. A device's pin that no wire reaches says so instead ("nothing yet: no wire reaches this
    pin"), without the chip and the link: a supply would not help it. While nothing feeds the potential and a box on it
    has a pin whose part carries L+, L or a phase and does not say what it gives, the row Gives stands below ("not given
-   at -101G1:+24V") with the link Edit part…: the box may be the source, or a load that waits for its supply.
+   at -101G1:+24V") with the link Edit part…: the box may be the source, or a load that waits for its supply. A digital
+   output of a PLC card that says nothing has the row too.
 8. A wire's Properties keeps its topic Potential, now on every wire, open while the potential has no type or, for a
    conductor other than N, PE, PEN and FE, no voltage. It holds the same rows.
 9. A change of a potential that changes the colour or the size of wires says so once, with Undo (S9): the change most
    wires have, and how many others changed. The action is `potential.show {at?, potential?}`. Save in Parts says the
-   same, without a potential's name, of a part whose pins carry or give something else; where it asks first, The part
+   same, without a potential's name, of a part whose pins carry or give something else, and so does Place of What comes in
+   here; where it asks first, The part
    lists each such pin ("+24V · Gives: Not set → 24 V DC").
 
 ### 14.5 While no supply reaches the wires
@@ -242,15 +249,16 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
    the project, never per frame.
 3. The button (`supply.unfed`) goes to the page of the first terminal strip in drawing order that feeds an unfed device and
    opens the form on its terminals of the unfed potentials, with those of the same strip and page
-   whose designation is a conductor's word; each has a free side, and of a block it is the levels meant. Without such a terminal the marks float.
+   whose designation is a conductor's word; each has a free side, and of a block it is the levels meant. It goes there from
+   any page, a layout or a list too. Without such a terminal the marks float, on a page that takes them.
 4. **At the wire.** The Cross-section row of a wire no supply reaches says S2 or S3 in words under the value, with the
    link Supply comes in here…, which does as rule 3; where no device is unfed it opens the form on the wire's own
    potential. The same for Colour where the potential has no type (S4). The tooltips go.
 5. **The check.** EW-POT-023 "No supply" (pack EW-POT, completeness, warning, online and release, scope project) gives one
    finding with the unfed devices as its targets (S10). Its fix opens the form as rule 3 does.
 6. EW-CORE-086 reads the voltage a potential has by the flow, names the first three potentials that hold a supply mark
-   or a source output, carry a wire or a core, are no return and have none, and its Show opens the first in Properties
-   (S11). It names no menu path.
+   or a source output, or a PLC output whose part does not say what it gives, carry a wire or a core, are no return and
+   have none, and its Show opens the first in Properties (S11). It names no menu path.
 7. S10 and S11 name at most a few and count the others ("and 4 more"), and have a singular for one device or potential.
 
 ### 14.6 Voltage, type and the coil check
@@ -266,6 +274,9 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
    - the voltage its name states (`+12V`, `24 V DC`), for a part that says nothing: a supply with several outputs has
      only one Output voltage to fill;
    - the device's Output voltage (`output_voltage`, the device's own value over its part's).
+
+   The channels of an output card are such pins: they carry Signal and give what the card switches (24 V DC). The card is
+   no source that waits for a supply by them (§14.5 rule 1).
 
    A return has the voltage of its circuit, as the row 0V of the form holds it (§14.2 rule 4): that of the outputs beside
    it, else the device's Output voltage, by the steps of [§14.13](#1413-a-voltage-at-an-end). An output is DC where the pin

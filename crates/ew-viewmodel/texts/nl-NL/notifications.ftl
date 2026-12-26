@@ -16,6 +16,7 @@ toast-wire-numbering-own = Elke draad krijgt nu weer een eigen nummer, in het he
 toast-tool-ended-page = { $p0 } is gestopt omdat een andere pagina opende; kies het opnieuw om daar verder te gaan.
 note-wire-number-hidden = Niet op de pagina's getoond.
 toast-first-wire = Draad { $p0 } is de eerste van dit project. Zijn nummer staat niet op de pagina's: draadnummers staan uit in dit project.
+note-import-numbers = In dit bestand delen de draden van één potentiaal hun nummer. Nummer de draden per potentiaal om die nummers te houden; anders heeft elke draad een eigen nummer nodig.
 note-action-show-wire-numbers = Draadnummers tonen
 toast-box-pin-part = De aansluitingen van de kast van een artikel zijn die van het artikel: ze worden geschikt in Artikelen, dat nu opengaat.
 toast-box-pin-not-yours = De aansluitingen van deze kast zijn die van zijn artikel, en het artikel is niet van u: Mijn eigen ervan maken, dan Schikken… om ze te wijzigen.
@@ -70,8 +71,8 @@ toast-sides-swapped = { $p0 ->
        *[other] De zijden van { $p0 } klemmen gewisseld: de draden wisselden van aansluiting, niets is verschoven
     }.
 toast-unbridged = { $p0 ->
-        [one] 1 klem uit zijn brug gehaald
-       *[other] { $p0 } klemmen uit hun bruggen gehaald
+        [one] 1 klem uit { $p1 } gehaald
+       *[other] { $p0 } klemmen uit { $p1 } gehaald
     }.
 toast-cores-swapped = Aders { $p0 } en { $p1 } van { $p2 } verwisseld.
 announce-tool = { $p0 }: { $p1 }
@@ -111,6 +112,10 @@ announce-end-point = een aansluitpunt
 announce-end-unknown = een uiteinde van een nieuwere indeling
 job-kind-dxf = DXF-export
 toast-export-dxf = DXF-set geëxporteerd, één bestand per pagina, naar { $p0 }: { $p1 }, { $p2 } KiB.
+toast-export-dxf-whole = { $p0 ->
+        [one] Pagina { $p1 } heeft vormen die een DXF niet kan afsnijden of doorzichtig maken. Ze zijn heel en dekkend getekend
+       *[other] Pagina's { $p1 } hebben vormen die een DXF niet kan afsnijden of doorzichtig maken. Ze zijn heel en dekkend getekend
+    }.
 
 banner-gpu-init = Het GPU-tekenvlak kon niet starten ({ $p0 }); het tekenvlak tekent op de CPU.
 banner-gpu-lost = Het GPU-tekenvlak is gestopt ({ $p0 }); het tekenvlak tekent de rest van deze sessie op de CPU.
@@ -164,8 +169,8 @@ toast-strip-new-no-example = Nieuwe klemmenstrook; de eerste klem geeft haar ken
 toast-strip-new-for-terminal = De klem komt op een nieuwe klemmenstrook: klik waar hij moet staan.
 toast-export-pdf = { $p0 } geëxporteerd: { $p1 }, { $p2 } KiB, in { $p3 }.
 toast-export-replaced = { $p0 ->
-        [one] Wat daar onder die naam stond, is vervangen
-       *[other] Wat daar onder die namen stond, is vervangen
+        [one] Eerder bestand met deze naam vervangen
+       *[other] Eerdere bestanden met deze namen vervangen
     }.
 toast-structure-new = { $p1 } gemaakt ({ $p0 }).
 toast-structure-merged = { $p0 } samengevoegd in { $p1 }.
@@ -197,6 +202,16 @@ toast-cut-annotation-left = { $p0 ->
         [one] 1 draad verlaat een draadaanduiding die op pagina { $p1 } blijft
        *[other] { $p0 } draden verlaten een draadaanduiding die op pagina { $p1 } blijft
     }.
+toast-terminals-removed = { $p0 ->
+        [one] { $p1 } is uit de strook en het project verwijderd
+       *[other] { $p1 } zijn uit de strook en het project verwijderd
+    }.
+toast-terminals-removed-parts = { $p0 ->
+        [one] Het artikel { $p1 } is mee verwijderd
+       *[other] De artikelen zijn mee verwijderd: { $p1 }
+    }.
+toast-terminals-removed-bridge = De brug over { $p0 } is weg.
+toast-terminals-removed-bridge-left = De brug over { $p0 } verbindt nu { $p1 }.
 toast-terminals-undrawn = { $p0 ->
         [one] 1 klem is nergens meer getekend; hij blijft in het project en in de lijsten
        *[other] { $p0 } klemmen zijn nergens meer getekend; ze blijven in het project en in de lijsten
@@ -233,6 +248,12 @@ toast-one-symbol = { $p0 } is als één symbool getekend.
 toast-one-symbol-many = { $p0 } apparaten zijn elk als één symbool getekend.
 toast-retagged = { $p0 }: een apparaat krijgt zijn kenmerk van de pagina met zijn eigen kader, niet van een buspagina, die zijn interfaces toont.
 toast-paste-retagged = { $p0 }: een kenmerk volgt de pagina waarop zijn apparaat getekend staat, en het plakken zette de geknipte apparaten op deze terug.
+toast-place-retagged = { $p0 }: een kenmerk volgt de pagina waarop zijn apparaat getekend staat.
+toast-terminals-to-strip = { $p0 ->
+        [one] { $p1 } is nu { $p2 }
+       *[other] { $p1 } zijn nu { $p2 }
+    }.
+toast-strip-tag-follows = Klemmenstrook { $p0 } heet nu { $p1 }: de eerste klem staat op een andere pagina.
 toast-paste-notices = Het plakken: { $p0 }.
 note-list-more = nog { $p0 }
 toast-paste-moved-terminals = { $p0 } klemmen van { $p1 } verplaatst naar { $p2 }.
@@ -243,6 +264,11 @@ toast-placed-in-wire = { $p0 }, verbonden in de draad waarop het is neergezet.
 toast-placed-in-tube = { $p0 }, verbonden in de slang waarop het is neergezet.
 toast-placed-moved = { $p1 } rasterstappen naar rechts: { $p0 } heeft een klem op het klikpunt.
 toast-placed-moved-down = { $p1 } rasterstappen naar beneden: { $p0 } heeft een klem op het klikpunt.
+# After the first few pins that stand on a pin of another symbol, each named in a sentence of its own.
+toast-more-pins-on-one-point = { $p0 ->
+        [one] Nog 1 pin staat zo
+       *[other] Nog { $p0 } pinnen staan zo
+    }.
 toast-placed-and-moved = { $p0 }, { $p1 }.
 toast-ip-connected = { $p0 } geplaatst op { $p1 }. Alt+klik of { $p2 } plaatst het los.
 toast-ip-external-connected = Extern punt { $p0 } geplaatst op { $p1 }. Alt+klik of { $p2 } plaatst het los.
@@ -427,7 +453,7 @@ toast-table-imported = { $p0 ->
        *[other] { $p0 } gewijzigde cellen geïmporteerd uit { $p1 }
     }.
 toast-check-qualified = Controle · { $p1 }: { $p0 }.
-toast-section-new = Sectie { $p0 } { $p1 } gemaakt, folio's { $p2 } tot en met { $p3 }. Een nieuwe pagina met een folio in dat bereik komt erin.
+toast-section-new = Sectie { $p0 } { $p1 } gemaakt, pagina's { $p2 } tot en met { $p3 }. Een nieuwe pagina met een nummer in dat bereik komt erin.
 toast-page-new-section = Pagina { $p0 } is gemaakt: { $p1 }.
 history-header = { $p0 ->
         [one] { $p0 } stap · cursor op { $p1 }
@@ -548,12 +574,12 @@ toast-cable-wires = Kabel { $p0 } gemaakt van { $p1 }.
 toast-cable-wires-changed = Kabel { $p0 } bevat nu { $p1 }.
 toast-bus-cable = Kabel { $p0 } draagt { $p1 }.
 toast-cable-deleted = Kabel { $p0 } verwijderd (draden behouden).
-toast-report-block-new = Rapportblok { $p0 } toegevoegd vanaf folio { $p1 }.
-toast-report-block-empty = Rapportblok { $p0 } toegevoegd op folio { $p1 }. { $p2 } Het wordt pas afgedrukt als het rijen heeft.
+toast-report-block-new = Rapportblok { $p0 } toegevoegd vanaf pagina { $p1 }.
+toast-report-block-empty = Rapportblok { $p0 } toegevoegd op pagina { $p1 }. { $p2 } Het wordt pas afgedrukt als het rijen heeft.
 toast-wire-standard-cover = Tabel met aderkleuren en -doorsneden toegevoegd op de voorpagina.
 toast-wire-standard-held-cover = De tabel met aderkleuren en -doorsneden staat op de voorpagina.
 toast-wire-standard-held-page = De tabel met aderkleuren en -doorsneden staat op pagina { $p0 }.
-toast-report-block-had = Rapportblok { $p0 } toegevoegd vanaf folio { $p1 }. De set had er al een op pagina { $p2 }: ga ernaartoe, of maak dit ongedaan.
+toast-report-block-had = Rapportblok { $p0 } toegevoegd vanaf pagina { $p1 }. De set had er al een op pagina { $p2 }: ga ernaartoe, of maak dit ongedaan.
 toast-parts-unlisted = { $p0 ->
         [one] 1 apparaat heeft geen artikel en staat niet in de stuklijst. Selecteer het; Bewerken ▸ Artikel kiezen… geeft het er een, of Type nog onbekend… zet het met een omschrijving in de lijst tot het bekend is
        *[other] { $p0 } apparaten hebben geen artikel en staan niet in de stuklijst. Selecteer ze; Bewerken ▸ Artikel kiezen… geeft ze er een, of Type nog onbekend… zet ze met een omschrijving in de lijst tot het bekend is
@@ -597,10 +623,14 @@ toast-route-kept = { $p0 ->
 toast-lists-frame = Elke lijst van het project, ook de inhoudsopgave, wordt nu afgedrukt op { $p0 }; de kaders van de getekende pagina's en de sectiescheidingen blijven zoals ze waren.
 toast-drawing-imported = { $p0 } geïmporteerd als pagina { $p1 }.
 toast-underlay-placed = { $p0 } onder pagina { $p1 } gelegd.
+toast-import-findings = { $p0 ->
+        [one] 1 bevinding staat in het migratierapport
+       *[other] { $p0 } bevindingen staan in het migratierapport
+    }.
 toast-parts-set-saved = { $p0 } opgeslagen in Mijn artikelen: { $p1 } nieuw, { $p2 } gewijzigd.
 toast-parts-set-saved-map-not = { $p0 } opgeslagen in Mijn artikelen: { $p1 } nieuw, { $p2 } gewijzigd. De toewijzing van de kolommen is niet bewaard ({ $p3 }), dus de volgende tabel van deze bron wordt opnieuw toegewezen.
 toast-parts-map-left-out = De voor { $p0 } bewaarde toewijzing van de kolommen laat een kolom weg: { $p1 }.
-toast-eplan-report-imported = { $p0 } geïmporteerd als nieuw project met { $p1 } apparaten.
+toast-eplan-report-imported = { $p0 } geïmporteerd als nieuw project: { $p1 }, { $p2 } in het migratierapport.
 # het project veranderde terwijl een rapport werd gelezen, en Annuleren hield het open.
 toast-report-read-dropped = Het rapport is niet geïmporteerd: het project veranderde terwijl het werd gelezen en blijft open; importeer het rapport opnieuw om zijn project te maken.
 toast-plc-freeze = { $p0 } van { $p1 } vastgezet; reservekanalen houden hun automatische adres.

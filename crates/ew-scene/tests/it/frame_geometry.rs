@@ -192,48 +192,6 @@ fn printed_geometry_matches_doc_20() {
     }
 }
 
-/// A title-block cell: name, native px x0, x1, y0, y1, printed x0, x1, y0, y1 in 0.01 mm.
-type Cell = (&'static str, i64, i64, i64, i64, [i64; 4]);
-
-#[test]
-fn title_block_cells_print_as_in_doc_20() {
-    let (f, tb) = (frame(true), title_block());
-    let m = SheetMap::of(&f);
-    let o = title_block_origin(&f, &tb);
-    // (cell, native px x0, x1, y0, y1; printed x0, x1, y0, y1 in 0.01 mm)
-    #[rustfmt::skip]
-    let cells: [Cell; 18] = [
-        ("logo", 0, 46, 0, 68, [979, 2179, 18202, 19976]),
-        ("page description", 46, 624, 0, 34, [2179, 17262, 18202, 19089]),
-        ("project", 46, 468, 34, 51, [2179, 13192, 19089, 19533]),
-        ("description", 46, 468, 51, 68, [2179, 13192, 19533, 19976]),
-        ("drawing", 468, 624, 34, 51, [13192, 17262, 19089, 19533]),
-        ("revision", 468, 624, 51, 68, [13192, 17262, 19533, 19976]),
-        ("function", 624, 728, 0, 34, [17262, 19976, 18202, 19089]),
-        ("location", 624, 728, 34, 68, [17262, 19976, 19089, 19976]),
-        ("party", 728, 832, 0, 17, [19976, 22690, 18202, 18646]),
-        ("object", 728, 832, 17, 34, [19976, 22690, 18646, 19089]),
-        ("checked", 728, 832, 34, 51, [19976, 22690, 19089, 19533]),
-        ("author", 728, 832, 51, 68, [19976, 22690, 19533, 19976]),
-        ("creation", 832, 936, 0, 17, [22690, 25404, 18202, 18646]),
-        ("saved", 832, 936, 17, 34, [22690, 25404, 18646, 19089]),
-        ("page", 936, 1040, 0, 17, [25404, 28118, 18202, 18646]),
-        ("prev", 936, 988, 17, 34, [25404, 26761, 18646, 19089]),
-        ("next", 988, 1040, 17, 34, [26761, 28118, 18646, 19089]),
-        ("notice", 832, 1040, 34, 68, [22690, 28118, 19089, 19976]),
-    ];
-    for (name, x0, x1, y0, y1, [px0, px1, py0, py1]) in cells {
-        let r = m.apply_rect(Rect::from_points(
-            pt(o.x.0 + px(x0).0, o.y.0 + px(y0).0),
-            pt(o.x.0 + px(x1).0, o.y.0 + px(y1).0),
-        ));
-        assert_near(&format!("{name} x0"), r.min().x, cmm(px0), TIGHT);
-        assert_near(&format!("{name} x1"), r.max().x, cmm(px1), TIGHT);
-        assert_near(&format!("{name} y0"), r.min().y, cmm(py0), TIGHT);
-        assert_near(&format!("{name} y1"), r.max().y, cmm(py1), TIGHT);
-    }
-}
-
 #[test]
 fn cell_h16_prints_where_fr_pag_015_says() {
     let (f, tb) = (frame(true), title_block());

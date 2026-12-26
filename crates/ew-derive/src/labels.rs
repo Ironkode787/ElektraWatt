@@ -189,6 +189,8 @@ pub struct LabelRecord {
     pub lines: Vec<String>,
     /// The texts it says, each whole ([`crate::marking::said`]).
     pub said: Vec<String>,
+    /// Whether those are tags, whose product sign the label may drop ([`shorten`]).
+    pub tag: bool,
     /// How many the fitter prints.
     pub copies: u8,
     /// The stock's marker that marks its set.
@@ -225,14 +227,16 @@ impl Query for LabelRows {
         let workshop = &q.project().settings.workshop;
         let parts = q.parts();
         let mut out = Vec::new();
-        let mut push = |set: LabelSet, target: LabelTarget, made: Vec<String>, copies: u8| {
+        // `tag`: whether the text made is a tag, which its maker says.
+        let mut push = |set: LabelSet, target: LabelTarget, made: Vec<String>, tag: bool, copies: u8| {
             let part = set_marker(q, set);
             let size = part.as_ref().map(|(_, m)| (m.lines, m.chars)).unwrap_or_default();
-            let (lines, fits) = shorten(&made, size.0, size.1);
+            let (lines, fits) = shorten(&made, tag, size.0, size.1);
             out.push(LabelRecord {
                 set,
                 target,
-                said: said(&made, &lines),
+                said: said(&made, tag, &lines),
+                tag,
                 lines,
                 copies,
                 marker_part: part.map(|p| p.0),
@@ -249,6 +253,7 @@ impl Query for LabelRows {
                         LabelTarget::WireEnd(r.wire.id, i),
                         // Shortened to the same part, they give the end's lines.
                         end.marker_said.clone(),
+                        end.marker_tag,
                         1,
                     );
                 }
@@ -293,7 +298,7 @@ impl Query for LabelRows {
                     }
                     let target =
                         level.map_or(LabelTarget::Device(t.id), |l| LabelTarget::TerminalLevel(t.id, l));
-                    push(LabelSet::TerminalMarkers, target, lines, 1);
+                    push(LabelSet::TerminalMarkers, target, lines, false, 1);
                 }
             }
         }
@@ -303,6 +308,7 @@ impl Query for LabelRows {
                 LabelSet::StripMarkers,
                 LabelTarget::Device(*strip),
                 vec![tag.clone()],
+                true,
                 1,
             );
         }
@@ -315,6 +321,7 @@ impl Query for LabelRows {
                 LabelSet::CableMarkers,
                 LabelTarget::Device(*id),
                 vec![tag.clone()],
+                true,
                 2,
             );
         }
@@ -355,6 +362,7 @@ impl Query for LabelRows {
                 LabelSet::DeviceLabels,
                 LabelTarget::Device(*id),
                 vec![tag.clone()],
+                true,
                 copies,
             );
         }
@@ -371,6 +379,7 @@ impl Query for LabelRows {
                     LabelSet::TubeMarkers,
                     LabelTarget::TubeEnd(t.id, i),
                     vec![text],
+                    true,
                     1,
                 );
             }
@@ -383,7 +392,7 @@ impl Query for LabelRows {
             }
             let text = crate::text_in(&d.function_text, lang.as_ref()).to_owned();
             if !text.is_empty() {
-                push(LabelSet::Plates, LabelTarget::Device(*id), vec![text], 1);
+                push(LabelSet::Plates, LabelTarget::Device(*id), vec![text], false, 1);
             }
         }
         Arc::new(out)

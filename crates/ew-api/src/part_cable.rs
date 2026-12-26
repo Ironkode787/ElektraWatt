@@ -364,7 +364,7 @@ pub(crate) fn rows_of(cores: &[CableCore], bus: Option<&BusSection>) -> CableRow
             plain.len().to_string()
         },
         csa: csas.first().cloned().unwrap_or_default(),
-        pe: plain.iter().any(|c| codes(c.colour.as_ref()) == ["GN", "YE"]),
+        pe: (plain.iter()).any(|c| ew_derive::is_green_yellow(c.colour.as_ref())),
         marking: "own".to_owned(),
         table: plain
             .iter()
@@ -474,6 +474,8 @@ impl Session {
             // `1,500` is one; it reads two ways, which is said (doc 16 §6.3).
             let key = if crate::output::csa_reads_two_ways(&rows.csa) {
                 key!("refusal-input-ambiguous")
+            } else if rows.csa.trim().is_empty() {
+                key!("error-cable-section-no-csa")
             } else {
                 key!("error-cable-section-csa")
             };

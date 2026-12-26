@@ -87,7 +87,7 @@ fn twenty_tubes_of_one_length_are_each_named_on_a_row_of_their_own() {
             !row[3].is_empty() && !row[3].contains(", "),
             "one tube by its tag: {row:?}"
         );
-        assert_eq!((row[4].as_str(), row[5].as_str()), ("1", "530"), "{row:?}");
+        assert_eq!((row[6].as_str(), row[7].as_str()), ("1", "530"), "{row:?}");
     }
     names.sort_unstable();
     names.dedup();

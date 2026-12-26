@@ -44,7 +44,7 @@ pub(crate) mod tracks;
 pub use guides::{Guide, GuideKind, Guided, guides};
 pub use labels::{Held, Settled, Stood, hold, settle_labels};
 pub use landing::landing;
-pub use measure::{Counts, Findings, Passed, Quality, TextRef, measure};
+pub use measure::{Counts, Findings, LiesOn, Passed, Quality, TextRef, measure, parts_on_parts};
 pub use model::*;
 pub use place::{Arranged, InTheWay, StripHeld, arrange, far_move};
 pub use points::{Moved, MovedPoint, choose_places, move_faults};

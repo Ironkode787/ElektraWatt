@@ -4,14 +4,14 @@
 //! A diagram's free texts, shapes and images become page items where QET drew them, and placed elements print
 //! their own texts and nothing else (doc 14 §4.4.2, §4.13). The project is written by hand with made-up content.
 
-use ew_import_qet::QetProjectImporter;
 use ew_import_qet::decimal::Decimal;
-use ew_import_qet::project::new_project_context;
 use ew_interop_api::ew_schema::{
     FreeText, Graphic, GraphicShape, ImagePrim, LibDocument, LineDash, PageItemKind, Primitive, Record,
     Representation, SlotKind, TextAlign, base64_decode,
 };
-use ew_interop_api::{Code, ImportBatch, ImportInput};
+use ew_interop_api::{Code, ImportBatch};
+
+use crate::frames_tables;
 
 /// A 1 × 1 PNG.
 const PNG: &str =
@@ -124,10 +124,7 @@ fn project() -> String {
 }
 
 fn import() -> ImportBatch {
-    let input = ImportInput::new("items.qet", project().into_bytes()).unwrap();
-    QetProjectImporter::new()
-        .import(&input, &mut new_project_context())
-        .unwrap()
+    frames_tables::import(&project())
 }
 
 fn kinds(batch: &ImportBatch) -> Vec<&PageItemKind> {
@@ -392,10 +389,7 @@ fn a_turned_elements_texts_keep_qets_angle_unless_qet_keeps_them_upright() {
     ]
     .join("\n");
     let text = project().replacen("<elements>\n", &format!("<elements>\n{mine}\n"), 1);
-    let input = ImportInput::new("turned.qet", text.into_bytes()).unwrap();
-    let b = QetProjectImporter::new()
-        .import(&input, &mut new_project_context())
-        .unwrap();
+    let b = frames_tables::import(&text);
     let angle = |x: &str| {
         let r = reps(&b).into_iter().find(|r| r.pos.x.0 == px(x)).unwrap();
         r.text_slots
@@ -426,10 +420,7 @@ fn logo_project(logo: &str) -> ImportBatch {
 <diagram folio="1" titleblocktemplate="tb" titleblocktemplateCollection="embedded"/>
 </project>"#
     );
-    let input = ImportInput::new("logo.qet", xml.into_bytes()).unwrap();
-    QetProjectImporter::new()
-        .import(&input, &mut new_project_context())
-        .unwrap()
+    frames_tables::import(&xml)
 }
 
 /// The image a title-block form of `b` draws.

@@ -366,7 +366,8 @@ impl Whole {
     /// The action and parameters a keyboard shortcut bound to `action` runs with the current focus:
     /// Alt+Up and Alt+Down (`pages.move_up`, `pages.move_down`) run `strip.move {step: -1 | 1}` while the
     /// Terminal strips navigator has the focus; Delete and F2 (`table.clear`, `table.edit`) run `navigator.delete` and
-    /// `navigator.rename` with the focused navigator's `kind` while it is not in table mode;
+    /// `navigator.rename` with the focused navigator's `kind` while it is not in table mode, except Delete in Pages
+    /// with no row chosen there, which is the drawing's;
     /// every other binding runs its own action without parameters.
     pub fn shortcut_action(&self, action: &'static str) -> (&'static str, Value) {
         // Doc 16a P8: while the symbol editor shows, the main window's drawing keys choose its tools.
@@ -488,6 +489,37 @@ impl Whole {
         match action {
             "pages.move_up" if strips => ("strip.move", json!({ "step": -1 })),
             "pages.move_down" if strips => ("strip.move", json!({ "step": 1 })),
+            // Insert on a function no page draws yet is its row's Place on canvas….
+            "strip.insert"
+                if let Some(k) = self.focused_navigator()
+                    && let Some(function) = self.generic(k).and_then(|n| {
+                        let key = n.cursor_key()?;
+                        self.placed_by_row(k, n.node_of(&key)?.1)
+                    }) =>
+            {
+                ("place.pick", json!({ "function": function.to_string() }))
+            }
+            // The open page's row is where the cursor rests, not a choice: Delete goes to what the drawing shows as
+            // selected.
+            "table.clear"
+                if self.focused_navigator() == Some(NavKind::Pages)
+                    && self.as_built_pages(NavKind::Pages)
+                    && !self.navigator.has_choice() =>
+            {
+                ("edit.delete_selection", Value::Null)
+            }
+            // A terminal's row of Terminal strips goes by one way, in the tree as in the table.
+            "table.clear"
+                if strips
+                    && self
+                        .generic(NavKind::Strips)
+                        .is_some_and(|n| n.table_mode.is_none())
+                    && (self.acted_rows(NavKind::Strips)).is_ok_and(|(t, rows)| {
+                        rows.iter().all(|i| t.nodes[*i].role == NavRole::Terminal)
+                    }) =>
+            {
+                ("strip.take_off", Value::Null)
+            }
             // In tree mode, Delete and F2 delete and rename the rows.
             "table.clear" | "table.edit"
                 if let Some(k) = self.focused_navigator()
@@ -506,13 +538,6 @@ impl Whole {
 }
 
 impl Frame {
-    /// The FnDef key of a function, asked of the session (the Devices navigator's function row names the
-    /// function in words, so its label no longer is the key).
-    pub(super) fn function_fndef_key(&self, function: &str) -> Option<String> {
-        let id = function.trim().parse::<ew_api::output::Uuid>().ok()?;
-        self.project.as_ref()?.session.function_fndef_key(id)
-    }
-
     /// The keys of navigator `kind`'s rows on show, in display order.
     pub(super) fn vis_keys(&self, kind: NavKind) -> Vec<String> {
         match kind {
@@ -697,114 +722,109 @@ impl Frame {
                         for b in &badges {
                             text.push_str(&format!(" [{b}]"));
                         }
-                        // An unplaced function row, and an unplaced terminal row of the Terminal strips navigator
-                        // (its record is the terminal device; `place.pick` takes its main function).
-                        let drag = (matches!(
-                            node.role,
-                            ew_api::output::NavRole::Function | ew_api::output::NavRole::Terminal
-                        ) && node.badges.iter().any(|b| b == "unplaced"))
-                        .then(|| node.records.first().map(|r| DragSource::Function(r.to_string())))
-                        .flatten()
-                        // Every channel row of the PLC navigator binds by drag-and-drop.
-                        .or_else(|| {
-                            (node.role == ew_api::output::NavRole::Channel)
-                                .then(|| node.records.first().map(|r| DragSource::Channel(r.to_string())))
-                                .flatten()
-                        })
-                        // A macro row of an installed library drops onto a canvas.
-                        .or_else(|| {
-                            (node.role == ew_api::output::NavRole::Macro && node.key.contains("macro:"))
-                                .then(|| DragSource::Macro(node.key.clone()))
-                        })
-                        // A card row of the PLC navigator drops onto a station's row, which attaches it.
-                        .or_else(|| {
-                            (k == NavKind::Plc && node.role == ew_api::output::NavRole::Module)
-                                .then(|| node.records.first().map(|r| DragSource::Device(r.to_string())))
-                                .flatten()
-                        })
-                        // Every device row of the Unplaced devices navigator drops onto a panel page, as the use of
-                        // its row (`unplaced_device_drag`).
-                        .or_else(|| {
-                            (k == NavKind::Unplaced && node.role == ew_api::output::NavRole::Device)
-                                .then(|| {
-                                    crate::navigators::unplaced_device_drag(node).map(DragSource::Device)
-                                })
-                                .flatten()
-                        })
-                        // A gland's row drops onto a side, the top or the bottom: the glands marked with it.
-                        .or_else(|| {
-                            (k == NavKind::Unplaced && node.role == ew_api::output::NavRole::Cable).then(
-                                || {
-                                    let marked = n.marked().contains(&node.key);
-                                    let cables: Vec<String> = t
-                                        .nodes
-                                        .iter()
-                                        .filter(|m| {
-                                            m.role == ew_api::output::NavRole::Cable
-                                                && (m.key == node.key
-                                                    || (marked && n.marked().contains(&m.key)))
-                                        })
-                                        .filter_map(|m| m.records.first().map(|r| format!("id:{r}")))
-                                        .collect();
-                                    DragSource::Gland(cables.join(","))
-                                },
-                            )
-                        })
-                        // A station's or a bus device's row drops onto a bus page (a CPU dragged
-                        // from the PLC panel must do something).
-                        .or_else(|| {
-                            let station = match k {
-                                NavKind::Plc => node.role == ew_api::output::NavRole::Station,
-                                NavKind::Bus | NavKind::Devices => {
-                                    node.role == ew_api::output::NavRole::Device
-                                }
-                                _ => false,
-                            };
-                            station
-                                .then(|| node.records.first().map(|r| DragSource::Station(r.to_string())))
-                                .flatten()
-                        })
-                        // Structure navigator rows (nodes, sections, pages, layout spaces) drag to attach or re-parent.
-                        .or_else(|| {
-                            (k == NavKind::Structure && node.role == ew_api::output::NavRole::StructureNode)
-                                .then(|| {
-                                    let r = node.records.first()?;
-                                    let id = r.to_string().parse().ok()?;
-                                    let sn = query.as_ref()?.structure_nodes().get(id)?;
-                                    Some(DragSource::StructureNode {
-                                        id: r.to_string(),
-                                        aspect: super::creation::aspect_word(&sn.aspect),
+                        let drag = crate::navigators::undrawn_function(node)
+                            .map(|r| DragSource::Function(r.to_string()))
+                            // Every channel row of the PLC navigator binds by drag-and-drop.
+                            .or_else(|| {
+                                (node.role == ew_api::output::NavRole::Channel)
+                                    .then(|| node.records.first().map(|r| DragSource::Channel(r.to_string())))
+                                    .flatten()
+                            })
+                            // A macro row of an installed library drops onto a canvas.
+                            .or_else(|| {
+                                (node.role == ew_api::output::NavRole::Macro && node.key.contains("macro:"))
+                                    .then(|| DragSource::Macro(node.key.clone()))
+                            })
+                            // A card row of the PLC navigator drops onto a station's row, which attaches it.
+                            .or_else(|| {
+                                (k == NavKind::Plc && node.role == ew_api::output::NavRole::Module)
+                                    .then(|| node.records.first().map(|r| DragSource::Device(r.to_string())))
+                                    .flatten()
+                            })
+                            // Every device row of the Unplaced devices navigator drops onto a panel page, as the use of
+                            // its row (`unplaced_device_drag`).
+                            .or_else(|| {
+                                (k == NavKind::Unplaced && node.role == ew_api::output::NavRole::Device)
+                                    .then(|| {
+                                        crate::navigators::unplaced_device_drag(node).map(DragSource::Device)
                                     })
-                                })
-                                .flatten()
-                        })
-                        .or_else(|| {
-                            (k == NavKind::Structure && node.role == ew_api::output::NavRole::Section)
-                                .then(|| node.records.first().map(|r| DragSource::Section(r.to_string())))
-                                .flatten()
-                        })
-                        .or_else(|| {
-                            (k == NavKind::Structure && node.role == ew_api::output::NavRole::LayoutSpace)
-                                .then(|| {
-                                    node.records
-                                        .first()
-                                        .map(|r| DragSource::LayoutSpace(r.to_string()))
-                                })
-                                .flatten()
-                        })
-                        .or_else(|| {
-                            (node.role == ew_api::output::NavRole::Page)
-                                .then(|| {
-                                    let r = node.records.first()?;
-                                    let folio = self
-                                        .page_rows()
-                                        .iter()
-                                        .find(|p| p.id == *r && !p.generated)
-                                        .map(|p| p.folio.clone())?;
-                                    Some(DragSource::Page(folio))
-                                })
-                                .flatten()
-                        });
+                                    .flatten()
+                            })
+                            // A gland's row drops onto a side, the top or the bottom: the glands marked with it.
+                            .or_else(|| {
+                                (k == NavKind::Unplaced && node.role == ew_api::output::NavRole::Cable).then(
+                                    || {
+                                        let marked = n.marked().contains(&node.key);
+                                        let cables: Vec<String> = t
+                                            .nodes
+                                            .iter()
+                                            .filter(|m| {
+                                                m.role == ew_api::output::NavRole::Cable
+                                                    && (m.key == node.key
+                                                        || (marked && n.marked().contains(&m.key)))
+                                            })
+                                            .filter_map(|m| m.records.first().map(|r| format!("id:{r}")))
+                                            .collect();
+                                        DragSource::Gland(cables.join(","))
+                                    },
+                                )
+                            })
+                            // A station's or a bus device's row drops onto a bus page (a CPU dragged
+                            // from the PLC panel must do something).
+                            .or_else(|| {
+                                let station = match k {
+                                    NavKind::Plc => node.role == ew_api::output::NavRole::Station,
+                                    NavKind::Bus | NavKind::Devices => {
+                                        node.role == ew_api::output::NavRole::Device
+                                    }
+                                    _ => false,
+                                };
+                                station
+                                    .then(|| node.records.first().map(|r| DragSource::Station(r.to_string())))
+                                    .flatten()
+                            })
+                            // Structure navigator rows (nodes, sections, pages, layout spaces) drag to attach or re-parent.
+                            .or_else(|| {
+                                (k == NavKind::Structure
+                                    && node.role == ew_api::output::NavRole::StructureNode)
+                                    .then(|| {
+                                        let r = node.records.first()?;
+                                        let id = r.to_string().parse().ok()?;
+                                        let sn = query.as_ref()?.structure_nodes().get(id)?;
+                                        Some(DragSource::StructureNode {
+                                            id: r.to_string(),
+                                            aspect: super::creation::aspect_word(&sn.aspect),
+                                        })
+                                    })
+                                    .flatten()
+                            })
+                            .or_else(|| {
+                                (k == NavKind::Structure && node.role == ew_api::output::NavRole::Section)
+                                    .then(|| node.records.first().map(|r| DragSource::Section(r.to_string())))
+                                    .flatten()
+                            })
+                            .or_else(|| {
+                                (k == NavKind::Structure && node.role == ew_api::output::NavRole::LayoutSpace)
+                                    .then(|| {
+                                        node.records
+                                            .first()
+                                            .map(|r| DragSource::LayoutSpace(r.to_string()))
+                                    })
+                                    .flatten()
+                            })
+                            .or_else(|| {
+                                (node.role == ew_api::output::NavRole::Page)
+                                    .then(|| {
+                                        let r = node.records.first()?;
+                                        let folio = self
+                                            .page_rows()
+                                            .iter()
+                                            .find(|p| p.id == *r && !p.generated)
+                                            .map(|p| p.folio.clone())?;
+                                        Some(DragSource::Page(folio))
+                                    })
+                                    .flatten()
+                            });
                         // The Station view button (doc 10-window): a station's row of the PLC panel, and a valve
                         // terminal's row of the Fluid panel when the terminal is a PLC station.
                         let station = match k {
@@ -1115,9 +1135,10 @@ impl Frame {
             .or_else(|| ew_api::folio_in_section(range, None, free))
     }
 
-    /// A language change (View ▸ Language) fetches the navigators' tables again, so that the navigators' words
-    /// ([`nav_words`]) follow it (the end of the dispatch fetches them); the property sheet is fetched again because its
-    /// key holds the language ([`crate::properties::SheetKey`]), and an open edit and the grid's card stay.
+    /// A language change (View ▸ Language) fetches the navigators' tables and the place catalogue again, so that the
+    /// navigators' words ([`nav_words`]) and the catalogue's symbol names follow it (the end of the dispatch fetches
+    /// them); the property sheet is fetched again because its key holds the language ([`crate::properties::SheetKey`]),
+    /// and an open edit and the grid's card stay.
     pub(super) fn refetch_for_language(&mut self) {
         for n in self.navs.values_mut() {
             n.table = None;
@@ -1125,6 +1146,7 @@ impl Frame {
         if let Some(n) = self.pages_table.as_mut() {
             n.table = None;
         }
+        self.tools.catalogue = None;
     }
 
     // -----------------------------------------------------------------------------------------------------------
@@ -1256,8 +1278,23 @@ impl Frame {
                     let key = first.key.clone();
                     self.navigator.set_row(&key);
                 }
+            } else {
+                // Something else was selected: a row chosen before is no longer the choice.
+                self.navigator.reset_row();
             }
             self.navigator.marked = marked;
+        }
+        // The card of a Delete goes with the rows it was asked for.
+        if self
+            .navigator
+            .asked
+            .as_ref()
+            .is_some_and(|asked| *asked != self.navigator.choice())
+        {
+            self.navigator.asked = None;
+            if (self.property_grid.card()).is_some_and(|c| c.reason == key!("reason-nav-delete")) {
+                self.property_grid.card = None;
+            }
         }
         for n in self.navs.values_mut().chain(self.pages_table.as_mut()) {
             if n.applied == Some(generation) {
@@ -1268,8 +1305,13 @@ impl Frame {
             // Every deepest row that carries a selected record (not a row above another that carries it, as a device's
             // above its symbol's): a wire listed under its potential and again under a pin, or in two wires' rows,
             // marks each (the last alone left the wire's own row unmarked).
+            let extra = (table.kind == NavKind::Strips)
+                .then(|| self.tools.selection.decks.keys())
+                .into_iter()
+                .flatten();
             let mut nodes: Vec<u32> = items
                 .iter()
+                .chain(extra)
                 .filter_map(|id| table.index.get(id))
                 .flat_map(|carried| {
                     let key = |i: &u32| table.nodes[*i as usize].key.as_str();
@@ -1281,6 +1323,26 @@ impl Frame {
                 .collect();
             nodes.sort_unstable();
             nodes.dedup();
+            // A strip terminal row selected by its level (not drawn, or restored by Undo) marks only the rows of those
+            // levels that the block still carries, not every level of the block.
+            if table.kind == NavKind::Strips
+                && !self.tools.selection.decks.is_empty()
+                && let Some(project) = &self.project
+            {
+                let live = project
+                    .session
+                    .selected_decks(items.iter().copied(), &self.tools.selection.decks);
+                nodes.retain(|i| {
+                    let Some((terminal, level)) =
+                        crate::navigators::table::row_deck(&table.nodes[*i as usize].key)
+                    else {
+                        return true;
+                    };
+                    live.get(&terminal)
+                        .filter(|levels| !levels.is_empty())
+                        .is_none_or(|levels| levels.contains(&level))
+                });
+            }
             n.marked = nodes
                 .iter()
                 .map(|i| table.nodes[*i as usize].key.clone())
@@ -1461,11 +1523,15 @@ impl Whole {
         let mut recs = Vec::new();
         let mut here = Vec::new();
         let mut elsewhere: Vec<Drawable> = Vec::new();
+        let mut decks: BTreeMap<Uuid, BTreeSet<u8>> = BTreeMap::new();
+        let mut drawn_terminals: BTreeSet<Uuid> = BTreeSet::new();
+        let mut payloads: Vec<(Vec<Uuid>, Vec<Uuid>)> = Vec::with_capacity(keys.len());
         for k in &keys {
             let (r, d) = self.row_payload(kind, k);
-            for x in r {
-                if !recs.contains(&x) {
-                    recs.push(x);
+            let mut row_here = Vec::new();
+            for x in &r {
+                if !recs.contains(x) {
+                    recs.push(*x);
                 }
             }
             for x in d {
@@ -1473,18 +1539,57 @@ impl Whole {
                     if !here.contains(&x.record) {
                         here.push(x.record);
                     }
+                    if !row_here.contains(&x.record) {
+                        row_here.push(x.record);
+                    }
                 } else if !elsewhere.iter().any(|e| e.record == x.record) {
                     elsewhere.push(x);
                 }
             }
+            if kind == NavKind::Strips
+                && let Some((terminal, level)) = crate::navigators::table::row_deck(k)
+            {
+                decks.entry(terminal).or_default().insert(level);
+                if !row_here.is_empty() {
+                    drawn_terminals.insert(terminal);
+                }
+            }
+            payloads.push((r, row_here));
         }
         // A potential's row picks the potential, whose wires the canvas marks, and never its wires (doc 08 §14.4 rule 1).
         let by_record = here.is_empty() || kind == NavKind::Potentials;
-        let items: Vec<EntityRef> = if by_record { &recs } else { &here }
-            .iter()
-            .map(|u| EntityRef(*u))
-            .collect();
-        if self.tools.selection.apply(&SelectionChange::Replace(items)) {
+        let items: Vec<EntityRef> = if kind == NavKind::Strips && !here.is_empty() {
+            // In Terminal strips, a mix of drawn and undrawn rows keeps every marked terminal: its symbol on the shown
+            // page where drawn, else its record (without duplicating a terminal whose other level is drawn here).
+            let mut out = Vec::new();
+            for (r, row_here) in &payloads {
+                let pick = if !row_here.is_empty() {
+                    row_here.as_slice()
+                } else {
+                    r.as_slice()
+                };
+                for x in pick {
+                    if row_here.is_empty() && drawn_terminals.contains(x) {
+                        continue;
+                    }
+                    let e = EntityRef(*x);
+                    if !out.contains(&e) {
+                        out.push(e);
+                    }
+                }
+            }
+            out
+        } else {
+            if by_record { &recs } else { &here }
+                .iter()
+                .map(|u| EntityRef(*u))
+                .collect()
+        };
+        if self
+            .tools
+            .selection
+            .apply_with_decks(&SelectionChange::Replace(items), decks)
+        {
             self.announce_selection();
         }
         let generation = self.tools.selection.generation;
@@ -1982,9 +2087,7 @@ impl Whole {
         // Enter on an unplaced terminal row arms the Place tool with its terminal's main function on the
         // page of the focused tab (the drop of the row onto a canvas does the same).
         if kind == NavKind::Strips
-            && node.role == ew_api::output::NavRole::Terminal
-            && node.badges.iter().any(|b| b == "unplaced")
-            && let Some(terminal) = node.records.first().copied()
+            && let Some(terminal) = crate::navigators::undrawn_function(node)
         {
             if self.current_folio().is_none() {
                 return Outcome::refused(key!("reason-no-page"));
@@ -2011,7 +2114,11 @@ impl Whole {
                 if kind == NavKind::Structure {
                     return Outcome::Done;
                 }
-                return Outcome::refused(key!("reason-nav-not-placed"));
+                return Outcome::refused(if self.placed_by_row(kind, node).is_some() {
+                    key!("reason-nav-place-it")
+                } else {
+                    key!("reason-nav-not-placed")
+                });
             }
             let mut q = Map::new();
             q.insert("kind".into(), Value::from(kind.word()));
@@ -2050,6 +2157,8 @@ impl Whole {
 
 impl Whole {
     /// `navigator.select {kind, keys, add?}`: marks the rows (`add`: to the marked ones) and synchronises the selection.
+    /// No keys in Pages is a click beside its rows: no row stays chosen, and what the drawing shows as selected stays
+    /// so.
     pub(crate) fn act_navigator_select(&mut self, p: &Map<String, Value>) -> Outcome {
         let kind = or_return!(self.open_kind(p));
         let Some(Value::Array(list)) = p.get("keys") else {
@@ -2064,6 +2173,12 @@ impl Whole {
                 return failed(key!("error-nav-key"), &[k, kind.word()]);
             };
             keys.push(key);
+        }
+        if keys.is_empty() && self.as_built_pages(kind) {
+            self.navigator.reset_row();
+            if self.navigator.marked.is_empty() {
+                return Outcome::Done;
+            }
         }
         let mut marks = if flag(p, "add") {
             self.marks(kind)

@@ -1,8 +1,8 @@
 ## What it checks
 
 The stored ways of wires that no longer hold: an end's device moved, turned or is no longer placed, an end moved to
-another pin, or a duct on the way moved, changed or is gone. One finding per cause, with its wires as targets; their
-lengths print with "≈" until Route lays them again. A warning, an error in release mode.
+another pin, a duct on the way moved, changed or is gone, or the way runs over a device's front while the ducts give the
+wire another one. One finding per cause, with its wires as targets; their lengths print with "≈" until Route lays them again. A warning, an error in release mode.
 
 ## Why
 

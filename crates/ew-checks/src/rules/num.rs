@@ -51,7 +51,7 @@ impl Rule for TagDeviates {
         let Some(frozen) = q
             .devices()
             .get(device)
-            .and_then(|d| d.tag.frozen.as_ref().map(|f| f.text.as_str().to_owned()))
+            .and_then(|d| d.frozen_tag().map(|f| f.text.as_str().to_owned()))
         else {
             return Vec::new();
         };

@@ -86,7 +86,7 @@ pub mod text;
 pub mod transform;
 pub mod wire;
 
-pub use black_box::{BlackBoxTool, BoxTarget, PositionsCard};
+pub use black_box::{BlackBoxTool, BoxTarget, PortsOf, PositionsCard};
 pub use chooser::{Chooser, ChooserRow, ChooserValue};
 pub use duct_draw::DuctDrawTool;
 pub use exchange::ExchangeTool;
@@ -100,29 +100,30 @@ pub use macro_place::MacroTool;
 pub use marker::{MarkerTool, crossed_connections};
 pub use paste::PasteTool;
 pub(crate) use paste::counts_words;
-pub(crate) use picker::grid_words;
+pub(crate) use picker::part_texts;
 pub use picker::{
-    CellFill, Node, PendingTerminal, Picker, PickerMode, PickerRow, Trade, category_words,
-    function_categories, symbol_name, trade_of,
+    CellFill, FreeFunction, FreeFunctions, Node, PartChoice, PendingTerminal, Picker, PickerMode, PickerRow,
+    Trade, category_words, function_categories, symbol_name, trade_of,
 };
-pub(crate) use picker::{filter_tokens, part_texts, tokens_hit};
 pub use place::{PlaceTarget, PlaceTool, inside_polygon, next_designation};
 pub use rail_draw::{DrawCard, DrawDir, DrawPart, RailDrawTool};
 pub use structure_box::StructureBoxTool;
 pub use text::{BINDABLE, TextEditTool, TextTool};
 pub use wire::{WireKind, WireTarget, WireTool};
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use crate::strings::Key;
 pub use ew_api::DynCommand;
 use ew_api::commands::{KindName, TargetRef};
-use ew_api::output::{Id, PageTables};
+use ew_api::output::{Id, PageTables, Uuid};
 use ew_dl::{Destination, EntityRef};
 use ew_units::{Nm, Rect};
 
 pub(crate) use host::{GridFit, PasteFit, Refusal, ResultNote, ToolHost};
 pub use host::{
     LINK_PREVIEW_DWELL_MS, LINK_PREVIEW_PANE, LinkPreview, PREVIEW_DWELL_MS, PreviewRefusal, PreviewState,
-    PreviewStatus, TubeChoice,
+    PreviewStatus, RemovedTerminals, TubeChoice,
 };
 pub use measure::{MeasureTool, distance_nm, measure_label};
 pub use overlay::{Anchor, Dash, MarkerKind, Overlay, OverlayItem, Style, Token, paths_on_sheet};
@@ -228,6 +229,8 @@ pub enum ToolKey {
     ToggleDirection,
     /// The interruption point's star toggle (part 3).
     ToggleStar,
+    /// S while a block is pasted: its terminals go on with their strip, or take a new one.
+    OtherStrip,
     /// `.` while a wire is drawn: the joint it makes on a wire is a dot instead of the bevel.
     Dot,
     /// Shift+Enter or a double click: finish the gesture.
@@ -996,14 +999,18 @@ pub fn link_at(links: &[PageLink], p: (i64, i64), points_per_nm: f64) -> Option<
     best.map(|(_, _, i)| i)
 }
 
-/// The window's selection: entities in selection order without duplicates, the primary one, and a
-/// generation counted up by every change. It survives page and tab changes.
+/// The window's selection: entities in selection order without duplicates, the primary one, any explicit terminal
+/// levels named by marked rows of the Terminal strips table (doc 08 §6.3), and a generation counted up by every change.
+/// It survives page and tab changes.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Selection {
     /// The selected entities, in selection order.
     pub items: Vec<EntityRef>,
     /// The primary entity (the last one a click added).
     pub primary: Option<EntityRef>,
+    /// Explicit terminal levels named by rows of the Terminal strips table (device -> levels); cleared whenever the
+    /// selection changes without row levels.
+    pub decks: BTreeMap<Uuid, BTreeSet<u8>>,
     /// Counted up by every change.
     pub generation: u64,
 }
@@ -1019,9 +1026,20 @@ impl Selection {
         self.items.is_empty()
     }
 
-    /// Applies `change`; `true` when the selection changed (the generation is then counted up).
+    /// Applies `change`, clearing any explicit terminal row levels; `true` when the selection changed (the generation
+    /// is then counted up).
     pub fn apply(&mut self, change: &SelectionChange) -> bool {
-        let before = (self.items.clone(), self.primary);
+        self.apply_with_decks(change, BTreeMap::new())
+    }
+
+    /// Applies `change` with explicit terminal row levels `decks` (from rows of the Terminal strips table); `true` when
+    /// the selection or its levels changed (the generation is then counted up).
+    pub fn apply_with_decks(
+        &mut self,
+        change: &SelectionChange,
+        decks: BTreeMap<Uuid, BTreeSet<u8>>,
+    ) -> bool {
+        let before = (self.items.clone(), self.primary, self.decks.clone());
         match change {
             SelectionChange::Replace(v) => {
                 self.items.clear();
@@ -1052,7 +1070,8 @@ impl Selection {
                 }
             }
         }
-        let changed = (self.items.clone(), self.primary) != before;
+        self.decks = decks;
+        let changed = (self.items.clone(), self.primary, self.decks.clone()) != before;
         if changed {
             self.generation += 1;
         }

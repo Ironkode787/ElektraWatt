@@ -159,7 +159,7 @@ fn a_second_export_of_the_same_file_says_again() {
         json!({"path": path_text(&target), "replace": true}),
     );
     let second = format!(
-        "Exported out.pdf: {pages} drawing pages, {} KiB, in {at}. It replaced what stood there under that name.",
+        "Earlier file of this name replaced. Exported out.pdf: {pages} drawing pages, {} KiB, in {at}.",
         kib(&target)
     );
     assert_eq!(s.toast().unwrap().text, second);

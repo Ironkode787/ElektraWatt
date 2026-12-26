@@ -484,7 +484,7 @@ pub const TERMINAL: View = View {
         ),
         t(
             "bridge",
-            "the label of the bridge the terminal belongs to (\"BR1\"); NULL without one",
+            "the label of the bridge the terminal belongs to (\"BR1\"; of a block bridged on more levels each, \"BR1, BR2\"); NULL without one",
         ),
         i("rail_bonded", "1 when the terminal is bonded to the rail"),
         t(
@@ -620,7 +620,7 @@ pub const POTENTIAL: View = View {
         i("switched", "1 when functionally switched (doc 08 §3.6)"),
         t(
             "protected_by_device_id",
-            "the device of the nearest upstream protective function; NULL without one",
+            "the device of the nearest upstream protective function; behind a device whose inside is not known, that of its largest feeder; NULL without one",
         ),
         t("protected_by_tag", "that device's tag"),
         t(

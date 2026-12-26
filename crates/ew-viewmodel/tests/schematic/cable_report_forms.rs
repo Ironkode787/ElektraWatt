@@ -292,7 +292,7 @@ fn a_report_block_from_its_form_adds_its_pages() {
     // The sample has a terminal diagram on 903 already, and the toast says so.
     assert_eq!(
         state(&s)["toast"]["text"],
-        "Added the report block Terminal diagram from folio 950. The set already had one on page 903: go to it, or \
+        "Added the report block Terminal diagram from page 950. The set already had one on page 903: go to it, or \
          undo this one."
     );
     done(&mut s, "edit.undo", json!({}));
@@ -303,7 +303,7 @@ fn a_report_block_from_its_form_adds_its_pages() {
     let Outcome::Failed { message } = s.submit_form() else {
         panic!("not a number")
     };
-    assert_eq!(message, "The first folio is a number: “9x” is not.");
+    assert_eq!(message, "The first page is a number: “9x” is not.");
     assert_eq!(
         form(&s)
             .error
@@ -325,12 +325,12 @@ fn report_block_refuses_a_bad_kind_and_a_bad_folio_in_both_languages() {
         (
             "en",
             "“bogus” is not a report; use one of: ",
-            "The first folio is a number: “9x” is not.",
+            "The first page is a number: “9x” is not.",
         ),
         (
             "nl",
             "“bogus” is geen rapport; gebruik een van: ",
-            "Het eerste folio moet een nummer zijn; “9x” is dat niet.",
+            "De eerste pagina moet een nummer zijn; “9x” is dat niet.",
         ),
     ] {
         done(&mut s, "view.language", json!({ "value": language }));
@@ -459,6 +459,27 @@ fn a_library_cable_part_is_embedded_with_its_cable_in_one_undo_step() {
     assert!(!s.can_undo(), "one undo step");
     assert_eq!(cables(&mut s), Vec::<(String, Vec<String>)>::new());
     assert!(!holds_copy(&mut s, NUMBER), "no copy of the part is left");
+    s.shutdown();
+}
+
+/// New cable… in a Dutch window on an English project marks a shielded cable once: its description says so in English.
+#[test]
+fn a_shielded_cable_is_marked_once_in_a_dutch_window() {
+    let tmp = Tmp::new("shield-once");
+    let mut s = tmp.sample_in(Mode::Gui, true, "102");
+    done(&mut s, "view.language", json!({ "value": "nl" }));
+    done(&mut s, "cable.new", json!({}));
+    let marks = |w: &str| w.matches("shielded").count() + w.matches("afgeschermd").count();
+    let options: Vec<String> = form(&s).fields[0]
+        .options
+        .iter()
+        .map(|(_, w)| w.clone())
+        .collect();
+    let twice: Vec<&String> = options.iter().filter(|w| marks(w) > 1).collect();
+    assert!(twice.is_empty(), "{twice:?}");
+    let of = |number: &str| options.iter().find(|w| w.starts_with(number)).expect("offered");
+    assert_eq!(marks(of("EW-GEN-CBL-22")), 1);
+    assert_eq!(marks(of("EW-GEN-CBL-17")), 0);
     s.shutdown();
 }
 

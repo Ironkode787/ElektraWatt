@@ -14,15 +14,16 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use ew_derive::{
-    CpRef, DeviceTag, EndKind, FunctionCps, PageRef, Partition, PhysicalWire, PotentialId, PotentialNameOf,
-    PotentialNames, PotentialPartition, PropSource, Q, WireEnd, WireRecord, WireRecordSet, bridge_groups,
-    cp_label, cp_pin, cp_tag_from,
+    BridgeGroup, CpRef, DeviceTag, EndKind, FunctionCps, PageRef, Partition, PhysicalWire, PotentialId,
+    PotentialNameOf, PotentialNames, PotentialPartition, PropSource, Q, WireEnd, WireRecord, WireRecordSet,
+    bridge_groups, cp_pin,
 };
 use ew_ids::Id;
 use ew_l10n::Text;
 use ew_mltext::{MlText, NaturalKey, natural_key};
 use ew_schema::{BridgeKind, ColourSpec, Connection, Csa, Device, DeviceState, Function, FunctionKind, Page};
 
+use crate::names::Names;
 use crate::rowset::{Cell, ColumnDef, QtyUnit};
 
 /// Sets the cell of column `key`. A key the kind's columns do not have is a programming error and stops the
@@ -193,16 +194,22 @@ pub(super) fn external_of(q: &Q, f: Id<Function>) -> Option<String> {
     Some(ew_derive::external_partner_text(q, ip.external?)).filter(|t| !t.is_empty())
 }
 
-/// A wire end as the tag cell and the CP cell of the wire list (doc 13 §3.2), read against the wire's other end
-/// `other`: a device end is its tag without the structure the two ends share (`ew_derive::cp_tag_from`) and its pin
+/// A wire end as the tag cell and the CP cell of the wire list (doc 13 §3.2): a device end is its device or terminal,
+/// with "(door)" after it on a door, so that the fitter takes the wire through the hinge loop, and its pin
 /// (`ew_derive::cp_pin`: a repeated pin with `#n`, a terminal's clamp letter); an external end `ext. <name>` with no
 /// CP; an open end `open <name>`.
-pub(super) fn end_cells(q: &Q, end: &WireEnd, other: &WireEnd) -> (Cell, Cell) {
+pub(super) fn end_cells(q: &Q, end: &WireEnd) -> (Cell, Cell) {
     match end.kind {
-        EndKind::Device => (
-            Cell::ident(&cp_tag_from(q, end.cp, Some(other.cp))),
-            Cell::ident(&cp_pin(q, end.cp)),
-        ),
+        EndKind::Device => {
+            let names = Names::new(q);
+            let tag = (ew_derive::cp_device(q, end.cp)).map_or_else(String::new, |(d, l)| names.name(d, l));
+            let text = if !tag.is_empty() && ew_derive::layout::in_door(q, end.cp.function) {
+                crate::words::in_languages(&text!("cell-end-in-door", tag))
+            } else {
+                MlText::neutral(&tag)
+            };
+            (names.cell(text), Cell::ident(&cp_pin(q, end.cp)))
+        }
         EndKind::External => (
             words_cell(&text!("cell-end-external", ip_name(q, end.cp.function))),
             Cell::Empty,
@@ -214,11 +221,11 @@ pub(super) fn end_cells(q: &Q, end: &WireEnd, other: &WireEnd) -> (Cell, Cell) {
     }
 }
 
-/// A wire end as multi-language text: `-101F1:2`, a repeated pin `-101G1:+#1`, a terminal `-X1031:1/b`
-/// (`ew_derive::cp_label`), or localized `ext. <name>` / `open <name>`.
-pub(super) fn end_mltext(q: &Q, end: &WireEnd) -> MlText {
+/// A wire end as multi-language text, its device written by `names`: `-101F1:2`, a repeated pin `-101G1:+#1`, a
+/// terminal `-X1031:1/b` (`ew_derive::cp_label`), or localized `ext. <name>` / `open <name>`.
+pub(super) fn end_mltext(q: &Q, end: &WireEnd, names: &Names) -> MlText {
     match end.kind {
-        EndKind::Device => MlText::neutral(&cp_label(q, end.cp)),
+        EndKind::Device => MlText::neutral(&names.cp(end.cp)),
         EndKind::External => {
             crate::words::in_languages(&text!("cell-end-external", ip_name(q, end.cp.function)))
         }
@@ -253,11 +260,11 @@ pub(super) fn multi_level_deck_note(q: &Q) -> Option<Text> {
 /// How a wire is joined (doc 08 §3.2, FR-CON-005, FR-CON-006; D-20), as the Via column prints it: the junction it
 /// passes by its place and wiring, `"<folio>-<cell> star at <CP>"` or `"… chain on <CP>[, <CP>]"` (the wiring without
 /// CPs when none decides), then its daisy chains, `"chain on <CP>[, <CP>]"`; each `None` when absent. The junction's
-/// style (dot, bevel) is drawing notation and stays on the page.
-pub(super) fn join_texts(q: &Q, w: &PhysicalWire) -> (Option<Text>, Option<Text>) {
+/// style (dot, bevel) is drawing notation and stays on the page. The CPs' devices are written by `names`.
+pub(super) fn join_texts(q: &Q, w: &PhysicalWire, names: &Names) -> (Option<Text>, Option<Text>) {
     let join = ew_derive::wire_join(q, w);
     // `#n` where printed designations repeat, so the star centres of J5 and J6 stay apart.
-    let cp_text = |cp: &CpRef| ew_derive::cp_label(q, *cp);
+    let cp_text = |cp: &CpRef| names.cp(*cp);
     let junction = join.junction.map(|j| {
         let folio = q
             .get::<ew_derive::DrawnPageOrder>(())
@@ -405,23 +412,15 @@ pub(super) fn ml_cell(t: MlText) -> Cell {
 pub(super) struct Bridge {
     /// The strip.
     pub strip: Id<Device>,
-    /// The group number on the strip.
-    pub group: u16,
+    /// Its group: the terminals it joins and passes and the level it is at, its connections and its part.
+    pub group: BridgeGroup,
     /// The bridge kind's name (`plug-in`, `saddle`, `wire`, `inter-level`; in Dutch the bridge's name, `insteekbrug`,
     /// `zadelbrug`, `draadbrug`, `brug tussen etages`).
     pub kind: Text,
-    /// The terminals it joins in `(seq, ID)` order.
-    pub terminals: Vec<Id<Device>>,
-    /// The terminals it passes (`BridgeGroup::passed`), in `seq` order.
-    pub passed: Vec<Id<Device>>,
-    /// Its connections, as the group orders them (a level of a block is bridged where they end, doc 08 §6.3).
-    pub connections: Vec<Id<Connection>>,
     /// The page of its first drawn connection, if any is drawn.
     pub page: Option<Id<Page>>,
     /// The label `BR<n>`, numbered over the strips in natural tag order, then group number.
     pub label: String,
-    /// Its part, the carrier connection's (`BridgeGroup::part`); `None` without one.
-    pub part: Option<ew_schema::PartRef>,
 }
 
 /// Every bridge of the project: the strips' [`StripBridges`](ew_derive::StripBridges) groups, labelled `BR1`, `BR2` …
@@ -445,14 +444,10 @@ pub(super) fn bridges(q: &Q) -> Vec<Bridge> {
             let page = ids.iter().find_map(|c| connections.get(*c).and_then(|c| c.page));
             Bridge {
                 strip,
-                group: g.group,
+                group: g,
                 kind,
-                terminals: g.terminals,
-                passed: g.passed,
-                connections: g.connections,
                 page,
                 label,
-                part: g.part,
             }
         })
         .collect()
@@ -460,15 +455,12 @@ pub(super) fn bridges(q: &Q) -> Vec<Bridge> {
 
 /// The first and last designation of a bridge's terminals: `1–4` (en dash), a single terminal as is.
 pub(super) fn bridge_span(q: &Q, b: &Bridge) -> String {
-    match (b.terminals.first(), b.terminals.last()) {
+    let g = &b.group;
+    match (g.terminals.first(), g.terminals.last()) {
         (Some(a), Some(z)) if a != z => {
-            format!(
-                "{}\u{2013}{}",
-                terminal_designation(q, *a),
-                terminal_designation(q, *z)
-            )
+            format!("{}\u{2013}{}", g.designation(q, *a), g.designation(q, *z))
         }
-        (Some(a), _) => terminal_designation(q, *a),
+        (Some(a), _) => g.designation(q, *a),
         _ => String::new(),
     }
 }
@@ -489,36 +481,34 @@ pub(super) fn terminal_designation(q: &Q, t: Id<Device>) -> String {
 /// The terminals a bridge joins in words, as the assembly list and the wire list print them: "1 to 4", a single
 /// terminal as is; a bridge that passes a terminal "1 and 3, over 2" (doc 08 §6.5).
 pub(super) fn bridge_span_from_to(q: &Q, b: &Bridge) -> Text {
-    if !b.passed.is_empty() {
-        let (head, last, passed) = ew_derive::bridge_designations(q, &b.terminals, &b.passed);
+    let g = &b.group;
+    if !g.passed.is_empty() {
+        let (head, last, passed) = g.designations(q);
         return text!("cell-terminals-over", head, last, passed);
     }
-    match (b.terminals.first(), b.terminals.last()) {
+    match (g.terminals.first(), g.terminals.last()) {
         (Some(a), Some(z)) if a != z => text!(
             "cell-terminals-from-to",
-            terminal_designation(q, *a),
-            terminal_designation(q, *z)
+            g.designation(q, *a),
+            g.designation(q, *z)
         ),
-        (Some(a), _) => Text::bare(terminal_designation(q, *a)),
+        (Some(a), _) => Text::bare(g.designation(q, *a)),
         _ => Text::bare(String::new()),
     }
 }
 
-/// Several texts as one cell, joined by `, ` in each language; `Empty` for none.
-pub(super) fn text_cell_ml(items: Vec<MlText>) -> Cell {
-    if items.is_empty() {
-        return Cell::Empty;
-    }
+/// Several texts as one, joined by `, ` in each language; empty for none.
+pub(super) fn joined(items: &[MlText]) -> MlText {
     if items.iter().all(|m| m.as_neutral().is_some()) {
         let joined: Vec<&str> = items.iter().filter_map(|m| m.as_neutral()).collect();
-        return Cell::Text(MlText::neutral(&joined.join(", ")));
+        return MlText::neutral(&joined.join(", "));
     }
     let mut langs = std::collections::BTreeSet::new();
-    for m in &items {
+    for m in items {
         langs.extend(m.languages().cloned());
     }
-    Cell::Text(MlText::from_langs(langs.into_iter().map(|lang| {
+    MlText::from_langs(langs.into_iter().map(|lang| {
         let joined: Vec<&str> = items.iter().map(|m| ew_derive::text_in(m, Some(&lang))).collect();
         (lang, joined.join(", "))
-    })))
+    }))
 }

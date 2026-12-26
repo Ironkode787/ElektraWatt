@@ -9,13 +9,19 @@
 use crate::common::{Tmp, cursor, done, grid_point, tables};
 use ew_viewmodel::ew_api::library::LibraryTiers;
 use ew_viewmodel::shell::{Mode, ShellModel};
+use ew_viewmodel::tools::{PickerMode, PickerRow};
 use serde_json::json;
 
 /// A shell on a new project from the built-in template with a schematic page 101 of the 4 mm grid on show, the
 /// person's user folder (My parts) under `tmp`.
 fn project(tmp: &Tmp) -> ShellModel {
+    project_in(Mode::Headless, tmp)
+}
+
+/// [`project`] in a shell of mode `mode`: a form opens in the window's alone.
+fn project_in(mode: Mode, tmp: &Tmp) -> ShellModel {
     let mine = LibraryTiers::under(&tmp.0.join("data"), &tmp.0.join("cache"), Vec::new(), Vec::new());
-    let mut s = ShellModel::new(Mode::Headless, tmp.config().with_libraries(Some(mine)));
+    let mut s = ShellModel::new(mode, tmp.config().with_libraries(Some(mine)));
     done(
         &mut s,
         "file.new",
@@ -655,6 +661,319 @@ fn the_ways_into_parts_drawing_work_from_a_page() {
     done(&mut s, "parts.open", json!({"part": "MY-CON-6"}));
     done(&mut s, "parts.draw", json!({"piece": 0, "from": "new"}));
     assert!(s.symbol_editor().is_some(), "the piece's drawing");
+}
+
+/// A part whose piece he drew himself on 4 mm, a polyline among its shapes, is saved and placed on a page of the 2.65 mm
+/// grid as any other part is: the page draws his symbol's copy on its own grid, for the function the part gives. A
+/// placed symbol of the same function is changed for his there too.
+#[test]
+fn a_part_drawn_with_a_symbol_of_his_own_is_placed_on_a_page_of_another_grid() {
+    let tmp = Tmp::new("drawing-own-piece-grid");
+    let mut s = project(&tmp);
+    own_contactor(&mut s, "MY-CON-7");
+    done(&mut s, "parts.draw", json!({"piece": 0, "from": "change"}));
+    let path = json!({"points": [[4, 4], [2, 4], [2, 8]], "closed": false});
+    done(&mut s, "symbol.path", path);
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    let fine =
+        json!({"number": 102, "title": "Fine", "kind": "multi_line", "grid": {"num": 7_937_500, "den": 3}});
+    let page = json!({"cmd": "page.create", "params": fine});
+    done(&mut s, "command.run", page);
+    done(&mut s, "page.goto", json!({"folio": "102"}));
+    done(&mut s, "tool.place_part", json!({}));
+    done(&mut s, "picker.filter", json!({"text": "MY-CON-7"}));
+    done(&mut s, "picker.choose", json!({}));
+    if s.picker().is_some() {
+        done(&mut s, "picker.choose", json!({}));
+    }
+    click(&mut s, (20, 20));
+    done(&mut s, "tool.select", json!({}));
+    let grid = ew_viewmodel::ew_api::symbols::units::Grid::QET_10PX;
+    let on_page = |s: &ShellModel| {
+        let tables = tables(s);
+        let near = |v: i64| {
+            let n = ew_viewmodel::ew_api::symbols::units::Nm(v);
+            grid.at(grid.snap(n)).is_some_and(|g| (g.0 - v).abs() <= 1)
+        };
+        assert!(
+            tables.cps.iter().all(|c| near(c.at.0) && near(c.at.1)),
+            "{:?}",
+            tables.cps
+        );
+        let labels: Vec<String> = tables.cps.iter().map(|c| c.label.clone()).collect();
+        (tables.reps.clone(), labels)
+    };
+    let (reps, labels) = on_page(&s);
+    assert_eq!(reps.len(), 1, "his part's coil");
+    assert!(
+        labels[0].ends_with(":A1") && labels[1].ends_with(":A2"),
+        "{labels:?}"
+    );
+    let his = reps[0].symbol_key.clone();
+    assert_ne!(
+        his, "ew.iec.coil@qet10",
+        "drawn with his symbol, not the starter's"
+    );
+    // A coil of the starter set, changed for his.
+    done(&mut s, "tool.place", json!({}));
+    done(
+        &mut s,
+        "place.pick",
+        json!({"symbol": "ew.iec.coil@qet10", "letter": "K"}),
+    );
+    click(&mut s, (40, 20));
+    done(&mut s, "tool.select", json!({}));
+    let placed = on_page(&s).0;
+    let coil = placed
+        .iter()
+        .find(|r| r.symbol_key != his)
+        .expect("the starter's coil");
+    crate::common::select_ids(&mut s, &[coil.id.to_string()]);
+    done(&mut s, "rep.exchange", json!({}));
+    done(&mut s, "picker.filter", json!({"text": "MY-CON-7"}));
+    done(&mut s, "picker.choose", json!({}));
+    let centre = (
+        (coil.body[0] + coil.body[2]) / 2,
+        (coil.body[1] + coil.body[3]) / 2,
+    );
+    let at = s.canvas().unwrap().page().snapper.page_to_sheet(centre);
+    cursor(&mut s, at);
+    done(&mut s, "canvas.activate", json!({}));
+    done(&mut s, "ui.dismiss", json!({}));
+    assert!(
+        on_page(&s).0.iter().all(|r| r.symbol_key == his),
+        "{:?}",
+        on_page(&s).0
+    );
+    // His part takes the place of another whose main piece is another function, his symbol of it drawn on 4 mm: a
+    // command makes no copy on the page's grid, so the device keeps its drawing and the outcome says so.
+    done(&mut s, "parts.new", json!({"start": "device"}));
+    for (field, value) in [("manufacturer", "Example"), ("part_number", "MY-NC-1")] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "parts.row", json!({"table": "pieces"}));
+    for (field, value) in [
+        ("pieces[0].what", "ew.fn.contact-nc"),
+        ("pieces[0].pins", "A1, A2"),
+    ] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "parts.draw", json!({"piece": 0, "from": "change"}));
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    crate::common::select_ids(&mut s, &[reps[0].id.to_string()]);
+    crate::common::give_part(&mut s, "MY-NC-1");
+    assert!(
+        on_page(&s).0.iter().all(|r| r.symbol_key == his),
+        "the drawing stays"
+    );
+    assert!(
+        crate::common::toast(&s)
+            .contains("is still drawn as before: no symbol of the project draws its new part on page 102"),
+        "{}",
+        crate::common::toast(&s)
+    );
+    // A colleague without his library places his part on a page of that grid: with his symbol too.
+    done(&mut s, "file.save", json!({}));
+    s.shutdown();
+    let theirs = LibraryTiers::under(
+        &tmp.0.join("their-data"),
+        &tmp.0.join("their-cache"),
+        Vec::new(),
+        Vec::new(),
+    );
+    let mut s = ShellModel::new(Mode::Headless, tmp.config().with_libraries(Some(theirs)));
+    done(&mut s, "file.open", json!({"dir": tmp.0.join("p.ew")}));
+    done(&mut s, "page.goto", json!({"folio": "102"}));
+    done(&mut s, "tool.place", json!({}));
+    done(&mut s, "place.pick", json!({"part": "MY-CON-7"}));
+    click(&mut s, (60, 20));
+    let placed = on_page(&s).0;
+    assert!(
+        placed.len() == 3 && placed.iter().all(|r| r.symbol_key == his),
+        "{placed:?}"
+    );
+}
+
+/// A terminal symbol he drew himself on 4 mm goes on a strip of a page of the 2.65 mm grid: on one chosen in the strip
+/// chooser and on one made from there, picked alone and for a part without a function. The chooser knows his symbol as
+/// the catalogue does, not by the copy the page's grid takes.
+#[test]
+fn a_terminal_symbol_of_his_own_goes_on_the_strip_chosen_for_it_on_a_page_of_another_grid() {
+    let tmp = Tmp::new("drawing-own-terminal-grid");
+    let mut s = project(&tmp);
+    crate::common::new_drawing(&mut s, "Clamp of his own");
+    draw_contact(&mut s);
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "symbol.what", "value": "ew.fn.terminal"}),
+    );
+    done(&mut s, "parts.save", json!({}));
+    let key = s.symbol_editor().expect("the drawing").draft.key.clone();
+    while s.parts_place().is_some() {
+        done(&mut s, "parts.back", json!({}));
+    }
+    // A part without a function asks which symbol draws it.
+    done(&mut s, "parts.new", json!({"start": "accessory"}));
+    for (field, value) in [("manufacturer", "Example"), ("part_number", "BARE-1")] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    while s.parts_place().is_some() {
+        done(&mut s, "parts.back", json!({}));
+    }
+    let fine =
+        json!({"number": 102, "title": "Fine", "kind": "multi_line", "grid": {"num": 7_937_500, "den": 3}});
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "page.create", "params": fine}),
+    );
+    done(&mut s, "page.goto", json!({"folio": "102"}));
+    done(&mut s, "strip.new", json!({}));
+    for (i, (part, new_strip)) in [(false, false), (false, true), (true, false)]
+        .into_iter()
+        .enumerate()
+    {
+        if part {
+            done(&mut s, "tool.place_part", json!({}));
+            done(&mut s, "picker.filter", json!({"text": "BARE-1"}));
+            done(&mut s, "picker.choose", json!({}));
+            let p = s.picker().expect("its symbols");
+            let his = |r: &PickerRow| matches!(r, PickerRow::Symbol(i) if p.catalogue.symbols[*i].name.starts_with("Clamp of his own"));
+            let row = p.rows.iter().position(his).expect("his symbol");
+            done(&mut s, "picker.row", json!({ "to": row }));
+            done(&mut s, "picker.choose", json!({}));
+        } else {
+            done(&mut s, "place.pick", json!({ "symbol": key }));
+        }
+        assert_eq!(s.picker().map(|p| p.mode), Some(PickerMode::Strip), "which strip");
+        if new_strip {
+            done(&mut s, "strip.new", json!({}));
+        }
+        done(&mut s, "picker.choose", json!({}));
+        click(&mut s, (20 + 20 * i as i64, 20));
+        done(&mut s, "tool.select", json!({}));
+        let keys = placed(&s);
+        assert_eq!(keys.len(), i + 1, "{keys:?}");
+        assert!(
+            keys.iter().all(|k| *k == keys[0]),
+            "one copy of his symbol: {keys:?}"
+        );
+    }
+}
+
+/// Terminal…'s Kind offers the terminal symbol he drew on the 4 mm grid on a page of the 2.65 mm grid, and one click
+/// places it on the strip: the project then holds one copy of it, drawn on the page's grid. Until that click it holds
+/// none: Escape at the strip chooser, or with the terminal floating, leaves no symbol and no undo step. Save says where
+/// the symbol is placed from, by what it is.
+#[test]
+fn terminal_places_a_terminal_symbol_of_his_own_on_a_page_of_another_grid() {
+    let tmp = Tmp::new("drawing-own-terminal-form");
+    let mut s = project_in(Mode::Gui, &tmp);
+    let drawn = |s: &mut ShellModel, name: &str, what: &str| {
+        crate::common::new_drawing(s, name);
+        draw_contact(s);
+        done(s, "parts.field", json!({"field": "symbol.what", "value": what}));
+        done(s, "parts.save", json!({}));
+        let said = s
+            .notifications()
+            .visible()
+            .last()
+            .expect("what Save says")
+            .text
+            .clone();
+        let key = s.symbol_editor().expect("the drawing").draft.key.clone();
+        while s.parts_place().is_some() {
+            done(s, "parts.back", json!({}));
+        }
+        (key, said)
+    };
+    let (_, contact) = drawn(&mut s, "Contact of his own", "ew.fn.contact-no");
+    assert!(contact.contains("Draw ▸ Symbol places it"), "{contact}");
+    let (key, clamp) = drawn(&mut s, "Clamp of his own", "ew.fn.terminal");
+    assert!(clamp.contains("Draw ▸ Terminal… places it"), "{clamp}");
+    let fine =
+        json!({"number": 102, "title": "Fine", "kind": "multi_line", "grid": {"num": 7_937_500, "den": 3}});
+    let page = json!({"cmd": "page.create", "params": fine});
+    done(&mut s, "command.run", page);
+    done(&mut s, "page.goto", json!({"folio": "102"}));
+    done(&mut s, "strip.new", json!({}));
+    let before = s.revision();
+    // The strip chooser, closed again.
+    done(&mut s, "place.pick", json!({ "symbol": key }));
+    assert_eq!(s.picker().map(|p| p.mode), Some(PickerMode::Strip), "which strip");
+    done(&mut s, "ui.dismiss", json!({}));
+    assert_eq!(s.revision(), before, "the strip chooser left");
+    // Terminal…: his symbol among the kinds, behind the starter's.
+    let pick = |s: &mut ShellModel| {
+        done(s, "tool.place_terminal", json!({}));
+        let form = crate::common::form(s);
+        let kind = form.fields.iter().find(|f| f.name == "kind").expect("Kind");
+        let his = kind
+            .options
+            .iter()
+            .position(|(_, w)| w.starts_with("Clamp of his own"));
+        let his = his.unwrap_or_else(|| panic!("his symbol is a kind: {:?}", kind.options));
+        assert!(
+            his > 0 && kind.value == kind.options[0].0,
+            "the starter's stays the first"
+        );
+        let value = kind.options[his].0.clone();
+        s.set_form_field("kind", &value);
+        // The strip there is, not a new one.
+        let strip = form.fields.iter().find(|f| f.name == "strip").expect("Strip");
+        s.set_form_field("strip", &strip.options[0].0);
+        let form = crate::common::form(s);
+        let given = form.fields.iter().map(|f| (f.name.to_string(), json!(f.value)));
+        done(
+            s,
+            "tool.place_terminal",
+            serde_json::Value::Object(given.collect()),
+        );
+        assert_eq!(s.tool().name(), "place");
+    };
+    pick(&mut s);
+    done(&mut s, "ui.dismiss", json!({}));
+    assert_eq!(s.revision(), before, "the floating terminal left");
+    pick(&mut s);
+    click(&mut s, (20, 20));
+    done(&mut s, "tool.select", json!({}));
+    let laid = tables(&s);
+    assert_eq!(laid.reps.len(), 1);
+    assert!(
+        laid.reps[0].terminal && laid.cps[0].label.contains("X1:"),
+        "on the strip: {:?}",
+        laid.cps
+    );
+    let grid = ew_viewmodel::ew_api::symbols::units::Grid::QET_10PX;
+    for cp in &laid.cps {
+        let on = |v: i64| {
+            let n = ew_viewmodel::ew_api::symbols::units::Nm(v);
+            grid.at(grid.snap(n)).is_some_and(|g| (g.0 - v).abs() <= 1)
+        };
+        assert!(on(cp.at.0) && on(cp.at.1), "on the page's grid: {:?}", cp.at);
+    }
+    assert_eq!(
+        s.revision(),
+        before.map(|r| r + 1),
+        "one step: his symbol comes with it"
+    );
+    done(&mut s, "tool.place_terminal", json!({}));
+    let form = crate::common::form(&s);
+    let kind = form.fields.iter().find(|f| f.name == "kind").expect("Kind");
+    let his = kind
+        .options
+        .iter()
+        .filter(|(_, w)| w.starts_with("Clamp of his own"));
+    assert_eq!(his.count(), 1, "one line for his symbol: {:?}", kind.options);
+    done(&mut s, "ui.dismiss", json!({}));
+    done(&mut s, "edit.undo", json!({}));
+    assert!(placed(&s).is_empty(), "one undo step");
 }
 
 /// What the drawing's context menu greys says what the action itself says when it is refused (`Whole::symbol_refusal`):
@@ -1335,4 +1654,270 @@ fn make_my_own_bus_symbol_and_use_the_program_s_again() {
     assert_eq!(on_a_bus_page(&s).missing, ["X1 P3"]);
     done(&mut s, "parts.field", json!({"field": "bus_symbol", "value": ""}));
     assert!(!on_a_bus_page(&s).own, "the program's again");
+}
+
+/// A new coil symbol of his own that keeps the function's pin names, New part drawn with it…, saved and
+/// placed: the page draws his symbol, not the starter's of the same function.
+#[test]
+fn a_new_part_drawn_with_a_symbol_is_placed_with_that_symbol() {
+    let tmp = Tmp::new("journey-drawn-with");
+    let mut s = project(&tmp);
+    let key = own_symbol(&mut s, "Coil, own", "ew.fn.coil");
+    let address = s.settings().symbols_recent.first().cloned().expect("saved");
+    done(&mut s, "parts.new", json!({"symbol": address}));
+    for (field, value) in [("manufacturer", "Example"), ("part_number", "RLY-OWN")] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    done(&mut s, "tool.place", json!({}));
+    done(&mut s, "place.pick", json!({"part": "RLY-OWN"}));
+    click(&mut s, (10, 10));
+    assert_eq!(placed(&s), [key]);
+}
+
+/// A symbol of his own, `name`, of function `what` with two pins, drawn in Parts and saved: its key.
+fn own_symbol(s: &mut ShellModel, name: &str, what: &str) -> String {
+    crate::common::new_drawing(s, name);
+    done(s, "parts.field", json!({"field": "symbol.what", "value": what}));
+    draw_contact(s);
+    let key = s.symbol_editor().unwrap().draft.key.clone();
+    done(s, "parts.save", json!({}));
+    key
+}
+
+/// A contactor of his own whose contact he drew: Add contact of the placed coil's menu draws his contact.
+#[test]
+fn add_contact_draws_the_contact_he_drew_for_his_contactor() {
+    use ew_viewmodel::command_bar::{MenuSpot, canvas_menu};
+    let tmp = Tmp::new("journey-add-contact");
+    let mut s = project(&tmp);
+    own_contactor(&mut s, "MY-CON-8");
+    done(&mut s, "parts.draw", json!({"piece": 1, "from": "change"}));
+    let contact = s
+        .symbol_editor()
+        .expect("the contact's drawing")
+        .draft
+        .key
+        .clone();
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    done(&mut s, "tool.place", json!({}));
+    done(&mut s, "place.pick", json!({"part": "MY-CON-8"}));
+    click(&mut s, (10, 10));
+    done(&mut s, "tool.select", json!({}));
+    let coil = tables(&s).reps[0].id.to_string();
+    crate::common::select_ids(&mut s, &[coil]);
+    let menu = canvas_menu(&s, MenuSpot::Object, None);
+    let add = menu
+        .iter()
+        .find(|i| i.label.starts_with("Add contact"))
+        .expect("Add contact");
+    assert!(add.enabled, "{:?}", add.reason);
+    done(&mut s, add.id, add.params.clone());
+    click(&mut s, (30, 10));
+    assert!(
+        placed(&s).contains(&contact),
+        "his contact {contact}: {:?}",
+        placed(&s)
+    );
+}
+
+/// Terminal parts `OWN-TRM` and `OWN-PE` of his own, drawn with a terminal symbol `terminal` and a protective-earth
+/// terminal symbol `earth` of his own: the symbols' keys.
+fn own_terminals(s: &mut ShellModel, terminal: &str, earth: &str) -> [String; 2] {
+    [
+        (terminal, "ew.fn.terminal", "OWN-TRM"),
+        (earth, "ew.fn.terminal-pe", "OWN-PE"),
+    ]
+    .map(|(name, what, number)| {
+        let key = own_symbol(s, name, what);
+        let address = s.settings().symbols_recent.first().cloned().expect("saved");
+        done(s, "parts.new", json!({"symbol": address}));
+        for (field, value) in [("manufacturer", "Example"), ("part_number", number)] {
+            done(s, "parts.field", json!({"field": field, "value": value}));
+        }
+        done(s, "parts.save", json!({}));
+        done(s, "parts.back", json!({}));
+        key
+    })
+}
+
+/// Page 102 on the 2.65 mm grid, another than page 101's and the drawings'.
+fn other_grid_page(s: &mut ShellModel) {
+    let fine =
+        json!({"number": 102, "title": "Fine", "kind": "multi_line", "grid": {"num": 7_937_500, "den": 3}});
+    done(s, "command.run", json!({"cmd": "page.create", "params": fine}));
+}
+
+/// Every record of the project, as it is stored.
+fn records(s: &ShellModel) -> Vec<String> {
+    let world = s.world_for_tests().expect("a project");
+    let lines = ew_commands::rows::model_lines(&world.model).expect("every record has a JSON form");
+    lines.into_iter().map(|(_, line)| line).collect()
+}
+
+/// Lays the row Terminal… holds at grid point `k`.
+fn lay(s: &mut ShellModel, k: (i64, i64)) {
+    let at = crate::common::sheet(s, grid_point(s, k));
+    crate::common::click(s, at, json!({"alt": true}));
+    done(s, "ui.dismiss", json!({}));
+}
+
+/// Terminal… lays a starter part's terminals, and those without a part, with the starter's symbols, whatever terminal
+/// symbols of his own there are and wherever their names sort; his own is laid where he chooses it as the Kind.
+#[test]
+fn starter_terminals_keep_the_starter_s_symbols_beside_his_own() {
+    const STARTER: [&str; 2] = ["ew.iec.terminal", "ew.iec.terminal-pe"];
+    for (language, terminal, earth) in [
+        ("en", "Custom terminal", "Earth, own"),
+        ("nl", "Eigen klem", "Aarde, eigen"),
+    ] {
+        let tmp = Tmp::new("journey-starter-terminal");
+        let mut s = project_in(Mode::Gui, &tmp);
+        done(&mut s, "view.language", json!({"value": language}));
+        let [his, _] = own_terminals(&mut s, terminal, earth);
+        done(&mut s, "page.goto", json!({"folio": "101"}));
+        done(&mut s, "view.zoom_actual", json!({}));
+        for (x, row) in [
+            (10, json!({"strip": "new", "from": "1", "part": "EW-GEN-TRM-1"})),
+            (20, json!({"from": "2", "part": "EW-GEN-TRM-2"})),
+            (30, json!({"from": "L1, PE", "part": "EW-GEN-TRM-1"})),
+        ] {
+            done(&mut s, "tool.place_terminal", row);
+            lay(&mut s, (x, 10));
+        }
+        let mut laid = placed(&s);
+        laid.sort();
+        assert_eq!(
+            laid,
+            [STARTER[0], STARTER[0], STARTER[1], STARTER[1]],
+            "{language}"
+        );
+        done(
+            &mut s,
+            "tool.place_terminal",
+            json!({"from": "N, PE1", "part": "none"}),
+        );
+        lay(&mut s, (10, 20));
+        assert!(!placed(&s).contains(&his), "{language}: {:?}", placed(&s));
+        // The form proposes the starter's, and his own is a Kind he can choose, with the part proposed.
+        done(&mut s, "tool.place_terminal", json!({}));
+        let field = |name: &str| {
+            let form = crate::common::form(&s);
+            form.fields
+                .iter()
+                .find(|f| f.name == name)
+                .expect("the field")
+                .clone()
+        };
+        let kind = field("kind");
+        assert_eq!(
+            (kind.value.as_str(), field("earth").value.as_str()),
+            (STARTER[0], STARTER[1])
+        );
+        let (chosen, _) = (kind.options.iter())
+            .find(|(_, words)| words.starts_with(terminal))
+            .expect("his own");
+        done(&mut s, "ui.dismiss", json!({}));
+        done(
+            &mut s,
+            "tool.place_terminal",
+            json!({"from": "5", "kind": chosen, "part": "EW-GEN-TRM-1"}),
+        );
+        lay(&mut s, (30, 20));
+        assert!(placed(&s).contains(&his), "{language}: {:?}", placed(&s));
+        // On a page of another grid than his symbols' too, and no copy of his comes with them.
+        other_grid_page(&mut s);
+        done(&mut s, "page.goto", json!({"folio": "102"}));
+        done(&mut s, "view.zoom_actual", json!({}));
+        for (x, row) in [
+            (10, json!({"strip": "new", "from": "1", "part": "EW-GEN-TRM-1"})),
+            (20, json!({"from": "2", "part": "EW-GEN-TRM-2"})),
+            (30, json!({"from": "3, PE", "part": "none"})),
+        ] {
+            done(&mut s, "tool.place_terminal", row);
+            lay(&mut s, (x, 10));
+        }
+        let mut laid = placed(&s);
+        laid.sort();
+        let [feed, pe] = STARTER.map(|k| format!("{k}@qet10"));
+        assert_eq!(laid, [&*pe, &*pe, &*feed, &*feed], "{language}");
+        let copy = |line: &String| line.contains(".grid.");
+        assert!(!records(&s).iter().any(copy), "{language}: a copy of his symbol");
+    }
+}
+
+/// A terminal part with a symbol of his own is laid with that symbol by Terminal…, a protective-earth one alone and as
+/// the PE of a row too, on a page of the symbol's grid and, as a copy, on one of another.
+#[test]
+fn a_terminal_part_is_laid_with_its_own_symbol() {
+    let tmp = Tmp::new("journey-own-terminal");
+    let mut s = project(&tmp);
+    let [trm, pe] = own_terminals(&mut s, "Terminal, own", "Earth, own");
+    other_grid_page(&mut s);
+    for folio in ["101", "102"] {
+        done(&mut s, "page.goto", json!({"folio": folio}));
+        done(&mut s, "view.zoom_actual", json!({}));
+        done(
+            &mut s,
+            "tool.place_terminal",
+            json!({"strip": "new", "from": "1", "part": "OWN-PE"}),
+        );
+        lay(&mut s, (10, 10));
+        done(
+            &mut s,
+            "tool.place_terminal",
+            json!({"from": "L1, PE", "part": "OWN-TRM"}),
+        );
+        // Escape leaves nothing of the row in the project, and one Undo takes it away with its symbols.
+        let (before, held) = (s.revision(), records(&s));
+        done(&mut s, "ui.dismiss", json!({}));
+        assert_eq!(s.revision(), before, "{folio}: the floating row left");
+        done(
+            &mut s,
+            "tool.place_terminal",
+            json!({"from": "L1, PE", "part": "OWN-TRM"}),
+        );
+        lay(&mut s, (20, 10));
+        done(&mut s, "edit.undo", json!({}));
+        assert_eq!(records(&s), held, "{folio}: one step");
+        done(&mut s, "edit.redo", json!({}));
+        let laid = placed(&s);
+        let of = |own: &str| laid.iter().filter(|k| k.starts_with(own)).count();
+        assert_eq!((laid.len(), of(&trm), of(&pe)), (3, 1, 2), "{folio}: {laid:?}");
+        assert_eq!(
+            laid.contains(&trm),
+            folio == "101",
+            "{folio}: a copy on another grid"
+        );
+    }
+}
+
+/// Switching the window's language after the place catalogue was built refreshes its symbol names, so Terminal…'s Kind
+/// reads in the new language at once instead of keeping the old one's cached names.
+#[test]
+fn switching_language_refreshes_terminal_kind_names() {
+    let tmp = Tmp::new("journey-terminal-language-switch");
+    let mut s = project_in(Mode::Gui, &tmp);
+    done(&mut s, "page.goto", json!({"folio": "101"}));
+    let kind_name = |s: &mut ShellModel| -> String {
+        done(s, "tool.place_terminal", json!({}));
+        let form = crate::common::form(s);
+        let name = form
+            .fields
+            .iter()
+            .find(|f| f.name == "kind")
+            .and_then(|f| f.options.iter().find(|(v, _)| v == "ew.iec.terminal"))
+            .map(|(_, label)| label.clone())
+            .expect("the starter terminal kind");
+        done(s, "ui.dismiss", json!({}));
+        name
+    };
+    assert_eq!(kind_name(&mut s), "Terminal");
+    done(&mut s, "view.language", json!({"value": "nl"}));
+    assert_eq!(kind_name(&mut s), "Klem");
+    done(&mut s, "view.language", json!({"value": "en"}));
+    assert_eq!(kind_name(&mut s), "Terminal");
 }

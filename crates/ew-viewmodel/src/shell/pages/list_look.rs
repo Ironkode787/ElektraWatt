@@ -211,7 +211,7 @@ impl Area<State> {
     }
 
     /// `lists.export {path?, replace?}` (Output ▸ Workshop ▸ Export list…, and a list page's menu): the list on show as
-    /// a file, a `.csv` name a CSV in English, any other an Excel file in the project's language, written whole or not
+    /// a file, a `.csv` name a CSV with English headings, any other an Excel file in the project's language, written whole or not
     /// at all. Without `path` the window asks for the file, whose dialog asks about a file that exists; a script's file
     /// that exists is replaced only with `replace`. Refused in words: no list on show, a file inside the project, a
     /// file that exists.

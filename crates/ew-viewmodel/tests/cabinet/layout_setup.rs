@@ -922,25 +922,73 @@ fn enclosure_offers_a_new_location_and_create_waits_for_a_part() {
         (
             "Create enclosure",
             vec![
-                "No enclosure part is in the project or an installed library; type a part number.".to_owned(),
+                "No enclosure part is in the project or an installed library; New enclosure\u{2026} in the list makes one."
+                    .to_owned(),
                 NOT_LAYOUT.to_owned()
             ],
             "Create and draw on a new panel layout page",
-            Some("Type or choose a part number")
+            Some("Choose an enclosure part")
         )
     );
     // The description names the reason whole.
     assert_eq!(
         create_line(&s),
-        "  button \"Create and draw on a new panel layout page\" disabled: Type or choose a part number"
+        "  button \"Create and draw on a new panel layout page\" disabled: Choose an enclosure part"
     );
     let rev = s.revision();
     let Outcome::Failed { message } = s.submit_form() else {
         panic!("refused")
     };
-    assert_eq!(message, "Type or choose a part number");
+    assert_eq!(message, "Choose an enclosure part");
     assert_eq!(s.revision(), rev, "no command");
-    s.set_form_field("part", "NSY-1");
+    // New enclosure…, the list's one entry, opens Parts on a new enclosure; Back returns to the dialog as it was.
+    let make = |s: &mut ShellModel| {
+        let Some(Dialog::Form(form)) = s.dialog().cloned() else {
+            panic!("{:?}", s.dialog())
+        };
+        let part = form.fields.iter().find(|f| f.name == "part").unwrap();
+        let (new, words) = part.options.last().unwrap();
+        assert_eq!(words, "New enclosure\u{2026}");
+        s.set_form_field("part", new);
+        assert!(
+            s.parts_place().is_some_and(|p| p.sheet.is_some()),
+            "Parts on a new part"
+        );
+    };
+    make(&mut s);
+    done(&mut s, "parts.discard", json!({}));
+    if s.parts_place().is_some() {
+        done(&mut s, "parts.back", json!({}));
+    }
+    assert_eq!(
+        ew_viewmodel::dialogs::spec(s.dialog().unwrap(), &s)
+            .primary
+            .disabled
+            .as_deref(),
+        Some("Choose an enclosure part")
+    );
+    // Save returns to it with the new part chosen and the code typed before kept.
+    s.set_form_field("new_location", "CAB7");
+    make(&mut s);
+    for (f, v) in [
+        ("manufacturer", "Example"),
+        ("part_number", "OWN-ENC"),
+        ("sections.enclosure.width", "600"),
+        ("sections.enclosure.height", "800"),
+        ("sections.enclosure.depth", "250"),
+    ] {
+        done(&mut s, "parts.field", json!({"field": f, "value": v}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    let Some(Dialog::Form(form)) = s.dialog().cloned() else {
+        panic!("{:?}", s.dialog())
+    };
+    let field = |name: &str| form.fields.iter().find(|f| f.name == name).unwrap();
+    assert_eq!(field("new_location").value, "CAB7");
+    let part = field("part");
+    let chosen = part.options.iter().find(|(v, _)| *v == part.value);
+    assert!(chosen.is_some_and(|(_, w)| w.contains("OWN-ENC")), "{part:?}");
+    let rev = s.revision();
     let spec = ew_viewmodel::dialogs::spec(s.dialog().unwrap(), &s);
     assert_eq!(spec.primary.disabled, None);
     s.set_form_field("new_location", "");

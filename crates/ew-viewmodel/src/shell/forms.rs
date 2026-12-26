@@ -20,6 +20,7 @@ use crate::key;
 use crate::shell::Frame;
 use crate::shell::supply_rows::{
     SupplyRows, follow_cell, follow_field, is_supply_form, origin_varies, says_untaken, tell_lines,
+    typed_names,
 };
 use crate::shell::whole::Whole;
 use crate::shell::whole::run_handler;
@@ -136,6 +137,12 @@ impl FormDialog {
             ("cable.from_wires" | "bus.cable", "length") => {
                 Some(strings::text(key!("form-cable-length-note")))
             }
+            // Create enclosure with no location to propose: what to do, under its empty list.
+            ("layout.enclosure_new", "location")
+                if (self.fields.iter()).any(|f| f.name == "location" && f.value.is_empty()) =>
+            {
+                Some(strings::text(key!("reason-enclosure-location")))
+            }
             // What the chosen check level stops, in the words of the wizard's step.
             ("project.check_level", "level") => self
                 .fields
@@ -218,8 +225,9 @@ impl FormDialog {
     }
 
     /// Whether the field `field` shows for what the form holds now: Label file…'s Delimiter for a CSV only;
-    /// Wire colours and sizes…' First folio for a separate page only; New page…'s section, place, grid and structure
-    /// for a page only, not for a list (a list's pages are in the section that holds its folio); Move to location…'s
+    /// Wire colours and sizes…' First page for a separate page only; New page…'s section, place, grid and structure
+    /// for a page only, not for a list (a list's pages are in the section that holds its folio); Terminal…'s Tag of a new
+    /// strip for a new strip only, and its PE for a PE beside other names; Move to location…'s
     /// mark of the layout page's selection never; every other field always.
     pub fn shows(&self, field: &str) -> bool {
         match (self.action, field) {
@@ -230,6 +238,12 @@ impl FormDialog {
             ("labels.columns", "delimiter") => {
                 self.fields.iter().any(|f| f.name == "file" && f.value == "csv")
             }
+            // An existing strip has its tag.
+            ("tool.place_terminal", "tag") => {
+                self.fields.iter().any(|f| f.name == "strip" && f.value == "new")
+            }
+            // A PE beside other names: which kind it is.
+            ("tool.place_terminal", "earth") => asks_for_earth(self),
             ("report_block.wire_standard", "folio") => {
                 self.fields.iter().any(|f| f.name == "place" && f.value == "page")
             }
@@ -240,18 +254,24 @@ impl FormDialog {
     }
 }
 
-/// The value of the location choice "New location" of the Create enclosure dialog (its first) and Move layout's (its
-/// last): a location node made with the code of the field under it. A location's own value is its ID, so the word
-/// never names one.
+/// The value of the location choice "New location" ([`new_location_option`]): a location node made with the code of the
+/// field under it. A location's own value is its ID, so the word never names one.
 pub(in crate::shell) const NEW_LOCATION: &str = "new";
 
-/// The field of the new location's code of the Create enclosure form and Move layout's, under its location: there
+/// The choice "New location" of a form's list of locations: the first of Create enclosure's, the last of the others'.
+pub(in crate::shell) fn new_location_option() -> (String, String) {
+    (
+        NEW_LOCATION.to_owned(),
+        strings::text(key!("enclosure-new-location")).to_owned(),
+    )
+}
+
+/// The field of the new location's code of a form that offers one ([`new_location_option`]), under its location: there
 /// while the location is "New location" (with `code` proposed when it comes), gone for an existing one.
 pub(in crate::shell) fn new_location_field(form: &mut FormDialog, code: &str) {
-    let new = form
-        .fields
-        .iter()
-        .any(|f| f.name == "location" && f.value == NEW_LOCATION);
+    let new = form.fields.iter().any(|f| {
+        f.name == "location" && f.value == NEW_LOCATION && f.options.iter().any(|(v, _)| v == NEW_LOCATION)
+    });
     let at = form.fields.iter().position(|f| f.name == "new_location");
     match (new, at) {
         (true, None) => {
@@ -296,9 +316,46 @@ pub(in crate::shell) fn chooses_cable_type(form: &FormDialog) -> bool {
     [CABLE_NEW, CABLE_FROM_WIRES].contains(&form.action) && form.fields.iter().any(|f| f.name == "part")
 }
 
-/// The value of New cable type…, the last entry of a Cable form's list of cable types: it opens Parts on a new cable
-/// part (the start `cable`), never names a part (a part number has no angle brackets).
+/// The value of New cable type…, the entry near the top of a Cable form's list of cable types: it opens Parts on a
+/// new cable part (the start `cable`), never names a part (a part number has no angle brackets).
 pub(in crate::shell) const NEW_CABLE_TYPE: &str = "<new cable type>";
+
+/// The value of New enclosure…, the last entry of Create enclosure's list of parts: it opens Parts on a new enclosure,
+/// never names a part.
+pub(in crate::shell) const NEW_ENCLOSURE: &str = "<new enclosure>";
+
+/// The first part of Create enclosure's list; `None` where it offers New enclosure… alone.
+pub(in crate::shell) fn first_part(options: &[(String, String)]) -> Option<String> {
+    (options.iter().map(|(v, _)| v))
+        .find(|v| *v != NEW_ENCLOSURE)
+        .cloned()
+}
+
+/// Prefix of an unchoosable cable part in Cable…'s list (shown greyed with its reason so nothing is omitted silently).
+pub(in crate::shell) const SKIPPED_CABLE_PREFIX: &str = "<unfit cable>:";
+
+/// The one lookup turning what stands in "Size or part number" (`type_text`) into the matching choice in Cable…'s
+/// `part` list (empty string for "No part" when `type_text` is a written size or matches no cable part).
+pub(in crate::shell) fn cable_part_choice(options: &[(String, String)], type_text: &str) -> String {
+    let trimmed = type_text.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    options
+        .iter()
+        .find(|(v, _)| {
+            let bare = v.strip_prefix(SKIPPED_CABLE_PREFIX).unwrap_or(v.as_str());
+            !bare.is_empty() && v != NEW_CABLE_TYPE && bare.eq_ignore_ascii_case(trimmed)
+        })
+        .map(|(v, _)| v.clone())
+        .unwrap_or_default()
+}
+
+/// The one rendering of a [`ew_api::window::CableRefused`] (used by greyed rows, live typing and Apply).
+pub(in crate::shell) fn cable_refused_text(refused: &ew_api::window::CableRefused) -> String {
+    let args: Vec<&str> = refused.args.iter().map(String::as_str).collect();
+    strings::format(Key::run_time(refused.key), &args)
+}
 
 /// The value of New bus cable… and New plug…, the last entry of a bus line's Cable form's lists of cables and plugs:
 /// it opens Parts on a new cable or plug for the bus, never names a part.
@@ -360,13 +417,14 @@ pub(in crate::shell) fn retype(
             *cell = core;
         }
     }
-    // A new cable (its form asks for a part) says at once which wire the type leaves without a core, and why (three wires
-    // listed, the cable made from two).
+    // A new cable (its form asks for a part) names the first wire left without a core by rule 7's sentence.
     if form.fields.iter().any(|f| f.name == "part") {
-        let rows: Vec<(String, String)> = table
+        let places = session.core_places(wires);
+        let rows: Vec<(String, String, ew_api::window::CorePlace)> = table
             .rows
             .iter()
-            .map(|r| (r.key.clone(), r.cells.first().cloned().unwrap_or_default()))
+            .zip(places)
+            .map(|(r, place)| (r.key.clone(), r.cells.first().cloned().unwrap_or_default(), place))
             .collect();
         if let Some(message) = coreless(&cores, &rows) {
             form.error = Some(message.into());
@@ -374,24 +432,39 @@ pub(in crate::shell) fn retype(
     }
 }
 
-/// Why the first of `rows` (a wire in words, its core) has no core of the type `cores`, in a sentence: the type's
-/// only free cores are green-yellow, kept for a protective conductor, or it has none free; `None` when every row has
-/// a core.
+/// Why the first of `rows` (a wire in words, its core, its [`ew_api::window::CorePlace`]) has no core of the type
+/// `cores`, in the one sentence of doc 08 §7.2.1 rule 7; `None` when every row has a core.
 pub(in crate::shell) fn coreless(
     cores: &[ew_api::window::TypeCore],
-    rows: &[(String, String)],
+    rows: &[(String, String, ew_api::window::CorePlace)],
 ) -> Option<ew_api::Text> {
-    let (wire, _) = rows.iter().find(|(_, core)| core.trim().is_empty())?;
-    let free_green_yellow = cores
-        .iter()
-        .filter(|c| !rows.iter().any(|(_, core)| core.trim() == c.core))
-        .any(ew_api::window::TypeCore::green_yellow);
-    Some(if free_green_yellow {
+    use ew_api::window::CorePlace;
+    let (wire, _, place) = rows.iter().find(|(_, core, _)| core.trim().is_empty())?;
+    let used = |core: &str| rows.iter().any(|(_, c, _)| c.trim() == core);
+    let free_shield = cores.iter().find(|c| c.shield && !used(&c.core));
+    let free_green_yellow = cores.iter().find(|c| c.green_yellow() && !used(&c.core));
+    let non_shield_count = cores.iter().filter(|c| !c.shield).count();
+    Some(if *place == CorePlace::Shield && free_shield.is_none() {
+        strings::keyed(key!("error-cable-wire-no-core-shield"), vec![wire.clone().into()])
+    } else if let Some(sh) = free_shield {
+        strings::keyed(
+            key!("error-cable-wire-no-core-shield-free"),
+            vec![wire.clone().into(), sh.core.clone().into()],
+        )
+    } else if *place == CorePlace::GreenYellow {
+        match free_green_yellow {
+            Some(c) => strings::keyed(
+                key!("error-cable-wire-no-core-pe-free"),
+                vec![wire.clone().into(), c.core.clone().into()],
+            ),
+            None => strings::keyed(key!("error-cable-wire-no-core-no-pe"), vec![wire.clone().into()]),
+        }
+    } else if free_green_yellow.is_some() {
         strings::keyed(key!("error-cable-wire-no-core-pe"), vec![wire.clone().into()])
     } else {
         strings::keyed(
             key!("error-cable-wire-no-core"),
-            vec![wire.clone().into(), cores.len().to_string().into()],
+            vec![wire.clone().into(), non_shield_count.to_string().into()],
         )
     })
 }
@@ -417,11 +490,22 @@ impl Frame {
         }
     }
 
+    /// Whether option `choice` of field `field` in `form` is shown disabled (cannot be chosen, only explains why).
+    pub fn form_option_disabled(&self, form: &FormDialog, field: &str, choice: &str) -> bool {
+        form.action == CABLE_FROM_WIRES && field == "part" && choice.starts_with(SKIPPED_CABLE_PREFIX)
+    }
+}
+
+impl Whole {
     /// The heading a form's list shows over its option `choice` where the option starts a group: Report block…'s
     /// kinds and the lists of New page…'s types under the headings of the lists
     /// ([`super::creation::report_kind_heading`]), New page…'s page types under Pages, Add accessory's parts that say
-    /// no kind under Kind not said; `None` for an option of the group of the option before it and for every other list.
+    /// no kind under Kind not said, Cable…'s fitting, other choosable and unchoosable cable types; `None` for an
+    /// option of the group of the option before it and for every other list.
     pub fn form_option_heading(&self, form: &FormDialog, field: &str, choice: &str) -> Option<String> {
+        if form.action == CABLE_FROM_WIRES && field == "part" {
+            return self.cable_option_heading(form, choice);
+        }
         // Add accessory's Part: Kind not said over the parts that say no kind.
         if let Some(session) = self.project_session()
             && let Some(heading) = accessory_part_heading(session, form, field, choice)
@@ -483,6 +567,9 @@ pub const TICK: &str = "tick";
 /// The text of a ticked cell of a [`TICK`] column.
 pub const TICKED: &str = "yes";
 
+/// The text of a cell of a [`TICK`] column that cannot be ticked: its row says why, and stands greyed.
+pub const NO_TICK: &str = "no";
+
 /// One row of a [`FormTable`]: the first column's text and one cell text per column.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct FormRow {
@@ -509,7 +596,7 @@ impl FormTable {
                         .columns
                         .iter()
                         .zip(&r.cells)
-                        .filter(|(_, cell)| !cell.trim().is_empty())
+                        .filter(|(_, cell)| !cell.trim().is_empty() && *cell != NO_TICK)
                         .map(|((col, _), cell)| (col.clone(), Value::String(cell.trim().to_owned())))
                         .collect();
                     serde_json::json!({ "name": r.key.trim(), "values": values })
@@ -599,17 +686,26 @@ fn refusal_text(reason: &ew_api::Text) -> ew_api::Text {
 impl Whole {
     /// Sets the text of field `name` of the open creation dialog (a keystroke or a choice) and clears the last refusal.
     pub fn set_form_field(&mut self, name: &str, value: &str) {
-        // New cable type…, the last entry of a Cable form's list of types, opens Parts on a new cable; Save comes
-        // back with the new type chosen.
-        if name == "part"
-            && value == NEW_CABLE_TYPE
-            && matches!(&self.dialog, Some(Dialog::Form(f)) if chooses_cable_type(f))
-        {
+        // New cable type… of a Cable form's list of types and New enclosure… of Create enclosure's open Parts on a new
+        // part of that kind; Save comes back with it chosen.
+        let start = match &self.dialog {
+            Some(Dialog::Form(f)) if name == "part" => match value {
+                NEW_CABLE_TYPE if chooses_cable_type(f) => Some("cable"),
+                NEW_ENCLOSURE if f.action == "layout.enclosure_new" => Some("enclosure"),
+                _ => None,
+            },
+            _ => None,
+        };
+        if let Some(start) = start {
             let _ = run_handler!(
                 self,
                 "parts.new",
-                &Map::from_iter([("start".to_owned(), Value::from("cable"))])
+                &Map::from_iter([("start".to_owned(), Value::from(start))])
             );
+            return;
+        }
+        // An unchoosable cable row explains why it is left out; clicking it does not choose it.
+        if name == "part" && value.starts_with(SKIPPED_CABLE_PREFIX) && self.in_form_of(CABLE_FROM_WIRES) {
             return;
         }
         // A bus line's Cable form: New bus cable… and New plug… open Parts on a new cable or plug for the
@@ -644,9 +740,18 @@ impl Whole {
             self.set_cable_tick();
         }
         let tick_set = self.cable_tick_set();
-        // Create enclosure's code of a new location comes and goes with its "New location" choice, and its part
-        // choices follow the location: the part of its enclosure alone, where it has one.
-        let code = (name == "location").then(|| self.proposed_location_code());
+        // The code of a new location comes and goes with the choice "New location", a cabinet's proposed. Create
+        // enclosure's part choices follow the location: the part of its enclosure alone, where it has one; so do the
+        // ticks of Give location….
+        let locates = self.in_form_of("layout.locate_devices");
+        let code = (name == "location").then(|| {
+            if locates || self.in_form_of("devices.set_location") {
+                String::new()
+            } else {
+                self.proposed_location_code()
+            }
+        });
+        let ticks = (name == "location" && locates).then(|| self.locate_ticks(value));
         let enclosure_parts = (name == "location" && self.in_form_of("layout.enclosure_new"))
             .then(|| self.enclosure_part_choices(value));
         // The grid question counts again for another grid.
@@ -679,12 +784,11 @@ impl Whole {
                 {
                     t.value = value.to_owned();
                 }
-                // A size typed is no part: the list says so.
+                // A typed cable number selects its matching part in the list; a typed size selects "No part".
                 if name == "type"
                     && let Some(p) = form.fields.iter_mut().find(|f| f.name == "part")
-                    && p.value != value
                 {
-                    p.value = String::new();
+                    p.value = cable_part_choice(&p.options, value);
                 }
                 retype(session, wires, form);
                 if !tick_set
@@ -694,10 +798,13 @@ impl Whole {
                     f.value = tick;
                 }
             }
-            if matches!(form.action, "layout.enclosure_new" | "structure.move_layout")
-                && let Some(code) = code
-            {
+            if let Some(code) = code {
                 new_location_field(form, &code);
+            }
+            if let (Some(ticks), Some(table)) = (ticks, &mut form.table) {
+                for (row, tick) in table.rows.iter_mut().zip(ticks) {
+                    row.cells = vec![tick];
+                }
             }
             if let Some((options, held)) = enclosure_parts
                 && let Some(f) = form.fields.iter_mut().find(|f| f.name == "part")
@@ -705,7 +812,7 @@ impl Whole {
                 let kept = options.iter().any(|(v, _)| *v == f.value);
                 f.value = held
                     .or_else(|| kept.then(|| f.value.clone()))
-                    .or_else(|| options.first().map(|(v, _)| v.clone()))
+                    .or_else(|| first_part(&options))
                     .unwrap_or_default();
                 f.options = options;
             }
@@ -771,6 +878,10 @@ impl Whole {
         if self.in_form_of("strip.add_accessory") {
             self.accessory_form_follow(name);
         }
+        // What it is…'s pins follow the function.
+        if self.in_form_of("symbol.set_function") {
+            self.element_form_follow(name);
+        }
         if let Some((folio, _)) = refolio {
             let at = self.tools.page_proposal.as_ref().and_then(|p| p.1.clone());
             self.tools.page_proposal = Some((folio, at));
@@ -791,8 +902,11 @@ impl Whole {
 
 impl Frame {
     /// Sets the first-column text (`column` `None`, a rename) or a cell of row `row` of the open form's table, and
-    /// clears the last refusal; a row or column the table does not have changes nothing.
+    /// clears the last refusal; a row or column the table does not have, and a tick that cannot be set ([`NO_TICK`]),
+    /// change nothing.
     pub fn set_form_table_cell(&mut self, row: usize, column: Option<usize>, value: &str) {
+        let supply = matches!(&self.dialog, Some(Dialog::Form(form)) if is_supply_form(form));
+        let project = (self.project_session().filter(|_| supply)).and_then(ew_api::Session::project_supply);
         if let Some(Dialog::Form(form)) = &mut self.dialog
             && let Some(table) = &mut form.table
             && let Some(r) = table.rows.get_mut(row)
@@ -802,11 +916,11 @@ impl Frame {
                 None => Some(&mut r.key),
                 Some(c) => r.cells.get_mut(c),
             };
-            if let Some(slot) = slot {
+            if let Some(slot) = slot.filter(|s| *s != NO_TICK) {
                 value.clone_into(slot);
                 form.error = None;
                 if is_supply_form(form) {
-                    follow_cell(form, row, &was);
+                    follow_cell(form, row, &was, project.as_ref());
                 }
             }
         }
@@ -1019,6 +1133,22 @@ pub(in crate::shell) fn accessory_part_note(
     })
 }
 
+/// Whether a terminal of this name is the protective earth's.
+pub(super) fn earth_name(name: &str) -> bool {
+    ew_api::output::conductor_of_name(name).is_some_and(|(t, _)| t == ew_api::PotentialType::Pe)
+}
+
+/// Whether the names typed into Terminal…'s `form` hold a PE beside others and its kind is not the PE's already.
+fn asks_for_earth(form: &FormDialog) -> bool {
+    let field = |name: &str| form.fields.iter().find(|f| f.name == name);
+    let names = field("from").map(|f| typed_names(&f.value)).unwrap_or_default();
+    let own = field("earth").and_then(|f| Some(f.options.first()?.0.clone()));
+    names.iter().any(|n| earth_name(n))
+        && !names.iter().all(|n| earth_name(n))
+        && field("levels").is_some_and(|f| f.value == "1")
+        && own.is_some_and(|k| field("kind").is_some_and(|f| f.value != k))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1047,5 +1177,32 @@ mod tests {
             ]
         );
         assert!(strings::set_locale("en"));
+    }
+
+    /// Typing `"new"` in a form whose Location field does not offer New location must not insert a new-location code
+    /// field.
+    #[test]
+    fn new_location_field_ignores_forms_without_a_new_location_option() {
+        let mut form = FormDialog {
+            action: "page.new",
+            title_key: key!("enclosure-new-title"),
+            ok_key: key!("enclosure-new-ok"),
+            fields: vec![FormField {
+                label: None,
+                name: "location".into(),
+                label_key: key!("form-locate-location"),
+                choices: &crate::shell::choices::NONE,
+                options: Vec::new(),
+                value: NEW_LOCATION.to_owned(),
+            }],
+            error: None,
+            table: None,
+        };
+        new_location_field(&mut form, "CAB1");
+        assert!(
+            !form.fields.iter().any(|f| f.name == "new_location"),
+            "free-text Location must not gain a new_location field: {:?}",
+            form.fields
+        );
     }
 }

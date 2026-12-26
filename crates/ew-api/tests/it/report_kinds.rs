@@ -179,7 +179,7 @@ fn the_terminal_overview_lists_the_four_strips() {
         [
             want([
                 "data",
-                "-X1011",
+                "+CAB-X1011",
                 "5",
                 "5",
                 "0",
@@ -189,7 +189,7 @@ fn the_terminal_overview_lists_the_four_strips() {
             ]),
             want([
                 "data",
-                "-X1021",
+                "+CAB-X1021",
                 "8",
                 "8",
                 "0",
@@ -199,7 +199,7 @@ fn the_terminal_overview_lists_the_four_strips() {
             ]),
             want([
                 "data",
-                "-X1031",
+                "+CAB-X1031",
                 "5",
                 "5",
                 "0",
@@ -209,7 +209,7 @@ fn the_terminal_overview_lists_the_four_strips() {
             ]),
             want([
                 "data",
-                "-X1041",
+                "+CAB-X1041",
                 "8",
                 "8",
                 "0",
@@ -303,7 +303,7 @@ fn a_reserved_terminal_counts_in_other_and_a_renumber_keeps_the_row() {
     assert_eq!(
         texts[..7],
         [
-            "-X1031",
+            "+CAB-X1031",
             "+CAB",
             "5",
             "4",
@@ -325,7 +325,7 @@ fn a_reserved_terminal_counts_in_other_and_a_renumber_keeps_the_row() {
         .iter()
         .position(|r| r.id == id_before)
         .expect("the row keeps its ID");
-    assert_eq!(row_texts(&q, &set, renamed)[0], "-X1041");
+    assert_eq!(row_texts(&q, &set, renamed)[0], "+CAB-X1041");
 }
 
 /// The four refusals as `RowsError::to_string()`, whole.
@@ -576,8 +576,8 @@ fn run_sizes(items: &[Item]) -> BTreeSet<i64> {
 }
 
 /// A cable whose cores run either way (the sample's field cable -104W1: the feed to the switch -104B1 on its brown core,
-/// the switch's return on its black one) names each of its ends once in the cable overview: from -X1041 to -104B1, not
-/// both at each end.
+/// the switch's return on its black one) names each of its ends once in the cable overview: from +CAB-X1041 to
+/// +FLD-104B1, each with its location since the cable leaves the cabinet, not both at each end.
 #[test]
 fn a_cable_whose_cores_run_either_way_names_each_end_once() {
     let s = common::sample();
@@ -589,7 +589,7 @@ fn a_cable_whose_cores_run_either_way_names_each_end_once() {
         .expect("the field cable's row");
     assert_eq!(
         (row[6].as_str(), row[7].as_str()),
-        ("-X1041", "-104B1"),
+        ("+CAB-X1041", "+FLD-104B1"),
         "{row:?}"
     );
 }

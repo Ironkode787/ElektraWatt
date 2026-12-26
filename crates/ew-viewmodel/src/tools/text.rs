@@ -23,12 +23,14 @@
 //! | armed | `Escape` | — | `None` (the host returns to Select) |
 //!
 //! **Text edit.** One state, `typing`: `Text(s)` shows a label at the item's point; Enter (or `tool.finish`) commits
-//! `fields.set {kind: page_item, targets: [id], path: "kind.free_text.text", value}` — unchanged text and a blank text
-//! commit nothing (the first finishes the edit). A dwell previews a changed, non-blank text.
+//! `fields.set {kind: page_item, targets: [id], path: "kind.free_text.text", value}`, a text in several languages in the
+//! one the field opened on ([`compose_leaf`]) — unchanged text and a blank text commit nothing (the first finishes the
+//! edit). A dwell previews a changed, non-blank text.
 
 use crate::key;
 use ew_api::AnyCommand;
 use ew_api::commands::{KindName, PlaceItem, SetFields};
+use ew_api::output::table_edit::{MemberBase, compose_leaf};
 use ew_api::output::{Id, Uuid};
 use serde_json::{Value, json};
 
@@ -285,19 +287,23 @@ pub struct TextEditTool {
     item: Uuid,
     /// The label's point on the page (the item's bounds' top-left corner), nm.
     at: (i64, i64),
-    original: String,
+    /// The item's text as stored, and the language the field opened on.
+    base: MemberBase,
     text: String,
     finished: bool,
 }
 
+/// The settable row of a free text's own text.
+pub(crate) const FREE_TEXT: &str = "kind.free_text.text";
+
 impl TextEditTool {
-    /// The tool editing `item`'s text, which starts as `text`.
-    pub fn new(item: Uuid, at: (i64, i64), text: String) -> TextEditTool {
+    /// The tool editing `item`'s text, which starts as the stored text `base` opens on.
+    pub fn new(item: Uuid, at: (i64, i64), base: MemberBase) -> TextEditTool {
         TextEditTool {
             item,
             at,
-            original: text.clone(),
-            text,
+            text: base.opened().to_owned(),
+            base,
             finished: false,
         }
     }
@@ -307,16 +313,17 @@ impl TextEditTool {
         self.finished
     }
 
-    /// The `fields.set` of the typed text, when it is changed and not blank.
+    /// The `fields.set` of the typed text, when it is changed and not blank; the text's other languages stay.
     fn command(&self) -> Option<Box<SetFields>> {
-        if self.text == self.original || self.text.trim().is_empty() {
+        if self.text == self.base.opened() || self.text.trim().is_empty() {
             return None;
         }
+        let typed = Value::String(self.text.clone());
         Some(Box::new(SetFields {
             kind: KindName::PageItem,
             targets: vec![Id::from_uuid(self.item)],
-            path: "kind.free_text.text".to_owned(),
-            value: Value::String(self.text.clone()),
+            path: FREE_TEXT.to_owned(),
+            value: compose_leaf(FREE_TEXT, FREE_TEXT, &self.base, &typed, true).unwrap_or(typed),
             copies: Vec::new(),
         }))
     }
@@ -326,7 +333,7 @@ impl TextEditTool {
         if self.text.trim().is_empty() {
             return ToolOutput::None;
         }
-        if self.text == self.original {
+        if self.text == self.base.opened() {
             self.finished = true;
             return ToolOutput::Cancel;
         }

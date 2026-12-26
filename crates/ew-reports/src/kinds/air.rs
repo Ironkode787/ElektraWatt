@@ -7,14 +7,16 @@
 //! force to whole N, a share to whole per cent, a flow need to whole Nl/min.
 
 use ew_derive::{
-    ActuatorAir, AirRows, AirRowsV, NotCounted, Q, Supply, auto_function_text, litres, newtons, short_tag,
+    ActuatorAir, AirRows, AirRowsV, CpRef, NotCounted, Q, Supply, auto_function_text, litres, newtons,
 };
 use ew_l10n::{Text, TextArg};
 use ew_schema::{Device, Medium, ReportBlock, ReportKind};
 use ew_units::Dec3;
 
 use super::conn::{ml_cell, put};
+use super::fluid::sources_text;
 use crate::kind::ReportKindDef;
+use crate::names::Names;
 use crate::rowset::{Cell, CellType, ColumnDef, QtyUnit, Row, RowId, RowKey, RowKind, RowSet};
 use crate::words::{in_languages, in_languages_measured};
 
@@ -164,37 +166,52 @@ impl ReportKindDef for AirConsumption {
 
     /// The widths are millimetres of the house table (261 mm): a number column the width its heading takes at the full
     /// size in the wider of English and Dutch, so every heading prints at one size; the rest to the texts. Function
-    /// text, Cylinder Nl and Tubes Nl are offered in List columns…: the page prints eleven columns, and a twelfth does not fit it
-    /// at one size. The texts wrap in their cells, the headings do not.
+    /// text, Cylinder Nl and Tubes Nl are offered in List columns…: the page prints twelve columns. The texts wrap in
+    /// their cells, the headings do not.
     fn columns(&self) -> Vec<ColumnDef> {
         vec![
-            ColumnDef::new("consumer", CellType::Ident, text!("column-consumer")).weighted(20),
+            ColumnDef::new("consumer", CellType::Tag, text!("column-consumer")).weighted(17),
             ColumnDef::new("function", CellType::Text, text!("column-function-text"))
                 .weighted(22)
                 .offered(),
-            ColumnDef::new("part", CellType::Ident, text!("column-part")).weighted(21),
-            ColumnDef::new("cylinder", CellType::Text, text!("column-cylinder")).weighted(28),
-            ColumnDef::new("pressure", CellType::Qty, text!("column-pressure-bar")).weighted(23),
+            ColumnDef::new("part", CellType::Ident, text!("column-part")).weighted(18),
+            ColumnDef::new("cylinder", CellType::Text, text!("column-cylinder")).weighted(27),
+            ColumnDef::new("pressure", CellType::Qty, text!("column-pressure-bar")).weighted(24),
             ColumnDef::new("force_adv", CellType::Qty, text!("column-force-adv")).weighted(23),
-            ColumnDef::new("force_retr", CellType::Qty, text!("column-force-retr")).weighted(22),
-            ColumnDef::new("cycles", CellType::Qty, text!("column-cycles")).weighted(20),
+            ColumnDef::new("force_retr", CellType::Qty, text!("column-force-retr")).weighted(23),
+            ColumnDef::new("load", CellType::Qty, text!("column-load")).weighted(14),
+            ColumnDef::new("cycles", CellType::Qty, text!("column-cycles")).weighted(21),
             ColumnDef::new("cylinder_nl", CellType::Qty, text!("column-cylinder-nl"))
                 .weighted(18)
                 .offered(),
             ColumnDef::new("tubes_nl", CellType::Qty, text!("column-tubes-nl"))
                 .weighted(18)
                 .offered(),
-            ColumnDef::new("air_cycle", CellType::Qty, text!("column-air-cycle")).weighted(28),
+            ColumnDef::new("air_cycle", CellType::Qty, text!("column-air-cycle")).weighted(22),
             ColumnDef::new("air_min", CellType::Qty, text!("column-air-min")).weighted(28),
-            ColumnDef::new("nominal_flow", CellType::Qty, text!("column-nominal-flow")).weighted(28),
-            ColumnDef::new("note", CellType::Text, text!("column-note")).weighted(20),
+            ColumnDef::new("nominal_flow", CellType::Qty, text!("column-nominal-flow")).weighted(22),
+            ColumnDef::new("note", CellType::Text, text!("column-note")).weighted(22),
         ]
     }
 
     fn rows(&self, q: &Q, _block: &ReportBlock) -> RowSet {
         let mut set = RowSet::new(self.columns());
         let air = q.get::<AirRows>(());
-        for s in &air.supplies {
+        let media = q.get::<ew_derive::MediumRows>(());
+        let supplies: Vec<&Supply> = air
+            .supplies
+            .iter()
+            .filter(|s| {
+                !s.actuators.is_empty()
+                    || !s.units.is_empty()
+                    || !s.elsewhere.is_empty()
+                    || media
+                        .iter()
+                        .find(|r| r.medium == s.medium)
+                        .is_some_and(|r| !r.sources.is_empty())
+            })
+            .collect();
+        for s in &supplies {
             supply_rows(q, &mut set, &air, s);
         }
         if !air.no_medium.is_empty() {
@@ -220,8 +237,8 @@ impl ReportKindDef for AirConsumption {
         }
         // The machine's total, the table's last row: with one supply too, whose own total stands in its head, above
         // the fold of a long supply.
-        if !air.supplies.is_empty() {
-            let total: i64 = air.supplies.iter().map(|s| s.total).sum();
+        if !supplies.is_empty() {
+            let total: i64 = supplies.iter().map(|s| s.total).sum();
             let mut cells = vec![Cell::Empty; set.columns.len()];
             put(
                 &set.columns,
@@ -229,10 +246,10 @@ impl ReportKindDef for AirConsumption {
                 "consumer",
                 ml_cell(in_languages(&text!("air-all-supplies"))),
             );
-            let all = if air.supplies.iter().all(|s| s.counted == 0) {
+            let all = if supplies.iter().all(|s| s.counted == 0) {
                 dash()
             } else {
-                air_total(total, air.supplies.iter().any(|s| s.approx))
+                air_total(total, supplies.iter().any(|s| s.approx))
             };
             put(&set.columns, &mut cells, "air_min", all);
             set.rows
@@ -315,9 +332,11 @@ fn counted_in(q: &Q, of: &[ew_derive::Elsewhere]) -> Cell {
 /// A supply's group header in every language of the list texts (doc 11 §8.2): the medium `name`, its pressure `p`, its
 /// total and the ports it is defined at (`sources`, none where empty), "Compressed air · 6 bar · 40.1 Nl/min · from
 /// -201X1:1", each number as the list prints a quantity in that language.
-fn supply_head(q: &Q, name: &ew_mltext::MlText, p: Dec3, s: &Supply, sources: &str) -> ew_mltext::MlText {
+fn supply_head(q: &Q, name: &ew_mltext::MlText, p: Dec3, s: &Supply, sources: &[CpRef]) -> Cell {
+    let names = Names::new(q);
+    let sources = sources_text(q, sources, &|d, level| names.name(d, level));
     let catalogue = crate::catalogue();
-    ew_mltext::MlText::from_langs(catalogue.tags().into_iter().filter_map(|tag| {
+    let head = ew_mltext::MlText::from_langs(catalogue.tags().into_iter().filter_map(|tag| {
         let lang: ew_mltext::LangTag = tag.parse().ok()?;
         let comma = ew_derive::text::writes_comma(q, Some(&lang));
         let total = crate::render::fixed(litres(s.total, 1), 1, comma);
@@ -331,10 +350,11 @@ fn supply_head(q: &Q, name: &ew_mltext::MlText, p: Dec3, s: &Supply, sources: &s
         let head = if sources.is_empty() {
             text!("air-supply-head", name, pressure, total)
         } else {
-            text!("air-supply-head-from", name, pressure, total, sources.to_owned())
+            text!("air-supply-head-from", name, pressure, total, sources.clone())
         };
         Some((lang, catalogue.text_or_english(&head, tag)))
-    }))
+    }));
+    names.cell(head)
 }
 
 /// The rows of one supply: its row, its actuators, its leakage, the air its units pass that other supplies count, its
@@ -349,7 +369,7 @@ fn supply_rows(q: &Q, set: &mut RowSet, air: &AirRowsV, s: &Supply) {
         .get::<ew_derive::MediumRows>(())
         .iter()
         .find(|r| r.medium == s.medium)
-        .map(|r| r.sources.join(", "))
+        .map(|r| r.sources.clone())
         .unwrap_or_default();
     // The group's header (§8.2): a page prints its first cell across the table; the other cells carry the same figures
     // for the CSV and the Air consumption tab.
@@ -358,7 +378,7 @@ fn supply_rows(q: &Q, set: &mut RowSet, air: &AirRowsV, s: &Supply) {
         &columns,
         &mut cells,
         "consumer",
-        ml_cell(supply_head(q, &m.name, m.p_nom, s, &sources)),
+        supply_head(q, &m.name, m.p_nom, s, &sources),
     );
     put(&columns, &mut cells, "pressure", number(m.p_nom));
     put(&columns, &mut cells, "air_min", supply_total(s));
@@ -367,7 +387,7 @@ fn supply_rows(q: &Q, set: &mut RowSet, air: &AirRowsV, s: &Supply) {
             &columns,
             &mut cells,
             "note",
-            ml_cell(in_languages(&text!("air-from", sources))),
+            Names::words(q, |name| text!("air-from", sources_text(q, &sources, name))),
         );
     }
     set.rows.push(Row {
@@ -428,12 +448,7 @@ fn supply_rows(q: &Q, set: &mut RowSet, air: &AirRowsV, s: &Supply) {
     }
     for u in &s.units {
         let mut cells = vec![Cell::Empty; columns.len()];
-        put(
-            &columns,
-            &mut cells,
-            "consumer",
-            Cell::ident(&short_tag(q, u.device)),
-        );
+        put(&columns, &mut cells, "consumer", Cell::Tag(u.device));
         put(
             &columns,
             &mut cells,
@@ -467,12 +482,7 @@ fn supply_rows(q: &Q, set: &mut RowSet, air: &AirRowsV, s: &Supply) {
 /// and why it is not counted.
 fn actuator_row(q: &Q, columns: &[ColumnDef], a: &ActuatorAir) -> Row {
     let mut cells = vec![Cell::Empty; columns.len()];
-    put(
-        columns,
-        &mut cells,
-        "consumer",
-        Cell::ident(&short_tag(q, a.device)),
-    );
+    put(columns, &mut cells, "consumer", Cell::Tag(a.device));
     put(
         columns,
         &mut cells,
@@ -489,6 +499,9 @@ fn actuator_row(q: &Q, columns: &[ColumnDef], a: &ActuatorAir) -> Row {
         put(columns, &mut cells, "cylinder", ml_cell(in_languages(&t)));
     }
     pressure_and_force(q, columns, &mut cells, a);
+    if let Some(load) = a.load {
+        put(columns, &mut cells, "load", number(load));
+    }
     if let Some(c) = a.cycles {
         put(columns, &mut cells, "cycles", number(c));
     }

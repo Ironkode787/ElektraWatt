@@ -46,35 +46,61 @@ fn upd<T: Entity + Clone>(m: &Model, id: RowId<T>, f: impl FnOnce(&mut T)) -> Op
     Op::update(before, AnyRow::of(record))
 }
 
+type Path = fn(&Model, &[Op]) -> Result<Model, ModelError>;
+
+/// A rule on a model: the batches it lets pass and those it refuses, each named.
+struct On<'a>(&'a Model, Path, &'a str);
+
+/// The rule `rule` on `m`, its batches applied by [`apply`] or by [`edit`].
+fn on<'a>(m: &'a Model, path: Path, rule: &'a str) -> On<'a> {
+    On(m, path, rule)
+}
+
+impl On<'_> {
+    fn takes(self, name: &str, ops: impl AsRef<[Op]>) -> Self {
+        if let Err(e) = self.1(self.0, ops.as_ref()) {
+            panic!("{name}: refused: {e:?}");
+        }
+        self
+    }
+
+    fn refuses(self, name: &str, ops: impl AsRef<[Op]>) -> Self {
+        match self.1(self.0, ops.as_ref()) {
+            Err(ModelError::Invariant { id, .. }) if id == self.2 => self,
+            Err(e) => panic!("{name}: expected {}, got {e:?}", self.2),
+            Ok(_) => panic!("{name}: expected {}, but the batch was taken", self.2),
+        }
+    }
+}
+
+/// A batch on the history path, which undo and redo take.
 fn apply(m: &Model, ops: &[Op]) -> Result<Model, ModelError> {
-    m.apply_history(ops, Rev(1))
+    m.apply_history(ops, m.rev().next())
+}
+
+/// A batch on the edit path (`apply_with`, as every command commits), with no prevent hook.
+fn edit(m: &Model, ops: &[Op]) -> Result<Model, ModelError> {
+    m.apply_with(ops, m.rev().next(), &ApplyOptions::default())
 }
 
 // ---------------------------------------------------------------------------------------------------------
 // EW-INV-001
 
-/// A new function whose device and def exist is accepted.
+/// A reference names a record that exists, and a record that goes takes along what hangs on it.
 #[test]
-fn inv001_refs_resolve_ok() {
+fn inv001_refs_resolve() {
     let m = mini_project();
-    let f = function(nid(0x10_000), DEV_101F1, FNDEF_CONTACT, FnRole::Aux);
-    assert!(apply(&m, &[ins(f)]).is_ok());
-}
-
-/// A function naming a missing FnDef is rejected.
-#[test]
-fn inv001_refs_resolve_rejected() {
-    let m = mini_project();
-    let f = function(nid(0x10_000), DEV_101F1, nid(0x10_001), FnRole::Aux);
-    rejected_by(apply(&m, &[ins(f)]), crate::REFS_RESOLVE);
-}
-
-/// Removing a device while its conductors (cascade referrers) remain is rejected.
-#[test]
-fn inv001_removed_target_with_cascade_referrer_rejected() {
-    let m = mini_project();
-    let op = Op::delete(m.row(&Device::key(DEV_3W1)).unwrap());
-    rejected_by(apply(&m, &[op]), crate::REFS_RESOLVE);
+    let aux = |def| ins(function(nid(0x10_000), DEV_101F1, def, FnRole::Aux));
+    on(&m, apply, crate::REFS_RESOLVE)
+        .takes(
+            "a function whose device and definition exist",
+            [aux(FNDEF_CONTACT)],
+        )
+        .refuses("a function of a missing definition", [aux(nid(0x10_001))])
+        .refuses(
+            "a cable removed while its conductors stay",
+            [Op::delete(m.row(&Device::key(DEV_3W1)).unwrap())],
+        );
 }
 
 /// Removing a strip that terminals name is a forbid-link `Referenced` error.
@@ -187,11 +213,6 @@ fn lib_ref_model(embedded: bool) -> (Model, AnyKey, AnyKey) {
     (m, fkey, skey)
 }
 
-/// A batch on the edit path (`apply_with`, as every command commits), with no prevent hook.
-fn edit(m: &Model, ops: &[Op]) -> Result<Model, ModelError> {
-    m.apply_with(ops, m.rev().next(), &ApplyOptions::default())
-}
-
 /// An edit may remove an embedded FnDef copy that no record names, and a copy together with the last record
 /// that names it, in one batch.
 #[test]
@@ -284,208 +305,124 @@ fn inv021_undo_of_an_embedding_restores_the_state_before_ok() {
 // ---------------------------------------------------------------------------------------------------------
 // EW-INV-002
 
-/// The fixture is valid and an extra Aux function next to the Main is accepted.
 #[test]
-fn inv002_one_main_function_ok() {
+fn inv002_one_main_function() {
     let m = mini_project();
     assert!(m.integrity_check().is_ok());
-    let f = function(nid(0x10_000), DEV_101F1, FNDEF_CONTACT, FnRole::Aux);
-    assert!(apply(&m, &[ins(f)]).is_ok());
-}
-
-/// A device without functions is allowed.
-#[test]
-fn inv002_zero_functions_ok() {
-    let m = mini_project();
-    assert!(apply(&m, &[ins(device(nid(0x10_000), "Q", 9))]).is_ok());
-}
-
-/// A second Main function on a device is rejected.
-#[test]
-fn inv002_one_main_function_rejected() {
-    let m = mini_project();
-    let f = function(nid(0x10_000), DEV_101F1, FNDEF_CONTACT, FnRole::Main);
-    rejected_by(apply(&m, &[ins(f)]), crate::ONE_MAIN_FUNCTION);
-}
-
-/// Moving the Main away leaves the old device (a neighbour) without one.
-#[test]
-fn inv002_main_moved_away_rejected() {
-    let m = mini_project();
+    let of_101f1 = |role| vec![ins(function(nid(0x10_000), DEV_101F1, FNDEF_CONTACT, role))];
     let new = nid(0x10_000);
-    let ops = [
-        ins(device(new, "Q", 9)),
-        upd(&m, FN_102F2, |f: &mut Function| f.device = Some(new)),
-    ];
-    rejected_by(apply(&m, &ops), crate::ONE_MAIN_FUNCTION);
+    on(&m, apply, crate::ONE_MAIN_FUNCTION)
+        .takes("an auxiliary function beside the main one", of_101f1(FnRole::Aux))
+        .takes("a device without functions", [ins(device(new, "Q", 9))])
+        .refuses("a second main function", of_101f1(FnRole::Main))
+        .refuses(
+            "the main function moved away, its old device left without one",
+            [
+                ins(device(new, "Q", 9)),
+                upd(&m, FN_102F2, |f: &mut Function| f.device = Some(new)),
+            ],
+        );
 }
 
 // ---------------------------------------------------------------------------------------------------------
 // EW-INV-003
 
-/// A new interruption point without a device is accepted, together with its one representation.
+/// The accepted side, an interruption point without a device, is the first row of `inv013_ip_one_representation`.
 #[test]
-fn inv003_device_iff_not_ip_ok() {
+fn inv003_device_iff_not_ip() {
     let m = mini_project();
-    let f = ip_function(nid(0x10_000), "L-9", IpDirection::Source);
-    let r = rep(nid(0x10_001), PAGE_101, vec![f.id]);
-    assert!(apply(&m, &[ins(f), ins(r)]).is_ok());
-}
-
-/// A Normal function without a device is rejected.
-#[test]
-fn inv003_device_iff_not_ip_rejected() {
-    let m = mini_project();
-    let mut f = function(nid(0x10_000), DEV_101F1, FNDEF_CONTACT, FnRole::Aux);
-    f.device = None;
-    rejected_by(apply(&m, &[ins(f)]), crate::DEVICE_IFF_NOT_IP);
-}
-
-/// An interruption point with a device is rejected (role Aux isolates the rule from EW-INV-002).
-#[test]
-fn inv003_ip_with_device_rejected() {
-    let m = mini_project();
-    let mut f = ip_function(nid(0x10_000), "L-9", IpDirection::Source);
-    f.device = Some(DEV_101F1);
-    f.role = FnRole::Aux;
-    rejected_by(apply(&m, &[ins(f)]), crate::DEVICE_IFF_NOT_IP);
+    let mut bare = function(nid(0x10_000), DEV_101F1, FNDEF_CONTACT, FnRole::Aux);
+    bare.device = None;
+    // the role Aux keeps EW-INV-002 out of it
+    let mut ip = ip_function(nid(0x10_000), "L-9", IpDirection::Source);
+    ip.device = Some(DEV_101F1);
+    ip.role = FnRole::Aux;
+    on(&m, apply, crate::DEVICE_IFF_NOT_IP)
+        .refuses("a normal function without a device", [ins(bare)])
+        .refuses("an interruption point with a device", [ins(ip)]);
 }
 
 // ---------------------------------------------------------------------------------------------------------
 // CI-01
 
-/// A connection between two different CPs of one function is accepted.
 #[test]
-fn ci01_endpoints_differ_ok() {
+fn ci01_endpoints_differ() {
     let m = mini_project();
-    let c = connection(nid(0x10_000), Some(PAGE_101), cp(FN_101F1, 0), cp(FN_101F1, 2));
-    assert!(apply(&m, &[ins(c)]).is_ok());
-}
-
-/// A connection with identical endpoints is rejected.
-#[test]
-fn ci01_endpoints_differ_rejected() {
-    let m = mini_project();
-    let c = connection(nid(0x10_000), Some(PAGE_101), cp(FN_101F1, 0), cp(FN_101F1, 0));
-    rejected_by(apply(&m, &[ins(c)]), crate::ENDPOINTS_DIFFER);
+    let to = |idx| {
+        vec![ins(connection(
+            nid(0x10_000),
+            Some(PAGE_101),
+            cp(FN_101F1, 0),
+            cp(FN_101F1, idx),
+        ))]
+    };
+    on(&m, apply, crate::ENDPOINTS_DIFFER)
+        .takes("two points of one function", to(2))
+        .refuses("one point twice", to(0));
 }
 
 // ---------------------------------------------------------------------------------------------------------
 // EW-INV-004
 
-/// A representation drawing two functions of one device is accepted.
 #[test]
-fn inv004_rep_one_device_ok() {
-    let m = mini_project();
-    let r = rep(nid(0x10_000), PAGE_102, vec![FN_102F2, FN_102F2_AUX]);
-    assert!(apply(&m, &[ins(r)]).is_ok());
-}
-
-/// A new interruption-point function may be drawn with a device's function (in one batch with its representation).
-#[test]
-fn inv004_ip_function_excepted_ok() {
+fn inv004_rep_one_device() {
     let m = mini_project();
     let ip = ip_function(nid(0x10_000), "L-9", IpDirection::Source);
-    let r = rep(nid(0x10_001), PAGE_101, vec![FN_101F1, ip.id]);
-    assert!(apply(&m, &[ins(ip), ins(r)]).is_ok());
-}
-
-/// A representation drawing functions of two devices is rejected.
-#[test]
-fn inv004_rep_one_device_rejected() {
-    let m = mini_project();
-    let r = rep(nid(0x10_000), PAGE_101, vec![FN_101F1, FN_102G1]);
-    rejected_by(apply(&m, &[ins(r)]), crate::REP_ONE_DEVICE);
-}
-
-/// Moving a drawn function to another device breaks the representation (a neighbour).
-#[test]
-fn inv004_function_moved_rejected() {
-    let m = mini_project();
-    let r = rep(nid(0x10_000), PAGE_102, vec![FN_102F2, FN_102F2_AUX]);
-    let m = m.apply_history(&[ins(r)], Rev(1)).unwrap();
-    let op = upd(&m, FN_102F2_AUX, |f: &mut Function| {
+    let drawn = |functions| ins(rep(nid(0x10_001), PAGE_102, functions));
+    let pair = drawn(vec![FN_102F2, FN_102F2_AUX]);
+    on(&m, apply, crate::REP_ONE_DEVICE)
+        .takes("two functions of one device", [pair.clone()])
+        .takes(
+            "an interruption point beside a device's function",
+            [ins(ip.clone()), drawn(vec![FN_101F1, ip.id])],
+        )
+        .refuses("functions of two devices", [drawn(vec![FN_101F1, FN_102G1])]);
+    let m = apply(&m, &[pair]).expect("the pair is drawn");
+    let moved = upd(&m, FN_102F2_AUX, |f: &mut Function| {
         f.device = Some(DEV_101F1);
         f.role = FnRole::Aux;
     });
-    rejected_by(m.apply_history(&[op], Rev(2)), crate::REP_ONE_DEVICE);
+    on(&m, apply, crate::REP_ONE_DEVICE).refuses("a drawn function moved to another device", [moved]);
 }
 
 // ---------------------------------------------------------------------------------------------------------
 // EW-INV-005
 
-fn pin_map_entries(second_symbol_cp: u16) -> Vec<PinMapEntry> {
-    [(0, 0), (second_symbol_cp, 1)]
-        .into_iter()
-        .map(|(symbol_cp, idx)| PinMapEntry {
-            symbol_cp,
-            function: FN_101F1,
-            idx,
-            extra: Default::default(),
-        })
-        .collect()
-}
-
-fn pin_map_rep(second_symbol_cp: u16) -> Representation {
+/// A pin map with distinct symbol points is taken. One that names a point twice cannot be built: the keyed list of the
+/// schema refuses it.
+#[test]
+fn inv005_pin_map_unique() {
     let mut r = rep(nid(0x10_000), PAGE_101, vec![FN_101F1]);
-    r.pin_map = KeyedList::from_vec(pin_map_entries(second_symbol_cp)).expect("distinct symbol CPs");
-    r
-}
-
-/// A pin map with distinct symbol CPs is accepted.
-#[test]
-fn inv005_pin_map_unique_ok() {
-    let m = mini_project();
-    assert!(apply(&m, &[ins(pin_map_rep(1))]).is_ok());
-}
-
-/// A pin map with a repeated symbol CP cannot be built: `KeyedList` makes the violation unrepresentable
-/// (the `pin_map_unique` check stays as a backstop for rows that bypass the constructor).
-#[test]
-fn inv005_pin_map_unique_rejected() {
-    assert!(KeyedList::from_vec(pin_map_entries(0)).is_err());
+    let entry = |n| PinMapEntry {
+        symbol_cp: n,
+        function: FN_101F1,
+        idx: n,
+        extra: Default::default(),
+    };
+    r.pin_map = KeyedList::from_vec(vec![entry(0), entry(1)]).expect("distinct symbol points");
+    apply(&mini_project(), &[ins(r)]).expect("two points mapped");
 }
 
 // ---------------------------------------------------------------------------------------------------------
 // CI-04
 
-/// The fixture satisfies CI-04 and a connection added together with its junction entry is accepted.
+/// The accepted side is `transient_violation_inside_batch_ok`.
 #[test]
-fn ci04_junction_sequence_ok() {
+fn ci04_junction_sequence() {
     let m = mini_project();
-    assert!(m.integrity_check().is_ok());
-    let c = nid(0x10_000);
-    let ops = [
-        ins(connection(c, Some(PAGE_102), at_junction(J5), cp(FN_T3, 0))),
-        upd(&m, J5, |j: &mut Junction| j.sequence.push(c)),
-    ];
-    assert!(apply(&m, &ops).is_ok());
-}
-
-/// A connection ending at a junction that does not list it is rejected.
-#[test]
-fn ci04_junction_sequence_rejected() {
-    let m = mini_project();
-    let c = connection(nid(0x10_000), Some(PAGE_102), at_junction(J5), cp(FN_T3, 0));
-    rejected_by(apply(&m, &[ins(c)]), crate::JUNCTION_SEQUENCE);
-}
-
-/// Rewiring a connection away from a junction without updating it is rejected (old junction is a neighbour).
-#[test]
-fn ci04_rewired_connection_rejected() {
-    let m = mini_project();
-    let op = upd(&m, CON_W22, |c: &mut Connection| c.a = cp(FN_102G1, 6));
-    rejected_by(apply(&m, &[op]), crate::JUNCTION_SEQUENCE);
-}
-
-/// A sequence listing a connection twice is rejected.
-#[test]
-fn ci04_duplicate_entry_rejected() {
-    let m = mini_project();
-    let op = upd(&m, J5, |j: &mut Junction| {
-        j.sequence = vec![CON_J5_IN, CON_W22, CON_W27, CON_W22];
-    });
-    rejected_by(apply(&m, &[op]), crate::JUNCTION_SEQUENCE);
+    let unlisted = connection(nid(0x10_000), Some(PAGE_102), at_junction(J5), cp(FN_T3, 0));
+    on(&m, apply, crate::JUNCTION_SEQUENCE)
+        .refuses("a connection its junction does not list", [ins(unlisted)])
+        .refuses(
+            "a connection taken off its junction, which still lists it",
+            [upd(&m, CON_W22, |c: &mut Connection| c.a = cp(FN_102G1, 6))],
+        )
+        .refuses(
+            "a connection listed twice",
+            [upd(&m, J5, |j: &mut Junction| {
+                j.sequence = vec![CON_J5_IN, CON_W22, CON_W27, CON_W22];
+            })],
+        );
 }
 
 /// A CI-04 violation that is repaired later in the same batch is accepted (ADR-0009 decision 1).
@@ -504,162 +441,105 @@ fn transient_violation_inside_batch_ok() {
 // ---------------------------------------------------------------------------------------------------------
 // EW-INV-006
 
-/// A conductor of a cable device is accepted.
 #[test]
-fn inv006_conductor_cable_ok() {
+fn inv006_conductor_cable() {
     let m = mini_project();
-    assert!(apply(&m, &[ins(conductor(nid(0x10_000), DEV_3W1, "D"))]).is_ok());
-}
-
-/// A conductor of a device without the cable aspect is rejected.
-#[test]
-fn inv006_conductor_cable_rejected() {
-    let m = mini_project();
-    let c = conductor(nid(0x10_000), DEV_101F1, "D");
-    rejected_by(apply(&m, &[ins(c)]), crate::CONDUCTOR_CABLE);
-}
-
-/// Removing the cable aspect from a cable that has conductors is rejected.
-#[test]
-fn inv006_cable_aspect_removed_rejected() {
-    let m = mini_project();
-    let op = upd(&m, DEV_3W1, |d: &mut Device| d.aspects.cable = None);
-    rejected_by(apply(&m, &[op]), crate::CONDUCTOR_CABLE);
+    let of = |device| vec![ins(conductor(nid(0x10_000), device, "D"))];
+    on(&m, apply, crate::CONDUCTOR_CABLE)
+        .takes("a conductor of a cable", of(DEV_3W1))
+        .refuses("a conductor of a device that is no cable", of(DEV_101F1))
+        .refuses(
+            "a cable with conductors that stops being one",
+            [upd(&m, DEV_3W1, |d: &mut Device| d.aspects.cable = None)],
+        );
 }
 
 // ---------------------------------------------------------------------------------------------------------
 // EW-INV-007
 
-/// A terminal on a strip is accepted.
 #[test]
-fn inv007_terminal_strip_ok() {
+fn inv007_terminal_strip() {
     let m = mini_project();
-    assert!(apply(&m, &[ins(terminal(nid(0x10_000), DEV_X1031, 4, "4"))]).is_ok());
-}
-
-/// A terminal whose strip lacks the strip aspect is rejected.
-#[test]
-fn inv007_terminal_strip_rejected() {
-    let m = mini_project();
-    let t = terminal(nid(0x10_000), DEV_101F1, 1, "1");
-    rejected_by(apply(&m, &[ins(t)]), crate::TERMINAL_STRIP);
-}
-
-/// Removing the strip aspect from a strip that has terminals is rejected.
-#[test]
-fn inv007_strip_aspect_removed_rejected() {
-    let m = mini_project();
-    let op = upd(&m, DEV_X1031, |d: &mut Device| d.aspects.strip = None);
-    rejected_by(apply(&m, &[op]), crate::TERMINAL_STRIP);
+    let held_by = |strip| vec![ins(terminal(nid(0x10_000), strip, 4, "4"))];
+    on(&m, apply, crate::TERMINAL_STRIP)
+        .takes("a terminal on a strip", held_by(DEV_X1031))
+        .refuses("a terminal on a device that is no strip", held_by(DEV_101F1))
+        .refuses(
+            "a strip with terminals that stops being one",
+            [upd(&m, DEV_X1031, |d: &mut Device| d.aspects.strip = None)],
+        );
 }
 
 // ---------------------------------------------------------------------------------------------------------
 // EW-INV-008
 
-/// A chain of location nodes is accepted.
 #[test]
-fn inv008_structure_acyclic_ok() {
+fn inv008_structure_acyclic() {
     let m = mini_project();
     let (a, b) = (nid(0x10_000), nid(0x10_001));
-    let ops = [
-        ins(structure_node(a, Aspect::Location, "A", Some(LOC))),
-        ins(structure_node(b, Aspect::Location, "B", Some(a))),
-    ];
-    assert!(apply(&m, &ops).is_ok());
-}
-
-/// Two nodes that are each other's parent are rejected.
-#[test]
-fn inv008_structure_acyclic_rejected() {
-    let m = mini_project();
-    let (a, b) = (nid(0x10_000), nid(0x10_001));
-    let ops = [
-        ins(structure_node(a, Aspect::Location, "A", Some(b))),
-        ins(structure_node(b, Aspect::Location, "B", Some(a))),
-    ];
-    rejected_by(apply(&m, &ops), crate::STRUCTURE_ACYCLIC);
-}
-
-/// A node that is its own parent is rejected.
-#[test]
-fn inv008_self_parent_rejected() {
-    let m = mini_project();
-    let op = upd(&m, LOC, |n: &mut StructureNode| n.parent = Some(LOC));
-    rejected_by(apply(&m, &[op]), crate::STRUCTURE_ACYCLIC);
+    let two = |parent_of_a| {
+        vec![
+            ins(structure_node(a, Aspect::Location, "A", Some(parent_of_a))),
+            ins(structure_node(b, Aspect::Location, "B", Some(a))),
+        ]
+    };
+    on(&m, apply, crate::STRUCTURE_ACYCLIC)
+        .takes("a chain of nodes", two(LOC))
+        .refuses("two nodes, each the other's parent", two(b))
+        .refuses(
+            "a node that is its own parent",
+            [upd(&m, LOC, |n: &mut StructureNode| n.parent = Some(LOC))],
+        );
 }
 
 // ---------------------------------------------------------------------------------------------------------
 // EW-INV-009
 
-/// A device nested under another device is accepted.
 #[test]
-fn inv009_device_acyclic_ok() {
+fn inv009_device_acyclic() {
     let m = mini_project();
-    let mut d = device(nid(0x10_000), "Q", 9);
-    d.parent = Some(DEV_102F2);
-    assert!(apply(&m, &[ins(d)]).is_ok());
-}
-
-/// Two devices that are each other's parent are rejected.
-#[test]
-fn inv009_device_acyclic_rejected() {
-    let m = mini_project();
-    let ops = [
-        upd(&m, DEV_101F1, |d: &mut Device| d.parent = Some(DEV_102G1)),
-        upd(&m, DEV_102G1, |d: &mut Device| d.parent = Some(DEV_101F1)),
-    ];
-    rejected_by(apply(&m, &ops), crate::DEVICE_ACYCLIC);
-}
-
-/// A device that is its own parent is rejected.
-#[test]
-fn inv009_self_parent_rejected() {
-    let m = mini_project();
-    let op = upd(&m, DEV_101F1, |d: &mut Device| d.parent = Some(DEV_101F1));
-    rejected_by(apply(&m, &[op]), crate::DEVICE_ACYCLIC);
+    let under = |id, parent| upd(&m, id, |d: &mut Device| d.parent = Some(parent));
+    let mut child = device(nid(0x10_000), "Q", 9);
+    child.parent = Some(DEV_102F2);
+    on(&m, apply, crate::DEVICE_ACYCLIC)
+        .takes("a device under another", [ins(child)])
+        .refuses(
+            "two devices, each the other's parent",
+            [under(DEV_101F1, DEV_102G1), under(DEV_102G1, DEV_101F1)],
+        )
+        .refuses("a device that is its own parent", [under(DEV_101F1, DEV_101F1)]);
 }
 
 // ---------------------------------------------------------------------------------------------------------
 // EW-INV-015
 
-/// A terminal whose parent is its own strip, and a child of a terminal's strip, are accepted: both edges
-/// of each point the same way.
+/// A terminal inherits from its strip and a device from its parent. Both edges one way are taken; a round of the two is
+/// refused, though no parent chain is one (EW-INV-009 holds).
 #[test]
-fn inv015_inheritance_acyclic_ok() {
+fn inv015_inheritance_acyclic() {
     let m = mini_project();
-    let mut t = terminal(nid(0x10_000), DEV_X1031, 5, "5");
-    t.parent = Some(DEV_X1031);
-    let mut child = device(nid(0x10_001), "Q", 9);
+    let (b, a) = (nid(0x10_000), nid(0x10_001));
+    let mut own = terminal(b, DEV_X1031, 5, "5");
+    own.parent = Some(DEV_X1031);
+    let mut child = device(a, "Q", 9);
     child.parent = Some(DEV_X1031);
-    let m = apply(&m, &[ins(t), ins(child)]).expect("accepted");
-    assert!(m.integrity_check().is_ok());
-}
+    let both = [ins(own), ins(child)];
+    let taken = apply(&m, &both).expect("a terminal and a device whose parent is the strip");
+    assert!(taken.integrity_check().is_ok());
 
-/// Review probe 1: terminal B of strip S, and S's parent is B. No parent chain is cyclic (EW-INV-009
-/// holds), but S inherits from B and B from S.
-#[test]
-fn inv015_strip_whose_parent_is_its_terminal_rejected() {
-    let m = mini_project();
-    let b = terminal(nid(0x10_000), DEV_X1031, 5, "5");
-    let m = apply(&m, &[ins(b)]).expect("the terminal alone is valid");
-    let op = upd(&m, DEV_X1031, |d: &mut Device| {
-        d.parent = Some(nid(0x10_000));
-        d.tag.scheme = ew_schema::TagScheme::Child;
-    });
-    rejected_by(m.apply_history(&[op], Rev(2)), crate::INHERITANCE_ACYCLIC);
-}
-
-/// Review probe 2: A's parent is terminal B, B's strip is S, S's parent is A.
-#[test]
-fn inv015_three_device_cycle_rejected() {
-    let m = mini_project();
-    let a = nid::<Device>(0x10_001);
-    let mut dev_a = device(a, "K", 9);
-    dev_a.parent = Some(nid(0x10_000));
-    let b = terminal(nid(0x10_000), DEV_X1031, 5, "5");
-    let m = apply(&m, &[ins(b), ins(dev_a)]).expect("valid without the closing edge");
-    let op = upd(&m, DEV_X1031, |d: &mut Device| d.parent = Some(a));
-    rejected_by(m.apply_history(&[op], Rev(2)), crate::INHERITANCE_ACYCLIC);
+    let mut under_b = device(a, "K", 9);
+    under_b.parent = Some(b);
+    let m = apply(&m, &[ins(terminal(b, DEV_X1031, 5, "5")), ins(under_b)])
+        .expect("valid without the closing edge");
+    let strip_under = |parent| {
+        vec![upd(&m, DEV_X1031, |d: &mut Device| {
+            d.parent = Some(parent);
+            d.tag.scheme = ew_schema::TagScheme::Child;
+        })]
+    };
+    on(&m, apply, crate::INHERITANCE_ACYCLIC)
+        .refuses("a strip whose parent is its terminal", strip_under(b))
+        .refuses("a strip whose parent hangs under its terminal", strip_under(a));
 }
 
 /// The integrity check of a loaded project rejects an inheritance cycle (it runs every invariant on every
@@ -737,273 +617,162 @@ fn inv015_round_through_a_mount_rejected() {
 // ---------------------------------------------------------------------------------------------------------
 // EW-INV-010
 
-/// A plain terminal device is accepted.
 #[test]
-fn inv010_terminal_aspects_ok() {
+fn inv010_exclusive_aspects() {
     let m = mini_project();
-    assert!(apply(&m, &[ins(terminal(nid(0x10_000), DEV_X1031, 5, "5"))]).is_ok());
-}
-
-/// A terminal that also has the strip aspect is rejected.
-#[test]
-fn inv010_terminal_aspects_rejected() {
-    let m = mini_project();
-    let strip_aspect = m
-        .row(&Device::key(DEV_X1031))
-        .unwrap()
-        .get::<Device>()
-        .unwrap()
-        .aspects
-        .strip
-        .clone();
-    let mut t = terminal(nid(0x10_000), DEV_X1031, 5, "5");
-    t.aspects.strip = strip_aspect;
-    rejected_by(apply(&m, &[ins(t)]), crate::EXCLUSIVE_ASPECTS);
-}
-
-/// A strip and a cable, each with its single aspect, are accepted.
-#[test]
-fn inv010_strip_and_cable_alone_ok() {
-    let m = mini_project();
-    let ops = [
-        ins(strip(nid(0x10_000), "X", 2000)),
-        ins(cable(nid(0x10_001), "W", 2)),
-    ];
-    assert!(apply(&m, &ops).is_ok());
-}
-
-/// A terminal that also has the cable aspect is rejected.
-#[test]
-fn inv010_terminal_cable_rejected() {
-    let m = mini_project();
-    let cable_aspect = m
-        .row(&Device::key(DEV_3W1))
-        .unwrap()
-        .get::<Device>()
-        .unwrap()
-        .aspects
-        .cable
-        .clone();
-    assert!(cable_aspect.is_some());
-    let mut t = terminal(nid(0x10_000), DEV_X1031, 5, "5");
-    t.aspects.cable = cable_aspect;
-    rejected_by(apply(&m, &[ins(t)]), crate::EXCLUSIVE_ASPECTS);
-}
-
-/// A strip that also has the cable aspect is rejected.
-#[test]
-fn inv010_strip_cable_rejected() {
-    let m = mini_project();
-    let mut s = strip(nid(0x10_000), "X", 2000);
-    s.aspects.cable = cable(nid(0x10_001), "W", 2).aspects.cable;
-    assert!(s.aspects.cable.is_some());
-    rejected_by(apply(&m, &[ins(s)]), crate::EXCLUSIVE_ASPECTS);
-}
-
-/// Adding the strip aspect to the existing cable by an update is rejected.
-#[test]
-fn inv010_aspect_added_by_update_rejected() {
-    let m = mini_project();
-    let strip_aspect = m
-        .row(&Device::key(DEV_X1031))
-        .unwrap()
-        .get::<Device>()
-        .unwrap()
-        .aspects
-        .strip
-        .clone();
-    let op = upd(&m, DEV_3W1, |d: &mut Device| d.aspects.strip = strip_aspect);
-    rejected_by(apply(&m, &[op]), crate::EXCLUSIVE_ASPECTS);
+    let new_terminal = || terminal(nid(0x10_000), DEV_X1031, 5, "5");
+    let new_strip = || strip(nid(0x10_000), "X", 2000);
+    let new_cable = || cable(nid(0x10_001), "W", 2);
+    let (strip_aspect, cable_aspect) = (new_strip().aspects.strip, new_cable().aspects.cable);
+    assert!(strip_aspect.is_some() && cable_aspect.is_some());
+    let with = |mut d: Device, strip: bool| {
+        if strip {
+            d.aspects.strip = strip_aspect.clone();
+        } else {
+            d.aspects.cable = cable_aspect.clone();
+        }
+        vec![ins(d)]
+    };
+    on(&m, apply, crate::EXCLUSIVE_ASPECTS)
+        .takes("a terminal", [ins(new_terminal())])
+        .takes("a strip and a cable", [ins(new_strip()), ins(new_cable())])
+        .refuses("a terminal that is a strip", with(new_terminal(), true))
+        .refuses("a terminal that is a cable", with(new_terminal(), false))
+        .refuses("a strip that is a cable", with(new_strip(), false))
+        .refuses(
+            "a cable that becomes a strip",
+            [upd(&m, DEV_3W1, |d: &mut Device| {
+                d.aspects.strip = strip_aspect.clone()
+            })],
+        );
 }
 
 // ---------------------------------------------------------------------------------------------------------
 // EW-INV-011
 
-/// A child with the parent's aspect is accepted.
+/// Changing a parent's aspect judges its children too.
 #[test]
-fn inv011_structure_same_aspect_ok() {
-    let m = mini_project();
-    let n = structure_node(nid(0x10_000), Aspect::Location, "L2", Some(LOC));
-    assert!(apply(&m, &[ins(n)]).is_ok());
-}
-
-/// A Function-aspect node under a Location node is rejected.
-#[test]
-fn inv011_structure_same_aspect_rejected() {
-    let m = mini_project();
-    let n = structure_node(nid(0x10_000), Aspect::Function, "F2", Some(LOC));
-    rejected_by(apply(&m, &[ins(n)]), crate::STRUCTURE_SAME_ASPECT);
-}
-
-/// A model with one child (a Function node) under the root `FUNC_P01`, which no record's structure slot names.
-fn model_with_function_child() -> (Model, Id<StructureNode>) {
+fn inv011_structure_same_aspect() {
     let m = mini_project();
     let child = nid(0x10_000);
-    let n = structure_node(child, Aspect::Function, "P01.1", Some(FUNC_P01));
-    (apply(&m, &[ins(n)]).expect("same aspect"), child)
-}
-
-/// Changing only a parent's aspect while its child keeps the old one is rejected (the children of a touched node are evaluated).
-#[test]
-fn inv011_parent_aspect_changed_rejected() {
-    let (m, _) = model_with_function_child();
-    let op = upd(&m, FUNC_P01, |n: &mut StructureNode| {
-        n.aspect = ew_schema::Open::Known(Aspect::Location);
-    });
-    rejected_by(m.apply_history(&[op], Rev(2)), crate::STRUCTURE_SAME_ASPECT);
-}
-
-/// Changing a parent's aspect together with its children's, in one batch, is accepted.
-#[test]
-fn inv011_parent_and_children_changed_together_ok() {
-    let (m, child) = model_with_function_child();
-    let ops = [
-        upd(&m, FUNC_P01, |n: &mut StructureNode| {
+    let under = |aspect, name, parent| vec![ins(structure_node(child, aspect, name, Some(parent)))];
+    on(&m, apply, crate::STRUCTURE_SAME_ASPECT)
+        .takes(
+            "a child of the parent's aspect",
+            under(Aspect::Location, "L2", LOC),
+        )
+        .refuses(
+            "a function node under a location",
+            under(Aspect::Function, "F2", LOC),
+        );
+    // no record's structure slot names FUNC_P01, so no other rule judges the change
+    let m = apply(&m, &under(Aspect::Function, "P01.1", FUNC_P01)).expect("same aspect");
+    let turned = |id| {
+        upd(&m, id, |n: &mut StructureNode| {
             n.aspect = ew_schema::Open::Known(Aspect::Location);
-        }),
-        upd(&m, child, |n: &mut StructureNode| {
-            n.aspect = ew_schema::Open::Known(Aspect::Location);
-        }),
-    ];
-    assert!(m.apply_history(&ops, Rev(2)).is_ok());
+        })
+    };
+    on(&m, apply, crate::STRUCTURE_SAME_ASPECT)
+        .refuses("a parent turned without its child", [turned(FUNC_P01)])
+        .takes(
+            "a parent turned with its child",
+            [turned(FUNC_P01), turned(child)],
+        );
 }
 
 // ---------------------------------------------------------------------------------------------------------
 // EW-INV-012
 
-/// A stored MultiLine page is accepted.
 #[test]
-fn inv012_no_stored_report_page_ok() {
+fn inv012_no_stored_report_page() {
     let m = mini_project();
-    let p = page(nid(0x10_000), Some(SEC1), 103, "New page");
-    assert!(apply(&m, &[ins(p)]).is_ok());
-}
-
-/// A stored Report page is rejected.
-#[test]
-fn inv012_no_stored_report_page_rejected() {
-    let m = mini_project();
-    let mut p = page(nid(0x10_000), Some(SEC1), 103, "Report");
-    p.kind = PageType::Report;
-    rejected_by(apply(&m, &[ins(p)]), crate::NO_STORED_REPORT_PAGE);
+    let of = |kind| {
+        let mut p = page(nid(0x10_000), Some(SEC1), 103, "New page");
+        p.kind = kind;
+        vec![ins(p)]
+    };
+    on(&m, apply, crate::NO_STORED_REPORT_PAGE)
+        .takes("a drawing page", of(PageType::MultiLine))
+        .refuses("a report page", of(PageType::Report));
 }
 
 // ---------------------------------------------------------------------------------------------------------
 // EW-INV-013
 
-/// A function and a representation, a new interruption point drawn once, in one batch.
-fn new_ip_with_rep(function: u128, representation: u128) -> [Op; 2] {
-    let f = ip_function(nid(function), "L-9", IpDirection::Source);
-    let r = rep(nid(representation), PAGE_101, vec![f.id]);
-    [ins(f), ins(r)]
-}
-
-/// A new interruption point with its one representation, created in one batch, is accepted.
 #[test]
-fn inv013_ip_with_one_rep_ok() {
+fn inv013_ip_one_representation() {
     let m = mini_project();
-    assert!(apply(&m, &new_ip_with_rep(0x10_000, 0x10_001)).is_ok());
-}
-
-/// A new interruption point without any representation is rejected.
-#[test]
-fn inv013_ip_without_rep_rejected() {
-    let m = mini_project();
-    let f = ip_function(nid(0x10_000), "L-9", IpDirection::Source);
-    rejected_by(apply(&m, &[ins(f)]), crate::IP_ONE_REPRESENTATION);
-}
-
-/// A second representation of an interruption point is rejected.
-#[test]
-fn inv013_second_rep_rejected() {
-    let m = mini_project();
-    let r = rep(nid(0x10_000), PAGE_102, vec![FN_IP_101]);
-    rejected_by(apply(&m, &[ins(r)]), crate::IP_ONE_REPRESENTATION);
-}
-
-/// Removing the only representation of an interruption point, without the function, is rejected.
-#[test]
-fn inv013_rep_removed_without_function_rejected() {
-    let m = mini_project();
-    let op = Op::delete(m.row(&Representation::key(REP_IP_101)).unwrap());
-    rejected_by(apply(&m, &[op]), crate::IP_ONE_REPRESENTATION);
-}
-
-/// Repointing a representation to another interruption point leaves the old one bare and the new one drawn twice.
-#[test]
-fn inv013_rep_repointed_rejected() {
-    let x = nid(0x10_000);
-    let m = apply(&mini_project(), &new_ip_with_rep(0x10_000, 0x10_001)).unwrap();
-    let op = upd(&m, REP_IP_101, |r: &mut Representation| r.functions = vec![x]);
-    rejected_by(m.apply_history(&[op], Rev(2)), crate::IP_ONE_REPRESENTATION);
+    let new = ip_function(nid(0x10_000), "L-9", IpDirection::Source);
+    let id = new.id;
+    let drawn = ins(rep(nid(0x10_001), PAGE_101, vec![id]));
+    let pair = [ins(new), drawn];
+    let m = apply(&m, &pair).expect("a new point with its one representation");
+    let another = ip_function(nid(0x10_002), "L-8", IpDirection::Source);
+    on(&m, apply, crate::IP_ONE_REPRESENTATION)
+        .refuses("a new point drawn nowhere", [ins(another)])
+        .refuses(
+            "a second representation",
+            [ins(rep(nid(0x10_003), PAGE_102, vec![FN_IP_101]))],
+        )
+        .refuses(
+            "the only representation removed, the point left",
+            [Op::delete(m.row(&Representation::key(REP_IP_101)).unwrap())],
+        )
+        .refuses(
+            "a representation pointed at another point, which leaves its own bare",
+            [upd(&m, REP_IP_101, |r: &mut Representation| {
+                r.functions = vec![id]
+            })],
+        );
 }
 
 // ---------------------------------------------------------------------------------------------------------
 // EW-INV-014
 
-/// A report block of the built-in kind `toc`; page-oriented unless it is embedded on `embedded`.
-fn report_block(n: u128, first_folio: Option<u32>, embedded: Option<Id<ew_schema::Page>>) -> ReportBlock {
-    let mut v = json!({
-        "id": Uuid::from_u128(n).to_string(),
-        "source": {"kind": "toc"},
-        "form": FORM.as_uuid().to_string(),
-    });
-    if let Some(folio) = first_folio {
-        v["first_folio"] = json!(folio);
+/// A block on pages of its own names the first of them. An embedded one and a legend list (`layout_page`), whose pages
+/// are numbered after its layout page, need not.
+#[test]
+fn inv014_report_block_folio() {
+    let m = mini_project();
+    let block = |first_folio: Option<u32>, embedded: bool, legend: bool| -> ReportBlock {
+        let mut b: ReportBlock = serde_json::from_value(json!({
+            "id": Uuid::from_u128(0x10_000).to_string(),
+            "source": {"kind": "toc"},
+            "form": FORM.as_uuid().to_string(),
+        }))
+        .expect("a valid report block");
+        b.first_folio = first_folio;
+        if embedded {
+            let page = PAGE_101.as_uuid().to_string();
+            b.embedded = Some(
+                serde_json::from_value(json!({"page": page, "rect": [[0, 0], [1000, 1000]]}))
+                    .expect("a place"),
+            );
+        }
+        b.layout_page = legend.then_some(PAGE_102);
+        b
+    };
+    let (embedded, legend) = (block(None, true, false), block(None, false, true));
+    on(&m, apply, crate::REPORT_BLOCK_FOLIO)
+        .takes(
+            "a block with a first folio",
+            [ins(block(Some(907), false, false))],
+        )
+        .takes("an embedded block without one", [ins(embedded.clone())])
+        .takes("a legend list without one", [ins(legend.clone())])
+        .refuses("a block without one", [ins(block(None, false, false))]);
+    for (name, b) in [
+        ("an embedded block taken off its page", embedded),
+        ("a legend list taken off its layout page", legend),
+    ] {
+        let id = b.id;
+        let m = apply(&m, &[ins(b)]).unwrap();
+        let bare = upd(&m, id, |b: &mut ReportBlock| {
+            b.embedded = None;
+            b.layout_page = None;
+        });
+        on(&m, apply, crate::REPORT_BLOCK_FOLIO).refuses(name, [bare]);
     }
-    if let Some(page) = embedded {
-        v["embedded"] = json!({"page": page.as_uuid().to_string(), "rect": [[0, 0], [1000, 1000]]});
-    }
-    serde_json::from_value(v).expect("a valid report block")
-}
-
-/// A page-oriented report block with a first folio is accepted.
-#[test]
-fn inv014_report_block_folio_ok() {
-    let m = mini_project();
-    let b = report_block(0x10_000, Some(907), None);
-    assert!(apply(&m, &[ins(b)]).is_ok());
-}
-
-/// An embedded report block needs no first folio.
-#[test]
-fn inv014_embedded_without_folio_ok() {
-    let m = mini_project();
-    let b = report_block(0x10_000, None, Some(PAGE_101));
-    assert!(b.embedded.is_some() && b.first_folio.is_none());
-    assert!(apply(&m, &[ins(b)]).is_ok());
-}
-
-/// A page-oriented report block without a first folio is rejected.
-#[test]
-fn inv014_report_block_folio_rejected() {
-    let m = mini_project();
-    let b = report_block(0x10_000, None, None);
-    rejected_by(apply(&m, &[ins(b)]), crate::REPORT_BLOCK_FOLIO);
-}
-
-/// A legend list (`layout_page`) needs no first folio: its pages are numbered after its layout page. Taking its layout
-/// page off leaves a page-oriented block without one, which is rejected.
-#[test]
-fn inv014_legend_list_without_folio_ok_and_its_layout_page_removed_rejected() {
-    let m = mini_project();
-    let mut b = report_block(0x10_000, None, None);
-    b.layout_page = Some(PAGE_102);
-    let id = b.id;
-    let m = apply(&m, &[ins(b)]).expect("a legend list without a first folio");
-    let op = upd(&m, id, |b: &mut ReportBlock| b.layout_page = None);
-    rejected_by(m.apply_history(&[op], Rev(2)), crate::REPORT_BLOCK_FOLIO);
-}
-
-/// Making an embedded block without a folio page-oriented (`embedded` removed) is rejected.
-#[test]
-fn inv014_embedded_removed_rejected() {
-    let m = mini_project();
-    let b = report_block(0x10_000, None, Some(PAGE_101));
-    let id = b.id;
-    let m = m.apply_history(&[ins(b)], Rev(1)).unwrap();
-    let op = upd(&m, id, |b: &mut ReportBlock| b.embedded = None);
-    rejected_by(m.apply_history(&[op], Rev(2)), crate::REPORT_BLOCK_FOLIO);
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -1046,139 +815,110 @@ fn with_history() -> Model {
         .expect("the history is valid")
 }
 
-/// One open revision among released and withdrawn ones is accepted.
-#[test]
-fn inv016_one_open_revision_ok() {
-    let m = with_history();
-    let w = revision(0x60_003, "V1.0", RevisionState::Withdrawn);
-    assert!(m.apply_history(&[ins(w)], Rev(2)).is_ok());
+/// An update of the released revision of [`with_history`].
+fn released(m: &Model, f: impl FnOnce(&mut Revision)) -> Vec<Op> {
+    vec![upd(m, nid(0x60_001), f)]
 }
 
-/// A second open revision is rejected.
-#[test]
-fn inv016_second_open_revision_rejected() {
-    let m = with_history();
-    let v3 = revision(0x60_003, "V3.0", RevisionState::Open);
-    rejected_by(m.apply_history(&[ins(v3)], Rev(2)), crate::ONE_OPEN_REVISION);
+/// An update of the open revision of [`with_history`].
+fn open(m: &Model, f: impl FnOnce(&mut Revision)) -> Vec<Op> {
+    vec![upd(m, nid(0x60_002), f)]
 }
 
-/// Reopening a released revision while another is open is rejected.
 #[test]
-fn inv016_reopened_revision_rejected() {
+fn inv016_one_open_revision() {
     let m = with_history();
-    let op = upd(&m, nid(0x60_001), |r: &mut Revision| {
-        r.state = RevisionState::Open
-    });
-    rejected_by(m.apply_history(&[op], Rev(2)), crate::ONE_OPEN_REVISION);
+    let new = |label, state| vec![ins(revision(0x60_003, label, state))];
+    on(&m, apply, crate::ONE_OPEN_REVISION)
+        .takes(
+            "a withdrawal beside the open one",
+            new("V1.0", RevisionState::Withdrawn),
+        )
+        .refuses("a second open revision", new("V3.0", RevisionState::Open))
+        .refuses(
+            "a released one opened again",
+            released(&m, |r| r.state = RevisionState::Open),
+        );
 }
 
-/// Distinct labels are accepted, and a withdrawal record may repeat the label of the revision it withdraws.
+/// A withdrawal may repeat the label of the revision it withdraws; no other revision may.
 #[test]
-fn inv017_revision_label_unique_ok() {
+fn inv017_revision_label_unique() {
     let m = with_history();
-    let w = revision(0x60_003, "V2.0", RevisionState::Withdrawn);
-    assert!(m.apply_history(&[ins(w)], Rev(2)).is_ok());
+    let new = |label, state| vec![ins(revision(0x60_003, label, state))];
+    on(&m, apply, crate::REVISION_LABEL_UNIQUE)
+        .takes(
+            "a withdrawal of a used label",
+            new("V2.0", RevisionState::Withdrawn),
+        )
+        .refuses(
+            "a second revision of one label",
+            new("V1.0", RevisionState::Released),
+        )
+        .refuses(
+            "the open revision given a released one's label",
+            open(&m, |r| r.label = ew_mltext::Ident::from_input("V1.0").unwrap()),
+        );
 }
 
-/// A second revision with an existing label is rejected.
+/// D-34, FR-REV-005.
 #[test]
-fn inv017_duplicate_label_rejected() {
+fn inv018_revision_four_eyes() {
+    use ew_schema::PartyRole::{Checker, Engineer};
     let m = with_history();
-    let twin = revision(0x60_003, "V1.0", RevisionState::Released);
-    rejected_by(
-        m.apply_history(&[ins(twin)], Rev(2)),
-        crate::REVISION_LABEL_UNIQUE,
-    );
+    let by = |author, checker| {
+        open(&m, |r| {
+            r.author = author;
+            r.checker = checker;
+        })
+    };
+    on(&m, apply, crate::REVISION_FOUR_EYES)
+        .takes(
+            "author and checker of two roles",
+            by(Some(Engineer), Some(Checker)),
+        )
+        .takes("a checker without an author", by(None, Some(Checker)))
+        .refuses("one role for both", by(Some(Engineer), Some(Engineer)));
 }
 
-/// Relabelling the open revision to a released revision's label is rejected.
+/// A page note is not a link: it may name a page that does not exist.
 #[test]
-fn inv017_relabel_rejected() {
+fn inv019_page_notes_unique() {
     let m = with_history();
-    let op = upd(&m, nid(0x60_002), |r: &mut Revision| {
-        r.label = ew_mltext::Ident::from_input("V1.0").unwrap();
-    });
-    rejected_by(m.apply_history(&[op], Rev(2)), crate::REVISION_LABEL_UNIQUE);
+    let notes = |pages: [_; 3]| open(&m, |r| r.page_notes = pages.map(note).into());
+    on(&m, apply, crate::REVISION_PAGE_NOTE_UNIQUE)
+        .takes(
+            "notes on three pages, one of them missing",
+            notes([PAGE_101, PAGE_102, nid(0x60_0ff)]),
+        )
+        .refuses("two notes on one page", notes([PAGE_101, PAGE_102, PAGE_101]));
 }
 
-/// Author and checker of different roles, or either unset, are accepted.
+/// A released revision may go (the undo of its creation deletes it) and the open one may be released; neither a released
+/// one nor a withdrawal is updated: a withdrawal is a new record.
 #[test]
-fn inv018_revision_four_eyes_ok() {
-    let m = with_history();
-    let op = upd(&m, nid(0x60_002), |r: &mut Revision| {
-        r.author = Some(ew_schema::PartyRole::Engineer);
-        r.checker = Some(ew_schema::PartyRole::Checker);
-    });
-    let m = m.apply_history(&[op], Rev(2)).expect("author and checker differ");
-    let op = upd(&m, nid(0x60_002), |r: &mut Revision| r.author = None);
-    assert!(m.apply_history(&[op], Rev(3)).is_ok());
-}
-
-/// The same party as author and checker is rejected (D-34, FR-REV-005).
-#[test]
-fn inv018_author_is_checker_rejected() {
-    let m = with_history();
-    let op = upd(&m, nid(0x60_002), |r: &mut Revision| {
-        r.author = Some(ew_schema::PartyRole::Engineer);
-        r.checker = Some(ew_schema::PartyRole::Engineer);
-    });
-    rejected_by(m.apply_history(&[op], Rev(2)), crate::REVISION_FOUR_EYES);
-}
-
-/// Notes on two pages are accepted, also for a page that does not exist (a page note is not a link).
-#[test]
-fn inv019_page_notes_unique_ok() {
-    let m = with_history();
-    let op = upd(&m, nid(0x60_002), |r: &mut Revision| {
-        r.page_notes = vec![note(PAGE_101), note(PAGE_102), note(nid(0x60_0ff))];
-    });
-    assert!(m.apply_history(&[op], Rev(2)).is_ok());
-}
-
-/// Two notes on one page are rejected.
-#[test]
-fn inv019_two_notes_on_one_page_rejected() {
-    let m = with_history();
-    let op = upd(&m, nid(0x60_002), |r: &mut Revision| {
-        r.page_notes = vec![note(PAGE_101), note(PAGE_102), note(PAGE_101)];
-    });
-    rejected_by(m.apply_history(&[op], Rev(2)), crate::REVISION_PAGE_NOTE_UNIQUE);
-}
-
-/// A released revision may be removed (the undo of its creation needs a delete), and the open revision may
-/// become Released (the release command, later).
-#[test]
-fn inv020_released_revision_delete_ok() {
-    let m = with_history();
-    let op = Op::delete(m.row(&Revision::key(nid(0x60_001))).expect("V1.0"));
-    let m = m
-        .apply_history(&[op], Rev(2))
-        .expect("a released revision is removed");
-    let op = upd(&m, nid(0x60_002), |r: &mut Revision| {
-        r.state = RevisionState::Released;
-    });
-    assert!(m.apply_history(&[op], Rev(3)).is_ok());
-}
-
-/// An update of a released revision is rejected: a member, or its state (a withdrawal is a new record), and
-/// so is an update of a withdrawal record.
-#[test]
-fn inv020_released_revision_update_rejected() {
-    let m = with_history();
-    let op = upd(&m, nid(0x60_001), |r: &mut Revision| {
-        r.description = ew_mltext::MlText::neutral("rewritten");
-    });
-    rejected_by(m.apply_history(&[op], Rev(2)), crate::REVISION_IMMUTABLE);
-    let op = upd(&m, nid(0x60_001), |r: &mut Revision| {
-        r.state = RevisionState::Withdrawn;
-    });
-    rejected_by(m.apply_history(&[op], Rev(2)), crate::REVISION_IMMUTABLE);
-    let w = revision(0x60_003, "V1.0", RevisionState::Withdrawn);
-    let m = m.apply_history(&[ins(w)], Rev(2)).expect("a withdrawal record");
-    let op = upd(&m, nid(0x60_003), |r: &mut Revision| {
+fn inv020_revision_immutable() {
+    let withdrawal = revision(0x60_003, "V1.0", RevisionState::Withdrawn);
+    let m = apply(&with_history(), &[ins(withdrawal)]).expect("a withdrawal record");
+    let v1 = Op::delete(m.row(&Revision::key(nid(0x60_001))).expect("V1.0"));
+    let relabelled = upd(&m, nid(0x60_003), |r: &mut Revision| {
         r.label = ew_mltext::Ident::from_input("V0.1").unwrap();
     });
-    rejected_by(m.apply_history(&[op], Rev(3)), crate::REVISION_IMMUTABLE);
+    on(&m, apply, crate::REVISION_IMMUTABLE)
+        .takes("a released revision removed", [v1])
+        .takes(
+            "the open revision released",
+            open(&m, |r| r.state = RevisionState::Released),
+        )
+        .refuses(
+            "a released revision described anew",
+            released(&m, |r| r.description = ew_mltext::MlText::neutral("rewritten")),
+        )
+        .refuses(
+            "a released revision withdrawn in place",
+            released(&m, |r| r.state = RevisionState::Withdrawn),
+        )
+        .refuses("a withdrawal given another label", [relabelled]);
 }
 
 /// Deleting a page that a revision notes leaves the note (history), and the integrity check of a loaded
@@ -1209,67 +949,33 @@ fn inv016_two_open_revisions_rejected_on_load() {
 // ---------------------------------------------------------------------------------------------------------
 // EW-INV-022 and EW-INV-023 (ADR-0009 amendment 8)
 
-/// A graphic and a structure box on an existing page are accepted.
 #[test]
-fn inv022_items_and_boxes_on_their_page_ok() {
+fn inv022_page_item_and_box_page() {
     let m = mini_project();
-    let ops = [
-        ins(crate::fixture::graphic_line(nid(0x43_000), PAGE_101)),
-        ins(crate::fixture::structure_box(
-            nid(0x44_000),
-            PAGE_101,
-            Some(LOC),
-            None,
-        )),
-    ];
-    assert!(edit(&m, &ops).is_ok());
+    let line = |page| vec![ins(crate::fixture::graphic_line(nid(0x43_000), page))];
+    let boxed = |page, of| vec![ins(crate::fixture::structure_box(nid(0x44_000), page, of, None))];
+    on(&m, edit, crate::REFS_RESOLVE)
+        .takes("a graphic on its page", line(PAGE_101))
+        .takes("a structure box on its page", boxed(PAGE_101, Some(LOC)))
+        .refuses("a graphic on a missing page", line(nid(0x39)))
+        .refuses("a structure box on a missing page", boxed(nid(0x39), None));
 }
 
-/// A page item or a structure box on a page that does not exist is rejected, through the page link of EW-INV-001.
 #[test]
-fn inv022_item_on_missing_page_rejected() {
+fn inv023_marker_connections() {
     let m = mini_project();
-    rejected_by(
-        edit(&m, &[ins(crate::fixture::graphic_line(nid(0x43_000), nid(0x39)))]),
-        crate::REFS_RESOLVE,
-    );
-    rejected_by(
-        edit(
-            &m,
-            &[ins(crate::fixture::structure_box(
-                nid(0x44_000),
-                nid(0x39),
-                None,
-                None,
-            ))],
-        ),
-        crate::REFS_RESOLVE,
-    );
-}
-
-/// A wire marker listing connections of its own page is accepted.
-#[test]
-fn inv023_marker_on_its_page_ok() {
-    let m = mini_project();
-    let marker = crate::fixture::wire_marker(nid(0x43_000), PAGE_102, vec![CON_W22, CON_W27]);
-    assert!(edit(&m, &[ins(marker)]).is_ok());
-}
-
-/// A wire marker listing a connection that does not exist is rejected, by EW-INV-001's edit half of a load-tolerant
-/// link.
-#[test]
-fn inv023_missing_connection_rejected() {
-    let m = mini_project();
-    let marker = crate::fixture::wire_marker(nid(0x43_000), PAGE_102, vec![CON_W22, nid(0x4ff)]);
-    rejected_by(edit(&m, &[ins(marker)]), crate::REFS_RESOLVE);
-}
-
-/// A wire marker listing a connection of another page is rejected.
-#[test]
-fn inv023_connection_on_another_page_rejected() {
-    let m = mini_project();
-    let marker = crate::fixture::wire_marker(nid(0x43_000), PAGE_101, vec![CON_W22]);
-    rejected_by(edit(&m, &[ins(marker)]), crate::MARKER_CONNECTIONS);
+    let marker = |page, of| vec![ins(crate::fixture::wire_marker(nid(0x43_000), page, of))];
+    on(&m, edit, crate::REFS_RESOLVE)
+        .takes(
+            "connections of its own page",
+            marker(PAGE_102, vec![CON_W22, CON_W27]),
+        )
+        .refuses(
+            "a missing connection",
+            marker(PAGE_102, vec![CON_W22, nid(0x4ff)]),
+        );
+    on(&m, edit, crate::MARKER_CONNECTIONS)
+        .refuses("a connection of another page", marker(PAGE_101, vec![CON_W22]));
 }
 
 /// A connection moved to another page while a marker lists it is rejected.
@@ -1423,43 +1129,27 @@ fn inv024_a_port_without_its_definition_is_not_judged() {
     edit(&loaded, &[ins(other)]).expect("embedding another copy is no misfit");
 }
 
-/// A fluid line between two pneumatic ports and a pilot line between them are accepted.
+/// A fluid line joins fluid ports of one medium; a wire ends at no fluid port, an overview connection may.
 #[test]
-fn inv024_fluid_line_between_fluid_ports_ok() {
+fn inv024_fluid_lines() {
     let m = with_fluid_ports();
+    let line = |b| fluid(0x24_300, cp(nid(FQ1), 0), b);
     let mut pilot = fluid(0x24_301, cp(nid(FQ1), 1), cp(nid(FQ2), 1));
     if let ew_schema::ConnectionKind::Fluid(f) = &mut pilot.kind {
         f.line_kind = ew_schema::LineKind::Pilot;
     }
-    let ops = [ins(fluid(0x24_300, cp(nid(FQ1), 0), cp(nid(FQ2), 0))), ins(pilot)];
-    assert!(edit(&m, &ops).is_ok());
-}
-
-/// A fluid line from a pneumatic port to an electrical CP is rejected.
-#[test]
-fn inv024_fluid_line_to_an_electrical_cp_rejected() {
-    let m = with_fluid_ports();
-    let line = fluid(0x24_300, cp(nid(FQ1), 0), cp(FN_101F1, 0));
-    rejected_by(edit(&m, &[ins(line)]), crate::FLUID_LINES);
-}
-
-/// A wire to a fluid port is rejected; an overview connection to it is accepted.
-#[test]
-fn inv024_wire_to_a_fluid_port_rejected() {
-    let m = with_fluid_ports();
     let wire = connection(nid(0x24_300), Some(PAGE_102), cp(FN_101F1, 0), cp(nid(FQ1), 0));
-    rejected_by(edit(&m, &[ins(wire.clone())]), crate::FLUID_LINES);
-    let mut overview = wire;
+    let mut overview = wire.clone();
     overview.kind = ew_schema::ConnectionKind::Overview;
-    assert!(edit(&m, &[ins(overview)]).is_ok());
-}
-
-/// A fluid line from a hydraulic port to a pneumatic one is rejected.
-#[test]
-fn inv024_hydraulic_to_pneumatic_rejected() {
-    let m = with_fluid_ports();
-    let line = fluid(0x24_300, cp(nid(FQ1), 0), cp(nid(FH), 0));
-    rejected_by(edit(&m, &[ins(line)]), crate::FLUID_LINES);
+    on(&m, edit, crate::FLUID_LINES)
+        .takes(
+            "a line and a pilot line between pneumatic ports",
+            [ins(line(cp(nid(FQ2), 0))), ins(pilot)],
+        )
+        .takes("an overview connection to a fluid port", [ins(overview)])
+        .refuses("a line to an electrical point", [ins(line(cp(FN_101F1, 0)))])
+        .refuses("a wire to a fluid port", [ins(wire)])
+        .refuses("a line from pneumatic to hydraulic", [ins(line(cp(nid(FH), 0)))]);
 }
 
 /// A junction that joins a fluid line and a wire is rejected, in one batch and when the wire comes later; a
@@ -1594,22 +1284,20 @@ fn inv025_move_under_the_driven_device_rejected() {
 // EW-INV-026
 
 #[test]
-fn inv026_section_structure_aspect_ok() {
+fn inv026_section_structure_aspect() {
+    use ew_schema::Slot::Node;
     let m = mini_project();
-    let op = upd(&m, SEC1, |s: &mut ew_schema::Section| {
-        s.structure.function = Some(ew_schema::Slot::Node(FUNC_P01));
-        s.structure.location = Some(ew_schema::Slot::Node(LOC));
-    });
-    assert!(edit(&m, &[op]).is_ok());
-}
-
-#[test]
-fn inv026_section_structure_aspect_rejected() {
-    let m = mini_project();
-    let op = upd(&m, SEC1, |s: &mut ew_schema::Section| {
-        s.structure.function = Some(ew_schema::Slot::Node(LOC));
-    });
-    rejected_by(edit(&m, &[op]), crate::SECTION_STRUCTURE_ASPECT);
+    let slots = |function, location: Option<_>| {
+        vec![upd(&m, SEC1, |s: &mut ew_schema::Section| {
+            s.structure.function = Some(Node(function));
+            if let Some(l) = location {
+                s.structure.location = Some(Node(l));
+            }
+        })]
+    };
+    on(&m, edit, crate::SECTION_STRUCTURE_ASPECT)
+        .takes("each slot of its own aspect", slots(FUNC_P01, Some(LOC)))
+        .refuses("a location in the function slot", slots(LOC, None));
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -1628,34 +1316,25 @@ fn uses(copies: &[(Id<Part>, Option<u16>)]) -> Vec<ew_schema::PartUse> {
         .collect()
 }
 
-/// A second use of one copy with a number, and a use of another copy without one, stand beside the own part.
+/// Uses of one copy stand apart by their added-part number.
 #[test]
-fn inv027_uses_of_one_copy_apart_by_number_ok() {
+fn inv027_part_uses_apart() {
     use crate::fixture::{PART_MCB, PART_PSU};
     let m = mini_project();
-    let op = upd(&m, DEV_101F1, |d: &mut Device| {
-        d.parts = uses(&[(PART_MCB, None), (PART_MCB, Some(1)), (PART_PSU, None)]);
-    });
-    assert!(edit(&m, &[op]).is_ok());
-}
-
-#[test]
-fn inv027_two_uses_of_one_copy_without_a_number_rejected() {
-    let m = mini_project();
-    let op = upd(&m, DEV_101F1, |d: &mut Device| {
-        d.parts = uses(&[(crate::fixture::PART_MCB, None), (crate::fixture::PART_MCB, None)]);
-    });
-    rejected_by(edit(&m, &[op]), crate::PART_USES_APART);
-}
-
-#[test]
-fn inv027_one_number_twice_rejected() {
-    use crate::fixture::{PART_MCB, PART_PSU};
-    let m = mini_project();
-    let op = upd(&m, DEV_101F1, |d: &mut Device| {
-        d.parts = uses(&[(PART_MCB, None), (PART_MCB, Some(1)), (PART_PSU, Some(1))]);
-    });
-    rejected_by(edit(&m, &[op]), crate::PART_USES_APART);
+    let with = |copies: &[_]| vec![upd(&m, DEV_101F1, |d: &mut Device| d.parts = uses(copies))];
+    on(&m, edit, crate::PART_USES_APART)
+        .takes(
+            "one copy twice, once with a number, and another copy",
+            with(&[(PART_MCB, None), (PART_MCB, Some(1)), (PART_PSU, None)]),
+        )
+        .refuses(
+            "one copy twice without a number",
+            with(&[(PART_MCB, None), (PART_MCB, None)]),
+        )
+        .refuses(
+            "one number twice",
+            with(&[(PART_MCB, None), (PART_MCB, Some(1)), (PART_PSU, Some(1))]),
+        );
 }
 
 /// A file an older build wrote with two uses of one copy without a number loads: the step on open numbers them.

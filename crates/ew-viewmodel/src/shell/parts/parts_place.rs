@@ -12,6 +12,8 @@
 //! from. A symbol is drawn in the same place, on its Drawing tab (`shell::parts::symbol_editor`'s `place`; the drawing itself is `shell::symbol_document`); the list's
 //! Symbols shelf lists the symbols to open.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use super::State;
 use crate::shell::parts::dialogs::PartsDialog;
 use ew_api::output::{Id, NavKind, NavRole, Uuid};
@@ -97,6 +99,7 @@ pub fn table_hint(path: &str) -> Option<&'static str> {
     let key = match path {
         "accessories" => key!("part-hint-accessories"),
         "variants" => key!("part-hint-variants"),
+        "mech.holes" => key!("part-hint-holes"),
         "sections.fluid.ports" => key!("part-hint-fluid-ports"),
         _ => return None,
     };
@@ -122,6 +125,22 @@ pub fn table_add_word(path: &str) -> Option<&'static str> {
         _ => return None,
     };
     Some(strings::text(key))
+}
+
+/// Why the devices the open sheet is made for cannot take its part as it is now ([`OpenSheet::not_taken`]).
+fn not_taken(session: &ew_api::Session, origin: &Origin, open: &OpenSheet) -> Option<ew_api::Text> {
+    match (&open.instead, origin) {
+        (Some((from, _)), _) => {
+            let devices = session.part_uses(*from).devices;
+            let target = PartTarget::Devices {
+                devices: devices.into_iter().map(|(d, _)| d).collect(),
+                mode: ew_api::AssignMode::ReplaceEverywhere { from: *from },
+            };
+            session.target_refusal(&target, &open.sheet)
+        }
+        (None, Origin::Chooser(c)) => session.target_refusal(&c.target, &open.sheet),
+        _ => None,
+    }
 }
 
 /// The symbols each piece of `sheet` can be drawn with, in the window's language ([`ew_api::Session::piece_symbols`]).
@@ -152,6 +171,11 @@ fn named_offers(session: &ew_api::Session, sheet: &PartSheet) -> Vec<(&'static s
         Some(strings::rule_language().to_owned()),
         usize::MAX,
     );
+    let mut makers: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for f in &found {
+        let of = makers.entry(f.offer.part_number.to_lowercase()).or_default();
+        of.insert(f.offer.manufacturer.clone());
+    }
     found.retain(|f| f.copy != sheet.copy);
     found.sort_by_key(|f| f.lives != Lives::Mine);
     fields
@@ -166,7 +190,13 @@ fn named_offers(session: &ew_api::Session, sheet: &PartSheet) -> Vec<(&'static s
                         f.offer.manufacturer,
                         lives_word(&f.lives)
                     );
-                    (f.offer.part_number.clone(), words)
+                    let number = &f.offer.part_number;
+                    // The field takes a number that several makers have with its maker before it alone.
+                    let named = match makers[&number.to_lowercase()].len() {
+                        1 => number.clone(),
+                        _ => format!("{} {number}", f.offer.manufacturer),
+                    };
+                    (named, words)
                 })
                 .collect();
             (path, offers)
@@ -393,7 +423,7 @@ impl Area<State> {
             Some(Dialog::Parts(PartsDialog::PartChoose(c))) => Origin::Chooser(c),
             Some(Dialog::Form(f))
                 if crate::shell::forms::chooses_cable_type(&f)
-                    || f.action == crate::shell::forms::BUS_CABLE =>
+                    || [crate::shell::forms::BUS_CABLE, "layout.enclosure_new"].contains(&f.action) =>
             {
                 Origin::Form(Box::new(f))
             }
@@ -422,6 +452,7 @@ impl Area<State> {
             counts: ListCounts::default(),
             makers: Vec::new(),
             recent: Vec::new(),
+            came_for: None,
             under: Vec::new(),
             sheet: None,
             asking: None,
@@ -565,8 +596,11 @@ impl Area<State> {
                 ready,
                 used_by,
                 instead: None,
+                use_first: false,
+                not_taken: None,
                 manufacturers,
                 piece_symbols,
+                outline_notes: Vec::new(),
                 error: None,
                 step_message: None,
                 refused: (0, None),
@@ -580,6 +614,16 @@ impl Area<State> {
                 named,
                 proposed_category,
             });
+        }
+        self.ask_devices();
+    }
+
+    /// Whether the devices the open sheet is made for can take its part, asked again.
+    fn ask_devices(&mut self) {
+        if let (Some(session), Some(place)) = self.parts_session_mut()
+            && let Some(open) = place.sheet.as_mut()
+        {
+            open.not_taken = not_taken(session, &place.origin, open);
         }
     }
 
@@ -667,7 +711,11 @@ impl Area<State> {
         if sheet.is_some() {
             self.leave_for_parts();
         }
+        let came = self.parts_place.is_none();
         self.enter_place();
+        if came && let Some(place) = self.parts_place.as_deref_mut() {
+            place.came_for = sheet.as_ref().map(|s| s.copy);
+        }
         let like = self.parts_place.as_deref().and_then(|p| p.asking) == Some(Asking::LikeWhich);
         if let Some(sheet) = sheet {
             if like && let Some(session) = self.parts_session() {
@@ -1142,6 +1190,7 @@ impl Area<State> {
                 open.missing = missing_words(&session.names_missing(open.sheet.read()));
                 open.proposed_category = session.proposed_category(&open.sheet);
             }
+            open.not_taken = not_taken(session, &place.origin, open);
             open.piece_symbols = piece_symbols_of(session, &open.sheet);
         }
     }
@@ -1298,6 +1347,7 @@ impl Area<State> {
         if !open.editable() {
             return Outcome::refused(key!("reason-part-not-yours"));
         }
+        let changed = open.changed;
         let done = if table == "bus" {
             match remove {
                 None => {
@@ -1334,12 +1384,19 @@ impl Area<State> {
             );
         }
         self.sheet_changed();
+        // A row nothing is typed in yet, added or taken away again, leaves nothing to save.
+        if let (Some(session), Some(place)) = self.parts_session_mut()
+            && let Some(open) = place.sheet.as_mut()
+        {
+            open.changed = changed || !session.sheet_unchanged(&open.sheet);
+        }
         Outcome::Done
     }
 
     /// `parts.outline {path?}` (Import outline… of In the cabinet, doc 07 §5.4): the front outline of the DXF drawing at
     /// `path` into the open sheet, drawn instead of the front's shape; without `path` the file dialog asks. Refused in
     /// words where the part is not the person's to change, the file cannot be read or holds no line; Save writes it.
+    /// What the import left out stands in the section's Import report ([`OpenSheet::outline_report`]).
     pub(crate) fn act_parts_outline(&mut self, p: &Map<String, Value>) -> Outcome {
         let path = match string_param(p, "path") {
             Err(e) => return e,
@@ -1353,7 +1410,8 @@ impl Area<State> {
             return Outcome::refused(key!("reason-no-part-open"));
         };
         match session.draft_outline_import(&mut open.sheet, &path) {
-            Ok(_) => {
+            Ok(notes) => {
+                open.outline_notes = notes;
                 self.sheet_changed();
                 Outcome::Done
             }
@@ -1427,6 +1485,7 @@ impl Area<State> {
             .then(|| used_words(&session.part_uses(open.sheet.copy)))
             .flatten()
             .map(|words| (open.sheet.copy, words));
+        let use_first = instead.is_some() && place.came_for == Some(open.sheet.copy);
         let mut sheet = match session.new_part_draft_copying(&open.sheet) {
             Ok(s) => s,
             Err(e) => return draft_refusal(e),
@@ -1438,7 +1497,9 @@ impl Area<State> {
         self.open_sheet(sheet, None);
         if let Some(open) = self.open_mut() {
             open.instead = instead;
+            open.use_first = use_first;
         }
+        self.ask_devices();
         Outcome::Done
     }
 
@@ -1803,7 +1864,8 @@ impl Area<State> {
     /// (doc 07 §5.4). A new part goes into My parts and the project at once (with `use`, one made from a part that devices
     /// use is then given to them, as Replace gives it, and the place gives way; from the part dialog it is given to the
     /// devices it was chosen for; from a form, the form is back with it chosen; with `another`, a new cable type's next
-    /// size opens); a part of My parts writes its next version there and brings the project's copy to it; a part only in
+    /// size opens; `use` where those devices cannot take it is refused in the words the part dialog greys it with, and
+    /// nothing is saved); a part of My parts writes its next version there and brings the project's copy to it; a part only in
     /// this project is corrected in place. Where that changes what is drawn or connected, Save asks first: a dialog in
     /// the window, a refusal in words to a script, which `confirm` answers. A field that does not parse refuses at its
     /// field; a part that is not his is refused in words.
@@ -1825,6 +1887,11 @@ impl Area<State> {
         let Some(open) = self.parts_place.as_deref().and_then(|p| p.sheet.as_ref()) else {
             return Outcome::refused(key!("reason-no-part-open"));
         };
+        if flag(p, "use")
+            && let Some(why) = &open.not_taken
+        {
+            return Outcome::Refused { reason: why.clone() };
+        }
         let out = match open.lives {
             Lives::New => self.parts_save_new(flag(p, "another"), flag(p, "use")),
             Lives::Mine => self.parts_save_mine(confirm),
@@ -2108,7 +2175,7 @@ impl Area<State> {
             })
         };
         let use_for = (open.instead.as_ref())
-            .filter(|(from, _)| !for_devices && !another && replaces(from))
+            .filter(|(from, _)| open.not_taken.is_none() && !for_devices && !another && replaces(from))
             .and_then(|(from, devices)| {
                 let offer = self.session_offer(
                     "use_for",
@@ -2139,6 +2206,10 @@ impl Area<State> {
                 self.parts_place = None;
                 match open.bus_part {
                     Some(b) => self.bus_part_made(*form, &number, b.field),
+                    None if form.action == "layout.enclosure_new" => {
+                        let copy = self.saved_copy(item);
+                        self.enclosure_part_made(*form, copy);
+                    }
                     None => self.cable_type_made(*form, &number),
                 }
                 Outcome::Done
@@ -2146,6 +2217,12 @@ impl Area<State> {
             Origin::Chooser(mut chooser) => {
                 // Save and use for: the part goes to the devices it was chosen for, and the place gives way.
                 self.parts_place = None;
+                if open.not_taken.is_some() {
+                    // One they cannot take: saved, and back in the part dialog as it was.
+                    let _ = self.open_dialog(Dialog::Parts(PartsDialog::PartChoose(chooser)));
+                    self.part_refresh();
+                    return Outcome::Done;
+                }
                 chooser.query.text = number.clone();
                 chooser.cursor = None;
                 let _ = self.open_dialog(Dialog::Parts(PartsDialog::PartChoose(chooser)));
@@ -2185,7 +2262,9 @@ impl Area<State> {
                 }
                 Outcome::Done
             }
-            Origin::Project | Origin::Finding { .. } if for_devices && open.instead.is_some() => {
+            Origin::Project | Origin::Finding { .. }
+                if for_devices && open.not_taken.is_none() && open.instead.is_some() =>
+            {
                 // Save and use for: what uses the part it was made from gets it.
                 self.parts_place = None;
                 match (open.instead, self.saved_copy(item)) {

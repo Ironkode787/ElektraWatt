@@ -91,17 +91,18 @@ pub fn marker_end_text(q: &Q, end: CpRef, kind: EndKind, from: CpRef) -> String 
 }
 
 /// The rule that shortens a marker's lines to a marker part of `lines` lines of `chars` characters (doc 13 §5.2): as
-/// made; a line beginning with the product sign `-` without it; a line too long broken at its last space, which goes,
-/// else after its last `:`, else its last `-` or `+`, that leaves the first part within the line. What still does not
-/// fit keeps its text whole, and the second value says so: a character is never cut.
-pub fn shorten(made: &[String], lines: Option<u8>, chars: Option<u8>) -> (Vec<String>, bool) {
+/// made; where they are tags (`tag`), a line beginning with the product sign `-` without it; a line too long broken
+/// at its last space, which goes, else after its last `:`, else its last `-` or `+`, that leaves the first part
+/// within the line. What still does not fit keeps its text whole, and the second value says so: a character is never
+/// cut.
+pub fn shorten(made: &[String], tag: bool, lines: Option<u8>, chars: Option<u8>) -> (Vec<String>, bool) {
     let max_lines = lines.map_or(usize::MAX, usize::from);
     let max_chars = chars.map_or(usize::MAX, usize::from);
     let fits = |v: &[String]| v.len() <= max_lines && v.iter().all(|l| l.chars().count() <= max_chars);
     if fits(made) {
         return (made.to_vec(), true);
     }
-    let unsigned = without_sign(made);
+    let unsigned = without_sign(made, tag);
     if fits(&unsigned) {
         return (unsigned, true);
     }
@@ -121,7 +122,10 @@ pub fn shorten(made: &[String], lines: Option<u8>, chars: Option<u8>) -> (Vec<St
             let at = {
                 let within = |c: char| {
                     rest.char_indices()
-                        .filter(|(i, x)| *x == c && rest[..i + x.len_utf8()].chars().count() <= max_chars)
+                        // Never right behind the sign the text begins with.
+                        .filter(|(i, x)| {
+                            *i > 0 && *x == c && rest[..i + x.len_utf8()].chars().count() <= max_chars
+                        })
                         .map(|(i, x)| i + x.len_utf8())
                         .next_back()
                 };
@@ -149,10 +153,10 @@ pub fn shorten(made: &[String], lines: Option<u8>, chars: Option<u8>) -> (Vec<St
 
 /// The fewest characters per line a marker of `lines` lines needs for the text `made` ([`shorten`]), which a text that
 /// does not fit says beside what its marker holds; `None` where no line is long enough: the text has more lines.
-pub fn chars_needed(made: &[String], lines: Option<u8>) -> Option<usize> {
+pub fn chars_needed(made: &[String], tag: bool, lines: Option<u8>) -> Option<usize> {
     let whole = made.iter().map(|l| l.chars().count()).max().unwrap_or(0);
     (1..=u8::MAX)
-        .find(|c| shorten(made, lines, Some(*c)).1)
+        .find(|c| shorten(made, tag, lines, Some(*c)).1)
         .map(usize::from)
         .or_else(|| (made.len() <= lines.map_or(usize::MAX, usize::from)).then_some(whole))
 }
@@ -160,24 +164,18 @@ pub fn chars_needed(made: &[String], lines: Option<u8>) -> Option<usize> {
 /// The texts a marker says, each whole: the texts `made`, without the sign [`shorten`] drops where it made other `lines`
 /// of them. Two lines of a marker are two texts (both ends) or one text broken, which the lines alone do not tell, nor
 /// whether a space stood where it was broken.
-pub fn said(made: &[String], lines: &[String]) -> Vec<String> {
+pub fn said(made: &[String], tag: bool, lines: &[String]) -> Vec<String> {
     if made == lines {
         return made.to_vec();
     }
-    without_sign(made)
+    without_sign(made, tag)
 }
 
-/// The lines `made`, each without the product sign it begins with. The minus of a number is no product sign and stays
-/// (`-10 V reference`, `-24VDC`): its first word begins with a digit and has no letter before a digit, as a tag has
-/// (`-101Q1:1`).
-fn without_sign(made: &[String]) -> Vec<String> {
-    let number = |l: &str| {
-        let word = l.split([' ', ':']).next().unwrap_or(l).as_bytes();
-        word.first().is_some_and(u8::is_ascii_digit)
-            && !(word.windows(2)).any(|w| w[0].is_ascii_alphabetic() && w[1].is_ascii_digit())
-    };
+/// The lines `made`, each without the product sign it begins with where they are tags. Any other text keeps its minus
+/// (a potential `-24V`, `-10 V reference`): whoever makes a text says which of the two it is.
+fn without_sign(made: &[String], tag: bool) -> Vec<String> {
     made.iter()
-        .map(|l| l.strip_prefix('-').filter(|l| !number(l)).unwrap_or(l).to_owned())
+        .map(|l| l.strip_prefix('-').filter(|_| tag).unwrap_or(l).to_owned())
         .collect()
 }
 
@@ -224,7 +222,7 @@ pub(crate) fn mark(q: &Q, records: &mut [WireRecord]) {
             let by_hand = set_by_hand(q, r.ends[i].hand_at);
             let text = |e: &crate::wires::WireEnd, from: CpRef| marker_end_text(q, e.cp, e.kind, from);
             let (made, by) = match by_hand {
-                Some(EndMarker::Text(t)) => (Ok(vec![t.as_str().to_owned()]), MarkedBy::Hand),
+                Some(EndMarker::Text(t)) => (Ok((vec![t.as_str().to_owned()], false)), MarkedBy::Hand),
                 Some(EndMarker::None) => (Err(NotMarked::ByHand), MarkedBy::Hand),
                 _ if here.kind != EndKind::Device => (Err(NotMarked::Outside), MarkedBy::Setting),
                 _ if crate::lead::makers_end(q, core.map(|c| c.cable), &here) => {
@@ -233,29 +231,31 @@ pub(crate) fn mark(q: &Q, records: &mut [WireRecord]) {
                 _ if core.is_some() && !workshop.mark_cores => (Err(NotMarked::Core), MarkedBy::Setting),
                 _ if jumper && !workshop.mark_jumpers => (Err(NotMarked::Jumper), MarkedBy::Setting),
                 _ => {
-                    let number = r
-                        .number
-                        .clone()
-                        .or_else(|| core.map(|c| format!("{} {}", short_tag(q, c.cable), c.core.as_str())));
+                    let core = || core.map(|c| format!("{} {}", short_tag(q, c.cable), c.core.as_str()));
+                    let number = (r.number.clone().map(|n| (vec![n], false)))
+                        .or_else(|| core().map(|c| (vec![c], true)));
                     let lines = match workshop.marking {
-                        Marking::WireNumber => number.map(|n| vec![n]),
-                        Marking::BothEnds => Some(vec![text(&here, there.cp), text(&there, here.cp)]),
-                        Marking::Potential => potential.clone().map(|p| vec![p]),
-                        Marking::Destination | Marking::Unknown(_) => Some(vec![text(&there, here.cp)]),
+                        Marking::WireNumber => number,
+                        Marking::BothEnds => Some((vec![text(&here, there.cp), text(&there, here.cp)], true)),
+                        Marking::Potential => potential.clone().map(|p| (vec![p], false)),
+                        Marking::Destination | Marking::Unknown(_) => {
+                            Some((vec![text(&there, here.cp)], true))
+                        }
                     };
                     (lines.ok_or(NotMarked::Nothing), MarkedBy::Setting)
                 }
             };
-            let (marker, texts, fits) = match made {
-                Ok(lines_made) => {
-                    let (shown, fits) = shorten(&lines_made, lines, chars);
-                    let texts = said(&lines_made, &shown);
-                    (MarkerText::Lines(shown), texts, fits)
+            let (marker, texts, tag, fits) = match made {
+                Ok((lines_made, tag)) => {
+                    let (shown, fits) = shorten(&lines_made, tag, lines, chars);
+                    let texts = said(&lines_made, tag, &shown);
+                    (MarkerText::Lines(shown), texts, tag, fits)
                 }
-                Err(why) => (MarkerText::NotMarked(why), Vec::new(), true),
+                Err(why) => (MarkerText::NotMarked(why), Vec::new(), false, true),
             };
             r.ends[i].marker = marker;
             r.ends[i].marker_said = texts;
+            r.ends[i].marker_tag = tag;
             r.ends[i].marked_by = by;
             r.ends[i].marker_fits = fits;
         }
@@ -273,11 +273,13 @@ mod tests {
     /// A text broken over two lines is said whole, two texts stay two, also where the first ends in a pin named `-`.
     #[test]
     fn a_broken_text_is_said_whole() {
-        let whole = |made: &[&str], lines, chars| {
+        let of = |tag: bool, made: &[&str], lines, chars| {
             let made = v(made);
-            let shown = shorten(&made, Some(lines), Some(chars)).0;
-            (shown.len(), said(&made, &shown))
+            let shown = shorten(&made, tag, Some(lines), Some(chars)).0;
+            (shown.len(), said(&made, tag, &shown))
         };
+        let whole = |made: &[&str], lines, chars| of(true, made, lines, chars);
+        let text = |made: &[&str], lines, chars| of(false, made, lines, chars);
         assert_eq!(whole(&["+CAB-101G1:+1"], 2, 11), (2, v(&["+CAB-101G1:+1"])));
         assert_eq!(
             whole(&["-101G1:-", "-101Q1:1"], 2, 8),
@@ -292,15 +294,15 @@ mod tests {
             (3, v(&["104A1-A2:L+", "101Q1:1"]))
         );
         // Broken between two words, the text keeps its space: one text, two texts, one over three lines.
-        assert_eq!(whole(&["Conveyor drive"], 2, 12), (2, v(&["Conveyor drive"])));
+        assert_eq!(text(&["Conveyor drive"], 2, 12), (2, v(&["Conveyor drive"])));
         assert_eq!(
             whole(&["Emergency stop", "-101Q1:1"], 3, 9),
             (3, v(&["Emergency stop", "101Q1:1"]))
         );
-        assert_eq!(whole(&["Pump motor left"], 3, 5), (3, v(&["Pump motor left"])));
-        // The minus of a number is no product sign.
-        assert_eq!(whole(&["-10 V reference"], 2, 12), (2, v(&["-10 V reference"])));
-        assert_eq!(whole(&["-24VDC lamp"], 2, 10), (2, v(&["-24VDC lamp"])));
+        assert_eq!(text(&["Pump motor left"], 3, 5), (3, v(&["Pump motor left"])));
+        // The minus of a text that is no tag is no product sign, also where it reads like one.
+        assert_eq!(text(&["-10 V reference"], 2, 12), (2, v(&["-10 V reference"])));
+        assert_eq!(text(&["-24V1 spare"], 2, 6), (2, v(&["-24V1 spare"])));
         assert_eq!(whole(&["-104W1 BK"], 1, 8), (1, v(&["104W1 BK"])));
     }
 
@@ -308,25 +310,28 @@ mod tests {
     #[test]
     fn the_shortening_takes_its_steps_in_order() {
         assert_eq!(
-            shorten(&v(&["-101Q1:1"]), Some(1), Some(10)),
+            shorten(&v(&["-101Q1:1"]), true, Some(1), Some(10)),
             (v(&["-101Q1:1"]), true)
         );
         assert_eq!(
-            shorten(&v(&["-104A1-A2:L+"]), Some(1), Some(11)),
+            shorten(&v(&["-104A1-A2:L+"]), true, Some(1), Some(11)),
             (v(&["104A1-A2:L+"]), true)
         );
         assert_eq!(
-            shorten(&v(&["+CAB-104A1-A2:L+"]), Some(2), Some(12)),
+            shorten(&v(&["+CAB-104A1-A2:L+"]), true, Some(2), Some(12)),
             (v(&["+CAB-104A1-", "A2:L+"]), true)
         );
         assert_eq!(
-            shorten(&v(&["+CAB-104A1-A2:L+"]), Some(1), Some(12)),
+            shorten(&v(&["+CAB-104A1-A2:L+"]), true, Some(1), Some(12)),
             (v(&["+CAB-104A1-A2:L+"]), false)
         );
-        assert_eq!(shorten(&v(&["anything"]), None, None), (v(&["anything"]), true));
+        assert_eq!(
+            shorten(&v(&["anything"]), false, None, None),
+            (v(&["anything"]), true)
+        );
         // A text of words breaks between them: a door plate's function text on two lines.
         assert_eq!(
-            shorten(&v(&["Running (green lamp)"]), Some(2), Some(14)),
+            shorten(&v(&["Running (green lamp)"]), false, Some(2), Some(14)),
             (v(&["Running (green", "lamp)"]), true)
         );
     }
@@ -335,9 +340,14 @@ mod tests {
     /// two lines fit on no single one, however long.
     #[test]
     fn the_characters_a_text_needs_are_those_of_its_shortest_form() {
-        assert_eq!(chars_needed(&v(&["-X1011"]), Some(1)), Some(5));
-        assert_eq!(chars_needed(&v(&["-104A1-A2:L+"]), Some(2)), Some(6));
-        assert_eq!(chars_needed(&v(&["1", "Clamp"]), Some(1)), None);
-        assert_eq!(chars_needed(&v(&["Running (green lamp)"]), Some(2)), Some(12));
+        assert_eq!(chars_needed(&v(&["-X1011"]), true, Some(1)), Some(5));
+        assert_eq!(chars_needed(&v(&["-X1011"]), false, Some(1)), Some(6));
+        assert_eq!(chars_needed(&v(&["-24VDC"]), false, Some(2)), Some(6));
+        assert_eq!(chars_needed(&v(&["-104A1-A2:L+"]), true, Some(2)), Some(6));
+        assert_eq!(chars_needed(&v(&["1", "Clamp"]), false, Some(1)), None);
+        assert_eq!(
+            chars_needed(&v(&["Running (green lamp)"]), false, Some(2)),
+            Some(12)
+        );
     }
 }

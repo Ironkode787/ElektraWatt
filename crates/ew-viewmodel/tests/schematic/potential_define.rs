@@ -186,7 +186,8 @@ fn named_and_typed_drawn_potentials_colour_their_wires() {
     // are behind the 16 A breaker -101F1, which their class's 1.5 mm² does not carry.
     assert_eq!(before_101, "2.5 BK BU");
     // The pins of the power supply -101G1 type 24 V and 0 V, and its output voltage is known.
-    assert_eq!(before_102, "0.75 DBU WH WH");
+    // The 0 V is the size of its largest feeder, behind the 16 A of -102F1; -102F1:1 stands before that breaker.
+    assert_eq!(before_102, "0.75/2.5 DBU WH WH");
     done(&mut shell, "navigator.show", json!({"kind": "potentials"}));
     for name in [&l, &n, &plus, &zero] {
         assert_eq!(
@@ -235,7 +236,7 @@ fn named_and_typed_drawn_potentials_colour_their_wires() {
         assert_eq!(row(&shell, name, "Colour").2, colour, "{name}");
     }
     assert_eq!(marker_text(&mut shell, "101", &W4_W5), "2.5 BK BU");
-    assert_eq!(marker_text(&mut shell, "102", &W20_TO_W23), "0.75 DBU WH WH");
+    assert_eq!(marker_text(&mut shell, "102", &W20_TO_W23), "0.75/2.5 DBU WH WH");
     shell.shutdown();
 }
 
@@ -681,6 +682,53 @@ fn a_type_on_show_confirmed_defines_the_potential() {
     }
     done(&mut shell, "props.set", volts);
     assert_eq!(shown(&shell, "potential_def/voltage"), "0 V AC");
+    shell.shutdown();
+}
+
+/// A type that is no conductor's word (Signal) defines the potential under the name it prints, in Properties and in the
+/// table, where it was refused for want of a name; so does that name typed again. Of several wires, one without a
+/// definition, Type says why it does not open.
+#[test]
+fn a_signal_is_defined_under_the_name_it_prints() {
+    let tmp = Tmp::new("potdef-signal");
+    let mut shell = undefined(&tmp);
+    let name = potential_at(&mut shell, "102", "-102F1:2");
+    done(&mut shell, "page.goto", json!({"folio": "102"}));
+    let wires: Vec<String> = {
+        let t = &shell.canvas().unwrap().page().tables;
+        let of = |pin: &str| {
+            t.cps
+                .iter()
+                .find(|c| c.label == pin)
+                .and_then(|c| c.connections.first())
+        };
+        ["-102F1:2", "-102F1:1"]
+            .map(|p| of(p).expect("a wire").to_string())
+            .into()
+    };
+    done(&mut shell, "props.show", json!({"on": true}));
+    done(&mut shell, "select.set", json!({ "ids": wires }));
+    let sheet = shell.property_grid().sheet().expect("a sheet");
+    let (_, row_) = ew_viewmodel::properties::find_row(sheet, "potential_def/ptype").expect("Type");
+    let note = row_.note.as_ref().expect("why it does not open").english();
+    assert!(note.contains("no definition yet"), "{note}");
+
+    done(&mut shell, "select.set", json!({"ids": [&wires[0]]}));
+    for (path, text) in [("ptype", "signal"), ("name", &name)] {
+        say(&mut shell, path, text);
+        let last = shell.recorded_commands().last().unwrap().clone();
+        assert_eq!(
+            (last.cmd.as_str(), &last.params["name"]),
+            ("potential.define", &json!(name))
+        );
+        assert_eq!(shown(&shell, "potential_def/name"), name);
+        done(&mut shell, "edit.undo", json!({}));
+    }
+    done(&mut shell, "navigator.show", json!({"kind": "potentials"}));
+    type_cell(&mut shell, &name, "Type", "signal");
+    let last = shell.recorded_commands().last().unwrap();
+    assert_eq!(last.params["name"], name, "{}", last.params);
+    assert_eq!(row(&shell, &name, "Type").1, "potential_def");
     shell.shutdown();
 }
 

@@ -921,3 +921,22 @@ fn enter_closes_a_channel_cell_opened_by_a_double_click() {
     assert!(!editor, "no editor's panel fill on the cell");
     h.state_mut().shell_mut().shutdown();
 }
+
+/// R2-25: selecting a blanking plate (whose tag is empty) names its position in the Channels section instead of
+/// printing "Channels of " and " has no channels.".
+#[test]
+fn a_blanking_plate_names_its_position_in_channels() {
+    let tmp = Tmp::new();
+    let mut h = new_project_with_cpu(&tmp);
+    dispatch(&mut h, "plc.new_station", json!({"kind": "valve_terminal"}));
+    settle(&mut h);
+    take(&mut h, "EW-GEN-VTM-1");
+    h.get_by_label("Create").click();
+    settle(&mut h);
+    click(&mut h, "Empty position 2");
+    h.get_by_label("Blanking plate").click();
+    settle(&mut h);
+    h.get_by_label("Channels of Position 2");
+    h.get_by_label("Position 2 has no channels.");
+    h.state_mut().shell_mut().shutdown();
+}

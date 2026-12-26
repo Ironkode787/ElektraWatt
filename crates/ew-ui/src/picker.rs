@@ -482,8 +482,7 @@ fn row_texts(picker: &Picker, row: PickerRow) -> RowTexts {
             number: String::new(),
             rating: String::new(),
             library: picker
-                .joins
-                .get(&(p, k))
+                .joins(p, k)
                 .map(|tag| strings::format(key!("place-target-join"), &[tag]))
                 .unwrap_or_default(),
         },
@@ -566,7 +565,7 @@ fn table(ui: &mut Ui, t: &Tokens, picker: &Picker, pane: Pane, events: &mut Vec<
         }
     };
     let number_w = widest(|r| &r.number, headers[1], 0.3);
-    let rating_w = widest(|r| &r.rating, headers[2], 0.2);
+    let rating_w = widest(|r| &r.rating, headers[2], 0.18);
     let library_w = widest(|r| &r.library, headers[3], 0.22);
     let columns = [number_w, rating_w, library_w];
     table_header(ui, t, &headers, &columns);
@@ -769,15 +768,20 @@ fn detail(ui: &mut Ui, t: &Tokens, picker: &Picker, events: &mut Vec<Event>) {
         PickerRow::PartFn(p, _) => row_texts(picker, PickerRow::Part(p)).name,
         _ => texts.name.clone(),
     };
-    let (w, h) = (ui.available_width(), ui.available_width() * 0.75);
-    let (rect, response) = ui.allocate_exact_size(Vec2::new(w, h), Sense::hover());
-    let label = strings::format(key!("macro-preview-name"), &[&name]);
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, &label));
-    picture(ui, t, rect, picker.preview.as_deref());
+    // A strip chooser lists terminal strips, not parts or symbols, so it has no symbol picture box.
+    if picker.mode != PickerMode::Strip {
+        let (w, h) = (ui.available_width(), ui.available_width() * 0.75);
+        let (rect, response) = ui.allocate_exact_size(Vec2::new(w, h), Sense::hover());
+        let label = strings::format(key!("macro-preview-name"), &[&name]);
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, &label));
+        picture(ui, t, rect, picker.preview.as_deref());
+    }
     ui.spacing_mut().item_spacing.y = t.space_2;
     // The primary button stands right under the picture, in one place for every row (a rack run clicked the
-    // remembered spot of Place and hit the Edit part… a part in the project shows above it).
-    ui.add_space(t.space_2);
+    // remembered spot of Place and hit a button that one row showed above it).
+    if picker.mode != PickerMode::Strip {
+        ui.add_space(t.space_2);
+    }
     let reason = picker.disabled_words(row);
     // A symbol on another connection grid: Place puts it here on the page's grid, and says so below.
     let grid_note = picker.grid_note(row);
@@ -823,7 +827,11 @@ fn detail(ui: &mut Ui, t: &Tokens, picker: &Picker, events: &mut Vec<Event>) {
         }
         _ => (texts.number.clone(), texts.rating.clone(), texts.library.clone()),
     };
-    let facts: Vec<&str> = [number.as_str(), rating.as_str()]
+    let terminal = match row {
+        PickerRow::Part(p) | PickerRow::PartFn(p, _) => picker.terminal_words(p).unwrap_or_default(),
+        _ => String::new(),
+    };
+    let facts: Vec<&str> = [number.as_str(), rating.as_str(), terminal.as_str()]
         .into_iter()
         .filter(|s| !s.is_empty())
         .collect();
@@ -845,16 +853,15 @@ fn detail(ui: &mut Ui, t: &Tokens, picker: &Picker, events: &mut Vec<Event>) {
         );
     }
     if let Some(view) = &picker.card {
-        crate::part_card::body(ui, t, view, false, events);
+        crate::part_card::body(ui, t, view, false);
     }
     // A part's variants (the one its placements take chosen here) and what it brings with it (doc 07 §5).
     if let Some(part) = picker.current_part().and_then(|p| picker.catalogue.parts.get(p)) {
         if !part.variants.is_empty() {
             let own = part.part_number.clone();
-            let chosen = picker
-                .variant
-                .as_ref()
-                .and_then(|k| part.variants.iter().find(|v| &v.0 == k));
+            let choice = picker.current_part().and_then(|p| picker.choice(p));
+            let chosen = (choice.as_ref().and_then(|c| c.variant()))
+                .and_then(|k| part.variants.iter().find(|v| v.0 == k));
             let words = |v: Option<&(String, String, String)>| match v {
                 Some((_, name, number)) => format!("{name} \u{b7} {number}"),
                 None => own.clone(),
@@ -920,36 +927,40 @@ fn detail(ui: &mut Ui, t: &Tokens, picker: &Picker, events: &mut Vec<Event>) {
 }
 
 /// Under the detail of a row that places a symbol (not in the strip chooser or a part's symbol choice): Open in Parts,
-/// where his own symbol is changed and another read and made his own; for a part drawn as a box, Arrange…, which
-/// arranges its box there.
+/// which opens a part's row on the part's sheet and a symbol's on its drawing, where his own is changed and another read
+/// and made his own; for a part drawn as a box, Arrange…, which arranges its box there.
 fn edit_buttons(ui: &mut Ui, t: &Tokens, picker: &Picker, row: PickerRow, events: &mut Vec<Event>) {
     if picker.part.is_some() || picker.mode == PickerMode::Strip || picker.row_symbol(row).is_none() {
         return;
     }
-    // A part drawn as a box: its pins and where they stand are the part's, arranged in Parts (for a part he cannot
-    // change, once he made his own from it), not in the frame symbol every box shares.
+    let mut button = |words, action, params| {
+        ui.add_space(t.space_2);
+        if components::button(ui, Kind::Secondary, strings::text(words), None, 0.0).clicked() {
+            events.push(Event::Action(action, params));
+        }
+    };
     if let PickerRow::Part(p) | PickerRow::PartFn(p, _) = row
         && let Some(part) = picker.catalogue.parts.get(p)
-        && picker.part_main(p).is_some_and(|k| part.functions[k].black_box)
     {
         let target = match part.library {
             Some((library, item)) => format!("lib:{library}/{item}"),
             None => format!("id:{}", part.copy),
         };
-        ui.add_space(t.space_2);
-        if components::button(
-            ui,
-            Kind::Secondary,
-            strings::text(key!("parts-arrange")),
-            None,
-            0.0,
-        )
-        .clicked()
-        {
-            events.push(Event::Action(
+        // A part drawn as a box: its pins and where they stand are the part's, arranged in Parts (for a part he cannot
+        // change, once he made his own from it), not in the frame symbol every box shares. A valve terminal is drawn as
+        // its positions, not as a pin-arranged box, so Arrange… is not offered for it (it opens in Parts instead).
+        if picker.shows_arrange(row) {
+            button(
+                key!("parts-arrange"),
                 "parts.draw",
                 json!({ "what": "box", "part": target }),
-            ));
+            );
+        } else {
+            button(
+                key!("picker-open-in-parts"),
+                "parts.open",
+                json!({ "part": target }),
+            );
         }
         return;
     }
@@ -960,18 +971,11 @@ fn edit_buttons(ui: &mut Ui, t: &Tokens, picker: &Picker, row: PickerRow, events
     let address = symbol
         .copy
         .map_or_else(|| symbol.key.clone(), |c| format!("id:{c}"));
-    ui.add_space(t.space_2);
-    if components::button(
-        ui,
-        Kind::Secondary,
-        strings::text(key!("picker-open-in-parts")),
-        None,
-        0.0,
-    )
-    .clicked()
-    {
-        events.push(Event::Action("parts.open", json!({ "symbol": address })));
-    }
+    button(
+        key!("picker-open-in-parts"),
+        "parts.open",
+        json!({ "symbol": address }),
+    );
 }
 
 /// The designations of the connection points the row's function gets (a part's from its template), else those its
@@ -1091,6 +1095,7 @@ mod tests {
         let symbol = CatalogueSymbol {
             key: "ew.iec.mcb-1p@qet10".to_owned(),
             copy: None,
+            starter: true,
             fndef_key: "ew.fn.mcb-1p".to_owned(),
             rep_type: "panel_front".to_owned(),
             letter: None,

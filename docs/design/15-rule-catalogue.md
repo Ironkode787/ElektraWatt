@@ -106,7 +106,7 @@ EW-CORE-086 "Not judged" (info, project) says where a rule cannot judge for want
 to do, and names the rules that need the datum (each rule declares its needs, `Rule::needs`). A location: in a project
 that has an own one (an external reference's location is another installation's), each page without a location whose devices take theirs from it, naming those devices, and each other
 device without one; a device in no location is in no cabinet, and EW-LAY-001 never reports it. A voltage: the
-potentials with a supply mark or a source output that are no return and have no voltage by the flow, in one finding for
+potentials with a supply mark, a source output or a PLC output whose part does not say what it gives, that are no return and have no voltage by the flow, in one finding for
 the project that names the first three ([08](08-supply-potentials.md) §14.5; EW-FL-009 compares a coil with no voltage).
 A datum a part lacks is not said here: Parts lists what each part lacks
 for each feature.
@@ -130,11 +130,13 @@ EW-POT-013, -006, -007 and -009 are detailed in §8.2 there. EW-POT-018 and EW-P
 | ID | Name | Checks | Kind | Modes | Severity | Scope | Rel | Req. | D (defects) | Def. |
 |---|---|---|---|---|---|---|---|---|---|---|
 | EW-POT-007 | PE continuity | Every PE-typed CP reaches the main PE point through wires, bridges, rails and carriers | safety | f r | error | project | 1.0 | FR-CHK-029 | D-21; EF-23 | 08 §8.2 |
-| EW-POT-010 | Clamp capacity exceeded | More conductors on a CP than its part's clamp takes (`max_conductors`; a twin ferrule's two wires are one conductor, [13](13-manufacturing-outputs.md) §4.3), or a wire whose size in mm² lies outside the clamp's range (`csa_min`, `csa_max`); a CP whose part names neither is not judged | safety | o r | error | device | 1.0 | FR-CHK-021 (STD M-08) | — | 08 §8.1 |
+| EW-POT-010 | Clamp capacity exceeded | More conductors on a CP than its part's clamp takes (`max_conductors`; a twin ferrule's two wires are one conductor, [13](13-manufacturing-outputs.md) §4.3), or a wire whose size in mm² lies outside the clamp's range (`csa_min`, `csa_max`); a CP whose part names neither is not judged; where two of the wires meet at a junction its fix opens Junction sequence | safety | o r | error | device | 1.0 | FR-CHK-021 (STD M-08) | — | 08 §8.1 |
 | EW-POT-018 | Load exceeds rating | Summed load currents (part data × simultaneity) exceed the rating of the feeding source, protective device or electronic-breaker channel; off when no load data exists | safety | f r | warning | potential | 1.0 | FR-CHK-041 (G15) | D-25; EF-24 | 15 |
 | EW-POT-019 | Mixed cross-section units | Cross-section units mixed within one potential (mm², AWG, kcmil) | hygiene | o | warning | potential | 1.0 | FR-CON-032 | — | 08 §8.1 |
 | EW-POT-020 | Voltage drop | The voltage drop of a cable from its length, core cross-section and the load current of its potential exceeds the profile's threshold; the threshold table ships unverified | conflict | f r | warning | cable | 1.x | FR-CHK-059 (G15) | — | 15, 08 §8.1 |
 | EW-POT-024 | Cable cores below their protection | A cable with a core whose cross-section is below what the rating of its wire's protecting device needs by the current table (08 §4.2); one finding per cable, on the core that falls furthest short; its fix opens the choice of the cable's part | safety | o r | warning | cable | 1.0 | FR-CHK-021 | — | 08 §8.1 |
+| EW-POT-025 | Wires whose protection is not known | The wires a supply reaches before any protective device, behind a device drawn as a box too, where nothing states that supply's protection (08 §4.2.1); one finding per supply, naming the wires and the place where it is stated; its fix opens Project properties for the project's supply and the device's Properties for a device that gives a voltage. One finding likewise per protective device that states no rated current, naming the wires behind it; its fix opens its Rated current | safety | o r | warning | project | 1.0 | FR-CHK-021 | — | 08 §8.1 |
+| EW-POT-026 | Earth carried on by a device | A clamp of a device with two protective wires over which alone the earth reaches another device (08 §3.7); one finding per clamp, naming the devices that would lose their earth and the terminal or the bar to join at | safety | o r | warning | potential | 1.0 | — | — | 08 §8.1 |
 
 EW-POT-018 complements EW-PLC-014, which covers module outputs: EW-POT-018 covers PSU and protective-device loads
 such as -102G1 at 20 A and the MICO channels of -102F2 at 6 A. EW-POT-020 needs routed lengths and load currents,
@@ -184,7 +186,7 @@ and -013 are built.
 | EW-LAY-005 | CP pattern incomplete | The CP3D pattern does not cover the device's physical schematic CPs after the macro mapping table; blocks routing of the affected wires | completeness | o r | error | space | 1.0 | FR-LAY-027 | — | 12 §4 |
 | EW-LAY-007 | Clearance violated | A footprint or a duct inside the zone a device's part keeps free, with the side and the amount | conflict | o r | warning | space | 1.0 | FR-LAY-029 | — | 12 §7 |
 | EW-LAY-008 | Duct fill over limit | A duct over the shop's fill limit where it is fullest, on the stored ways | conflict | o r | warning | carrier | 1.0 | FR-LAY-049 | — | 12 §8.6 |
-| EW-LAY-011 | Stale way | Ways that no longer hold, one finding per moved device or changed duct with its wires as targets; supersedes EW-REL-002 for ways and their lengths | completeness | o r | warning/error | space | 1.0 | FR-LAY-046 | D-19 | 12 §8.5 |
+| EW-LAY-011 | Stale way | Ways that no longer hold, one finding per moved device, changed duct or device whose front they run over needlessly, with its wires as targets; supersedes EW-REL-002 for ways and their lengths | completeness | o r | warning/error | space | 1.0 | FR-LAY-046 | D-19 | 12 §8.5 |
 | EW-LAY-012 | Holes too close | Two holes of a surface closer than the workshop's web between holes, a hole closer to the sheet's edge than its edge margin and that web, or a hole off the sheet; it names both holes by their owners | conflict | o r | warning | surface | 0.4.0 | FR-LAY-057 | — | 12 §4 |
 | EW-LAY-013 | Door-swing collision | A door-mounted solid collides during the swing, reported with the angle | conflict | f r | error | space | 1.x | FR-LAY-031 | — | 12 §4 |
 | EW-LAY-014 | Pre-assembled cable too short | A route longer than the cable length minus its connector allowances | conflict | f r | error | space | 1.0 | FR-LAY-050 | D-19 | 12 §4 |
@@ -329,7 +331,8 @@ An import finding records what an importer did or saw; it lives in the import ru
 FR-IMP-041) and appears only in that import's migration report. A live rule reports a condition that is still in
 the model. Where both name the same targets and defect class, the migration report shows one row under the live rule
 ID with the import code as its origin ([14](14-interop.md) §2.5). All rows: kind `import`, mode i, scope the import
-run, defined in 14 §2.5.
+run, defined in 14 §2.5. One EW-IMP rule is live: EW-IMP-124 reads the model, and Check project lists it as long as an
+imported drawing shows other pin numbers than its device's part (doc 07 §3.3.1).
 
 Each EW-IMP rule has a catalogue kind (completeness, conflict or hygiene), mode `r` in the `migration` and `full` schemes, scope the project (the import runs its lineages name), and is waivable like any finding that is not of kind `integrity`: an import finding the user has reviewed is waived rather than left open, and the migration report groups it with the live rules by the same kinds. Where a rule's remedy is deterministic the finding offers it as a quick fix: EW-IMP-103 "Unfreeze the tag" (`fields.set` of `tag.frozen` to null); the others offer none, their remedy asking for a value or a judgement.
 

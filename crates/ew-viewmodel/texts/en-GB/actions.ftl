@@ -57,6 +57,7 @@ command-edit-delete = Delete
 command-edit-paste = Paste
 command-external_ref-create = Create external reference
 command-ip-supply_in = Mark where the supply comes in
+command-symbol-set_function = Say what an imported element is
 command-fields-set = Set property
 command-fields-set_many = Set properties
 command-ip-arrange = Arrange interruption points
@@ -221,6 +222,7 @@ action-part-edit-card = Edit part…
 action-tool-wire = Wire
 action-canvas-activate-alt = Click with Alt at the grid cursor
 action-tool-next-proposal = Next autoconnect proposal
+action-paste-other-strip = Paste on the strip or on a new one
 action-tool-connect-on-move = Connect while moving
 action-layout-route = Route
 tooltip-layout-route = Route the wires of the selection, or of the page. Symbols stay where they are.
@@ -251,6 +253,7 @@ action-ip-external = External reference
 action-ip-continue-on = Continue on page…
 # The selected interruption points are where the supply comes in from another drawing set.
 action-ip-supply-in = Supply comes in here…
+action-symbol-set-function = What it is…
 action-ui-app-menu = App menu
 action-ui-context-menu = Context menu
 # Supply on the Draw tab: what comes in, placed as supply marks in one go.
@@ -900,6 +903,7 @@ action-cable-connect-cores = Connect cores…
 
 # Draw ▸ Connect ▸ Cable…: the selected wires as a cable's cores, in one form.
 action-cable-from-wires = Cable…
+tooltip-cable-from-wires = Select the wires on a page, then choose Cable.
 action-cable-delete = Delete cable (keep wires)
 menu-report-open = Open
 menu-report-edit-columns = Edit columns…
@@ -1050,6 +1054,7 @@ action-plc-module-right = Move module right
 
 # The spacing of a terminal row.
 action-terminals-spacing = Spacing…
+action-terminal-to-strip = Move to strip…
 action-templates-open = Company standards…
 action-project-save-as-template = Save as company standard…
 action-project-check-level = Check level…

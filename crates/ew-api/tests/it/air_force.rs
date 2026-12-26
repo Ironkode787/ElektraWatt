@@ -5,7 +5,7 @@
 //! once a medium reaches them: the typed duty, its refusals in words, its undo, the load share warned above the
 //! project's share (EW-FL-018) and the share of Fluid settings… that clears it.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ew_api::output::{NavKind, NavNode, NavTable, PropertySheet, RowValue, page_layer};
 use ew_api::{AnyCommand, Origin, Session};
@@ -85,12 +85,12 @@ fn give_medium(s: &mut Session) {
     );
 }
 
-/// The row of `table` whose label is `tag`.
+/// The row of `table` that is labelled `tag`, with its location where the table prints it.
 fn row<'a>(table: &'a NavTable, tag: &str) -> &'a NavNode {
     table
         .nodes
         .iter()
-        .find(|n| n.table_row && n.label == tag)
+        .find(|n| n.table_row && n.label.trim_start_matches("+FLD") == tag)
         .unwrap_or_else(|| panic!("no row {tag}"))
 }
 
@@ -240,7 +240,7 @@ fn the_air_consumption_lists_a_supply_its_cylinders_and_its_leakage_in_the_repor
     let rows: Vec<&NavNode> = table.nodes.iter().filter(|n| n.table_row).collect();
     let at = |label: &str| {
         rows.iter()
-            .position(|n| n.label == label)
+            .position(|n| n.label.trim_start_matches("+FLD") == label)
             .unwrap_or_else(|| panic!("no row {label}"))
     };
     // The supply's row heads its cylinders, then its leakage.
@@ -447,24 +447,12 @@ fn runs(items: &[Item]) -> Vec<(i64, String)> {
     out
 }
 
-/// The headings of the columns of `kind` in the language `tag`.
-fn headings(kind: &ew_schema::ReportKind, tag: &str) -> BTreeSet<String> {
-    let lang: ew_mltext::LangTag = tag.parse().expect("a language");
-    ew_reports::Registry::builtin()
-        .get(kind)
-        .expect("the kind")
-        .columns()
-        .iter()
-        .map(|c| ew_derive::text_in(&c.label, Some(&lang)).to_owned())
-        .collect()
-}
-
 /// Doc 11 §8.2 and doc 09 §3.8: on the sample with a medium, a second supply that nothing uses and the cylinders'
 /// duties typed but -201M2's cycles (its Note says why it is not counted), the Air consumption and the Actuator list
-/// made as blocks on folio 910's house table cut no text and print every heading and note at the size folio 910 prints
-/// its table at, in English and in Dutch; the Air consumption prints each supply as a heading across the table.
+/// made as blocks on folio 910's house table cut no text and print every heading, cell and note of a list at one size
+/// (doc 09 §7 item 5), in English and in Dutch; the Air consumption prints each supply as a heading across the table.
 #[test]
-fn the_printed_air_lists_cut_no_text_and_print_their_headings_at_one_size() {
+fn the_printed_air_lists_cut_no_text_and_print_at_one_size() {
     let mut s = sample();
     give_medium(&mut s);
     run(
@@ -531,23 +519,8 @@ fn the_printed_air_lists_cut_no_text_and_print_their_headings_at_one_size() {
         }
         let q = s.query();
         let order = q.get::<PageOrder>(());
-        let house = order
-            .entries
-            .iter()
-            .find(|e| e.folio == "910")
-            .expect("folio 910")
-            .page;
-        let house_sizes: BTreeSet<i64> = runs(&page_layer(&q, house, Layer::Tables).list.items)
-            .into_iter()
-            .map(|(size, _)| size)
-            .collect();
-        let lang: ew_mltext::LangTag = tag.parse().expect("a language");
-        let notes: Vec<String> = ew_reports::air::notes()
-            .iter()
-            .map(|t| ew_reports::words::text(t, Some(&lang)))
-            .collect();
-        for (kind, folio, _) in &lists {
-            let words = headings(kind, tag);
+        for (_, folio, _) in &lists {
+            let mut sizes: BTreeMap<i64, String> = BTreeMap::new();
             let first = folio.to_string();
             let pages: Vec<_> = order
                 .entries
@@ -563,20 +536,9 @@ fn the_printed_air_lists_cut_no_text_and_print_their_headings_at_one_size() {
                     .filter(|f| matches!(f, PageFinding::Table(TableFinding::Overflow { .. })))
                     .collect();
                 assert!(cut.is_empty(), "folio {} ({tag}): {cut:?}", e.folio);
-                // The headings, and the notes' lines (doc 09 §7 item 5: a note wraps, it never shrinks).
-                let shrunk: Vec<(i64, String)> = runs(&layer.list.items)
-                    .into_iter()
-                    .filter(|(size, text)| {
-                        let note = text.len() > 12 && notes.iter().any(|n| n.contains(text.as_str()));
-                        (words.contains(text) || note) && !house_sizes.contains(size)
-                    })
-                    .collect();
-                assert!(
-                    shrunk.is_empty(),
-                    "folio {} ({tag}): headings {shrunk:?} against {house_sizes:?}",
-                    e.folio
-                );
+                sizes.extend(runs(&layer.list.items));
             }
+            assert_eq!(sizes.len(), 1, "folio {first} ({tag}): {sizes:?}");
         }
     }
     // A supply prints as its group's header across the table.
@@ -617,7 +579,7 @@ fn the_printed_air_lists_cut_no_text_and_print_their_headings_at_one_size() {
     assert!(offered.contains("air_min") && !offered.contains("tubes"));
     assert_eq!(
         ew_reports::csv::row_texts(&q, &set, head)[0],
-        "Compressed air · 6 bar · 19.6 Nl/min · from -201X1:1"
+        "Compressed air · 6 bar · 19,6 Nl/min · vanaf +CAB-201X1:1"
     );
 }
 
@@ -653,7 +615,7 @@ fn a_cushioned_magnetic_cylinder_counts_as_the_plain_double_acting_one() {
     };
     let plain = tables("ew.fn.cylinder-double-acting");
     let counted = |label: &str| {
-        let rows = plain[1].iter().find(|(l, _)| l == label);
+        let rows = plain[1].iter().find(|(l, _)| l.ends_with(label));
         rows.expect("in the air consumption")
             .1
             .iter()
@@ -666,4 +628,54 @@ fn a_cushioned_magnetic_cylinder_counts_as_the_plain_double_acting_one() {
         plain[1]
     );
     assert_eq!(tables("ew.fn.cylinder-double-acting-cushioned-magnetic"), plain);
+}
+
+/// R2-23: Air consumption and force prints Load N by default (on the Air tab, on its page and in CSV).
+#[test]
+fn air_consumption_prints_the_typed_load_by_default() {
+    let mut s = sample();
+    give_medium(&mut s);
+    let m1 = device(&s, "-201M1");
+    run(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [m1.to_string()], "path": "duty.load", "value": "120"}),
+    );
+    let table = s.navigator_table(NavKind::Air);
+    assert_eq!(cell(&table, row(&table, "-201M1"), "load"), "120");
+    assert_eq!(cell(&table, row(&table, "-201M2"), "load"), "");
+
+    let columns = ew_reports::Registry::builtin()
+        .get(&ew_schema::ReportKind::AirConsumption)
+        .expect("air_consumption")
+        .columns();
+    let load = columns
+        .iter()
+        .find(|c| c.key == "load")
+        .expect("Load column present");
+    assert!(
+        !load.offered,
+        "Load prints by default on Air consumption and force"
+    );
+
+    // On the sample's page 932, the Load N heading and the sample's typed loads (250, 300) print by default.
+    let sample = crate::common::sample();
+    let q = sample.query();
+    let p932 = q
+        .get::<PageOrder>(())
+        .entries
+        .iter()
+        .find(|e| e.folio == "932")
+        .expect("folio 932")
+        .page;
+    let printed: Vec<String> = runs(&page_layer(&q, p932, Layer::Tables).list.items)
+        .into_iter()
+        .map(|(_, t)| t)
+        .collect();
+    assert!(
+        printed.iter().any(|t| t == "Load N"),
+        "heading on 932: {printed:?}"
+    );
+    assert!(printed.iter().any(|t| t == "250"), "250 N on 932: {printed:?}");
+    assert!(printed.iter().any(|t| t == "300"), "300 N on 932: {printed:?}");
 }

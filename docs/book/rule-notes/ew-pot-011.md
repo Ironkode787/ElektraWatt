@@ -18,7 +18,8 @@ In a new project, draw two junctions on one wire and feed the line from both sid
 
 ## How to fix
 
-The wiring order (Chain or Star) is on the junction's row in the property grid. There is no quick fix.
+Right-click the junction and choose Junction sequence…: the first wire of the sequence is the one that feeds it, and Wiring
+is Star or Chain. The junction's Wiring and Sequence rows in Properties open the same dialog. There is no quick fix.
 
 ## Waiving
 

@@ -9,8 +9,7 @@
 //! terminal's rack in the station view in `shell/plc/station.rs`.
 
 use ew_api::commands::{
-    Command as _, DrawSlots, FixCommand, OccupancyParam, PositionRow, ScrewIn, SetPositions,
-    SetValveOccupancy, TurnRound, ValveStateParam,
+    Command as _, DrawSlots, FixCommand, ScrewIn, SetPositions, SetValveOccupancy, TurnRound,
 };
 use ew_api::output::{Id, Uuid};
 use ew_api::symbols::MlText;
@@ -25,6 +24,7 @@ use crate::shell::whole::{Area, run_handler};
 use crate::shell::{Dialog, Mode, Outcome, failed};
 use crate::strings;
 use crate::strings::Key;
+use crate::tools::PartChoice;
 use ew_api::AnyCommand;
 use ew_api::commands::DefineMedium;
 use ew_api::commands::FixAll;
@@ -71,7 +71,7 @@ impl Area<State> {
     }
 
     /// `fluid.valve_add {module, position}` (doc 11 §7): a valve terminal's Add valve at position
-    /// n: one `valve.set_occupancy` with the part of its other valves, else the libraries' valve for its positions
+    /// n: one `valve.set_occupancy` with the part and variant of its other valves, else the libraries' valve for its positions
     /// (embedded with it), then the new valve's symbol on the pointer when the page shown takes it, so that a click
     /// places it; a toast names the valve and its position, and asks for the click only where the valve is not drawn in
     /// its cell.
@@ -87,9 +87,12 @@ impl Area<State> {
         // The position is the script's or the menu's parameter: the engine reads it and refuses one past its range.
         let mut params = json!({
             "module": module.to_string(), "position": position,
-            "occupancy": { "valve": { "state": "used", "part": part.to_string() } },
+            "occupancy": { "valve": { "state": "used", "part": part.copy.to_string() } },
         });
-        let copies = valve_copies(session, module, part);
+        if let Some(variant) = &part.variant {
+            params["occupancy"]["valve"]["part_variant"] = json!(variant);
+        }
+        let copies = valve_copies(session, module, part.copy.as_uuid());
         if !copies.is_empty() {
             params["copies"] = Value::Array(copies);
         }
@@ -103,8 +106,9 @@ impl Area<State> {
         let valve = session.valve_at(module, position);
         let tag = valve.and_then(|v| session.device_tag(v)).unwrap_or_default();
         let module_tag = session.device_tag(module).unwrap_or_default();
-        // On a terminal drawn as its positions the valve stands in its cell already: nothing goes on the pointer.
-        let seated = session.drawn_as_positions(module);
+        // On a terminal drawn as its positions the valve stands in its cell already: nothing goes on the pointer. One
+        // whose own symbol stands on another grid than the page does not.
+        let seated = valve.is_some_and(|v| session.valve_in_cell(v));
         let said = if seated {
             key!("toast-valve-seated")
         } else {
@@ -201,7 +205,14 @@ impl Area<State> {
         };
         if p.contains_key("part") {
             let part = or_return!(self.record_param(p, "part"));
-            return self.fill_cell(fill, part);
+            let choice = self.catalogue().and_then(|cat| {
+                let row = cat.parts.iter().find(|r| r.copy == part)?;
+                Some(PartChoice::of(row))
+            });
+            let Some(choice) = choice else {
+                return failed(key!("error-bad-param"), &["part"]);
+            };
+            return self.fill_cell(fill, &choice);
         }
         let out = run_handler!(self, "tool.place_part", &Map::new());
         if out == Outcome::Done
@@ -213,28 +224,67 @@ impl Area<State> {
         out
     }
 
-    /// Puts valve part `part` on the position `fill` names, as the terminal's positions table fills one: one
-    /// `valve.set_positions` row, one undo step. A valve made there is named and seated in its cell as every valve of a
-    /// terminal is (N-FL-2: `-2K1-Q3`); a blanking plate there goes; a valve of another part takes the part in place
-    /// (its tag and tubes stay). Its notice says what the position held and holds.
-    pub(in crate::shell) fn fill_cell(&mut self, fill: crate::tools::CellFill, part: Uuid) -> Outcome {
+    /// Puts a valve of the part and variant `choice` on the position `fill` names, as the terminal's positions table
+    /// fills one: one `valve.set_positions` row, one undo step. A valve made there is named and seated in its cell as
+    /// every valve of a terminal is (N-FL-2: `-2K1-Q3`); a blanking plate there goes; a valve of another part takes the
+    /// part in place (its tag and tubes stay), one of that part with another variant has its variant changed alone, by
+    /// the edit the Variant row of Properties makes. Its notice says what the position held and holds.
+    pub(in crate::shell) fn fill_cell(
+        &mut self,
+        fill: crate::tools::CellFill,
+        choice: &PartChoice,
+    ) -> Outcome {
         self.tools.picker = None;
         let Some(session) = self.project_session() else {
             return Outcome::refused(key!("reason-no-project"));
         };
-        let copies = valve_copies(session, fill.module, part);
-        self.run_logged(&SetPositions {
-            terminal: Id::from_uuid(fill.terminal),
-            rows: vec![PositionRow {
-                module: Some(Id::from_uuid(fill.module)),
-                position: fill.position,
-                holds: OccupancyParam::Valve {
-                    state: ValveStateParam::Used,
-                    part: Some(Id::from_uuid(part)),
+        let held = session.valve_at(fill.module, u64::from(fill.position));
+        let of_the_part = held.filter(|v| {
+            let q = session.query();
+            let own = q.devices().get(Id::from_uuid(*v)).and_then(|d| d.own_part());
+            own.is_some_and(|u| {
+                u.part.copy.as_uuid() == choice.copy()
+                    && u.part.variant.as_ref().map(ew_api::symbols::Ident::as_str) != choice.variant()
+            })
+        });
+        if let Some(valve) = of_the_part {
+            let edit = session.layout_edit(&ew_api::output::LayoutEdit {
+                kind: "device".to_owned(),
+                target: valve,
+                others: Vec::new(),
+                row: "derived.variant".to_owned(),
+                text: choice.variant().unwrap_or_default().to_owned(),
+            });
+            return match edit {
+                Ok(cmd) => self.run_logged(&cmd),
+                Err(e) => Outcome::Failed {
+                    message: crate::shell::tools::layout_edit_words(&e),
                 },
+            };
+        }
+        let copies = valve_copies(session, fill.module, choice.copy());
+        let mut params = json!({
+            "terminal": fill.terminal.to_string(),
+            "rows": [{
+                "module": fill.module.to_string(),
+                "position": fill.position,
+                "holds": { "valve": choice.target(json!({ "state": "used" })) },
             }],
-            copies,
-        })
+        });
+        if !copies.is_empty() {
+            params["copies"] = Value::Array(copies);
+        }
+        let out = self.run_logged(&AnyCommand::named::<SetPositions>(params));
+        if out == Outcome::Done && !self.tools.commit_notices.is_empty() {
+            let said: Vec<String> = self
+                .tools
+                .commit_notices
+                .iter()
+                .map(|n| strings::sentence(n))
+                .collect();
+            self.notify(said.join(" "), true);
+        }
+        out
     }
 
     /// `fluid.draw_solenoid {function, page?}`: a valve's Draw solenoid 14 on this page… or on an

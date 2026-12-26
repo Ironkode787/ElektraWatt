@@ -35,8 +35,8 @@ pub trait HoldTexts {
 pub struct HeldTexts {
     /// Each kept place that changes: the representation, the slot, and its box or none where the text is free again.
     pub kept: Vec<(Id<Representation>, u16, Option<Bounds>)>,
-    /// What the person is told of the texts that stepped aside.
-    pub notice: Option<Text>,
+    /// What the person is told of the pages as the edit draws them: texts that stepped aside, pins on one point.
+    pub notices: Vec<Text>,
 }
 
 /// Reads the pages of a move to another page as they print (doc 06a §6.1), which this crate cannot. An engine without

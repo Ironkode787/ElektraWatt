@@ -20,9 +20,9 @@ white by the colour profile.
 
 ## How to fix
 
-Choose the finding's fix, Add the generic stock, which adds the usual sizes and colours after your own. Where the generic
-stock has none of the wires, the fix is Edit stock…: add a wire part of the size and colour there, or give the wire a
-part in its Properties.
+Choose the finding's fix, Add the generic stock, which adds the starter's wires after your own; the button's
+tooltip in Parts, under Workshop stock, names their sizes. Where the generic stock has none of the wires, the fix is
+Edit stock…: add a wire part of the size and colour there, or give the wire a part in its Properties.
 
 ## Waiving
 

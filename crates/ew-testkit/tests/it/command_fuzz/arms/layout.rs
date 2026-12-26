@@ -900,9 +900,8 @@ pub(super) fn workshop_hole_set(_live: &Live, rng: &mut SplitMix64) -> Option<St
 
 /// Every carrier's hole choice names a fixing hole its carrier has.
 fn choices_name_fixings(q: &ew_derive::Q) -> Result<(), String> {
-    let workshop = &q.project().settings.workshop;
     for (id, c) in q.table::<ew_schema::Carrier>().iter() {
-        let holes = ew_derive::layout::carrier_fixings(c, workshop).len();
+        let holes = ew_derive::layout::carrier_fixings(q, id).len();
         if let Some(h) = c.hole_choices.iter().find(|h| usize::from(h.index) >= holes) {
             return Err(format!(
                 "carrier {} has a choice of hole {} of {holes}",

@@ -50,7 +50,8 @@ with connection points turned a quarter places its slot texts that print level a
   its body from its top, the tag first.
 - The body is the bounds of the graphics and of the static texts' anchors, and a step above or below the point of
   each pin's designation that prints there. Each text stands a quarter step clear of it and a line (a step and a half,
-  the starter symbols' pitch) from the one before; only the texts that print take a line.
+  the starter symbols' pitch, or the height of the line before where that is more:
+  [06a](06a-texts-window.md) §5.6.1) from the one before; only the texts that print take a line.
 - A pin's designation keeps its place at its pin (step 3 above). A text a person dragged keeps its place and the
   alignment of its slot (`slot_align`), the alignment its position was stored with, so a project made before these
   places prints it where it did; a drop stores the anchor that gives that alignment the box the ghost showed
@@ -105,7 +106,9 @@ rows of `part_fn`. Symbols, FnDefs and the other library items are rows of `item
 2. `pn_norm` prefix;
 3. trigram match (queries of three or more characters; the trigram tokenizer cannot match shorter ones);
 4. FTS5 `bm25` over `part_text`, with column weights in column order pn 10, type 6, manufacturer 3, aliases 3,
-   descr 1, keywords 2, class_names 1.
+   descr 1, keywords 2, class_names 1: every word typed starts a word of the part;
+5. a word typed stands inside a word ("button" in "Pushbutton"). Tiers 4 and 5 are one rule, `ew_mltext::found`, which
+   the index, the search of the parts a project holds and Insert device ask.
 
 Inside a tier, favourites and parts "used in this project" come first. Ties break by natural sort (`ew_natural`).
 
@@ -114,9 +117,11 @@ Inside a tier, favourites and parts "used in this project" come first. Ties brea
 contactor first (its description names an auxiliary contact). The dialog searches what a part already carries; no
 part gets new data and no list of synonyms is kept.
 - *Its words:* the part number (tiers 1 to 3), and the type, the manufacturer, the description in every language and
-  the keywords (tier 4; a held copy's description in every language too). A row shows the description in one
-  language, the window's, else English, else the first (`ew_derive::text_in`), never every language joined;
-  the device browser and Properties' list of library parts show it in the project's language by the same order.
+  the keywords (tiers 4 and 5; a held copy's description in every language too). The keywords hold the part's data, so
+  "motor 400" and "motor 400V" find the motor for 400 V, and "cable 2.5mm2" the cables of 2.5 mm². A row shows the
+  description in one language, the window's, else English, else the first (`ew_derive::text_in`), never every language
+  joined; the device browser and Properties' list of library parts show it in the project's language by the same
+  order.
 - *What it is for:* the window reads from the text the function categories and contact kinds it names. A category is
   named when every typed word starts one of its words, or (from four letters) stands inside one, its words being its
   `function-category-<key>` text in English and Dutch and its key split at its capitals ("sensor" names Position
@@ -132,7 +137,9 @@ part gets new data and no list of synonyms is kept.
 
 **What fits** (FR-PRT-015, FR-DEV-033). When a part is chosen for a device, an offer fits when its template has a
 function that its main function can become (the same FnDef, else the same first two category levels and contact
-kind), with every connection point the device has wired (its designation, natural-normalised), and each such clamp
+kind), with every connection point the device has wired (the pin of its function in the piece it takes: the + of a
+supply is the +1 of a part with two; of a function that has a part's piece already, the pin of the name that part gives
+it; [07-behaviour-libraries](07-behaviour-libraries.md) §3.3.1), and each such clamp
 takes the wires on it: their effective cross-sections ([08](08-connections-terminals-cables.md) §4) lie in its
 `csa_min` … `csa_max`. A clamp without a range takes any wire, and the offer says that its clamp sizes are not
 given (its row's badge "clamp sizes not given", `PartOffer::clamps_unsized` from `ew_derive::fit_report`). An offer
@@ -140,13 +147,17 @@ that does not fit says why in one sentence, the first reason found in this order
 function kinds' navigator names them ("A part of another kind: A1A2 coil, not 1P MCB"; without both definitions at
 hand, "its function is not the device's"), a pin it lacks ("It has no pin 4; -101F1:4 is
 wired"), a clamp's size ("Its clamp 2 takes 0.5 to 1.5 mm²; wire 102.1 is 2.5 mm²"). For several devices (a
-strip's terminals without a part, a selection of several) an offer fits when it fits every one; where it does not,
+strip's terminals without a part, a selection of several) an offer fits when it fits every one, each by its own main
+function; where it does not,
 its reason says for how many and names the first it does not fit ("Does not fit 3 of 12; -X1:4: Its clamp 1 takes
 0.5 to 1.5 mm²; wire 7 is 2.5 mm²"); an offer that fits some of the devices only stands, and the dialog's right side
 says so, and that Replace gives it to every one of them all the same ("It fits only some of them. Replace gives it to
 all of them." with that reason, marked), never "It can stand there" over it. The
 dialog lists the offers that fit, and the others on request, greyed, each
-with its reason (§5.11); where the device has no function to fit yet, every part is offered. The fit says what can
+with its reason (§5.11); where the device has no function to fit yet, every part is offered, except that a cable, a
+cabinet, its mounting plate and a blanking plate take parts of their own kind alone (`ew_derive::kind_misfit`, a cable
+one with a core for each wire besides), and the line under the part chosen says which (`ew_derive::kind_stands`), never
+that any part can stand there. The fit says what can
 stand at the device on the schematic; what follows for the cabinet (a wider part on its rail, another way of
 mounting) is no misfit: it is shown with the offer and made by the Replace (§5.11). The fit reads
 the part itself (a library part's document, a held part's copy; `ew_derive::part_fit`) and the device's wires through

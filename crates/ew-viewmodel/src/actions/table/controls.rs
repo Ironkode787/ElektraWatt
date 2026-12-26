@@ -1630,14 +1630,4 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         None,
         |s, p| s.lens_mut::<parts::State>().act_symbol("scratch", p),
     )),
-    // The editor's offer for a draft saved to a library and unchanged since.
-    hidden(act(
-        "symbol.new_page",
-        Command,
-        Menu::Edit,
-        &[],
-        writable,
-        None,
-        |s, p| s.lens_mut::<parts::State>().act_symbol("new_page", p),
-    )),
 ];

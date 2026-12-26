@@ -183,7 +183,7 @@ fn route_that_lays_nothing_removes_the_ways_of_wires_the_cabinet_no_longer_lays(
     let wires = stdout(&t.ew(&["export", "wires", &p]));
     let number = wires
         .lines()
-        .find_map(|l| l.split_once(",-101Q1,2,-103F1,1,"))
+        .find_map(|l| l.split_once(",+CAB-101Q1,2,+CAB-103F1,1,"))
         .and_then(|(before, _)| before.rsplit(',').next())
         .expect("the wire -101Q1:2 to -103F1:1")
         .to_owned();

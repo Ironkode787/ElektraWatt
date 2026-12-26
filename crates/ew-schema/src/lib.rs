@@ -218,7 +218,7 @@ pub use text_style::{
     check_text_styles, draws_terminal, effective_text_styles, em_for_cap, new_project_text_styles, qet_px_em,
     slot_default_style, standard_text_style, text_style_entry, text_style_group, text_style_size_ok,
 };
-pub use track::{from_value_open, from_value_tracked, parse_value, refused_cause};
+pub use track::{from_value_open, from_value_tracked, from_value_typed, parse_value, refused_cause};
 pub use value::{
     AnyId, Bounds, ColourCode, ColourSpec, Csa, Date, Endpoint, IecColour, LibRef, PartRef, PartUse,
     Quantity, Sha256, Slot, SourceRef, StructureAssignment, TechVal, TechValue, Unit,

@@ -225,10 +225,10 @@ fn one_truth_every_reader_of_the_part_lines_follows() {
     let line = parts
         .csv
         .lines()
-        .find(|l| l.starts_with("data,-X1011,") && l.contains("End bracket"))
+        .find(|l| l.starts_with("data,+CAB-X1011,") && l.contains("End bracket"))
         .expect("-X1011's bracket line");
     // The offered Order number, Type and GTIN follow empty: the placeholder has none.
-    assert_eq!(line, "data,-X1011,1,pc,TBD,TBD,End bracket,,,");
+    assert_eq!(line, "data,+CAB-X1011,1,pc,TBD,TBD,End bracket,,,");
     let devices = row_export(&q, &RowExport::Kind("device_list".to_owned()), None).expect("the device list");
     let line = devices
         .csv

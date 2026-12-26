@@ -458,3 +458,140 @@ fn a_failed_export_never_removes_an_earlier_identical_file() {
     assert_eq!(files.keys().collect::<Vec<_>>(), ["power.symbol.json"]);
     assert_eq!(files["power.symbol.json"], earlier);
 }
+
+/// Parts drawn with it (`Session::parts_drawn_with`) asks `ew_derive::placed_symbol`: for a custom function with two
+/// symbols and no starter symbol, an unnamed part is listed under the first by key alone; for a starter function, a
+/// part whose named symbol is absent falls back to the starter symbol while one with an own symbol at hand stays on its
+/// own symbol.
+#[test]
+fn parts_drawn_with_follows_placed_symbol() {
+    use ew_api::{NewProjectKind, ProjectTemplate, Session, SessionOptions};
+    use ew_ids::Id;
+    use ew_schema::{Extra, Kind, LibRef};
+
+    let (_dir, mut registry, lib) = library("parts-drawn-with");
+    let lib_ref = |library: Uuid, item: Uuid| LibRef {
+        library: Id::from_uuid(library),
+        item: Id::from_uuid(item),
+        version_req: "^1.0".into(),
+        extra: Extra::new(),
+    };
+    let make_part =
+        |registry: &mut Registry, item_u128: u128, number: &str, fndef: &LibRef, own: Option<&LibRef>| {
+            let item = Uuid::from_u128(item_u128);
+            let id: Id<ew_schema::Part> = ew_ids::v5::lib_copy_id(lib, item);
+            let mut piece = json!({ "fndef": fndef, "main": true });
+            if let Some(s) = own {
+                piece["symbol"] = serde_json::to_value(s).unwrap();
+            }
+            let mut v = json!({
+                "$k": "part",
+                "id": id,
+                "library_id": lib,
+                "item_id": item,
+                "version": "1.0.0",
+                "sha256": format!("sha256:{}", "0".repeat(64)),
+                "kind": "device",
+                "part_number": number,
+                "manufacturer": { "library": lib, "item": lib, "version_req": "*" },
+                "function_template": [piece],
+            });
+            let doc = LibDocument::from_value(v.clone()).unwrap();
+            v["sha256"] = json!(ew_schema::Sha256(ew_format::library_copy_hash(&doc).unwrap()).to_string());
+            let doc = LibDocument::from_value(v).unwrap();
+            registry.write(lib, &[doc]).unwrap();
+        };
+
+    // Two symbols for one custom FnDef with no starter symbol: only the first by key draws an unnamed part.
+    let mut first = block();
+    first.key = "aa.widget".into();
+    first
+        .publish(&mut registry, lib, &mut ew_ids::SystemSource)
+        .unwrap();
+    let aa_sym = symbol(&registry, lib, "aa.widget");
+    let custom_fn = aa_sym.item.fndef.clone();
+    let mut second = SymbolDraft::fork(&registry, &aa_sym, "zz.widget").unwrap();
+    second.function_ref = Some(custom_fn.clone());
+    second
+        .publish(&mut registry, lib, &mut ew_ids::SystemSource)
+        .unwrap();
+    let zz_sym = symbol(&registry, lib, "zz.widget");
+    assert_eq!(
+        zz_sym.item.fndef, custom_fn,
+        "both symbols draw the same custom FnDef"
+    );
+    make_part(&mut registry, 0x101, "WDG-1", &custom_fn, None);
+
+    // Starter coil function: a part whose named symbol is missing falls back to the starter coil; one whose own symbol
+    // is present stays under its own symbol.
+    let starter_id = ew_schema::starter::LIBRARY;
+    let starter_coil = registry
+        .documents(starter_id, Kind::Symbol)
+        .into_iter()
+        .find_map(|d| match d {
+            LibDocument::Symbol(s)
+                if s.item
+                    .meta
+                    .key
+                    .as_ref()
+                    .is_some_and(|k| k.as_str() == "ew.iec.coil") =>
+            {
+                Some(s)
+            }
+            _ => None,
+        })
+        .expect("starter coil");
+    let coil_fn = LibRef {
+        extra: Extra::new(),
+        ..starter_coil.item.fndef.clone()
+    };
+    let starter_coil_ref = lib_ref(starter_id, starter_coil.item_id.as_uuid());
+
+    let mut own_coil = SymbolDraft::fork(&registry, &starter_coil, "user.coil-own").unwrap();
+    own_coil.function_ref = Some(coil_fn.clone());
+    own_coil
+        .publish(&mut registry, lib, &mut ew_ids::SystemSource)
+        .unwrap();
+    let own_coil_sym = symbol(&registry, lib, "user.coil-own");
+    assert_eq!(
+        (own_coil_sym.item.fndef.library, own_coil_sym.item.fndef.item),
+        (coil_fn.library, coil_fn.item),
+        "own coil draws the starter coil FnDef"
+    );
+    let own_coil_ref = lib_ref(lib, own_coil_sym.item_id.as_uuid());
+    let missing_ref = lib_ref(lib, Uuid::from_u128(0xdead_beef));
+
+    make_part(&mut registry, 0x102, "COIL-MISSING", &coil_fn, Some(&missing_ref));
+    make_part(&mut registry, 0x103, "COIL-OWN", &coil_fn, Some(&own_coil_ref));
+
+    let mut session = Session::new_project(
+        ProjectTemplate::Builtin,
+        NewProjectKind::Schematic,
+        SessionOptions::default(),
+    )
+    .unwrap();
+    *session.libraries_mut() = registry;
+
+    let numbers = |s: &Session, sym: Option<&LibRef>, fndef: &LibRef| -> Vec<String> {
+        s.parts_drawn_with(sym, fndef)
+            .into_iter()
+            .map(|p| p.number)
+            .collect()
+    };
+    let aa_ref = lib_ref(lib, aa_sym.item_id.as_uuid());
+    let zz_ref = lib_ref(lib, zz_sym.item_id.as_uuid());
+    assert_eq!(numbers(&session, Some(&aa_ref), &custom_fn), ["WDG-1"]);
+    assert_eq!(numbers(&session, Some(&zz_ref), &custom_fn), Vec::<String>::new());
+    assert_eq!(numbers(&session, None, &custom_fn), Vec::<String>::new());
+
+    let starter_parts = numbers(&session, Some(&starter_coil_ref), &coil_fn);
+    assert!(
+        starter_parts.iter().any(|n| n == "COIL-MISSING"),
+        "{starter_parts:?}"
+    );
+    assert!(
+        !starter_parts.iter().any(|n| n == "COIL-OWN"),
+        "{starter_parts:?}"
+    );
+    assert_eq!(numbers(&session, Some(&own_coil_ref), &coil_fn), ["COIL-OWN"]);
+}

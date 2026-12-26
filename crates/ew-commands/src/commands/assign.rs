@@ -556,6 +556,12 @@ impl Command for AssignPart {
                     tx.update::<Device>(*d, |dev| dev.parts = parts)?
                 }
             }
+            // The own part chosen again: a device that had it before its functions were its part's (one imported by an
+            // earlier version) gets what it lacks of them (doc 07 §3.3 rule 3).
+            if self.mode != AssignModeParam::Append && own_before == Some(self.part) {
+                let dev = tx.require::<Device>(*d)?;
+                crate::normalise::part_functions::take_entries(tx, &dev)?;
+            }
             // A cable takes its cores from its own part (`Device::own_part`): only where that use changed, never from an
             // added part.
             let own_after = tx.require::<Device>(*d)?.own_part().map(|u| u.part.copy);
@@ -629,7 +635,10 @@ const NAMED_WIRES: usize = 6;
 /// the wires it protects and its pins' roles type their potentials (doc 08 §4.2), so a part change restyles wires it
 /// does not touch, and the lists' wire rows and ferrules with them: said where the part changes (`part.assign`, a
 /// device's parts set in Properties, `part.edit_copy`, `library.update`) with `by_part`, and where a device's own
-/// technical value changes (its Rated current typed in Properties) without. A wire is named by its wire number.
+/// technical value changes (its Rated current typed in Properties) without. A protective device whose rating rose says
+/// too which wires before it are now too thin for it, where nothing protects them. A wire is named by its wire number. With
+/// `by_part`, the cores of a cable that take another size from its part ([`crate::commands::terminal::cores_from_part`])
+/// are said too, a notice per cable and change, each core by its designation.
 pub(crate) fn restyled_wires(tx: &mut TxBuilder<'_>, by_part: bool) -> Result<Vec<ew_l10n::Text>, CmdError> {
     use std::collections::BTreeMap;
     let looks = |q: &ew_derive::Q| -> BTreeMap<Id<ew_schema::Connection>, String> {
@@ -653,7 +662,9 @@ pub(crate) fn restyled_wires(tx: &mut TxBuilder<'_>, by_part: bool) -> Result<Ve
     };
     let base = ew_derive::Q::new(tx.base_model());
     let before = looks(&base);
-    let after = looks(&ew_derive::Q::new(tx.planning_model()?));
+    let now = ew_derive::Q::new(tx.planning_model()?);
+    let after = looks(&now);
+    let raised = ew_derive::raised_ratings(&base, &now);
     let numbers = base.get::<ew_derive::WireNumbers>(());
     let mut changes: BTreeMap<(String, String), Vec<String>> = BTreeMap::new();
     for (wire, was) in &before {
@@ -669,25 +680,65 @@ pub(crate) fn restyled_wires(tx: &mut TxBuilder<'_>, by_part: bool) -> Result<Ve
             _ => {}
         }
     }
-    Ok(changes
+    let named = |mut names: Vec<String>| {
+        names.sort_by(|a, b| ew_mltext::natural_cmp(a, b));
+        let more = names.len().saturating_sub(NAMED_WIRES);
+        let mut named: Vec<ew_l10n::TextArg> = names
+            .into_iter()
+            .take(NAMED_WIRES)
+            .map(ew_l10n::TextArg::Plain)
+            .collect();
+        if more > 0 {
+            named.push(text!("notice-part-wires-more", more.to_string()).into());
+        }
+        crate::words::and_list(named)
+    };
+    let mut thin = Vec::new();
+    for r in raised {
+        let wires: Vec<String> = (r.wires.iter())
+            .filter_map(|w| Some(numbers.number(*w)?.label.clone()))
+            .collect();
+        if !wires.is_empty() {
+            let device = crate::words::device(tx, r.device);
+            let current = r.current.to_string();
+            thin.push(text!("notice-wires-before-thin", named(wires), device, current));
+        }
+    }
+    let mut out: Vec<ew_l10n::Text> = changes
         .into_iter()
-        .map(|((was, now), mut wires)| {
-            wires.sort_by(|a, b| ew_mltext::natural_cmp(a, b));
-            let more = wires.len().saturating_sub(NAMED_WIRES);
-            let mut named: Vec<ew_l10n::TextArg> = wires
-                .into_iter()
-                .take(NAMED_WIRES)
-                .map(ew_l10n::TextArg::Plain)
-                .collect();
-            if more > 0 {
-                named.push(text!("notice-part-wires-more", more.to_string()).into());
-            }
-            let wires = crate::words::and_list(named);
+        .map(|((was, now), wires)| {
             if by_part {
-                text!("notice-part-wires", wires, was, now)
+                text!("notice-part-wires", named(wires), was, now)
             } else {
-                text!("notice-rating-wires", wires, was, now)
+                text!("notice-rating-wires", named(wires), was, now)
             }
         })
-        .collect())
+        .collect();
+    if by_part {
+        let mut cores: BTreeMap<(Id<Device>, String, String), Vec<String>> = BTreeMap::new();
+        for core in tx.iter::<ew_schema::Conductor>() {
+            let size = |c: &ew_schema::Conductor| c.csa.as_ref().and_then(ew_derive::text::csa_with_unit);
+            let Some(was) = base
+                .table::<ew_schema::Conductor>()
+                .get(core.id)
+                .and_then(|c| size(c))
+            else {
+                continue;
+            };
+            if let Some(now) = size(&core).filter(|now| *now != was) {
+                (cores.entry((core.cable, was, now)).or_default()).push(core.core.as_str().to_owned());
+            }
+        }
+        out.extend(cores.into_iter().map(|((cable, was, now), cores)| {
+            text!(
+                "notice-part-cores",
+                named(cores),
+                was,
+                now,
+                crate::words::device(tx, cable)
+            )
+        }));
+    }
+    out.extend(thin);
+    Ok(out)
 }

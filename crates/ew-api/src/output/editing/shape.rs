@@ -13,18 +13,22 @@ use ew_derive::{FunctionCps, Q};
 use ew_dl::{ItemKind, PathEl};
 use ew_ids::{Id, Uuid};
 use ew_library::starter;
-use ew_schema::{ContactKind, Device, Dir4, FnDef, Function, LibCopy, LibDocument, SymbolDef};
+use ew_schema::{
+    ContactKind, Device, Dir4, FnDef, Function, LibCopy, LibDocument, RepType, SymbolDef, TemplateFn,
+};
 use ew_units::{Orient2, Pt2, Rect};
 
 use super::OUTLINE_TOLERANCE_NM;
 use super::catalogue::{
-    CatalogueInterface, box_symbol, drawn_page, fndef_of, key_or_id, part_interfaces, part_valve_def,
-    rep_type_word, starter_docs, starter_fndef, starter_symbol,
+    CatalogueInterface, drawn_page, fndef_of, key_or_id, part_interfaces, part_valve, rep_type_word,
+    starter_docs, starter_fndef, starter_symbol,
 };
 use super::embeds::starter_id;
 use crate::Session;
 use crate::geometry::Dir;
+use crate::library_ops::symbol_to_bring;
 use crate::output::join::fndef_copy;
+use crate::output::navigators::followed_entry;
 
 /// A symbol copy's shape at orientation A (R0), relative to its insertion point, in page nm.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -408,11 +412,20 @@ impl Session {
                 LibDocument::Symbol(s) if s.id.as_uuid() == copy => Some(s),
                 _ => None,
             })?;
-        let def = match self.libraries().resolve(&symbol.item.fndef).ok()? {
-            LibDocument::Fndef(f) => Some(Arc::new(f)),
-            _ => None,
+        self.symbol_copy_shape(&symbol)
+    }
+
+    /// The shape of `symbol`, a copy the project need not hold ([`Session::symbol_shape`]): its designations from the
+    /// embedded FnDef, else the library's; `None` where neither has it.
+    pub fn symbol_copy_shape(&self, symbol: &LibCopy<SymbolDef>) -> Option<SymbolShape> {
+        let def = match fndef_of(&self.query(), &symbol.item.fndef) {
+            Some(def) => def,
+            None => match self.libraries().resolve(&symbol.item.fndef).ok()? {
+                LibDocument::Fndef(f) => Arc::new(f),
+                _ => return None,
+            },
         };
-        Some(shape_with(copy, &symbol.item, def))
+        Some(shape_with(symbol.id.as_uuid(), &symbol.item, Some(def)))
     }
 
     /// The copy ID the starter symbol `key` has once embedded, `v5(NS_LIBCOPY, library ‖ item)` (the ID of its
@@ -429,8 +442,8 @@ impl Session {
     /// valve FnDef of every valve of the terminal of `device` (the terminal or one of its modules; `None` for a terminal
     /// not made yet) and of every part of `parts` (a valve about to take a position), and for the terminal's supply (its
     /// own, else the starter's supply FnDef, `ew_derive::is_supply_def`), on the grid of each page the terminal is drawn
-    /// as its positions on and of `page`: the starter fluid symbol that draws it and its FnDef, each when the project
-    /// embeds none ([`box_symbol`]). Empty when nothing is missing.
+    /// as its positions on and of `page`: the fluid symbol that draws it and its FnDef, each when the project does not
+    /// embed it ([`symbol_to_bring`]). Empty when nothing is missing.
     pub fn cell_copies(
         &self,
         device: Option<Uuid>,
@@ -452,8 +465,9 @@ impl Session {
             .and_then(|p| q.pages().get(Id::from_uuid(p)).map(|p| p.grid))
             .into_iter()
             .collect();
-        let mut defs: Vec<Id<FnDef>> = Vec::new();
-        let def_of = |f: Id<Function>| q.functions().get(f).map(|f| f.def);
+        // Each function drawn: the template entry it follows and its FnDef.
+        let mut drawn: Vec<(Option<TemplateFn>, Id<FnDef>)> = Vec::new();
+        let piece_of = |f: Id<Function>| q.functions().get(f).map(|f| (followed_entry(&q, f), f.def));
         if let Some(t) = terminal {
             for f in q.idx().functions_of_device(t) {
                 for r in q.idx().reps_of_function(f) {
@@ -468,10 +482,10 @@ impl Session {
             }
             for c in ew_derive::terminal_cells(&q, t) {
                 if let ew_derive::ValveSlot::Valve { device, .. } = c.slot {
-                    defs.extend(
+                    drawn.extend(
                         ew_derive::valve_functions(&q, device)
                             .into_iter()
-                            .filter_map(def_of),
+                            .filter_map(piece_of),
                     );
                 }
             }
@@ -488,28 +502,29 @@ impl Session {
                         _ => None,
                     }
                 });
-            defs.extend(item.and_then(|p| part_valve_def(&q, &p)));
+            drawn.extend((item.as_ref()).and_then(|p| part_valve(&q, p).map(|(t, d)| (Some(t.clone()), d))));
         }
         let supply = terminal
             .and_then(|t| ew_derive::terminal_supply(&q, t))
-            .and_then(def_of);
-        defs.extend(supply.or_else(|| {
+            .and_then(piece_of);
+        drawn.extend(supply.or_else(|| {
             starter_docs().iter().find_map(|(_, _, d)| match d {
-                LibDocument::Fndef(c) if ew_derive::is_supply_def(&c.item) => Some(c.id),
+                LibDocument::Fndef(c) if ew_derive::is_supply_def(&c.item) => Some((None, c.id)),
                 _ => None,
             })
         }));
-        defs.sort();
-        defs.dedup();
+        drawn.sort_by_key(|(_, def)| *def);
+        let symbols = self.symbols_at_hand(&q);
         let mut out: Vec<serde_json::Value> = Vec::new();
         let mut seen: BTreeSet<Uuid> = BTreeSet::new();
-        for def in defs {
+        for (entry, def) in drawn {
             for grid in &grids {
-                let Some((symbol, true)) = box_symbol(&q, def, Some(*grid)) else {
+                let piece = (entry.as_ref(), def);
+                let Some(symbol) = symbol_to_bring(&q, &symbols, piece, &RepType::Fluid, *grid) else {
                     continue;
                 };
                 if seen.insert(symbol.id.as_uuid())
-                    && let Ok(v) = serde_json::to_value(LibDocument::Symbol(symbol))
+                    && let Ok(v) = serde_json::to_value(LibDocument::Symbol(symbol.clone()))
                 {
                     out.push(v);
                 }

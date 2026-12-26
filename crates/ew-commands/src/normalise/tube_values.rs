@@ -230,7 +230,10 @@ impl<'q> Tubes<'q> {
 fn name(q: &Q, own: Line) -> TextArg {
     let rows = q.get::<TubeRows>(());
     let row = rows.iter().find(|r| r.id == own);
-    row.map_or_else(|| String::new().into(), |r| r.name_arg())
+    row.map_or_else(
+        || String::new().into(),
+        |r| r.name_arg(q, &ew_derive::short_names(q)),
+    )
 }
 
 /// What the lines of one tube hold: its length on one of them, its tube and its line kind on all.
@@ -437,7 +440,7 @@ fn settle(qb: &Q, qa: &Q) -> (Vec<Connection>, Vec<Text>) {
     let mut kept: BTreeSet<usize> = BTreeSet::new();
     let length_off = |name: TextArg, n: Nm| {
         let metres = ew_derive::layout::metres_of_nm(n.0.into()).to_string();
-        text!("notice-tube-length-off", name, metres)
+        text!("notice-lost-tube-length", name, metres)
     };
     for (n, from) in &t.made_of {
         let a = &t.after[*n];
@@ -462,7 +465,7 @@ fn settle(qb: &Q, qa: &Q) -> (Vec<Connection>, Vec<Text>) {
         if let Some(tube) = &tube {
             for l in &lost {
                 notices.push(text!(
-                    "notice-tube-size-off",
+                    "notice-lost-tube-size",
                     t.name(from[0]),
                     ew_derive::tube_spec_text(qa, tube),
                     ew_derive::tube_spec_text(qa, l)
@@ -475,14 +478,14 @@ fn settle(qb: &Q, qa: &Q) -> (Vec<Connection>, Vec<Text>) {
         if let Some(kind) = &kind {
             for l in &lost {
                 let [is, goes] = [kind, l].map(ew_derive::text::line_kind);
-                notices.push(text!("notice-tube-kind-off", t.name(from[0]), is, goes));
+                notices.push(text!("notice-lost-tube-kind", t.name(from[0]), is, goes));
             }
         }
         want.kind = kind;
         let (own, others) = number(&t, *n, a, from);
         if let Some(own) = &own {
             for tag in others {
-                notices.push(text!("notice-tube-number-off", own.to_string(), tag.to_string()));
+                notices.push(text!("notice-lost-tube-number", own.to_string(), tag.to_string()));
             }
         }
         for l in &a.constituents {

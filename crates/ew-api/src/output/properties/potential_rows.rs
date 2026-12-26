@@ -176,7 +176,8 @@ pub(super) fn potential_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<B
     let potentials = potentials_of(q, targets);
     let defined = |p: &PotentialId| matches!(p, PotentialId::Def(_));
     // Several potentials are changed together where each has a definition; one without is named on its own.
-    let route = if potentials.len() > 1 && !potentials.iter().all(defined) {
+    let apart = potentials.len() > 1 && !potentials.iter().all(defined);
+    let route = if apart {
         EditRoute::ReadOnly(FieldReadOnly::Narrowed {
             why: text!("narrowed-potentials"),
         })
@@ -275,24 +276,45 @@ pub(super) fn potential_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<B
             voltages,
         ),
     ];
+    // Why none of them opens stands at the one a person comes for, not in a tooltip.
+    if apart && let Some(ptype) = out.iter_mut().find(|b| b.row.key == "potential_def/ptype") {
+        ptype.row.note = Some(text!("note-potentials-apart"));
+    }
     out.push(fed_row(q, cx, &potentials));
     if let [p] = potentials.as_slice() {
         out.extend(gives_row(q, *p));
     }
-    let protected = potentials
-        .iter()
+    out.push(protected_row(q, cx, &potentials));
+    out
+}
+
+/// Protected by (doc 08 §4.2.1): the protective device, with a word where it states no rated current, or the supply that
+/// states its own protection, with that.
+fn protected_row(q: &Q, cx: &SheetCx<'_>, potentials: &[PotentialId]) -> Built {
+    let by: Vec<Option<crate::Text>> = (potentials.iter())
         .map(|p| {
-            let by = flow(p).as_ref().as_ref().and_then(|e| e.protected_by);
+            let protected = ew_derive::protected(q, *p);
+            let by = protected.by?;
+            Some(match (by, protected.rating) {
+                (ew_derive::Protector::Supply(_), Some(r)) => {
+                    text!("protected-by-supply", by.words(q), r.current.to_string())
+                }
+                (ew_derive::Protector::Device(_), None) => text!("protected-by-unrated", by.words(q)),
+                _ => crate::Text::bare(by.words(q).english()),
+            })
+        })
+        .collect();
+    let per = (by.iter())
+        .map(|by| {
+            let via = text!("via-connectivity");
             (
-                by.map(|f| Value::String(tag_of(q, f))),
-                Provenance::Derived {
-                    via: text!("via-connectivity"),
-                },
+                by.as_ref().map(|by| Value::String(by.english())),
+                Provenance::Derived { via },
             )
         })
         .collect();
-    let (value, provenance) = merge(cx, &FieldType::Text, protected);
-    out.push(derived(DerivedRow {
+    let (value, provenance) = merge(cx, &FieldType::Text, per);
+    let mut built = derived(DerivedRow {
         kind: "potential_def",
         name: "protected_by",
         label: text!("field-word-protected-by").into(),
@@ -302,8 +324,12 @@ pub(super) fn potential_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<B
         value,
         provenance,
         actions: Vec::new(),
-    }));
-    out
+    });
+    // One value for all is given in words once.
+    if let (RowValue::One { .. }, Some(Some(words))) = (&built.row.value, by.first()) {
+        built.row.words = vec![words.clone()];
+    }
+    built
 }
 
 /// Fed from (doc 08 §14.4 rule 7): what the flow comes from, or "nothing".
@@ -361,8 +387,8 @@ fn fed_row(q: &Q, cx: &SheetCx<'_>, potentials: &[PotentialId]) -> Built {
     built
 }
 
-/// The pin of a box on the potential `p` whose part says that it carries L+, L or a phase and not what it gives, with the
-/// part. A PLC card's are its supply pins.
+/// The pin on the potential `p` whose part does not say what it gives, with the part: a box's that says it carries L+, L
+/// or a phase, or a PLC card's digital output. A card's pins that carry L+ are its supply pins.
 fn silent_pin(q: &Q, p: PotentialId) -> Option<(CpRef, Id<Part>)> {
     use PotentialType::{L, L1, L2, L3, LPlus};
     let part = ew_derive::potential_part(q, p);
@@ -375,7 +401,7 @@ fn silent_pin(q: &Q, p: PotentialId) -> Option<(CpRef, Id<Part>)> {
             && matches!(pin.potential_role, Some(L | L1 | L2 | L3 | LPlus))
             && !pin.source_output
             && copy.item.sections.plc.is_none();
-        silent.then_some((*cp, copy.id))
+        (silent || ew_derive::silent_channel(q, *cp)).then_some((*cp, copy.id))
     })
 }
 

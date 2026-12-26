@@ -22,8 +22,10 @@ symbol-function-key-taken = De bibliotheek bevat al de functie van een ander sym
 symbol-file-unreadable = Dit bestand kan niet als symbool worden gelezen. Het is mogelijk beschadigd, of geen symboolbestand.
 symbol-export-failed = Het concept kon niet naar dat bestand worden geschreven. Controleer of de map bestaat en of u erin mag schrijven.
 symbol-saved-new = { $p0 } opgeslagen als nieuw symbool; het symbool met de eerdere sleutel blijft in de bibliotheek.
-symbol-saved-to = { $p0 } opgeslagen in de bibliotheek { $p1 }. Met Tekenen ▸ Symbool plaatst u het op een pagina.
-symbol-saved-version = { $p0 } opgeslagen als versie { $p2 } in de bibliotheek { $p1 }. Met Tekenen ▸ Symbool plaatst u het op een pagina.
+symbol-saved-to = { $p0 } opgeslagen in de bibliotheek { $p1 }.
+symbol-saved-version = { $p0 } opgeslagen als versie { $p2 } in de bibliotheek { $p1 }.
+symbol-saved-place-symbol = Met Tekenen ▸ Symbool plaatst u het op een pagina.
+symbol-saved-place-terminal = Met Tekenen ▸ Klem… plaatst u het op een pagina.
 symbol-unsaved = Dit symbool bevat niet-opgeslagen wijzigingen. Sla het op of kies Wijzigingen verwerpen.
 symbol-not-open = Open eerst een symbool in Artikelen.
 symbol-untitled = Nieuw symbool
@@ -106,7 +108,6 @@ symbol-graphic-item = { $p0 } { $p1 }
 
 symbol-more-shapes = Meer vormen
 
-symbol-place-new-page = Op een nieuwe pagina met zijn raster plaatsen
 
 symbol-end-x = Eindpunt x (mm)
 symbol-end-y = Eindpunt y (mm)
@@ -160,7 +161,6 @@ symbol-not-saved = Nog niet opgeslagen
 symbol-file-required = Kies eerst een symboolbestand.
 symbol-scratch-title = Symbooltest: { $p0 }
 symbol-placed = Testkopie op deze pagina geplaatst.
-symbol-not-published = Het symbool staat niet zoals getekend in een bibliotheek. Sla het eerst op in een bibliotheek.
 symbol-confirm-title = Symbool { $p0 } opslaan?
 symbol-confirm-text = Het symbool heeft wijzigingen die niet in een bibliotheek staan. Weggaan zonder opslaan laat ze vervallen.
 symbol-save-symbol = Symbool opslaan
@@ -179,7 +179,7 @@ symbol-confirm-replace = Het symboolconcept heeft wijzigingen die niet in een bi
 symbol-version-taken = De bibliotheek bevat { $p0 } al in versie { $p1 } met andere inhoud. Geef de wijziging een nieuwe versie.
 symbol-version-older = De bibliotheek bevat { $p0 } in de nieuwere versie { $p2 }; versie { $p1 } zou die vervangen. Geef de wijziging een versie hoger dan { $p2 }.
 symbol-item-symbol = het symbool { $p0 }
-symbol-item-function = de functiedefinitie van { $p0 }
+symbol-item-function = de aansluitingen van { $p0 }
 symbol-candidate-invalid = Kies een van de tekeningen in dit bestand.
 symbol-variant-invalid = Kies een variant van A tot en met H.
 symbol-angle-invalid = Geef begin en hoek van de boog in hele graden, van −360 tot en met 360.

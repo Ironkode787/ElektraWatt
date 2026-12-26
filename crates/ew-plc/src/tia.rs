@@ -50,7 +50,7 @@ pub fn comment_field(lang: Option<&str>) -> String {
 }
 
 /// The rows of the sheet for `projection`, the header first; each row has the ten columns and the channel's ID.
-/// The comment is the text in `lang`, else the text without a language.
+/// The comment is the text pages and lists print in `lang`.
 pub fn tag_rows(projection: &Projection, lang: Option<&str>) -> Vec<Vec<String>> {
     let profile = ew_derive::builtin_profiles()
         .iter()
@@ -59,10 +59,9 @@ pub fn tag_rows(projection: &Projection, lang: Option<&str>) -> Vec<Vec<String>>
     header.push(ID_COLUMN.to_owned());
     let mut rows = vec![header];
     for (tag, info) in projection.image.tags.iter().zip(&projection.tags) {
-        let comment = lang
-            .and_then(|l| tag.comment.get(l))
-            .or_else(|| tag.comment.get(""))
-            .cloned()
+        let mut fields = crate::fields::tag_fields(tag);
+        let comment = crate::fields::printed_comment(&fields, &comment_field(lang))
+            .and_then(|f| fields.remove(&f))
             .unwrap_or_default();
         rows.push(vec![
             tag.name.clone(),

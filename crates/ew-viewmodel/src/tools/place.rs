@@ -6,7 +6,7 @@
 //!
 //! | State | Event | Next | Output |
 //! |---|---|---|---|
-//! | floating | `PointerMove` or `CursorMove` to p | floating | `Transient`: the shape's outline (`Paths`) at the grid point nearest to p (or its neighbour across a guide: see below), a `cp` marker per shape CP, a label with the variant letter, the target and a fresh preview's predicted tag, the guides |
+//! | floating | `PointerMove` or `CursorMove` to p | floating | `Transient`: the shape's outline (`Paths`) at the grid point nearest to p (or its neighbour across a guide: see below), a `cp` marker per shape CP with its pin number beyond it (none at a terminal), a label with the variant letter, the target and a fresh preview's predicted tag, the guides |
 //! | floating | `Key(RotateCw, RotateCcw, MirrorX, MirrorY)` | floating | orientation `orient_then(o, 1, false)`, `(3, false)`, `(0, true)`, `(2, true)`; `Transient` |
 //! | floating | `Key(NextVariant)` | floating | orientation A→B→…→H→A; `Transient` |
 //! | floating | `Dwell { ms ≥ 80 }` | floating | `Preview(device.place …)` |
@@ -20,7 +20,7 @@
 //! page (even-odd, the boundary inside; the innermost by area, ties by ID) becomes `join_device {device: the box's
 //! device, role: aux}` (doc 06 §2.7), but a valve inside a valve terminal's box stays a new device (the host seats it
 //! on the terminal). A `new_terminal` target advances its designation after each commit when it is
-//! decimal digits, and lands on the next free point two grid steps to the right while a terminal of the same strip
+//! decimal digits, and lands on the next free point its spacing to the right while a terminal of the same strip
 //! sits on its point (the proposals are then not sent). With a row ([`PlaceTool::with_row`]) every terminal of it floats at
 //! the point it lands on, each with its own proposals, and the click makes them all. A join target ([`PlaceTarget::Join`]) sends `existing_function` with the device's
 //! next unplaced slot of the symbol's FnDef, else `join_device {device, role: aux}`; its label reads `join -K1`.
@@ -35,21 +35,23 @@
 //! faces shows a guide, and within three quarters of a step of that line the symbol takes it; a move with Alt held
 //! shows and takes none.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use ew_api::AnyCommand;
 use ew_api::commands::{Command as _, PlaceSymbol};
-use ew_api::geometry::{orient_dir, orient_point, orient_then, orient_turn, variant_letter};
-use ew_api::output::{PageTables, SymbolShape};
+use ew_api::geometry::{Dir, orient_dir, orient_point, orient_then, orient_turn, variant_letter};
+use ew_api::output::{PageTables, SymbolShape, Uuid};
 use ew_dl::EntityRef;
 use serde_json::{Value, json};
 
 use super::autoconnect::{
-    GhostCp, Proposal, ProposalTarget, Proposals, is_strip_terminal, on_off_sheet_segment, proposals,
+    GhostCp, Proposal, ProposalTarget, Proposals, dedup, is_strip_terminal, on_off_sheet_segment, pins_met,
+    proposals,
 };
 use super::{
-    Anchor, Button, CanvasEvent, Ghost, MarkerKind, Overlay, OverlayItem, PreviewInfo, Style, Token, Tool,
-    ToolCx, ToolKey, ToolOutput, orient2,
+    Anchor, Button, CanvasEvent, Ghost, MarkerKind, Overlay, OverlayItem, PartChoice, PreviewInfo, Style,
+    Token, Tool, ToolCx, ToolKey, ToolOutput, orient2,
 };
 use crate::key;
 use crate::strings;
@@ -81,14 +83,12 @@ pub enum PlaceTarget {
     },
     /// A device made from a part (part-first placement).
     Part {
-        /// The part copy.
-        part: String,
+        /// The part and its variant.
+        choice: PartChoice,
         /// The template entry the representation draws.
         template: u16,
         /// The new device's letter.
         letter: String,
-        /// The part number (the label's).
-        number: String,
     },
     /// One new terminal of a strip.
     Terminal {
@@ -98,9 +98,21 @@ pub enum PlaceTarget {
         strip_tag: String,
         /// The terminal's designation.
         designation: String,
-        /// The part copy of a part-first terminal (G-PP finding 2): the terminal carries the part.
-        part: Option<String>,
+        /// The part and its variant of a part-first terminal, which the terminal carries.
+        part: Option<PartChoice>,
     },
+}
+
+/// The second kind of terminal of a row: the one of its PE.
+#[derive(Clone, Debug)]
+struct OtherKind {
+    shape: Arc<SymbolShape>,
+    part: Option<PartChoice>,
+    copies: Vec<Value>,
+    /// Which name is the PE's.
+    earth: fn(&str) -> bool,
+    /// Whether the PE's is in use now.
+    on: bool,
 }
 
 /// The Place tool.
@@ -115,6 +127,9 @@ pub struct PlaceTool {
     /// Where the placement at `at` lands (page nm) and how many grid steps past `at` that is: `at` itself, but for a
     /// terminal moved off a terminal of its strip ([`Self::stacked_pos`]). Set with the overlay.
     landing: Option<((i64, i64), i64)>,
+    /// What the ghost says of its pins, a whole row's, that stand on a pin of the page where they land: joined to it by
+    /// nothing. Set with the overlay.
+    unjoined: Option<String>,
     /// The predicted tag of a fresh preview.
     tag: Option<String>,
     /// The last overlay answered.
@@ -151,16 +166,15 @@ pub struct PlaceTool {
     /// The library documents the placement embeds: the starter symbol, its FnDef and a part's closure the
     /// project lacked when the tool armed. The host sends only those the project still lacks.
     copies: Vec<Value>,
+    /// What the row's terminals named PE are placed with, else what the others are, whichever is not in use now
+    /// ([`Self::set_earth`]).
+    other_kind: Option<OtherKind>,
     /// How many terminals one click lays in a row (Terminal…'s count); 1 for every other placement.
     row: u32,
     /// How many grid steps right of a terminal of its strip the next terminal lands (Terminal…'s Spacing).
     spacing: u32,
     /// Whether a commit was made and the host has not taken the rest of its row ([`Self::take_row_rest`]).
     row_due: bool,
-    /// The Variant option (key, name) of a part placement; `None`: the part's own.
-    part_variant: Option<(String, String)>,
-    /// The variants of the placed part, (key, name, number); empty for a part without them.
-    part_variants: Vec<(String, String, String)>,
 }
 
 /// Whether `p` lies inside the polygon (even-odd rule, the boundary inside), exactly in `i128`.
@@ -234,6 +248,7 @@ impl PlaceTool {
             target,
             at: None,
             landing: None,
+            unjoined: None,
             tag: None,
             last: Overlay::default(),
             word: "",
@@ -250,57 +265,25 @@ impl PlaceTool {
             joinable: false,
             base: None,
             copies: Vec::new(),
+            other_kind: None,
             row: 1,
             spacing: 2,
             row_due: false,
             names: Vec::new(),
-            part_variant: None,
-            part_variants: Vec::new(),
         }
     }
 
-    /// The variants of the part the placement takes ((key, name, number), the place catalogue's) and the one chosen
-    /// in the browser: the Variant option, kept across placements until it is changed (doc 07 §5).
-    pub fn with_part_variants(
-        mut self,
-        variants: Vec<(String, String, String)>,
-        chosen: Option<String>,
-    ) -> PlaceTool {
-        self.part_variant = chosen.and_then(|k| {
-            variants
-                .iter()
-                .find(|v| v.0 == k)
-                .map(|v| (v.0.clone(), v.1.clone()))
-        });
-        self.part_variants = variants;
-        self
-    }
-
-    /// The Variant option: the key and the name of the part's variant the next placement takes.
-    pub fn part_variant(&self) -> Option<&(String, String)> {
-        self.part_variant.as_ref()
-    }
-
-    /// Sets the Variant option (`place.variant`) by a variant's key, name or number; an empty text is the part's own.
-    /// `false` for a placement of a part without variants or a text that names none of them.
-    pub fn set_part_variant(&mut self, text: &str) -> bool {
-        if self.part_variants.is_empty() {
-            return false;
-        }
-        if text.is_empty() {
-            self.part_variant = None;
-            return true;
-        }
-        match self
-            .part_variants
-            .iter()
-            .find(|v| v.0 == text || v.1 == text || v.2 == text)
-        {
-            Some(v) => {
-                self.part_variant = Some((v.0.clone(), v.1.clone()));
-                true
-            }
-            None => false,
+    /// The part and its variant that the next placements take, behind a join too; `None` for a placement without a
+    /// part.
+    pub fn choice_mut(&mut self) -> Option<&mut PartChoice> {
+        let target = match self.target {
+            PlaceTarget::Join { .. } => self.base.as_mut()?,
+            _ => &mut self.target,
+        };
+        match target {
+            PlaceTarget::Part { choice, .. } => Some(choice),
+            PlaceTarget::Terminal { part, .. } => part.as_mut(),
+            _ => None,
         }
     }
 
@@ -321,6 +304,42 @@ impl PlaceTool {
     pub fn with_spacing(mut self, spacing: u32) -> PlaceTool {
         self.spacing = spacing.max(1);
         self
+    }
+
+    /// Lays the terminals whose name `earth` takes for a PE with `shape` and the part `part`, embedding `copies`.
+    pub fn set_earth(
+        &mut self,
+        shape: Arc<SymbolShape>,
+        part: Option<PartChoice>,
+        copies: Vec<Value>,
+        earth: fn(&str) -> bool,
+    ) {
+        self.other_kind = Some(OtherKind {
+            shape,
+            part,
+            copies,
+            earth,
+            on: false,
+        });
+        self.take_kind();
+    }
+
+    /// The kind of terminal the name of the next one asks for ([`Self::set_earth`]).
+    fn take_kind(&mut self) {
+        if let (
+            Some(k),
+            PlaceTarget::Terminal {
+                designation, part, ..
+            },
+        ) = (&mut self.other_kind, &mut self.target)
+            && (k.earth)(designation) != k.on
+        {
+            k.on = !k.on;
+            std::mem::swap(&mut self.shape, &mut k.shape);
+            std::mem::swap(part, &mut k.part);
+            std::mem::swap(&mut self.copies, &mut k.copies);
+            self.outline = self.shape.outline.clone().into();
+        }
     }
 
     /// How many more terminals the last commit's row takes (0 for a single placement or when already taken); the
@@ -430,14 +449,11 @@ impl PlaceTool {
     fn propose(&mut self, cx: &ToolCx<'_>) {
         self.proposals = Proposals::default();
         self.row_rest.clear();
-        let (Some((_, at)), Some((first, _))) = (self.at, self.landing) else {
+        let Some((first, steps)) = self.landing else {
             return;
         };
-        let mut laid = vec![first];
-        while laid.len() < self.row as usize {
-            laid.push(self.free_pos(cx, at, &laid));
-        }
-        let connects = self.autoconnect && !self.suppressed && first == at;
+        let laid = self.row_from(cx, first);
+        let connects = self.autoconnect && !self.suppressed && steps == 0;
         let mut found: Vec<((i64, i64), Proposals)> = Vec::with_capacity(laid.len());
         for pos in laid {
             let mut these = if connects {
@@ -501,22 +517,6 @@ impl PlaceTool {
     /// The target the command sends at the insertion point `pos` (page nm): a `new_device` target inside a black
     /// box joins the box's device.
     fn effective_target(&self, cx: &ToolCx<'_>, pos: (i64, i64)) -> (Value, &'static str, String) {
-        let (mut target, word, mut label) = self.target_of(cx, pos);
-        if let Some((key, words)) = &self.part_variant {
-            for inner in ["from_part", "new_terminal"] {
-                if let Some(o) = target.get_mut(inner).and_then(Value::as_object_mut)
-                    && o.contains_key("part")
-                {
-                    o.insert("part_variant".to_owned(), Value::String(key.clone()));
-                    label = strings::format(key!("place-target-variant"), &[&label, words]);
-                }
-            }
-        }
-        (target, word, label)
-    }
-
-    /// [`Self::effective_target`] without the Variant option.
-    fn target_of(&self, cx: &ToolCx<'_>, pos: (i64, i64)) -> (Value, &'static str, String) {
         match &self.target {
             PlaceTarget::NewDevice { letter } => {
                 let mut best: Option<(i128, EntityRef, &ew_api::output::TableRep)> = None;
@@ -568,62 +568,69 @@ impl PlaceTool {
             ),
             // A slot is filled before a new auxiliary function is made; a part's entry adds its part to the device
             // (doc 06 §3.3), never a bare function.
-            PlaceTarget::Join { device, tag, slots } => (
-                match (slots.first(), &self.base) {
-                    (Some(function), _) => json!({"existing_function": {"function": function}}),
+            PlaceTarget::Join { device, tag, slots } => {
+                let label = strings::format(key!("place-target-join"), &[tag]);
+                let (target, label) = match (slots.first(), &self.base) {
+                    (Some(function), _) => (json!({"existing_function": {"function": function}}), label),
                     (
                         None,
                         Some(PlaceTarget::Part {
-                            part,
+                            choice,
                             template,
                             letter,
-                            ..
                         }),
                     ) => {
-                        json!({"from_part": {"part": part, "template": template, "letter": letter, "device": device}})
+                        let members = json!({"template": template, "letter": letter, "device": device});
+                        (json!({"from_part": choice.target(members)}), choice.label(label))
                     }
-                    (None, _) => json!({"join_device": {"device": device, "role": "aux"}}),
-                },
-                "join",
-                strings::format(key!("place-target-join"), &[tag]),
-            ),
+                    (None, _) => (json!({"join_device": {"device": device, "role": "aux"}}), label),
+                };
+                (target, "join", label)
+            }
             PlaceTarget::Part {
-                part,
+                choice,
                 template,
                 letter,
-                number,
             } => (
-                json!({"from_part": {"part": part, "template": template, "letter": letter}}),
+                json!({"from_part": choice.target(json!({"template": template, "letter": letter}))}),
                 "part",
-                strings::format(key!("place-target-part"), &[number]),
+                choice.new_device(),
             ),
             PlaceTarget::Terminal {
                 strip,
                 strip_tag,
                 designation,
                 part,
-            } => (
-                match part {
-                    Some(part) => {
-                        json!({"new_terminal": {"strip": strip, "designation": designation, "part": part}})
-                    }
-                    None => json!({"new_terminal": {"strip": strip, "designation": designation}}),
-                },
-                "terminal",
-                strings::format(
-                    key!("place-target-terminal"),
-                    // A strip without a tag yet in words; the terminal
-                    // first, then the strip it goes on.
-                    &[
-                        &if strip_tag.contains('?') {
-                            strings::text(key!("place-target-new-strip")).to_owned()
-                        } else {
-                            strip_tag.clone()
-                        },
-                        &self.designation_label(designation),
-                    ],
-                ),
-            ),
+            } => {
+                let members = json!({"strip": strip, "designation": designation});
+                // A strip without a tag yet in words.
+                let on = if strip_tag.contains('?') {
+                    strings::text(key!("place-target-new-strip"))
+                } else {
+                    strip_tag
+                };
+                (
+                    json!({"new_terminal": match part {
+                        Some(part) => part.target(members),
+                        None => members,
+                    }}),
+                    "terminal",
+                    self.terminal_label(on, designation, part.as_ref()),
+                )
+            }
+        }
+    }
+
+    /// The label of a terminal `designation` on the strip `on` ("terminal 3 on -X1031 · Blue"): the terminal first,
+    /// then the strip it goes on, then the variant of its part.
+    fn terminal_label(&self, on: &str, designation: &str, part: Option<&PartChoice>) -> String {
+        let label = strings::format(
+            key!("place-target-terminal"),
+            &[on, &self.designation_label(designation)],
+        );
+        match part {
+            Some(part) => part.label(label),
+            None => label,
         }
     }
 
@@ -632,9 +639,139 @@ impl PlaceTool {
     /// at a time (two unless set), until the point is free: to the right of an upright terminal, down from one turned a
     /// quarter (its connection points side by side), so that a turned row stands one under the other as an upright row
     /// stands side by side, never end to end. A terminal of the same strip is
-    /// told by [`is_strip_terminal`] (its connection points print `<strip>:…`; autoconnect tells it the same way); every other target, and a terminal of another strip, stays at `at`.
+    /// told by [`is_strip_terminal`] (its connection points print `<strip>:…`; autoconnect tells it the same way); every other target, and a terminal of another strip, stays at `at`, but
+    /// steps back from a pin it would stand on ([`Self::off_the_pin`]).
     fn stacked_pos(&self, cx: &ToolCx<'_>, at: (i64, i64)) -> (i64, i64) {
-        self.free_pos(cx, at, &[])
+        let pos = self.free_pos(cx, at, &[]);
+        if pos == at {
+            self.off_the_pin(cx, at).unwrap_or(at)
+        } else {
+            pos
+        }
+    }
+
+    /// Three grid steps back from `at` along `dir`, the direction of one of the ghost's pins: the shortest wire that
+    /// holds its number between the poles of a part (docs/design/06-tools-algorithms.md §5.2, "Pin on pin").
+    fn step_back(cx: &ToolCx<'_>, at: (i64, i64), dir: Dir) -> (i64, i64) {
+        let grid = super::wire::PageGridMap::new(cx.page.tables.grid);
+        let v = dir.vector();
+        (
+            grid.coord(grid.index(at.0) - 3 * v.0),
+            grid.coord(grid.index(at.1) - 3 * v.1),
+        )
+    }
+
+    /// Where the terminals of the row one click lays stand with its first at `first`: `first` alone for every other
+    /// placement.
+    fn row_from(&self, cx: &ToolCx<'_>, first: (i64, i64)) -> Vec<(i64, i64)> {
+        let mut laid = vec![first];
+        while laid.len() < self.row as usize {
+            laid.push(self.free_pos(cx, first, &laid));
+        }
+        laid
+    }
+
+    /// The insertion point [`Self::step_back`] of `at` where a pin of the ghost, a whole row's, stands on a pin of the
+    /// page, so that the line between the two has a length. The row steps back as one: `None` unless each pin that
+    /// stands so gets its line there. So it stays with Alt, on a page without autoconnect, on a pin that is wired
+    /// already or never joined, and without room: past the drawing area, onto a body or a wire it does not touch at
+    /// `at`, or onto another pin.
+    fn off_the_pin(&self, cx: &ToolCx<'_>, at: (i64, i64)) -> Option<(i64, i64)> {
+        if !self.autoconnect || self.suppressed {
+            return None;
+        }
+        let tables = &cx.page.tables;
+        let row = |first| -> Vec<((i64, i64), Vec<GhostCp>)> {
+            (self.row_from(cx, first).into_iter())
+                .map(|pos| (pos, self.ghost_cps(pos, tables)))
+                .collect()
+        };
+        let here = row(at);
+        let dir = here
+            .iter()
+            .find_map(|(_, cps)| Some(pins_met(cps, tables).first()?.0.dir))?;
+        let pos = Self::step_back(cx, at, dir);
+        let there = row(pos);
+        let joined = here.iter().zip(&there).all(|((_, was), (_, now))| {
+            let found = proposals(now, tables, &[], super::wire::drawing_area(cx), 0);
+            pins_met(was, tables).iter().all(|(pin, on)| {
+                found.list.iter().any(|p| {
+                    p.cp.symbol_cp == pin.symbol_cp
+                        && matches!(&p.target, ProposalTarget::Cp { function, idx, .. }
+                            if function.0 == on.function && *idx == on.idx)
+                })
+            })
+        });
+        let inside = there.iter().all(|(pos, _)| {
+            super::area::fit_on_page(cx.page, *pos, &self.outline(cx, false)).is_ok_and(|p| p == *pos)
+        });
+        let touched = |row: &[((i64, i64), Vec<GhostCp>)]| -> BTreeSet<Uuid> {
+            (row.iter())
+                .flat_map(|(pos, cps)| self.touched(cps, tables, *pos))
+                .collect()
+        };
+        let free = there.iter().all(|(_, cps)| pins_met(cps, tables).is_empty())
+            && touched(&there).is_subset(&touched(&here));
+        (joined && inside && free).then_some(pos)
+    }
+
+    /// What the ghost says of its pins that stand on a pin of the page where the placement lands, a terminal by its
+    /// name; `None` where none does. After [`Self::propose`].
+    fn unjoined_words(&self, tables: &PageTables) -> Option<String> {
+        let (first, _) = self.landing?;
+        let mut next = match &self.target {
+            PlaceTarget::Terminal { designation, .. } => Some(self.designation_label(designation)),
+            _ => None,
+        };
+        let mut names = self.names.iter().rev();
+        let mut said = Vec::new();
+        for pos in std::iter::once(first).chain(self.row_rest.iter().map(|(pos, _)| *pos)) {
+            let cps = self.ghost_cps(pos, tables);
+            for (pin, on) in pins_met(&cps, tables) {
+                let on = crate::describe::pin_in_sentence(&on.label);
+                said.push(match &next {
+                    Some(name) => strings::format(key!("place-on-pin-terminal"), &[name, &on]),
+                    None => strings::format(key!("place-on-pin"), &[&pin.designation, &on]),
+                });
+            }
+            next = next.map(|name| {
+                let given = names.next().cloned();
+                (given.or_else(|| next_designation(&name))).unwrap_or_else(|| "?".to_owned())
+            });
+        }
+        (!said.is_empty()).then(|| strings::format(key!("place-on-pins"), &[&said.join(", ")]))
+    }
+
+    /// The representations the ghost's body lies on and the wires its pins `cps` stand on, with the insertion point at
+    /// `pos`.
+    fn touched(&self, cps: &[GhostCp], tables: &PageTables, pos: (i64, i64)) -> BTreeSet<Uuid> {
+        let b = self.shape.body;
+        let (p, q) = (
+            orient_point(self.orient, (b[0], b[1])),
+            orient_point(self.orient, (b[2], b[3])),
+        );
+        let (x, y) = (
+            (pos.0 + p.0.min(q.0), pos.0 + p.0.max(q.0)),
+            (pos.1 + p.1.min(q.1), pos.1 + p.1.max(q.1)),
+        );
+        let bodies = tables
+            .reps
+            .iter()
+            .filter(|r| x.0 < r.body[2] && r.body[0] < x.1 && y.0 < r.body[3] && r.body[1] < y.1)
+            .map(|r| r.id);
+        let wires = tables
+            .connections
+            .iter()
+            .filter(|c| {
+                let on = |p| {
+                    dedup(&c.polyline)
+                        .windows(2)
+                        .any(|w| super::ip::on_segment(w[0], w[1], p))
+                };
+                cps.iter().any(|cp| on(cp.at))
+            })
+            .map(|c| c.id);
+        bodies.chain(wires).collect()
     }
 
     /// [`Self::stacked_pos`] with the terminals at `laid` standing on the page too: the next place of a row.
@@ -733,8 +870,8 @@ impl PlaceTool {
         matches!(self.target, PlaceTarget::Terminal { .. })
     }
 
-    /// The overlay at the current point again, in the language now set (View ▸ Language), the predicted tag
-    /// kept; `None` before the first point.
+    /// The overlay at the current point again, in the language now set (View ▸ Language) or with the variant now
+    /// chosen, the predicted tag kept; `None` before the first point.
     pub(crate) fn relabel(&mut self, cx: &ToolCx<'_>) -> Option<ToolOutput> {
         self.at?;
         Some(self.transient(cx))
@@ -756,6 +893,7 @@ impl PlaceTool {
         let PlaceTarget::Terminal {
             strip_tag,
             designation,
+            part,
             ..
         } = &self.target
         else {
@@ -765,12 +903,10 @@ impl PlaceTool {
             return None;
         }
         let strip = tag.rsplit_once(':').map_or(tag, |(s, _)| s);
-        Some(self.with_turn(&strings::format(
-            key!("place-target-terminal"),
-            &[
-                &strings::format(key!("place-target-strip-new"), &[strip]),
-                &self.designation_label(designation),
-            ],
+        Some(self.with_turn(&self.terminal_label(
+            &strings::format(key!("place-target-strip-new"), &[strip]),
+            designation,
+            part.as_ref(),
         )))
     }
 
@@ -804,9 +940,13 @@ impl PlaceTool {
         }
         items.push(OverlayItem::Label {
             at: sheet,
-            text: self.label(cx, pos),
+            text: match &self.unjoined {
+                Some(pins) => format!("{} \u{b7} {pins}", self.label(cx, pos)),
+                None => self.label(cx, pos),
+            },
             anchor: Anchor::Beside,
         });
+        items.extend(self.pin_numbers(cx, pos));
         items.extend(self.guides.iter().cloned());
         // The proposals: a dashed stub from the ghost CP to its target; a split's two stubs one grid step long.
         let step = super::wire::PageGridMap::new(cx.page.tables.grid).step();
@@ -861,12 +1001,13 @@ impl PlaceTool {
     fn transient(&mut self, cx: &ToolCx<'_>) -> ToolOutput {
         let grid = super::wire::PageGridMap::new(cx.page.tables.grid);
         self.landing = self.at.map(|(_, at)| {
-            let pos = self.stacked_pos(cx, at);
             // To the right of an upright terminal, down from one that lies across.
-            let steps = grid.index(pos.0) - grid.index(at.0) + grid.index(pos.1) - grid.index(at.1);
-            (pos, steps)
+            let free = self.free_pos(cx, at, &[]);
+            let steps = grid.index(free.0) - grid.index(at.0) + grid.index(free.1) - grid.index(at.1);
+            (self.stacked_pos(cx, at), steps)
         });
         self.propose(cx);
+        self.unjoined = self.unjoined_words(&cx.page.tables);
         let o = self.overlay(cx);
         if let Some((_, pos)) = self.at {
             self.word = self.effective_target(cx, pos).1;
@@ -887,12 +1028,54 @@ impl PlaceTool {
         self.transient(cx)
     }
 
-    /// How far (whole grid steps) the insertion point stands from the pointer's for the symbol to keep its place as it is
-    /// turned: a symbol drawn beside its insertion point turns about its own middle, not about a point outside it, which
-    /// swung it away from the pointer. Zero for a symbol drawn around its insertion point, and at the keyboard cursor, which
-    /// names the insertion point itself.
-    fn turned_off(&self, cx: &ToolCx<'_>) -> (i64, i64) {
-        if self.by_cursor {
+    /// The number of each pin beyond its end with the insertion point at `pos`, so that a turned symbol shows which pin
+    /// lands where. None at a terminal: its first wire says which way it stands (doc 08 §6.3).
+    fn pin_numbers<'a>(
+        &'a self,
+        cx: &'a ToolCx<'_>,
+        pos: (i64, i64),
+    ) -> impl Iterator<Item = OverlayItem> + 'a {
+        const TOWARDS: i64 = 1_000_000;
+        let pins = if self.is_terminal() {
+            &[][..]
+        } else {
+            &self.shape.cps[..]
+        };
+        pins.iter()
+            .filter(|cp| !cp.designation.is_empty())
+            .map(move |cp| {
+                let o = orient_point(self.orient, cp.at);
+                let at = (pos.0 + o.0, pos.1 + o.1);
+                let (dx, dy) = orient_dir(self.orient, cp.dir).vector();
+                OverlayItem::Label {
+                    at: cx.snapper.page_to_sheet(at),
+                    text: cp.designation.clone(),
+                    anchor: Anchor::Beyond {
+                        towards: cx
+                            .snapper
+                            .page_to_sheet((at.0 + dx * TOWARDS, at.1 + dy * TOWARDS)),
+                    },
+                }
+            })
+    }
+
+    /// How far (whole grid steps) the insertion point stands from the pointer. The pointer holds a symbol at its insertion
+    /// point where the line of one of its connection points runs through it (a coil, a terminal), so that the point lands
+    /// on the wire it is clicked on; else by its middle, as it is turned (a regulator, whose insertion point is a corner of
+    /// the square it is drawn in). Zero at the keyboard cursor, which names the insertion point itself, and over a valve
+    /// terminal's box, where the insertion point decides the cell a valve takes (doc 11 §3.2).
+    fn held_off(&self, cx: &ToolCx<'_>) -> (i64, i64) {
+        let on_a_line = (self.shape.cps.iter()).any(|cp| match cp.dir {
+            Dir::Up | Dir::Down => cp.at.0 == 0,
+            Dir::Left | Dir::Right => cp.at.1 == 0,
+        });
+        let in_terminal = self.pointer.is_some_and(|p| {
+            let p = cx.snapper.sheet_to_page(p);
+            (cx.page.tables.reps.iter())
+                .filter_map(|r| r.black_box.as_ref())
+                .any(|b| b.valve_terminal && inside_polygon(p, &b.outline))
+        });
+        if self.by_cursor || on_a_line || in_terminal {
             return (0, 0);
         }
         let b = self.shape.body;
@@ -901,22 +1084,19 @@ impl PlaceTool {
             lo = (lo.0.min(cp.at.0), lo.1.min(cp.at.1));
             hi = (hi.0.max(cp.at.0), hi.1.max(cp.at.1));
         }
-        if lo.0 <= 0 && lo.1 <= 0 && hi.0 >= 0 && hi.1 >= 0 {
-            return (0, 0);
-        }
         let grid = super::wire::PageGridMap::new(cx.page.tables.grid);
         let middle = (grid.index(lo.0.midpoint(hi.0)), grid.index(lo.1.midpoint(hi.1)));
         let turned = orient_point(self.orient, middle);
-        (middle.0 - turned.0, middle.1 - turned.1)
+        (-turned.0, -turned.1)
     }
 
-    /// Sets the insertion point from the last move: the grid point nearest to the pointer (for a turned symbol moved by
-    /// [`Self::turned_off`]), or with a guide its neighbour (docs/design/06a-drafting.md §6), and the guides there; without
+    /// Sets the insertion point from the last move: the grid point nearest to the pointer, moved by
+    /// [`Self::held_off`], or with a guide its neighbour (docs/design/06a-drafting.md §6), and the guides there; without
     /// guides while Alt is held.
     fn hang(&mut self, cx: &ToolCx<'_>) {
         let Some(at) = self.pointer else { return };
         let mut s = cx.snapper.snap_grid(at);
-        let off = self.turned_off(cx);
+        let off = self.held_off(cx);
         s.grid_index = (s.grid_index.0 + off.0, s.grid_index.1 + off.1);
         let part = (!self.suppressed).then(|| {
             let b = self.shape.body;
@@ -1013,14 +1193,20 @@ impl PlaceTool {
             .any(|r| r.symbol == self.shape.copy && r.pos == pos && r.orient == orient)
     }
 
-    /// Whether the placement at the current point would land on an identical twin. A terminal never does:
+    /// Whether the placement at the current point would land on an identical twin, one that stepped back from the pin
+    /// this one points at, and so got its line there, included ([`Self::off_the_pin`]: a quick double click). A terminal never does:
     /// one of the same strip moves along it ([`Self::stacked_pos`]), and one of another strip may share the point.
     fn on_twin(&self, cx: &ToolCx<'_>) -> bool {
         !self.ask
             && !matches!(self.target, PlaceTarget::Terminal { .. })
-            && self
-                .at
-                .is_some_and(|(_, at)| self.lands_on_twin(cx, self.stacked_pos(cx, at)))
+            && self.at.is_some_and(|(_, at)| {
+                let tables = &cx.page.tables;
+                self.lands_on_twin(cx, self.stacked_pos(cx, at))
+                    || self.ghost_cps(at, tables).iter().any(|c| {
+                        tables.cps.iter().any(|q| q.at == c.at && q.taken)
+                            && self.lands_on_twin(cx, Self::step_back(cx, at, c.dir))
+                    })
+            })
     }
 
     /// Whether a CP of the placement at the current point lies strictly inside a wire segment the scene's clamp drew
@@ -1071,6 +1257,13 @@ impl PlaceTool {
         let Some(cmd) = self.command(cx, alt || self.suppressed) else {
             return ToolOutput::None;
         };
+        // A row that stepped back from a pin goes on from there: its first terminal's pin is wired once it stands.
+        if self.row > 1
+            && let (Some((_, at)), Some((landing, 0))) = (self.at, self.landing)
+            && landing != at
+        {
+            self.at = Some((cx.snapper.page_to_sheet(landing), landing));
+        }
         self.tag = None;
         ToolOutput::Commit(cmd)
     }
@@ -1184,6 +1377,8 @@ impl Tool for PlaceTool {
                 moved: self.proposal_note(),
                 autoconnect: true,
             }),
+            // The coil of a contact drawn already gives its device the tag of its own page.
+            retag: true,
             // What a placement made is the selection, replacing it; the tool stays armed.
             select_placed: true,
             ..super::Follows::default()
@@ -1199,6 +1394,7 @@ impl Tool for PlaceTool {
             self.row_due = true;
             if let Some(name) = self.names.pop() {
                 *designation = name;
+                self.take_kind();
                 return;
             }
             match next_designation(designation) {
@@ -1241,7 +1437,8 @@ impl Tool for PlaceTool {
     /// A terminal that moves off a terminal of its strip standing on the click point says
     /// so, for the placement's toast.
     fn proposal_note(&self) -> Option<String> {
-        let (PlaceTarget::Terminal { strip_tag, .. }, Some((_, steps))) = (&self.target, self.landing) else {
+        let (PlaceTarget::Terminal { strip_tag, .. }, Some((_, steps @ 1..))) = (&self.target, self.landing)
+        else {
             return None;
         };
         let words = if self.lies_across() {
@@ -1249,7 +1446,7 @@ impl Tool for PlaceTool {
         } else {
             key!("toast-placed-moved")
         };
-        (steps != 0).then(|| strings::format(words, &[strip_tag, &steps.to_string()]))
+        Some(strings::format(words, &[strip_tag, &steps.to_string()]))
     }
 
     fn ghost(&self) -> Option<Ghost> {

@@ -10,7 +10,7 @@
 use egui::{RichText, ScrollArea, Ui, UiBuilder, pos2, vec2};
 use ew_viewmodel::ew_api::parts::{PartFound, PartScope};
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::parts::stock::{StockPlace, stock_rule};
+use ew_viewmodel::shell::parts::stock::{StockPlace, generic_stock_words, stock_rule};
 use ew_viewmodel::shell::parts_place_state::PartsPlace;
 use ew_viewmodel::{count_key, key, strings};
 use serde_json::{Value, json};
@@ -57,6 +57,19 @@ pub(super) fn list(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: 
     ui.add_space(t.space_2);
     let refusal = (!shell.is_writable()).then(|| strings::text(key!("reason-read-only")));
     let open = place.sheet.as_ref().map(|o| o.sheet.copy);
+    // A project whose stock holds nothing: what the generic stock would add, and the command, where he looks for it.
+    if shell.stock_is_empty() {
+        ui.add(
+            egui::Label::new(components::body_secondary(
+                &t,
+                strings::format(key!("parts-stock-empty"), &[&generic_stock_words()]),
+            ))
+            .wrap(),
+        );
+        ui.add_space(t.space_1);
+        add_generic(ui, refusal, events);
+        ui.add_space(t.space_3);
+    }
     ScrollArea::vertical()
         .id_salt("parts-stock-list")
         .auto_shrink([false, false])
@@ -110,6 +123,17 @@ pub(super) fn list(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: 
                 ui.add_space(t.space_2);
             }
         });
+}
+
+/// The button Add the generic stock, its tooltip what that adds.
+fn add_generic(ui: &mut Ui, refusal: Option<&str>, events: &mut Vec<Event>) {
+    let words = strings::text(key!("action-workshop-add-generic"));
+    if components::button(ui, components::Kind::Secondary, words, refusal, 0.0)
+        .tip(generic_stock_words())
+        .clicked()
+    {
+        events.push(Event::Action("parts.stock", json!({ "op": "generic" })));
+    }
 }
 
 /// Up, Down and Take out at the right of the second line of the stock row at `rect`, the part `param` at `place` of
@@ -297,24 +321,13 @@ pub(super) fn card(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
                 .wrap(),
             );
             ui.add_space(t.space_2);
-            let mut row = |ui: &mut Ui, words: &str, off: Option<&str>, event: Event| {
-                if components::button(ui, components::Kind::Secondary, words, off, 0.0).clicked() {
-                    events.push(event);
-                }
-                ui.add_space(t.space_1);
-            };
-            row(
-                ui,
-                strings::text(key!("action-workshop-add-generic")),
-                read_only,
-                Event::Action("parts.stock", json!({ "op": "generic" })),
-            );
-            row(
-                ui,
-                strings::text(key!("parts-stock-default")),
-                None,
-                Event::Action("parts.stock", json!({ "op": "default" })),
-            );
+            add_generic(ui, read_only, events);
+            ui.add_space(t.space_1);
+            let words = strings::text(key!("parts-stock-default"));
+            if components::button(ui, components::Kind::Secondary, words, None, 0.0).clicked() {
+                events.push(Event::Action("parts.stock", json!({ "op": "default" })));
+            }
+            ui.add_space(t.space_1);
             ui.add_space(t.space_1);
             ui.add(
                 egui::Label::new(components::small_secondary(

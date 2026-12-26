@@ -47,6 +47,35 @@ fn every_row_of_the_parts_views_is_named() {
     h.state_mut().shell_mut().shutdown();
 }
 
+/// Over the list of an empty stock stands Add the generic stock, with the sizes of the wires it adds; it is gone once
+/// the stock holds something.
+#[test]
+fn an_empty_stock_offers_the_generic_stock_with_its_wire_sizes() {
+    let tmp = Tmp::new();
+    let mut h = support::on_sample(&tmp, "101");
+    dispatch(&mut h, "parts.stock", json!({}));
+    let parts: Vec<String> = (h.state().shell().parts_place().expect("Parts").found.iter())
+        .map(|f| f.param())
+        .collect();
+    settle(&mut h);
+    assert!(h.query_by_label_contains("The stock is empty").is_none());
+    for part in parts {
+        dispatch(&mut h, "parts.stock", json!({"op": "remove", "part": part}));
+    }
+    settle(&mut h);
+    let empty = "The stock is empty: the lists name no wire, ferrule, marker or gland. Add your own under a kind, or \
+                 add the generic stock. It adds the starter's wires of 0.75, 1.5 and 2.5 mm²";
+    assert!(h.query_by_label_contains(empty).is_some());
+    (h.get_all_by_label("Add the generic stock").next())
+        .expect("the button over the list")
+        .click();
+    settle(&mut h);
+    assert!(h.query_by_label_contains("The stock is empty").is_none());
+    let found = &h.state().shell().parts_place().expect("Parts").found;
+    assert!(!found.is_empty(), "the generic stock is in it");
+    h.state_mut().shell_mut().shutdown();
+}
+
 /// The named stock row is still dragged to another place and clicked to open its part (doc 07 §5.10): the second
 /// row of a kind dropped on the first goes first, and a click on a row opens it.
 #[test]

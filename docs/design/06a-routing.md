@@ -222,9 +222,11 @@ cost of §1.2:
 | onto a label that has another free place | `LABEL_RANK` more (the label will step aside) |
 
 Not taken at all: a move into a body grown by one step (but straight out of the wire's own pin, through its own
-part's body and texts); onto a pin, a pin's stub or a junction that is not the wire's; along another wire (but a
+part's body and texts); onto a pin, a pin's stub or a junction that is not the wire's (once the pin's own wire runs
+straight out over the stub, the node one step from the pin is open to cross: a crossing there reads as a crossing, the
+stub kept room for that wire alone); along another wire (but a
 shared run); onto another wire's vertex; a turn back; a move that would end a wire on a crossing. (The Wire tool's
-straight line between two ends in line passes a stub and the step round a body, §7.4.)
+straight line between two ends in line passes a free pin's stub and the step round a body too, §7.4.)
 
 Areas: the box of the two ends grown by 4 steps, then by 16, then the drawing area; the first area with a route
 wins. **The half grid** is searched last and only between close pins: where the whole grid has no route

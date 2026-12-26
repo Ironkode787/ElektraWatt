@@ -282,7 +282,19 @@ fn import(
                 .clone()
                 .unwrap_or_else(|| ew_api::symbols::file_key(&a.file));
             match ew_api::symbols::import_dxf(&bytes, &name, &key, a.units) {
-                Ok(drafts) => {
+                Ok(mut drafts) => {
+                    for draft in &mut drafts {
+                        for note in &notes {
+                            let (kind, args) = note.say.stored();
+                            draft.import_details.push(ew_api::symbols::ImportDetail {
+                                code: note.code.to_string(),
+                                message: String::new(),
+                                kind: Some(kind),
+                                args,
+                                line: note.location.as_ref().and_then(|l| l.line),
+                            });
+                        }
+                    }
                     outln!(
                         io,
                         "{}",
@@ -303,11 +315,17 @@ fn import(
             };
             match ew_api::dxf::import_part_outline(library, part, &name, &bytes, a.units) {
                 Ok(o) => {
+                    print_findings(&o.entries, io);
+                    print_findings(&notes, io);
+                    let lines = if o.lines == 1 {
+                        "1 line".to_owned()
+                    } else {
+                        format!("{} lines", o.lines)
+                    };
                     outln!(
                         io,
-                        "The outline of {name} is the front outline of {part}, version {} ({} lines).",
+                        "The outline of {name} is the front outline of {part}, version {} ({lines}).",
                         o.version,
-                        o.lines
                     );
                     0
                 }
@@ -366,7 +384,12 @@ fn import(
                 session.close();
                 return 2;
             }
-            outln!(io, "Imported {name} as page {} with {items} items.", page.folio);
+            let count = if items == 1 {
+                "1 item".to_owned()
+            } else {
+                format!("{items} items")
+            };
+            outln!(io, "Imported {name} as page {} with {count}.", page.folio);
             0
         }
     }

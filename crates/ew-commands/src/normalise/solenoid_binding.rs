@@ -44,6 +44,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use ew_ids::Id;
 use ew_schema::{Channel, Device, Endpoint, FnDef, Function, Kind, LibCopy, Part};
 
+use crate::commands::fluid::child_at;
 use crate::commands::is_on_module;
 use crate::error::CmdError;
 use crate::normalise::Normaliser;
@@ -238,23 +239,9 @@ impl Normaliser for SolenoidBinding {
             };
             let triggered = valves.remove(&module).unwrap_or_default();
             let new_numbers = fresh.remove(&module).unwrap_or_default();
-            // the child at each position, the lower ID first
-            let mut at: BTreeMap<u32, Id<Device>> = BTreeMap::new();
-            // The parent index, in ID order
-            let children: Vec<_> = tx
-                .children_of(module)
-                .into_iter()
-                .filter_map(|c| tx.get::<Device>(c))
-                .collect();
-            // A child module stands in the row of modules, not on a valve position (doc 10 §3.7).
-            for c in children.iter().filter(|c| !ew_derive::in_module_row(c)) {
-                if let Some(p) = c.position {
-                    at.entry(p).or_insert(c.id);
-                }
-            }
             let channels = channels_by_number(tx, module);
             for position in 1..=u32::from(map.count) {
-                let Some(&valve) = at.get(&position) else {
+                let Some(valve) = child_at(tx, module, position).map(|d| d.id) else {
                     continue;
                 };
                 let valve_triggered = triggered.contains(&valve);

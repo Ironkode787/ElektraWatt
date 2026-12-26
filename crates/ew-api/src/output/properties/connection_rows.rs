@@ -344,6 +344,9 @@ impl Session {
                                 text!("via-no-supply")
                             }
                             ew_derive::Unrated::NoProtection => text!("via-no-protection"),
+                            ew_derive::Unrated::UnratedProtection(device) => {
+                                text!("via-unrated-protection", device_tag_text(q, device))
+                            }
                         });
                         Provenance::Derived {
                             via: super::via_joined(std::iter::once(via.clone()).chain(why)).unwrap_or(via),
@@ -849,6 +852,9 @@ pub(crate) fn end_holder(
     Some((holder, at_a, if at_a { o.end_a.clone() } else { o.end_b.clone() }))
 }
 
+/// The project's row of the rating of the protection before its supply.
+const SUPPLY_RATING_ROW: &str = "project/supply.origin.upstream_rating";
+
 /// The row that holds the source of the wire property `name` (`csa`, `colour`, `shielded`): the same
 /// property of the connection that holds the override, of the cable's core or of the potential definition; else the
 /// project's profile or wire default, where a profile is chosen when the value is the built-in default.
@@ -885,13 +891,21 @@ fn source_link(q: &Q, source: &PropSource, name: &str) -> SourceLink {
             },
         },
         PropSource::ColourRow { .. } => project("colour_profile"),
-        // A size from the rating of the protecting device: that device's Parts row, whose part gives the rating.
+        // A size from the rating of what protects the wire: the device's Parts row, whose part gives the rating or
+        // the output current, or the project's supply, which states its own.
         PropSource::SizeRow {
-            rule: ew_derive::SizeRule::Rating { device, .. },
+            rule: ew_derive::SizeRule::Rating(rating),
             ..
-        } => SourceLink::Record {
-            id: device.as_uuid(),
-            row: CABLE_SOURCE_ROW.to_owned(),
+        } => match rating.by {
+            ew_derive::Protector::Device(device)
+            | ew_derive::Protector::Supply(ew_derive::WireSupply::Device(device)) => SourceLink::Record {
+                id: device.as_uuid(),
+                row: CABLE_SOURCE_ROW.to_owned(),
+            },
+            // Any other infeed states nothing, so no size is of it.
+            ew_derive::Protector::Supply(_) => SourceLink::Project {
+                row: SUPPLY_RATING_ROW.to_owned(),
+            },
         },
         PropSource::SizeRow { .. } => project("size_profile"),
         PropSource::BuiltIn { .. } => project(profile),
@@ -899,7 +913,7 @@ fn source_link(q: &Q, source: &PropSource, name: &str) -> SourceLink {
 }
 
 /// A wire's Way row (doc 12 §12.5): the ducts its stored way runs along and "door" where it crosses into one ("Duct 1,
-/// door"), "direct" over the fronts, with the chip "routed" or "stale", and Show on its cabinet's page; for the
+/// door"), "direct" from pin to pin, with the chip "routed" or "stale", and Show on its cabinet's page; for the
 /// connections of one wire (the Connections table selects a wire's every stretch, a trunk it shares included), none
 /// for connections of several wires or of no wire, or of a wire without a stored way.
 fn way_row(q: &Q, conns: &[Id<Connection>]) -> Option<Built> {
@@ -940,11 +954,11 @@ fn way_row(q: &Q, conns: &[Id<Connection>]) -> Option<Built> {
 
 /// The chip of a wire's Length row (doc 12 §9): how its length is made, in the words of the derivation, in English.
 /// A typed length says what Route gives where it laid the wire; a missing one of a cabinet's wire what Route does or
-/// why it finds no way, naming the cabinet's page.
+/// why it finds no way, naming the cabinet's page. A way over the front of a device says so.
 fn length_note(q: &Q, r: &ew_derive::WireRecord) -> crate::Text {
     use ew_derive::layout::{
-        CabinetWire, Planned, RouteScope, RouteStatus, cabinet_page, plan_routes, route_status,
-        routed_length, space_of_wire,
+        CabinetWire, Planned, RouteScope, RouteStatus, cabinet_page, over_front, plan_routes, route_status,
+        routed_length, space_of_wire, stored_way,
     };
     match r.length {
         WireLength::Typed(_) => match route_status(q, &r.wire) {
@@ -959,7 +973,13 @@ fn length_note(q: &Q, r: &ew_derive::WireRecord) -> crate::Text {
         },
         WireLength::WithCable(cable) => ew_derive::text!("length-with-cable", device_tag_text(q, cable)),
         WireLength::Routed { .. } | WireLength::Stale { .. } => {
-            ew_derive::text::length_words(q, r.length).unwrap_or_else(|| ew_derive::text!("length-none"))
+            let words =
+                ew_derive::text::length_words(q, r.length).unwrap_or_else(|| ew_derive::text!("length-none"));
+            let holds = matches!(r.length, WireLength::Routed { .. });
+            match stored_way(q, &r.wire) {
+                Some(way) if holds && over_front(q, &way) => ew_derive::text!("length-over-front", words),
+                _ => words,
+            }
         }
         WireLength::Missing => match space_of_wire(q, r) {
             Some((space, CabinetWire::Routed)) => {
@@ -1012,15 +1032,19 @@ pub(super) fn prop_via(
             profile_name(q, "colour_profile", profile, src.as_deref())
         ),
         PropSource::SizeRow {
-            rule: ew_derive::SizeRule::Rating { device, current },
+            rule: ew_derive::SizeRule::Rating(rating),
             ..
-        } => ew_derive::text!(
-            "prop-via-rating",
-            potential,
-            device_tag_text(q, *device),
-            current.to_string(),
-            ew_derive::current_table_basis()
-        ),
+        } => {
+            use ew_derive::Reach;
+            let (by, amps) = (rating.by.words(q), rating.current.to_string());
+            let basis = ew_derive::current_table_basis();
+            match rating.reach {
+                Reach::Behind => ew_derive::text!("prop-via-rating", potential, by, amps, basis),
+                Reach::Through => ew_derive::text!("prop-via-rating-through", potential, by, amps, basis),
+                Reach::Return => ew_derive::text!("prop-via-rating-return", potential, by, amps, basis),
+                Reach::Returns => ew_derive::text!("prop-via-rating-returns", potential, by, amps, basis),
+            }
+        }
         PropSource::SizeRow {
             profile,
             class: row_class,

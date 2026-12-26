@@ -229,21 +229,7 @@ fn shown_by_a_form(tx: &TxBuilder<'_>, def: &UserPropDef) -> Option<Text> {
         .iter()
         .filter_map(|s| user_prop_path(s, def.key.as_str()))
         .collect();
-    let names = |text: &str| {
-        ew_derive::placeholder_paths(text)
-            .iter()
-            .any(|p| paths.contains(p))
-    };
-    // A cell shows the field by its value or by its text, in any of the text's languages.
-    let shows = |form: &ew_schema::FormDef| {
-        form.cells.iter().any(|c| {
-            c.value.as_deref().is_some_and(names)
-                || c.label.as_ref().is_some_and(|l| {
-                    l.as_neutral().is_some_and(names)
-                        || l.languages().any(|lang| l.get(lang).is_some_and(names))
-                })
-        })
-    };
+    let shows = |form: &ew_schema::FormDef| ew_derive::form_shows(form, &|p| paths.iter().any(|q| q == p));
     let q = ew_derive::Q::new(tx.base_model());
     let (form_id, form) = q.forms().iter().find(|(_, f)| shows(&f.item))?;
     let order = q.get::<ew_derive::PageOrder>(());

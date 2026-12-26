@@ -5,7 +5,7 @@
 
 use crate::kit::{Page, fixed, id, p, s};
 use ew_drafting::consts::MARK_JOG;
-use ew_drafting::{PartId, Quality, Rect, TextRef, Tick, measure};
+use ew_drafting::{LiesOn, PartId, Quality, Rect, TextRef, Tick, measure};
 
 /// The number of each fault list, F2 to F7.
 fn faults(q: &Quality) -> [usize; 6] {
@@ -124,7 +124,10 @@ fn f7_a_part_on_a_part_and_a_part_outside_the_drawing_area() {
     let mut c = clean();
     c.device("K3", p(60, 10));
     let q = measure(&c.page);
-    assert_eq!(q.findings.parts_on_parts, vec![(PartId(id("K3")), None)]);
+    assert_eq!(
+        q.findings.parts_on_parts,
+        vec![(PartId(id("K3")), LiesOn::Outside)]
+    );
 }
 
 #[test]
@@ -245,48 +248,49 @@ fn qualities_compare_by_faults_then_unrouted_then_cost() {
     assert!(!unrouted.better_than(&good));
 }
 
-/// Closed-box `texts_meet` flags flush (zero-gap) contact between texts as a clash, while `parts_on_parts`
-/// allows abutting part bodies that only share an edge.
+/// Two parts whose bodies share an edge do not lie on each other.
 #[test]
-fn closed_box_texts_meet_and_abutting_parts_do_not_fault() {
+fn abutting_parts_do_not_fault() {
     let mut b = Page::new(60, 40);
-    // Two parts whose bodies share x = s(11) without interior overlap.
     b.part("A", p(10, 10), (p(-1, 0), p(1, 4)), &[]);
     b.part("B", p(12, 10), (p(-1, 0), p(1, 4)), &[]);
-    let q_parts = measure(&b.page);
-    assert_eq!(
-        q_parts.findings.parts_on_parts,
-        Vec::new(),
-        "abutting parts share only a boundary"
-    );
+    assert_eq!(measure(&b.page).findings.parts_on_parts, Vec::new());
+}
 
-    // A label flush against a fixed text (a.x1 == b.x0, zero gap): closed-box texts_meet flags it as a clash.
-    let mut t = Page::new(60, 40);
-    let k1 = t.part("K1", p(10, 10), (p(-1, 0), p(1, 2)), &[]);
-    let lbl = t.label(
-        ew_drafting::Owner::Part(k1),
-        0,
-        ew_drafting::LabelKind::Data,
-        (40, 12),
-        ew_drafting::Places::At(vec![ew_drafting::Pt::new(-60, 0)]),
-    );
-    let at = p(10, 10).plus(ew_drafting::Pt::new(-60, 0));
-    // Cover all fallback places except the flush spot by making a fixed text flush at right edge `at.x + 40`,
-    // and check directly via `ew_drafting::measure`: if we put fixed texts on all alternatives, flush is counted.
-    t.page.fixed_texts.push(fixed(
-        id("flush"),
-        Rect {
-            x0: at.x + 40,
-            y0: at.y,
-            x1: at.x + 80,
-            y1: at.y + 12,
-        },
-    ));
-    // Because the first place touches `flush` at x = at.x + 40, settle_labels moves the label away from rank 0!
-    let settled = ew_drafting::settle_labels(&t.page);
-    let moved = settled.iter().find(|s| s.id == lbl).expect("settled");
-    assert!(
-        moved.rank > 0,
-        "flush contact (x1 == x0) must reject rank 0 under closed-box texts_meet: {moved:?}"
-    );
+/// F7: standing on one point joins no two pins, so each such pair is named with both pins, whether the bodies overlap or
+/// only the pins meet, and whether a wire joins the two or not (the page shows none). Only a mark on the pin it is
+/// joined to is right.
+#[test]
+fn two_pins_on_one_point_are_a_fault_but_for_a_joined_mark() {
+    let found = |other: &str, at: (i32, i32), pin: &str, joined: bool| {
+        let mut b = Page::new(60, 40);
+        b.device("K1", p(10, 10));
+        match other {
+            "mark" => b.mark_in("X", p(at.0, at.1)),
+            _ => b.device("X", p(at.0, at.1)),
+        };
+        if joined {
+            b.wire("w", b.pin("K1", pin), b.pin("X", "1"), &[]);
+        }
+        let on = measure(&b.page).findings.parts_on_parts;
+        (on.iter())
+            .map(|(_, on)| matches!(on, LiesOn::Pin(..)))
+            .collect::<Vec<_>>()
+    };
+    for (other, at, pin, joined, want) in [
+        ("device", (10, 14), "2", false, vec![true]),
+        ("device", (10, 14), "2", true, vec![true]),
+        ("device", (10, 15), "2", true, vec![]),
+        // Both upper pins on one point, the bodies on each other.
+        ("device", (10, 10), "1", false, vec![true]),
+        ("device", (10, 12), "1", false, vec![false]),
+        ("mark", (10, 10), "1", true, vec![]),
+        ("mark", (10, 10), "1", false, vec![true]),
+    ] {
+        assert_eq!(
+            found(other, at, pin, joined),
+            want,
+            "{other} at {at:?}, joined {joined}"
+        );
+    }
 }

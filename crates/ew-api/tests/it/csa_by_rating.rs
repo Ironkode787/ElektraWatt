@@ -22,12 +22,12 @@ fn rated(s: &ew_api::Session) -> Vec<(Id<Connection>, Csa, Dec3)> {
         for (wire, props) in q.get::<ConnWireProps>(id).iter() {
             if let Some(csa) = &props.csa
                 && let PropSource::SizeRow {
-                    rule: SizeRule::Rating { current, .. },
+                    rule: SizeRule::Rating(rating),
                     ..
                 } = csa.source
                 && *wire == id
             {
-                out.push((id, csa.value.clone(), current));
+                out.push((id, csa.value.clone(), rating.current));
             }
         }
     }
@@ -96,7 +96,7 @@ fn a_size_below_the_table_is_not_raised() {
         let csa = own.csa.as_ref().expect("a cross-section");
         assert_eq!(csa.value, Csa::Mm2(Dec3(500)), "{wire:?}");
         assert!(
-            matches!(&csa.source, PropSource::SizeRow { rule, .. } if !matches!(rule, SizeRule::Rating { .. })),
+            matches!(&csa.source, PropSource::SizeRow { rule, .. } if !matches!(rule, SizeRule::Rating(_))),
             "{wire:?}: {:?}",
             csa.source
         );

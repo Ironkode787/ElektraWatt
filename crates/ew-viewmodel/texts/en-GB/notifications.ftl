@@ -18,6 +18,7 @@ toast-tool-ended-page = { $p0 } ended as another page showed; choose it again to
 note-wire-number-hidden = Not shown on the pages.
 toast-first-wire = Wire { $p0 } is this project's first. Its number is not shown on the pages: wire numbers are off in this project.
 note-action-show-wire-numbers = Show wire numbers
+note-import-numbers = In this file the wires of one potential share its number. Number the wires by potential to keep those numbers; otherwise each wire needs a number of its own.
 toast-box-pin-part = The pins of a part's box are the part's: they are arranged in Parts, opened now.
 toast-box-pin-not-yours = The pins of this box are its part's, and the part is not yours: Make my own from it, then Arrange… to change them.
 toast-box-pin-side-full = This side of the box has no free point for another pin; make the box larger or add the pin on another side.
@@ -83,8 +84,8 @@ toast-sides-swapped = { $p0 ->
        *[other] Swapped the sides of { $p0 } terminals: their wires changed clamp, nothing moved
     }.
 toast-unbridged = { $p0 ->
-        [one] Took 1 terminal out of its bridge
-       *[other] Took { $p0 } terminals out of their bridges
+        [one] Took 1 terminal out of { $p1 }
+       *[other] Took { $p0 } terminals out of { $p1 }
     }.
 toast-cores-swapped = Swapped cores { $p0 } and { $p1 } of { $p2 }.
 announce-tool = { $p0 }: { $p1 }
@@ -127,6 +128,11 @@ announce-end-point = a connection point
 announce-end-unknown = an end of a newer format
 job-kind-dxf = DXF export
 toast-export-dxf = Exported the DXF set, one file per page, to { $p0 }: { $p1 }, { $p2 } KiB.
+# With it, where pages have such shapes: $p1 their numbers.
+toast-export-dxf-whole = { $p0 ->
+        [one] Page { $p1 } has shapes that a DXF cannot clip or make transparent. They are drawn whole and opaque
+       *[other] Pages { $p1 } have shapes that a DXF cannot clip or make transparent. They are drawn whole and opaque
+    }.
 
 banner-gpu-init = The GPU canvas could not start ({ $p0 }); the canvas draws on the CPU.
 banner-gpu-lost = The GPU canvas stopped ({ $p0 }); the canvas draws on the CPU for the rest of this session.
@@ -192,10 +198,10 @@ toast-strip-new-no-example = New terminal strip; its first terminal tags it: Dra
 toast-strip-new-for-terminal = The terminal goes on a new terminal strip: click where it is to stand.
 toast-export-pdf = Exported { $p0 }: { $p1 }, { $p2 } KiB, in { $p3 }.
 
-# After what an export wrote, where a file of its name, or an earlier DXF set, stood there.
+# Before what an export wrote, where a file of its name, or an earlier DXF set, stood there.
 toast-export-replaced = { $p0 ->
-        [one] It replaced what stood there under that name
-       *[other] What stood there under those names has been replaced
+        [one] Earlier file of this name replaced
+       *[other] Earlier files of these names replaced
     }.
 toast-structure-new = Created { $p0 } { $p1 }.
 toast-structure-merged = Merged { $p0 } into { $p1 }.
@@ -242,6 +248,16 @@ toast-cut-annotation-left = { $p0 ->
         [one] 1 wire leaves a wire annotation that stays on page { $p1 }
        *[other] { $p0 } wires leave a wire annotation that stays on page { $p1 }
     }.
+toast-terminals-removed = { $p0 ->
+        [one] { $p1 } is removed from its strip and the project
+       *[other] { $p1 } are removed from their strip and the project
+    }.
+toast-terminals-removed-parts = { $p0 ->
+        [one] The part { $p1 } went with it
+       *[other] The parts went with them: { $p1 }
+    }.
+toast-terminals-removed-bridge = The bridge over { $p0 } is gone.
+toast-terminals-removed-bridge-left = The bridge over { $p0 } now joins { $p1 }.
 toast-terminals-undrawn = { $p0 ->
         [one] 1 terminal is no longer drawn; it stays in the project and its lists
        *[other] { $p0 } terminals are no longer drawn; they stay in the project and its lists
@@ -266,6 +282,12 @@ toast-one-symbol = { $p0 } is drawn as one symbol.
 toast-one-symbol-many = { $p0 } devices are drawn as one symbol each.
 toast-retagged = { $p0 }: a device takes its tag from the page that draws its own box, not from a bus page, which shows its interfaces.
 toast-paste-retagged = { $p0 }: a tag follows the page its device is drawn on, and the paste put the cut devices back on this one.
+toast-place-retagged = { $p0 }: a tag follows the page its device is drawn on.
+toast-terminals-to-strip = { $p0 ->
+        [one] { $p1 } is now { $p2 }
+       *[other] { $p1 } are now { $p2 }
+    }.
+toast-strip-tag-follows = Strip { $p0 } is now { $p1 }: its first terminal is on another page.
 toast-paste-notices = The paste: { $p0 }.
 note-list-more = { $p0 } more
 toast-paste-moved-terminals = Moved { $p0 } terminals of { $p1 } to { $p2 }.
@@ -277,6 +299,11 @@ toast-placed-in-tube = { $p0 }, connected into the tube it was dropped on.
 # The end of the toast of a terminal placed where a terminal of its strip stands ({0} the strip, {1} the grid steps).
 toast-placed-moved = { $p1 } grid steps right: { $p0 } has a terminal on the click point.
 toast-placed-moved-down = { $p1 } grid steps down: { $p0 } has a terminal on the click point.
+# After the first few pins that stand on a pin of another symbol, each named in a sentence of its own.
+toast-more-pins-on-one-point = { $p0 ->
+        [one] 1 more pin stands so
+       *[other] { $p0 } more pins stand so
+    }.
 # A placement's result ({0}) and where and why a terminal left the click point ({1}), each without its full stop.
 toast-placed-and-moved = { $p0 }, { $p1 }.
 
@@ -481,7 +508,7 @@ toast-table-imported = { $p0 ->
 # The toast of one cell, the refusal with several tables shown and none focused, and the link preview's line
 # when `nav.follow` has no key (the command by its menu path, as the menu table holds it).
 toast-check-qualified = Check · { $p1 }: { $p0 }.
-toast-section-new = Section { $p0 } { $p1 } made, folios { $p2 } to { $p3 }. A new page with a folio in that range joins it.
+toast-section-new = Section { $p0 } { $p1 } made, pages { $p2 } to { $p3 }. A new page with a number in that range joins it.
 toast-page-new-section = Page { $p0 } is made: { $p1 }.
 history-header = { $p0 ->
         [one] { $p0 } step · cursor at { $p1 }
@@ -607,12 +634,12 @@ toast-cable-wires = Cable { $p0 } made from { $p1 }.
 toast-cable-wires-changed = Cable { $p0 } now carries { $p1 }.
 toast-bus-cable = Cable { $p0 } carries { $p1 }.
 toast-cable-deleted = Deleted cable { $p0 } (kept its wires).
-toast-report-block-new = Added the report block { $p0 } from folio { $p1 }.
-toast-report-block-empty = Added the report block { $p0 } at { $p1 }. { $p2 } It is not printed until it has rows.
+toast-report-block-new = Added the report block { $p0 } from page { $p1 }.
+toast-report-block-empty = Added the report block { $p0 } at page { $p1 }. { $p2 } It is not printed until it has rows.
 toast-wire-standard-cover = Added the wire colour and size table on the cover page.
 toast-wire-standard-held-cover = The wire colour and size table is on the cover page.
 toast-wire-standard-held-page = The wire colour and size table is on page { $p0 }.
-toast-report-block-had = Added the report block { $p0 } from folio { $p1 }. The set already had one on page { $p2 }: go to it, or undo this one.
+toast-report-block-had = Added the report block { $p0 } from page { $p1 }. The set already had one on page { $p2 }: go to it, or undo this one.
 toast-parts-unlisted = { $p0 ->
         [one] 1 device has no part and is not in the parts list. Select it, then Edit ▸ Choose part… gives it one, or Type not known yet… lists it by a description until it is known
        *[other] { $p0 } devices have no part and are not in the parts list. Select them, then Edit ▸ Choose part… gives them one, or Type not known yet… lists them by a description until it is known
@@ -656,10 +683,15 @@ toast-route-kept = { $p0 ->
 toast-lists-frame = Every list of the project, the table of contents among them, now prints on { $p0 }; the frames of the drawn pages and the section dividers stay as they were.
 toast-drawing-imported = Imported { $p0 } as page { $p1 }.
 toast-underlay-placed = Placed { $p0 } under page { $p1 }.
+# After either, where the drawing's import found something.
+toast-import-findings = { $p0 ->
+        [one] 1 finding is in the migration report
+       *[other] { $p0 } findings are in the migration report
+    }.
 toast-parts-set-saved = { $p0 } saved to My parts: { $p1 } new, { $p2 } changed.
 toast-parts-set-saved-map-not = { $p0 } saved to My parts: { $p1 } new, { $p2 } changed. Its map of the columns was not kept ({ $p3 }), so the next table of this source is mapped anew.
 toast-parts-map-left-out = The map saved for { $p0 } leaves a column out: { $p1 }.
-toast-eplan-report-imported = Imported { $p0 } as a new project with { $p1 } devices.
+toast-eplan-report-imported = Imported { $p0 } as a new project: { $p1 }, { $p2 } in the migration report.
 # The project changed while a report was read, and Cancel kept it.
 toast-report-read-dropped = The report was not imported: the project changed while it was read and stays open; import the report again to make its project.
 toast-plc-freeze = Froze { $p0 } of { $p1 }; spare channels keep their automatic addresses.

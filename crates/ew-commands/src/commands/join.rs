@@ -218,7 +218,7 @@ pub(super) fn dropped_device_members(device: &Device, target: &Device) -> Vec<Te
     if tag.scheme != TagScheme::Default {
         out.push(text!("notice-member-numbering-scheme"));
     }
-    if tag.frozen.is_some() {
+    if device.frozen_tag().is_some() {
         out.push(text!("notice-member-frozen-tag"));
     }
     if device.kind.is_some() && device.kind != target.kind {
@@ -311,7 +311,7 @@ pub(super) fn move_attached(
     to: Id<Function>,
     idx: &dyn Fn(u16) -> u16,
 ) -> Result<(), CmdError> {
-    tx.move_cps(&BTreeSet::from([from]), &|_, i| (to, idx(i)))?;
+    tx.move_cps(&BTreeSet::from([from]), &BTreeSet::new(), &|_, i| (to, idx(i)))?;
     let channels: Vec<Id<Channel>> = tx
         .iter::<Channel>()
         .into_iter()

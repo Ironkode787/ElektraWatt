@@ -48,6 +48,15 @@ pub struct Load {
     pub protected_by: Option<Id<Function>>,
 }
 
+/// What feeds a device whose inside is not known.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum Feeder {
+    /// A potential behind this protective device.
+    Protected(Id<Function>),
+    /// This potential, which a supply reaches before any protective device.
+    Open(PotentialId),
+}
+
 /// The flow entry of one potential.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct FlowEntry {
@@ -73,6 +82,9 @@ pub struct FlowEntry {
     /// a PSU input), never a function with a pass-through pair touching it, a source feeding it, an
     /// interruption point or a terminal.
     pub loads: Vec<Load>,
+    /// Of an unreached potential behind a device whose inside is not known (a drive drawn as a box): what feeds that
+    /// device (doc 08 §4.2). The potential itself stays unreached, as nothing says which feeder it carries.
+    pub feeders: BTreeSet<Feeder>,
 }
 
 /// A pass-through pair whose two sides carry types of their own that may not meet on one potential (doc 08 §3.6), or
@@ -210,6 +222,105 @@ fn inherit<T: Clone>(own: &Option<Attr<T>>, up: &Option<Attr<T>>, function: Id<F
     })
 }
 
+/// The feeders of the unreached potentials ([`FlowEntry::feeders`]), over the devices whose inside is not known: a
+/// function without a pass-through pair that gives nothing and protects nothing. Such a device and a contact pass on all
+/// they get, until a pass adds none, so a feeder two devices away counts as one beside. A potential first reached over a
+/// protective device stands behind it: that device is its one feeder, which it passes on, but not back over the device. A
+/// return, an earth and a signal are fed by none.
+fn feeders(
+    part: &Partition,
+    links: &BTreeMap<Id<Function>, &crate::links::FunctionLinks>,
+    index: &BTreeMap<PotentialId, usize>,
+    pairs: &[Pair],
+    adj: &[Vec<usize>],
+    st: &[State],
+    potentials: &[PotentialId],
+) -> Vec<BTreeSet<Feeder>> {
+    let ip = part.ip_pairing();
+    let opaque = |f: &Id<Function>| {
+        !ip.is_ip(*f)
+            && links.get(f).is_some_and(|l| {
+                l.passes.is_empty() && l.source_outputs.is_empty() && !l.terminal_contact && !l.protection
+            })
+    };
+    let mut boxes: Vec<BTreeSet<Id<Function>>> = vec![BTreeSet::new(); st.len()];
+    let mut ends: BTreeMap<Id<Function>, BTreeSet<usize>> = BTreeMap::new();
+    for p in part.potentials() {
+        let Some(&i) = index.get(&p.id) else { continue };
+        let fed = st[i]
+            .ptype
+            .as_ref()
+            .is_none_or(|t| !crate::supply::is_return(&t.value) && !matches!(t.value, PotentialType::Signal));
+        for f in p.cps.iter().map(|cp| cp.function).filter(opaque).filter(|_| fed) {
+            boxes[i].insert(f);
+            ends.entry(f).or_default().insert(i);
+        }
+    }
+    let mut out: Vec<BTreeSet<Feeder>> = (st.iter().zip(potentials))
+        .map(|(s, p)| {
+            let own = s
+                .distance
+                .map(|_| s.protected_by.map_or(Feeder::Open(*p), Feeder::Protected));
+            own.into_iter().collect()
+        })
+        .collect();
+    // The potentials that take no feeder more: those a supply reaches, and those first reached over a protective device.
+    let mut settled: Vec<bool> = st.iter().map(|s| s.distance.is_some()).collect();
+    let mut behind: Vec<Option<Id<Function>>> = vec![None; st.len()];
+    let mut frontier: BTreeSet<usize> = (0..st.len()).filter(|i| !out[*i].is_empty()).collect();
+    while !frontier.is_empty() {
+        let mut next: BTreeMap<usize, BTreeSet<Feeder>> = BTreeMap::new();
+        let mut first: BTreeMap<usize, Id<Function>> = BTreeMap::new();
+        for &u in &frontier {
+            for &d in boxes[u].iter().flat_map(|f| &ends[f]).filter(|d| !settled[**d]) {
+                next.entry(d).or_default().extend(&out[u]);
+            }
+            // The flow itself went over the pairs of a potential it reaches.
+            for pair in adj[u]
+                .iter()
+                .map(|i| &pairs[*i])
+                .filter(|_| st[u].distance.is_none())
+            {
+                let (d, ..) = pair.from(u);
+                if settled[d] || behind[u] == Some(pair.function) {
+                    continue;
+                }
+                if !links.get(&pair.function).is_some_and(|l| l.protection) {
+                    next.entry(d).or_default().extend(&out[u]);
+                } else if out[d].is_empty() {
+                    let f = first.entry(d).or_insert(pair.function);
+                    *f = pair.function.min(*f);
+                } else {
+                    next.entry(d)
+                        .or_default()
+                        .insert(Feeder::Protected(pair.function));
+                }
+            }
+        }
+        frontier.clear();
+        for (d, f) in first {
+            next.remove(&d);
+            out[d].insert(Feeder::Protected(f));
+            settled[d] = true;
+            behind[d] = Some(f);
+            frontier.insert(d);
+        }
+        for (d, set) in next {
+            let had = out[d].len();
+            out[d].extend(set);
+            if out[d].len() > had {
+                frontier.insert(d);
+            }
+        }
+    }
+    for (s, set) in st.iter().zip(&mut out) {
+        if s.distance.is_some() {
+            set.clear();
+        }
+    }
+    out
+}
+
 fn run_flow(q: &Q) -> Flow {
     let part = q.get::<PotentialPartition>(());
     let ip = part.ip_pairing();
@@ -342,6 +453,8 @@ fn run_flow(q: &Q) -> Flow {
         level = level.saturating_add(1);
     }
 
+    let feeders = feeders(&part, &links, &index, &pairs, &adj, &st, &potentials);
+
     // Loads: the consuming functions on a potential. Not a load: a function with a
     // pass-through pair touching the potential (the upstream feeder, an onward switch or protective
     // device, a bypassed contact), a function feeding the potential through a source-output CP, an
@@ -382,6 +495,7 @@ fn run_flow(q: &Q) -> Flow {
                 switched_by: s.switched_by,
                 protected_by: s.protected_by,
                 loads,
+                feeders: feeders[i].clone(),
             },
         );
     }
@@ -436,4 +550,18 @@ impl Query for PotentialFlow {
         let flow = q.get_part::<FlowBfs>((), PartKey::Flow(*key));
         Arc::new(flow.entries.get(key).cloned())
     }
+}
+
+/// The final type of a potential: its flow entry's (own or propagated), else its own.
+pub fn final_type(q: &Q, p: PotentialId) -> Option<PotentialType> {
+    q.get::<PotentialFlow>(p)
+        .as_ref()
+        .as_ref()
+        .and_then(|e| e.ptype.as_ref().map(|a| a.value.clone()))
+        .or_else(|| {
+            q.get::<crate::PotentialAttrsOf>(p)
+                .ptype
+                .as_ref()
+                .map(|a| a.value.clone())
+        })
 }

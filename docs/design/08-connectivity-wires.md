@@ -123,7 +123,7 @@ groups and field side, a potential's environment (its earthing among them) and a
 - **`ClampKey`.** Wires end on clamps. Plug-in bridges end on shaft CPs. Rail-bonded PE terminals have a rail-foot
   CP for carrier bonding at 1.0. A shaft and a rail foot are joined to the level's clamps by FnDef `Short` links.
   A terminal whose part has no shaft, or that has no part yet, is bridged at
-  the lowest side-1 CP of its function definition, so bridges can be drawn before parts are chosen; Bridge terminals
+  the lowest side-1 CP as its part names its clamps (without a part, its function definition), so bridges can be drawn before parts are chosen; Bridge terminals
   (`strip.bridge`) draws the chain over the selected terminals of one strip in their `seq` order, passing the
   terminals between them that are not selected (§6.5), in one undo step, one `connection.draw` for a pair and one `connection.draw_many` for a longer chain ([06](06-schematic-editor.md) §3.1).
   A bridge between terminals
@@ -133,19 +133,22 @@ groups and field side, a potential's environment (its earthing among them) and a
   terminals (BR1 over :1 to :4 joins :2 and :4), so Bridge terminals keeps such a pair and refuses when every selected
   pair is bridged, naming the group ("Bridge BR1 joins -X1021:2 and -X1021:4 already"). The stored CPs stay what was drawn (a side-1 fallback bridge stays on its clamps when a part with a shaft
   is chosen later); re-seating onto the shaft waits for the terminal assembly list (FR-MFG-016, 1.0). **A block's level is bridged on
-  its own:** selecting the level-2 symbols bridges at the level-2 CP of the
-  same side, on shaft 2 (shaft = level), and a bridge joins terminals at its own level only, so a level-1 bridge does
+  its own:** selecting the level-2 symbols, on whatever page they stand, bridges at the level-2 shaft, else
+  its CP of side 1, on shaft 2 (shaft = level), and a bridge joins terminals at its own level only, so a level-1 bridge does
   not refuse a level-2 one. In the Terminal strips table a row of a block is one level (`terminal:<id>:<level>` from
   level 2) and selects that level's symbol; F2 on the Bridge cell over two or more marked terminal rows bridges them,
   and on one row the cell says how a bridge is made; a single terminal's menu shows Bridge terminals greyed with
   "Select two or more terminals of one strip". **The bridge's
   part** is the `overrides.wire_part` of its group's **carrier**; Bridge terminals' toast offers Choose bridge part…
-  (`part.choose {bridge}`, the part dialog of the Bridge part cell) while the group has none. No part is proposed: a
+  (`part.choose {bridge: <terminal>:<level>}`, the part dialog of the Bridge part cell; several new bridges with commas between) while the group has none. No part is proposed: a
   terminal's part names no bridge, and a bridge part's poles are in its description alone. The carrier is the group's first connection with a part, else its
   first connection, in (lower `seq` of its two terminal ends, connection ID) order. The memoised derived query
   `strip_bridges(strip)` (`StripBridges`) groups a strip's bridge connections by `BridgeSpec.group` (a connection
   belongs to the strip of its first terminal end, `a` then `b`) and gives per group its kind, terminals (in `seq`
-  order), connections, carrier and part. `device_part_lines(strip)` appends one BOM line of quantity 1 per group
+  order), the level it is at on each of them (that of the CP a connection ends on), connections, carrier and part. The
+  numbers and the potential every list, message and table names a bridge by are the group's own
+  (`BridgeGroup::designation`, `designations`, `potential`): on a block's upper deck that deck's number. A place that
+  starts from a terminal asks for the group at a level of it (`BridgeGroup::joins`). `device_part_lines(strip)` appends one BOM line of quantity 1 per group
   with a part (`LineSource::Bridge`, after the strip's accessory lines, in group order), so the BOM counts a bridge
   part once per group by construction.
 - **Strip groups** label ranges of terminals. The terminal's own `function_text` holds its printed label ("1+").
@@ -204,7 +207,10 @@ A junction tells the shop **which CP is wired to which**. A dot or a bevel only 
 - **Defaults.** A Dot junction defaults to Star and a Bevel junction to Chain (ADR-0007). A
   junction is created by ending a wire on another connection. Its default sequence lists the two parts of the split
   connection, the part nearer the potential's source first (flow distance, §3.6, with reading order as tie-break),
-  and then appends the new branch. [06](06-schematic-editor.md) §3.5 uses the same rule (PQ-27).
+  with the new branch between them where it stands square to a line that runs on: that is the order the drawing shows
+  from the source, so taps along one line are wired as they stand on it, in whatever order they were drawn. A branch
+  that joins at a corner of the line comes last. The order is set when the wire is joined and stored; from then on it is
+  the person's. [06](06-schematic-editor.md) §3.5 uses the same rule (PQ-27).
 - **Daisy chain versus junction.** Two connections on one CP are a daisy chain (FR-CON-006). Their order is the
   order in which the shop lands them on the clamp. It is ascending connection ID unless a junction sequence fixes it.
 
@@ -269,7 +275,7 @@ an undefined one.
 
      2a. the printed address (`I0.3`) of the PLC channel bound to one of its CPs, the first in natural order, where no
      interruption point names the potential: a signal reads by the address the program and the drawing share. With more
-     than one PLC configuration project the tag of the channel's module stands before it (`102A2:I0.3`), since two
+     than one PLC configuration project the tag of the channel's module stands before it (`102A2/I0.3`), since two
      controllers may both have an I0.3. A channel without an address names nothing, and neither does an input that only
      watches a supply: a potential whose own pins give it a supply's or an earth's type, or that a protective device is
      on, keeps the name of the steps below. This step names the potential in the lists, the window and the checks. What
@@ -288,11 +294,19 @@ an undefined one.
      2c. the name of the first interruption point of another direction (a target, an undirected point) in page
      order, non-external points before external ones: a point names the potential it carries whichever its
      direction, so a supply drawn at the page's left edge as a target with no source yet, or one
-     coming in from elsewhere (Supply comes in here…), names its wires. Its own rule still reports it unpaired.
-  3. a fallback `<displayed tag>:<CP designation>` of the member CP that comes first in (page order, row, column),
+     coming in from elsewhere (Supply comes in here…), names its wires. Its own rule still reports it unpaired. An
+     open end ([08](08-numbering-terminals-cables.md) §7.4) names nothing.
+  3. a fallback `(<displayed tag without its leading aspect sign>:<CP designation>)`, for example `(X3:2:1)`, of the member CP that comes first in (page order, row, column),
      ties by that fallback text in natural order, then by CP ID (so two CPs of one anchor cell, such as a terminal's two sides, give the same name in every fresh copy of a project, whose IDs are random; blind replay, §6 item 3).
      A protective earth (type PE) whose first CP is an earth connection's, which has no tag, is `PE`, not that pin's
      designation (an imported earth point's `1`).
+
+  The names of steps 2b and 3 are computed from a connection point and never written as one: no sign before the tag, and
+  a supply before it or brackets round it (`computed_name`, the one place that words them). Points under two tags never
+  share a computed name, nor do two points of one function: tag and designation are joined by the colon, which no tag
+  holds, and a designation that its function prints more than once takes the `#n` of its label. A dot there would let
+  `-F1` pin `1.2` and `-F1.1` pin `2` read alike. Two functions of one device that print the same designation do share
+  one (two contacts of a relay without a part, each 13 and 14); where their wires then print one number, EW-POT-015 says so.
 
   An external source interruption point counts as a source IP for step 2.
   A potential named only by step 3 may be **offered** a name, never given one: the window
@@ -455,6 +469,15 @@ potential_flow(potential):                              // memo per potential; t
   **Cold**, not memoised; only EW-POT-001 asks for it, and everything it reads is memoised.
 - **FE to PE.** An `FePe` bond declares a deliberate FE–PE link. Without one, FE-role CPs on the PE potential are
   reported (EW-POT-003, D-16). A device's intended earthing point (an earth screw) carries role PE, not FE.
+- **Earth carried on by a device.** A protective conductor is not led on over the clamp of a device, since the devices
+  behind it lose their earth when that device is taken out. EW-POT-026 (warning, online and at release) names such a
+  clamp, with two protective wires and an earth that reaches a device over it alone, the device that would lose it, and
+  the terminal or the bar to join at instead. A terminal, a bar and an earth symbol may carry an earth on, and so may
+  the two earth screws of one device, which are one piece of metal: they count as one earth for EW-POT-008 too. The
+  wire lists follow the drawing and reorder nothing. Where the program itself orders a junction of a protective
+  conductor, it puts no device's clamp in the middle of the chain while a terminal or a bar is joined to it, over other
+  junctions too: the devices come last, and two start from the terminal as a star, drawn as a dot. An order set by hand
+  stays.
 - **Rail bonding at MVP.** Each location node (`+J-E-2416`) has a virtual "location PE node". The PE CPs of every
   rail-bonded terminal of that location join it as a POTENTIAL edge (FR-CON-015, FR-TRM-017). In the example
   1X1:PE (USLKG 5) and -X1032:1–5 are rail-bonded. -X1032 therefore joins 1X1:PE, and through W6 the PE bar -XPE, in
@@ -701,11 +724,21 @@ rows = [ { class = "control", csa = "0.75" }, { class = "mains", csa = "1.5" } ]
     function and of its device or strip, `end_rating`), so it is never proposed below the line conductors it goes with
     (EW-POT-006 sizes a PE wire equal to them up to 16 mm²; above, this proposal is larger than EW-POT-006 asks). A bond
     wire keeps its rule.
+  - *The return* (N, M, L−) has no protective device upstream, and carries the current of the circuits it closes. All its
+    wires take the rating of the largest feeder among the circuits whose device is known (`ReturnRating`), so a load
+    more keeps their size or raises it. A load whose feeder has no known device (a lamp on a PLC output) is left out; so
+    is a load's potential of the other current (the 24 V DC control pins of a 400 V drive). The circuits' sum is not
+    computed: the size's source says that several circuits return in it and that their sum is not checked. A size a
+    person chose, by hand or by a cable's core, is not held against such a return's rating (`required_rating`):
+    nothing says whose current that one wire carries, and the Cable form asks the same (`own_csa`, [§7.2.1](08-numbering-terminals-cables.md#721-which-cable-is-proposed) rule 1).
+  - *Behind a device drawn as a box, and before the first protective device,* the rating is that of what feeds the
+    wire, or what its supply states of itself: [§4.2.1](08-wire-protection.md#421-what-protects-a-wire).
   - *What wins.* The rating only raises the size the size profile's row or the built-in default gives (a wire whose
     class's size carries the rating keeps it); a potential definition's cross-section, a cable core's and the wire's
     own override win over it. So it is a proposal the person changes in Properties, whose chip
     names its source: "potential 24V/102F1:2 · protected by -102F1, rated 16 A · IEC 60204-1:2016 Table 6, method B2,
-    PVC-insulated copper, 40 °C"; its link goes to the protecting device's Parts row.
+    PVC-insulated copper, 40 °C"; of a return "potential 0V · returns the circuit of -102F1, rated 16 A · …". Its link
+    goes to the protecting device's Parts row.
   - *What a draughtsman is told.* The protecting device is found by the flow from a supply, so where no rating sizes
     a wire whose size comes from below level 3, its Cross-section row says why at the size (`unrated`): chip "no
     supply" with the sentence and the link of [§14.5](08-supply-potentials.md#145-while-no-supply-reaches-the-wires)
@@ -746,7 +779,9 @@ rows = [ { class = "control", csa = "0.75" }, { class = "mains", csa = "1.5" } ]
   (1X1:PE → -XPE) is therefore Mains (1X1 carries L and N) and gets 1.5 mm². W33 (-X1032:3/b → -201U1:FE) is Control
   and gets 0.75 mm².
 - **Bond rule.** A bond wire takes the PE colour and the class of its non-PE potential. W27 is 0.75 mm² GNYE.
-- **Cores and bridges** take colour and csa from level 6. The profile never recolours a vendor core.
+- **Cores and bridges** take colour and csa from level 6. The profile never recolours a vendor core, and a core
+  never takes a cross-section from a potential definition, a size row or the built-ins: it holds the size its
+  conductor states or a person's own override, else none.
 - **Cover tables.** Folio 1's WIRE COLOURS and WIRE SIZES tables (the window's words, as the Output tab's Wire
   colours and sizes names them; the reference drawing's own heading was CABLE COLOUR DEFINITIONS) are embedded report
   blocks over these rows (FR-REP-028, REF-005). A size table names a colour its code gives and the colour table's rows

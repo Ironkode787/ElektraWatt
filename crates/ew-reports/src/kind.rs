@@ -80,8 +80,9 @@ pub trait ReportKindDef: Send + Sync {
     }
 
     /// What a page block of this kind prints above its rows on its first page, a line each, where the block prints
-    /// the kind's own columns ([`page_head`]); none by default. Not rows: the exports and the window's tables leave it.
-    fn head(&self, _q: &Q) -> Vec<ew_l10n::Text> {
+    /// the kind's own columns ([`page_head`]), its devices written by `name`; none by default. Not rows: the exports and
+    /// the window's tables leave it.
+    fn head(&self, _q: &Q, _name: &ew_derive::Naming) -> Vec<ew_l10n::Text> {
         Vec::new()
     }
 
@@ -200,11 +201,19 @@ impl KindParams {
 }
 
 /// What the first page of `block` prints above its rows ([`ReportKindDef::head`]): its kind's head where the block
-/// prints the kind's own columns, else nothing.
+/// prints the kind's own columns, else nothing. A device in it is named as the page's rows name it.
 pub fn page_head(q: &Q, block: &ReportBlock) -> Vec<ew_l10n::Text> {
     match &block.source {
         ew_schema::ReportSource::Kind(kind) if block.columns.is_empty() => {
-            Registry::builtin().get(kind).map_or_else(Vec::new, |k| k.head(q))
+            let page = ew_derive::PageRef::Generated {
+                block: block.id,
+                index: 0,
+            };
+            let heading = ew_derive::list_display_structure(q, page);
+            let name = ew_derive::list_names(q, &heading);
+            Registry::builtin()
+                .get(kind)
+                .map_or_else(Vec::new, |k| k.head(q, &name))
         }
         _ => Vec::new(),
     }

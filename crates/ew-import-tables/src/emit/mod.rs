@@ -343,11 +343,16 @@ impl<'l> Cx<'l> {
             _ => (rest, None),
         };
         let mut hits = Vec::new();
+        let mut names: Vec<&str> = Vec::new();
         for f in self.device_functions.get(owner).into_iter().flatten() {
             if let Some(info) = self.functions.get(f) {
                 for cp in &info.cps {
-                    if cp.designation.as_str() == designation {
+                    let name = cp.designation.as_str();
+                    if name == designation {
                         hits.push(Endpoint::Cp(info.id, cp.idx));
+                    }
+                    if !names.contains(&name) {
+                        names.push(name);
                     }
                 }
             }
@@ -356,6 +361,8 @@ impl<'l> Cx<'l> {
             (_, 0) => Err(TablesSay::DeviceNoCp {
                 device: ew_interop_api::Datum::from_file(owner),
                 designation: ew_interop_api::Datum::from_file(designation),
+                count: names.len().into(),
+                points: ew_interop_api::Datum::from_importer(names.join(", ")),
             }),
             (None, 1) => Ok(hits.remove(0)),
             (None, n) => Err(TablesSay::EndpointAmbiguous {

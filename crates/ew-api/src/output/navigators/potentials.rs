@@ -37,7 +37,7 @@ pub(super) fn potentials_table(q: &Q, b: &mut Builder) {
         if bond {
             continue;
         }
-        let texts = ew_reports::csv::row_texts(q, &set, i);
+        let texts = ew_reports::csv::window_texts(q, &set, i);
         let name = cell_of(&set, &texts, "potential").to_owned();
         *name_counts.entry(name).or_insert(0) += 1;
     }
@@ -48,7 +48,7 @@ pub(super) fn potentials_table(q: &Q, b: &mut Builder) {
         let Some(record) = row_entity(&r.id, 0) else {
             continue;
         };
-        let texts = ew_reports::csv::row_texts(q, &set, i);
+        let texts = ew_reports::csv::window_texts(q, &set, i);
         let name = cell_of(&set, &texts, "potential").to_owned();
         let bond =
             r.id.0
@@ -319,7 +319,7 @@ mod tests {
         let mut b = Builder {
             nodes: Vec::new(),
             keys: std::collections::BTreeSet::new(),
-            point: true,
+            export: true,
         };
         potentials_table(&q, &mut b);
         let l3_nodes: Vec<_> = b

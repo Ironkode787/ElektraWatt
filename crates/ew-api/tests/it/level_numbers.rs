@@ -177,7 +177,8 @@ fn replace_all(s: &mut Session, tags: &[&str], to: Uuid) -> Result<Vec<String>, 
 fn wire(s: &Session, end: &str) -> Vec<String> {
     let csv = row_export(&s.query(), &RowExport::Kind("wire_list".to_owned()), None)
         .expect("the wire list")
-        .csv;
+        .csv
+        .replace("+CAB-", "-");
     (csv.lines())
         .filter_map(|l| l.strip_prefix("data,"))
         .map(|l| l.split(',').take(5).map(str::to_owned).collect::<Vec<_>>())

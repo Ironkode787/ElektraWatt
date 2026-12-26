@@ -91,6 +91,7 @@ impl Whole {
         };
         let before = self.wire_looks();
         let out = self.commit_from_host(&command);
+        self.tools.looks_before = None;
         if out == Outcome::Done
             && let Some(said) = self.wires_changed(&before, &[potential])
         {

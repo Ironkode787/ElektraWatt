@@ -4,20 +4,20 @@
 //! The texts an edit in the window leaves where they stood (docs/design/06a-texts-window.md §5.5): the engine's hook
 //! ([`HoldTexts`]) that compares each page the edit changed as it printed before and as it would print after
 //! ([`ew_drafting::hold`]) and says which places the program keeps for that. The pages are the labels layer's, as the
-//! canvas, the PDF and the checks read them.
+//! canvas, the PDF and the checks read them. It says as well which pins the edit set on one point ([`met`]).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
 use ew_commands::{HeldTexts, HoldTexts};
 use ew_derive::{MemoStore, PageOrder, PageRef, Q, ReportPagesProvider};
-use ew_drafting::{PartId, Stood};
+use ew_drafting::{DraftPage, LiesOn, PartId, PinId, Stood};
 use ew_ids::Id;
 use ew_model::{AnyRow, Model, Op};
 use ew_schema::{Device, Endpoint, Function, Page, Representation};
 
-use super::route_measures::{drawn_draft, symbol_words};
+use super::route_measures::{drawn_draft, pins_words, symbol_words};
 use super::view::PageSlotsOf;
 use crate::Text;
 use crate::routing::Ticks;
@@ -74,6 +74,14 @@ impl HoldTexts for WindowTexts {
             if was == drawn {
                 continue;
             }
+            let stood_so = met(&was);
+            let pins: Vec<[PinId; 2]> = (met(&drawn).into_iter())
+                .filter(|(parts, _)| !stood_so.contains_key(parts))
+                .map(|(_, pins)| pins)
+                .collect();
+            if !pins.is_empty() {
+                out.notices.extend(pins_words(&after, page, &pins));
+            }
             let stood = Stood::on(&was).anew(anew.iter().map(|r| PartId(r.as_uuid())));
             let held = ew_drafting::hold(&drawn, &stood);
             let ticks = Ticks::of(now.grid);
@@ -90,16 +98,32 @@ impl HoldTexts for WindowTexts {
         if !stepped.is_empty() {
             let own = own_symbols(&before, &after, ops);
             stepped.retain(|(_, rep)| !own.contains(rep));
-            out.notice = said(&after, stepped);
+            out.notices.extend(said(&after, stepped));
         }
         out
     }
 }
 
-/// Whether `notice` says that texts of a symbol the edit did not touch stepped aside (§5.5 rule 9): a front end says it
-/// after any edit, whatever else it says of that edit.
-pub fn texts_stepped_aside(notice: &Text) -> bool {
-    notice.key().starts_with("texts-stepped-aside")
+/// Each two parts of `page` with a pin of each on one point, and the two pins ([`LiesOn::Pin`]).
+fn met(page: &DraftPage) -> BTreeMap<(PartId, PartId), [PinId; 2]> {
+    (ew_drafting::parts_on_parts(page).into_iter())
+        .filter_map(|(p, on)| match on {
+            LiesOn::Pin(o, pins) => Some(((p, o), pins)),
+            LiesOn::Outside | LiesOn::Body(_) => None,
+        })
+        .collect()
+}
+
+/// Whether `notice` is one a front end says after any edit, whatever else it says of that edit: that texts of a symbol
+/// the edit did not touch stepped aside (§5.5 rule 9), or that it set two pins on one point ([`pins_on_one_point`]).
+pub fn said_after_any_edit(notice: &Text) -> bool {
+    notice.key().starts_with("texts-stepped-aside") || pins_on_one_point(notice)
+}
+
+/// Whether `notice` says that the edit set two pins on one point (docs/design/06a-measure-model.md §1.2, F7), a notice
+/// for each two symbols.
+pub fn pins_on_one_point(notice: &Text) -> bool {
+    notice.key().starts_with("pins-on-one-point")
 }
 
 /// The symbols the edit itself is about: those it changes, those of the functions and the devices it changes, and those

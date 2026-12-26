@@ -16,7 +16,7 @@ use std::collections::BTreeSet;
 use ew_ids::Id;
 use ew_schema::{
     Align, Connection, Device, Dir4, Endpoint, FluidPortRole, Page, PageItemKind, Representation, SlotKind,
-    SymbolCp, SymbolDef, TextAlign, TextSlot,
+    SymbolCp, SymbolDef, TextAlign, TextSlot, Typeface,
 };
 use ew_units::{Angle2, Grid, Nm, Orient2, Pt2, Rect};
 
@@ -862,6 +862,13 @@ fn style_em(q: &Q, style: &str) -> i64 {
         .map_or(3_500_000, |s| s.em.0)
 }
 
+/// The height of one line of a text style ([`crate::line_height`]), its em as [`style_em`] reads it.
+fn style_line(q: &Q, style: &str) -> Nm {
+    let styles = crate::text_styles(q);
+    let face = (styles.iter().find(|s| s.key.as_str() == style)).map_or(&Typeface::Standard, |s| &s.face);
+    crate::line_height(Nm(style_em(q, style)), face)
+}
+
 /// The length of a text of `chars` characters, `em` high (rule 11): 0.6 em a character.
 fn text_length(em: i64, chars: usize) -> i64 {
     em.saturating_mul(6)
@@ -981,10 +988,16 @@ pub(crate) fn slot_box(
         ),
         (moved, None) => {
             // Where the page prints it: the other lines of its column that print, and it.
-            let places = crate::slot_places(symbol, frame.orient, |n| {
+            let line = |n: usize| {
                 let n = u16::try_from(n).unwrap_or(u16::MAX);
                 crate::slot_line(rep, n, n == i || crate::slot_prints(q, rep, symbol, n))
-            });
+            };
+            let places = crate::slot_places(
+                symbol,
+                frame.orient,
+                |slot| style_line(q, &slot_style(slot)),
+                line,
+            );
             let (at, align) = places.get(usize::from(i))?;
             let angle = crate::slot_angle(symbol, slot.rot, frame.orient);
             let anchor = match moved {

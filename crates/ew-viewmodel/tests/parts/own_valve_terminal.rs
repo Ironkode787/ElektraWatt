@@ -70,12 +70,17 @@ fn held(s: &ShellModel, number: &str) -> Value {
 
 /// The part `number` placed on page 201 by one click: the terminal of that box of positions.
 fn place(s: &mut ShellModel, number: &str) -> Uuid {
-    done(s, "page.goto", json!({"folio": "201"}));
+    place_on(s, number, "201")
+}
+
+/// As [`place`], on page `folio`.
+fn place_on(s: &mut ShellModel, number: &str, folio: &str) -> Uuid {
+    done(s, "page.goto", json!({"folio": folio}));
     done(s, "place.pick", json!({"part": number, "template": 0}));
     let at = grid_point(s, (10, 10));
     cursor(s, at);
     done(s, "canvas.activate", json!({}));
-    done(s, "page.goto", json!({"folio": "201"}));
+    done(s, "page.goto", json!({"folio": folio}));
     let drawn = tables(s);
     (drawn.reps.iter())
         .find(|r| r.black_box.as_ref().is_some_and(|b| !b.cells.is_empty()))
@@ -258,4 +263,261 @@ fn a_copy_of_the_starters_terminals_is_saved_as_it_was() {
         }
         s.shutdown();
     }
+}
+
+/// R2-9: in the device picker, a valve terminal (starter or user-made) names its valve positions and inputs (and
+/// module capacity) from `part_terminal`'s own data and does not offer `Arrange…`, while a plain box part (such as
+/// an input module) still offers `Arrange…`.
+#[test]
+fn the_picker_names_a_valve_terminals_positions_and_inputs_without_arrange() {
+    let tmp = Tmp::new("own-terminal-picker");
+    let mut s = project(&tmp);
+    card(&mut s, "OWN-VTM-6");
+    set(&mut s, POSITIONS, "6");
+    save(&mut s);
+
+    done(&mut s, "page.goto", json!({"folio": "201"}));
+    done(&mut s, "tool.place_part", json!({}));
+    let row_of = |s: &ShellModel, number: &str| {
+        let picker = s.picker().expect("the picker");
+        let p = picker
+            .catalogue
+            .parts
+            .iter()
+            .position(|part| part.part_number == number)
+            .unwrap_or_else(|| panic!("{number} in catalogue"));
+        (
+            picker.terminal_words(p),
+            picker.shows_arrange(ew_viewmodel::tools::PickerRow::Part(p)),
+        )
+    };
+    assert_eq!(
+        row_of(&s, "EW-GEN-VTM-1"),
+        (Some("4 positions · 0 inputs (up to 2 modules)".to_owned()), false)
+    );
+    assert_eq!(
+        row_of(&s, "EW-GEN-VTM-2"),
+        (
+            Some("4–24 positions · 0 inputs (up to 2 modules)".to_owned()),
+            false
+        )
+    );
+    assert_eq!(
+        row_of(&s, "EW-GEN-VTP-1"),
+        (Some("8 positions · 0 inputs".to_owned()), false)
+    );
+    assert_eq!(
+        row_of(&s, "OWN-VTM-6"),
+        (Some("6 positions · 0 inputs".to_owned()), false)
+    );
+    // An input module is not a valve terminal: Arrange… stays offered for it.
+    assert_eq!(row_of(&s, "EW-GEN-VTI-1"), (None, true));
+
+    // Dutch wording too.
+    done(&mut s, "view.language", json!({ "value": "nl" }));
+    assert_eq!(
+        row_of(&s, "EW-GEN-VTM-2"),
+        (
+            Some("4–24 posities · 0 ingangen (tot 2 modules)".to_owned()),
+            false
+        )
+    );
+    s.shutdown();
+}
+
+/// The valve OWN-VLV with a symbol of one's own, drawn on the 4 mm grid, saved: that symbol's key.
+fn own_valve(s: &mut ShellModel) -> String {
+    done(s, "parts.new", json!({"start": "terminal_valve"}));
+    set(s, "manufacturer", "Example");
+    set(s, "part_number", "OWN-VLV");
+    done(s, "parts.draw", json!({"piece": 0, "from": "change"}));
+    let his = s.symbol_editor().expect("its drawing").draft.key.clone();
+    save(s);
+    save(s);
+    done(s, "parts.back", json!({}));
+    his
+}
+
+/// Puts the valve `number` on position `position` of `terminal` as its cell's Fill does.
+fn fill(s: &mut ShellModel, terminal: Uuid, position: u32, number: &str) {
+    let cell =
+        json!({"terminal": terminal.to_string(), "module": terminal.to_string(), "position": position});
+    done(s, "fluid.cell_fill", cell);
+    done(s, "picker.filter", json!({"text": number}));
+    done(s, "picker.choose", json!({}));
+}
+
+/// A valve of one's own with a symbol of one's own beside the starter's valve of the same function: each is drawn in its
+/// cell with its own part's symbol, whichever symbols the project holds. On a page of another grid than his symbol's
+/// the valve stands on its position undrawn, and the outcome says why.
+#[test]
+fn a_valve_is_drawn_in_its_cell_with_its_own_parts_symbol() {
+    let tmp = Tmp::new("own-valve-symbol");
+    let mut s = project(&tmp);
+    let grid = json!({"num": 4_000_000, "den": 1});
+    let page = json!({"number": 202, "title": "Valves", "kind": "fluid", "grid": grid});
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "page.create", "params": page}),
+    );
+    let his = own_valve(&mut s);
+    let valves = |s: &ShellModel| -> Vec<String> {
+        (tables(s).reps.iter())
+            .map(|r| r.symbol_key.clone())
+            .filter(|k| *k == his || k.starts_with("ew.iso.valve-5-2"))
+            .collect()
+    };
+    let terminal = place_on(&mut s, "EW-GEN-VTM-1", "202");
+    // Starter first so the starter valve symbol is already embedded before OWN-VLV is filled.
+    fill(&mut s, terminal, 1, "EW-GEN-VLV-3");
+    fill(&mut s, terminal, 2, "OWN-VLV");
+    let mut drawn = valves(&s);
+    drawn.sort();
+    assert_eq!(drawn, ["ew.iso.valve-5-2-sol-spring", his.as_str()]);
+    let terminal = place_on(&mut s, "EW-GEN-VTM-1", "201");
+    fill(&mut s, terminal, 1, "OWN-VLV");
+    assert_eq!(valves(&s), Vec::<String>::new(), "{}", toast(&s));
+    assert!(
+        toast(&s).contains(
+            "its own symbol is drawn on another connection grid than the page. Place it on the page from Devices. Position 1:"
+        ),
+        "{}",
+        toast(&s)
+    );
+    s.shutdown();
+}
+
+/// A valve that its cell does not draw, his symbol standing on another grid than the page, is placed with that symbol,
+/// as a copy on the page's grid: from Devices, as the outcome of filling the cell says, and on the pointer after Add
+/// valve at position 2.
+#[test]
+fn a_valve_its_cell_does_not_draw_is_placed_with_its_own_symbol() {
+    let tmp = Tmp::new("own-valve-placed");
+    let mut s = project(&tmp);
+    let his = own_valve(&mut s);
+    let terminal = place(&mut s, "EW-GEN-VTM-1");
+    let drawn = |s: &ShellModel| -> Vec<String> {
+        (tables(s).reps.iter().map(|r| r.symbol_key.clone()))
+            .filter(|k| k.contains("valve") && !k.contains("supply"))
+            .collect()
+    };
+    let click = |s: &mut ShellModel, k: (i64, i64)| {
+        let at = grid_point(s, k);
+        cursor(s, at);
+        done(s, "canvas.activate", json!({}));
+        done(s, "ui.dismiss", json!({}));
+    };
+    fill(&mut s, terminal, 1, "OWN-VLV");
+    let valve = s.world_for_tests().expect("a project").model.clone();
+    let lines = ew_commands::rows::model_lines(&valve).expect("every record has a JSON form");
+    let copy = held(&s, "OWN-VLV")["id"].clone();
+    let valve = (lines.into_iter())
+        .filter_map(|(_, line)| serde_json::from_str::<Value>(&line).ok())
+        .find(|v| v["parts"][0]["part"]["copy"] == copy)
+        .expect("the valve on position 1");
+    done(&mut s, "place.pick", json!({"function": valve["id"]}));
+    click(&mut s, (20, 40));
+    assert!(
+        matches!(&drawn(&s)[..], [k] if k.starts_with(&his)),
+        "from Devices: {:?}",
+        drawn(&s)
+    );
+    add_valve(&mut s, terminal, 2);
+    click(&mut s, (50, 40));
+    assert!(
+        drawn(&s).len() == 2 && drawn(&s).iter().all(|k| k.starts_with(&his)),
+        "Add valve: {:?}",
+        drawn(&s)
+    );
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(drawn(&s).len(), 1, "one undo step");
+    s.shutdown();
+}
+
+/// Drive a cylinder… draws an own valve and an own cylinder with their own symbols on a page of their grid, and draws
+/// starter valves and cylinders with the starter's symbols even once those own symbols are held in the project.
+#[test]
+fn drive_a_cylinder_draws_an_own_valve_and_cylinder_with_their_own_symbols() {
+    use ew_viewmodel::shell::CardOrigin;
+    use ew_viewmodel::shell::fluid::dialogs::FluidCardOrigin;
+
+    let tmp = Tmp::new("own-drive-cylinder");
+    let mut s = project(&tmp);
+    let grid = json!({"num": 4_000_000, "den": 1});
+    let page = json!({"number": 202, "title": "Valves", "kind": "fluid", "grid": grid});
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "page.create", "params": page}),
+    );
+    let his_valve = own_valve(&mut s);
+    crate::common::own_open(&mut s, "EW-GEN-CYL-1", "OWN-CYL");
+    done(&mut s, "parts.draw", json!({"piece": 0, "from": "change"}));
+    let his_cyl = s.symbol_editor().expect("its drawing").draft.key.clone();
+    save(&mut s);
+    save(&mut s);
+    done(&mut s, "parts.back", json!({}));
+
+    done(&mut s, "page.goto", json!({"folio": "202"}));
+    done(
+        &mut s,
+        "place.pick",
+        json!({"part": "EW-GEN-VTM-1", "template": 0}),
+    );
+    let at = grid_point(&s, (10, 30));
+    cursor(&mut s, at);
+    done(&mut s, "canvas.activate", json!({}));
+    done(&mut s, "page.goto", json!({"folio": "202"}));
+    let terminal = (tables(&s).reps.iter())
+        .find(|r| r.black_box.as_ref().is_some_and(|b| !b.cells.is_empty()))
+        .and_then(|r| r.device)
+        .unwrap_or_else(|| panic!("a box of positions: {}", toast(&s)));
+    let drive_position = |s: &mut ShellModel, pos: u32, valve_part: &str, cyl_part: &str| {
+        done(
+            s,
+            "fluid.drive",
+            json!({ "terminal": terminal.to_string(), "module": terminal.to_string(), "position": pos }),
+        );
+        let Some(CardOrigin::Fluid(FluidCardOrigin::Drive(card))) =
+            s.property_grid().card().map(|c| &c.origin)
+        else {
+            panic!("no Drive card on position {pos}");
+        };
+        let fill = card
+            .valves
+            .iter()
+            .find(|(_, w)| w.contains(valve_part))
+            .map(|(id, _)| id.to_string())
+            .unwrap_or_else(|| panic!("{valve_part} not in {:?}", card.valves));
+        let actuator = card
+            .offers
+            .iter()
+            .find(|o| o.words.contains(cyl_part))
+            .map(|o| o.part.to_string())
+            .unwrap_or_else(|| panic!("{cyl_part} not in {:?}", card.offers));
+        done(
+            s,
+            "fluid.drive_set",
+            json!({ "fill": fill, "actuator": actuator }),
+        );
+        done(s, "preview.apply", json!({}));
+    };
+    drive_position(&mut s, 1, "OWN-VLV", "OWN-CYL");
+    drive_position(&mut s, 2, "EW-GEN-VLV-3", "EW-GEN-CYL-1");
+
+    let mut valves: Vec<String> = (tables(&s).reps.iter())
+        .map(|r| r.symbol_key.clone())
+        .filter(|k| *k == his_valve || k.starts_with("ew.iso.valve-5-2"))
+        .collect();
+    valves.sort();
+    assert_eq!(valves, ["ew.iso.valve-5-2-sol-spring", his_valve.as_str()]);
+
+    let mut cylinders: Vec<String> = (tables(&s).reps.iter())
+        .map(|r| r.symbol_key.clone())
+        .filter(|k| *k == his_cyl || k.starts_with("ew.iso.cylinder-double-acting"))
+        .collect();
+    cylinders.sort();
+    assert_eq!(cylinders, ["ew.iso.cylinder-double-acting", his_cyl.as_str()]);
+    s.shutdown();
 }

@@ -104,6 +104,7 @@ impl ReportKindDef for OrderList {
         // The consumables under their own headings.
         let consumables = super::Consumables.rows(q, block);
         let mut heading = None;
+        let mut notes = 0;
         for row in &consumables.rows {
             match row.kind {
                 // What the consumables say at their head, the order list says at its own.
@@ -111,7 +112,7 @@ impl ReportKindDef for OrderList {
                     let mut cells = vec![Cell::Empty; columns.len()];
                     cells[0] = row.cells.first().cloned().unwrap_or(Cell::Empty);
                     set.rows.insert(
-                        0,
+                        notes,
                         Row {
                             id: row.id.clone(),
                             kind: RowKind::GroupFooter,
@@ -120,6 +121,7 @@ impl ReportKindDef for OrderList {
                             sources: Vec::new(),
                         },
                     );
+                    notes += 1;
                 }
                 RowKind::Heading => {
                     let words = row.cells.first().cloned().unwrap_or(Cell::Empty);

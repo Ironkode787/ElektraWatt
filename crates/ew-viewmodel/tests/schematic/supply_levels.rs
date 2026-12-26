@@ -279,11 +279,11 @@ fn joined_terminals_take_one_conductor() {
 fn two_marks_never_stand_on_one_potential() {
     let tmp = Tmp::new("supply-levels-refused");
     let mut s = project(&tmp);
-    // Two terminals one under the other, two steps apart as the marks are, facing left and right.
+    // Two terminals one under the other, three steps apart as the marks are, facing left and right.
     done(&mut s, "strip.new", json!({"letter": "X"}));
     let mut tag = "-?X?".to_owned();
     for (i, name) in ["1", "2"].iter().enumerate() {
-        let p = grid_point(&s, (30, 20 + 2 * i as i64));
+        let p = grid_point(&s, (30, 20 + 3 * i as i64));
         cursor(&mut s, p);
         done(&mut s, "tool.place", json!({}));
         done(

@@ -6,10 +6,8 @@
 
 use super::*;
 use crate::shell::cabinet::dialogs::CabinetOrigin;
-use crate::shell::forms::{NEW_LOCATION, new_location_field};
-use ew_api::AnyCommand;
-use ew_api::commands::SetFields;
-use ew_api::commands::{AutoFill, CreateEnclosureFromPart, CreateStructureNode, FillOrder};
+use crate::shell::forms::{NEW_ENCLOSURE, NEW_LOCATION, first_part, new_location_field, new_location_option};
+use ew_api::commands::{AutoFill, CreateEnclosureFromPart, FillOrder};
 use ew_api::output::Id;
 
 /// A command's refusal as a sentence under a set-up dialog's fields: without the command's name before it
@@ -29,6 +27,16 @@ pub(super) fn in_words(message: &str) -> String {
         out.push('.');
     }
     out
+}
+
+/// A device Auto-fill rail lists.
+struct FillOffer {
+    device: Uuid,
+    tag: String,
+    /// Whether it starts ticked.
+    ticked: bool,
+    /// Its tag and why it does not go on a rail; `None` for one that can be ticked.
+    why: Option<String>,
 }
 
 /// The orders of the Auto-fill rail dialog, `(value, words)` (a choice list built at run time).
@@ -290,7 +298,6 @@ impl Area<State> {
                 .map(|s| s.trim().to_owned())
                 .filter(|s| !s.is_empty())
         };
-        let new_code = given("new_location");
         // Change its cabinet… of the dialog on a location that has its enclosure: the part dialog of that enclosure's
         // device, whose choice of a cabinet changes the enclosure with its plate and its surfaces.
         if flag(p, "change_part") {
@@ -310,10 +317,10 @@ impl Area<State> {
             return self.dispatch("part.choose", &json!({}));
         }
         let (location, part) = (
-            given("location").or_else(|| new_code.as_ref().map(|_| NEW_LOCATION.to_owned())),
+            given("location").or_else(|| given("new_location").map(|_| NEW_LOCATION.to_owned())),
             given("part"),
         );
-        let (Some(location), Some(part)) = (location.clone(), part.clone()) else {
+        let (Some(_), Some(part)) = (&location, part.clone()) else {
             let missing = if location.is_none() { "location" } else { "part" };
             return match self.mode {
                 crate::shell::Mode::Headless => failed(key!("error-missing-param"), &[missing]),
@@ -334,47 +341,18 @@ impl Area<State> {
             };
         };
         let page = self.focused_page_id();
+        // An existing location, else the new one, made first as its own undo step.
+        let (location_id, location_code, made) = match self.location_given_or_new(ACTION, p) {
+            Ok(found) => found,
+            Err(out) => return out,
+        };
         let project = or_return!(crate::shell::gated(&self.project));
-        let locations = project.session.layout_locations();
-        let listed = |id: Uuid| {
-            (locations.iter())
-                .find(|(l, _)| *l == id)
-                .cloned()
-                .unwrap_or_default()
-        };
-        // An existing location, else the new one's code (its sign taken off, as Structure node… takes it).
-        let target = match project.session.typed_node(ew_api::Aspect::Location, &location) {
-            Ok(id) => Ok(listed(id)),
-            Err(_) if location == NEW_LOCATION => {
-                let Some(code) = new_code else {
-                    let message = strings::text(key!("reason-enclosure-new-location")).to_owned();
-                    return self.form_failed(ACTION, message);
-                };
-                match crate::shell::creation::strip_sign("location", &code) {
-                    Ok(code) if code.is_empty() => {
-                        let message = strings::text(key!("reason-enclosure-new-location")).to_owned();
-                        return self.form_failed(ACTION, message);
-                    }
-                    Ok(code) => (self.location_below(None, &code))
-                        .map(|id| listed(id.as_uuid()))
-                        .ok_or(code),
-                    Err(message) => return self.form_failed(ACTION, message),
-                }
-            }
-            Err(why) => return self.form_failed(ACTION, strings::render(&why)),
-        };
         // A location that has an enclosure: drawn on this panel layout page when it does not show it yet, or on a new
         // one (the enclosure made from another page could not be drawn on the layout page).
         let new_page = p.get("new_page").and_then(Value::as_bool).unwrap_or(false);
-        let existing = target.as_ref().ok().and_then(|(id, code)| {
-            project
-                .session
-                .location_enclosures()
-                .into_iter()
-                .find(|(l, ..)| l == id)
-                .map(|(l, tag, surface, _)| (tag, code.clone(), surface, l))
-        });
-        if let Some((tag, code, surface, location)) = existing {
+        let existing = (project.session.location_enclosures().into_iter()).find(|(l, ..)| *l == location_id);
+        if let Some((location, tag, surface, _)) = existing {
+            let code = location_code.clone();
             // The dialog takes no part it would not use (doc 12 §3.1): the enclosure is drawn as it is, so another
             // part named for it is refused in words.
             if let Some((copy, number)) = self.enclosure_part(&location.to_string()) {
@@ -404,32 +382,13 @@ impl Area<State> {
             .into_iter()
             .find(|o| o.part.to_string() == part || o.number == part);
         let Some(offer) = offer else {
+            if made {
+                let _ = run_handler!(self, "edit.undo", &Map::new());
+            }
             let message = strings::format(key!("error-no-enclosure-part"), &[&part]);
             return self.form_failed(ACTION, message);
         };
         let function = page.and_then(|pg| project.session.page_structure(pg).1);
-        // The new location node first, its own undo step.
-        let made = target.is_err();
-        let (location_id, location_code) = match target {
-            Ok(found) => found,
-            Err(code) => {
-                let command =
-                    AnyCommand::named::<CreateStructureNode>(json!({"aspect": "location", "code": code}));
-                let out = self.host_create(&command);
-                if out != Outcome::Done {
-                    return self.layout_form_done(ACTION, out);
-                }
-                let node = self.project.as_ref().and_then(|p| {
-                    p.session.layout_locations().into_iter().find(|(id, c)| {
-                        c.trim_start_matches('+') == code && !locations.iter().any(|(l, _)| l == id)
-                    })
-                });
-                let Some(node) = node else {
-                    return self.layout_form_done(ACTION, Outcome::refused(key!("reason-no-project")));
-                };
-                node
-            }
-        };
         let command = CreateEnclosureFromPart {
             location: Id::from_uuid(location_id),
             part: Id::from_uuid(offer.part),
@@ -703,7 +662,7 @@ impl Area<State> {
 
     /// The Create enclosure dialog's part choices for location `location`: the part its enclosure has, alone and
     /// chosen, where it has one (the dialog draws it as it is); else every enclosure part, the project's copies first,
-    /// with no choice made.
+    /// then New enclosure…, with no choice made.
     pub(in crate::shell) fn enclosure_part_choices(
         &self,
         location: &str,
@@ -711,7 +670,7 @@ impl Area<State> {
         let parts =
             (self.project.as_ref()).map_or_else(Vec::new, |p| p.session.layout_part_offers("enclosure"));
         let held = self.enclosure_part(location).map(|(copy, _)| copy);
-        let options = (parts.iter())
+        let mut options: Vec<(String, String)> = (parts.iter())
             .filter(|o| held.is_none_or(|c| o.part == c))
             .map(|o| {
                 let words = if o.description.is_empty() {
@@ -722,38 +681,58 @@ impl Area<State> {
                 (o.part.to_string(), words)
             })
             .collect();
+        if held.is_none() {
+            options.push((
+                NEW_ENCLOSURE.to_owned(),
+                strings::text(key!("form-enclosure-part-new")).to_owned(),
+            ));
+        }
         (options, held.map(|c| c.to_string()))
     }
 
-    /// The Create enclosure dialog: the location (the given one, else the focused page's, else the first, else a new
-    /// one: the list's first choice "New location", with its code proposed in the field under it) and the enclosure
+    /// Back in the Create enclosure dialog `form` after New enclosure… saved a part, the project's `copy` of it: the
+    /// part list again, the new part in it and chosen.
+    pub(in crate::shell) fn enclosure_part_made(
+        &mut self,
+        mut form: crate::shell::FormDialog,
+        copy: Option<Uuid>,
+    ) {
+        let location = (form.fields.iter())
+            .find(|f| f.name == "location")
+            .map(|f| f.value.clone())
+            .unwrap_or_default();
+        let (options, _) = self.enclosure_part_choices(&location);
+        if let Some(f) = form.fields.iter_mut().find(|f| f.name == "part") {
+            let made = copy.map(|c| c.to_string());
+            if let Some(made) = made.filter(|m| options.iter().any(|(v, _)| v == m)) {
+                f.value = made;
+            }
+            f.options = options;
+        }
+        self.dialog = Some(crate::shell::Dialog::Form(form));
+    }
+
+    /// The Create enclosure dialog: the location (the given one, else the proposed one,
+    /// `Session::proposed_cabinet_location`; where none is, a new one in a project without a location but a supply's:
+    /// the list's first choice "New location", with its code proposed in the field under it; else, between several
+    /// enclosures, an empty list with their locations named under it) and the enclosure
     /// part (the part of the location's enclosure, where it has one; else the given one, else the first: the project's
     /// copies, then the libraries' parts).
     fn enclosure_form(&self, location: Option<String>, part: Option<String>) -> crate::shell::FormDialog {
         let page = self.focused_page_id();
-        let (locations, page_location) = match &self.project {
-            Some(project) => (
-                project.session.layout_locations(),
-                page.and_then(|pg| project.session.page_structure(pg).0),
-            ),
-            None => (Vec::new(), None),
-        };
+        let session = self.project.as_ref().map(|p| &p.session);
+        let locations = session.map_or_else(Vec::new, |s| s.layout_locations());
+        let proposed = session.and_then(|s| s.proposed_cabinet_location(page));
+        let none = (locations.iter()).all(|(l, _)| session.is_some_and(|s| s.is_supply_location(*l)));
         let location = location
-            .or_else(|| page_location.map(|l| l.to_string()))
             .filter(|l| locations.iter().any(|(id, _)| id.to_string() == *l))
-            .or_else(|| locations.first().map(|(id, _)| id.to_string()))
-            .unwrap_or_else(|| NEW_LOCATION.to_owned());
+            .or_else(|| proposed.map(|l| l.to_string()))
+            .unwrap_or_else(|| if none { NEW_LOCATION } else { "" }.to_owned());
         let (parts, held) = self.enclosure_part_choices(&location);
-        let part = held
-            .or(part)
-            .or_else(|| parts.first().map(|(v, _)| v.clone()))
-            .unwrap_or_default();
-        let options = std::iter::once((
-            NEW_LOCATION.to_owned(),
-            strings::text(key!("enclosure-new-location")).to_owned(),
-        ))
-        .chain(locations.iter().map(|(id, code)| (id.to_string(), code.clone())))
-        .collect();
+        let part = held.or(part).or_else(|| first_part(&parts)).unwrap_or_default();
+        let options = std::iter::once(new_location_option())
+            .chain(locations.iter().map(|(id, code)| (id.to_string(), code.clone())))
+            .collect();
         let mut form = crate::shell::FormDialog {
             action: "layout.enclosure_new",
             title_key: key!("enclosure-new-title"),
@@ -792,10 +771,10 @@ impl Area<State> {
             .or_else(|| panel.carriers.iter().find(|c| c.axis.is_some()).map(|c| c.id))
     }
 
-    /// The devices Auto-fill rail offers on the page shown (`Session::fill_candidates`: the cabinet's unplaced devices,
-    /// then those without a location), each with its tag and whether it starts ticked: the devices marked in Unplaced
-    /// devices where some are, else the first guess.
-    fn fill_offer(&self, panel: &PanelTables) -> Vec<(Uuid, String, bool)> {
+    /// The devices Auto-fill rail lists on the page shown (`Session::fill_candidates`: the cabinet's unplaced devices,
+    /// then those without a location). Of those that go on a rail the ones marked in Unplaced devices start ticked,
+    /// where none is marked all but those that seem to stand outside the cabinet.
+    fn fill_offer(&self, panel: &PanelTables) -> Vec<FillOffer> {
         let Some(project) = &self.project else {
             return Vec::new();
         };
@@ -804,14 +783,20 @@ impl Area<State> {
             .session
             .fill_candidates(panel.surface)
             .into_iter()
-            .map(|(d, guess)| {
-                let tag = project.session.device_tag(d).unwrap_or_default();
-                let ticked = if marked.is_empty() {
-                    guess
-                } else {
-                    marked.contains(&d)
-                };
-                (d, tag, ticked)
+            .map(|(device, why, outside)| {
+                let tag = project.session.device_tag(device).unwrap_or_default();
+                let why = why.map(|w| strings::format(key!("fill-row-not"), &[&tag, &strings::render(&w)]));
+                FillOffer {
+                    ticked: why.is_none()
+                        && if marked.is_empty() {
+                            !outside
+                        } else {
+                            marked.contains(&device)
+                        },
+                    device,
+                    tag,
+                    why,
+                }
             })
             .collect()
     }
@@ -878,17 +863,17 @@ impl Area<State> {
     }
 
     /// The Create enclosure dialog's line when its part list has nothing to offer: no enclosure part in the project
-    /// or an installed library (the field then takes a typed part number); and the line of [`Self::enclosure_choice`].
+    /// or an installed library (New enclosure… makes one); and the line of [`Self::enclosure_choice`].
     pub fn enclosure_form_notes(&self) -> Vec<String> {
         let Some(crate::shell::Dialog::Form(f)) = &self.dialog else {
             return Vec::new();
         };
-        let empty = |name: &str| f.fields.iter().any(|x| x.name == name && x.options.is_empty());
         let mut notes = Vec::new();
-        if empty("part") {
-            notes.push(strings::text(key!("enclosure-new-no-part")).to_owned());
-        }
         if f.action == "layout.enclosure_new" {
+            let part = f.fields.iter().find(|x| x.name == "part");
+            if part.is_some_and(|x| first_part(&x.options).is_none()) {
+                notes.push(strings::text(key!("enclosure-new-no-part")).to_owned());
+            }
             notes.extend(self.enclosure_shown_line());
         }
         notes.extend(self.enclosure_choice().and_then(|c| c.3));
@@ -984,8 +969,12 @@ impl Area<State> {
     /// that does not fit says so in the fill's own words).
     pub(crate) fn fill_cause(&self) -> Option<String> {
         let panel = self.panel_tables()?;
-        if !self.fill_offer(&panel).is_empty() {
+        let offer = self.fill_offer(&panel);
+        if offer.iter().any(|o| o.why.is_none()) {
             return None;
+        }
+        if !offer.is_empty() {
+            return Some(strings::text(key!("auto-fill-cause-no-rail-part")).to_owned());
         }
         let location = panel.location.as_str();
         Some(if panel.placements.is_empty() {
@@ -1007,8 +996,8 @@ impl Area<State> {
     /// `layout.auto_fill` of the rail (its label or ID; by default the selected rail, else the page's first) in
     /// `order` (`schematic` or `dt`) with the devices chosen of those it offers ([`Self::fill_offer`]: the cabinet's
     /// unplaced devices, then those without a location). `devices` are device IDs or tags, or the rows of the
-    /// window's table in its order (a ticked row's device); absent: the ticked ones (the marked devices, else the first
-    /// guess). A chosen device without a location takes the cabinet's first (`fields.set` of `structure.location`),
+    /// window's table in its order (a ticked row's device); absent: the ticked ones. One whose part is not known to mount
+    /// on a rail is listed with the reason and cannot be ticked, and a script that names it is refused with it. A chosen device without a location takes the cabinet's first (`fields.set` of `structure.location`),
     /// in the fill's undo step; a refused fill takes it back. A toast says what it placed and what did not fit. In the
     /// window without `order` the Auto-fill rail dialog opens with the devices each with its tick, saying why there is
     /// nothing to offer where that is so; a refusal stays under its fields.
@@ -1064,7 +1053,7 @@ impl Area<State> {
                             },
                         ],
                         error: None,
-                        // Each device it offers with its tick: the person chooses what goes on the rail.
+                        // Each device with its tick, or why it has none: the person chooses what goes on the rail.
                         table: (!offer.is_empty()).then(|| crate::shell::FormTable {
                             name: "devices",
                             heading_key: key!("form-auto-fill-devices"),
@@ -1077,13 +1066,16 @@ impl Area<State> {
                             )],
                             rows: offer
                                 .iter()
-                                .map(|(_, tag, ticked)| crate::shell::FormRow {
-                                    key: tag.clone(),
-                                    cells: vec![if *ticked {
-                                        crate::shell::TICKED.to_owned()
-                                    } else {
-                                        String::new()
-                                    }],
+                                .map(|o| crate::shell::FormRow {
+                                    key: o.why.as_ref().unwrap_or(&o.tag).clone(),
+                                    cells: vec![
+                                        match (o.why.is_some(), o.ticked) {
+                                            (true, _) => crate::shell::NO_TICK,
+                                            (_, true) => crate::shell::TICKED,
+                                            _ => "",
+                                        }
+                                        .to_owned(),
+                                    ],
                                 })
                                 .collect(),
                             lists: Vec::new(),
@@ -1098,7 +1090,7 @@ impl Area<State> {
             return failed(key!("error-bad-param"), &["order"]);
         };
         let devices: Vec<Uuid> = match p.get("devices") {
-            None | Some(Value::Null) => offer.iter().filter(|o| o.2).map(|o| o.0).collect(),
+            None | Some(Value::Null) => offer.iter().filter(|o| o.ticked).map(|o| o.device).collect(),
             Some(Value::Array(items)) => {
                 let mut out = Vec::new();
                 for (i, item) in items.iter().enumerate() {
@@ -1110,7 +1102,7 @@ impl Area<State> {
                                 .and_then(Value::as_object)
                                 .is_some_and(|v| !v.is_empty());
                             match offer.get(i) {
-                                Some((d, ..)) if ticked => out.push(*d),
+                                Some(o) if ticked && o.why.is_none() => out.push(o.device),
                                 Some(_) => {}
                                 None => return failed(key!("error-bad-param"), &["devices"]),
                             }
@@ -1118,8 +1110,11 @@ impl Area<State> {
                         // A device the script names by its ID or its tag, of those offered.
                         Value::String(s) => {
                             let s = s.trim();
-                            match offer.iter().find(|(d, tag, _)| d.to_string() == s || tag == s) {
-                                Some((d, ..)) => out.push(*d),
+                            match offer.iter().find(|o| o.device.to_string() == s || o.tag == s) {
+                                Some(FillOffer { why: Some(why), .. }) => {
+                                    return self.form_failed(ACTION, why.clone());
+                                }
+                                Some(o) => out.push(o.device),
                                 None => {
                                     let message = strings::format(key!("error-fill-device"), &[s]);
                                     return self.form_failed(ACTION, message);
@@ -1173,7 +1168,7 @@ impl Area<State> {
         });
         let located = match location {
             Some(location) if !unlocated.is_empty() => {
-                let out = self.give_location(&unlocated, location);
+                let out = self.give_location(&unlocated, location, false);
                 if out != Outcome::Done {
                     return self.layout_form_done(ACTION, out);
                 }
@@ -1219,113 +1214,88 @@ impl Area<State> {
         self.layout_form_done(ACTION, out)
     }
 
-    /// Whether devices drawn on the wiring pages have no location: what a layout page's Give location… offers.
-    pub(crate) fn has_devices_to_locate(&self) -> bool {
-        self.project
-            .as_ref()
-            .is_some_and(|p| !p.session.unlocated_drawn_devices().is_empty())
+    /// Whether a device drawn on the wiring pages without a location seems to stand in the cabinet: what the plate's hint
+    /// Give location {code}… waits for. A device left outside does not hold up the next step.
+    pub(crate) fn has_cabinet_devices_to_locate(&self) -> bool {
+        (self.project.as_ref())
+            .is_some_and(|p| (p.session.unlocated_drawn_devices().iter()).any(|(_, outside)| !outside))
     }
 
-    /// Gives `devices` the location node `location`: one `fields.set` of `structure.location`, one undo step.
-    fn give_location(&mut self, devices: &[Uuid], location: Uuid) -> Outcome {
-        self.commit_from_host(&SetFields {
-            kind: KindName::Device,
-            targets: devices.iter().copied().map(Id::from_uuid).collect(),
-            path: "structure.location".to_owned(),
-            value: Value::String(location.to_string()),
-            copies: Vec::new(),
-        })
+    /// The location of the cabinet the layout page shows, by its ID.
+    fn cabinet_location(&self) -> Option<Uuid> {
+        let code = self.panel_tables()?.location.clone();
+        let locations = self.project.as_ref()?.session.layout_locations();
+        locations.into_iter().find(|(_, c)| *c == code).map(|(id, _)| id)
     }
 
-    /// `layout.locate_devices {location?, devices?}` (a layout page's Give location…: many devices at once,
-    /// not Properties for each): gives devices the location `location` (its `+` path or node ID; by
-    /// default the cabinet's the page shows) in one step. `devices` are device IDs, or the rows of the window's table
-    /// in its order (a ticked row's device); by default the devices drawn on the wiring pages without a location
-    /// (`Session::unlocated_drawn_devices`) but those behind terminals in the field. In the window without `devices`
-    /// the preview opens: the location, and those devices each with its tick, the field devices unticked, a device
-    /// whose tag will then print that location in front saying so (`Session::would_print_location`, for the location
-    /// the preview opened with). A toast says how many took the location and where they wait. A drawn tag stays as it
-    /// was where the pages draw only the cabinet's devices and devices without a location (`PageDisplayStructure`).
+    /// Whether the cabinet the layout page shows holds the location `location`.
+    fn in_this_cabinet(&self, location: Uuid) -> bool {
+        (self.project.as_ref().zip(self.cabinet_location()))
+            .is_some_and(|(p, cabinet)| p.session.cabinet_holds(cabinet, location))
+    }
+
+    /// The devices Give location… lists, each with whether it is ticked for the location `location` (`None`: a new one):
+    /// those that seem to stand in the cabinet for a location of this cabinet, those outside it for any other.
+    fn locate_offer(&self, location: Option<Uuid>) -> Vec<(Uuid, bool)> {
+        let inside = location.is_some_and(|l| self.in_this_cabinet(l));
+        let listed = (self.project.as_ref()).map_or_else(Vec::new, |p| p.session.unlocated_drawn_devices());
+        (listed.into_iter())
+            .map(|(d, outside)| (d, outside != inside))
+            .collect()
+    }
+
+    /// The tick cells of Give location…'s table for the choice `location` of its Location.
+    pub(in crate::shell) fn locate_ticks(&self, location: &str) -> Vec<String> {
+        (self.locate_offer(location.parse().ok()).into_iter())
+            .map(|(_, on)| if on { crate::shell::TICKED } else { "" }.to_owned())
+            .collect()
+    }
+
+    /// `layout.locate_devices {location?, new_location?, devices?}` (a layout page's Give location…, doc 12 §5.6: many
+    /// devices at once, not Properties for each): gives devices the location `location` (its `+` path or node ID), or a
+    /// new one of the code `new_location` ([`Whole::location_given_or_new`]), in one step; by default the cabinet's the
+    /// page shows. `devices` are device IDs, or the rows of the window's table in its order (a ticked row's device); by
+    /// default of the devices drawn on the wiring pages without a location those [`Self::locate_offer`] ticks. In the
+    /// window without `devices` the form opens: the location, New location last, and those devices each with its tick,
+    /// which follow the location chosen. It starts at the cabinet's while a listed device seems to stand in it, else at
+    /// the location outside every cabinet that most devices have, else at New location. A toast says how many took the
+    /// location, and for one of the cabinet where they wait.
     pub(crate) fn act_layout_locate_devices(&mut self, p: &Map<String, Value>) -> Outcome {
         const ACTION: &str = "layout.locate_devices";
-        let Some(panel) = self.panel_tables() else {
+        if self.panel_tables().is_none() {
             return Outcome::refused(key!("reason-no-panel-page"));
-        };
+        }
         let project = or_return!(crate::shell::gated(&self.project));
-        let candidates = project.session.unlocated_drawn_devices();
-        let locations = project.session.layout_locations();
-        let location = match string_param(p, "location") {
-            Err(e) => return e,
-            Ok(Some(l)) => match project.session.typed_node(ew_api::Aspect::Location, l) {
-                Ok(id) => locations.iter().find(|(l, _)| *l == id),
-                Err(why) => return self.form_failed(ACTION, strings::render(&why)),
-            },
-            Ok(None) => locations.iter().find(|(_, code)| *code == panel.location),
+        let listed = project.session.unlocated_drawn_devices();
+        let given = |name: &str| {
+            string_param(p, name).map(|v| v.map(str::trim).filter(|v| !v.is_empty()).map(str::to_owned))
         };
-        let Some((location, code)) = location.cloned() else {
-            return failed(key!("error-bad-param"), &["location"]);
+        let (location, code) = match (given("location"), given("new_location")) {
+            (Ok(l), Ok(c)) => (l, c),
+            (Err(e), _) | (_, Err(e)) => return e,
         };
-        // Each row names its device, and says where its tag will print the location in front: on a page that
-        // draws another location (the prefix came unannounced).
-        let tags: Vec<String> = candidates
-            .iter()
-            .map(|(d, _)| {
-                let tag = project.session.device_tag(*d).unwrap_or_default();
-                if project.session.would_print_location(*d, location) {
-                    strings::format(key!("locate-row-prefixed"), &[&tag, &code])
-                } else {
-                    tag
-                }
-            })
-            .collect();
-        let devices: Vec<Uuid> = match p.get("devices") {
+        let devices: Option<Vec<Uuid>> = match p.get("devices") {
             None | Some(Value::Null) if self.mode == crate::shell::Mode::Gui && !self.in_form_of(ACTION) => {
-                if candidates.is_empty() {
+                if listed.is_empty() {
                     return Outcome::refused(key!("reason-locate-nothing"));
                 }
-                let tick = strings::text(key!("form-locate-tick")).to_owned();
-                let form = crate::shell::FormDialog {
-                    action: ACTION,
-                    title_key: key!("locate-title"),
-                    ok_key: key!("locate-ok"),
-                    fields: vec![crate::shell::FormField {
-                        label: None,
-                        name: "location".into(),
-                        label_key: key!("form-locate-location"),
-                        choices: &crate::shell::choices::NONE,
-                        options: locations
-                            .iter()
-                            .map(|(id, c)| (id.to_string(), c.clone()))
-                            .collect(),
-                        value: location.to_string(),
-                    }],
-                    error: None,
-                    table: Some(crate::shell::FormTable {
-                        name: "devices",
-                        heading_key: key!("form-locate-devices"),
-                        fixed: true,
-                        key_label: key!("form-device"),
-                        add_key: key!("form-value-set-add"),
-                        columns: vec![(tick, crate::shell::TICK.to_owned())],
-                        rows: candidates
-                            .iter()
-                            .zip(&tags)
-                            .map(|((_, field), tag)| crate::shell::FormRow {
-                                key: tag.clone(),
-                                cells: vec![if *field {
-                                    String::new()
-                                } else {
-                                    crate::shell::TICKED.to_owned()
-                                }],
-                            })
-                            .collect(),
-                        lists: Vec::new(),
-                        supply: Default::default(),
-                    }),
+                let start = match location {
+                    Some(l) if l != NEW_LOCATION => {
+                        match project.session.typed_node(ew_api::Aspect::Location, &l) {
+                            Ok(id) => Some(id),
+                            Err(why) => return self.form_failed(ACTION, strings::render(&why)),
+                        }
+                    }
+                    None if code.is_none() && listed.iter().any(|(_, outside)| !outside) => {
+                        self.cabinet_location()
+                    }
+                    None if code.is_none() => project.session.proposed_field_location(),
+                    _ => None,
                 };
+                let form = self.locate_form(start, &code.unwrap_or_default());
                 return self.open_dialog(crate::shell::Dialog::Form(form));
             }
-            None | Some(Value::Null) => candidates.iter().filter(|(_, f)| !f).map(|(d, _)| *d).collect(),
+            None | Some(Value::Null) => None,
             Some(Value::Array(items)) => {
                 let mut out = Vec::new();
                 for (i, item) in items.iter().enumerate() {
@@ -1336,7 +1306,7 @@ impl Area<State> {
                                 .get("values")
                                 .and_then(Value::as_object)
                                 .is_some_and(|v| !v.is_empty());
-                            match candidates.get(i) {
+                            match listed.get(i) {
                                 Some((d, _)) if ticked => out.push(*d),
                                 Some(_) => {}
                                 None => return failed(key!("error-bad-param"), &["devices"]),
@@ -1349,20 +1319,94 @@ impl Area<State> {
                         _ => return failed(key!("error-bad-param"), &["devices"]),
                     }
                 }
-                out
+                Some(out)
             }
             Some(_) => return failed(key!("error-bad-param"), &["devices"]),
         };
-        if devices.is_empty() {
-            let message = strings::text(key!("reason-locate-none")).to_owned();
-            return self.form_failed(ACTION, message);
+        let none = || strings::text(key!("reason-locate-none")).to_owned();
+        if devices.as_ref().is_some_and(Vec::is_empty) {
+            return self.form_failed(ACTION, none());
         }
-        let out = self.give_location(&devices, location);
+        let (location, code, made) = if location.is_some() || code.is_some() {
+            match self.location_given_or_new(ACTION, p) {
+                Ok(found) => found,
+                Err(out) => return out,
+            }
+        } else {
+            let Some(cabinet) = self.cabinet_location() else {
+                return failed(key!("error-bad-param"), &["location"]);
+            };
+            let code = self.panel_tables().map(|t| t.location.clone());
+            (cabinet, code.unwrap_or_default(), false)
+        };
+        let devices = devices.unwrap_or_else(|| {
+            let offer = self.locate_offer(Some(location)).into_iter();
+            offer.filter(|(_, on)| *on).map(|(d, _)| d).collect()
+        });
+        if devices.is_empty() {
+            if made {
+                let _ = run_handler!(self, "edit.undo", &Map::new());
+            }
+            return self.form_failed(ACTION, none());
+        }
+        let out = self.give_location(&devices, location, made);
         if out == Outcome::Done {
-            let n = strings::format_count(count_key!("auto-fill-devices"), devices.len());
-            self.notify(strings::format(key!("toast-locate-devices"), &[&n, &code]), true);
+            let text = if self.in_this_cabinet(location) {
+                let n = strings::format_count(count_key!("auto-fill-devices"), devices.len());
+                strings::format(key!("toast-locate-devices"), &[&n, &code])
+            } else {
+                strings::format_counted(count_key!("toast-devices-location"), devices.len(), &[&code])
+            };
+            self.notify(text, true);
         }
         self.layout_form_done(ACTION, out)
+    }
+
+    /// The form of Give location…, opened at the location `start` (`None`: a new one, its code `code`).
+    fn locate_form(&self, start: Option<Uuid>, code: &str) -> crate::shell::FormDialog {
+        let session = self.project.as_ref().map(|p| &p.session);
+        let locations = session.map_or_else(Vec::new, |s| s.layout_locations());
+        let location = start.map_or_else(|| NEW_LOCATION.to_owned(), |l| l.to_string());
+        let rows = (self.locate_offer(start).into_iter())
+            .zip(self.locate_ticks(&location))
+            .map(|((d, _), tick)| crate::shell::FormRow {
+                key: session.and_then(|s| s.device_tag(d)).unwrap_or_default(),
+                cells: vec![tick],
+            })
+            .collect();
+        let mut form = crate::shell::FormDialog {
+            action: "layout.locate_devices",
+            title_key: key!("locate-title"),
+            ok_key: key!("locate-ok"),
+            fields: vec![crate::shell::FormField {
+                label: None,
+                name: "location".into(),
+                label_key: key!("form-locate-location"),
+                choices: &crate::shell::choices::NONE,
+                options: (locations.into_iter())
+                    .map(|(id, c)| (id.to_string(), c))
+                    .chain(std::iter::once(new_location_option()))
+                    .collect(),
+                value: location,
+            }],
+            error: None,
+            table: Some(crate::shell::FormTable {
+                name: "devices",
+                heading_key: key!("form-locate-devices"),
+                fixed: true,
+                key_label: key!("form-device"),
+                add_key: key!("form-value-set-add"),
+                columns: vec![(
+                    strings::text(key!("form-locate-tick")).to_owned(),
+                    crate::shell::TICK.to_owned(),
+                )],
+                rows,
+                lists: Vec::new(),
+                supply: Default::default(),
+            }),
+        };
+        new_location_field(&mut form, code);
+        form
     }
 
     /// The page a set-up action has put on show takes the keys (Place next, the arrows), not the list that had them before

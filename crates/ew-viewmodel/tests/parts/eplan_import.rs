@@ -7,6 +7,7 @@
 
 use crate::common::{SAMPLE, Tmp, copy_dir, done, library_tiers};
 
+use ew_viewmodel::navigators::NavKind;
 use ew_viewmodel::shell::{Dialog, EplanStep, Mode, ShellModel};
 use ew_viewmodel::{key, strings};
 use serde_json::json;
@@ -75,6 +76,64 @@ fn an_edz_under_another_name_stops_at_the_terms_through_either_door() {
     s.wait_jobs();
     assert!(s.dialog().is_none(), "{:?}", s.dialog());
     assert!(s.import_set().is_some());
+    s.shutdown();
+}
+
+/// A report import that found something leaves the person with it: the toast counts the findings, and the new project
+/// opens on its migration report, as a QElectroTech project does. The wire of a PEN terminal comes in black, so the
+/// finding is what tells of it.
+#[test]
+fn a_report_with_findings_opens_on_them() {
+    let tmp = Tmp::new("eplan-report-findings");
+    let list = tmp.0.join("wires.csv");
+    std::fs::write(&list, "Source;Target\n-X1:PEN;-X2:2\n").unwrap();
+    let mut s = ShellModel::new(Mode::Gui, tmp.config());
+    for (locale, toast, finding) in [
+        (
+            "en",
+            "Imported wires.csv as a new project: 4 devices, ",
+            "“-X1:PEN” comes in as an ordinary terminal. Give its potential the type PEN.",
+        ),
+        (
+            "nl",
+            "wires.csv geïmporteerd als nieuw project: 4 apparaten, ",
+            "“-X1:PEN” komt binnen als gewone klem. Geef de potentiaal ervan het type PEN.",
+        ),
+    ] {
+        assert!(strings::set_locale(locale));
+        done(
+            &mut s,
+            "file.import_eplan",
+            json!({"file": list.to_string_lossy(), "how": "report", "preset": "connections-en",
+                   "dir": tmp.0.join(locale).to_string_lossy(), "discard": true}),
+        );
+        s.wait_jobs();
+        let said = s.toast().map(|t| t.text.clone()).unwrap_or_default();
+        assert!(said.starts_with(toast), "{said}");
+        assert!(s.messages_shows_migration(), "{locale}: the report is open");
+        let table = s
+            .nav(NavKind::Messages)
+            .and_then(|n| n.table())
+            .expect("the Messages table");
+        let row = table
+            .nodes
+            .iter()
+            .find(|n| n.cells.iter().any(|c| c.contains(finding)));
+        let key = row
+            .unwrap_or_else(|| panic!("{locale}: {:?}", table.nodes))
+            .key
+            .clone();
+        // What the import found goes before the lines the project's terminals have, one each.
+        let first = table.nodes.iter().find(|n| n.key.contains("rule:"));
+        assert!(first.is_some_and(|n| n.key.contains("rule:EW-IMP-")), "{first:?}");
+        // The project has no pages, and the finding is chosen all the same, for its details beside the list.
+        done(
+            &mut s,
+            "navigator.select",
+            json!({"kind": "messages", "keys": [key]}),
+        );
+    }
+    assert!(strings::set_locale("en"));
     s.shutdown();
 }
 
@@ -240,6 +299,29 @@ fn what_was_read_says_the_files_notes_on_its_part() {
             && sentence.contains("its wires BK, BN, BU")
             && !sentence.contains("Plugged only"),
         "{sentence}"
+    );
+    s.shutdown();
+}
+
+/// What was read ends with how many of an EPLAN file's notes it does not list.
+#[test]
+fn what_was_read_says_how_many_notes_it_leaves_out() {
+    let tmp = Tmp::new("eplan-notes-capped");
+    let mut s = on_sample(&tmp);
+    let file = tmp.0.join("many.xml");
+    // Each piece without a language is a note of the part.
+    let descr = format!("en_US@Box;{}", "x;".repeat(1005));
+    std::fs::write(
+        &file,
+        format!(r#"<part P_ARTICLE_PARTNR="P-1" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_DESCR1="{descr}"/>"#),
+    )
+    .unwrap();
+    done(&mut s, "parts.import", json!({"path": file.to_string_lossy()}));
+    s.wait_jobs();
+    let text = ew_viewmodel::describe::describe(&s);
+    assert!(
+        text.contains("5 further findings not listed (at most 1000 per file)"),
+        "{text}"
     );
     s.shutdown();
 }

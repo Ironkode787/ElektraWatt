@@ -1,20 +1,20 @@
 row,Pos,Item,Device,Terminal,Part number,Description,Colour,Width mm,Position mm,Marker,Note
 heading,"-UC1 · Mounting plate, page 902 · its place in the enclosure, measured from the enclosure's bottom-left corner, seen from the front",,,,,,,,,,
-data,,Enclosure,-UC1,,EW-GEN-ENC-1,Wall enclosure 600 × 800 × 250 mm,,600,,,
-data,,Mounting plate,-UC1-U1,,EW-GEN-PLT-1,Mounting plate 520 × 720 mm,,520,"X 40–560, Y 40–760",,in -UC1
+data,,Enclosure,+CAB-UC1,,EW-GEN-ENC-1,Wall enclosure 600 × 800 × 250 mm,,600,,,
+data,,Mounting plate,+CAB-UC1-U1,,EW-GEN-PLT-1,Mounting plate 520 × 720 mm,,520,"X 40–560, Y 40–760",,in -UC1
 heading,"Rail 1 · Mounting plate, page 902 · cut to 470 mm · its centre line at Y 580 mm, from X 25 to 495 mm, measured from the bottom-left corner · positions from its left end",,,,,,,,,,
 data,,Rail,,,EW-GEN-RAIL-1,DIN rail TS 35 × 7.5,,,,,
 data,,Gap,,,,,,30,0–30,,from the rail's start
-data,1,Strip,-X1011,,,,,48.2,30–78.2,,see -X1011 below
-data,2,Device,-101Q1,,EW-GEN-SW-3,"Main switch, 3 poles",,54,78.2–132.2,,
-data,3,Device,-101F1,,EW-GEN-MCB-4,"Miniature circuit breaker, 2 poles",,36,132.2–168.2,,
-data,4,Device,-101G1,,EW-GEN-PSU-1,"Power supply unit, AC to DC",,60,168.2–228.2,,
-data,5,Device,-102F1,,EW-GEN-MCB-1,"Miniature circuit breaker, 1 pole",,18,228.2–246.2,,
-data,6,Strip,-X1021,,,,,63.8,246.2–310,,see -X1021 below
-data,7,Device,-102Q1,,EW-GEN-CON-1,Contactor with three main contacts and one auxiliary normally open contact,,45,310–355,,
-data,8,Device,-103F1,,EW-GEN-MCB-3,"Miniature circuit breaker, 3 poles",,54,355–409,,
+data,1,Strip,+CAB-X1011,,,,,48.2,30–78.2,,see +CAB-X1011 below
+data,2,Device,+CAB-101Q1,,EW-GEN-SW-3,"Main switch, 3 poles",,54,78.2–132.2,,
+data,3,Device,+CAB-101F1,,EW-GEN-MCB-4,"Miniature circuit breaker, 2 poles",,36,132.2–168.2,,
+data,4,Device,+CAB-101G1,,EW-GEN-PSU-1,"Power supply unit, AC to DC",,60,168.2–228.2,,
+data,5,Device,+CAB-102F1,,EW-GEN-MCB-1,"Miniature circuit breaker, 1 pole",,18,228.2–246.2,,
+data,6,Strip,+CAB-X1021,,,,,63.8,246.2–310,,see +CAB-X1021 below
+data,7,Device,+CAB-102Q1,,EW-GEN-CON-1,Contactor with three main contacts and one auxiliary normally open contact,,45,310–355,,
+data,8,Device,+CAB-103F1,,EW-GEN-MCB-3,"Miniature circuit breaker, 3 poles",,54,355–409,,
 data,,Gap,,,,,,61,409–470,,to the rail's end
-heading,-X1011 · on rail 1 from 30 to 78.2 mm · rail cut to 470 mm · 5 terminals · 48.2 mm with its end brackets,,,,,,,,,,
+heading,+CAB-X1011 · on rail 1 from 30 to 78.2 mm · rail cut to 470 mm · 5 terminals · 48.2 mm with its end brackets,,,,,,,,,,
 data,1,End bracket,,,EW-GEN-EB-1,End bracket for TS 35,,10,,-X1011,with EW-GEN-TRM-1
 data,2,Terminal,,L1,EW-GEN-TRM-1,Feed-through terminal,GY,5.2,,L1,
 data,3,Terminal,,L2,EW-GEN-TRM-1,Feed-through terminal,GY,5.2,,L2,
@@ -23,7 +23,7 @@ data,5,Terminal,,N,EW-GEN-TRM-1-BU,"Feed-through terminal, blue",BU,5.2,,N,
 data,6,Terminal,,PE,EW-GEN-TRM-2,Protective earth terminal,GNYE,5.2,,PE,
 data,7,End plate,,,EW-GEN-EP-1,End plate for 5.2 mm feed-through and PE terminals,,2.2,,,"with EW-GEN-TRM-1, EW-GEN-TRM-2"
 data,8,End bracket,,,EW-GEN-EB-1,End bracket for TS 35,,10,,,with EW-GEN-TRM-1
-heading,-X1021 · on rail 1 from 246.2 to 310 mm · rail cut to 470 mm · 8 terminals · 63.8 mm with its end brackets,,,,,,,,,,
+heading,+CAB-X1021 · on rail 1 from 246.2 to 310 mm · rail cut to 470 mm · 8 terminals · 63.8 mm with its end brackets,,,,,,,,,,
 data,1,End bracket,,,EW-GEN-EB-1,End bracket for TS 35,,10,,-X1021,with EW-GEN-TRM-1
 data,2,Terminal,,1,EW-GEN-TRM-1,Feed-through terminal,GY,5.2,,1,
 data,3,Terminal,,2,EW-GEN-TRM-1,Feed-through terminal,GY,5.2,,2,
@@ -35,27 +35,27 @@ data,8,Terminal,,7,EW-GEN-TRM-1,Feed-through terminal,GY,5.2,,7,
 data,9,Terminal,,8,EW-GEN-TRM-1,Feed-through terminal,GY,5.2,,8,
 data,10,End plate,,,EW-GEN-EP-1,End plate for 5.2 mm feed-through and PE terminals,,2.2,,,with EW-GEN-TRM-1
 data,11,End bracket,,,EW-GEN-EB-1,End bracket for TS 35,,10,,,with EW-GEN-TRM-1
-heading,Bridges of -X1021,,,,,,,,,,
+heading,Bridges of +CAB-X1021,,,,,,,,,,
 data,,Bridge BR1,,1 to 4,EW-GEN-BRG-4,"Plug-in bridge, 4 poles, for 5.2 mm terminals",,,,,4 poles
 data,,Bridge BR2,,5 to 8,EW-GEN-BRG-4,"Plug-in bridge, 4 poles, for 5.2 mm terminals",,,,,4 poles
 heading,"Rail 2 · Mounting plate, page 902 · cut to 470 mm · its centre line at Y 270 mm, from X 25 to 495 mm, measured from the bottom-left corner · positions from its left end",,,,,,,,,,
 data,,Rail,,,EW-GEN-RAIL-1,DIN rail TS 35 × 7.5,,,,,
 data,,Gap,,,,,,30,0–30,,from the rail's start
-data,1,Strip,-X1031,,,,,48.2,30–78.2,,see -X1031 below
-data,2,Device,-104A1,,EW-GEN-CPU-2,"PLC CPU with PROFINET and PROFIBUS DP interfaces, without on-board I/O",,100,78.2–178.2,,
-data,3,Device,-104A1-A1,,EW-GEN-DI-1,"PLC digital input card, 8 channels",,25,178.2–203.2,,
-data,4,Device,-104A1-A2,,EW-GEN-DO-1,"PLC digital output card, 8 channels",,25,203.2–228.2,,
-data,5,Device,-201K1,,EX-VTM-8,"Valve terminal with PROFIBUS DP bus node, 4 to 8 valve positions, 2 outputs each",,40,228.2–268.2,,
-data,6,Device,-201K1-K1,,EW-GEN-VTI-1,"Input module for a valve terminal, 8 inputs M8",,20,268.2–288.2,,
-data,7,Device,-201K1-Q1,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,10,288.2–298.2,,
-data,8,Device,-201K1-Q2,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,10,298.2–308.2,,
-data,9,Device,-201K1-Q3,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,10,308.2–318.2,,
-data,10,Device,-201K1-Q4,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,10,318.2–328.2,,
-data,11,Device,-201X1,,EW-GEN-AIR-1,Air supply: service unit G1/4 with shut-off valve and filter regulator,,40,328.2–368.2,,
+data,1,Strip,+CAB-X1031,,,,,48.2,30–78.2,,see +CAB-X1031 below
+data,2,Device,+CAB-104A1,,EW-GEN-CPU-2,"PLC CPU with PROFINET and PROFIBUS DP interfaces, without on-board I/O",,100,78.2–178.2,,
+data,3,Device,+CAB-104A1-A1,,EW-GEN-DI-1,"PLC digital input card, 8 channels",,25,178.2–203.2,,
+data,4,Device,+CAB-104A1-A2,,EW-GEN-DO-1,"PLC digital output card, 8 channels",,25,203.2–228.2,,
+data,5,Device,+CAB-201K1,,EX-VTM-8,"Valve terminal with PROFIBUS DP bus node, 4 to 8 valve positions, 2 outputs each",,40,228.2–268.2,,
+data,6,Device,+CAB-201K1-K1,,EW-GEN-VTI-1,"Input module for a valve terminal, 8 inputs M8",,20,268.2–288.2,,
+data,7,Device,+CAB-201K1-Q1,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,10,288.2–298.2,,
+data,8,Device,+CAB-201K1-Q2,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,10,298.2–308.2,,
+data,9,Device,+CAB-201K1-Q3,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,10,308.2–318.2,,
+data,10,Device,+CAB-201K1-Q4,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,10,318.2–328.2,,
+data,11,Device,+CAB-201X1,,EW-GEN-AIR-1,Air supply: service unit G1/4 with shut-off valve and filter regulator,,40,328.2–368.2,,
 data,,Gap,,,,,,26.8,368.2–395,,
-data,12,Strip,-X1041,,,,,63.8,395–458.8,,see -X1041 below
+data,12,Strip,+CAB-X1041,,,,,63.8,395–458.8,,see +CAB-X1041 below
 data,,Gap,,,,,,11.2,458.8–470,,to the rail's end
-heading,-X1031 · on rail 2 from 30 to 78.2 mm · rail cut to 470 mm · 5 terminals · 48.2 mm with its end brackets,,,,,,,,,,
+heading,+CAB-X1031 · on rail 2 from 30 to 78.2 mm · rail cut to 470 mm · 5 terminals · 48.2 mm with its end brackets,,,,,,,,,,
 data,1,End bracket,,,EW-GEN-EB-1,End bracket for TS 35,,10,,-X1031,with EW-GEN-TRM-1
 data,2,Terminal,,U,EW-GEN-TRM-1,Feed-through terminal,GY,5.2,,U,
 data,3,Terminal,,V,EW-GEN-TRM-1,Feed-through terminal,GY,5.2,,V,
@@ -64,7 +64,7 @@ data,5,Terminal,,PE,EW-GEN-TRM-2,Protective earth terminal,GNYE,5.2,,PE,
 data,6,Terminal,,SH,EW-GEN-TRM-2,Protective earth terminal,GNYE,5.2,,SH,
 data,7,End plate,,,EW-GEN-EP-1,End plate for 5.2 mm feed-through and PE terminals,,2.2,,,"with EW-GEN-TRM-1, EW-GEN-TRM-2"
 data,8,End bracket,,,EW-GEN-EB-1,End bracket for TS 35,,10,,,with EW-GEN-TRM-1
-heading,-X1041 · on rail 2 from 395 to 458.8 mm · rail cut to 470 mm · 8 terminals · 63.8 mm with its end brackets,,,,,,,,,,
+heading,+CAB-X1041 · on rail 2 from 395 to 458.8 mm · rail cut to 470 mm · 8 terminals · 63.8 mm with its end brackets,,,,,,,,,,
 data,1,End bracket,,,EW-GEN-EB-1,End bracket for TS 35,,10,,-X1041,with EW-GEN-TRM-1
 data,2,Terminal,,1,EW-GEN-TRM-1,Feed-through terminal,GY,5.2,,1,
 data,3,Terminal,,2,EW-GEN-TRM-1,Feed-through terminal,GY,5.2,,2,
@@ -80,20 +80,20 @@ heading,"Duct 1 · Mounting plate, page 902 · cut to 470 mm · its centre line 
 data,,Duct,,,EW-GEN-DUCT-1,Wiring duct 40 × 60 mm,,40,25–495,,"in holes H2, H5, H9"
 data,,Accessory,,,EW-GEN-COV-40,"Duct cover, 40 mm wide",,,,,with EW-GEN-DUCT-1
 heading,"Mounting plate, page 902, seen from the front · devices without a rail, their centres measured from the bottom-left corner",,,,,,,,,,
-data,1,Device,-101W2,,EW-GEN-EST-6,"Earth stud M6 × 20 for a tapped hole M6, with nuts and washers",,12,"X 421, Y 41",,in hole H7
-data,2,Device,-103W2,,EW-GEN-EST-6,"Earth stud M6 × 20 for a tapped hole M6, with nuts and washers",,12,"X 489, Y 41",,in hole H11
+data,1,Device,+CAB-101W2,,EW-GEN-EST-6,"Earth stud M6 × 20 for a tapped hole M6, with nuts and washers",,12,"X 421, Y 41",,in hole H7
+data,2,Device,+CAB-103W2,,EW-GEN-EST-6,"Earth stud M6 × 20 for a tapped hole M6, with nuts and washers",,12,"X 489, Y 41",,in hole H11
 heading,"Door, page 904, seen from outside · devices without a rail, their centres measured from the bottom-left corner",,,,,,,,,,
-data,1,Device,-101Q1,,EW-GEN-HDL-1,Door coupling handle for a main switch,,65,"X 170.2, Y 620",,"in holes H1, H2, H3"
-data,2,Device,-102E1,,EW-GEN-LMP-1,Pilot lamp,,30,"X 240, Y 560",,in hole H4
-data,3,Device,-102S1,,EW-GEN-PB-1,Pushbutton with one normally open contact,,30,"X 270, Y 480",,in hole H5
-data,4,Device,-102S2,,EW-GEN-PB-2,Pushbutton with one normally closed contact,,30,"X 330, Y 480",,in hole H7
-data,5,Device,-104E1,,EW-GEN-LMP-3,"Signal lamp, green",,30,"X 300, Y 560",,in hole H6
-data,6,Device,-104E2,,EW-GEN-LMP-2,"Signal lamp, red",,30,"X 360, Y 560",,in hole H8
+data,1,Device,+CAB-101Q1,,EW-GEN-HDL-1,Door coupling handle for a main switch,,65,"X 170.2, Y 620",,"in holes H1, H2, H3"
+data,2,Device,+CAB-102E1,,EW-GEN-LMP-1,Pilot lamp,,30,"X 240, Y 560",,in hole H4
+data,3,Device,+CAB-102S1,,EW-GEN-PB-1,Pushbutton with one normally open contact,,30,"X 270, Y 480",,in hole H5
+data,4,Device,+CAB-102S2,,EW-GEN-PB-2,Pushbutton with one normally closed contact,,30,"X 330, Y 480",,in hole H7
+data,5,Device,+CAB-104E1,,EW-GEN-LMP-3,"Signal lamp, green",,30,"X 300, Y 560",,in hole H6
+data,6,Device,+CAB-104E2,,EW-GEN-LMP-2,"Signal lamp, red",,30,"X 360, Y 560",,in hole H8
 heading,"Bottom, page 905, seen from below; the door's edge at the top · devices without a rail, their centres measured from the bottom-left corner",,,,,,,,,,
-data,1,Device,-201X4,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,20,"X 400, Y 125",,in hole H4
-data,2,Device,-201X5,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,20,"X 430, Y 125",,in hole H5
-data,3,Device,-201X6,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,20,"X 460, Y 125",,in hole H6
-data,4,Device,-201X7,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,20,"X 490, Y 125",,in hole H7
+data,1,Device,+CAB-201X4,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,20,"X 400, Y 125",,in hole H4
+data,2,Device,+CAB-201X5,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,20,"X 430, Y 125",,in hole H5
+data,3,Device,+CAB-201X6,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,20,"X 460, Y 125",,in hole H6
+data,4,Device,+CAB-201X7,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,20,"X 490, Y 125",,in hole H7
 data,5,Cable gland,-101W1,,EW-GEN-GLD-M20,"Cable gland M20, polyamide",,27,"X 80, Y 125",,in hole H1
 data,,Accessory,,,EW-GEN-LKN-M20,"Locknut M20, polyamide",,,,,with EW-GEN-GLD-M20
 data,6,Cable gland,-103W1,,EW-GEN-GLD-M20,"Cable gland M20, polyamide",,27,"X 112, Y 125",,in hole H2
@@ -101,5 +101,5 @@ data,,Accessory,,,EW-GEN-LKN-M20,"Locknut M20, polyamide",,,,,with EW-GEN-GLD-M2
 data,7,Cable gland,-104W1,,EW-GEN-GLD-M16,"Cable gland M16, polyamide",,22,"X 141.5, Y 125",,in hole H3
 data,,Accessory,,,EW-GEN-LKN-M16,"Locknut M16, polyamide",,,,,with EW-GEN-GLD-M16
 heading,"Mounted on another device, on a tube's end or in a port in +CAB",,,,,,,,,,
-data,1,Device,-201X2,,EW-GEN-SIL-1,Silencer G1/8,,,on the tube from -201K1:3,,
-data,2,Device,-201X3,,EW-GEN-SIL-1,Silencer G1/8,,,on the tube from -201K1:5,,
+data,1,Device,+CAB-201X2,,EW-GEN-SIL-1,Silencer G1/8,,,on the tube from +CAB-201K1:3,,
+data,2,Device,+CAB-201X3,,EW-GEN-SIL-1,Silencer G1/8,,,on the tube from +CAB-201K1:5,,

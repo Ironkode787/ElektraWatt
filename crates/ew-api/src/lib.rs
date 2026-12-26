@@ -118,7 +118,8 @@ mod cmdlog;
 // DXF and DWG import and underlays.
 pub mod dxf;
 pub mod eplan;
-// External change
+// What an imported element is.
+pub mod element_function;
 mod external_change;
 pub mod fmt;
 pub mod geometry;
@@ -287,7 +288,7 @@ pub use ew_library as library;
 pub use ew_memo::Mismatch;
 /// NFC normalisation (the form every `Ident` and text key takes): the shell names it through `ew-api` (no workspace
 /// edge of its own).
-pub use ew_mltext::to_nfc;
+pub use ew_mltext::{Found, found, to_nfc};
 /// A structure aspect (`function`, `location` …): the window lists the nodes of one by `Session::structure_nodes`.
 pub use ew_rds::Aspect;
 /// The format this version writes, and the migration chain a project of an older format runs through at open:
@@ -317,7 +318,7 @@ pub use ew_schema::{
 pub use ew_schema::{Conflict, ConflictBody, FILE_CONFLICT_KIND};
 /// The project's decimal separator (`settings.formatting.decimal_separator`): the shell writes millimetres
 /// with it.
-pub use ew_schema::{DecimalSeparator, Delimiter, FileForm};
+pub use ew_schema::{DecimalSeparator, Delimiter, FileForm, PotentialType};
 /// The text styles (ADR-0032): what a new project starts with, the effective table, the faces, the groups and the
 /// cap height the Text styles page shows and edits.
 pub use ew_schema::{
@@ -344,8 +345,8 @@ pub use labels::{
     LabelError, LabelFile, LabelProfile, LabelScope, LabelWhy, label_column_words, label_set_text,
 };
 pub use new_project::{
-    NewJob, NewProjectKind, ProjectTemplate, SaveAsBasicError, TemplateSummary, plain_frame, shipped_frames,
-    template_summary,
+    NewJob, NewProjectKind, ProjectTemplate, SaveAsBasicError, TemplateSummary, generic_wire_sizes,
+    plain_frame, shipped_frames, template_summary,
 };
 pub use package::{
     NoLength, NoLengthWhy, Package, PackageAsk, PackageError, PackageJob, PackageLack, PackageMember,
@@ -373,7 +374,7 @@ pub use ew_commands::{CommandMeta, Cost, Exposure, HistoryBlock};
 /// A command's refusal by key: the window renders it in its language, the CLI prints its English.
 pub use ew_commands::{
     asset_error_text, cause_text, comma_joined, ident_error_text, page_kind_words, path_error_text,
-    schema_error_text, serde_error_text,
+    schema_error_text, schema_reason, serde_error_text,
 };
 /// The ID source a session can be given (`ew-ids`).
 pub use ew_ids::IdSource;
@@ -963,9 +964,11 @@ impl Session {
         options: SessionOptions,
         libraries: OpenedLibraries,
     ) -> (Session, Vec<ew_model::AnyKey>) {
-        let (model, numbered) = ew_commands::normalise::steps_on_open(model, &|library, item| {
-            item_accessory_kind(&libraries, options.libraries.as_ref(), library, item)
-        });
+        let (model, numbered) = ew_commands::normalise::steps_on_open(
+            model,
+            &|library, item| item_accessory_kind(&libraries, options.libraries.as_ref(), library, item),
+            &crate::output::starter_fndef_by_key,
+        );
         // `Gui`, `Cli { .. }` give `gui`, `cli`: the variant name, for the journal's `origin`.
         let origin = format!("{:?}", options.origin)
             .chars()
@@ -1485,11 +1488,14 @@ impl Session {
             .iter()
             .map(|w| {
                 if let Some(r) = set.iter().find(|r| r.wire.id.as_uuid() == *w) {
-                    return Some([0, 1].map(|i| ew_derive::end_label(&q, r, r.wire.ends[i].cp)));
+                    return Some([0, 1].map(|i| {
+                        ew_derive::end_label(&q, r, r.wire.ends[i].cp, &ew_derive::short_names(&q))
+                    }));
                 }
                 let tubes = q.get::<ew_derive::TubeRows>(());
                 let t = tubes.iter().find(|t| t.id.as_uuid() == *w)?;
-                Some([&t.from, &t.to].map(|e| ew_derive::text_in(&e.words(), None).to_owned()))
+                let short = ew_derive::short_names(&q);
+                Some([&t.from, &t.to].map(|e| ew_l10n::Text::bare(e.arg(&q, &short)).english()))
             })
             .collect()
     }
@@ -1657,9 +1663,11 @@ impl Session {
         // A project of an earlier version takes the steps on open before a crashed session's journal replays onto it:
         // that session stepped it so, and its edits carry those numbers (doc 08 §5.7, doc 12 §2.3).
         let libraries = std::sync::OnceLock::new();
-        let (mut model, mut numbered) = ew_commands::normalise::steps_on_open(model, &|library, item| {
-            item_accessory_kind(&libraries, options.libraries.as_ref(), library, item)
-        });
+        let (mut model, mut numbered) = ew_commands::normalise::steps_on_open(
+            model,
+            &|library, item| item_accessory_kind(&libraries, options.libraries.as_ref(), library, item),
+            &crate::output::starter_fndef_by_key,
+        );
         let mut unsaved = BTreeSet::new();
         let mut recovered = false;
         let mut refusal = None;

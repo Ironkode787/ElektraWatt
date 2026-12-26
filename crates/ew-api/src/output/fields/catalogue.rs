@@ -8,8 +8,8 @@
 use super::*;
 use crate::commands::{
     ApplyLayout, AttachChildren, BindChannel, Command as _, Connect, EditJunction, MarkSupplyIn, MoveReps,
-    RenumberPages, ReorderPages, RouteConnection, SetAnchorPolicy, SetCheckSchemes, SetCompany, SetFields,
-    SetProjectSettings, SetTypeface, TransformReps,
+    MoveTerminals, RenumberPages, ReorderPages, RouteConnection, SetAnchorPolicy, SetCheckSchemes,
+    SetCompany, SetFields, SetProjectSettings, SetTypeface, TransformReps,
 };
 
 /// The kinds the catalogue covers: the implemented kinds that are not library documents, in kind-rank order.
@@ -365,6 +365,9 @@ type Place = Option<fn() -> crate::Text>;
 /// The canvas.
 const CANVAS: Place = Some(|| text!("where-edited-canvas"));
 
+/// Junction sequence…, on a junction.
+const JUNCTION: Place = Some(|| text!("where-edited-junction"));
+
 /// Renumber pages…, in the Page menu.
 const RENUMBER: Place = Some(|| text!("where-edited-renumber-pages"));
 
@@ -416,6 +419,9 @@ const OTHER_COMMANDS: &[(&str, &str, &str, Place)] = &[
         ApplyLayout::NAME,
         Some(|| text!("where-edited-route")),
     ),
+    ("junction", "style", EditJunction::NAME, JUNCTION),
+    ("junction", "wiring", EditJunction::NAME, JUNCTION),
+    ("junction", "sequence", EditJunction::NAME, JUNCTION),
     ("junction", "*", EditJunction::NAME, CANVAS),
     ("page", "folio", RenumberPages::NAME, RENUMBER),
     ("device", "parent", AttachChildren::NAME, RACK),
@@ -476,6 +482,7 @@ fn typed_reader_of(kind: &str, path: &str, below: bool) -> bool {
         ("page", "grid", true),
         // A page's section is typed as a choice's words: the front matter, or a section ("4 – Control").
         ("page", "folio.section", true),
+        ("device", "terminal.strip", true),
         // An actuator's duty: each member typed in its unit ("400 N"), the first one typed making the group.
         ("device", "duty", false),
     ];
@@ -767,6 +774,16 @@ pub(crate) fn route_of(kind: &str, path: &str, exposure: &dyn Fn(&str) -> Option
             },
         );
     }
+    // A terminal's strip is changed as its number is: `terminal.move` to the strip chosen (doc 08 §6.11).
+    if (kind, path) == ("device", "terminal.strip") {
+        return through(
+            MoveTerminals::NAME,
+            None,
+            EditRoute::Command {
+                command: MoveTerminals::NAME.to_owned(),
+            },
+        );
+    }
     // The project's edited date is the save's.
     if (kind, path) == ("project", "master.edited") {
         return EditRoute::ReadOnly(FieldReadOnly::OnSave);
@@ -1043,6 +1060,9 @@ pub(crate) const LINE_KIND: &str = "line_kind";
 
 /// The `fields.set` path of a fluid line's tube part override, and of a medium's default tube.
 pub(crate) const TUBE_PART: &str = "tube_part";
+
+/// The leaf member of a wire's or potential definition's wire part (`overrides.wire_part`, `props.wire_part`).
+pub(crate) const WIRE_PART: &str = "wire_part";
 
 /// The `fields.set` path of the part of an actuator's sensors.
 pub(crate) const SENSOR_PART: &str = "sensor_part";

@@ -21,7 +21,7 @@ pub(crate) mod added_part;
 pub(crate) mod assembly;
 mod assets;
 mod assign;
-mod box_follow;
+pub(crate) mod box_follow;
 mod box_reshape;
 mod bus;
 mod cable_apply;
@@ -49,6 +49,7 @@ mod import;
 pub(crate) mod items;
 mod join;
 mod join_level;
+mod junction_order;
 mod languages;
 pub(crate) mod layout;
 pub(crate) mod library;
@@ -78,6 +79,7 @@ mod structure;
 pub(crate) mod structure_box;
 mod supply;
 mod swap_sides;
+mod symbol_function;
 mod terminal;
 mod terminal_parts;
 mod typeface;
@@ -116,6 +118,7 @@ pub use plc_exchange::{field_text, object_text};
 pub use revision::LABEL_ORDER_RULE;
 pub use settings::{FluidRefusal, SETTABLE_SETTINGS, check_fluid};
 pub use supply::SETTABLE_SUPPLY;
+pub use terminal::numbers_there;
 pub use terminal_parts::no_room as parts_no_room;
 pub use user_prop::user_prop_path;
 pub use workshop::{SETTABLE_WORKSHOP, WORKSHOP_PREFIX};
@@ -270,6 +273,8 @@ commands! {
     bus::CreatePhysicalNet,
     bus::SetBusCable,
     library::EmbedLibraryCopies,
+    // What it is…: the function an imported element is (doc 14 §4.18)
+    symbol_function::SetSymbolFunction,
     revision::CreateRevision,
     revision::SetRevisionAuthor,
     revision::WithdrawRevision,
@@ -378,7 +383,7 @@ commands! {
     page::{LabelModeParam, LabelsParam, PageScope},
     page_copy::{NodeSwap, Rename},
     part_keep::{KeptCopy},
-    paste::{Fragment, FragmentName, FragmentNode},
+    paste::{Fragment, FragmentName, FragmentNode, StripGoesOn},
     plc::{StartDir, StationBox, StationModule},
     plc_exchange::{Resolution},
     renumber::{DeviceScope, NumberingScheme, RenumberOptions, WireScope},

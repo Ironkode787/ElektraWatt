@@ -7,6 +7,8 @@
 
 use crate::common;
 
+use std::collections::BTreeMap;
+
 use ew_api::Session;
 use ew_api::output::{PageFrameOf, PageTableOf, RowExport, page_layer, row_export};
 use ew_derive::{PageOrder, PageRef, text_in};
@@ -106,7 +108,7 @@ fn every_continuation_page_of_every_list_says_so_in_its_title() {
 
 /// A list's page prints a tag without the structure its pages print (doc 13 §3.2): on a page of the sample's parts
 /// list, whose pages are +CAB's, a device of +FLD carries its location (`+FLD-103M1`), as it sorts among +FLD's at the
-/// foot of the parts list, and a device of +CAB prints without it; a CSV, which is no page, prints both short.
+/// foot of the parts list, and a device of +CAB prints without it; a CSV, which has no heading, prints both locations.
 #[test]
 fn a_list_page_prints_a_device_of_another_location_with_its_location() {
     use ew_reports::render::{RenderOptions, render};
@@ -127,7 +129,8 @@ fn a_list_page_prints_a_device_of_another_location_with_its_location() {
     };
     assert_eq!(on(Some(page), "-103M1"), "+FLD-103M1");
     assert_eq!(on(Some(page), "-101Q1"), "-101Q1");
-    assert_eq!(on(None, "-103M1"), "-103M1");
+    assert_eq!(on(None, "-103M1"), "+FLD-103M1");
+    assert_eq!(on(None, "-101Q1"), "+CAB-101Q1");
 }
 
 /// A block's own columns print in its order, each with its width and its heading (or the kind's), and its
@@ -560,7 +563,7 @@ fn the_wire_lists_first_page_says_how_to_read_it_from_the_settings() {
 /// paper that prints markers.
 fn reading(s: &Session, markers: bool) -> Vec<String> {
     let q = s.query();
-    ew_reports::kinds::reading_notes(&q, markers)
+    ew_reports::kinds::reading_notes(&q, markers, &ew_derive::short_names(&q))
         .iter()
         .map(|t| text_in(&ew_reports::words::in_languages(t), None).to_owned())
         .collect()
@@ -925,7 +928,7 @@ fn how_to_read_the_papers_site_line_tracks_wires_and_tubes() {
     let nl_tag: ew_mltext::LangTag = "nl-NL".parse().expect("a tag");
     let notes_nl = |s: &Session| -> Vec<String> {
         let q = s.query();
-        ew_reports::kinds::reading_notes(&q, true)
+        ew_reports::kinds::reading_notes(&q, true, &ew_derive::short_names(&q))
             .iter()
             .map(|t| text_in(&ew_reports::words::in_languages(t), Some(&nl_tag)).to_owned())
             .collect()
@@ -997,27 +1000,101 @@ fn how_to_read_the_papers_site_line_tracks_wires_and_tubes() {
     assert!(!says(&notes_nl(&neither), "ter plaatse"));
 }
 
-/// Every generated list page of the sample prints every cell whole without shrinking to an ellipsis or overflowing the
-/// page's list area (doc 09 §3.8).
+/// The sample with V1.0 released, its notes naming every other page, and two devices changed in the open V2.0 since: the
+/// revision overview then prints changed pages that its pagination could not count.
+fn revised() -> Session {
+    use ew_schema::Record;
+    let notes: Vec<Value> = (common::sample().query().get::<PageOrder>(()).entries.iter())
+        .step_by(2)
+        .map(|e| json!({"page": ew_api::output::page_uuid(e.page)}))
+        .collect();
+    let session = |digests: Value| {
+        let (project, mut records, lib) = common::sample_records();
+        for r in &mut records {
+            if let Record::Revision(rev) = r {
+                let mut v = serde_json::to_value(&*rev).expect("a revision");
+                v["state"] = json!("released");
+                v["page_notes"] = json!(notes);
+                v["release"] = json!({"page_digests": digests, "page_digest_recipe": ew_api::output::PAGE_DIGEST_RECIPE});
+                *rev = serde_json::from_value(v).expect("the released V1.0");
+            }
+        }
+        let open = json!({"id": ew_ids::Uuid::from_u128(0xB000), "label": "V2.0", "state": "open"});
+        records.push(Record::Revision(serde_json::from_value(open).expect("V2.0")));
+        common::session_of(project, records, lib)
+    };
+    let digests =
+        ew_api::output::page_digests(&session(json!({})).query(), ew_api::output::Parallelism::Serial);
+    let mut s = session(serde_json::to_value(digests).expect("the digests"));
+    for tag in ["-104B1", "-102F1"] {
+        let device = (s.query().devices().iter())
+            .find(|(id, _)| ew_derive::short_tag(&s.query(), *id) == tag)
+            .map(|(id, _)| id.to_string())
+            .expect("the device");
+        common::run_cmd(
+            &mut s,
+            "fields.set",
+            json!({"kind": "device", "targets": [device], "path": "function_text", "value": {"en": "Changed"}}),
+        );
+    }
+    s
+}
+
+/// Every generated list page of the sample prints every cell whole without an ellipsis or overflowing the page's list
+/// area (doc 09 §3.8), and a list prints all its texts at one size on all its pages (doc 09 §7 item 5): as it stands,
+/// and once revised, since the unrevised sample's overview has no changed pages to print.
 #[test]
 fn every_sample_list_page_fits_and_wraps_without_ellipsis() {
-    let s = common::sample();
+    for s in [common::sample(), revised()] {
+        fits_and_wraps(&s);
+    }
+}
+
+/// The cut list with its From and To stands on one line per piece at the list's one size, in English and in Dutch.
+#[test]
+fn the_cut_list_prints_each_piece_on_one_line_in_both_languages() {
+    let mut s = common::sample();
+    for dutch in [false, true] {
+        if dutch {
+            common::run_cmd(
+                &mut s,
+                "project.settings.set",
+                json!({"member": "languages", "value": {"source": "nl-NL", "date": "dd_mm_yyyy",
+                    "translations": ["en-GB"]}}),
+            );
+        }
+        for page in pages_of(&s, 913) {
+            let table = table(&s, page);
+            assert!(
+                table
+                    .columns
+                    .iter()
+                    .any(|c| c.header == if dutch { "Van" } else { "From" })
+            );
+            let broken: Vec<_> = table.rows.iter().filter(|r| r.kind.is_continuation()).collect();
+            assert!(broken.is_empty(), "{broken:?}");
+        }
+    }
+}
+
+fn fits_and_wraps(s: &Session) {
     let q = s.query();
     let order = q.get::<PageOrder>(());
     let mut glyphs = Vec::new();
-    fn collect_glyphs(items: &[Item], out: &mut Vec<String>) {
+    let mut sizes: BTreeMap<_, BTreeMap<i64, String>> = BTreeMap::new();
+    fn collect_glyphs(items: &[Item], out: &mut Vec<(i64, String)>) {
         for item in items {
             match &item.kind {
-                ItemKind::Glyphs(run) => out.push(run.text.clone()),
+                ItemKind::Glyphs(run) => out.push((run.size.0, run.text.clone())),
                 ItemKind::Group(g) => collect_glyphs(&g.items, out),
                 _ => {}
             }
         }
     }
     for entry in &order.entries {
-        if !matches!(entry.page, PageRef::Generated { .. }) {
+        let PageRef::Generated { block, .. } = entry.page else {
             continue;
-        }
+        };
         let layer = page_layer(&q, entry.page, Layer::Tables);
         let bad: Vec<_> = layer
             .findings
@@ -1035,8 +1112,20 @@ fn every_sample_list_page_fits_and_wraps_without_ellipsis() {
         assert!(bad.is_empty(), "folio {} findings: {bad:#?}", entry.folio);
         glyphs.clear();
         collect_glyphs(&layer.list.items, &mut glyphs);
-        let cut: Vec<_> = glyphs.iter().filter(|g| g.ends_with('…')).collect();
+        let cut: Vec<_> = glyphs.iter().filter(|(_, g)| g.ends_with('…')).collect();
         assert!(cut.is_empty(), "folio {} truncated glyphs: {cut:#?}", entry.folio);
+        // The wire colours and sizes print in the cover's arrangement, no list's table.
+        if q.get::<PageTableOf>(entry.page).is_some() {
+            sizes.entry(block).or_default().extend(glyphs.drain(..));
+        }
+    }
+    for (block, sizes) in sizes {
+        assert_eq!(
+            sizes.len(),
+            1,
+            "{:?}: {sizes:?}",
+            q.report_blocks().get(block).map(|b| b.source.clone())
+        );
     }
 }
 
@@ -1365,4 +1454,25 @@ fn each_list_is_measured_once_for_all_its_pages() {
         lists,
         "a free text on a schematic page measures no list again"
     );
+}
+
+/// The location that a list page leaves out of its names stands in its title block, though its section has none.
+#[test]
+fn a_list_page_prints_the_location_it_leaves_out() {
+    let s = common::sample();
+    let q = s.query();
+    let order = q.get::<PageOrder>(());
+    let lists: Vec<PageRef> = (order.entries.iter().map(|e| e.page))
+        .filter(|p| matches!(p, PageRef::Generated { .. }))
+        .collect();
+    assert!(!lists.is_empty());
+    for page in lists {
+        let block = q.get::<ew_derive::TitleBlockValues>(page);
+        let place = block.get("page.location").cloned();
+        assert_eq!(
+            place,
+            Some(ew_derive::TbValue::Text("+CAB".to_owned())),
+            "{page:?}"
+        );
+    }
 }

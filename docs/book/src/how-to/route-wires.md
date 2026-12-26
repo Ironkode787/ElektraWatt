@@ -49,7 +49,8 @@ You need the cabinet's panel layout page with its devices placed and its ducts d
    and for a wire into the door, such as 104.3, "to -104E1 in the door".
 6. The wire's Properties show **Length** with the words of where it comes from, such as "Routed: … of way, 50 mm
    reserve at each end and a 300 mm door loop, rounded up to …", and **Way**: the ducts it runs along, "door" where it
-   crosses into the door, or "direct" over the fronts, with **Show on 902**.
+   crosses into the door, or "direct" from pin to pin, with **Show on 902**. A wire goes over the front of a
+   device only where the ducts give it no other way; its Length then says so.
 
 ## The duct fill
 
@@ -83,9 +84,9 @@ You need the cabinet's panel layout page with its devices placed and its ducts d
     such as "Moved -X1031. The ways of 5 wires no longer hold.", with **Undo** and **Route**; the HUD says "The ways of
     5 wires no longer hold: Route gives them new ones"; and Check project reports it (EW-LAY-011, an error when you
     release).
-13. A way that no longer holds is **stale**. Its wire keeps its length, which the lists print after "≈", and Length
-    from says "stale". Choose **Route**: with nothing selected it plans only those wires. **Apply** makes their lengths
-    fresh again.
+13. A way that no longer holds is **stale**. Its wire keeps its length, which the lists print after "≈" and explain at
+    their head, and Length from says "stale". Choose **Route**: with nothing selected it plans only those wires.
+    **Apply** makes their lengths fresh again.
 
 The rules are in the [rule reference](../reference/rules/ew-layout.md): EW-LAY-008, EW-LAY-011 and, for the wires
 without a length, [EW-MFG-001](../reference/rules/ew-mfg-001.md).

@@ -50,7 +50,8 @@ on the page is the line across its wires, a slanted stroke on each core with the
 cable's tag with its type at the line's start.
 
 To make one: select the wires, then **Draw ▸ Connect ▸ Cable…**. Its form proposes the tag and lists the cores; its
-**Cable type** lists the cable parts that fit, and **New cable type…** makes a new one. The mark is placed at once
+**Cable type** lists the cable parts that fit first, then those that can be chosen but do not fit, then the others greyed
+with the reason, and **New cable type…** at its top makes a new one. The mark is placed at once
 ([A terminal strip and a cable](../../tutorials/terminal-strip-and-cable.md)).
 
 To change one: drag the mark along the wires, or select it and drag its tag. The cable's length, type and cores are
@@ -67,6 +68,13 @@ right click on a terminal offers **Add terminal**, the strip's next number.
 
 To change one: select it and change its rows in Properties, or choose **Edit ▸ Strip editor** for the whole strip as
 a table ([Strip editor](panels.md#strip-editor)). Its rows are explained under [Device](../properties.md#device).
+
+To bring terminals to another strip: **Move to strip…** in their right-click menu, the row Terminal strip in
+Properties, or the strip and number typed as their Tag (`-X2:4`). Numbers taken there count on from the highest one.
+A copied terminal goes on with its strip on a page that draws it, and takes a new strip on another page; **S** changes
+that before you click.
+
+To remove one from the project: **Delete** on its row in Terminal strips, also when no page draws it.
 
 ## Interruption points
 

@@ -25,13 +25,13 @@ fn block(s: &Session, first: u32) -> ReportBlock {
         .unwrap_or_else(|| panic!("no report block at {first}"))
 }
 
-/// The printed texts of a stored block's data rows.
+/// The texts of a stored block's data rows as a table of the window prints them.
 fn block_rows(s: &Session, first: u32) -> Vec<Vec<String>> {
     let q = s.query();
     let set = q.get::<BlockRows>(block(s, first).id);
     (0..set.rows.len())
         .filter(|&i| set.rows[i].kind == RowKind::Data)
-        .map(|i| ew_reports::csv::row_texts(&q, &set, i))
+        .map(|i| ew_reports::csv::window_texts(&q, &set, i))
         .collect()
 }
 

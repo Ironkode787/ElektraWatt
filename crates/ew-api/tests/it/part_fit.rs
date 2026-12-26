@@ -38,13 +38,19 @@ fn the_reasons_a_part_does_not_fit_102f1() {
         .expect("the breaker");
     assert_eq!(part_fit(&q, id, &own, true), None, "its own breaker fits");
     // Its clamps have sizes; the same breaker without them fits, and says that its clamp sizes are not given.
-    assert_eq!(ew_derive::fit_report(&q, id, &own, true), (None, false));
+    assert_eq!(
+        ew_derive::fit_report(&q, id, &own, true, &|_| None),
+        (None, false)
+    );
     let mut bare = own.clone();
     bare.cp_pattern = pattern(&own, |cp| {
         cp.csa_min = None;
         cp.csa_max = None;
     });
-    assert_eq!(ew_derive::fit_report(&q, id, &bare, true), (None, true));
+    assert_eq!(
+        ew_derive::fit_report(&q, id, &bare, true, &|_| None),
+        (None, true)
+    );
     // A part of another kind names both kinds.
     let contactor: Part = q
         .parts()
@@ -64,7 +70,7 @@ fn the_reasons_a_part_does_not_fit_102f1() {
         cp.csa_max = Some("0.2".parse().unwrap());
     });
     assert!(
-        !ew_derive::fit_report(&q, id, &small, true).1,
+        !ew_derive::fit_report(&q, id, &small, true, &|_| None).1,
         "its clamps have sizes"
     );
     let Some(m @ Misfit::ClampTooSmall { .. }) = part_fit(&q, id, &small, true) else {
@@ -130,6 +136,18 @@ fn an_offer_for_several_devices_is_judged_on_each() {
         .find(|o| o.part_number == "EW-GEN-MCB-1")
         .expect("the breaker");
     assert!(offer.misfit.is_none() && !offer.clamps_unsized);
+    // A terminal chosen with it is judged by its own function, not by the breaker's.
+    let terminal = s.resolve_reference("tag:-X1021:1").expect("-X1021:1");
+    let mixed = PartOfferQuery {
+        devices: vec![one, terminal],
+        ..query("EW-GEN-MCB-1", false)
+    };
+    let offers = s.part_offers(&mixed);
+    let m = (offers.iter().find(|o| o.part_number == "EW-GEN-MCB-1"))
+        .and_then(|o| o.misfit.as_ref())
+        .expect("a breaker is no terminal");
+    assert_eq!((m.device, m.count, m.of), (terminal, 1, 2));
+    assert!(matches!(m.misfit, Misfit::Function { .. }), "{m:?}");
     let kept = s.part_offers(&query("EW-GEN-MCB-1", true));
     assert!(
         kept.iter().any(|o| o.part_number == "EW-GEN-MCB-1"),
@@ -140,6 +158,26 @@ fn an_offer_for_several_devices_is_judged_on_each() {
         hidden.iter().all(|o| o.part_number != "EW-GEN-CON-1"),
         "a contactor fits neither"
     );
+    // Cables have no function to fit: their wires say whether a cable part has cores for them, on each of several.
+    let cables = ["tag:-101W1", "tag:-103W1"].map(|c| s.resolve_reference(c).expect(c));
+    let query = PartOfferQuery {
+        devices: cables.to_vec(),
+        ..query("EW-GEN-CBL", false)
+    };
+    let offers = s.part_offers(&query);
+    let why = |devices: &[ew_ids::Uuid], number: &str| {
+        let target = ew_api::PartTarget::Devices {
+            devices: devices.to_vec(),
+            mode: ew_api::AssignMode::Own,
+        };
+        let offer = offers.iter().find(|o| o.part_number == number).expect(number);
+        s.own_kind_text(&target, &offer.pick).map(|t| t.english())
+    };
+    let few = "2 cores available, 4 needed";
+    for devices in [&cables[..1], &cables[..]] {
+        assert_eq!(why(devices, "EW-GEN-CBL-15").as_deref(), Some(few), "{devices:?}");
+    }
+    assert_eq!(why(&cables[..1], "EW-GEN-CBL-17"), None, "its own part");
 }
 
 /// The part a device uses stands there: over every device of the sample, none of its wired pins or ports is said to be

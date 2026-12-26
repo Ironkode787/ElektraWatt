@@ -3,8 +3,8 @@
 
 //! A part's data at a glance: the card under the device browser's picture, on a device's row in the Devices
 //! list (its tooltip) and behind Part details in Properties. Read only: the identity and technical data as rows, the
-//! size with the part's outline drawn to scale beside a 35 mm rail, what it gives, where it comes from, and Edit part…
-//! for a part the project holds.
+//! size with the part's outline drawn to scale beside a 35 mm rail, what it gives and where it comes from; under Part
+//! details, Edit part… for a part the project holds.
 
 use egui::{Color32, RichText, Stroke, Ui, Vec2};
 use ew_viewmodel::key;
@@ -37,7 +37,7 @@ fn line(ui: &mut Ui, text: &str, font: &theme::TypeToken, colour: theme::Rgba) {
 }
 
 /// The card's body: everything but the name, which the caller shows (`title` adds the manufacturer and number line).
-pub fn body(ui: &mut Ui, t: &Tokens, view: &PartCardView, title: bool, events: &mut Vec<Event>) {
+pub fn body(ui: &mut Ui, t: &Tokens, view: &PartCardView, title: bool) {
     let words = &view.words;
     if title {
         line(ui, &words.title, &t.type_body_strong, t.text_primary);
@@ -88,12 +88,14 @@ pub fn body(ui: &mut Ui, t: &Tokens, view: &PartCardView, title: bool, events: &
         t.text_tertiary,
     );
     line(ui, &words.source, &t.type_small, t.text_secondary);
-    if view.card.held {
-        let edit = strings::text(key!("action-part-edit-card"));
-        if components::button(ui, Kind::Secondary, edit, None, 0.0).clicked() {
-            let part = format!("id:{}", view.card.part);
-            events.push(Event::Action("parts.open", json!({ "part": part })));
-        }
+}
+
+/// Edit part… under the card of a part the project holds: opens it in Parts.
+pub fn edit_button(ui: &mut Ui, view: &PartCardView, events: &mut Vec<Event>) {
+    let edit = strings::text(key!("action-part-edit-card"));
+    if view.card.held && components::button(ui, Kind::Secondary, edit, None, 0.0).clicked() {
+        let part = format!("id:{}", view.card.part);
+        events.push(Event::Action("parts.open", json!({ "part": part })));
     }
 }
 
@@ -138,8 +140,7 @@ pub(crate) fn hover(
         }
         if let Some(view) = view {
             let t = theme::current(ui.ctx());
-            let mut ignored = Vec::new();
-            body(ui, &t, &view, true, &mut ignored);
+            body(ui, &t, &view, true);
         }
     })
 }

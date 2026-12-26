@@ -147,8 +147,8 @@ at the top of the question. He clicks Cylinder. The sheet asks Identity; On the 
 double-acting and its ports A and B greyed; Pneumatics with the table Ports, its rows A and B; Cylinder with Piston
 diameter, Piston rod diameter, Stroke and Mode of operation, greyed "Double-acting"; Goes with it. No In the cabinet,
 no Connection points, no coil. He types the maker Example, the part number 1234567 and the type CY-32-100-PPV-A, and
-Tab: Piston diameter 32 and Stroke 100 stand there, each with the information mark "Read from its type
-CY-32-100-PPV-A."; he types the rod 12, chooses What it is "Cylinder, double-acting, magnetic piston" (his type's A:
+Tab: Piston diameter 32 and Stroke 100 stand there, each with the information mark "Its type
+CY-32-100-PPV-A reads the same."; he types the rod 12, chooses What it is "Cylinder, double-acting, magnetic piston" (his type's A:
 position sensing) from its picture, and G1/8 at A and B. Ready for has nothing lacking. Save: "Part 1234567 is in the
 project and in My parts." with Use it now, which puts the cylinder on the pointer on 201. He clicks Valve for a
 terminal: its rows 2 and 4, Standard nominal flow rate 400 and Push-in 6 at both, Coil voltage 24 V DC, Solenoids 14;
@@ -261,7 +261,7 @@ clamp of the plug they take (screw, 0.5 to 1.5 mm², one wire), so that they sta
    part made Another like it and given another type follows it; a value typed otherwise stays. Piston rod diameter and Mode
    of operation are not read. The values are the draft's: Save writes them and Discard drops them, with the rest.
 6. **How it is shown for confirmation.** A size that equals the reading carries the information mark, its bubble
-   "Read from its type CY-32-100-PPV-A." / "Gelezen uit zijn type CY-32-100-PPV-A."; a size that differs carries it
+   "Its type CY-32-100-PPV-A reads the same." / "Zijn type CY-32-100-PPV-A leest hetzelfde."; a size that differs carries it
    with "Its type CY-32-100-PPV-A reads 32 mm." / "Zijn type CY-32-100-PPV-A leest 32 mm.", a note and never a
    warning, since the value typed is the part's. A type that reads nothing while the sizes are empty adds to their
    warning and to Ready for's line: "Its type gives no piston and stroke: they are read from a type written

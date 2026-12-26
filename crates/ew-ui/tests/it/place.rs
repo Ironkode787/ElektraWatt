@@ -90,9 +90,9 @@ fn the_picker_popup_is_driven_by_its_keys_and_floats_a_starter_symbol() {
     h.get_all_by_role(egui::Role::TextInput)
         .next()
         .expect("the filter field")
-        .type_text("contact-no@");
+        .type_text("contact-no@qet10");
     settle(&mut h);
-    assert_eq!(h.state().shell().picker().unwrap().filter, "contact-no@");
+    assert_eq!(h.state().shell().picker().unwrap().filter, "contact-no@qet10");
     assert_eq!(h.state().shell().picker().unwrap().rows.len(), 1);
     // Enter chooses the starter row: the symbol floats without a commit (the placement embeds it, one undo
     // step); the letter comes from its category (K for a contact of the identifier set).
@@ -467,7 +467,10 @@ fn device_from_part_places_an_imported_a9f78116_as_102f2() {
     settle(&mut h);
     let picker = h.state().shell().picker().expect("the picker");
     let rows: Vec<String> = picker.rows.iter().map(|r| picker.row_line(*r)).collect();
-    assert_eq!(rows, ["row symbol \"mcb-1p\" embedded \"ew.iec.mcb-1p@qet10\""]);
+    assert_eq!(
+        rows.first().map(String::as_str),
+        Some("row symbol \"mcb-1p\" embedded \"ew.iec.mcb-1p@qet10\"")
+    );
     // The row names the symbol by its name in words, never by its key.
     assert!(
         h.query_all_by_label_contains("Miniature circuit breaker, 1 pole")

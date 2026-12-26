@@ -12,7 +12,7 @@
 //! Not here: what the view shows is in `shell/plc/station.rs`; the rack's edits in `station/rack.rs`.
 
 use ew_api::AnyCommand;
-use ew_api::commands::{Command as _, DrawStation, PasteFragment, PlaceBlackBox, StationBox};
+use ew_api::commands::{Command as _, DrawStation, PasteFragment, PlaceBlackBox, PlaceSymbol, StationBox};
 use ew_api::output::{Id, Uuid};
 use serde_json::{Map, Value, json};
 
@@ -29,6 +29,7 @@ use crate::shell::whole::run_handler;
 use crate::shell::{Mode, Outcome, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
+use crate::tools::PortsOf;
 use crate::tools::black_box::SharePage;
 use ew_api::commands::FaceCard;
 
@@ -1255,16 +1256,21 @@ impl Area<State> {
     }
 
     /// The devices that the box placement `command` draws again, each with its tag now: a station's or a card's box
-    /// (`plc.draw_station`), an unplaced black-box function's (`box.black` of `existing_function`) or a new function
+    /// (`plc.draw_station`), an existing function drawn as a box or by a symbol (`existing_function`) or a new function
     /// of a device's (`join_device`), or what a paste brings back. Empty for any other command.
     pub(in crate::shell) fn redrawn_tags(&self, command: &AnyCommand) -> Vec<(Uuid, String)> {
         let Some(session) = self.project_session() else {
             return Vec::new();
         };
+        let placed = match (command.parse::<PlaceBlackBox>(), command.parse::<PlaceSymbol>()) {
+            (Ok(Some(black)), _) => Some(black.target),
+            (_, Ok(Some(symbol))) => Some(symbol.target),
+            _ => None,
+        };
         let devices: Vec<Uuid> = if let Ok(Some(station)) = command.parse::<DrawStation>() {
             station.boxes.iter().map(|b| b.device.as_uuid()).collect()
-        } else if let Ok(Some(black)) = command.parse::<PlaceBlackBox>() {
-            match black.target {
+        } else if let Some(target) = placed {
+            match target {
                 ew_api::commands::PlaceTarget::ExistingFunction { function } => {
                     let q = session.query();
                     q.functions()
@@ -1324,6 +1330,8 @@ impl Area<State> {
             .collect();
         let why = if name == PasteFragment::NAME {
             key!("toast-paste-retagged")
+        } else if name == PlaceSymbol::NAME {
+            key!("toast-place-retagged")
         } else {
             key!("toast-retagged")
         };
@@ -1410,6 +1418,14 @@ impl Area<State> {
         }
         // In words, as a failure: a row dropped on another page says why (the window shows a failure in its banner).
         if kind != Some(ew_api::PageType::BusTopology) {
+            // Every device's row in Devices drops so: one with no bus is drawn by its functions' own rows.
+            if let Some(tag) = (self.join_device_ref(&station).ok())
+                .zip(self.project_session())
+                .filter(|(d, s)| !s.has_bus_interfaces(*d))
+                .and_then(|(d, s)| s.device_tag(d))
+            {
+                return failed(key!("reason-drop-its-function"), &[&tag]);
+            }
             return Outcome::Failed {
                 message: strings::text(key!("reason-put-station-bus-page")).to_owned(),
             };
@@ -1426,16 +1442,13 @@ impl Area<State> {
         let _ = self.form_done(PUT_STATION.action, Outcome::Done);
         let pending = self.tools.put_station_part.take();
         if station == "new" {
-            let Some((part, letter, _)) = pending else {
+            let Some((choice, letter, _)) = pending else {
                 return self.act_open_picker(crate::tools::PickerMode::BlackBox);
             };
             let Some(cat) = self.catalogue() else {
                 return Outcome::refused(key!("reason-no-catalogue"));
             };
-            let Some(pi) = cat.parts.iter().position(|r| r.copy == part) else {
-                return Outcome::refused(key!("reason-unknown-symbol"));
-            };
-            return self.arm_part_ports(&cat, pi, letter);
+            return self.arm_part_ports(&cat, choice, letter);
         }
         let device = match self.join_device_ref(&station) {
             Ok(id) => id,
@@ -1497,24 +1510,23 @@ impl Area<State> {
         let Some(cat) = self.catalogue() else {
             return Outcome::refused(key!("reason-no-catalogue"));
         };
-        let target = json!({"device": {"device": device.to_string()}});
-        self.arm_ports(&cat, target, tag, &interfaces, shape, None)
+        let of = PortsOf::Device {
+            device: device.to_string(),
+            tag,
+        };
+        self.arm_ports(&cat, of, &interfaces, shape)
     }
 
     /// The device browser's question answered on an electrical page: the station or module `station` (its tag or ID)
     /// placed as its Place here places it, its box on the pointer; `new` the part the browser was placing, as a new
-    /// device (`place.pick`, which does not ask again).
+    /// device, with the variant chosen there.
     fn put_on_electrical_page(&mut self, station: &str) -> Outcome {
         let _ = self.form_done(PUT_STATION.action, Outcome::Done);
-        let Some((part, letter, template)) = self.tools.put_station_part.take() else {
+        let Some((choice, letter, template)) = self.tools.put_station_part.take() else {
             return Outcome::refused(key!("reason-no-station-off-page"));
         };
         if station == "new" {
-            let mut params = json!({ "part": part.to_string(), "template": template });
-            if let Some(letter) = letter {
-                params["letter"] = Value::String(letter);
-            }
-            return self.dispatch("place.pick", &params);
+            return self.arm_part(choice, template, letter);
         }
         let device = match self.join_device_ref(station) {
             Ok(id) => id,

@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! A form table that adds rows names them by its own row word for a screen reader: Copy pages…'s rename
-//! table, a row added, names its cells and its remove button "text to change 1", never "value set 1".
+//! table, a row added, names its cells and its remove button "text to change 1", never "value set 1". What a form's
+//! table paints stands clear of its neighbours: the drilling rows of their ticks, a wide table's headers of each other.
 
-use crate::support::{Tmp, dispatch, on_sample, settle};
+use crate::support::{Tmp, dispatch, on_sample, settle, texts};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use ew_viewmodel::shell::Dialog;
 use serde_json::json;
 
 #[test]
@@ -29,6 +31,46 @@ fn the_rename_table_names_its_rows_by_its_own_word() {
         assert!(labels.iter().any(|l| l == want), "{want} in {labels:?}");
     }
     assert!(!labels.iter().any(|l| l.contains("value set")), "{labels:?}");
+}
+
+/// Rows of your own… on the sample's tube list, a column per column it prints, at 1920 × 1080: each header stands in
+/// its own column, none painted into the next. With the columns sharing the dialog, the thirteen headers were one smear.
+#[test]
+fn a_wide_tables_headers_stand_in_their_own_columns() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "930");
+    dispatch(&mut h, "report_block.rows", json!({}));
+    settle(&mut h);
+    let Some(Dialog::Form(form)) = h.state().shell().dialog() else {
+        panic!("the Rows of your own form");
+    };
+    let table = form.table.as_ref().expect("its table");
+    let columns: Vec<String> = table.columns.iter().map(|(name, _)| name.clone()).collect();
+    assert!(columns.len() > 8, "a wide table: {columns:?}");
+    let painted: Vec<(String, egui::Rect)> = texts(&h)
+        .iter()
+        .map(|t| {
+            (
+                t.galley.text().to_owned(),
+                t.galley.rect.translate(t.pos.to_vec2()),
+            )
+        })
+        .collect();
+    for name in &columns {
+        // The column's first field, and its header: the text of the column's name that begins where the field does.
+        let field = h.get_by_label(&format!("{name}, 1")).rect();
+        let header = painted
+            .iter()
+            .find(|(text, r)| {
+                text == name && (r.left() - field.left()).abs() < 1.0 && r.bottom() <= field.top()
+            })
+            .unwrap_or_else(|| panic!("the header {name:?} over {field:?} in {painted:?}"))
+            .1;
+        assert!(
+            header.right() <= field.right() + 0.5,
+            "{name:?} at {header:?} runs past its column, whose field is {field:?}"
+        );
+    }
 }
 
 /// Export the drawings for drilling at 1920 × 1080: each surface's row (its page, holes, sheets and file names) stands

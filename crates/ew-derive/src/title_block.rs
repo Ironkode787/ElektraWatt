@@ -368,13 +368,16 @@ fn page_scope(out: &mut Out, q: &Q, project: &Project, page: PageRef) {
         "page.function",
         &structure.render_aspect(Aspect::Function, &syntax),
     );
-    // A drawn page without a location of its own says the one its devices share once, as its tags leave it
-    // out.
+    // A drawn page without a location of its own says the one its devices share once, and a list's page the project's
+    // one cabinet, as their tags leave it out.
     let location = match page {
         PageRef::Drawn(p) => q
             .get::<crate::structure::PageDisplayStructure>(p)
             .render_aspect(Aspect::Location, &syntax),
-        _ => structure.render_aspect(Aspect::Location, &syntax),
+        PageRef::Generated { .. } => {
+            crate::list_display_structure(q, page).render_aspect(Aspect::Location, &syntax)
+        }
+        PageRef::Divider(_) => structure.render_aspect(Aspect::Location, &syntax),
     };
     out.text("page.location", &location);
     out.text(
@@ -406,6 +409,18 @@ pub fn placeholder_paths(template: &str) -> Vec<String> {
         rest = &after[end + 1..];
     }
     out
+}
+
+/// Whether a cell of `form` prints a path for which `is` holds: by its value or by its text, in any of the text's
+/// languages.
+pub fn form_shows(form: &ew_schema::FormDef, is: &dyn Fn(&str) -> bool) -> bool {
+    let names = |text: &str| placeholder_paths(text).iter().any(|p| is(p));
+    form.cells.iter().any(|c| {
+        c.value.as_deref().is_some_and(names)
+            || c.label.as_ref().is_some_and(|l| {
+                l.as_neutral().is_some_and(names) || l.languages().any(|lang| l.get(lang).is_some_and(names))
+            })
+    })
 }
 
 /// The order of revision labels everywhere they are ranked (the title block's current revision, `r_last`, the

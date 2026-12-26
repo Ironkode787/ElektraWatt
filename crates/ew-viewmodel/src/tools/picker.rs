@@ -41,7 +41,8 @@ use crate::strings::Key;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use ew_api::output::{CatalogueSymbol, PlaceCatalogue, PlacedBy, SymbolShape};
+use ew_api::output::{CataloguePart, CatalogueSymbol, PlaceCatalogue, PlacedBy, SymbolShape, Uuid};
+use serde_json::{Map, Value};
 
 /// A symbol's plain name, as the picker shows it: the key's last segment without its grid
 /// variant (`ew.iec.mcb-1p@qet10` → `mcb-1p`).
@@ -49,6 +50,127 @@ pub fn symbol_name(key: &str) -> &str {
     let base = key.split('@').next().unwrap_or(key);
     base.rsplit('.').next().unwrap_or(base)
 }
+
+/// What a person chose to place: a part and its variant, else the part's own numbers (doc 07 §5.11.1). Made where the
+/// choice is made and carried unchanged into the command.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct PartChoice {
+    copy: Uuid,
+    number: String,
+    /// The part's variants: (key, name, number).
+    variants: Vec<(String, String, String)>,
+    /// The one chosen, an index into the variants.
+    chosen: Option<usize>,
+}
+
+impl PartChoice {
+    /// The part with its own numbers.
+    pub fn of(part: &CataloguePart) -> PartChoice {
+        PartChoice {
+            copy: part.copy,
+            number: part.part_number.clone(),
+            variants: part.variants.clone(),
+            chosen: None,
+        }
+    }
+
+    /// Chooses the variant `variant` names by its key, name or number; an empty text is the part's own numbers.
+    ///
+    /// # Errors
+    ///
+    /// The sentence for a text that names none of its variants.
+    pub fn choose(&mut self, variant: &str) -> Result<(), String> {
+        self.chosen = if variant.is_empty() {
+            None
+        } else {
+            let named = |v: &(String, String, String)| v.0 == variant || v.1 == variant || v.2 == variant;
+            let Some(at) = self.variants.iter().position(named) else {
+                return Err(crate::strings::format(key!("error-place-variant"), &[variant]));
+            };
+            Some(at)
+        };
+        Ok(())
+    }
+
+    /// Whether the part has variants to choose from.
+    pub fn has_variants(&self) -> bool {
+        !self.variants.is_empty()
+    }
+
+    fn chosen(&self) -> Option<&(String, String, String)> {
+        self.variants.get(self.chosen?)
+    }
+
+    /// The number it is ordered by: the chosen variant's, else the part's own.
+    pub fn ordered_number(&self) -> &str {
+        self.chosen().map_or(self.number.as_str(), |v| v.2.as_str())
+    }
+
+    /// The part copy.
+    pub fn copy(&self) -> Uuid {
+        self.copy
+    }
+
+    /// The part's own number.
+    pub fn number(&self) -> &str {
+        &self.number
+    }
+
+    /// The key of the variant chosen.
+    pub fn variant(&self) -> Option<&str> {
+        self.chosen().map(|v| v.0.as_str())
+    }
+
+    /// The object `members` of a command's target with the `part`, and its `part_variant` where one is chosen.
+    pub fn target(&self, members: Value) -> Value {
+        let mut out = Map::new();
+        out.insert("part".to_owned(), Value::String(self.copy.to_string()));
+        if let Value::Object(members) = members {
+            out.extend(members);
+        }
+        if let Some(key) = self.variant() {
+            out.insert("part_variant".to_owned(), Value::String(key.to_owned()));
+        }
+        Value::Object(out)
+    }
+
+    /// The label `what` of a tool with the variant's name behind it ("… · Blue") where one is chosen.
+    pub fn label(&self, what: String) -> String {
+        match self.chosen() {
+            Some((_, name, _)) => crate::strings::format(key!("place-target-variant"), &[&what, name]),
+            None => what,
+        }
+    }
+
+    /// The label of a new device of the part ("new device CPU-OWN · 24 V").
+    pub fn new_device(&self) -> String {
+        self.label(crate::strings::format(key!("place-target-part"), &[&self.number]))
+    }
+
+    /// The first of the free functions `free` that a placement of this choice fills: with a variant chosen one of a
+    /// device of that variant, with the part's own numbers any.
+    pub fn fills<'a>(&self, free: &'a [FreeFunction]) -> Option<&'a FreeFunction> {
+        free.iter()
+            .find(|f| self.variant().is_none_or(|v| f.variant.as_deref() == Some(v)))
+    }
+}
+
+/// An unplaced template function of a device, which a placement of that function of the device's part fills.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct FreeFunction {
+    /// The device's ID text.
+    pub device: String,
+    /// Its tag as printed.
+    pub tag: String,
+    /// The function's ID text.
+    pub function: String,
+    /// The variant (key) of the part the device has.
+    pub variant: Option<String>,
+}
+
+/// The unplaced template functions of the project's devices by (part copy, template entry), in natural order of the
+/// device's tag.
+pub type FreeFunctions = BTreeMap<(Uuid, u16), Vec<FreeFunction>>;
 
 /// What the picker was opened for.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -231,25 +353,8 @@ pub fn trade_of(key: &str) -> Option<Trade> {
     Trade::ALL.into_iter().find(|t| t.word() == word)
 }
 
-/// The typed tokens of a filter text, case-folded: the browser's filter and the station view's catalogue filter.
-pub(crate) fn filter_tokens(filter: &str) -> Vec<String> {
-    filter
-        .to_lowercase()
-        .split_whitespace()
-        .map(str::to_owned)
-        .collect()
-}
-
-/// Whether every token is a case-folded substring of one of `texts` ("relay" found the generic relay only by its key).
-pub(crate) fn tokens_hit(tokens: &[String], texts: &[&str]) -> bool {
-    let texts: Vec<String> = texts.iter().map(|t| t.to_lowercase()).collect();
-    tokens
-        .iter()
-        .all(|tok| texts.iter().any(|t| t.contains(tok.as_str())))
-}
-
-/// The texts a part is found by: its part number, its manufacturer and its words (its description in every language
-/// and its category).
+/// The texts a part is found by: its part number, its manufacturer and its words (its description in every language,
+/// its category, its order number and its data).
 pub(crate) fn part_texts(part: &ew_api::output::CataloguePart) -> Vec<&str> {
     let mut texts = vec![part.part_number.as_str(), part.manufacturer.as_str()];
     texts.extend(part.words.iter().map(String::as_str));
@@ -285,17 +390,17 @@ pub struct PendingTerminal {
     pub symbol: String,
     /// The parameters of the choice (an explicit `designation` wins over the strip's next one).
     pub params: serde_json::Map<String, serde_json::Value>,
-    /// The part copy and template entry of a part-first terminal (G-PP finding 2): the chosen strip's terminal
-    /// carries the part.
-    pub part: Option<(String, u16)>,
+    /// The part of a part-first terminal, which the chosen strip's terminal carries, and the template entry it draws;
+    /// without an entry the terminal symbol was chosen for the part.
+    pub part: Option<(PartChoice, Option<u16>)>,
 }
 
 /// The picker's state.
 #[derive(Clone, Debug)]
 pub struct Picker {
-    /// The variant (key) the detail's Variant choice picked for the current row's part, which the Place tool it arms
-    /// takes (`place.variant`); `None`: the part's own.
-    pub variant: Option<String>,
+    /// The part the detail's Variant row was last used on (`place.variant`), with the variant chosen there; read by
+    /// [`Picker::choice`].
+    choice: Option<PartChoice>,
     /// Why it was opened.
     pub mode: PickerMode,
     /// The filter text.
@@ -327,9 +432,9 @@ pub struct Picker {
     pub preview: Option<Arc<SymbolShape>>,
     /// The card of the current row's part (F22); the host sets it after each change, `None` for a symbol row.
     pub card: Option<Arc<crate::part_card::PartCardView>>,
-    /// The tag of the device each function of a part fills, by (part, function) indices into the catalogue: a device
-    /// of the part that has the function unplaced (the host's `template_slots`, set when the browser opens).
-    pub joins: BTreeMap<(usize, usize), String>,
+    /// The free functions of the project's devices (the host's `template_slots`, set when the browser opens), which
+    /// [`Picker::joins`] reads.
+    pub free: FreeFunctions,
     /// The position of a valve terminal this device browser fills (Fill position n…, Replace…): the parts are
     /// narrowed to valves for a terminal, and the one chosen is placed in that cell.
     pub cell: Option<CellFill>,
@@ -350,7 +455,7 @@ impl Picker {
     /// A picker over `catalogue` in `mode`, the filter empty, the first row current.
     pub fn new(mode: PickerMode, folio: &str, catalogue: Arc<PlaceCatalogue>) -> Picker {
         let mut p = Picker {
-            variant: None,
+            choice: None,
             mode,
             filter: String::new(),
             row: 0,
@@ -365,7 +470,7 @@ impl Picker {
             open: BTreeSet::new(),
             preview: None,
             card: None,
-            joins: BTreeMap::new(),
+            free: BTreeMap::new(),
             cell: None,
         };
         p.refilter();
@@ -377,6 +482,34 @@ impl Picker {
         let mut p = Picker::new(PickerMode::Strip, folio, catalogue);
         p.pending = Some(pending);
         p
+    }
+
+    /// The choice of part `p`: with the variant its Variant row chose, else with its own numbers.
+    pub fn choice(&self, p: usize) -> Option<PartChoice> {
+        let part = self.catalogue.parts.get(p)?;
+        let held = self.choice.as_ref().filter(|c| c.copy == part.copy);
+        Some(held.cloned().unwrap_or_else(|| PartChoice::of(part)))
+    }
+
+    /// Chooses the variant `variant` of the current row's part ([`PartChoice::choose`]); `None` on a row of no part
+    /// and for a part without variants.
+    pub fn choose_variant(&mut self, variant: &str) -> Option<Result<(), String>> {
+        let mut choice = self
+            .choice(self.current_part()?)
+            .filter(PartChoice::has_variants)?;
+        let chosen = choice.choose(variant);
+        if chosen.is_ok() {
+            self.choice = Some(choice);
+        }
+        Some(chosen)
+    }
+
+    /// The tag of the device that function `k` of part `p` fills: one that has the function unplaced, of the variant
+    /// chosen.
+    pub fn joins(&self, p: usize, k: usize) -> Option<&str> {
+        let part = self.catalogue.parts.get(p)?;
+        let free = self.free.get(&(part.copy, part.functions.get(k)?.index))?;
+        self.choice(p)?.fills(free).map(|f| f.tag.as_str())
     }
 
     /// The functions of part `p` the mode lists, as indices into its template: every one, or in
@@ -413,10 +546,14 @@ impl Picker {
         )
     }
 
-    /// What choosing part row `p` does, in words, where its row would not say it otherwise: "Drawn as a device box"
-    /// for a part the Black box tool draws, "Places the coil 14" for a part that places another function than its
-    /// main one; `None` for a part that places its main function by its symbol.
+    /// What choosing part row `p` does, in words, where its row would not say it otherwise: a valve terminal's
+    /// positions and inputs, "Drawn as a device box" for a part the Black box tool draws, "Places the coil 14" for a
+    /// part that places another function than its main one; `None` for a part that places its main function by its
+    /// symbol.
     pub fn choosing_words(&self, p: usize) -> Option<String> {
+        if let Some(words) = self.terminal_summary(p) {
+            return Some(words);
+        }
         let k = self.part_main(p)?;
         let part = self.catalogue.parts.get(p)?;
         if self.mode != PickerMode::BlackBox && self.catalogue.drawn_as_box(p, k) {
@@ -437,6 +574,58 @@ impl Picker {
         })
     }
 
+    /// Short row words for a valve terminal part: its valve positions and own inputs (`4–24 positions · 0 inputs`),
+    /// fitting the picker's last column without widening the ratings column; `None` for any other part.
+    pub fn terminal_summary(&self, p: usize) -> Option<String> {
+        self.terminal_text(p, false)
+    }
+
+    /// What a valve terminal part offers in the picker: its valve positions, its own inputs and how many modules it
+    /// takes (`4–24 positions · 0 inputs (up to 2 modules)`), read from `CataloguePart::terminal`; `None` for any
+    /// other part.
+    pub fn terminal_words(&self, p: usize) -> Option<String> {
+        self.terminal_text(p, true)
+    }
+
+    fn terminal_text(&self, p: usize, with_modules: bool) -> Option<String> {
+        let t = self.catalogue.parts.get(p)?.terminal.as_ref()?;
+        let positions = t.positions.map(|(min, max)| {
+            if min == max {
+                crate::strings::format_count(crate::count_key!("picker-terminal-positions"), usize::from(min))
+            } else {
+                crate::strings::format(
+                    key!("picker-terminal-positions-range"),
+                    &[&min.to_string(), &max.to_string()],
+                )
+            }
+        });
+        let mut inputs =
+            crate::strings::format_count(crate::count_key!("picker-terminal-inputs"), usize::from(t.inputs));
+        if let Some(m) = t.max_modules.filter(|m| with_modules && *m > 0) {
+            let modules =
+                crate::strings::format_count(crate::count_key!("picker-terminal-modules"), usize::from(m));
+            inputs = format!("{inputs} ({modules})");
+        }
+        Some(
+            positions
+                .into_iter()
+                .chain([inputs])
+                .collect::<Vec<_>>()
+                .join(" \u{b7} "),
+        )
+    }
+
+    /// Whether the detail pane offers `Arrange…` for `row`: a part drawn as a device box whose pins are arranged in
+    /// Parts, never a valve terminal (which is drawn as its valve positions).
+    pub fn shows_arrange(&self, row: PickerRow) -> bool {
+        match row {
+            PickerRow::Part(p) | PickerRow::PartFn(p, _) => self.catalogue.parts.get(p).is_some_and(|part| {
+                part.terminal.is_none() && self.part_main(p).is_some_and(|k| part.functions[k].black_box)
+            }),
+            _ => false,
+        }
+    }
+
     /// Function `k` of part `p` in words ([`function_words`]).
     pub fn function_words(&self, p: usize, k: usize) -> String {
         self.catalogue
@@ -455,11 +644,9 @@ impl Picker {
     /// Recomputes the tree and the rows after a change of the filter, the node or an opened part; the current row
     /// goes back to the first (the first valve below a position's Blanking plate).
     pub fn refilter(&mut self) {
-        // Every typed token is a case-folded substring of one of the row's texts ("relay" found the generic
-        // relay only by its key).
+        // Every word typed is found in one of the row's texts, as the parts' searches find them.
         let f = self.filter.to_lowercase();
-        let tokens = filter_tokens(&self.filter);
-        let hits = |texts: &[&str]| tokens_hit(&tokens, texts);
+        let hits = |texts: &[&str]| ew_api::found(&self.filter, texts.iter().copied()).is_some();
         let mut rows = Vec::new();
         self.nodes.clear();
         if self.mode == PickerMode::Strip {
@@ -521,13 +708,14 @@ impl Picker {
             // One order, (manufacturer, part number), the catalogue's order within a tie, whether the project holds
             // the part or not: a part placed once keeps its row, so the next click hits the row it aims at. Under a
             // filter, the parts whose description starts with it come first ("valve terminal" found the valve for a
-            // valve terminal before the terminal).
+            // valve terminal before the terminal), then those where every word typed starts a word.
             let phrase = f.trim();
             let mut parts: Vec<usize> = (0..self.catalogue.parts.len()).collect();
             parts.sort_by_cached_key(|i| {
                 let p = &self.catalogue.parts[*i];
                 let named = !phrase.is_empty() && p.description.to_lowercase().starts_with(phrase);
-                (!named, p.manufacturer.clone(), p.part_number.clone())
+                let stands = ew_api::found(&self.filter, part_texts(p)).unwrap_or(ew_api::Found::Inside);
+                (!named, stands, p.manufacturer.clone(), p.part_number.clone())
             });
             for p in parts {
                 let part = &self.catalogue.parts[p];
@@ -770,9 +958,6 @@ impl Picker {
                 // on the page's grid (`grid_note`).
                 if !s.allowed {
                     Some(key!("reason-rep-type-not-allowed"))
-                } else if self.mode == PickerMode::Exchange && s.grid_mismatch.is_some() {
-                    // A symbol is changed for one of its own grid only.
-                    Some(key!("reason-symbol-grid"))
                 } else if self.mode != PickerMode::Exchange
                     && s.placed_by == PlacedBy::Device
                     && s.letter.is_none()
@@ -823,16 +1008,9 @@ impl Picker {
         ))
     }
 
-    /// The words of the reason a row is disabled; `None` for an enabled row. A symbol on another connection grid
-    /// names both grids as the status bar does.
+    /// The words of the reason a row is disabled; `None` for an enabled row.
     pub fn disabled_words(&self, row: PickerRow) -> Option<String> {
         let reason = self.disabled(row)?;
-        if reason == key!("reason-symbol-grid")
-            && let PickerRow::Symbol(i) = row
-            && let Some(grids) = self.catalogue.symbols.get(i).and_then(|s| s.grid_mismatch)
-        {
-            return Some(grid_words(grids));
-        }
         // A symbol the page's type does not take names the page types that do, as New page lists them.
         if reason == key!("reason-rep-type-not-allowed")
             && let PickerRow::Symbol(i) = row
@@ -868,16 +1046,6 @@ impl Picker {
         }
         Some(crate::strings::text(reason).to_owned())
     }
-}
-
-/// Why a symbol on another connection grid cannot be placed on the page, both grids named as the status bar names
-/// them ("4 mm", "2.65 mm"), the words New page and Properties offer. A sentence about a symbol, both grids in the
-/// window's mark: two marks in one sentence would read as a fault.
-pub(crate) fn grid_words([symbol, page]: [(u64, u64); 2]) -> String {
-    let words = |(num, den): (u64, u64)| {
-        crate::status::grid_words(num as i64, den as i64, crate::strings::LengthOf::Library)
-    };
-    crate::strings::format(key!("reason-symbol-grid"), &[&words(symbol), &words(page)])
 }
 
 impl Picker {
@@ -916,7 +1084,7 @@ impl Picker {
                     f.fndef_key,
                     if f.main { " main" } else { "" }
                 );
-                if let Some(tag) = self.joins.get(&(p, k)) {
+                if let Some(tag) = self.joins(p, k) {
                     line.push_str(&format!(" joins \"{tag}\""));
                 }
                 line

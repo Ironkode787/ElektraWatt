@@ -432,7 +432,7 @@ no live counterpart until the assembly exists; EW-CORE-046 (FR-CHK-022) takes ov
 | EW-IMP-005 | Object inferred (strip, cable, section, junction), review | warning | — | confirm / split |
 | EW-IMP-006 | Font substituted | info | — | — |
 | EW-IMP-007 | Value mapped through an alias table (manufacturer, colour code, structure alias) | info | D-17, D-18 | revert / choose |
-| EW-IMP-008 | Value kept as foreign or opaque text | warning | D-17, D-18 | map |
+| EW-IMP-008 | Value ElektraWatt does not have, kept as text | warning | D-17, D-18 | map |
 | EW-IMP-009 | Print-equivalence deviation: EW's derived text differs from the source's printed text | warning | — | per case |
 | EW-IMP-010 | Removed in the source, kept here: a re-import's removed record (§3.4) | warning | — | — |
 | EW-IMP-011 | Changed in the source and here, kept here: a re-import's conflict (§3.4) | warning | — | — |
@@ -454,11 +454,12 @@ no live counterpart until the assembly exists; EW-CORE-046 (FR-CHK-022) takes ov
 | EW-IMP-116 | Slave without master; master above `max_slaves` | warning | — | link |
 | EW-IMP-117 | Project uses QET's default `%f` folio-index formula | info | — | switch to folio label |
 | EW-IMP-118 | Junction wiring assumed (Star) at a QET junction element | info | D-20 | set Chain |
-| EW-IMP-119 | Element without function semantics; generic black box | warning | — | map symbol |
+| EW-IMP-119 | Element that came in as a box: its file does not say what it is | warning | — | What it is… |
 | EW-IMP-120 | Shared element UUID disambiguated | info | — | — |
 | EW-IMP-121 | Several interruption-point names on one potential | info | D-24 | — |
 | EW-IMP-122 | Unlabelled element, tag synthesised: the device keeps its `prefix` letter (else "A") without counter and prints "?" | info | — | label (hiding the synthesised tag) |
 | EW-IMP-123 | Cross-section mark differs from the derived wire property: the mark is dropped, the wire keeps the derived value, the mark's value is in the finding | warning | D-08 | set the override to the mark's value |
+| EW-IMP-124 | Drawing prints other pins than the part: an imported element keeps its drawing, whose numbers are not the pins its part prints. A live rule, not an entry of a run: it is so from the choice of the part | info | — | Change symbol… |
 | EW-IMP-2nn | EDZ and EPLAN: 201 terms notice shown, 202 function definition unmapped, 203 ZIP-format EDZ, 204 extras ignored, 205 unit converted, 206 report column unmapped, 207 multi-level terminals folded | info–warning | — | map |
 | EW-IMP-25n | DXF and DWG: 251 units missing (prompted), 252 SHX substituted, 253 entity unsupported, 254 external reference not followed, 255 hatch pattern reduced to its boundary, 256 CP snapped, 257 DWG converted through ODA | info–warning | — | — |
 | EW-IMP-30n | Tables: 301 derived column edited, 302 row changed in EW since export, 303 unknown ID, 304 cell conflict, 305 lossy Excel conversion | info–warning | — | resolve |

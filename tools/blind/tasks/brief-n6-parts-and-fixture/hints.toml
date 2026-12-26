@@ -1,0 +1,10 @@
+# The hints, from where to look to what to do, in the user's words; `hint` gives them one at a time.
+
+[[hint]]
+text = "The table is read in Parts, with Import. It shows which column is what: choose a field for each column it does not know by itself, and look at what it says under What was read before you save. A column you leave out does no harm."
+
+[[hint]]
+text = "What a part looks like on a page is said on its sheet, under On the schematic: a valve is drawn as its valve function and its coil, a sensor as a cylinder sensor and a proximity sensor. A part that is still drawn as nothing cannot be placed."
+
+[[hint]]
+text = "Pneumatics are drawn on a page of the type Fluid; the sensors are added to the cylinder that stands there. The coil and the sensors are then drawn a second time, as the same devices, on an electrical page, where they get their wires. The air supply says in its properties what flows."

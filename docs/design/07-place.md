@@ -36,12 +36,14 @@ The screen has three columns under its command bar:
 At 2560 × 1440 the list is 420 px and shows more rows, the sheet stands in two columns of groups so that a part is
 in view whole, and the pictures are larger; nothing is stretched.
 
-**The command bar** has two tabs. **Part**: Back; New part, Another like it, New symbol; Import, Export; Make my own, Keep
+**The command bar** has two tabs. **Part**: Back; New part, Another like it, New symbol; Import, Export; Make my own from it, Keep
 in my parts, Replace (§5.11: it acts on the open part and is greyed with "No part is open in Parts." while none is);
 Remove; and at the right end Discard and the next step, Save. **Drawing**: To the part; Select, Line,
 Rectangle, Circle, More shapes, Text; Pin, Text field, Other marks; the drawing grid and Snap; Test on a page; and
 the next step: Done, or for a drawing that was opened from a page, Save and place on that page (§5.6). Drawing is greyed with its reason while nothing is being drawn. No button is hidden or moves by
-state: one that cannot run stands greyed and says why.
+state: one that cannot run stands greyed and says why. The tooltips of Another like it and of Make my own from it say in a
+line what differs: the first leaves every device its part, the second is his copy of a part he cannot change, which
+Save can give them.
 
 **The three states.**
 
@@ -86,7 +88,10 @@ and show there whatever they change in the window; so does Replace in this proje
 to Messages. Back on the bar returns to where he was, with the page, the selection and an open dialog as he left
 them. Coming from a chooser, Save reads **Save and use for -102Q1**: the part is saved, given to the device, and he
 is back on the page with the device selected; from the part dialog without saving, Back returns to the dialog with
-the opened part under the cursor. Coming from a page for a new symbol, the next step reads **Save and place on
+the opened part under the cursor. A part those devices cannot take, by the one fit that greys it in the
+part dialog ([07](07-algorithms.md) §4.3: an end plate or a rail for a terminal, a part without the pins they have
+wired), and a part made in passing for the open part (an end plate for a terminal), reads **Save** alone; a script that
+asks to give it to them is refused in that fit's words. Coming from a page for a new symbol, the next step reads **Save and place on
 102** and Back is Back without it (§5.6). Back with unsaved changes asks: Save, Discard or stay, of the set an import
 brought too; so does whatever takes the place of the open part (another row, New part…, Import…) or of the set, and
 every way out of the project, of the drawing as well ([16](16-interaction.md) §4.9).
@@ -185,7 +190,10 @@ right (doc 16a §6.10).
 
 **A table** is a list member with a column per field (Connection points, Doors, Holes, Comes with, Also sold as): a
 row is added by the link under the table and removed by its row's button; a cell is a field, an empty one that a
-feature needs has the dashed frame, and the table's one message line stands under it.
+feature needs has the dashed frame, and the table's one message line stands under it. The rows are typed in any order:
+Save stores those that have a key (a variant, a pin) in the order of their keys, and a key given twice is refused at the
+later row. An added row nothing is typed in is no row: Save leaves it out and Back does not ask for it. A row half filled
+in is refused by its number.
 
 **On the schematic** asks how the part is drawn, in a person's words, and holds what the function template is in the
 record. **A pin is named here, once,** where the part is drawn; Connection points lists the same pins after it.
@@ -202,7 +210,8 @@ record. **A pin is named here, once,** where the part is drawn; Connection point
     (13, 14)", the piece's name a link that takes it. The list holds what the starter set draws, with its gaps; a
     piece that none of them draws is drawn as a symbol of his own (§5.6).
   - **Pins** is one cell per pin of the piece: as many as its symbol has connection points, in the symbol's order
-    (the upper or incoming one first), each waiting with the standard's number greyed ("A1", "A2"; "13", "14"). A
+    (the upper or incoming one first), each waiting with the standard's number greyed ("A1", "A2"; "13", "14"), which
+    the note under the table says is only the usual one. A
     pin's name is typed as the data sheet prints it ("1/L1"), with no comma, slash or space to guess; a name with a
     space or a comma in it is refused on the table's line. **A line joins the cells of pins that the piece joins
     inside:** the two pins of a contact, the two of a pole; a changeover's common pin stands first, joined to both.
@@ -220,7 +229,8 @@ record. **A pin is named here, once,** where the part is drawn; Connection point
   closed until a pin says one of the two), and for an arranged box the Edge and the distance
   from the corner; Add pin under it. The picture shows the box; Arrange… opens it as a drawing (§5.6). The pins of a
   PLC card or station are its channels and its supply pins: they are named under PLC and shown here as cells that
-  are not typed into, with the way there. Its other pins (PE beside them) are the person's, a row each with Add pin, as
+  are not typed into, with the way there; a digital output has its row in the table of three columns, its name not typed,
+  since what the card switches is said there. Its other pins (PE beside them) are the person's, a row each with Add pin, as
   a box's: a role never drops a pin a person gave. The pins follow the PLC form as it is typed: a pin of a name the
   part holds keeps its index, what it carries and its clamp values; a pin the form gave and gives no more goes; one
   named anew in the place of one it gave (L+ typed as 24V) is that pin renamed, so what is wired to it stays. A pin
@@ -241,7 +251,7 @@ record. **A pin is named here, once,** where the part is drawn; Connection point
   right clamp `"c"` (a twin, doc 08 §6.2); a pin keeps the side and the clamp it has, and a new one takes the next free
   letter. The pins' designations stay the program's (the next free numbers), stored as before and shown nowhere; a
   part made or imported with its own names keeps them, unshown. Connection points reads a level's row by its letters
-  ("a – b · Level 2"). The template is made anew only where the levels change: a part made from another (Make my own,
+  ("a – b · Level 2"), opened too. The template is made anew only where the levels change: a part made from another (Make my own,
   New part like this) keeps the other's functions, its rail foot and its shafts.
 - *A cable* is drawn as its cores, which stand in its own group: how many, how they are named (numbers, colours, his
   own names), a cross-section for all or per core, the protective earth core, the shield. Under
@@ -607,12 +617,13 @@ A person sees three things and no more (§3.1 has the rules):
   his to give (the numbers that order the other part or its variants go too: a list prints his): empty, so they are lacking in Ready for and on their fields until he gives them, while the rest of
   the sheet reads as he types it (never as the part he copied). Every field and form of the locked part is greyed.
   Where anything of the open project uses the other part, the next step reads **Save and use for -102F1** ("for 3
-  devices", "for 2 strips", "for 4 rails and ducts and the workshop stock"), whichever way he came to Parts for that
-  part: it saves his, gives it in one step to all of them (the devices as Replace does, §5.11, the strips' end parts and
+  devices", "for 2 strips", "for 4 rails and ducts and the workshop stock"): it saves his, gives it in one step to all of them (the devices as Replace does, §5.11, the strips' end parts and
   accessories, then every other use), and he is back on his page. A use keeps its variant where his part has one of that
   key; the message names those that lost theirs. A rail or a duct takes the profile or the size of his part where it is
   another than the other part's, in the same step, and the message says how many did; so it goes for another part in
-  the Part row of its Properties and where the part it has is given another size. **Save** beside it only saves; its
+  the Part row of its Properties and where the part it has is given another size. **Save** beside it only saves. Where he
+  looked the other part up in Parts, as an example, instead of coming for it (Edit part…, a finding), Save is the main
+  button and Save and use for stands beside it. Save's
   toast offers **Use it for -102F1…**
   where devices or strips alone use the other part, which opens Replace on it with his under the cursor.
 - **Only in this project**: a part the project holds that no library he can read has, such as one that came with a
@@ -740,7 +751,8 @@ Take out at its right, and under each kind **Add…**, a picker of his parts and
 stock does not hold, his own first (`Whole::stock_offers`, of the kinds `PartKind::in_stock` names). A part added
 stands first of its kind: a shop adds a part because it prefers it. A row is dragged to another place among its kind,
 and a click on it opens its part; while none is open the middle says that the stock is changed in the list. The card
-beside it holds Add the generic stock and **Use this stock for new projects**. The sheet of a wire, a ferrule, a marker
+beside it holds Add the generic stock, whose tooltip names the sizes of the wires it adds, and **Use this stock for new
+projects**; over an empty stock's list stands Add the generic stock too, with those words. The sheet of a wire, a ferrule, a marker
 or a gland says whether it is in the stock and where, with Up, Down and Take out, or where Add to the stock puts it
 ("first of its kind, before the 10 there"). Each change is `parts.stock {op, part?}`, one `workshop.stock`, one undo
 step, and its toast, with Undo, says what followed from it in the project (`Session::stock_follows`): the cables whose
@@ -764,13 +776,12 @@ The **Macro browser** is the Macros navigator (`NavKind::Macros`): the macros of
 In the Insert symbol picker a symbol of another connection grid says so, naming both grids as the
 status bar does ("4 mm", "2.65 mm"), and its Place puts it on the page in front: the project gets the
 symbol's copy drawn on the page's grid (`SymbolDraft::on_grid`: every length scaled by the ratio of the grid steps,
-every connection point on the page grid's point of its own index, as the starter library's QET edition), embedded
-once (`library.embed`), and the place tool is armed with it. Test on a page on such a page is refused
-in the same words and offers a new page with the symbol's grid: **Place on a new page with its grid** places the
-published symbol there at 40/40 mm and selects it, from the drawing while its symbol is saved and
-unchanged (`symbol.new_page`) and as the picker's second choice (`picker.new_page`); for any other drawing Parts
-offers Test on a new page. Each is one undo
-step for the page and one for the placement. New page (`page.new`) has a Connection grid, "4 mm" or "2.65 mm",
+every connection point on the page grid's point of its own index, as the starter library's QET edition). The copy
+travels in the placement, one undo step; a placement left with Escape leaves nothing in the project. One place decides
+this (`row_on_page`) for whatever names the symbol: the symbol itself, a kind of Terminal…, a part's piece drawn with a
+symbol of his own, a function not placed yet, a change of symbol; a test placement of the drawing in hand is brought to the grid by the same function. No symbol is refused for
+the grid it was drawn on. The picker's second choice, **Place on a new page with its grid** (`picker.new_page`),
+places it at 40/40 mm on a new page and selects it: one undo step for the page and one for the placement. New page (`page.new`) has a Connection grid, "4 mm" or "2.65 mm",
 the current page's by default; on a page whose grid is neither (an imported one) the field is empty and the new page
 still takes the current page's grid. A page's grid changes only while the page is empty.
 

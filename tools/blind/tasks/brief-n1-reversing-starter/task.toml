@@ -1,0 +1,32 @@
+# A persona brief of the round before 0.5.0's second candidate, job 1: persona `first-timer`, picture-only, from an
+# empty project. Beside `brief-dp1-motor-starter` it holds a second contactor with the interlock, contacts of one device
+# on two pages, and three parts of the tester's own: a contactor with a normally closed contact, the overload relay and
+# the mechanical interlock. `check-brief brief-n1-reversing-starter` proves it runnable by replaying
+# `solution.uiscript` and deciding `acceptance.toml` on its exports.
+kind = "brief"
+grade = 3
+version = 1
+turn_budget = 200
+senses = ["text", "visual"]
+requires = [
+    "part: EW-GEN-TRM-1",
+    "part: EW-GEN-TRM-2",
+    "part: EW-GEN-MCB-2",
+    "part: EW-GEN-MCB-3",
+    "part: EW-GEN-MOT-1",
+    "part: EW-GEN-PSU-1",
+    "part: EW-GEN-PB-1",
+    "part: EW-GEN-PB-2",
+    "part: EW-GEN-LMP-2",
+    "part: EW-GEN-LMP-3",
+    "part: EW-GEN-LMP-4",
+    "action: parts.new",
+    "action: part.choose",
+    "action: strip.new",
+    "action: tool.ip",
+    "action: tool.wire",
+    "action: file.export_pdf",
+]
+areas = ["new page", "own part", "device from part", "terminal strips", "relay contacts", "cross-references", "interruption points", "wiring", "check", "parts list", "save and export"]
+task_id = "N1"
+rounds = ["RC2"]

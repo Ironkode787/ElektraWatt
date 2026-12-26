@@ -287,6 +287,7 @@ fn rename(idx: u16, name: &str) -> CpOverride {
         description: None,
         unused: false,
         closure: None,
+        by_program: false,
         extra: Extra::new(),
     }
 }
@@ -608,6 +609,7 @@ fn arriving_pins_take_free_names_and_keep_a_persons_name() {
         description: None,
         unused: false,
         closure: None,
+        by_program: false,
         extra: Extra::new(),
     };
     e.execute(&set_fields(

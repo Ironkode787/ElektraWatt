@@ -226,7 +226,7 @@ fn point_faults(s: &Session, folio: &str, before: &BTreeSet<ew_ids::Uuid>) -> Ve
         ew_drafting::TextRef::Fixed(o, _) => made(*o),
     };
     let arrows = (found.parts_on_parts.iter())
-        .filter(|(a, b)| made(a.0) || b.is_some_and(|b| made(b.0)))
+        .filter(|(a, b)| made(a.0) || b.part().is_some_and(|b| made(b.0)))
         .map(|p| format!("{p:?}"));
     let on_symbols = (found.texts_on_parts.iter())
         .filter(|(l, _)| made(l.owner))

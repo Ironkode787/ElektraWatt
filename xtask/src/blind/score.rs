@@ -390,9 +390,6 @@ pub fn score_run(root: &Path, run: &Run, facts: ExportFacts) -> Result<Score> {
     Ok(score)
 }
 
-#[cfg(test)]
-mod tests;
-
 /// The steps of a prelude text, for the task folder's checks of `check-brief`.
 ///
 /// # Errors

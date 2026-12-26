@@ -11,7 +11,8 @@
 //!
 //! As built: the modules of a station are its items, flat, whatever their rack (a rack is not an item of its own);
 //! a module's order number is its `type_ident`'s, else its part's order number, else the part number; a station's
-//! type identifier is the order number of its first part with a station PLC section, else of its first part.
+//! type identifier is the order number of its first part with a station PLC section, else of its first part, each as
+//! the variant the station names is listed ([`ew_derive::printed_part`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -294,10 +295,12 @@ fn order_number(part: &LibCopy<Part>) -> String {
         .to_string()
 }
 
-/// The part a station is identified by: its first part with a station PLC section, else its first part.
+/// The part a station is identified by, as the station's variant of it is listed: its first part with a station PLC
+/// section, else its first part.
 fn station_part(q: &Q, dev: &Device) -> Option<std::sync::Arc<LibCopy<Part>>> {
-    let parts = q.parts();
-    let copies: Vec<_> = dev.parts.iter().filter_map(|u| parts.get(u.part.copy)).collect();
+    let copies: Vec<_> = (dev.parts.iter())
+        .filter_map(|u| ew_derive::printed_part(q, &u.part))
+        .collect();
     copies
         .iter()
         .find(|p| {
@@ -308,7 +311,7 @@ fn station_part(q: &Q, dev: &Device) -> Option<std::sync::Arc<LibCopy<Part>>> {
                 .is_some_and(|s| s.role == PlcRole::Station)
         })
         .or(copies.first())
-        .map(|p| std::sync::Arc::clone(p))
+        .cloned()
 }
 
 /// The code of a channel's name, whether it is digital or analogue, and its direction (the address area's when

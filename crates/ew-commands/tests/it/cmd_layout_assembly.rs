@@ -41,6 +41,7 @@ const ITEM_WIDE: u128 = 0xd205; // TS 35, 40 × 90 mm
 const ITEM_TS32: u128 = 0xd206; // TS 32, 12 × 60 mm
 const ITEM_SCREW: u128 = 0xd207; // screw-mounted, 50 × 50 mm
 const ITEM_PAD: u128 = 0xd208; // TS 35, 18 × 90 mm, clearance 5 mm left and right
+const ITEM_UNSTATED: u128 = 0xd209; // no mount_kind stated
 
 const DEV_UC1: Id<Device> = id(0xa00);
 const DEV_PLATE: Id<Device> = id(0xa01);
@@ -103,6 +104,7 @@ fn device_copies() -> Vec<LibCopy<Part>> {
         device(ITEM_TS32, "GRAIL", mech(MountKind::Ts32, 12, 60)),
         device(ITEM_SCREW, "SCREW", mech(MountKind::Screw, 50, 50)),
         device(ITEM_PAD, "PAD", pad),
+        lib_part(LIB_A, ITEM_UNSTATED, "UNSTATED"),
     ]
 }
 
@@ -695,6 +697,38 @@ fn auto_fill_lists_the_unplaced_that_fit() {
         "only rail capacity: {:?}",
         r.outcome.notices
     );
+}
+
+/// `layout.auto_fill` without a device list skips devices without a part and devices whose primary part does not say
+/// what it mounts on, following the same rule as Auto-fill rail.
+#[test]
+fn auto_fill_without_devices_skips_parts_whose_mounting_is_not_stated() {
+    let mut f = fx();
+    f.e.execute(&ew_commands::commands::AssignPart {
+        devices: vec![k(1)],
+        part: copy_id(ITEM_UNSTATED),
+        mode: ew_commands::commands::AssignModeParam::Replace,
+        copies: Vec::new(),
+        from: Some(copy_id(ITEM_MCB)),
+        added: None,
+        qty: None,
+        variant: None,
+        on_rail: Default::default(),
+        take_off: Vec::new(),
+    })
+    .unwrap();
+    f.e.execute(&ew_commands::commands::SetFields {
+        kind: KindName::Device,
+        targets: vec![k(2).cast()],
+        path: "parts".to_owned(),
+        value: json!([]),
+        copies: Vec::new(),
+    })
+    .unwrap();
+    f.e.execute(&fill(f.rail1, None, FillOrder::Dt)).unwrap();
+    assert!(!placed(&f.e, k(1)), "unstated mounting is not placed");
+    assert!(!placed(&f.e, k(2)), "no part is not placed");
+    assert!(placed(&f.e, k(3)), "rail-mounted part is placed");
 }
 
 /// Schematic order is page order, then row, then column of the main representation's anchor cell; devices

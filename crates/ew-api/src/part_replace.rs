@@ -50,6 +50,11 @@ pub struct DrawnChange {
     /// Whether the pages draw it so after the change (its function follows the new part, doc 07 §5.11); else they still
     /// draw it as now, and the command's notice says why.
     pub anew: bool,
+    /// Whether the pages keep the drawing an import brought (doc 07 §3.3.1).
+    pub keeps: bool,
+    /// Where that drawing's points are printed under other names than the file's: the names the lists print, then the
+    /// file's, each as a sentence lists them.
+    pub numbers: Option<(crate::TextArg, crate::TextArg)>,
 }
 
 /// The keys of `part.assign`'s notices that say why the rail cannot make room for a wider part (its end, a locked item).
@@ -399,17 +404,18 @@ impl Session {
             .map(|c| c.as_uuid())
     }
 
-    /// What choosing `pick` for `target` (devices whose part is replaced) would change, with `unplace` taking the
-    /// devices off their rails rather than pushing (`part.assign`'s `on_rail`), and the added parts of the devices taken
-    /// off or left as `chosen` says, by their copy (`true` taken off), else as their box starts ([`AddedRow`]); `None`
-    /// where it cannot be planned (another target, a choice the command refuses).
-    pub fn replace_plan(
+    /// Builds the command and added-part rows for [`Session::replace_plan`] and [`Session::replace_refusal`].
+    fn replace_command(
         &self,
         target: &PartTarget,
         pick: &PartPick,
         unplace: bool,
         chosen: &BTreeMap<AddedKey, bool>,
-    ) -> Option<ReplacePlan> {
+    ) -> Option<(
+        Option<crate::output::EnclosurePartPlan>,
+        AnyCommand,
+        Vec<AddedRow>,
+    )> {
         let PartTarget::Devices { devices, mode } = target else {
             return None;
         };
@@ -443,7 +449,26 @@ impl Session {
             })
             .ok()?;
         }
-        let preview = self.preview_aside(&command)?;
+        Some((cabinet, command, added))
+    }
+
+    /// What choosing `pick` for `target` (devices whose part is replaced) would change, with `unplace` taking the
+    /// devices off their rails rather than pushing (`part.assign`'s `on_rail`), and the added parts of the devices taken
+    /// off or left as `chosen` says, by their copy (`true` taken off), else as their box starts ([`AddedRow`]); `None`
+    /// where it cannot be planned (another target, a choice the command refuses).
+    pub fn replace_plan(
+        &self,
+        target: &PartTarget,
+        pick: &PartPick,
+        unplace: bool,
+        chosen: &BTreeMap<AddedKey, bool>,
+    ) -> Option<ReplacePlan> {
+        let PartTarget::Devices { devices, mode } = target else {
+            return None;
+        };
+        let (cabinet, command, added) = self.replace_command(target, pick, unplace, chosen)?;
+        let q = self.query();
+        let preview = self.preview_aside(&command).ok()?;
         let after = self.query_over(preview.candidate());
         let first: Id<Device> = Id::from_uuid(*devices.first()?);
         let value = |q: &ew_derive::Q, path: &str| -> String {
@@ -478,11 +503,13 @@ impl Session {
         // of its own, its strip grows and pushes whatever the choice.
         let own_placed = (q.table::<Placement>().iter()).any(|(_, p)| devices.contains(&p.device.as_uuid()));
         let crowded = own_placed && moves.iter().any(|(d, _)| !devices.contains(&d.as_uuid()));
-        // The command's other notices are said among the wires. A part added and the names its pins take are said by
-        // the add plan ([`Session::add_plan`]), not among them; a placement that goes with an added part by its line
-        // on the layout.
+        // The command's other notices are said among the wires. A part added and, where the choice adds one, the names
+        // its pins take are said by the add plan ([`Session::add_plan`]), not among them; a placement that goes with an
+        // added part by its line on the layout.
+        let adds = matches!(mode, crate::AssignMode::Append);
+        let by_add_plan = &ADD_NOTICES[..if adds { ADD_NOTICES.len() } else { 1 }];
         let mut wires: Vec<crate::Text> = (notices.iter())
-            .filter(|n| !ADD_NOTICES.contains(&n.key()) && !n.key().starts_with(RAIL_NOTICE))
+            .filter(|n| !by_add_plan.contains(&n.key()) && !n.key().starts_with(RAIL_NOTICE))
             .filter(|n| n.key() != "notice-part-unplaced")
             .filter(|n| !n.key().starts_with(LEVEL_NOTICE))
             .cloned()
@@ -526,12 +553,29 @@ impl Session {
         Some(plan)
     }
 
+    /// Why choosing `pick` for `target` is refused by the command (`part.assign` or a normaliser such as a missing
+    /// wired pin on a box in a mixed selection), in words; `None` when the command previews cleanly or cannot be built.
+    pub fn replace_refusal(
+        &self,
+        target: &PartTarget,
+        pick: &PartPick,
+        unplace: bool,
+        chosen: &BTreeMap<AddedKey, bool>,
+    ) -> Option<crate::Text> {
+        let (_, command, _) = self.replace_command(target, pick, unplace, chosen)?;
+        match self.preview_aside(&command) {
+            Err(ew_commands::CmdError::Rejected { text, .. }) => Some(*text),
+            Err(ew_commands::CmdError::InvalidParams { text, .. }) => Some(*text),
+            _ => None,
+        }
+    }
+
     /// What `command` would do on the layout around `devices` (a strip's ID for a strip edit), planned on a throwaway
     /// engine as [`Session::replace_plan`] is and read by the same function ([`layout_changes`] with its
     /// [`layout_faults`]); `None` where the command is refused.
     pub fn layout_plan(&self, command: &AnyCommand, devices: &[ew_ids::Uuid]) -> Option<LayoutPlan> {
         let q = self.query();
-        let preview = self.preview_aside(command)?;
+        let preview = self.preview_aside(command).ok()?;
         let after = self.query_over(preview.candidate());
         let (moves, leaving, layout, rail) = layout_changes(&q, &after, devices, &preview.outcome().notices);
         let stale = stale_ways(&after).difference(&stale_ways(&q)).copied().collect();
@@ -547,7 +591,7 @@ impl Session {
 
     /// The preview of `command` on a throwaway engine over the project as it stands, with the shipped prevent rules: what
     /// the plans read, nothing committed.
-    fn preview_aside(&self, command: &AnyCommand) -> Option<ew_commands::Preview> {
+    fn preview_aside(&self, command: &AnyCommand) -> Result<ew_commands::Preview, ew_commands::CmdError> {
         let mut engine = ew_commands::Engine::new(
             self.world().model.clone(),
             ew_commands::EngineOptions {
@@ -555,7 +599,7 @@ impl Session {
                 ..ew_commands::EngineOptions::default()
             },
         );
-        engine.preview(command).ok()
+        engine.preview(command)
     }
 
     /// What each of `devices` is drawn as before (`q`) and after the change `preview` makes (`after`), where it differs
@@ -582,7 +626,8 @@ impl Session {
     /// draw it after the change, else, where the pages still draw it as before, the symbol its new part is drawn with and
     /// its old one was not ([`Session::drawn_with`]); `None` where both draw it alike, and for a valve terminal drawn as its positions,
     /// which its box draws whichever terminal part it uses (doc 11 §3.2). A function no named symbol draws is named by
-    /// its definition in words.
+    /// its definition in words. A drawing an import brought stays on the pages, whatever part the device gets (§3.3.1): the
+    /// change then says so, and which numbers in it the part prints otherwise ([`ew_derive::imported_numbers`]).
     pub(crate) fn drawn_change(
         &self,
         q: &ew_derive::Q,
@@ -620,11 +665,40 @@ impl Session {
         };
         let (was, now) = main(q)?;
         let (is, then) = main(after)?;
-        if was != is {
+        let main_rep = |q: &ew_derive::Q| {
+            let f = (*q.get::<ew_derive::MainFunction>(device))?;
+            q.idx().reps_of_function(f).find_map(|r| q.reps().get(r).cloned())
+        };
+        let (rep, still) = (main_rep(q), main_rep(after));
+        let stays = |r: &std::sync::Arc<ew_schema::Representation>| {
+            still.as_ref().is_some_and(|s| s.symbol == r.symbol)
+        };
+        let numbers = ew_derive::imported_numbers(after, device);
+        let new_part = was != is
+            && rep
+                .as_ref()
+                .is_some_and(|r| stays(r) && ew_derive::keeps_imported_drawing(after, r));
+        if new_part || !numbers.is_empty() && numbers != ew_derive::imported_numbers(q, device) {
+            return Some(DrawnChange {
+                now,
+                then,
+                anew: false,
+                keeps: true,
+                numbers: (!numbers.is_empty()).then(|| {
+                    (
+                        ew_derive::names_and(numbers.iter().map(|n| n.printed.as_str())),
+                        ew_derive::names_and(numbers.iter().map(|n| n.drawn.as_str())),
+                    )
+                }),
+            });
+        }
+        if was != is && !rep.as_ref().is_some_and(stays) {
             return Some(DrawnChange {
                 now,
                 then,
                 anew: true,
+                keeps: false,
+                numbers: None,
             });
         }
         if !ew_derive::terminal_parts(after, device).is_empty() {
@@ -638,45 +712,24 @@ impl Session {
             now,
             then,
             anew: false,
+            keeps: false,
+            numbers: None,
         })
     }
 
-    /// The symbol part `p` is drawn with, by its name ([`crate::part_pieces::symbol_words`]): its main entry's own
-    /// symbol (the project's copy, else the library's), else the project's first symbol by key that draws a piece of the
-    /// entry's function ([`RepType::PIECE`](ew_schema::RepType::PIECE)), else the starter's; a part none of whose symbols has a name, by its function in
-    /// words ([`Session::drawn_as`]).
+    /// The symbol part `p` is drawn with, by its name ([`crate::part_pieces::symbol_words`]): the one that draws its main
+    /// entry on no page in particular ([`ew_derive::placed_symbol`]); where that has no name (the format leaves it
+    /// optional) or there is none, the part by its function in words ([`Session::drawn_as`]).
     fn drawn_with(&self, q: &ew_derive::Q, p: &ew_schema::Part) -> Option<crate::Text> {
         let entry = (p.function_template.iter())
             .find(|t| t.main)
             .or(p.function_template.first())?;
         let def: Id<ew_schema::FnDef> =
             ew_ids::v5::lib_copy_id(entry.fndef.library.as_uuid(), entry.fndef.item.as_uuid());
-        let own = entry.symbol.as_ref().and_then(|r| {
-            let copy: Id<ew_schema::SymbolDef> =
-                ew_ids::v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
-            q.symbols()
-                .get(copy)
-                .map(|c| c.item.name.clone())
-                .or_else(|| match self.libraries().resolve(r) {
-                    Ok(ew_schema::LibDocument::Symbol(c)) => Some(c.item.name),
-                    _ => None,
-                })
-        });
-        let held = |rep: &ew_schema::RepType| {
-            (q.symbols().iter())
-                .filter(|(_, s)| {
-                    s.item.rep_type == *rep
-                        && ew_ids::v5::lib_copy_id::<ew_schema::FnDef>(
-                            s.item.fndef.library.as_uuid(),
-                            s.item.fndef.item.as_uuid(),
-                        ) == def
-                })
-                .min_by(|(a, x), (b, y)| (&x.item.meta.key, a).cmp(&(&y.item.meta.key, b)))
-                .map(|(_, s)| s.item.name.clone())
-        };
-        // A part whose symbol has no name (the format leaves it optional), or whose function of one's own no held
-        // symbol draws yet, is named by its function in words.
-        own.or_else(|| ew_schema::RepType::PIECE.iter().find_map(held))
+        let symbols = self.symbols_at_hand(q);
+        let kinds = Some(&ew_schema::RepType::PIECE[..]);
+        ew_derive::placed_symbol(Some(entry), def, kinds, None, symbols.iter().map(AsRef::as_ref))
+            .map(|s| s.item.name.clone())
             .or_else(|| crate::output::starter_function_name(def))
             .filter(|n| !n.is_empty())
             .map(|n| crate::part_pieces::symbol_words(&n))
@@ -965,7 +1018,8 @@ fn lead_counts(plan: &ReplacePlan, devices: usize) -> Vec<(LeadKind, usize, bool
     out
 }
 
-/// How many wires a line of another size or colour names (`notice-part-wires`, `notice-rating-wires`): each wire
+/// How many wires a line of another size or colour names (`notice-part-wires`, `notice-rating-wires`, and
+/// `notice-part-cores` of the cores of a cable): each wire
 /// number of its list and the number of its "and 3 more"; `None` for another line.
 pub fn wires_named(t: &crate::Text) -> Option<usize> {
     fn count(arg: &crate::TextArg) -> usize {
@@ -981,7 +1035,11 @@ pub fn wires_named(t: &crate::Text) -> Option<usize> {
             _ => 0,
         }
     }
-    matches!(t.key(), "notice-part-wires" | "notice-rating-wires").then(|| t.args().first().map_or(0, count))
+    matches!(
+        t.key(),
+        "notice-part-wires" | "notice-rating-wires" | "notice-part-cores"
+    )
+    .then(|| t.args().first().map_or(0, count))
 }
 
 /// The lead of `plan` ([`lead_counts`]) in words, a line per clause, the count first ("-190K1 gets RLY-24", "1 added

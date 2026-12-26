@@ -128,8 +128,8 @@ module's `PositionNumber` is its slot), the tag table (`TagTable`, under the pro
 the subnets, then the `InternalLink`s. Roles are `SupportedRoleClass` paths, attributes carry `AttributeDataType`,
 children come in the order of the CAEX 2.15 content model (attributes, interfaces, elements, the role, links), and the
 class libraries are referenced by path. A station's `TypeIdentifier` is `OrderNumber:` and the order number (else the
-part number) of its first part with a station PLC section; a module's order number is its part's, else its
-`type_ident`'s. A tag is written for every channel with a determined symbol and an address, and for every connected
+part number) of its first part with a station PLC section, as the variant it names is listed (`printed_part`); a
+module's order number is its part's, else its `type_ident`'s. A tag is written for every channel with a determined symbol and an address, and for every connected
 (used) channel without a symbol, named by its address in the TIA notation as an identifier (`I0_1`, decided
 2026-12-04: the export holds every connected channel); its comment is the channel's, else the function text. Bus: one `CommunicationInterface` per interface name of the station's bus ports,
 with a `Node` (`Type` `Profibus` or `Ethernet`, `NetworkAddress`, `SubnetMask`, `RouterAddress`, `PnDeviceName`) for
@@ -225,9 +225,9 @@ and one without never replace each other: where the file's comment is of the oth
 is a `conflict` that keeps the project's comment and cannot be taken. **Removed.** An object the last exchange held and
 the file no longer has is listed and never deleted or cleared. **Parking.** "Create unplaced"
 (`create` under the object's file ID) creates a parked station with its modules, or a parked module below its matched
-station, as devices without functions: the tag frozen to the IEC designation (else the name), a rack slot at the
-position, the starts as `manual` starts, the order number in `type_ident`; no part is assigned, so no channels exist
-until one is. A parked channel, tag or node cannot be created. **Snapshot.** An exchange re-bases only what its format
+station, as devices without functions: the tag frozen to the IEC designation (else the name), whole but
+for a place (`=`, `+`) before it, a rack slot at the position, the starts as `manual` starts, the order number in
+`type_ident`; no part is assigned, so no channels exist until one is. A parked channel, tag or node cannot be created. **Snapshot.** An exchange re-bases only what its format
 carries: an AML file every field of every object, a tag table the tags' names, data types, addresses and the comment
 in its language, every other value of a record staying. After the apply the snapshot holds so the file's values for
 every matched object, with the foreign IDs; the stamp's direction is `import`. An export records itself the same way
@@ -252,7 +252,10 @@ without named by its address (`I0_1`):
 
 - The path is `SymbolPolicy.tag_table`. HMI flags are a configuration-project setting; their TIA defaults are
   unverified.
-- The comment uses the export language chosen in the dialog. Other `MlText` languages are untouched on re-import.
+- The comment is printed as pages and lists print a text (`MlText::text_in`, [09](09-output.md) §4.7): in the project's
+  language, or in the one `--lang` names; a text without it prints in English, else in its first language. The PLCopen
+  file's documentation is the same. On re-import a cell as the export printed it changes nothing; an edited one is the
+  comment in the table's language, and the other languages are untouched.
 
 - **Import** matches by Name, then by Logical Address, and previews like §4.4 with the same snapshot. Tags without a
   channel are listed, never created.
@@ -310,8 +313,8 @@ The I/O-list row source (§5) exports with the FR-PLC-023 columns, one row per c
 XLSX with a hidden `id` column and the hidden `_ew` and `_ew_base` sheets (FR-EXP-004,
 [14](14-interop.md) §8.1).
 
-- **Keys.** The row ID is the channel ID. Re-import matches by ID, then by (station, slot, channel number)
-  (FR-PLC-038).
+- **Keys.** The row ID is the channel ID. Re-import matches by ID, then by (station, slot, channel number),
+  the station by its name in the list or by its short tag (FR-PLC-038).
 - **Three-way in XLSX.** The hidden `_ew_base` sheet holds the exported cell values of the editable columns:
   symbol, comment, signal range and state. Re-import then compares file, base and current model per cell. It
   reports EW edits made since the export without any project-side storage, as FR-EXP-004 asks. CSV has no hidden
@@ -333,9 +336,10 @@ schematics from such a list is IDEA-025 in [07](07-symbols-parts-macros.md) and 
 
 `ew import instrument-list <file>` reads a CSV or the first sheet of a workbook with the
 columns `tag` and `signal type` (DI, DO, AI, AO) and, when present, `description`, `range`, `field location` and
-`preferred station` (found by header, without regard to case), and `plc.apply_instrument_list` (Bulk) applies the
-rows: a placeholder device per tag (a device that carries the process tag is reused) with the description as its
-function text, and the first spare channel of the row's kind, of the preferred station first, then in station, slot
+`preferred station` (found by header, without regard to case, also by the Dutch names `signaaltype`, `omschrijving`,
+`bereik`, `veldlocatie` and `voorkeursstation`; a column `signal type` goes before one called `type`, unless only the latter holds signal types), and
+`plc.apply_instrument_list` (Bulk) applies the rows: a placeholder device per tag (a device that carries the process
+tag is reused) with the description as its function text, and the first spare channel of the row's kind, of the preferred station first, then in station, slot
 and channel order. The channel is reserved (`state: reserved`) and, where they are empty, takes the tag as its symbol
 (cleaned under the strict policy), the description as its comment and the range. The row is kept as an
 `exchange_record` of object `instrument` with its channel, which EW-PRC-002 reads; applying the list again keeps
@@ -427,7 +431,7 @@ their tags) and the F-address (the module's F-destination). `network_address_lis
 with an address that names no logical net after the nets, with an empty net (FR-BUS-008). A cable length prints in
 metres to the millimetre without trailing zeros (`12.5 m`).
 
-`plc_overview` is a report kind in `ew-reports` over `plc_rows(station)`. Folio 908 prints the column set of the table above (module, part, address, channel number, clamp, kind, symbol, function text, process tag, the terminals passed, target, state and the page cell): the clamp is the module's pin a person puts the wire on, empty for a channel inside its device, and the channel's designation, which repeats the number on most cards, is offered in List columns. Every row whose channel is bound to a coil links with `LinkTarget::Cp` to the coil position, the "link to the main representation" of the table. The station address is not a column. The station list is the block's manual selection of stations, else every station in natural tag order.
+`plc_overview` is a report kind in `ew-reports` over `plc_rows(station)`. Folio 908 prints the column set of the table above (module, part, address, channel number, clamp, kind, symbol, function text, process tag, the terminals passed, target, state and the page cell): the clamp is the module's pin a person puts the wire on, empty for a channel inside its device, and the channel's designation, which repeats the number on most cards, is offered in List columns. Every row whose channel is bound to a coil links with `LinkTarget::Cp` to the coil position, the "link to the main representation" of the table. The page cell is where the channel's target is drawn; a channel without one (a spare) leaves it empty, here and in the I/O list, unless its card is drawn over several pages: then it is the page of the share that draws the channel. The station address is not a column. The station list is the block's manual selection of stations, else every station in natural tag order.
 
 ---
 

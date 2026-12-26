@@ -126,16 +126,19 @@ import-tables-unknown-in = { -dropped } unknown { $what } “{ $value }” in co
 import-tables-parent-cycle = { -dropped } parent chain is a cycle ({ $rows })
 import-tables-parent-dropped = { -dropped } its parent “{ $parent }” was dropped
 import-tables-not-interruption-point = { -dropped } “{ $value }” is not an interruption point
-import-tables-interruption-point-no-cp = { -dropped } “{ $value }” has no CP
+import-tables-interruption-point-no-cp = { -dropped } “{ $value }” has no connection point
 import-tables-not-endpoint = { -dropped } “{ $value }” is not an endpoint (`<device>:<cp>`, `ip:<point>` or `@<junction>`)
-import-tables-terminal-cp-needs-selector = { -dropped } “{ $value }”: a terminal CP needs a selector (`/a`, `/s1`, `/field` …)
+import-tables-terminal-cp-needs-selector = { -dropped } “{ $value }”: a terminal connection point needs a selector (`/a`, `/s1`, `/field` …)
 import-tables-occurrence-bad = { -dropped } “{ $value }”: bad occurrence
 import-tables-occurrence-from-one = { -dropped } “{ $value }”: occurrences count from 1
-import-tables-device-no-cp = { -dropped } device “{ $device }” has no CP “{ $designation }”
-import-tables-endpoint-ambiguous = { -dropped } “{ $value }” is ambiguous ({ $count } CPs “{ $designation }”; add `#<n>`)
+import-tables-device-no-cp = { -dropped } device “{ $device }” has no connection point “{ $designation }”{ $count ->
+        [0] { "" }
+       *[other] ; it has { $points }
+    }
+import-tables-endpoint-ambiguous = { -dropped } “{ $value }” is ambiguous ({ $count } connection points “{ $designation }”; add `#<n>`)
 import-tables-occurrence-of = { -dropped } “{ $value }”: occurrence { $index } of { $count }
-import-tables-terminal-no-cp = { -dropped } terminal “{ $terminal }” has no CP “/{ $selector }”
-import-tables-terminal-cp-ambiguous = { -dropped } terminal “{ $terminal }”: “/{ $selector }” is ambiguous ({ $count } CPs)
+import-tables-terminal-no-cp = { -dropped } terminal “{ $terminal }” has no connection point “/{ $selector }”
+import-tables-terminal-cp-ambiguous = { -dropped } terminal “{ $terminal }”: “/{ $selector }” is ambiguous ({ $count } connection points)
 import-tables-frame-row-range = { -dropped } cell “{ $cell }”: row must be A–H
 import-tables-frame-column-range = { -dropped } cell “{ $cell }”: column must be 0–16
 import-tables-place-off-grid = { -dropped } position off the page grid (positions are never snapped)
@@ -150,7 +153,7 @@ import-tables-route-needs-page = { -dropped } column `route` needs a page
 import-tables-kind-unsupported = { -dropped } column `kind`: “{ $value }” is not supported (wire, core, bridge or bus)
 import-tables-cable-only-for-bus = { -dropped } column `cable` is only read for kind `bus`
 import-tables-endpoints-same = { -dropped } both endpoints are the same
-import-tables-route-end-not-drawn = { -dropped } column `route`: “{ $value }” is not a CP drawn by a symbol or a black box, nor a junction, on the connection's page
+import-tables-route-end-not-drawn = { -dropped } column `route`: “{ $value }” is not a connection point drawn by a symbol or a black box, nor a junction, on the connection's page
 import-tables-route-corner-out-of-range = { -dropped } column `route`: a corner is out of range
 import-tables-route-end-off-grid = { -dropped } column `route`: an end's point is off the page grid (positions are never snapped)
 import-tables-route-corner-off-grid = { -dropped } column `route`: a corner is off the page grid (positions are never snapped)
@@ -172,9 +175,9 @@ import-tables-template-origin =
 import-tables-interruption-point-has-no-device = { -dropped } an interruption point has no device
 import-tables-device-empty = { -dropped } column `device` is empty (only interruption points have no device)
 import-tables-cp-alias-bad = { -dropped } column `cp_aliases`: “{ $value }” is not <designation>=<alias>
-import-tables-cp-alias-no-single-cp = { -dropped } column `cp_aliases`: “{ $value }” names no single CP
+import-tables-cp-alias-no-single-cp = { -dropped } column `cp_aliases`: “{ $value }” names no single connection point
 import-tables-main-function-repeats = { -dropped } device “{ $device }” already has a main function
-import-tables-cp-alias-repeats = { -dropped } two aliases for one CP
+import-tables-cp-alias-repeats = { -dropped } two aliases for one connection point
 import-tables-no-main-function = { -dropped } device “{ $device }” has no main function
 import-tables-slot-pos-bad = { -dropped } column `slot_pos`: “{ $value }” is not `<slot> <x> <y>`
 import-tables-orient-bad = { -dropped } column `orient`: “{ $value }” is not a letter A to H
@@ -210,13 +213,13 @@ import-tables-device-already-placed = { -dropped } device “{ $device }” is a
 import-tables-clamp-bad = { -dropped } column “{ $column }”: “{ $value }” is not a clamp (a–z, s<n>, rail)
 import-tables-pattern-index-repeats = { -dropped } pattern index { $index } repeated
 import-tables-template-cps-empty = { -dropped } column `cps` is empty (a template function lists its pattern indexes)
-import-tables-template-cp-not-in-pattern = { -dropped } column `cps`: “{ $value }” is not an index of the part's CP pattern
-import-tables-pattern-indexes-repeat = { -dropped } CP pattern indexes repeat
+import-tables-template-cp-not-in-pattern = { -dropped } column `cps`: “{ $value }” is not an index of the part's connection point pattern
+import-tables-pattern-indexes-repeat = { -dropped } connection point pattern indexes repeat
 import-tables-station-dropped = its configuration project “{ $value }” was dropped: the station aspect is removed
 import-tables-solenoid-bad = { -dropped } column `position_map`: “{ $value }” is not <solenoid>:<channel expression> (`14:2p`)
 import-tables-io-bad = { -dropped } column `io`: “{ $value }” is not <in|out>:<bits>[:<digital|analog>]
 import-tables-channel-repeats = { -dropped } duplicate channel: “{ $module }” already has channel { $number }
-import-tables-binding-is-junction = { -dropped } column `binding` must be a CP, not a junction
+import-tables-binding-is-junction = { -dropped } column `binding` must be a connection point, not a junction
 import-tables-ends-same-device = { -dropped } both ends are the same device
 import-tables-profile-row-missing = table ignored: profiles.csv has no “{ $kind }” row for it
 import-tables-profile-repeats = { -dropped } a second “{ $kind }” profile
@@ -276,14 +279,14 @@ import-qet-item-text-lines = item skipped: text: too many lines
 import-qet-item-text-line-range = item skipped: text: line out of range
 import-qet-item-text-from-bad = item skipped: text_from “{ $value }” not understood
 import-qet-item-composite-bad = item skipped: qet.composite: { $ident_why }
-import-qet-label-shared = label “{ $label }” is carried by several elements; kept as frozen tag, so that each prints it as QET does
-import-qet-label-off-rule = label “{ $label }” does not fit the page rule {"{"}page{"}"}{"{"}letter{"}"}{"{"}counter{"}"}; kept as frozen tag
+import-qet-label-shared = label “{ $label }” is carried by several elements; each keeps it as a tag of its own, so that it prints as QET prints it
+import-qet-label-off-rule = label “{ $label }” does not fit the page rule {"{"}page{"}"}{"{"}letter{"}"}{"{"}counter{"}"}; kept as a tag of its own, which numbering leaves as it is
 import-qet-label-not-ident = label “{ $label }” is not an identifier; kept as text, tag not numbered
 import-qet-slave-without-master = slave element without a linked master: own device, function promoted to main
 import-qet-elements-unlabelled =
     { $count ->
-        [one] 1 element without label: its device tag carries the element prefix letter (else “{ $letter }”) and is numbered on import; the page prints no tag for it, as QET prints none
-       *[other] { $count } elements without label: device tags carry the element prefix letter (else “{ $letter }”) and are numbered on import; the page prints no tag for them, as QET prints none
+        [one] 1 element without label: its device tag carries the element's prefix letter, else that of what it is (“{ $letter }” where nothing tells it), and is numbered on import; the page prints no tag for it, as QET prints none
+       *[other] { $count } elements without label: device tags carry the element's prefix letter, else that of what it is (“{ $letter }” where nothing tells it), and are numbered on import; the page prints no tag for them, as QET prints none
     }
 import-qet-element-info-kept = element information “{ $name }” kept as text on { $count } elements (not mapped to part, data or structure fields)
 import-qet-element-text-bad-position = element text { $number } skipped: bad x/y
@@ -291,7 +294,7 @@ import-qet-element-dropped-position = element dropped: position out of range
 import-qet-element-dropped-definition = element dropped: element definition “{ $path }” not found or refused
 import-qet-element-uuid-shared = element UUID shared with an earlier element (copy-paste); disambiguated by folio and occurrence
 import-qet-thumbnail-graphic = thumbnail element is a graphic; not imported (no page-item records yet)
-import-qet-black-box = element without function semantics: generic black box
+import-qet-black-box = QElectroTech does not say what this element is; it came in as a box with its pins
 import-qet-pass-through-terminals = { $count } terminals where a pass-through pair is expected: internal links not generated
 import-qet-project-findings-capped = { $count } further findings not listed (at most { $limit } per project): { $per_code }
 import-qet-free-text-bad-position = free text skipped: bad x/y
@@ -418,6 +421,7 @@ import-eplan-part-pins-limit = part “{ $part }” has more pins than one part 
 import-eplan-part-ident-not-valid = the { $ident } “{ $value }” of part “{ $part }” is not a valid identifier: left out
 import-eplan-part-description-language = “{ $value }” in the description of part “{ $part }” is not a language and a text: left out
 import-eplan-part-length-bad = the { $dimension } “{ $value }” of part “{ $part }” is not a length: left out
+import-eplan-tube-colour = the colour “{ $value }” of the tube “{ $part }” is no colour code of ElektraWatt. Choose a colour on the part.
 import-eplan-part-free-property-name = the free property “{ $name }” of part “{ $part }” has no usable name: left out
 import-eplan-part-free-property-twice = the free property “{ $name }” of part “{ $part }” is given twice: the last value is kept
 import-eplan-part-variants = part “{ $part }” has { $count } variants: the first gives the pins, the others are kept as text under `eplan.variants`
@@ -429,11 +433,13 @@ import-eplan-report-column-unmapped = the column “{ $header }” is not mapped
 import-eplan-not-designation = “{ $value }” is not a designation: row dropped
 import-eplan-listed-twice = “{ $value }” is listed twice: kept once
 import-eplan-not-strip-and-terminal = “{ $value }” is not a strip and a terminal: row dropped
+import-eplan-pen-terminal = “{ $terminal }” comes in as an ordinary terminal. Give its potential the type PEN.
 import-eplan-level-folded = “{ $terminal }” level { $level } folded into one multi-level terminal
 import-eplan-multi-level-terminal = “{ $terminal }” is one multi-level terminal of the levels { $levels }
 import-eplan-connection-end-not-terminal = “{ $from }” to “{ $to }”: an end is no terminal of this list (a device's connection points need its part): connection dropped
 import-eplan-connection-to-itself = “{ $value }” to itself: dropped
 import-eplan-connection-sides-assumed = a connection joins the first side of its first terminal and the second side of its other: the sides are not in the list
+import-eplan-findings-capped = { $count } further findings not listed (at most { $limit } per file)
 
 ## Parts from a table
 
@@ -481,11 +487,23 @@ import-dxf-item-not-number = An item has a coordinate that is not a number and w
 import-dxf-item-out-of-range = An item lies outside the coordinate range of a page and was not imported.
 import-dxf-spline-too-large = An item was not imported: the spline has more than { $limit } control points.
 import-dxf-block-too-deep = An item was not imported: the block { $block } is nested deeper than { $limit } levels.
-import-dxf-layer-hidden = { $count } items on the layer { $layer }, which is off or frozen, were not imported.
+import-dxf-layer-hidden =
+    { $count ->
+        [one] 1 item on the layer { $layer }, which is off or frozen, was not imported.
+       *[other] { $count } items on the layer { $layer }, which is off or frozen, were not imported.
+    }
 import-dxf-shx-substituted = Texts in the SHX font { $font } are drawn in { $family }; their widths may differ.
-import-dxf-entities-unsupported = { $count } entities of the type { $entity } were not imported.
+import-dxf-entities-unsupported =
+    { $count ->
+        [one] 1 entity of the type { $entity } was not imported.
+       *[other] { $count } entities of the type { $entity } were not imported.
+    }
 import-dxf-external-file = The external file { $name } was not opened; a frame stands in for it.
-import-dxf-hatch-pattern = { $count } hatches in the pattern { $pattern } were reduced to their outline.
+import-dxf-hatch-pattern =
+    { $count ->
+        [one] 1 hatch in the pattern { $pattern } was reduced to its outline.
+       *[other] { $count } hatches in the pattern { $pattern } were reduced to their outline.
+    }
 import-dxf-dwg-converted = { $name } was converted to DXF by the ODA File Converter before the import.
 import-dxf-block-no-pins = The block { $block } names no connection points; place them with the connection-point tool.
 import-dxf-pins-snapped = Connection points of the block { $block } moved by up to { DECIMAL($moved) } mm onto the connection grid.

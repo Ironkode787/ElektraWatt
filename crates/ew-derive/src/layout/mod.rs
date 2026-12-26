@@ -95,8 +95,8 @@ pub use holes::{
 pub(crate) use holes::{MEET, meets};
 pub use legend::{
     CarrierLabel, CarrierLabelKind, CarrierOrder, LegendItem, LegendRow, block_folio, cabinet_name,
-    carrier_label, carrier_labels, carrier_length, carrier_order, carriers_in_order, layout_legend,
-    legend_layout_page, location_text, metres_of_nm, page_surface, surface_pages,
+    carrier_label, carrier_labels, carrier_length, carrier_order, carrier_pieces, carriers_in_order,
+    layout_legend, legend_layout_page, location_text, metres_of_nm, page_surface, surface_pages,
 };
 pub use mounting::{
     DevicePlace, DuctAssembly, Elsewhere, Mounted, OnSurface, OnSurfaceGland, OnWhat, PlateInEnclosure,
@@ -108,12 +108,13 @@ pub use pins::{PinSpot, PinSpots, PinSpotsV, drawn_face, in_door, pin_face, plac
 pub use pose::{PoseError, PoseOn, Quarter, check_pose, clip_offset, plate_frame, rehome_pose};
 pub use queries::{
     Cabinets, CarrierGeom, CarrierGeometry, Exempt, LabelMode, LayoutExemptDevices, LayoutLabel, MountAs,
-    Mountability, Mountable, Occupied, OnMachine, PlacementGeom, PlacementGeometry, RailExtent,
+    Mountability, Mountable, NotOnRail, Occupied, OnMachine, PlacementGeom, PlacementGeometry, RailExtent,
     RailOccupancy, StripItem, StripItemKind, StripLayout, UNKNOWN_SIDE, Unplaced, UnplacedUse,
-    added_use_name, device_placement, fill_candidates, is_earth_connection, is_earth_point, placement_words,
-    places_strip, primary_part, primary_use, rail_extent, realisation, realised_index, realised_use,
-    realises_nothing, shared_added, space_of_location, strip_size, unlocated, unlocated_drawn, use_key,
-    use_name,
+    added_use_name, carries_earth, device_placement, fill_candidates, is_earth_connection, is_earth_point,
+    is_earthing, not_on_rail, placement_words, places_strip, primary_part, primary_use,
+    proposed_cabinet_location, proposed_field_location, rail_extent, realisation, realised_index,
+    realised_use, realises_nothing, shared_added, space_of_location, strip_size, supply_locations, unlocated,
+    unlocated_drawn, use_key, use_name,
 };
 pub(crate) use queries::{location_of, shown_location, strip_terminals};
 pub use snap::{
@@ -137,8 +138,8 @@ pub use ways::{
     CabinetWire, DOOR_LOOP, DuctGraph, DuctGraphV, DuctLine, EndPlace, Entry, FILL_LIMIT, Joint, LaidSpaces,
     NoWay, Planned, PlannedWire, RESERVE, RoutePlan, RouteScope, RouteStatus, StaleWhy, Way, apart,
     cabinet_of, cabinet_page, cabinet_wire, cabinet_wires, door_loop, end_place, entries, fill_limit,
-    mark_ends, measure, plan_routes, plate_of_space, reserve, route_status, routed_length, space_of_wire,
-    stored_way, unlocated_end, way_points, way_surface,
+    mark_ends, measure, over_front, plan_routes, plate_of_space, reserve, route_status, routed_length,
+    space_of_wire, stored_way, unlocated_end, way_points, way_surface,
 };
 pub(crate) use ways::{SiteEnds, device_place, door_crossing, laid_locations, site_ends};
 

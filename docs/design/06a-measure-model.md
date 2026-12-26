@@ -83,7 +83,7 @@ be routed without a fault stays unrouted (a dashed line).
 | F4 | A wire through the body of a part, except straight out of its own pin | D-3 | EW-CORE-069 |
 | F5 | A junction with four or more arms | D-7 | EW-CORE-072 |
 | F6 | A false joint: a corner on another wire's corner or end, a junction on a crossing, a wire end on a wire without a junction | D-7, R-14 | new check "Wires meet without joining" |
-| F7 | A part on another part, or outside the drawing area | — | new check "Part on a part" (same rule file) |
+| F7 | A part on another part, a pin of each of two parts on one point, or a part outside the drawing area | — | EW-CORE-077 |
 
 **Unrouted.** The number of wires without a route (EW-CORE-073).
 
@@ -129,8 +129,10 @@ pin together while they run the same way (the shared run of §3.4). F6 is a corn
 an end on another wire's end, a junction on a crossing and a wire's end on a wire are F2 by their geometry. C3 counts
 each point where two wires meet that is an end of neither, lies on no stretch they share and is no F6. F7
 leaves out an outline drawn round other parts, a part without pins but a cylinder sensor's mark (its role
-`SensorMark`, [11](11-actuators-sensors.md) §3.4 rule 3) and two parts on one pin's point (an interruption point on a
-pin). Two texts meet when they overlap by more than a tick (a text's box is rounded outward
+`SensorMark`, [11](11-actuators-sensors.md) §3.4 rule 3). Two pins of different parts on one point are connected only by
+a connection record ([ADR-0007](../adr/0007-explicit-connections-and-autoconnect.md)), never by standing there, and the page shows no line
+between them: every such pair is F7, joined or not, whether the bodies overlap or not (`LiesOn::Pin`). The one correct
+pair is an interruption point or supply mark and the pin that a connection joins it to. Two texts meet when they overlap by more than a tick (a text's box is rounded outward
 to ticks; two fixed texts by the outlines of their letters, [06a](06a-texts-window.md) §5.4); C4 does not count a wire across a text of a cable mark or of the wire itself. The measure counts a wire
 across a text (C4) only where it runs strictly inside the text's box, while the text placer keeps a label
 `LABEL_CLEAR` (an eighth of a step) clear of any wire when it weighs a place, so a label it settles beside a wire may
@@ -159,7 +161,7 @@ Source: a rule number of the research, or **E** for a rule measured on the pilot
 | An incoming potential's mark | at the left of the sheet; an outgoing one at the right; marks of one stack 2 steps apart | E |
 | Parts of one chain | in line, their facing pins 5 steps apart or more (a turned wire number fits), never less than 2 | E |
 | Protective earth | not a trunk: each device's earth wire goes by a short hook to an earth symbol beside it, so it crosses no path | E, research §2.3 |
-| A label | within one step of what it names, nearer to it than to anything else of its kind, at 0° or 90° | D-16, D-17, R-11 |
+| A label | within one step of what it names, nearer to it than to anything else of its kind, at 0° or 90°; a wire's number at most two steps, past its pins' numbers, where every other wire is twice as far | D-16, D-17, R-11 |
 | A label and anything it does not belong to | at least 1/8 step apart (0.5 mm on a native page) | R-11 |
 | Where each kind of label stands | §5.2: the tag at the upper left of its symbol, make and type under it, pin numbers right of the pins, wire numbers along the wire | E against the "left, centred" of D-17 |
 
@@ -230,7 +232,7 @@ nothing else in the program repeats them, this section included. What each means
 | `DETOUR_MOST` | search: the longest grid route, as a share of the shortest, before the half grid is taken (§3.6) |
 | `MAX_NODES` | search: the bound of a search area |
 | `GUIDE_SHOW`, `GUIDE_CATCH`, `GUIDE_CATCH_PT` | guides: where one shows, where it catches, and its most in screen points (§6) |
-| `CARD_PIN_PITCH`, `CARD_HEIGHT`, `CARD_PINS_MOST` | cards drawn from the station view (§7.5) |
+| `CARD_PIN_PITCH`, `CARD_PIN_PITCH_CLOSE`, `CARD_HEIGHT`, `CARD_PINS_MOST` | cards drawn from the station view (§7.5) |
 | `FAR_MOVE_SHARE` | Arrange and route: a move past this share of the drawing area is far; its dialog lists those first |
 | `MARKER_REACH`, `MARKER_GAP` | the scene: a wire annotation's line past its outer wires; its text beyond the line |
 | `CABLE_TICK`, `CABLE_TEXT_GAP` | the scene: half a cable mark's stroke on a core; its texts beside stroke and line |

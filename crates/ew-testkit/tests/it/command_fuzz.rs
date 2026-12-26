@@ -594,7 +594,7 @@ fn apply(session: &mut Session, c: &CmdStep, stats: &mut FuzzStats) -> Result<Ap
             }
             // (g) a wire's own values follow the wire.
             if changed {
-                wire_values::check(&qb, &qa).map_err(|e| format!("`{}`: {e}", c.name))?;
+                wire_values::check(&qb, &qa, &receipt.moved).map_err(|e| format!("`{}`: {e}", c.name))?;
             }
             // The undo law. A non-undoable command is exempt: `project.assets.purge` is a marker that never moves
             // the revision, and `revision.release` moves it but is never undone (a released revision is immutable).
@@ -2421,34 +2421,148 @@ fn a_zero_volt_at_a_junction_of_the_pe_wiring_keeps_its_wires() {
             name: "potential.define".to_owned(),
             params: serde_json::json!({"at": {"junction": {"junction": junction}}, "name": "0V", "ptype": "m"}),
         };
-        session.execute(&define).expect("0 V at the junction");
-        wire_values::check(&before, &session.query()).unwrap_or_else(|e| panic!("0 V at {junction}: {e}"));
+        let done = session.execute(&define).expect("0 V at the junction");
+        wire_values::check(&before, &session.query(), &done.moved)
+            .unwrap_or_else(|e| panic!("0 V at {junction}: {e}"));
         session.undo(&ew_api::Origin::Gui).expect("the definition undone");
     }
 }
 
 /// The long run's seeds 1, 2 and 6: `terminal.swap_sides` leaves each wire the wire it is, its typed length with it
 /// (doc 08 §6.3), and oracle (g) knows such a wire again, though its clamp is another one. On every terminal of the
-/// sample the command takes.
+/// sample the command takes, each with a wire between its own two clamps, whose ends set by hand go with their clamps.
 #[test]
 fn swap_sides_keeps_the_typed_lengths_the_oracle_looks_for() {
     let mut session = open_session(1);
     let sample = session.query();
     let mut swapped = 0;
     for (t, _) in (sample.devices().iter()).filter(|(_, d)| d.aspects.terminal.is_some()) {
+        let clamps: Vec<_> = (sample.idx().functions_of_device(t))
+            .flat_map(|f| (0..2).map(move |i| serde_json::json!({"cp": [f, i]})))
+            .collect();
+        let draw = AnyCommand {
+            name: "connection.draw".to_owned(),
+            params: serde_json::json!({"a": clamps[0], "b": clamps[1]}),
+        };
+        let drawn = session.execute(&draw).expect("a wire between the two clamps");
+        let (_, wire) = drawn.outcome.primary.expect("the wire");
+        for (end, treatment) in [("end_a", "bare"), ("end_b", "ring_lug")] {
+            let set = AnyCommand {
+                name: "fields.set".to_owned(),
+                params: serde_json::json!({"kind": "connection", "targets": [wire.to_string()],
+                    "path": format!("overrides.{end}"), "value": {"treatment": treatment}}),
+            };
+            session.execute(&set).expect("the end set by hand");
+        }
         let before = session.query();
         let swap = AnyCommand {
             name: "terminal.swap_sides".to_owned(),
             params: serde_json::json!({"terminals": [t]}),
         };
-        if session.execute(&swap).is_err() {
-            continue; // One a strip segment draws, or without a clamp on each side: refused in words.
+        // One a strip segment draws, or without a clamp on each side, is refused in words.
+        if let Ok(done) = session.execute(&swap) {
+            swapped += 1;
+            wire_values::check(&before, &session.query(), &done.moved).unwrap_or_else(|e| panic!("{t}: {e}"));
+            session.undo(&ew_api::Origin::Gui).expect("the swap undone");
         }
-        swapped += 1;
-        wire_values::check(&before, &session.query()).unwrap_or_else(|e| panic!("{t}: {e}"));
-        session.undo(&ew_api::Origin::Gui).expect("the swap undone");
+        for _ in 0..3 {
+            session.undo(&ew_api::Origin::Gui).expect("the wire undone");
+        }
     }
     assert!(swapped > 0, "the sample has a terminal whose sides swap");
+}
+
+/// Oracle (g) rejects an unrecorded move of a wire end to another pin of the same function that wrongly keeps a typed
+/// length, and rejects an unrecorded in-place swap of `a`/`b` on a same-function jumper that swaps its hand-set ends.
+#[test]
+fn oracle_rejects_unrecorded_pin_move_and_in_place_end_flip() {
+    use ew_commands::MovedCps;
+    use ew_model::{AnyRow, Op};
+    use ew_schema::Endpoint;
+
+    let mut session = open_session(1);
+    let sample = session.query();
+    let (f, _) = (sample.devices().iter())
+        .filter(|(_, d)| d.aspects.terminal.is_some())
+        .find_map(|(t, _)| {
+            let f = sample.idx().functions_of_device(t).next()?;
+            Some((f, t))
+        })
+        .expect("a terminal in the sample");
+    let draw = AnyCommand {
+        name: "connection.draw".to_owned(),
+        params: serde_json::json!({"a": {"cp": [f, 0]}, "b": {"cp": [f, 1]}}),
+    };
+    let drawn = session.execute(&draw).expect("jumper");
+    let (_, raw_id) = drawn.outcome.primary.expect("the wire");
+    let wire_id: ew_ids::Id<ew_schema::Connection> = raw_id.cast();
+    for (path, value) in [
+        ("overrides.length", serde_json::json!(1_234_000_000_i64)),
+        ("overrides.end_a", serde_json::json!({"treatment": "bare"})),
+        ("overrides.end_b", serde_json::json!({"treatment": "ring_lug"})),
+    ] {
+        let set = AnyCommand {
+            name: "fields.set".to_owned(),
+            params: serde_json::json!({"kind": "connection", "targets": [wire_id.to_string()], "path": path, "value": value}),
+        };
+        session.execute(&set).expect("set overrides");
+    }
+    let before_model = session.world().model.clone();
+    let before_q = ew_derive::Q::new(&before_model);
+    let before_conn = before_q.connections().get(wire_id).expect("the wire").clone();
+
+    // (1) Unrecorded in-place swap of `a` and `b` keeping `end_a`/`end_b` (swapping treatments onto opposite pins).
+    let mut flipped = (*before_conn).clone();
+    std::mem::swap(&mut flipped.a, &mut flipped.b);
+    let flipped_model = before_model
+        .apply_history(
+            &[Op::update(
+                AnyRow::Connection(before_conn.clone()),
+                AnyRow::of(flipped),
+            )],
+            ew_model::Rev(before_model.rev().0 + 1),
+        )
+        .expect("flipped model");
+    let err = wire_values::check(
+        &before_q,
+        &ew_derive::Q::new(&flipped_model),
+        &MovedCps::default(),
+    )
+    .expect_err("unrecorded in-place end flip must fail");
+    assert!(err.contains("ends set by hand"), "{err}");
+
+    // (2) Unrecorded move of one wire end to another pin of the same function keeping its typed length.
+    let (multi_f, other_cp) = (before_q.functions().iter())
+        .find_map(|(func, _)| {
+            let cps = before_q.get::<ew_derive::FunctionCps>(func);
+            (cps.len() >= 3).then(|| (func, cps[2].idx))
+        })
+        .expect("a function with at least three CPs");
+    let draw2 = AnyCommand {
+        name: "connection.draw".to_owned(),
+        params: serde_json::json!({"a": {"cp": [multi_f, 0]}, "b": {"cp": [multi_f, 1]}}),
+    };
+    let drawn2 = session.execute(&draw2).expect("wire on multi-cp function");
+    let wire2: ew_ids::Id<ew_schema::Connection> = drawn2.outcome.primary.expect("wire2").1.cast();
+    let set_len = AnyCommand {
+        name: "fields.set".to_owned(),
+        params: serde_json::json!({"kind": "connection", "targets": [wire2.to_string()], "path": "overrides.length", "value": 987_000_000_i64}),
+    };
+    session.execute(&set_len).expect("length");
+    let before2 = session.world().model.clone();
+    let before2_q = ew_derive::Q::new(&before2);
+    let conn2 = before2_q.connections().get(wire2).expect("wire2").clone();
+    let mut moved2 = (*conn2).clone();
+    moved2.b = Endpoint::Cp(multi_f, other_cp);
+    let after2 = before2
+        .apply_history(
+            &[Op::update(AnyRow::Connection(conn2), AnyRow::of(moved2))],
+            ew_model::Rev(before2.rev().0 + 1),
+        )
+        .expect("moved model");
+    let err2 = wire_values::check(&before2_q, &ew_derive::Q::new(&after2), &MovedCps::default())
+        .expect_err("unrecorded pin move keeping typed length must fail");
+    assert!(err2.contains("typed length"), "{err2}");
 }
 
 /// The long run's seed 10 (step 89): a `connection.draw` on one page to a junction drawn on another page makes the

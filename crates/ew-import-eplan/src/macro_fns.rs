@@ -38,15 +38,18 @@ pub(crate) fn functions(text: &str) -> Option<(Vec<Template>, bool)> {
 fn function(n: Node<'_, '_>) -> Option<Template> {
     let part = |a: &str| Some(n.attribute(a)?.trim().to_owned()).filter(|v| !v.is_empty());
     let key = (part("A1381")?, part("A1382")?, part("A1383")?);
-    let split = |a: &str| -> Vec<String> {
-        n.attribute(a)
-            .map(|v| v.split(';').map(|s| s.trim().to_owned()).collect())
-            .unwrap_or_default()
-    };
     Some(Template {
-        designations: split("A185"),
-        descriptions: split("A186"),
+        designations: points(n, "A185"),
+        descriptions: points(n, "A186"),
         terminal_nrs: Vec::new(),
         key: Some(key),
     })
+}
+
+/// What the attribute `a` of a function element says of each of its points, split at `;`: `A185` names them, a point
+/// without a name empty.
+pub(crate) fn points(n: Node<'_, '_>, a: &str) -> Vec<String> {
+    n.attribute(a)
+        .map(|v| v.split(';').map(|s| s.trim().to_owned()).collect())
+        .unwrap_or_default()
 }

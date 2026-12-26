@@ -387,6 +387,8 @@ fn text_is_a_placed_text_not_graphics() {
     assert_eq!(t.align, Align::MiddleLeft);
     assert_eq!(t.angle, Angle2(0));
     assert_eq!(g.texts[1].style_key.as_deref(), Some("text.big"));
+    // Mirrored, the text keeps its side of its point.
+    assert_eq!(lower(&def, Orient2::M0).texts[0].align, Align::MiddleRight);
 }
 
 fn image_prim() -> (Primitive, Rect) {

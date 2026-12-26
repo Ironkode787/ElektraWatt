@@ -6,6 +6,7 @@
 //! card or of a strip, in one undo step.
 
 use crate::common;
+use crate::pins_of_a_part::made;
 
 use ew_api::output::{PageTables, TableCp};
 use ew_api::{AnyCommand, CmdError, Origin, Session};
@@ -126,6 +127,29 @@ fn a_bond_at_the_clamp_goes_with_its_wire() {
     );
     s.undo(&Origin::Gui).expect("undone");
     assert!(bonded(&s, lower.idx), "one undo takes the bond back too");
+}
+
+/// A wire between the terminal's own two pins stays as it is, each end set by hand at its clamp.
+#[test]
+fn a_wire_between_the_two_pins_stays_as_it_is() {
+    let (mut s, terminal) = wired_wrong();
+    let (upper, lower) = pins(&s, terminal);
+    let page = s.page_tables("104").expect("folio 104").page.to_string();
+    let end = |c: &TableCp| json!({"cp": {"function": c.function.to_string(), "idx": c.idx}});
+    let draw = json!({"a": end(&upper), "b": end(&lower), "page": page});
+    let drawn = common::run_cmd(&mut s, "connection.draw", draw);
+    let wire = drawn.outcome.primary.expect("the wire").1.to_string();
+    for (path, treatment) in [("overrides.end_a", "bare"), ("overrides.end_b", "ring_lug")] {
+        let set =
+            json!({"kind": "connection", "targets": [wire], "path": path, "value": {"treatment": treatment}});
+        run(&mut s, "fields.set", set).expect("set by hand");
+    }
+    let ends = |s: &Session| made(s, wire.parse().expect("an ID"));
+    let was = ends(&s);
+    let card = s.resolve_reference("tag:-104A1-A2").expect("the card");
+    run(&mut s, "terminal.face_card", json!({ "card": card.to_string() })).expect("faced");
+    assert!(faces(&s, terminal));
+    assert_eq!(ends(&s), was);
 }
 
 /// The definition of a potential at a clamp goes with the clamp's wire, so the wire keeps its potential.

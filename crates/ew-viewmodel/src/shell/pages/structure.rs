@@ -21,7 +21,7 @@ use crate::shell::bulk::{bool_text_param, uint_param};
 use crate::shell::creation::{
     SIGNS, aspect_sign, aspect_word, node_words, strip_sign, structure_node_options,
 };
-use crate::shell::forms::{FormDialog, FormField, NEW_LOCATION, new_location_field};
+use crate::shell::forms::{FormDialog, FormField, NEW_LOCATION, new_location_field, new_location_option};
 use crate::shell::whole::{Area, run_handler};
 use crate::shell::{Dialog, Mode, Outcome, failed, gated, string_param};
 use crate::strings;
@@ -356,6 +356,7 @@ impl Area<State> {
                 rows: Vec::new(),
                 lead: None,
                 made: None,
+                title: None,
             },
         );
         if out == Outcome::Done {
@@ -378,6 +379,7 @@ impl Area<State> {
                     rows,
                     lead: Some(lead),
                     made: None,
+                    title: None,
                 };
             }
         }
@@ -628,10 +630,7 @@ impl Area<State> {
                 return self.form_failed(MOVE_LAYOUT_ACTION, missing);
             }
             let options: Vec<(String, String)> = (free.into_iter())
-                .chain(std::iter::once((
-                    NEW_LOCATION.to_owned(),
-                    strings::text(key!("enclosure-new-location")).to_owned(),
-                )))
+                .chain(std::iter::once(new_location_option()))
                 .collect();
             let mut form = FormDialog {
                 action: MOVE_LAYOUT_ACTION,
@@ -745,6 +744,7 @@ impl Area<State> {
                 rows: Vec::new(),
                 lead: None,
                 made,
+                title: None,
             },
         );
         if out != Outcome::Done {
@@ -777,6 +777,7 @@ impl Area<State> {
                 rows,
                 lead: Some(lead),
                 made,
+                title: None,
             };
         }
         self.form_done(MOVE_LAYOUT_ACTION, out)

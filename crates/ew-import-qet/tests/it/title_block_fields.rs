@@ -8,10 +8,10 @@
 //! one value for the project where every folio has the same, else one for each page. A small hand-written project with
 //! made-up content.
 
-use ew_import_qet::QetProjectImporter;
-use ew_import_qet::project::new_project_context;
-use ew_interop_api::{ImportBatch, ImportInput};
+use ew_interop_api::ImportBatch;
 use ew_schema::{LibDocument, Page, PartyRole, Record, Slot, StructureNode};
+
+use crate::frames_tables;
 
 const TEMPLATE: &str = r#"<titleblocktemplates>
  <titleblocktemplate name="tb">
@@ -38,10 +38,7 @@ fn import(revisions: [&str; 2]) -> ImportBatch {
         diagram(1, "+A1", revisions[0]),
         diagram(2, "+A2", revisions[1])
     );
-    let input = ImportInput::new("x.qet", xml.into_bytes()).unwrap();
-    QetProjectImporter::new()
-        .import(&input, &mut new_project_context())
-        .unwrap()
+    frames_tables::import(&xml)
 }
 
 /// The cell values of the title block of each page, in page order.
@@ -172,10 +169,7 @@ fn a_title_and_a_code_written_decomposed_come_in_composed() {
         page(1, "Cafe\u{301}", "+Ku\u{308}hl"),
         page(2, "Caf\u{e9}", "+K\u{fc}hl")
     );
-    let input = ImportInput::new("x.qet", xml.into_bytes()).unwrap();
-    let b = QetProjectImporter::new()
-        .import(&input, &mut new_project_context())
-        .unwrap();
+    let b = frames_tables::import(&xml);
     let locations: Vec<&StructureNode> = b
         .records
         .iter()
@@ -234,10 +228,7 @@ fn a_variable_of_ones_own_becomes_a_field_of_the_projects_own() {
         diagram(1, "C-1"),
         diagram(2, "C-2")
     );
-    let input = ImportInput::new("x.qet", xml.into_bytes()).unwrap();
-    let b = QetProjectImporter::new()
-        .import(&input, &mut new_project_context())
-        .unwrap();
+    let b = frames_tables::import(&xml);
     let c = cells(&b);
     assert!(
         c[0].contains(&" {project.prop.customer} {page.prop.sheet}".to_owned()),
@@ -316,10 +307,7 @@ fn a_project_variable_lives_in_its_field_alone() {
         diagram(1),
         diagram(2)
     );
-    let input = ImportInput::new("x.qet", xml.into_bytes()).unwrap();
-    let b = QetProjectImporter::new()
-        .import(&input, &mut new_project_context())
-        .unwrap();
+    let b = frames_tables::import(&xml);
     let project = b
         .records
         .iter()

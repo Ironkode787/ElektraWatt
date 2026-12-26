@@ -211,7 +211,8 @@ impl Area<State> {
             self.revision(),
         )
         .with_target(target)
-        .with_copies(copies);
+        .with_copies(copies)
+        .with_autoconnect(self.page_autoconnects());
         self.activate_tool(Box::new(tool));
         // The ghost's name is computed at once, so the HUD leads with it before the pointer is over the
         // canvas (a cursor already there has refreshed it; the overlay stays the one that move drew).
@@ -221,6 +222,33 @@ impl Area<State> {
                 .map(|ip| ip.refresh(cx))
         });
         Outcome::Done
+    }
+
+    /// The armed IP tool goes on on the page that shows now, with its name, direction, star and external reference, and
+    /// the symbols and the autoconnect of this page; false where it is not armed or the page has no symbol for it.
+    pub(in crate::shell) fn ip_goes_on(&mut self) -> bool {
+        let Some(external) = self.ip_tool().map(|t| t.external().is_some()) else {
+            return false;
+        };
+        let forms = self.ip_forms().and_then(|(shape, target, copies)| {
+            Ok(if external {
+                let (arrow, copies) = self.family_shape("ew.gen.external-arrow")?;
+                (arrow, target, copies)
+            } else {
+                (shape, target, copies)
+            })
+        });
+        let Ok((shape, target, copies)) = forms else {
+            return false;
+        };
+        let autoconnect = self.page_autoconnects();
+        let _ = self.with_tool(|t, cx| {
+            t.as_any_mut()
+                .and_then(|a| a.downcast_mut::<IpTool>())
+                .map(|ip| ip.go_on((shape, target), copies, autoconnect, cx))
+        });
+        self.announce_tool();
+        true
     }
 
     /// P while the Wire tool routes: `connection.draw_to_ip` at the routed end (one transaction, one undo step).

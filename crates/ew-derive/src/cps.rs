@@ -176,6 +176,16 @@ pub fn base_cp_designation(q: &Q, key: Id<Function>, idx: u16) -> Option<String>
         .map(|c| c.designation)
 }
 
+/// The level (deck, doc 08 §6.3) of connection point `idx` on `function`, as its part or definition names it; 1 for a
+/// point without a level.
+pub fn cp_level(q: &Q, function: Id<Function>, idx: u16) -> u8 {
+    q.get::<FunctionCps>(function)
+        .iter()
+        .find(|c| c.idx == idx)
+        .and_then(|c| c.level)
+        .unwrap_or(1)
+}
+
 /// The fluid ports of a device whose role `takes` takes, in function ID and CP order: a port is known by the role its
 /// function definition gives it, never by the name that is printed at it, which a part or a person may change.
 pub fn ports_of_role(
@@ -495,12 +505,15 @@ fn box_pin_cps(q: &Q, f: Id<Function>, cps: &mut Vec<Cp>) {
     cps.sort_by_key(|c| c.idx);
 }
 
-/// The CPs of the first part pattern among the device's own parts (black boxes): an added part (`PartUse.added`, an
-/// auxiliary block) never gives a box its pins.
+/// The CPs of the first part pattern in the function's part-use group (the device's own parts for an own box, or the
+/// matching added part for a box added with one): another group's part never gives a box its pins.
 fn pattern_cps(q: &Q, function: &Function) -> Option<Vec<Cp>> {
     let device = q.devices().get(function.device?)?;
     let parts = q.parts();
-    device.parts.iter().filter(|u| u.added.is_none()).find_map(|u| {
+    let group = function
+        .added
+        .filter(|n| device.parts.iter().any(|u| u.added == Some(*n)));
+    device.parts.iter().filter(|u| u.added == group).find_map(|u| {
         let part = parts.get(u.part.copy)?;
         let pattern = &part.item.cp_pattern;
         (!pattern.is_empty()).then(|| {

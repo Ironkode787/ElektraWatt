@@ -829,6 +829,7 @@ impl Area<State> {
             let occupancy = OccupancyParam::Valve {
                 state: ValveStateParam::Used,
                 part: Some(Id::from_uuid(part.copy)),
+                part_variant: None,
             };
             let run = self.occupancy_params(module, position, occupancy);
             let out = self.rack_commit(Some(place), &run);
@@ -1147,6 +1148,7 @@ impl Area<State> {
                     ("replace", Some(x)) => OccupancyParam::Valve {
                         state: ValveStateParam::Used,
                         part: Some(Id::from_uuid(x.copy)),
+                        part_variant: None,
                     },
                     _ => return Outcome::refused(key!("reason-rack-position")),
                 };

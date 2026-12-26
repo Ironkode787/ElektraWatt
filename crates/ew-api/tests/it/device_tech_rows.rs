@@ -259,3 +259,27 @@ fn a_devices_row_reads_a_value_as_the_parts_field_does() {
     common::run_cmd(&mut s, &cmd.name, cmd.params);
     assert_eq!(row(&s, "rated_current"), Some(("10 A".to_owned(), false)));
 }
+
+/// A protective device whose part is not of kind `device` (e.g. a configured part or a fuse terminal) without a stated
+/// Rated current still offers the Rated current row in Properties, so EW-POT-025's quick fix can open and fill it.
+#[test]
+fn a_protective_device_with_a_non_device_part_still_has_a_rated_current_row() {
+    let mut s = common::sample();
+    let (copy, mut doc) = common::own_breaker(&s, "10");
+    doc["kind"] = json!("configured");
+    doc["tech_data"] = json!([]);
+    let parsed = ew_schema::LibDocument::from_value(doc.clone()).expect("a part document");
+    doc["sha256"] =
+        json!(ew_schema::Sha256(ew_format::library_copy_hash(&parsed).expect("a hash")).to_string());
+    let f1 = s.resolve_reference("tag:-102F1").expect("-102F1").to_string();
+    common::run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [f1], "path": "parts",
+               "value": [{"part": {"copy": copy}, "qty": "1"}], "copies": [doc]}),
+    );
+    assert_eq!(row(&s, "rated_current"), Some((String::new(), true)));
+    let cmd = typed(&s, "rated_current", "16 A").expect("16 A reads");
+    common::run_cmd(&mut s, &cmd.name, cmd.params);
+    assert_eq!(row(&s, "rated_current"), Some(("16 A".to_owned(), true)));
+}

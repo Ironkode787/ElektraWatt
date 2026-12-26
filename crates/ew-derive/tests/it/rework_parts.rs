@@ -213,6 +213,36 @@ fn a_device_no_longer_fitted_is_removed() {
     assert_eq!(items[0].subject, ReworkSubject::Device(id(BREAKER)));
 }
 
+/// Without a layout too a new thing's row says what goes in and where: its part, one a person made himself, with what
+/// comes beside it, and its page; a cable its part. One without a part says that none is chosen.
+#[test]
+fn a_new_thing_names_its_part_and_its_page() {
+    let mut base = release();
+    let gone = [BREAKER, BREAKER + 0x1000, BREAKER + 0x2000, CABLE].map(uid);
+    base.records.retain(|r| gone.iter().all(|g| r["id"] != json!(g)));
+    let new = |parts: Value| {
+        let (_, rows) = work_on(&base, |fx| {
+            *fx = release();
+            uses(fx, BREAKER, parts);
+        });
+        rows
+    };
+    let beside = json!([{"part": {"copy": uid(NEW)}, "qty": "1"},
+                        {"part": {"copy": uid(BLOCK)}, "qty": "2", "added": 1}]);
+    assert_eq!(
+        new(beside),
+        [
+            (
+                ReworkAction::MountDevice,
+                "see page 201; NEW-1, 2 × BLOCK-1".to_owned()
+            ),
+            (ReworkAction::AddCable, "LEAD-1".to_owned()),
+        ]
+    );
+    let bare = new(json!([]));
+    assert_eq!(bare[0].1, "see page 201; no part is chosen for it");
+}
+
 /// A cable cut to another length: its part is the same, its metres are no pieces.
 #[test]
 fn a_cable_of_another_length_is_checked() {

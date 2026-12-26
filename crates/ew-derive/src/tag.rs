@@ -349,6 +349,47 @@ pub fn tag_against(q: &Q, device: Id<Device>, context: Id<Device>) -> String {
     }
 }
 
+/// How a text writes the devices it names, a terminal's at a level: by their short tags ([`short_names`]), or as places
+/// that a list fills where it is printed ([`list_tag`]). Empty for a device without a tag.
+pub type Naming<'a> = dyn Fn(Id<Device>, Option<u8>) -> String + 'a;
+
+/// The [`Naming`] by short tags ([`level_short_tag`]).
+pub fn short_names(q: &Q) -> impl Fn(Id<Device>, Option<u8>) -> String + '_ {
+    |device, level| level_short_tag(q, device, level)
+}
+
+/// The tag of `device`, a terminal's at the level `level`, where a list names it in a text: without the structure
+/// `heading` its page prints ([`crate::list_display_structure`]), so a location is left out only where the heading says
+/// it (doc 09 §3.6); a CSV has no heading, the empty structure. Empty for a device without a tag.
+pub fn list_tag(q: &Q, device: Id<Device>, level: Option<u8>, heading: &ResolvedStructure) -> String {
+    level_tag(q, device, level)
+        .map(|t| t.displayed(heading))
+        .unwrap_or_default()
+}
+
+/// The [`Naming`] of a list under `heading` ([`list_tag`]).
+pub fn list_names<'a>(
+    q: &'a Q,
+    heading: &'a ResolvedStructure,
+) -> impl Fn(Id<Device>, Option<u8>) -> String + 'a {
+    |device, level| list_tag(q, device, level, heading)
+}
+
+/// `tag`, of one end of a wire that a marker names, without the structure it shares with the device `other` at the other end; its location only where
+/// that one has a location of its own. Without a tag at the other end, without structure.
+pub(crate) fn beside(q: &Q, tag: &Tag, other: Option<Id<Device>>) -> String {
+    let Some(far) = other.and_then(|d| q.get::<DeviceTag>(d).as_ref().clone()) else {
+        return tag.short();
+    };
+    let mut against = far.structure;
+    if against.node(Aspect::Location).is_none()
+        && let Some(own) = tag.structure.slots.get(&Aspect::Location)
+    {
+        against.slots.insert(Aspect::Location, own.clone());
+    }
+    tag.displayed(&against)
+}
+
 /// The short tag of the terminal `device` at a connection point of level `level` (doc 08 §6.3): its strip and the
 /// level's designation (`-X1:11`, the second level of the block `-X1:10`); [`short_tag`] for a device that is no
 /// terminal, for a level designated by its terminal's designation and for a tag without one (a frozen tag).
@@ -502,7 +543,7 @@ fn applied_scheme<'a>(
 }
 
 fn product_designation(q: &Q, id: Id<Device>, dev: &Device) -> (String, Option<String>, bool, TagSource) {
-    if let Some(frozen) = &dev.tag.frozen {
+    if let Some(frozen) = dev.frozen_tag() {
         let sign = !matches!(frozen.sign, TagSign::Hidden);
         return (frozen.text.as_str().to_owned(), None, sign, TagSource::Frozen);
     }

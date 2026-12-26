@@ -114,6 +114,52 @@ fn an_eplan_report_says_what_it_left_out_in_both_languages() {
         "the level “x” of “-X1:2” is no number: taken as 1",
         "de etage “x” van “-X1:2” is geen getal: als 1 genomen",
     );
+    let input = ImportInput::new("terminals.csv", b"Terminal strip;Terminal\n-X1;PEN\n".to_vec()).unwrap();
+    let batch = eplan::report_batch(&input, &map, "terminals-en").unwrap();
+    reads(
+        &batch.report.entries,
+        "EW-IMP-008",
+        "“-X1:PEN” comes in as an ordinary terminal. Give its potential the type PEN.",
+        "“-X1:PEN” komt binnen als gewone klem. Geef de potentiaal ervan het type PEN.",
+    );
+}
+
+/// An EPLAN file with more findings than its report lists ends with how many are left out: a report, and a file of
+/// parts, of which one's tube names a colour that is no code.
+#[test]
+fn an_eplan_file_says_how_many_findings_it_does_not_list() {
+    let (en, nl) = (
+        "5 further findings not listed (at most 1000 per file)",
+        "5 verdere bevindingen niet vermeld (hoogstens 1000 per bestand)",
+    );
+    let rows: String = (1..=1004).map(|n| format!("-X1;{n};x\n")).collect();
+    let map = eplan::report_presets()
+        .remove("terminals-en")
+        .expect("a shipped preset");
+    let diagram = format!("Terminal strip;Terminal;Level\n{rows}");
+    let input = ImportInput::new("terminals.csv", diagram.into_bytes()).unwrap();
+    let batch = eplan::report_batch(&input, &map, "terminals-en").unwrap();
+    reads(&batch.report.entries, "EW-IMP-001", en, nl);
+
+    let tube = r#"<part P_ARTICLE_PARTNR="TUB-1" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_PRODUCTSUBGROUP="82">
+        <functiontemplate connectionDesignation="BL" functiondefinition="4.1.15"/></part>"#;
+    let parts: String = (1..=1004)
+        .map(|n| {
+            format!(
+                r#"<part P_ARTICLE_PARTNR="P-{n}" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_WIDTH="wide"/>"#
+            )
+        })
+        .collect();
+    let xml = format!("<partsmanagement>{tube}{parts}</partsmanagement>");
+    let input = ImportInput::new("parts.xml", xml.into_bytes()).unwrap();
+    let read = ew_import_eplan::read_parts(&input, &eplan::FndefMap::shipped(), &Default::default()).unwrap();
+    reads(
+        &read.entries,
+        "EW-IMP-002",
+        "the colour “BL” of the tube “TUB-1” is no colour code of ElektraWatt. Choose a colour on the part.",
+        "de kleur “BL” van de slang “TUB-1” is geen kleurcode van ElektraWatt. Kies een kleur bij het artikel.",
+    );
+    reads(&read.entries, "EW-IMP-001", en, nl);
 }
 
 /// A DXF drawing without a unit read in the unit its user chose: the unit is a word of the program, the file's name is
@@ -140,6 +186,54 @@ fn a_dxf_drawing_says_which_unit_it_was_read_in_in_both_languages() {
         "EW-IMP-257",
         "plan.dwg was converted to DXF by the ODA File Converter before the import.",
         "plan.dwg is voor de import door de ODA File Converter naar DXF omgezet.",
+    );
+    // One dropped item, unsupported entity or pattern hatch reads singular; two read plural.
+    let one = "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n\
+        0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n0\nLAYER\n2\nOLD\n70\n1\n62\n7\n0\nENDTAB\n0\nENDSEC\n\
+        0\nSECTION\n2\nENTITIES\n\
+        0\nLINE\n8\n0\n10\n0\n20\n0\n11\n10\n21\n0\n\
+        0\nLINE\n8\nOLD\n10\n0\n20\n1\n11\n10\n21\n1\n\
+        0\n3DSOLID\n8\n0\n\
+        0\nHATCH\n8\n0\n2\nANSI31\n70\n0\n71\n0\n91\n1\n92\n3\n72\n0\n73\n1\n93\n4\n\
+        10\n0\n20\n0\n10\n5\n20\n0\n10\n5\n20\n5\n10\n0\n20\n5\n97\n0\n75\n0\n76\n1\n98\n0\n\
+        0\nENDSEC\n0\nEOF\n";
+    let converted = convert_dxf("one.dxf", one.as_bytes(), &DxfOptions::default()).unwrap();
+    reads(
+        &converted.entries,
+        "EW-IMP-004",
+        "1 item on the layer OLD, which is off or frozen, was not imported.",
+        "1 item op de laag OLD, die uit of bevroren is, is niet geïmporteerd.",
+    );
+    reads(
+        &converted.entries,
+        "EW-IMP-253",
+        "1 entity of the type 3DSOLID was not imported.",
+        "1 object van het type 3DSOLID is niet geïmporteerd.",
+    );
+    reads(
+        &converted.entries,
+        "EW-IMP-255",
+        "1 hatch in the pattern ANSI31 was reduced to its outline.",
+        "1 arcering met het patroon ANSI31 is teruggebracht tot de omtrek.",
+    );
+    let two = one
+        .replace(
+            "0\nLINE\n8\nOLD\n10\n0\n20\n1\n11\n10\n21\n1\n",
+            "0\nLINE\n8\nOLD\n10\n0\n20\n1\n11\n10\n21\n1\n0\nLINE\n8\nOLD\n10\n0\n20\n2\n11\n10\n21\n2\n",
+        )
+        .replace("0\n3DSOLID\n8\n0\n", "0\n3DSOLID\n8\n0\n0\n3DSOLID\n8\n0\n");
+    let converted = convert_dxf("two.dxf", two.as_bytes(), &DxfOptions::default()).unwrap();
+    reads(
+        &converted.entries,
+        "EW-IMP-004",
+        "2 items on the layer OLD, which is off or frozen, were not imported.",
+        "2 items op de laag OLD, die uit of bevroren is, zijn niet geïmporteerd.",
+    );
+    reads(
+        &converted.entries,
+        "EW-IMP-253",
+        "2 entities of the type 3DSOLID were not imported.",
+        "2 objecten van het type 3DSOLID zijn niet geïmporteerd.",
     );
 }
 
@@ -283,6 +377,20 @@ fn an_eplan_report_without_a_column_the_map_needs_is_refused_in_both_languages()
         &e,
         "malformed input: the map's column “Terminal” (Designation) is not in the table",
         "onjuiste invoer: de kolom “Terminal” (Aanduiding) van de koppeling staat niet in de tabel",
+    );
+    // A column the map names that stands twice is refused, as the parts import refuses it; another one may.
+    let table = |text: &str| {
+        let input = ImportInput::new("terminals.csv", text.as_bytes().to_vec()).unwrap();
+        eplan::report_batch(&input, &map, "terminals-en")
+    };
+    assert!(table("Terminal strip;Terminal;Note;Note\n-X1;1;a;b\n").is_ok());
+    let Err(ew_api::import::Refusal::Import(e)) = table("Terminal strip;Terminal;Terminal\n-X1;1;2\n") else {
+        panic!("a refusal")
+    };
+    refused(
+        &e,
+        "malformed input: the column “Terminal” appears more than once",
+        "onjuiste invoer: de kolom “Terminal” komt meer dan eens voor",
     );
 }
 

@@ -7,7 +7,6 @@
 use std::sync::Arc;
 
 use ew_api::output::{PlaceCatalogue, Uuid};
-use serde_json::Value;
 
 use super::Whole;
 use crate::actions::ActionItem;
@@ -18,7 +17,7 @@ use crate::shell::tools::IpPoint;
 use crate::shell::{FormDialog, Outcome};
 use crate::strings::Key;
 use crate::tools::black_box::BoxCpAt;
-use crate::tools::{CanvasEvent, Chooser, Ghost, Picker, PickerMode, Tool, ToolCx};
+use crate::tools::{CanvasEvent, Chooser, Ghost, PartChoice, Picker, PickerMode, PortsOf, Tool, ToolCx};
 
 impl Whole {
     /// schematic's `accessory_form_follow`.
@@ -41,24 +40,32 @@ impl Whole {
     pub(in crate::shell) fn arm_part_ports(
         &mut self,
         cat: &PlaceCatalogue,
-        pi: usize,
+        choice: PartChoice,
         letter: Option<String>,
     ) -> Outcome {
         self.lens_mut::<schematic::State>()
-            .arm_part_ports(cat, pi, letter)
+            .arm_part_ports(cat, choice, letter)
+    }
+    /// schematic's `arm_part`.
+    pub(in crate::shell) fn arm_part(
+        &mut self,
+        choice: PartChoice,
+        template: u16,
+        letter: Option<String>,
+    ) -> Outcome {
+        self.lens_mut::<schematic::State>()
+            .arm_part(choice, template, letter)
     }
     /// schematic's `arm_ports`.
     pub(in crate::shell) fn arm_ports(
         &mut self,
         cat: &PlaceCatalogue,
-        target: Value,
-        label: String,
+        of: PortsOf,
         interfaces: &[ew_api::output::CatalogueInterface],
         shape: ew_api::output::BusSymbolShape,
-        part: Option<ew_api::output::Uuid>,
     ) -> Outcome {
         self.lens_mut::<schematic::State>()
-            .arm_ports(cat, target, label, interfaces, shape, part)
+            .arm_ports(cat, of, interfaces, shape)
     }
     /// schematic's `arm_terminal_box`.
     pub(in crate::shell) fn arm_terminal_box(&mut self, terminal: Uuid) -> Outcome {
@@ -85,6 +92,14 @@ impl Whole {
     pub(in crate::shell) fn cable_size_note(&self, form: &crate::shell::FormDialog) -> Option<String> {
         self.lens::<schematic::State>().cable_size_note(form)
     }
+    /// schematic's `cable_option_heading`.
+    pub(in crate::shell) fn cable_option_heading(
+        &self,
+        form: &crate::shell::FormDialog,
+        choice: &str,
+    ) -> Option<String> {
+        self.lens::<schematic::State>().cable_option_heading(form, choice)
+    }
     /// schematic's `cable_tick_set`.
     pub(in crate::shell) fn cable_tick_set(&self) -> bool {
         self.lens::<schematic::State>().cable_tick_set()
@@ -104,6 +119,15 @@ impl Whole {
     /// schematic's `chooser_object`.
     pub fn chooser_object(&self) -> Option<ew_dl::EntityRef> {
         self.lens::<schematic::State>().chooser_object()
+    }
+    /// schematic's `commit_to_strip`.
+    pub(in crate::shell) fn commit_to_strip(
+        &mut self,
+        cmd: &ew_api::AnyCommand,
+        terminals: &[Uuid],
+    ) -> Outcome {
+        self.lens_mut::<schematic::State>()
+            .commit_to_strip(cmd, terminals)
     }
     /// schematic's `commit_from_host`.
     pub(in crate::shell) fn commit_from_host(&mut self, cmd: &dyn ew_api::DynCommand) -> Outcome {
@@ -148,6 +172,10 @@ impl Whole {
     /// schematic's `join_device_ref`.
     pub(in crate::shell) fn join_device_ref(&self, text: &str) -> Result<Uuid, String> {
         self.lens::<schematic::State>().join_device_ref(text)
+    }
+    /// schematic's `mark_before_commit`.
+    pub(in crate::shell) fn mark_before_commit(&mut self) {
+        self.lens_mut::<schematic::State>().mark_before_commit()
     }
     /// schematic's `marker_fields`.
     pub fn marker_fields(&self) -> Option<(String, String)> {
@@ -201,6 +229,18 @@ impl Whole {
     pub fn supply_in_link(&self) -> Option<ActionItem> {
         self.lens::<schematic::State>().supply_in_link()
     }
+    /// schematic's `element_link`.
+    pub fn element_link(&self) -> Option<ActionItem> {
+        self.lens::<schematic::State>().element_link()
+    }
+    /// schematic's `element_to_say`.
+    pub(crate) fn element_to_say(&self) -> bool {
+        self.lens::<schematic::State>().element_to_say()
+    }
+    /// schematic's `element_form_follow`.
+    pub(in crate::shell) fn element_form_follow(&mut self, changed: &str) {
+        self.lens_mut::<schematic::State>().element_form_follow(changed)
+    }
     /// schematic's `potential_picked`.
     pub(crate) fn potential_picked(&self) -> Option<Uuid> {
         self.lens::<schematic::State>().potential_picked()
@@ -225,13 +265,13 @@ impl Whole {
     pub(in crate::shell) fn supply_place_from_tool(&mut self, at: (i64, i64)) -> Outcome {
         self.lens_mut::<schematic::State>().supply_place_from_tool(at)
     }
+    /// schematic's `ip_goes_on`.
+    pub(in crate::shell) fn ip_goes_on(&mut self) -> bool {
+        self.lens_mut::<schematic::State>().ip_goes_on()
+    }
     /// schematic's `sync_ip_project`.
     pub(in crate::shell) fn sync_ip_project(&mut self) {
         self.lens_mut::<schematic::State>().sync_ip_project()
-    }
-    /// schematic's `take_back_new_page`.
-    pub(in crate::shell) fn take_back_new_page(&mut self, back: Option<&str>) {
-        self.lens_mut::<schematic::State>().take_back_new_page(back)
     }
     /// schematic's `terminal_form_follow`.
     pub(in crate::shell) fn terminal_form_follow(&mut self, changed: &str) {
@@ -246,9 +286,7 @@ impl Whole {
         self.lens::<schematic::State>().text_bind()
     }
     /// schematic's `text_edit_target`.
-    pub(crate) fn text_edit_target(
-        &self,
-    ) -> Result<(ew_api::output::Uuid, (i64, i64), String), Key<'static>> {
+    pub(crate) fn text_edit_target(&self) -> Result<(ew_api::output::Uuid, (i64, i64)), Key<'static>> {
         self.lens::<schematic::State>().text_edit_target()
     }
     /// schematic's `text_popup`.

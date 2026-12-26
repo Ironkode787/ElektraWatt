@@ -860,6 +860,7 @@ impl Area<State> {
             rows,
             lead: None,
             made: None,
+            title: None,
         };
         self.preview_host_card_as(&plan.command, key!("reason-library-update"), origin)
     }

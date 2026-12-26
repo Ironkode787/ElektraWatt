@@ -1007,6 +1007,7 @@ fn release(revision: Id<Revision>) -> ReleaseRevision {
             sha256: Sha256([7; 32]),
         }],
         page_digests: [(PAGE_101, ew_schema::Digest128(0x0123))].into_iter().collect(),
+        page_digest_recipe: Some(2),
         changed_pages: vec![PAGE_101],
         archive: ReleasedArchive {
             name: "V2.0.ewarchive".into(),
@@ -1100,6 +1101,7 @@ fn release_stamps_the_signed_off_revision_from_a_person_only() {
             .and_then(|d| d.get(&PAGE_101).copied()),
         Some(ew_schema::Digest128(0x0123))
     );
+    assert_eq!(record.page_digest_recipe, Some(2));
     let packs = record.rule_packs.clone().expect("packs");
     assert_eq!(packs.len(), 1);
     assert_eq!(packs[0].sha256, Some(Sha256([7; 32])));

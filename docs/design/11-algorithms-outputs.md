@@ -177,7 +177,8 @@ typed, and the fitting of the end that moved, so a typed tube keeps its length a
 **The fittings that fit** an open end (§2.4 rule 8) are the fitting parts of the project, of My parts and of the
 installed libraries whose `fluid.fitting.port_thread` is the port's `thread` and whose `tube_od` is the tube's
 effective outer diameter; the port's data is read as EW-FL-006 reads it (`port_data`, §2.6 rule 7a). Which ends are
-open `ew_derive::tube_ends` alone says; EW-FL-030 reads it too. They are
+open `ew_derive::tube_ends` alone says; EW-FL-030 reads it too, with the ends listed for
+want of a thread. They are
 ordered by (`form` other than straight, then the project before My parts before a library, then the part number
 in natural order), and the first is proposed. `fitting_proposal(tubes)` returns the open ends grouped by thread and
 outer diameter with that order's parts, and the listed ends with why (no thread, no part, no tube size).
@@ -300,7 +301,7 @@ reports state that checks do not replace engineering verification (NFR-COMP-04).
 | EW-FL-027 | Device with a port closed with a plug that has no part ([11](11-printed.md) §8.4 rule 12) | FR-FLU-028 | o r | warning | 0.5.0 |
 | EW-FL-028 | Sensor on a cylinder drawn without a magnetic piston (§8.4 rule 20) | FR-FLU-046 | o r | info | 0.5.0 |
 | EW-FL-029 | Valve and terminal whose parts name a working port differently (§2.6 rule 7a) | FR-FLU-046 | o r | warning | 0.5.0 |
-| EW-FL-030 | Tube end at a threaded port without a fitting | FR-FLU-046 | o r | warning | 0.5.0 |
+| EW-FL-030 | Tube end without a fitting at a threaded port, or at one with no thread or push-in size | FR-FLU-046 | o r | warning | 0.5.0 |
 | EW-FL-031 | An end that does not go together with what it meets ([11](11-port-ends.md) §2.8 rule 22) | FR-FLU-031 | o r | warning | 0.5.0 |
 | EW-FL-032 | Flow control in the line whose part does not say how it connects (§2.8 rule 23) | FR-FLU-031 | o r | info | 0.5.0 |
 
@@ -539,7 +540,7 @@ takes `copies`), as the Tube part row does. A tube's Tube length chip reads "est
 
 The device's fluid actions stand on its symbol's menu as on
 its rows, so a valve terminal's box offers Add valve and Generate overview…. **Add valve at position n** is the window
-action `fluid.valve_add {module, position}`: one `valve.set_occupancy` with the part of the terminal's other valves,
+action `fluid.valve_add {module, position}`: one `valve.set_occupancy` with the part and variant of the terminal's other valves,
 else the system libraries' valve for its positions (the first by part number of the parts that name solenoids the
 module's map names, with no PLC section and no CP pattern, embedded in the same step; `Session::fluid_menu`), then the
 new valve's symbol on the pointer (`place.pick` of its main function) when the page shown takes it, and a toast that
@@ -612,7 +613,7 @@ alike (ADR-0018, FR-EXP-002).
 
 | Row source | Columns |
 |---|---|
-| Tube list (FR-FLU-012, 1.0) | tag, from DT:port (role), to DT:port (role), medium with the pressure in the tube, line kind, od×id, material, colour, tube part, length + source (typed, estimate, missing), fittings A/B, location change, page/cell; then its notes ([11](11-printed.md) §8.4 rule 22) |
+| Tube list (FR-FLU-012, 1.0) | tag, from DT:port (role), to DT:port (role), medium with the pressure in the tube, line kind, od×id, material, colour, tube part, length + source (typed, estimate, missing), fittings A/B, location change, page/cell; then its notes ([11](11-printed.md) §8.4 rule 22). The roles, the line kind and the length's source are offered in List columns and not printed by default, as the Tube table hides them; the file has them |
 | Tube cut list (FR-FLU-013, 1.0) | the Tubes group of the cut list ([13](13-workshop-lists.md) §9.3): one row per tube, by its name, the tubes of one tube part (else material, od×id and colour) and piece length together: the cut length (length and the allowance at both ends) rounded up to the cut increment, total, an estimate after "≈"; after each part's pieces its order row: pieces, total, order length |
 | Tube labels (FR-FLU-013, 1.0) | per tube end: text by marking scheme (tag, or destination "-203Q1:A" / "-201U3-Q1:2"), marker part (the stock's first marker that marks tubes) |
 | Valve-terminal configuration (FR-FLU-015, 1.0) | position, module DT, module part, order code, valve DT, valve part, solenoids, channel and address, function text / process tag, occupancy and state (what is on the position, with a state other than the default: "valve", "valve, spare"; never that a valve is used), drawn at |
@@ -636,7 +637,7 @@ the place of its main representation (a module of inputs: its card). A valve's *
 else "Spare" where it is set spare, else the text of the actuator it drives, as the I/O list prints it at the valve's output ([10](10-plc-behaviour.md)
 §3.4); the process tag has a column of its own. The tube
 list prints lengths in metres, an estimate after "≈" with the source "estimate", a typed one with
-"entered by hand", none as "—" with "missing". The cut list's Tubes group counts the pieces of each tube part and length;
+"entered by hand", none as "length missing" with "missing". The cut list's Tubes group counts the pieces of each tube part and length;
 after the pieces of a part (else of a material, size and colour) stands its **order row**: Part number and
 Description as its pieces', For "Order length" ("Bestellengte"), Pieces their count, Total m their total, and the
 cut list's column **Order m** ("Bestel m", empty in every other row) that total rounded up to the part's order
@@ -682,11 +683,11 @@ allowance in Nl/min), one row per other supply that counts air its units pass ("
 10) and one row per unit in natural tag order ("-201X1 · EW-GEN-AIR-1 · nominal flow 1 500 l/min · passes
 40.1 Nl/min · 3 %"). Then the group No medium (its header a heading row as well), with any supply the row All
 supplies (the last row of the table), and the **notes**, rows after the last group that print on the last page and
-in the CSV and XLSX. **The page prints eleven columns**: Consumer, Part, Cylinder, Pressure bar, Force adv. N, Force retr. N, Cycles/min, Air/cycle Nl, Air/min
-Nl/min, Nominal flow l/min and Note, the tab's own; Function text, Cylinder Nl and Tubes Nl are offered in List
-columns…: the house table has no room for fourteen. A number column is as wide as
+in the CSV and XLSX. **The page prints twelve columns**: Consumer, Part, Cylinder, Pressure bar, Force adv. N, Force retr. N, Load N, Cycles/min, Air/cycle Nl, Air/min
+Nl/min, Nom. l/min and Note, the tab's own and Cylinder; Function text, Cylinder Nl and Tubes Nl are offered in List
+columns…: the house table has no room for fifteen. A number column is as wide as
 its heading at the full size in the wider of English and Dutch, and the texts share the rest, so the headings print
-at one size; the CSV and XLSX carry all fourteen. The notes:
+at one size; the CSV and XLSX carry all fifteen. The notes:
 
 1. "Average demand at the cycles per minute typed for each actuator, in litres of free air at 1.013 bar (Nl), at the
    working pressure that reaches each port." ("Gemiddelde vraag bij de cycli per minuut die voor elke actuator zijn

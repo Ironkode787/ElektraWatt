@@ -19,7 +19,9 @@ In a copy of the sample project, freeze two wires to the same number.
 
 ## How to fix
 
-The frozen flag is on the wire's number row in the property grid. There is no quick fix.
+The frozen flag is on the wire's number row in the property grid. Where every wire with the number is on one potential,
+as QElectroTech numbers them, the quick fix Number wires by potential keeps the number: every wire of a potential then
+prints the potential's.
 
 ## Waiving
 

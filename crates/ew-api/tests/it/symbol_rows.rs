@@ -504,7 +504,8 @@ fn a_column_closes_only_with_its_kept_lines() {
         let corner =
             |x: i64, y: i64| ew_units::Rect::from_point(Pt2::new(ew_units::Nm(at(x)), ew_units::Nm(y)));
         let kept = corner(-40, top).union(corner(-3, top + at(5)));
-        ew_derive::slot_places(symbol, ew_units::Orient2::R0, |i| match i {
+        let high = |_: &_| ew_derive::line_height(ew_units::Nm(at(4)), &ew_schema::Typeface::Standard);
+        ew_derive::slot_places(symbol, ew_units::Orient2::R0, high, |i| match i {
             1 => SlotLine::Quiet,
             3 => SlotLine::Kept(kept),
             _ => SlotLine::Prints,
@@ -517,6 +518,58 @@ fn a_column_closes_only_with_its_kept_lines() {
         "kept on the second line: closed"
     );
     assert_eq!(data(1), symbol.text_slots[2].pos, "kept on the third: as drawn");
+}
+
+/// §5.6.1: the lines of a symbol of his own, drawn half a step, a step or a step and a quarter apart, level or reading
+/// upward: each stands where he drew it, or where the one before it ends, and the check names none.
+#[test]
+fn lines_drawn_close_print_line_under_line() {
+    for (n, (apart, upward)) in (0..).zip([
+        (2, false),
+        (2, true),
+        (4, false),
+        (4, true),
+        (5, false),
+        (5, true),
+    ]) {
+        let what = format!("{apart} quarters of a step apart, upward {upward}");
+        let mut sheet = Sheet::new(9411 + n);
+        let slot = |kind: &str, n: i64| {
+            if upward {
+                let pos = [at(6 + apart * n), at(6)];
+                json!({"kind": kind, "pos": pos, "rot": 90_000, "align": "top_left", "visible": true})
+            } else {
+                json!({"kind": kind, "pos": [at(-3), at(apart * n)], "align": "top_right", "visible": true})
+            }
+        };
+        let slots = json!([slot("tag", 0), slot("tech_data", 1), slot("function_text", 2)]);
+        let id = own_symbol(&mut sheet.s, "example.close", false, &slots);
+        let lamp = sheet.draw_copy(&id, (20, 15), &new_device("P"), Vec::new());
+        sheet.set(lamp, "tech_data", json!([{"key": "curve", "value": "24 V"}]));
+        sheet.set(lamp, "function_text", "Running");
+        let mut boxes: Vec<(u16, ew_units::Rect)> = (sheet.s.page_slot_texts("1").iter())
+            .filter(|t| t.rep == lamp)
+            .map(|t| (t.slot, t.rect))
+            .collect();
+        boxes.sort_by_key(|b| b.0);
+        assert_eq!(boxes.len(), 3, "{what}");
+        // Down the text: down the page, or to the right.
+        let first = if upward { at(4 * 20 + 6) } else { at(4 * 15) };
+        let mut ends = first;
+        for (n, (_, r)) in (0..).zip(boxes) {
+            let (begin, end) = if upward {
+                (r.min().x.0, r.max().x.0)
+            } else {
+                (r.min().y.0, r.max().y.0)
+            };
+            let off = begin - ends.max(first + at(apart * n));
+            // (But for what a box is rounded up by to a sixteenth of a step.)
+            assert!((-2..=at(1) / 2).contains(&off), "{what}: line {n} {off} nm off");
+            ends = end;
+        }
+        let found = sheet.s.layout_report(Some("1")).expect("the page");
+        assert!(found[0].texts_on_texts.is_empty(), "{what}");
+    }
 }
 
 /// Three lamps in a row, ten steps apart, each with its function text: drawn with a starter lamp or an own one.

@@ -10,7 +10,7 @@ use crate::common::{Tmp, done, form};
 use ew_viewmodel::ew_api::library::LibraryTiers;
 use ew_viewmodel::navigators::{NavKind, NavRole};
 use ew_viewmodel::shell::parts_place_state::Origin;
-use ew_viewmodel::shell::{Mode, ShellModel};
+use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
 use serde_json::json;
 
 /// The open part's number and the field it was opened at.
@@ -131,11 +131,7 @@ fn a_refusal_for_his_cabinet_without_a_depth_opens_parts_at_depth() {
         |s| s.dispatch("layout.surface_page", &json!({"surface": bottom})),
         |_| false,
     );
-    assert_ne!(
-        out,
-        ew_viewmodel::shell::Outcome::Done,
-        "a bottom without a depth"
-    );
+    assert_ne!(out, Outcome::Done, "a bottom without a depth");
     let toast = s.toast().cloned().expect("the refusal's toast");
     assert_eq!(toast.actions(), ["edit_part"]);
     assert_eq!(toast.label("edit_part"), "Edit part\u{2026}");
@@ -229,12 +225,163 @@ fn his_own_of_a_starter_part_goes_to_the_devices_that_use_it() {
     // A part no device uses, and one of several.
     assert_eq!(own(&mut s, "EW-GEN-CBL-17", "OWN-CBL-C"), "Save");
     done(&mut s, "parts.discard", json!({}));
+    done(&mut s, "parts.back", json!({}));
     let several = users_of(&mut s, "EW-GEN-CYS-1").len();
     assert!(several > 1);
     assert_eq!(
         own(&mut s, "EW-GEN-CYS-1", "OWN-CYS"),
         format!("Save and use for {several} devices")
     );
+    s.shutdown();
+}
+
+/// A starter part looked up in Parts and taken as the example of a part of his own: Save is the main button, Save and
+/// use for the devices of the starter part stands beside it and still gives his to them.
+#[test]
+fn his_own_of_a_part_he_looked_up_as_an_example_is_saved_first() {
+    let tmp = Tmp::new("own-from-example");
+    let mut s = tmp.sample_in(Mode::Gui, true, "904");
+    done(&mut s, "parts.open", json!({}));
+    done(&mut s, "parts.open", json!({"part": "EW-GEN-CBL-17"}));
+    done(&mut s, "parts.own", json!({}));
+    for (f, v) in [("manufacturer", "Example"), ("part_number", "OWN-CBL-X")] {
+        done(&mut s, "parts.field", json!({"field": f, "value": v}));
+    }
+    let place = s.parts_place().expect("Parts");
+    assert_eq!(place.save_label(), "Save");
+    let beside = place.sheet.as_ref().and_then(|o| o.use_label());
+    assert_eq!(beside.as_deref(), Some("Save and use for -101W1"));
+    done(&mut s, "parts.save", json!({"use": true}));
+    assert_eq!(users_of(&mut s, "OWN-CBL-X"), ["-101W1"]);
+    s.shutdown();
+}
+
+/// Another cable for -101W1, his own and thicker: what follows names the cores that take the new size, under Wires.
+#[test]
+fn a_thicker_cable_says_which_cores_change() {
+    let tmp = Tmp::new("thicker-cable");
+    let mut s = tmp.sample_in(Mode::Gui, true, "101");
+    done(&mut s, "parts.open", json!({"part": "EW-GEN-CBL-17"}));
+    done(&mut s, "parts.own", json!({}));
+    for (field, value) in [
+        ("manufacturer", "Example"),
+        ("part_number", "OWN-CBL-6"),
+        ("cable.csa", "6"),
+    ] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    save(&mut s);
+    done(&mut s, "parts.back", json!({}));
+    done(&mut s, "select.set", json!({"refs": ["tag:-101W1"]}));
+    done(&mut s, "part.choose", json!({"use": 0}));
+    done(&mut s, "part.search", json!({"text": "OWN-CBL-6"}));
+    let idx = match s.dialog() {
+        Some(ew_viewmodel::shell::Dialog::Parts(
+            ew_viewmodel::shell::parts::dialogs::PartsDialog::PartChoose(c),
+        )) => (c.offers.iter())
+            .position(|o| o.part_number == "OWN-CBL-6")
+            .expect("his cable is offered"),
+        other => panic!("the part dialog: {other:?}"),
+    };
+    done(&mut s, "part.search", json!({"row": idx + 1}));
+    let words = s.part_replace_words(idx).expect("what follows");
+    let wires = (words.sections.iter())
+        .find(|x| x.heading == "Wires")
+        .expect("the wires");
+    let said: Vec<&str> = wires.lines.iter().map(|l| l.text.as_str()).collect();
+    assert_eq!(
+        said,
+        ["With the new part, 2.5 mm² becomes 6 mm² on cores BK, BN, BU, GNYE and GY of -101W1"]
+    );
+    s.shutdown();
+}
+
+/// Save gives a part only to devices that can take it: a part made in passing for a part made in the part dialog (an
+/// end plate) is saved for that part, and one whose Kind is then set to a rail is saved alone, back in the dialog. So is
+/// an end plate made from another for the terminals themselves, and one's own breaker drawn as a coil for the breakers:
+/// asked to give it to them all the same, Save refuses in the words the part dialog greys the part with.
+#[test]
+fn save_gives_a_part_only_to_devices_that_can_take_it() {
+    let tmp = Tmp::new("save-for-devices");
+    let mut s = tmp.sample_in(Mode::Gui, true, "102");
+    done(
+        &mut s,
+        "select.set",
+        json!({"refs": ["tag:-X1021:1", "tag:-X1021:2"]}),
+    );
+    done(&mut s, "part.choose", json!({}));
+    let users = match s.dialog() {
+        Some(ew_viewmodel::shell::Dialog::Parts(
+            ew_viewmodel::shell::parts::dialogs::PartsDialog::PartChoose(c),
+        )) => c.target_text.clone(),
+        other => panic!("the part dialog: {other:?}"),
+    };
+    let label = |s: &ShellModel| s.parts_place().expect("Parts").save_label();
+    let fill = |s: &mut ShellModel, fields: &[(&str, &str)]| {
+        for (field, value) in fields {
+            done(s, "parts.field", json!({"field": field, "value": value}));
+        }
+    };
+    done(&mut s, "parts.new", json!({"start": "terminal"}));
+    fill(&mut s, &[("manufacturer", "Example"), ("part_number", "OWN-DEV")]);
+    assert_eq!(label(&s), format!("Save and use for {users}"));
+    done(&mut s, "parts.row", json!({"table": "accessories"}));
+    done(
+        &mut s,
+        "parts.new",
+        json!({"start": "accessory", "for_field": "accessories[0].part"}),
+    );
+    fill(&mut s, &[("manufacturer", "Example"), ("part_number", "OWN-END")]);
+    assert_eq!(label(&s), "Save", "it goes to the part it is made for");
+    done(&mut s, "parts.save", json!({}));
+    assert_eq!(label(&s), format!("Save and use for {users}"));
+    done(&mut s, "parts.row", json!({"table": "accessories", "remove": 1}));
+    fill(&mut s, &[("kind", "rail")]);
+    assert_eq!(label(&s), "Save", "no device takes a rail");
+    done(&mut s, "parts.save", json!({}));
+    assert!(
+        matches!(
+            s.dialog(),
+            Some(ew_viewmodel::shell::Dialog::Parts(
+                ew_viewmodel::shell::parts::dialogs::PartsDialog::PartChoose(_)
+            ))
+        ),
+        "back in the part dialog, nothing refused"
+    );
+    assert_eq!(users_of(&mut s, "OWN-DEV"), Vec::<String>::new());
+    let refused = |s: &mut ShellModel| match s.dispatch("parts.save", &json!({"use": true})) {
+        Outcome::Refused { reason } => reason.english(),
+        other => panic!("not refused: {other:?}"),
+    };
+    done(&mut s, "parts.new", json!({"start": "device"}));
+    done(&mut s, "parts.open", json!({"part": "EW-GEN-EP-1"}));
+    done(&mut s, "parts.new", json!({"like": true}));
+    fill(&mut s, &[("manufacturer", "Example"), ("part_number", "OWN-EP")]);
+    assert_eq!(label(&s), "Save", "no terminal takes an end plate");
+    let why = refused(&mut s);
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "part.search", json!({"text": "OWN-EP", "fits": false}));
+    let Some(ew_viewmodel::shell::Dialog::Parts(
+        ew_viewmodel::shell::parts::dialogs::PartsDialog::PartChoose(c),
+    )) = s.dialog()
+    else {
+        panic!("back in the part dialog")
+    };
+    let greyed = c.misfit(0).expect("greyed there");
+    assert!(
+        why.starts_with("Does not fit 2 of 2") && why == greyed,
+        "{why} / {greyed}"
+    );
+    done(&mut s, "ui.dismiss", json!({}));
+    assert_eq!(users_of(&mut s, "OWN-EP"), Vec::<String>::new());
+    done(&mut s, "parts.open", json!({"part": "EW-GEN-MCB-1"}));
+    done(&mut s, "parts.own", json!({}));
+    fill(&mut s, &[("manufacturer", "Example"), ("part_number", "OWN-MCB")]);
+    assert!(label(&s).starts_with("Save and use for "), "{}", label(&s));
+    fill(&mut s, &[("pieces[0].what", "ew.fn.coil")]);
+    assert_eq!(label(&s), "Save");
+    let why = refused(&mut s);
+    assert!(why.contains("A part of another kind: "), "{why}");
     s.shutdown();
 }
 
@@ -398,11 +545,12 @@ fn his_own_of_a_shielded_cable_takes_the_wire_on_the_shield() {
     done(&mut s, "part.choose", json!({"use": 0}));
     // Four cores and a green-yellow one, as many as its wires need, but no shield.
     let refused = s.dispatch("part.pick", &json!({"part": "EW-GEN-CBL-9"}));
-    let ew_viewmodel::shell::Outcome::Failed { message } = &refused else {
+    let Outcome::Failed { message } = &refused else {
         panic!("{refused:?}");
     };
     assert!(
-        message.contains("has a wire on its shield, but the part") && message.contains("has no shield"),
+        message.contains("cannot take EW-GEN-CBL-9")
+            && message.contains("no shield left for a shield's wire"),
         "{message}"
     );
 }

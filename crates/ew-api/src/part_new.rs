@@ -173,7 +173,7 @@ impl Session {
             node_aside: None,
             drawn_with: None,
             drawn_faces: Vec::new(),
-            fndef: None,
+            drawn_piece: None,
             manufacturer: (original.manufacturer.clone(), Vec::new()),
             // No category and no function yet.
             listed: None,
@@ -184,8 +184,8 @@ impl Session {
     }
 
     /// The draft of a new part drawn with the symbol at `address` (`library:<library>:<item>`, the symbol editor's
-    /// saved symbol): the symbol's function definition becomes the part's main function, so a device placed from the
-    /// part is drawn with that symbol.
+    /// saved symbol): the part's main piece has the symbol's function definition and names the symbol, so a device placed
+    /// from the part is drawn with it.
     ///
     /// # Errors
     ///
@@ -212,7 +212,13 @@ impl Session {
                     .to_owned()
             });
         draft.drawn_with = Some(name);
-        draft.fndef = Some(symbol.item.fndef.clone());
+        draft.drawn_piece = Some(TemplateFn {
+            fndef: symbol.item.fndef.clone(),
+            main: true,
+            cps: Vec::new(),
+            symbol: Some(copy_ref(&symbol, symbol.item.meta.key.as_ref())),
+            extra: Default::default(),
+        });
         Ok(draft)
     }
 
@@ -272,17 +278,9 @@ impl Session {
         }
         self.apply_plc_rows(draft, &mut p)?;
         crate::part_terminal::apply(draft, &mut p);
-        // A part made for a symbol is drawn with it: its function definition is the main template entry.
-        if p.function_template.is_empty()
-            && let Some(r) = &draft.fndef
-        {
-            p.function_template = vec![TemplateFn {
-                fndef: r.clone(),
-                main: true,
-                cps: Vec::new(),
-                symbol: None,
-                extra: Default::default(),
-            }];
+        // A part made for a symbol is drawn with it.
+        if p.function_template.is_empty() {
+            p.function_template.extend(draft.drawn_piece.clone());
         }
         // A cable part's cores from its section, a section left as it was byte for byte (the cores when only the outer
         // diameter changed, the bus systems when they did not); a new one without a description reads as the cable
@@ -605,7 +603,8 @@ impl Session {
     /// project does not hold, [`Session::library_part_draft`]) but who it is and where it comes from: Make my own and
     /// New part like this; Save makes it a part of his own. Of the other part's facts (`meta`) it keeps where the data
     /// came from and the licence; its key is its own number's and its status a new part's. The numbers that order an
-    /// article are the other's: neither the draft nor a variant of it has one, so a list prints his number for both.
+    /// article are the other's: neither the draft nor a variant of it has one, so a list prints his number for both. Nor
+    /// has a variant the other's description: it follows the draft's (`Part::with_variant`).
     ///
     /// # Errors
     ///
@@ -644,7 +643,7 @@ impl Session {
         }
         let variants = sheet.table("variants").map_or(0, |t| t.rows.len());
         for row in 0..variants {
-            for column in ["part_number", "order_number", "gtin"] {
+            for column in ["part_number", "order_number", "gtin", "description"] {
                 let _ = self.set_draft_field(&mut sheet, &format!("variants[{row}].{column}"), "");
             }
         }

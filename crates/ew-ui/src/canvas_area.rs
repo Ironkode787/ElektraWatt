@@ -199,6 +199,18 @@ impl CanvasAreaHost {
             self.tree = Some(Self::build(area, key.0, shares.as_deref()));
             self.built = Some(key);
         }
+        // A row dropped on the page brings the keyboard with it, from the filter it was found in too: R turns what was
+        // dropped.
+        let released = ui.input(|i| i.pointer.any_released());
+        if released && ui.rect_contains_pointer(drop_rect) && egui::DragAndDrop::has_any_payload(ui.ctx()) {
+            if let Some(field) = ui.memory(|m| m.focused()) {
+                ui.memory_mut(|m| m.surrender_focus(field));
+            }
+            events.push(Event::Action(
+                "ui.focus",
+                json!({"area": "canvas", "group": area.focused}),
+            ));
+        }
         let Some(tree) = &mut self.tree else { return };
         let mut behavior = AreaBehavior {
             shell,
@@ -224,7 +236,6 @@ impl CanvasAreaHost {
         let tokens = crate::theme::current(ui.ctx());
         crate::splitter::show(ui, tree, &tokens, "canvas-area", &title);
         // An unplaced function dropped from the Devices navigator arms the Place tool with it.
-        let released = ui.input(|i| i.pointer.any_released());
         if released
             && ui.rect_contains_pointer(drop_rect)
             && let Some(f) = egui::DragAndDrop::take_payload::<crate::navigator::FunctionDrag>(ui.ctx())

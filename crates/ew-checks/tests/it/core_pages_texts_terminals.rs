@@ -261,8 +261,8 @@ fn core027_reports_a_list_that_grows_past_its_sections_range() {
         texts(&f),
         [(
             "folio 198".to_owned(),
-            "the list on folio 198 prints 200, 201 outside the folio range 100–199 of section 1; widen the section's \
-             range or start the list on an earlier folio"
+            "the list on page 198 prints 200, 201 outside the page range 100–199 of section 1; widen the section's \
+             range or start the list on an earlier page"
                 .to_owned()
         )]
     );

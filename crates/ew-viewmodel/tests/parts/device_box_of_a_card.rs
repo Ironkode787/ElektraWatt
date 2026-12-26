@@ -278,3 +278,78 @@ fn marked_pins_move_to_an_edge_together_in_one_step() {
     done(&mut s, "edit.undo", json!({}));
     assert_eq!(pins(&s), before, "one undo puts them back");
 }
+
+/// Digital output pins of a PLC card open Carries and Gives in Arrange… too (matching Parts' Pins table), while their
+/// names and the card's supply pins stay locked; several output pins selected together take Gives in one step.
+#[test]
+fn output_pins_carries_and_gives_open_in_arrange() {
+    let tmp = Tmp::new("device-box-card-outputs");
+    let mut s = new_project(&tmp);
+    done(&mut s, "parts.new", json!({"start": "module"}));
+    for (field, value) in [
+        ("manufacturer", "Example"),
+        ("part_number", "DO-4"),
+        ("plc.kind", "do"),
+        ("plc.count", "4"),
+        ("plc.pin_of", "{n+1}"),
+        ("plc.l_plus", "L+"),
+        ("plc.m", "M"),
+    ] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.draw", json!({"what": "box"}));
+
+    let row_locked = |s: &ShellModel, key: &str| {
+        s.symbol_editor()
+            .and_then(|e| e.device_box())
+            .expect("the device box")
+            .sheet()
+            .rows
+            .into_iter()
+            .find(|r| r.key == key)
+            .expect("the row")
+            .locked
+            .is_some()
+    };
+    let table = pins(&s);
+    let supply = table.iter().find(|p| p.1 == "L+").expect("L+").0;
+    let outputs: Vec<u16> = (table.iter())
+        .filter(|p| matches!(p.1.as_str(), "1" | "2" | "3" | "4"))
+        .map(|p| p.0)
+        .collect();
+    assert_eq!(outputs.len(), 4);
+
+    done(&mut s, "part.box_select", json!({"pins": [supply]}));
+    assert!(row_locked(&s, "name"));
+    assert!(row_locked(&s, "role"));
+    assert!(row_locked(&s, "gives"));
+
+    done(&mut s, "part.box_select", json!({"pins": outputs}));
+    assert!(row_locked(&s, "name"));
+    assert!(!row_locked(&s, "role"), "Carries open on DO pins");
+    assert!(!row_locked(&s, "gives"), "Gives open on DO pins");
+
+    done(&mut s, "symbol.prop", json!({"key": "gives", "value": "24 V DC"}));
+    let given: Vec<String> = s
+        .symbol_editor()
+        .and_then(|e| e.device_box())
+        .expect("the device box")
+        .pin_table()
+        .into_iter()
+        .filter(|l| outputs.contains(&l.idx))
+        .map(|l| l.gives)
+        .collect();
+    assert_eq!(given, ["24 V DC"; 4]);
+    done(&mut s, "edit.undo", json!({}));
+    let undone: Vec<String> = s
+        .symbol_editor()
+        .and_then(|e| e.device_box())
+        .expect("the device box")
+        .pin_table()
+        .into_iter()
+        .filter(|l| outputs.contains(&l.idx))
+        .map(|l| l.gives)
+        .collect();
+    assert_eq!(undone, [""; 4]);
+}

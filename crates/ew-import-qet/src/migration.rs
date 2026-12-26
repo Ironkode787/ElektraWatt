@@ -112,7 +112,7 @@ pub fn code_title(code: Code) -> &'static str {
         5 => "Object inferred (strip, cable, section, junction), review",
         6 => "Font substituted",
         7 => "Value mapped through an alias table (manufacturer, colour code, structure alias)",
-        8 => "Value kept as foreign or opaque text",
+        8 => "Value ElektraWatt does not have",
         9 => "Print-equivalence deviation: EW's derived text differs from the source's printed text",
         101 => "Stored label differs from the formula result",
         102 => "Structure-code spelling variants",

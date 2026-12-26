@@ -344,7 +344,7 @@ fn a_cable_s_cores_run_one_way_in_the_order_of_their_terminals() {
     let is_core = |r: &&Vec<(String, String)>| !get(r, "Core").contains('×');
     // The place in its strip of the terminal an end names, `None` for another end.
     let terminal = |end: &str| {
-        let (_, clamp) = end.split_once(':').filter(|(d, _)| d.starts_with("-X"))?;
+        let (_, clamp) = end.split_once(':').filter(|(d, _)| d.contains("-X"))?;
         clamp.split('/').next()?.parse::<u32>().ok()
     };
     let (mut against, mut by_terminal) = (0, 0);
@@ -363,7 +363,7 @@ fn a_cable_s_cores_run_one_way_in_the_order_of_their_terminals() {
             for end in ["From", "To"] {
                 let (at, of_cable) = (get(core, end), get(head, end));
                 // An external point stands in the overview by where it comes from.
-                let Some((device, _)) = at.split_once(':').filter(|(d, _)| d.starts_with('-')) else {
+                let Some((device, _)) = at.split_once(':').filter(|(d, _)| d.starts_with(['-', '+'])) else {
                     continue;
                 };
                 assert!(
@@ -407,6 +407,161 @@ fn list(s: &Session, kind: &str) -> Vec<Vec<(String, String)>> {
         kind => RowExport::Kind(kind.into()),
     };
     rows(&row_export(&s.query(), &list, None).expect(kind).csv)
+}
+
+/// Every row that names `tag` on the pages of the project's list of the kind `kind`, its cells joined.
+fn printed(s: &Session, kind: &str, tag: &str) -> Vec<String> {
+    let folios: Vec<String> = {
+        let q = s.query();
+        let of_kind = |b: Id<ew_schema::ReportBlock>| {
+            let source = q.report_blocks().get(b).map(|b| b.source.clone());
+            matches!(source, Some(ew_schema::ReportSource::Kind(k)) if k.name() == Some(kind))
+        };
+        (q.get::<ew_derive::PageOrder>(()).entries.iter())
+            .filter(|e| matches!(e.page, ew_derive::PageRef::Generated { block, .. } if of_kind(block)))
+            .map(|e| e.folio.clone())
+            .collect()
+    };
+    let rows: Vec<String> = (folios.iter())
+        .flat_map(|f| s.page_list_table(f).expect("a list").rows)
+        .map(|r| r.cells.join("|"))
+        .filter(|r| r.contains(tag))
+        .collect();
+    assert!(!rows.is_empty(), "{kind} names {tag}");
+    rows
+}
+
+/// The device `tag` given the location `code`, as Properties sets it.
+fn give_location(s: &mut Session, tag: &str, code: &str) {
+    let device = {
+        let q = s.query();
+        (q.devices().ids())
+            .find(|d| ew_derive::short_tag(&q, *d) == tag)
+            .expect("the device")
+    };
+    let location = location(s, code);
+    run(
+        s,
+        "fields.set",
+        json!({"kind": "device", "targets": [device.to_string()], "path": "structure.location", "value": location}),
+    );
+}
+
+fn location(s: &Session, code: &str) -> String {
+    (s.query().structure_nodes().iter())
+        .find(|(_, n)| n.code.as_str() == code)
+        .map(|(id, _)| id.to_string())
+        .expect("the location")
+}
+
+/// A list leaves out the location its page's heading prints and no other. The sample's strip -X1041 as a junction box at
+/// the machine: the cable list, the terminal diagram, the cut list and the actuator list, all headed +CAB, name it
+/// +FLD-X1041, and a cable that runs inside the field names both its ends so; what stands in the cabinet prints bare.
+#[test]
+fn a_list_leaves_out_no_location_but_the_one_in_its_heading() {
+    let mut s = crate::common::sample();
+    give_location(&mut s, "-X1041", "FLD");
+    let whole = |kind: &str, tag: &str| {
+        for row in printed(&s, kind, tag) {
+            assert!(!row.contains("+CAB"), "{kind}: {row}");
+            for field in ["-X1041", "-104B1", "-201B1", "-201M1", "-103M1"] {
+                let bare = row.replace(&format!("+FLD{field}"), "");
+                assert!(!bare.contains(field), "{kind}: {row}");
+            }
+        }
+    };
+    whole("cable_overview_diagrams", "-104B1");
+    whole("cable_overview_diagrams", "-X1011");
+    whole("cable_overview_diagrams", "-103M1");
+    whole("terminal_diagram", "-104B1");
+    whole("terminal_diagram", "-103M1");
+    whole("cut_list", "-104B1");
+    whole("cut_list", "-103M1");
+    whole("actuator_list", "-201M1");
+    // The wire list's Side and To stand under its From; the marker at the end keeps the marker's own words.
+    let ends: Vec<String> = (printed(&s, "wire_list", "-X1041").iter())
+        .filter_map(|r| r.split('|').nth(2).map(str::to_owned))
+        .collect();
+    assert!(ends.iter().any(|e| e.starts_with("+FLD-X1041:")), "{ends:?}");
+    assert!(
+        ends.iter()
+            .all(|e| !e.starts_with("-X1041") && !e.contains("+CAB")),
+        "{ends:?}"
+    );
+}
+
+/// With a second cabinet on a page of their section, the lists' heading names no location, so they leave none out: a cable inside one of them names
+/// both its ends with it. A CSV has no heading either.
+#[test]
+fn a_list_of_two_cabinets_and_a_csv_print_every_location() {
+    let mut s = crate::common::sample();
+    for row in list(&s, "cable_overview_diagrams") {
+        if get(&row, "Cable") == "-105W1" && !get(&row, "To").is_empty() {
+            assert!(get(&row, "From").starts_with("+CAB-104A1"), "{row:?}");
+            assert!(get(&row, "To").starts_with("+CAB-201K1"), "{row:?}");
+        }
+    }
+    let one = printed(&s, "cable_overview_diagrams", "-105W1");
+    assert!(one.iter().all(|r| !r.contains("+CAB")), "{one:?}");
+    let field = location(&s, "FLD");
+    run(&mut s, "layout.space.create", json!({"location": field}));
+    // The second cabinet's layout page in the lists' section, which then stands in no one location.
+    let page = s
+        .page_rows()
+        .into_iter()
+        .find(|p| p.folio == "904")
+        .expect("a layout page")
+        .id;
+    run(
+        &mut s,
+        "fields.set",
+        json!({"kind": "page", "targets": [page.to_string()], "path": "structure.location", "value": field}),
+    );
+    let two = printed(&s, "cable_overview_diagrams", "-104A1");
+    assert!(
+        two.iter()
+            .all(|r| r.contains("+CAB-104A1") && r.contains("+CAB-201K1")),
+        "{two:?}"
+    );
+    let wires = printed(&s, "wire_list", "-101F1");
+    let ends = |row: &String| row.split('|').nth(2).is_some_and(|e| e.starts_with("+CAB-"));
+    assert!(wires.iter().all(ends), "{wires:?}");
+}
+
+/// The cut list says from where to where each piece runs, so that the fitter need not look its number up: a wire as the
+/// wire list names its ends, a cable as the cable list; a rail and a duct run from nowhere.
+#[test]
+fn the_cut_list_says_from_where_to_where_a_piece_runs() {
+    let s = crate::common::sample();
+    let cut = list(&s, "cut_list");
+    let mut named = 0;
+    for wire in list(&s, "wire_list") {
+        let no = get(&wire, "No.");
+        for piece in cut.iter().filter(|r| !no.is_empty() && get(r, "For") == no) {
+            for end in ["From", "To"] {
+                let (device, pin) = get(piece, end).rsplit_once(':').expect("a device's pin");
+                assert!(
+                    get(&wire, end).contains(device),
+                    "{no}: {end} {device}:{pin}, {wire:?}"
+                );
+            }
+            named += 1;
+        }
+    }
+    assert!(named > 0, "a wire in both lists");
+    for cable in list(&s, "cable_overview_diagrams") {
+        if get(&cable, "Core").contains('×') {
+            for piece in cut.iter().filter(|r| get(r, "For") == get(&cable, "Cable")) {
+                assert_eq!(get(piece, "From"), get(&cable, "From"), "{piece:?}");
+                assert_eq!(get(piece, "To"), get(&cable, "To"), "{piece:?}");
+            }
+        }
+    }
+    let rail = cut
+        .iter()
+        .find(|r| get(r, "For").starts_with("Rail "))
+        .expect("a rail");
+    assert_eq!((get(rail, "From"), get(rail, "To")), ("", ""));
 }
 
 /// A signal nobody named reads by its channel's address in every list, the one the PLC overview prints, and by the name
@@ -595,4 +750,53 @@ fn a_cable_from_an_external_point_says_where_it_comes_from() {
         }
     }
     assert!(supplies > 0, "the sample's supply cable");
+}
+
+/// A terminal is named by its strip and its number in every list, also where an older project holds a tag typed on it
+/// (doc 08 §6.11), and by its new strip after it moved: page, Properties and lists say one name.
+#[test]
+fn a_terminal_reads_by_its_strip_and_number_in_every_list() {
+    let (project, mut records, lib) = crate::common::sample_records();
+    let mut typed = 0;
+    for r in &mut records {
+        if let ew_schema::Record::Device(d) = r
+            && d.aspects.terminal.is_some()
+        {
+            typed += 1;
+            d.tag.frozen =
+                Some(serde_json::from_value(json!({"text": format!("T{typed}T")})).expect("a typed tag"));
+        }
+    }
+    assert!(typed > 1);
+    let mut s = crate::common::session_of(project, records, lib);
+    let named = |s: &Session, what: &str| {
+        for kind in [
+            "terminal_diagram",
+            "wire_list",
+            "cable_overview_diagrams",
+            "device_list",
+        ] {
+            let list = match kind {
+                "terminal_diagram" => RowExport::Terminals { strip: None },
+                kind => RowExport::Kind(kind.into()),
+            };
+            let csv = row_export(&s.query(), &list, None).expect(kind).csv;
+            let own: Vec<String> = (1..=typed).map(|n| format!("T{n}T")).collect();
+            let found = own.iter().find(|t| csv.contains(t.as_str()));
+            assert_eq!(found, None, "{kind} names a typed tag");
+            if matches!(kind, "wire_list" | "cable_overview_diagrams") {
+                assert!(csv.contains(what), "{kind} names {what}");
+            }
+        }
+    };
+    named(&s, "-X1041:1");
+    // Its wires and the core of its cable say the new name.
+    let terminal = s.resolve_reference("tag:-X1041:1").expect("the terminal");
+    let strip = s.resolve_reference("tag:-X1021").expect("the strip");
+    run(
+        &mut s,
+        "terminal.move",
+        json!({"terminals": [terminal.to_string()], "strip": strip.to_string()}),
+    );
+    named(&s, "-X1021:9");
 }

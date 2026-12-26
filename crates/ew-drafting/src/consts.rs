@@ -136,6 +136,9 @@ pub const GUIDE_CATCH_PT: u32 = 8;
 /// Cards drawn from the station view: their channel pins this far apart (a field device with its tag and address
 /// fits over each pin, and a card of eight channels beside the controller at the head of an A3 sheet).
 pub const CARD_PIN_PITCH: Tick = 8 * TICKS_PER_STEP;
+/// The same on a drawing area that the row passes at [`CARD_PIN_PITCH`] and not at this: eight channels on the A4 page
+/// of a new project (4 mm grid) stay one box.
+pub const CARD_PIN_PITCH_CLOSE: Tick = 7 * TICKS_PER_STEP;
 /// Cards drawn from the station view: their height.
 pub const CARD_HEIGHT: Tick = 6 * TICKS_PER_STEP;
 /// Cards drawn from the station view: the most channel pins of one box of a card wider than the drawing area.
@@ -160,7 +163,6 @@ pub const CABLE_TEXT_GAP: Nm = Nm(500_000);
 /// names have room: 6 mm. A preference of the placing that [`CABLE_TICK`] and [`CABLE_TEXT_GAP`] do not give.
 pub const CABLE_MARK_ROOM: Nm = Nm(6_000_000);
 /// The commands: how far above or below a supply point another point of its group may stand: 20 mm, the spacing of
-/// a column of supply points drawn one under the other (the window places them about 16 mm apart, an imported
-/// drawing 4 mm). The window spaces such a column by grid steps (`ew_viewmodel::tools::supply_place::SUPPLY_STEPS`),
-/// which no length in nm equals on every grid.
+/// a column of supply points drawn one under the other (an imported drawing's stand 4 mm apart). The window spaces such a
+/// column by grid steps, as a row of terminals, which no length in nm equals on every grid.
 pub const SUPPLY_GROUP_REACH: Nm = Nm(20_000_000);

@@ -329,10 +329,20 @@ impl DeviceBox {
             .iter()
             .map(|(w, d, _)| ((*w).to_owned(), side_words(d)))
             .collect();
+        let from = self.draft.pins_from();
+        let own = from == Some(PinsFrom::Channels)
+            && !chosen.is_empty()
+            && chosen.iter().all(|p| !self.draft.given_by_form(&p.name));
+        let says = from == Some(PinsFrom::Symbol)
+            || (from == Some(PinsFrom::Channels)
+                && !chosen.is_empty()
+                && chosen
+                    .iter()
+                    .all(|p| !self.draft.given_by_form(&p.name) || self.draft.is_channel_output(&p.name)));
         let rows = vec![
             SheetRow {
                 value: RowValue::Text(same(&|p| p.name.clone())),
-                locked: locked.clone(),
+                locked: locked.clone().filter(|_| !own),
                 ..text("name", key!("box-pin-name"), String::new())
             },
             SheetRow {
@@ -341,13 +351,13 @@ impl DeviceBox {
                     options: roles,
                 },
                 help: Some(words(key!("symbol-potential-role-help"))),
-                locked: locked.clone(),
+                locked: locked.clone().filter(|_| !says),
                 ..text("role", key!("box-pin-carries"), String::new())
             },
             SheetRow {
                 value: RowValue::Text(same(&|p| p.gives.clone())),
                 help: Some(words(key!("part-pins-gives-help"))),
-                locked: locked.clone(),
+                locked: locked.clone().filter(|_| !says),
                 ..text("gives", key!("box-pin-gives"), String::new())
             },
             SheetRow {

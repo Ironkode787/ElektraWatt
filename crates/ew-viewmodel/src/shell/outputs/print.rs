@@ -619,9 +619,9 @@ impl Area<State> {
             }
             // The native save dialog asks about an existing file itself, so its answer carries `replace`.
             Ok(None) => {
-                if choice.selection().is_none() {
+                let Some(pages) = choice.selection() else {
                     return Outcome::refused(key!("reason-print-no-pages"));
-                }
+                };
                 let mut rest = p.clone();
                 if let Value::Object(pages) = choice.params() {
                     rest.extend(pages);
@@ -630,7 +630,7 @@ impl Area<State> {
                 if from_dialog {
                     self.dialog = None;
                 }
-                let name = self.project_session().map(ew_api::Session::drawings_file_name);
+                let name = self.project_session().map(|s| s.drawings_file_name(&pages));
                 return match name {
                     Some(name) => self.need_path_named("file.export_pdf", Prompt::SavePdf, &rest, name),
                     None => self.need_path("file.export_pdf", Prompt::SavePdf, "path", &rest),

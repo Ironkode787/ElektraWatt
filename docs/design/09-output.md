@@ -35,7 +35,7 @@ only its own inputs, records are taken in ID order, a CP's position comes from t
 ID that draws it, and slot visibility is the override, else the arrangement, else the symbol default. The `revision`
 and `highlights` layers are empty so far; the `tables` layer draws the house report table of a generated page from a
 caller-filled `TableView` of printed texts (in its frame's list area, §3.8: x 16.31 to 277.27 mm on the starter A4
-frame; rows of 6.52 mm, header #C0C0C0, column widths by the kinds' weights, text shrunk to a printed cap height of 1.8 mm and then reported, never cut). A wire
+frame; rows of 6.52 mm, header #C0C0C0, column widths by the kinds' weights, one text size for the whole list, §7 item 5). A wire
 without a stored route is drawn as the unrouted dashed line. The `Session`
 export job (`ew_api::output`) owns the view's glue rules: a divider or a page without a form uses the no-grid frame,
 the wire-marker text is "csa colour" (both provisional), and the slots filled are the tag, the CP
@@ -66,8 +66,9 @@ every other kind is a boxed table, `EmbeddedContent::Table`. House values in pri
 box at 0.418 mm, a title band of 1.5 rows in style `box.title` when there is a title, flow columns split by a 4 mm
 gutter and filled in turn; with headers, a header row with the house fill, data rows of 6.52 mm and a 0.183 mm grid;
 without headers (PART DATA) no inner grid; a block without columns (a block whose rows do not derive) draws no header
-and prints its reason in one spanning row. Columns split by weight with the house cell rule shared with the generated
-pages' tables (`column_edges_in`; left aligned, shrunk to the 1.8 mm cap height, then reported, never clipped); rows
+and prints its reason in one spanning row. Columns split by weight as in the generated pages' tables
+(`column_edges_in`); a cell is left aligned and shrinks on its own to the 1.8 mm cap height, then is reported, never
+clipped (a list page has one text size instead, §7 item 5); rows
 beyond the capacity are not drawn and are reported (`TooManyRows`, FR-REP-039). PART DATA is drawn on 201, 202 and
 902, the legend on 902.
 
@@ -183,8 +184,9 @@ partial file (FR-UI-024).
   `ew_export::dxf` is an own writer (no dxf crate, whose graph brings random GUIDs
   and clock-stamped headers) from the sheet display lists, one `<label>.dxf` per page, AutoCAD 2010 (`AC1024`) in
   UTF-8 (§4.9: the version, the type, the picture, the blocks and attributes, the links), `$EXTMIN`/`$EXTMAX` the
-  sheet so a re-import puts the drawing back where it was. A fill is a solid `HATCH`, a colour other than black a
-  true colour. A `STYLE` is one per face, not per text style, and names the face's font file; a `TEXT` is as high as
+  sheet so a re-import puts the drawing back where it was. A filled path is one solid `HATCH` with its
+  subpaths as loops, so the holes of a logo's letters stay open (subpaths that all run the same way have no hole: a
+  `HATCH` each); a colour other than black is a true colour. A `STYLE` is one per face, not per text style, and names the face's font file; a `TEXT` is as high as
   its face's capitals (§4.8). The layer names are options (`ew export dxf --layer <class>=<name>`), and printed
   underlays go to `EW-UNDERLAY`. No date, user name or GUID is written: the same pages give the same bytes. AC-37's
   DXF half is `crates/ew-api/tests/it/dxf_round_trip.rs`.
@@ -262,13 +264,16 @@ Every report block and navigator table exports from its `RowSet` with exactly th
   project's language: its neutral text, else the string of that language (or of its language, `nl` for `nl-NL`), else
   English's, else the first language's in tag order. A text in many languages (a QElectroTech element's name: `ar`,
   `cs`, `de`, `en` …, a maker's description in two dozen) thus prints in English where the project names no language
-  or the text lacks it, not in the first of them. The window reads a part's description by the same rule: Parts' card
+  or the text lacks it, not in the first of them. Every page, list, table and file the program writes asks this rule in
+  the project's language, and a project that names none prints a text without a language as it is, else in English, else
+  in the first of its languages (`ew_derive::printed_text`). The window reads a part's description by the same rule: Parts' card
   in the project's language (with no project open, the window's), a description typed there written in that language
   and the others kept; a text of the window's words in the window's language.
 - **Language-independent pagination.** With the default fixed-height rows (§3.2), every language yields the same
   page set, folios, TOC and links, so AC-42 holds: only translated texts differ. A block with wrapping enabled may
   paginate differently per language; the export then warns and lists the page-count differences (FR-REP-049).
-- **Overflow per language.** Cells shrink to the minimum cap height and then report (FR-I18N-012). Colour names come
+- **Overflow per language.** A list takes the text size its texts need in each language (§7 item 5); a form's cells
+  shrink to the minimum cap height and then report (FR-I18N-012). Colour names come
   from the profile per language (FR-I18N-013).
 - **Cost.** Each additional language reuses the language-independent memos (geometry, rows) and costs at most the
   NFR-PERF-11 budget (NFR-I18N-05).
@@ -495,8 +500,9 @@ runs it the other way). No font in the file: a text is a `TEXT` in a
 named face, never its outlines. No `MTEXT` and no attribute of more lines. No title block as a block with attributes,
 no named views (a link opens the page and the text names the cell), no external references between the page files,
 no paper-space layout of the sheet, no plot styles. A raster picture is never inside the file, and the rule that
-aligned a text is not written. The window's export writes the default layer names and `.dxf` links: `--layer` and
-`--dwg-links` are the command line's.
+aligned a text is not written. No clip and no opacity: art past its picture's box is drawn whole and a colour that is
+partly transparent opaque, and one finding a page says so; what is wholly transparent is left out. The window's export
+writes the default layer names and `.dxf` links: `--layer` and `--dwg-links` are the command line's.
 
 **In the window**: Export DXF… stands on the Output tab and in the Output menu beside Export PDF… and
 Print…. It asks for a folder and writes the set there as a job (`file.export_dxf {dir}`), as `ew export dxf` does: the
@@ -507,8 +513,9 @@ an earlier set is replaced only after a question, since its files may hold a per
 (doc 16a §6.12: "Replace the DXF set in <folder>?", the count of the files that go, Cancel the Primary and Replace the
 danger button); a script says `"confirm": true`, and without it the step fails in words. The command line's `ew export
 dxf|png|svg` replaces its own earlier set without a question, as its help says. Its end says "Exported the DXF set,
-one file per page, to <the folder's whole path>: <pages>, <size> KiB." with Open (the folder); a cancel before the
-folder is replaced writes nothing. A PDF's or a table's end names the file and the folder it is in ("Exported set.pdf:
+one file per page, to <the folder's whole path>: <pages>, <size> KiB." with Open (the folder), and a warning of its own
+under it, once an export, names the pages with shapes drawn whole ("What it does not do"): the toast the first six, the
+notifications' list every one; a cancel before the folder is replaced writes nothing. A PDF's or a table's end names the file and the folder it is in ("Exported set.pdf:
 <pages>, <size> KiB, in <folder>.") with Open (the file) and Show in folder. Every export that writes a file a person
 looks at says so in one rule: the package, a list's file, the rework list, the parts table, the drawings for drilling
 (Open the first template), the label files, the PLC exchange file and the `.ewz` offer Open beside Show in folder
@@ -516,7 +523,10 @@ too; Open or Show in folder on a file or folder moved or deleted since says so (
 written: … export it again"). The save dialog proposes the name the package gives the file, in the
 project's language: Export PDF the drawings' ("SAMPLE-E V1.0 drawings.pdf"), Export list… the drawing's and the list's
 ("SAMPLE-E V1.0 Parts summary.xlsx"), so that two lists, or two revisions of one, never land on one name. An export
-that took the place of an earlier file says so in its toast ("It replaced what stood there under that name.").
+that took the place of an earlier file says so first in its toast ("Earlier file of this name replaced. Exported …"),
+where a long folder's name does not cut it off. A PDF of a part of the set is named by its pages ("SAMPLE-E V1.0 pages
+101-103.pdf"; "SAMPLE-E V1.0 37 pages from 101 to 250.pdf" where they stand in many places), so that it never lands on
+the whole set's name.
 
 **Proven** by reading the files back, never by their bytes (`crates/ew-api/tests/it/dxf_as_pdf.rs`): on every page of
 the sample and on a small project of the test's own (a coil on one page and its contact on another, an input card
@@ -586,15 +596,15 @@ blocks, cover and report forms are data files of the program's content.
    A block under `one_page(text)`, such as an open items list for the release, prints one page with that text, so the
    release documentation proves the list was empty.
 5. **Text that does not fit.** Fixed-height cells shrink to the minimum cap height and then ellipsise with a
-   warning (EW-CORE-062, for a form from 1.0); never silent clipping (FR-REP-039). A report table's cell ellipsises at the floor
-   (two lines at the floor exceed its 6.52 mm row), so it never prints over its neighbour. A note across the table
-   (a footer row: the Air consumption's notes, a profile table's caption) never shrinks: too wide at the full size,
-   it wraps at that size, so a list's notes print at one size; a heading shrinks before it wraps, as a cell does.
-   Before that, a column whose text or heading would shrink takes the width it needs at the full size from the
-   columns with room to spare at that size; where a text would be cut and that room is not enough (the I/O list's 20
-   columns), the column that cuts takes what it lacks at the floor from the room the others spare at the floor, so
-   only a table whose texts do not all fit at the floor cuts one. The 35-character order code 2 in the 73 mm
-   PART DATA box fits only on a value line of its own, as in the reference (estimate: ≈ 1.7 mm average advance per
+   warning (EW-CORE-062, for a form from 1.0); never silent clipping (FR-REP-039). A printed list has one text size
+   for its headers, rows, headings and notes on all its pages, decided in one place (`MeasuredTable` in `ew-scene`):
+   the largest, up to its style's own, at which the widest text or header of every column stands on one line beside
+   the others, and none below the 1.8 mm cap height. A column narrower than its text takes room from the columns that
+   spare it; a text still too wide at the smallest size breaks onto further lines, and no cell shrinks alone. A
+   heading or a note across the table wraps and makes no cell smaller. The one text the pagination cannot
+   count, the revision overview's changed pages, wraps as the others do over the lines its page has left; only on a
+   page full of revisions is it cut with an ellipsis and reported.
+   The 35-character order code 2 in the 73 mm PART DATA box fits only on a value line of its own, as in the reference (estimate: ≈ 1.7 mm average advance per
    character at 8.88 pt gives ≈ 60 mm, while "Order Code 2: " plus the code needs ≈ 84 mm).
 6. **Language-dependent pagination** (§4.7): wrapping makes page sets differ between languages.
 7. **Floating point.** Platform `libm` differences and SIMD paths change last bits, so trig needs the controls of

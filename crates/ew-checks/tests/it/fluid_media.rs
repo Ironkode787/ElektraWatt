@@ -484,6 +484,26 @@ fn ew_fl_029_names_a_port_two_parts_give_and_ew_fl_030_a_thread_without_a_fittin
     );
 }
 
+/// EW-FL-030 on a port of which neither the valve's own part nor the terminal's says a thread or a push-in size: it is
+/// named with what to fill in, apart from a port with a thread, and with a push-in size there it is silent.
+#[test]
+fn ew_fl_030_names_a_port_whose_part_says_nothing_of_it() {
+    let found = |own: &Value| -> Vec<String> {
+        let open = messages(&valve_on_module(own, &json!({}), 1), "EW-FL-030").into_iter();
+        open.filter(|m| m.starts_with("-1Q1: ")).collect()
+    };
+    let words = "-1Q1: its part gives port 2 no thread and no push-in size, so the tube there gets no fitting and no \
+                 parts list has one; fill them in for the port in Parts";
+    assert_eq!(found(&json!({})), [words], "the part has no row for the port");
+    assert_eq!(
+        found(&json!({"ports": [{"designation": "2"}]})),
+        [words],
+        "a row that says nothing"
+    );
+    let push_in = json!({"ports": [{"designation": "2", "push_in_od": 6_000_000}]});
+    assert_eq!(found(&push_in), Vec::<String>::new());
+}
+
 /// EW-FL-006 on a fitting (doc 11 §2.4 rule 8, §6): a fitting at a port of another thread, or for a tube of another
 /// size, reports; a fitting of the port's thread, without case, and of the tube's size reports nothing.
 #[test]

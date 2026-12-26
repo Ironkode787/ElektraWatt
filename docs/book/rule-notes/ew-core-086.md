@@ -7,8 +7,9 @@ judge and what to do:
   those devices, and each other device without a location. A terminal takes its strip's location and a device of a
   parent its parent's, so neither is named for itself; a cable, an earth connection and a device with neither a symbol
   nor a part are not named.
-- **A voltage**: the potentials that come in at a supply point or are made by a power supply and have no voltage, in one
-  finding for the project that names the first three. A return (N, 0 V, PE) needs none.
+- **A voltage**: the potentials that come in at a supply point, are made by a power supply or are switched by an output
+  of a PLC card and have no voltage, in one finding for the project that names the first three. A return (N, 0 V, PE)
+  needs none.
 
 ## Why
 
@@ -28,7 +29,8 @@ In a copy of the sample project, make a new page without a location, place a bre
 
 Give the page a location in its Properties; a device takes its page's. Give a device a location of its own in its
 Properties, or many at once with Location… in the Devices list. Type the voltage of a potential at
-Voltage in its Properties: Show opens the first one. There is no quick fix.
+Voltage in its Properties: Show opens the first one. For the outputs of a PLC card, say it once in Parts, at Gives of
+the card's pins. There is no quick fix.
 
 ## Waiving
 

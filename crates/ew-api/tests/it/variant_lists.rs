@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! What a part use prints, in every list (doc 07 §2.5 "Variants"): a device that names a variant of its part prints the
-//! variant's own number in the I/O list, the PLC overview, the valve terminal list, the enclosure legend and the SQL
-//! view's PLC channels, each read through `ew_derive::printed_part`.
+//! variant's own number in the I/O list, the PLC overview, the valve terminal list, the enclosure legend, the SQL
+//! view's PLC channels and the PLC exchange file, each read through `ew_derive::printed_part`.
 
 use crate::common;
 
@@ -148,4 +148,16 @@ fn a_dutch_project_names_a_variant_and_a_racks_part_in_dutch() {
     let dutch = in_lang("nl-NL");
     assert_ne!(dutch, in_lang("en-GB"), "a Dutch text of its own");
     assert_eq!(view.part_description, dutch);
+}
+
+/// The exchange file names a station by its variant's number, as it names its modules (doc 10 §4.3).
+#[test]
+fn the_plc_exchange_file_names_a_stations_variant() {
+    use ew_api::plc_exchange::{ApcVersion, PlcFormat, PlcOptions};
+    let (s, number) = with_variant("-104A1");
+    let file = s
+        .plc_export(PlcFormat::Aml(ApcVersion::V1_4_0), &PlcOptions::default())
+        .expect("the export");
+    let text = String::from_utf8(file.bytes).expect("AML is UTF-8");
+    assert!(text.contains(&format!("OrderNumber:{number}<")), "{number}");
 }

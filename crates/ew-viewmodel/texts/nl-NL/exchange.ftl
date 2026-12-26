@@ -125,11 +125,13 @@ external-side = { $p0 }: { $p1 }
 import-card-title = { $p0 } importeren
 import-card-does = Project maken maakt een nieuw project in de map { $p0 }, met { $p1 }, { $p2 } en { $p3 }.
 import-card-verdict-clean = Alles in het bestand is geïmporteerd.
-import-card-verdict-warnings = Het bestand is geïmporteerd. { $p0 } zijn het bekijken waard; geen ervan houdt u op.
-import-card-verdict-errors = Het bestand is geïmporteerd, maar { $p0 } moeten worden hersteld voordat de tekeningen kloppen.
-import-card-points = { $p0 ->
-        [one] 1 punt
-       *[other] { $p0 } punten
+import-card-verdict-warnings = { $p0 ->
+        [one] Het bestand is geïmporteerd. 1 punt is het bekijken waard; het houdt u niet op.
+       *[other] Het bestand is geïmporteerd. { $p0 } punten zijn het bekijken waard; geen ervan houdt u op.
+    }
+import-card-verdict-errors = { $p0 ->
+        [one] Het bestand is geïmporteerd, maar 1 punt moet worden hersteld voordat de tekeningen kloppen.
+       *[other] Het bestand is geïmporteerd, maar { $p0 } punten moeten worden hersteld voordat de tekeningen kloppen.
     }
 import-card-group-errors = Herstellen
 import-card-group-warnings = Het bekijken waard

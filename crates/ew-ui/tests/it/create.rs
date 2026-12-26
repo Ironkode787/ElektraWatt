@@ -59,7 +59,7 @@ fn page_new_asks_for_the_fields_enter_creates_and_escape_cancels() {
     settle(&mut h);
     // The folio field has the focus when the dialog opens: type the folio; Tab moves on (to the type's list, then the
     // title), where the rest is typed.
-    field(&h, "Folio").type_text("999");
+    field(&h, "Page number").type_text("999");
     settle(&mut h);
     h.key_press(Key::Tab);
     h.key_press(Key::Tab);
@@ -81,7 +81,7 @@ fn page_new_asks_for_the_fields_enter_creates_and_escape_cancels() {
     settle(&mut h);
     h.state_mut().shell_mut().set_form_field("folio", "");
     settle(&mut h);
-    field(&h, "Folio").type_text("998");
+    field(&h, "Page number").type_text("998");
     settle(&mut h);
     h.key_press(Key::Escape);
     settle(&mut h);
@@ -107,7 +107,7 @@ fn a_refusal_stays_in_the_dialog_and_the_type_is_a_choice() {
     h.state_mut().shell_mut().set_form_field("section", "");
     h.state_mut().shell_mut().set_form_field("folio", "");
     settle(&mut h);
-    field(&h, "Folio").type_text(&existing);
+    field(&h, "Page number").type_text(&existing);
     settle(&mut h);
     h.get_by_label("Create").click();
     wait_until(&mut h, "the refusal", form_refused);

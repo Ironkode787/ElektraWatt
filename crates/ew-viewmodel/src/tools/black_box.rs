@@ -51,8 +51,8 @@ use serde_json::{Value, json};
 
 use super::wire::PageGridMap;
 use super::{
-    Anchor, Button, CanvasEvent, Ghost, MarkerKind, Overlay, OverlayItem, Style, Token, Tool, ToolCx,
-    ToolOutput,
+    Anchor, Button, CanvasEvent, Ghost, MarkerKind, Overlay, OverlayItem, PartChoice, Style, Token, Tool,
+    ToolCx, ToolOutput,
 };
 
 mod grips;
@@ -73,14 +73,12 @@ pub enum BoxTarget {
     },
     /// A device made from a part, the box drawing a template entry that is a black box.
     Part {
-        /// The part copy's ID text.
-        part: String,
+        /// The part and its variant.
+        choice: PartChoice,
         /// The template entry.
         template: u16,
         /// The new device's letter.
         letter: String,
-        /// The part number (the label's).
-        number: String,
         /// The entry's CPs in template order: (function CP index, designation).
         cps: Vec<(u16, String)>,
         /// The function CP indices among them that are a source's outputs, laid along the bottom edge.
@@ -124,12 +122,29 @@ pub enum BoxTarget {
     },
     /// A device on a bus-topology page, drawn with its bus symbol (`bus.place_ports`, doc 10 §2.7).
     Ports {
-        /// The command's `target`: `{"device": {"device": id}}` or `{"from_part": {"part": id, "letter": l}}`.
-        target: Value,
-        /// What the label names (`part EW-GEN-CPU-2`, `-3A1`).
-        label: String,
+        /// Whose symbol is drawn.
+        of: PortsOf,
         /// The symbol its part draws on the page: its body and sockets.
         shape: ew_api::output::BusSymbolShape,
+    },
+}
+
+/// The device whose bus symbol [`BoxTarget::Ports`] draws.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum PortsOf {
+    /// A device of the project.
+    Device {
+        /// The device's ID text.
+        device: String,
+        /// Its tag (the label's).
+        tag: String,
+    },
+    /// A new device made from a part.
+    Part {
+        /// The part and its variant.
+        choice: PartChoice,
+        /// The new device's letter.
+        letter: String,
     },
 }
 
@@ -435,12 +450,12 @@ impl BlackBoxTool {
             }
             None => {
                 let number = match &self.target {
-                    BoxTarget::Part { number, .. } => number.clone(),
-                    _ => String::new(),
+                    BoxTarget::Part { choice, .. } => choice.number(),
+                    _ => "",
                 };
                 Err(strings::format(
                     key!("rack-count-range"),
-                    &[&number, &min.to_string(), &max.to_string()],
+                    &[number, &min.to_string(), &max.to_string()],
                 ))
             }
         }
@@ -727,6 +742,26 @@ impl BlackBoxTool {
         &self.target
     }
 
+    /// The part and its variant that the box takes; `None` for a box of no part.
+    pub fn choice_mut(&mut self) -> Option<&mut PartChoice> {
+        match &mut self.target {
+            BoxTarget::Part { choice, .. }
+            | BoxTarget::Ports {
+                of: PortsOf::Part { choice, .. },
+                ..
+            } => Some(choice),
+            _ => None,
+        }
+    }
+
+    /// The overlay at the current point again, with the variant now chosen; `None` before the first point.
+    pub(crate) fn relabel(&mut self, cx: &ToolCx<'_>) -> Option<ToolOutput> {
+        let (State::Armed { at: Some(at) } | State::Outline { at, .. }) = self.state else {
+            return None;
+        };
+        Some(self.moved(cx.snapper.page_to_sheet(at), cx))
+    }
+
     /// The records of the project the box names when it is put down (ID texts): the symbol copy unless the box
     /// embeds it, and the function or device it draws. An undo or a redo that takes one away ends the tool.
     pub fn records(&self) -> Vec<&str> {
@@ -785,8 +820,16 @@ impl BlackBoxTool {
     fn label(&self) -> String {
         match &self.target {
             BoxTarget::NewDevice { letter } => crate::strings::format(key!("place-target-new"), &[letter]),
-            BoxTarget::Part { number, .. } => crate::strings::format(key!("place-target-part"), &[number]),
-            BoxTarget::Ports { label, .. } | BoxTarget::Station { label, .. } => label.clone(),
+            BoxTarget::Part { choice, .. }
+            | BoxTarget::Ports {
+                of: PortsOf::Part { choice, .. },
+                ..
+            } => choice.new_device(),
+            BoxTarget::Ports {
+                of: PortsOf::Device { tag: label, .. },
+                ..
+            }
+            | BoxTarget::Station { label, .. } => label.clone(),
             BoxTarget::Function { .. } | BoxTarget::Device { .. } => {
                 crate::strings::text(key!("place-target-function")).to_owned()
             }
@@ -820,8 +863,14 @@ impl BlackBoxTool {
     /// The `box.black` of the current rectangle, or the `bus.place_ports` of a ports target.
     fn command(&self, cx: &ToolCx<'_>) -> Option<Box<AnyCommand>> {
         let (layouts, pitch) = self.layouts(cx)?;
-        if let BoxTarget::Ports { target, .. } = &self.target {
+        if let BoxTarget::Ports { of, .. } = &self.target {
             let (pos, _, _) = layouts.first()?;
+            let target = match of {
+                PortsOf::Device { device, .. } => json!({"device": {"device": device}}),
+                PortsOf::Part { choice, letter } => {
+                    json!({"from_part": choice.target(json!({"letter": letter}))})
+                }
+            };
             let mut params = json!({
                 "page": cx.page.tables.page.to_string(),
                 "symbol": self.symbol,
@@ -837,11 +886,11 @@ impl BlackBoxTool {
         let target = match &self.target {
             BoxTarget::NewDevice { letter } => json!({"new_device": {"letter": letter}}),
             BoxTarget::Part {
-                part,
+                choice,
                 template,
                 letter,
                 ..
-            } => json!({"from_part": {"part": part, "template": template, "letter": letter}}),
+            } => json!({"from_part": choice.target(json!({"template": template, "letter": letter}))}),
             BoxTarget::Function { function, .. } => json!({"existing_function": {"function": function}}),
             BoxTarget::Device { device, main } => {
                 let role = if *main { "main" } else { "aux" };
@@ -1141,7 +1190,13 @@ impl Tool for BlackBoxTool {
             // already"). So does a PLC part's box placed with Place here: the part is drawn now, and a second click
             // was refused.
             gives_way: self.one_click()
-                || matches!(self.target(), BoxTarget::Ports { target, .. } if target.get("device").is_some())
+                || matches!(
+                    self.target(),
+                    BoxTarget::Ports {
+                        of: PortsOf::Device { .. },
+                        ..
+                    }
+                )
                 || matches!(self.target(), BoxTarget::Station { .. }),
             card_pages: if cmd.name() == PlaceBlackBox::NAME || cmd.name() == DrawStation::NAME {
                 self.further.clone()

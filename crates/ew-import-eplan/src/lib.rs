@@ -27,6 +27,9 @@ pub use report::{
     REPORT_IMPORTER_ID, REPORT_IMPORTER_VERSION, ReportMap, ReportTable, ReportTarget, read_report,
     report_presets,
 };
+use std::collections::BTreeMap;
+
+use ew_interop_api::{Code, EplanSay, ReportEntry, Severity, SourceLocation};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -36,6 +39,31 @@ pub const MAX_INPUT: u64 = 32 * 1024 * 1024;
 pub const MAX_FILE: u64 = 4 * 1024 * 1024;
 /// Maximum total unpacked archive bytes.
 pub const MAX_TOTAL: u64 = 64 * 1024 * 1024;
+
+/// The most findings one read lists (doc 14 §11 "Report volume").
+pub(crate) const MAX_ENTRIES: usize = 1_000;
+
+/// The findings `entries` of `file`, ended by one EW-IMP-001 entry that counts those left out beyond [`MAX_ENTRIES`].
+pub(crate) fn with_not_listed(
+    mut entries: Vec<ReportEntry>,
+    suppressed: &BTreeMap<Code, u32>,
+    file: &str,
+) -> Vec<ReportEntry> {
+    let count: u32 = suppressed.values().sum();
+    if count > 0 {
+        let say = EplanSay::FindingsCapped {
+            count: count.into(),
+            limit: MAX_ENTRIES.into(),
+        };
+        entries.push(
+            ReportEntry::new(Code::LIMIT, Severity::Error, say).at(SourceLocation {
+                file: file.to_owned(),
+                ..SourceLocation::default()
+            }),
+        );
+    }
+    entries
+}
 
 /// The refusal keys of the reader's bounds, one per limit; [`limit_of`] names each with its value.
 pub(crate) const OVER_INPUT: &str = "eplan-limit-input";
@@ -213,6 +241,8 @@ fn text(data: &[u8]) -> Result<std::borrow::Cow<'_, str>, String> {
     }
 }
 
+/// The distance between connection points the file gives no place of their own, in nm.
+pub(crate) const PIN_STEP: i64 = 4_000_000;
 /// The most graphics, and the most connection points, of one imported symbol.
 const SYMBOL_ITEMS: usize = 4096;
 /// The most graphics and connection points of one read, all its symbols together (M25-p2#2), as many as the SLK
@@ -264,7 +294,10 @@ fn parts(
             .unwrap_or("Imported part")
             .to_owned();
         let mut pins = Vec::new();
-        for template in part.descendants().filter(|n| n.has_tag_name("functiontemplate")) {
+        // The first variant gives the pins, as the parts import has it.
+        let variant = part.descendants().find(|n| n.has_tag_name("variant"));
+        for template in (variant.unwrap_or(part).descendants()).filter(|n| n.has_tag_name("functiontemplate"))
+        {
             for designation in template
                 .attribute("connectionDesignation")
                 .unwrap_or("")
@@ -277,7 +310,7 @@ fn parts(
                 budget.item(pins.len())?;
                 pins.push(Pin {
                     designation: designation.into(),
-                    position: [0, (pins.len() as i64 + 1) * 4_000_000],
+                    position: [0, (pins.len() as i64 + 1) * PIN_STEP],
                     direction: Some("left".into()),
                 });
             }
@@ -287,7 +320,7 @@ fn parts(
         }
         budget.symbol()?;
         budget.item(0)?;
-        let height = (pins.len() as i64 + 1) * 4_000_000;
+        let height = (pins.len() as i64 + 1) * PIN_STEP;
         let mut graphics =
             vec![json!({"rect":{"rect":[[4_000_000,0],[24_000_000,height]],"stroke":{"pen":"p026"}}})];
         for pin in &pins {

@@ -426,7 +426,8 @@ face: the one measure Properties, the ghost, the hole table and the assembly lis
   its part and the plate surface from the enclosure part's `plate`: its frame centres the plate in the enclosure, its
   usable polygon is the plate rectangle. Sizes are never typed on the page. For a location that has its enclosure the
   dialog draws that enclosure as it is: it names the part the enclosure has and offers no other part, and a script
-  that names another is refused in words. **Another cabinet for an enclosure** is one step
+  that names another is refused in words. Elsewhere its list of parts ends in New enclosure…, made in Parts and
+  chosen on return. **Another cabinet for an enclosure** is one step
   (`layout.enclosure.set_part`): Change its cabinet… in that dialog, or a cabinet chosen in Properties ▸ Part ▸
   Choose… of the enclosure's device, opens a card that names first the cabinet's size before and after ("Cabinet:
   600 × 800 × 250 mm → 800 × 800 × 250 mm", where it changes), then each surface whose size changes and what then no
@@ -476,8 +477,8 @@ face: the one measure Properties, the ghost, the hole table and the assembly lis
   **Place**, after which `Length` or `End X`/`End Y` places the next segment. Typed values stand across pointer movement
   over the canvas until `Escape`, a click, or **Place**.
 - **A rail's and a duct's fixing holes** follow the workshop's rail and duct fixing, along the axis and the centreline
-  ([12](12-surface-features.md) §10.3). Lengthening a carrier adds holes; a carrier edit that changes how many
-  holes it has drops its hole choices, and its preview says so.
+  ([12](12-surface-features.md) §10.3). Lengthening a carrier adds holes; a carrier edit that changes the
+  lengths of its cut pieces drops its hole choices. Where a duct meets another, its Length says what it is cut to.
 - **Moving a carrier moves everything on it**, because placement poses are carrier-relative. A move that makes a
   rail overlap a duct is a finding, never an automatic correction.
 - **Free length.** The rail's Properties show its free length `L − Σ occupied intervals` from `rail_occupancy`.
@@ -516,19 +517,17 @@ snap_on_rail(rail, device, cursor, mode):
 - **Bulk placement.** Auto-fill rail… (`layout.auto_fill_rail`) offers the cabinet's unplaced devices, then the
   devices without a location, each a row with a tick; Fill places the ticked ones, and a ticked device without a
   location takes the cabinet's location in the same undo step (a refused fill takes it back). The devices marked in
-  Unplaced devices start ticked; without marks the **first guess** reads only what the model already holds of a
-  device, first match wins: (1) its primary part's mount kind: a rail profile is ticked, any other kind (screwed, in a
-  cut-out, on a busbar) is not; (2) it has the cabinet's location: ticked; (3) a function whose FnDef category is field
-  equipment (`SensingPosition`, `SensingPressure`, `SensingTemperature`, `FluidSensor`, `CylinderFluid`,
-  `MotorRotary`, `ValveTerminal`, `ValveTerminalNode`, `ValveTerminalModule`), or it stands behind terminals in the
-  field (every wire from it ends at a terminal's field side, as Give location reads it): unticked; (4) otherwise
-  ticked. No data is added to a device. A script names the devices (`devices`: IDs or tags of those offered; another
-  is refused in words) or, leaving them out, takes the guess. Schematic order is (page order, row, column) of each
-  device's main representation. **`Auto-fill rail` keeps `30 mm` (`30_000_000 nm`) clear at both ends of the rail**,
-  placing items (including any leading or trailing strip end brackets) inside `[30 mm, L − 30 mm]` so auto-filled
-  devices stand clear of the default `25 mm` M5 fixing screw at each rail end ([12](12-surface-features.md) §10.3).
-  Manual placement and moves (`layout.place`, `layout.move`, `layout.place_assembly`) remain unrestricted across the
-  full rail `[0, L]`.
+  Unplaced devices start ticked, without marks all but those outside the cabinet. Only a device whose primary part
+  mounts on a rail profile, or a strip with terminals, can be ticked; any other stands greyed with the reason
+  (`NotOnRail`): no part, a part that does not say what it mounts on (Mounts on, in Parts), or one that mounts
+  otherwise. A script names the devices (`devices`: IDs or tags; one that cannot be ticked is refused with its reason)
+  or, leaving them out, takes the ticked ones. Who has no location, and the ticks Give location… and this form start
+  with: [12](12-panel-pages.md) §5.6. Schematic order is (page order, row, column) of each device's main
+  representation. **`Auto-fill rail` keeps `30 mm` (`30_000_000 nm`) clear at both ends of the rail**, placing items
+  (including any leading or trailing strip end brackets) inside `[30 mm, L − 30 mm]` so auto-filled devices stand
+  clear of the default `25 mm` M5 fixing screw at each rail end ([12](12-surface-features.md) §10.3). Manual placement
+  and moves (`layout.place`, `layout.move`, `layout.place_assembly`) remain unrestricted across the full
+  rail `[0, L]`.
 
 ### 3.4 Strips, assemblies and group accessories
 
@@ -725,17 +724,15 @@ no function and no schematic symbol.
   page, the outline of each gland's nut, in that row, floats
   under the pointer, as a device dragged from Unplaced floats its footprint. One drop is one undo step
   (`layout.glands_place {surface, at, cables}`). Without a drop the row starts beside or beyond the glands on the face,
-  else at 40 mm or as far in as the edge margin asks (`gland_start`).
+  else in the corner nearest the plate, 40 mm in or as far as the edge margin asks (`gland_start`).
 - **Per-reason gland diagnostics.** Whenever `layout.glands_place` or `tool.place_glands` is disabled or refused, the
   reason names the exact cause and remedy rather than a generic "no glands" message:
   - *Wrong surface kind* (plate or door): `"A gland goes through a wall of the cabinet: place it on the bottom, the top or a side."`
   - *Missing cable diameter (`NoGland::NoDiameter`)*: names the cable and part (`"-103W1's part EW-GEN-CBL-17 gives no outer diameter: set Outer diameter in Parts or choose a gland in Properties."`).
   - *No stock gland seals the cable (`NoGland::NoneSeals { od }`)*: names the cable and outer diameter (`"No gland in workshop stock seals -103W1 (23 mm): add a matching gland to stock or choose one in Properties."`).
-  - *Location mismatch*: when the project has cables but none crosses the cabinet's location boundary (`"No cable enters or leaves +CAB: check the locations of the devices at each cable's ends."`).
+  - *Location mismatch*: when the project has cables but none crosses the cabinet's location boundary (`"No cable leaves this cabinet: …"`), with Give location… while a device has none ([12](12-panel-pages.md) §5.6).
   - *Pre-assembled cables only*: `"The cables that leave +CAB are pre-assembled, so no gland is asked for them: choose
-    one in a cable's Properties (Gland) where it takes its own."` / `"De kabels die +CAB verlaten zijn voorgemonteerd,
-    dus er wordt geen wartel voor gevraagd: kies er een in de eigenschappen van een kabel (Wartel) als die een eigen
-    wartel neemt."`
+    one in a cable's Properties (Gland) where it takes its own."`
   - *Already placed*: when every crossing cable already has a placed gland (`"Every cable gland for +CAB is already placed."`).
   - *No cables in project*: `"This project has no cables yet."`
   When several cables are blocked for different reasons, the toast/tooltip states the first with a count of the rest ([16a](16a-components.md) §6.10).
@@ -745,7 +742,8 @@ no function and no schematic symbol.
   name each such cable with its reason, with the way to its cure, Edit part… at the cable's outer diameter for a cable
   without one, New cable gland… (a gland's sheet in Parts) for a diameter no gland of the stock seals. Where no cable
   leaves the cabinet the HUD and the line say that.
-- **A cable's Gland row** in Properties says, under the row, why the cable has no gland, in the same words: its part
+- **A cable's Gland row** in Properties is a list of the project's gland parts, and says, under the row, why the
+  cable has no gland, in the same words: its part
   gives no outer diameter, no gland of the stock seals it, it is pre-assembled and none is asked for, it stays inside
   its cabinet and needs none, an end of it is open or on a device without a location, or it has no end in a cabinet and
   needs none.

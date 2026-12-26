@@ -1,0 +1,14 @@
+# The class of every step of `prelude.uiscript`, in order: a brief's prelude is `setup` only (the first-run flow's
+# company-standard wizard with its defaults). There is no project yet: the tester's import makes it.
+
+[[step]]
+action = "tools.company_standard"
+class = "setup"
+
+[[step]]
+action = "wizard.finish"
+class = "setup"
+
+[[step]]
+action = "wizard.cancel"
+class = "setup"

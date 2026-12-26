@@ -241,6 +241,59 @@ fn text_edit_changes_the_text_in_one_undo_step() {
     assert_eq!(free_text(&s, "40x60").id, item.id);
 }
 
+/// A page text in several languages opens on the one the page prints, the project's source language, and what is typed
+/// replaces that one alone: the page then prints the typed text. A text bound to the page's title prints that language
+/// of it too.
+#[test]
+fn text_edit_writes_the_language_it_opened_on_and_keeps_the_others() {
+    let words = json!({"de-DE": "Pumpe", "en-GB": "Pump", "nl-NL": "Pomp"});
+    for (source, opened) in [("en-GB", "Pump"), ("nl-NL", "Pomp")] {
+        let tmp = Tmp::new("text-edit-languages");
+        let mut s = actual_size(&tmp, "101");
+        let p = grid_point(&s, (44, 32));
+        let page = tables(&s).page.to_string();
+        for (cmd, params) in [
+            (
+                "project.settings.set",
+                json!({"member": "languages", "value": {"source": source}}),
+            ),
+            (
+                "item.place",
+                json!({"page": page, "kind": {"free_text": {"text": words, "at": [p.0, p.1]}}}),
+            ),
+            (
+                "fields.set",
+                json!({"kind": "page", "targets": [page], "path": "title", "value": words}),
+            ),
+            (
+                "item.place",
+                json!({"page": page, "kind": {"free_text": {"bind": "page.title", "at": [p.0, p.1]}}}),
+            ),
+        ] {
+            done(&mut s, "command.run", json!({"cmd": cmd, "params": params}));
+        }
+        let texts = tables(&s).items.clone();
+        let printed = |bound: bool| {
+            (texts.iter())
+                .rfind(|i| i.kind == "free_text" && i.bind.is_some() == bound)
+                .expect("the text")
+        };
+        assert_eq!(printed(true).text.as_deref(), Some(opened), "{source}");
+        let item = printed(false).clone();
+        assert_eq!(item.text.as_deref(), Some(opened), "{source}");
+        select_ids(&mut s, &[item.id.to_string()]);
+        done(&mut s, "text.edit", json!({}));
+        assert_eq!(canvas(&s)["ghost"]["text"], opened, "{source}");
+        done(&mut s, "text.input", json!({"text": "P1"}));
+        done(&mut s, "tool.finish", json!({}));
+        let mut kept = words.clone();
+        kept[source] = json!("P1");
+        let last = s.recorded_commands().last().expect("the commit");
+        assert_eq!(last.params["value"], kept, "{source}");
+        assert_eq!(free_text(&s, "P1").id, item.id, "{source}: the page prints it");
+    }
+}
+
 #[test]
 fn tool_finish_on_a_selected_free_text_opens_the_edit() {
     let tmp = Tmp::new("text-finish");

@@ -112,7 +112,7 @@ impl Args {
             group: self.group.as_ref(),
             include: &self.include,
             exclude: &self.exclude,
-            group_context: None,
+            heading: ew_derive::ResolvedStructure::default(),
         };
         arrange(&q, set, &how)
     }
@@ -832,7 +832,11 @@ fn group_texts_print_the_displayed_tag_for_the_section_structure() {
 
     let without = rows_of(&q, block_id(0xB2));
     let texts: Vec<&str> = without.groups.iter().map(|g| g.text.as_str()).collect();
-    assert_eq!(texts, ["-S51", "-S52"], "the short tag without a section");
+    assert_eq!(
+        texts,
+        ["+J-E-2416-S51", "+J-E-2416-S52"],
+        "without a section nothing heads the page"
+    );
 
     // The group cell and the grouping key keep the device (full tag order).
     assert_eq!(in_section.groups[0].key, without.groups[0].key);

@@ -20,7 +20,9 @@ cross-reference.
 ## How to fix
 
 Drag one of the texts to a free place, or move a symbol so that its texts find room. A text you move stays where you
-put it. There is no quick fix.
+put it. A wire's number and a cable's texts cannot be dragged: they take a free place when you move the wire or the other
+text. A wire's number needs a wire longer than itself: move the parts further apart, or use Arrange and route. There is no
+quick fix.
 
 ## Waiving
 

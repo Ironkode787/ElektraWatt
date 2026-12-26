@@ -55,7 +55,7 @@ use ew_mltext::{Ident, MlText};
 use ew_units::Grid;
 pub use geom::{MAX_NESTING, MAX_PRIMITIVES, MAX_SPLINE_POINTS, TOLERANCE_NM};
 pub use parse::MAX_BUDGET;
-pub use symbol::{BlockSymbol, SNAP_REPORT_NM, SymbolPin, SymbolSlot, outline, symbols};
+pub use symbol::{BlockSymbol, FrontOutline, SNAP_REPORT_NM, SymbolPin, SymbolSlot, outline, symbols};
 pub use text::{DEFAULT_FAMILY, SHX_SUBSTITUTES, shx_substitute};
 
 /// The importer ID: the `<importer>` of the lineage names (doc 14 §2.3).

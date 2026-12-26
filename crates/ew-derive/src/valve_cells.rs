@@ -517,25 +517,27 @@ fn place_name(q: &Q, page: Id<Page>, cell: Option<&impl std::fmt::Display>) -> O
     })
 }
 
+/// Where the main representation of `device` is drawn (`202-D2`); `None` for a device drawn nowhere.
+pub(crate) fn main_place(q: &Q, device: Id<Device>) -> Option<String> {
+    let rep = (*q.get::<crate::MainRep>(device))?;
+    let page = q.reps().get(rep)?.page;
+    place_name(q, page, q.get::<crate::RepAnchorCell>(rep).as_ref().as_ref())
+}
+
 /// Where a row of the valve-terminal configuration is drawn, its Drawn at (doc 11 §8.2): a position the place of the
 /// cell that holds it on a terminal drawn as its positions ([`cell_place`]: on the part that holds it), else of its
 /// valve's main symbol, else none; the terminal's own row and a module's the place of the main representation (a
 /// module's of inputs on the terminal: its card), none for a module drawn nowhere.
 pub fn drawn_at(q: &Q, row: &crate::fluid_rows::VtRow) -> Option<String> {
-    let rep_place = |device: Id<Device>| {
-        let rep = (*q.get::<crate::MainRep>(device))?;
-        let page = q.reps().get(rep)?.page;
-        place_name(q, page, q.get::<crate::RepAnchorCell>(rep).as_ref().as_ref())
-    };
     let Some(position) = row.position else {
-        return rep_place(row.module);
+        return main_place(q, row.module);
     };
     let cell = terminal_cells(q, row.terminal)
         .iter()
         .position(|c| c.module == row.module && c.position == position);
     cell.and_then(|i| cell_place(q, row.terminal, i))
         .map(|(place, _)| place)
-        .or_else(|| row.device.and_then(rep_place))
+        .or_else(|| main_place(q, row.device?))
 }
 
 /// The room a part of valve terminal `terminal` has on a page (doc 11 §3.2, *A terminal over several pages*, rule 6,
@@ -927,12 +929,13 @@ pub fn first_slotted_box<'a>(
 }
 
 /// The supply of a valve terminal drawn in its box's supply end: the lowest-ID function of the terminal, else of a
-/// child without a position, that taps a gallery ([`crate::gallery_tap`]: the terminal's own supply ports, a supply
-/// plate's). `None` when the terminal has neither.
+/// child that is no valve (one without a number first), that taps a gallery ([`crate::gallery_tap`]: the terminal's own
+/// supply ports, a supply plate's). `None` when the terminal has neither.
 pub fn terminal_supply(q: &Q, terminal: Id<Device>) -> Option<Id<ew_schema::Function>> {
     let devices = q.devices();
-    let children = crate::fluid::ordered_children(q, terminal).into_iter();
-    let plates = children.filter(|c| devices.get(*c).is_some_and(|d| d.position.is_none()));
+    let mut plates = crate::fluid::ordered_children(q, terminal);
+    plates.retain(|c| crate::fluid::valve_functions(q, *c).is_empty());
+    plates.sort_by_key(|c| devices.get(*c).is_some_and(|d| d.position.is_some()));
     std::iter::once(terminal).chain(plates).find_map(|d| {
         let taps = crate::fluid::GALLERIES.iter();
         taps.filter_map(|g| crate::gallery_tap(q, d, g))

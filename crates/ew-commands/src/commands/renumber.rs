@@ -159,7 +159,7 @@ impl Command for RenumberDevices {
         let frozen: BTreeSet<String> = tx
             .iter::<Device>()
             .into_iter()
-            .filter(|d| d.tag.frozen.is_some() && !(self.include_frozen && in_scope.contains(&d.id)))
+            .filter(|d| d.frozen_tag().is_some() && !(self.include_frozen && in_scope.contains(&d.id)))
             .filter_map(|d| full(d.id))
             .collect();
         // Numbered devices by (scope, letter), with the position of the main representation: a placed device in its

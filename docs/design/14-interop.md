@@ -37,6 +37,7 @@ C-15 `%f` versus `%F`).
 | [§4.15 Migration verifier and acceptance](14-qet-content.md#415-migration-verifier-and-acceptance) | [QElectroTech: texts, terminals, tables, the verifier and the symbol map](14-qet-content.md) |
 | [§4.16 The project importer](14-qet-content.md#416-the-project-importer) | [QElectroTech: texts, terminals, tables, the verifier and the symbol map](14-qet-content.md) |
 | [§4.17 The symbol map: elements bound to functions](14-qet-content.md#417-the-symbol-map-elements-bound-to-functions) | [QElectroTech: texts, terminals, tables, the verifier and the symbol map](14-qet-content.md) |
+| [§4.18 What an imported element is](14-qet-content.md#418-what-an-imported-element-is) | [QElectroTech: texts, terminals, tables, the verifier and the symbol map](14-qet-content.md) |
 | [§5. EPLAN data](14-eplan-dxf-step.md#5-eplan-data) | [EPLAN data, DXF and DWG, STEP and PLC exchange](14-eplan-dxf-step.md) |
 | [§6. DXF and DWG](14-eplan-dxf-step.md#6-dxf-and-dwg) | [EPLAN data, DXF and DWG, STEP and PLC exchange](14-eplan-dxf-step.md) |
 | [§7. STEP, PLC and catalogue exchange](14-eplan-dxf-step.md#7-step-plc-and-catalogue-exchange) | [EPLAN data, DXF and DWG, STEP and PLC exchange](14-eplan-dxf-step.md) |

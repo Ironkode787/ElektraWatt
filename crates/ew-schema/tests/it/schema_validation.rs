@@ -22,7 +22,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use common::fill;
-use common::lines::{DOC05_LINES, DOC05_PART, GOLDEN, GOLDEN_LIB};
+use common::lines::{DOC05_LINES, DOC05_PART, GOLDEN, GOLDEN_LIB, MEMBERS, MEMBERS_LIB};
 use ew_schema::{Kind, KindStatus, kind_schema, schema_files};
 use regex::Regex;
 use serde::de::DeserializeOwned;
@@ -325,6 +325,7 @@ fn record_lines() -> Vec<Value> {
     DOC05_LINES
         .iter()
         .chain(GOLDEN)
+        .chain(MEMBERS)
         .map(|l| parse(&fill(l)))
         .collect()
 }
@@ -333,6 +334,7 @@ fn record_lines() -> Vec<Value> {
 fn library_lines() -> Vec<Value> {
     std::iter::once(&DOC05_PART)
         .chain(GOLDEN_LIB)
+        .chain(MEMBERS_LIB)
         .map(|l| parse(&fill(l)))
         .collect()
 }

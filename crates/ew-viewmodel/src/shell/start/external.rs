@@ -475,6 +475,11 @@ impl Area<State> {
         let frame: &mut Frame = self;
         if let Some(p) = frame.project.as_ref() {
             frame.tools.selection.items.retain(|e| exists(&p.session, e));
+            frame
+                .tools
+                .selection
+                .decks
+                .retain(|d, _| exists(&p.session, &ew_dl::EntityRef(*d)));
             if frame
                 .tools
                 .selection

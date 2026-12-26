@@ -104,7 +104,8 @@ pub(super) fn pictures_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlac
                                 key!("parts-schematic-picture"),
                                 &list,
                                 size,
-                                0.0,
+                                // Room at the sides: the last piece's line at the frame reads as a piece cut off.
+                                t.space_5,
                             );
                         }
                         None => box_sentence(ui, strings::text(key!("parts-no-schematic"))),

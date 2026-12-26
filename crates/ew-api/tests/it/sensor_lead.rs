@@ -551,11 +551,13 @@ fn both(t: &ew_mltext::MlText) -> [String; 2] {
 
 /// The actuator list's Connected through cell of `sensor`, in English and in Dutch.
 fn through(s: &Session, sensor: Id<Device>) -> [String; 2] {
-    let rows = s.query().get::<ew_derive::ActuatorRows>(());
+    let q = s.query();
+    let rows = q.get::<ew_derive::ActuatorRows>(());
     let cell = (rows.iter().flat_map(|r| r.sensors.iter()))
         .find(|c| c.sensor == sensor)
         .expect("a sensor of an actuator");
-    both(&cell.through)
+    let short = ew_derive::short_names(&q);
+    both(&ew_derive::through_words(&q, sensor, cell.input.as_ref(), &short))
 }
 
 /// Rule 3 of doc 08 §7.3: a lead without a part comes with its sensor, in the cable overview, the device list, the
@@ -572,11 +574,12 @@ fn a_lead_without_a_part_comes_with_its_sensor() {
     set(&mut s, cable, "cable.pre_assembled", json!(true));
     assert_eq!(findings(&s, "EW-CORE-041", &name), Vec::<String>::new());
     // The cable overview says it in the cable's row and in the heading over its cores.
-    let named = |list: &str| lines(&s, list, words);
-    let overview = named("cable_overview_diagrams");
+    let words_there = "comes with +FLD-201B1";
+    let named = |list: &str| lines(&s, list, words_there);
+    let overview = lines(&s, "cable_overview_diagrams", words_there);
     assert_eq!(overview.len(), 2, "{overview:?}");
     assert!(
-        overview[1].starts_with(&format!("heading,{name} {words},")),
+        overview[1].starts_with(&format!("heading,{name} {words_there},")),
         "{overview:?}"
     );
     assert_eq!(named("device_list").len(), 1);
@@ -595,7 +598,7 @@ fn a_lead_without_a_part_comes_with_its_sensor() {
         "part.assign",
         json!({"devices": [cable.to_string()], "part": part.to_string(), "mode": "replace"}),
     );
-    assert!(lines(&s, "cable_overview_diagrams", words).is_empty());
+    assert!(lines(&s, "cable_overview_diagrams", words_there).is_empty());
     assert!(!lines(&s, "cable_overview_diagrams", "OWN-CBL-M8").is_empty());
     // The sample's supply cable, without its part and ticked, belongs to no device.
     let free = device(&s, "-101W1");
@@ -775,7 +778,7 @@ fn the_cable_form_knows_a_sensors_lead_and_the_next_one_is_apply_alone() {
         (form.cable, form.pre_assembled, form.length.as_str()),
         (None, false, "")
     );
-    assert!(form.type_text.starts_with("3X"), "{}", form.type_text);
+    assert_eq!(form.type_text, "EW-GEN-CBL-29");
     let named = |s: &Session, t: &str| {
         let (cores, _) = s.cable_type(None, &mixed, t).expect(t);
         s.assign_cores(&cores, &mixed.map(|w| (w, String::new())))
@@ -881,11 +884,10 @@ fn a_lead_from_the_reel_is_proposed_the_cable_of_the_pins_colours_and_the_next_o
         });
     };
     let first = uuids(&wires(&s, b1));
-    let bare = s.cable_form(&first).type_text;
-    assert!(bare.starts_with("3X"), "no cable part has these colours: {bare}");
-    let size = bare.trim_start_matches("3X").to_owned();
-    own(&mut s, "OWN-SENS-A", 60, &size);
-    own(&mut s, "OWN-SENS-B", 61, &size);
+    assert_eq!(s.cable_form(&first).type_text, "EW-GEN-CBL-29");
+    let size = "0.75";
+    own(&mut s, "OWN-SENS-A", 60, size);
+    own(&mut s, "OWN-SENS-B", 61, size);
     assert_eq!(s.cable_form(&first).type_text, "OWN-SENS-A");
     let of = |s: &mut Session, wires: &[ew_ids::Uuid], number: &str| {
         let form = s.cable_form(wires);
@@ -905,8 +907,8 @@ fn a_lead_from_the_reel_is_proposed_the_cable_of_the_pins_colours_and_the_next_o
         ("OWN-SENS-B", "", false)
     );
     // Of the parts that fit alike, the one of the cable made last leads the list.
-    let listed = s.cable_parts_for(&next, &bare);
-    assert_eq!(listed[0].0, "OWN-SENS-B", "{listed:?}");
+    let listed = s.cable_type_offers(&next);
+    assert_eq!(listed[0].number, "OWN-SENS-B", "{listed:?}");
     let other = own_part_with(&mut s, "EW-GEN-CYS-1", "OWN-CYS-2", 62, |_| {});
     run_cmd(
         &mut s,
@@ -1186,7 +1188,7 @@ fn a_mark_names_the_part_of_a_cable_whose_cores_give_no_cross_section() {
 #[test]
 fn every_place_that_shows_a_cable_s_type_names_the_part_its_cores_say_nothing_of() {
     let (mut s, [b1, _]) = sample();
-    let bus = own_part_with(&mut s, "EW-GEN-CBL-29", "OWN-CBL-BUS", 42, |_| {});
+    let bus = own_part_with(&mut s, "EW-GEN-CBL-27", "OWN-CBL-BUS", 42, |_| {});
     let mixed = own_part_with(&mut s, "EW-GEN-CBL-29", "OWN-CBL-MIX", 43, |p| {
         let cores = [("BN", "0.34"), ("BK", "0.34"), ("BU", "0.75")];
         p["sections"]["cable_cores"] = (cores.into_iter())
@@ -1196,8 +1198,13 @@ fn every_place_that_shows_a_cable_s_type_names_the_part_its_cores_say_nothing_of
     });
     let lead = uuids(&wires(&s, b1));
     // The Cable form's list of parts.
-    let listed = s.cable_parts_for(&lead, "3X0.34");
-    let words = |number: &str| listed.iter().find(|(n, _)| n == number).map(|(_, w)| w.as_str());
+    let listed = s.cable_type_offers(&lead);
+    let words = |number: &str| {
+        listed
+            .iter()
+            .find(|o| o.number == number)
+            .map(|o| o.words.as_str())
+    };
     assert_eq!(
         words("OWN-CBL-MIX"),
         Some("OWN-CBL-MIX \u{b7} MIX 3 \u{b7} BN BK BU")
@@ -1365,4 +1372,250 @@ fn a_cable_marked_in_two_places_names_every_core_on_its_page() {
     mark_anew(&mut s, &[id], &[ids(phases), ids(rest)]);
     assert_eq!(marks_of(&s, wire, "-103W1").len(), 2);
     assert_eq!(printed(&s), before, "no name less, no type more");
+}
+
+/// Starter sensor cable EW-GEN-CBL-29 states 3 × 0.25 mm²: giving both sensors EW-GEN-CBL-29 from the Cable form's
+/// offers prints 0.25 on page 906, prints 0.25 and a 0.25 ferrule on the wire list, and counts the 0.25 ferrule (not
+/// the wire rule's 0.75) in consumables.
+#[test]
+fn starter_sensor_cable_prints_its_own_size_and_ferrule_on_lists_and_consumables() {
+    let (mut s, [b1, b2]) = sample();
+    for sensor in [b1, b2] {
+        let ws = uuids(&wires(&s, sensor));
+        let form = s.cable_form(&ws);
+        let offers = s.cable_type_offers(&ws);
+        let c29 = offers
+            .iter()
+            .find(|o| o.number == "EW-GEN-CBL-29")
+            .expect("EW-GEN-CBL-29 offered");
+        assert!(
+            matches!(
+                c29.fit,
+                ew_api::window::CableFit::Fits | ew_api::window::CableFit::Thinner
+            ),
+            "EW-GEN-CBL-29 must state its cross-section and fit the cores: {c29:?}"
+        );
+        let (cores, _) = s.cable_type(None, &ws, "EW-GEN-CBL-29").expect("type");
+        let rows = s.assign_cores(&cores, &form.rows);
+        let cmd = s
+            .cable_apply(None, None, "EW-GEN-CBL-29", &rows, None, Some(false))
+            .expect("applies")
+            .expect("command");
+        s.execute(&cmd).expect("execute");
+    }
+    let csv = |kind: &str| -> String {
+        ew_api::output::row_export(
+            &s.query(),
+            &ew_api::output::RowExport::Kind(kind.to_owned()),
+            None,
+        )
+        .unwrap_or_else(|e| panic!("{kind}: {e}"))
+        .csv
+    };
+    let cable_csv = csv("cable_overview_diagrams");
+    for line in cable_csv
+        .lines()
+        .filter(|l| l.contains("-104W2") || l.contains("-104W3"))
+    {
+        if line.starts_with("data,") {
+            assert!(
+                line.contains(",0.25,"),
+                "page 906 row must print 0.25 mm²: {line}"
+            );
+            assert!(
+                !line.contains(",0.75,"),
+                "page 906 row must not print wire rule's 0.75: {line}"
+            );
+        }
+    }
+    let wire_csv = csv("wire_list");
+    let sensor_wires: Vec<&str> = wire_csv
+        .lines()
+        .filter(|l| l.starts_with("data,-104W2 ") || l.starts_with("data,-104W3 "))
+        .collect();
+    assert_eq!(sensor_wires.len(), 6, "six sensor cores in wire list");
+    for line in sensor_wires {
+        assert!(line.contains(",0.25,"), "wire list must print 0.25: {line}");
+        assert!(
+            line.contains("ferrule 0.25") && line.contains("EW-GEN-FER-0.25"),
+            "wire list must propose 0.25 ferrule: {line}"
+        );
+    }
+    let cons_csv = csv("consumables");
+    let fer_075 = |c: &str| -> u64 {
+        c.lines()
+            .find(|l| l.starts_with("data,EW-GEN-FER-0.75,"))
+            .and_then(|l| l.split(",pc,").next())
+            .and_then(|head| head.rsplit(',').next())
+            .and_then(|n| n.parse().ok())
+            .unwrap_or_else(|| panic!("EW-GEN-FER-0.75 row in:\n{c}"))
+    };
+    let sample_cons = ew_api::output::row_export(
+        &common::sample().query(),
+        &ew_api::output::RowExport::Kind("consumables".to_owned()),
+        None,
+    )
+    .expect("sample consumables")
+    .csv;
+    assert!(
+        cons_csv
+            .lines()
+            .any(|l| l.starts_with("data,EW-GEN-FER-0.25,") && l.contains(",6,pc,")),
+        "consumables must count 6 of 0.25 ferrule:\n{cons_csv}"
+    );
+    assert_eq!(
+        fer_075(&cons_csv),
+        fer_075(&sample_cons),
+        "consumables must not add sensor cores to 0.75 ferrule:\n{cons_csv}"
+    );
+}
+
+/// A cable whose part states no cross-section (a bus cable part on non-lead wires) never takes the wire rule's size:
+/// page 906 notes "no cross-section" on the cable's row and prints no size on its cores, the wire list prints no size
+/// and proposes no ferrule, consumables count no ferrule for those cores, and a size typed by hand on a wire or core
+/// stays and prints.
+#[test]
+fn a_cable_without_cross_section_prints_no_rule_size_counts_no_ferrule_and_keeps_hand_size() {
+    let mut s = common::sample();
+    let csv = |s: &Session, kind: &str| -> String {
+        ew_api::output::row_export(
+            &s.query(),
+            &ew_api::output::RowExport::Kind(kind.to_owned()),
+            None,
+        )
+        .unwrap_or_else(|e| panic!("{kind}: {e}"))
+        .csv
+    };
+    let fer_075 = |c: &str| -> u64 {
+        c.lines()
+            .find(|l| l.starts_with("data,EW-GEN-FER-0.75,"))
+            .and_then(|l| l.split(",pc,").next())
+            .and_then(|head| head.rsplit(',').next())
+            .and_then(|n| n.parse().ok())
+            .unwrap_or_else(|| panic!("EW-GEN-FER-0.75 row in:\n{c}"))
+    };
+    let before_075 = fer_075(&csv(&s, "consumables"));
+    let old_cable = device(&s, "-104W1");
+    let ws: Vec<ew_ids::Uuid> = s
+        .cable_wires(old_cable.as_uuid())
+        .into_iter()
+        .map(|(w, _)| w)
+        .collect();
+    assert_eq!(ws.len(), 2, "two wires of -104W1");
+    run_cmd(&mut s, "cable.delete", json!({"cable": old_cable.to_string()}));
+    let form = s.cable_form(&ws);
+    assert!(!form.lead, "ordinary non-lead wires");
+    let (cores, _) = s.cable_type(None, &ws, "EW-GEN-CBL-2").expect("bus cable part");
+    let rows = s.assign_cores(&cores, &form.rows);
+    let cmd = s
+        .cable_apply(None, None, "EW-GEN-CBL-2", &rows, None, Some(false))
+        .expect("applies")
+        .expect("command");
+    s.execute(&cmd).expect("execute");
+    let cable_id = s.cable_of_wire(ws[0]).expect("new cable");
+    let cable_tag = tag(&s, Id::from_uuid(cable_id));
+
+    // Page 906: cable overview row says "no cross-section" and empty mm²; cores print no size.
+    let cable_csv = csv(&s, "cable_overview_diagrams");
+    let overview_row = cable_csv
+        .lines()
+        .find(|l| l.starts_with(&format!("data,{cable_tag},EW-GEN-CBL-2")))
+        .unwrap_or_else(|| panic!("overview row for {cable_tag}:\n{cable_csv}"));
+    assert!(
+        overview_row.contains("EW-GEN-CBL-2 \u{b7} no cross-section") && overview_row.contains(",2 ×,,,"),
+        "overview row must note no cross-section and empty mm²: {overview_row}"
+    );
+    let core_rows: Vec<&str> = cable_csv
+        .lines()
+        .filter(|l| l.starts_with(&format!("data,{cable_tag},,")) && !l.contains(",SHIELD,"))
+        .collect();
+    assert_eq!(core_rows.len(), 2, "two non-shield cores:\n{cable_csv}");
+    for row in &core_rows {
+        assert!(
+            !row.contains(",0.75,"),
+            "core row must not print wire rule's 0.75: {row}"
+        );
+    }
+
+    // Wire list: no cross-section, no ferrule proposed.
+    let wire_csv = csv(&s, "wire_list");
+    let wire_rows: Vec<&str> = wire_csv
+        .lines()
+        .filter(|l| l.starts_with(&format!("data,{cable_tag} ")))
+        .collect();
+    assert_eq!(wire_rows.len(), 2, "two core rows in wire list:\n{wire_csv}");
+    for row in &wire_rows {
+        assert!(!row.contains(",0.75,"), "wire list must not print 0.75: {row}");
+        assert!(
+            !row.contains("ferrule") && !row.contains("EW-GEN-FER-"),
+            "wire list must propose no ferrule without cross-section: {row}"
+        );
+    }
+
+    // Consumables: the 2 cabinet ends of the replaced cable are no longer counted as 0.75 ferrules and
+    // no "no ferrule found" row is created.
+    let cons_csv = csv(&s, "consumables");
+    assert_eq!(
+        fer_075(&cons_csv),
+        before_075 - 2,
+        "0.75 ferrules must drop by 2 from {before_075}:\n{cons_csv}"
+    );
+    assert!(
+        !cons_csv.contains("no ferrule found"),
+        "must not count unsized cores as no ferrule found:\n{cons_csv}"
+    );
+
+    // Checks do not judge a size that is not there (and EW-MFG-008 does not fire).
+    for rule in ["EW-POT-024", "EW-POT-022", "EW-POT-006", "EW-MFG-008"] {
+        let hits: Vec<String> = findings(&s, rule, "")
+            .into_iter()
+            .filter(|t| t.contains(&cable_tag))
+            .collect();
+        assert_eq!(hits, Vec::<String>::new(), "{rule} must not fire: {hits:?}");
+    }
+
+    // A size typed by hand on the wire (ws[0] -> 0.5) and on the conductor (core of ws[1] -> 1) stays and prints.
+    run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "connection", "targets": [ws[0].to_string()], "path": "overrides.csa", "value": "0.5"}),
+    );
+    let cond1 = {
+        let q = s.query();
+        match q.connections().get(Id::from_uuid(ws[1])).unwrap().kind {
+            ConnectionKind::Core(c) => c,
+            _ => panic!("expected core"),
+        }
+    };
+    run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "conductor", "targets": [cond1.to_string()], "path": "csa", "value": "1"}),
+    );
+    let wire_csv2 = csv(&s, "wire_list");
+    let wire_rows2: Vec<&str> = wire_csv2
+        .lines()
+        .filter(|l| l.starts_with(&format!("data,{cable_tag} ")))
+        .collect();
+    assert!(
+        wire_rows2
+            .iter()
+            .any(|r| r.contains(",0.5,") && r.contains("ferrule 0.5")),
+        "hand-typed wire size 0.5 must print and take 0.5 ferrule:\n{wire_rows2:?}"
+    );
+    assert!(
+        wire_rows2
+            .iter()
+            .any(|r| r.contains(",1,") && r.contains("ferrule 1")),
+        "hand-typed core size 1 must print and take 1 ferrule:\n{wire_rows2:?}"
+    );
+    let cable_csv2 = csv(&s, "cable_overview_diagrams");
+    let overview_row2 = cable_csv2
+        .lines()
+        .find(|l| l.starts_with(&format!("data,{cable_tag},EW-GEN-CBL-2")))
+        .expect("overview row after typing sizes");
+    assert!(
+        !overview_row2.contains("no cross-section"),
+        "once every core has a size, no cross-section disappears: {overview_row2}"
+    );
 }

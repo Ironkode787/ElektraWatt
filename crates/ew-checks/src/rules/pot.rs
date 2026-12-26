@@ -19,8 +19,8 @@ use ew_derive::{
     DeviceTag, DrawnPageOrder, EffectiveState, EndKind, FlowBfs, FunctionCps, FunctionLinksOf, NoteFact,
     PageRef, PhysicalWire, PhysicalWiresOf, PotentialAttrsOf, PotentialFlow, PotentialId, PotentialNameOf,
     PotentialPartition, Q, RailLocation, RailTerminalOf, UnfedDevices, WireNumbers, bonds_of_potential,
-    colour_text, cp_label, cp_point, cp_text, csa_short_of, csa_with_unit, device_location, potential_id_at,
-    potential_part, ranked_defs, wire_props_below_overrides, wire_rating,
+    colour_text, cp_label, cp_point, cp_text, csa_short_of, csa_with_unit, device_location, joined_points,
+    potential_id_at, potential_part, ranked_defs, required_rating, wire_props_below_overrides,
 };
 use ew_ids::Id;
 use ew_mltext::natural_cmp;
@@ -31,6 +31,8 @@ use ew_schema::{
 };
 use ew_units::Dec3;
 
+pub(crate) use ew_derive::final_type;
+
 use crate::finding::{Finding, QuickFix, Severity, Target};
 use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 use crate::rules::term::{full_tag, location_text};
@@ -38,8 +40,10 @@ use crate::rules::{Named, listed, sentences, wire_ends};
 use ew_l10n::{Text, TextArg};
 
 mod earth;
+mod unprotected;
 
 pub use earth::*;
+pub use unprotected::*;
 
 /// A CP as a finding's sentence names it: a designation the function shares between pins carries
 /// its position in words, "-1A4 pin − (2nd)", never the label's `#2`; any other CP is named by its label. The parts
@@ -187,20 +191,6 @@ fn owner(q: &Q, candidates: impl IntoIterator<Item = PotentialId>) -> Option<Pot
 /// reported by the one that prints first.
 pub(crate) fn owns_wire(q: &Q, p: PotentialId, wire: &PhysicalWire) -> bool {
     owner(q, wire.potentials.iter().copied()) == Some(p)
-}
-
-/// The final type of a potential: its flow entry's (own or propagated), else its own.
-pub(crate) fn final_type(q: &Q, p: PotentialId) -> Option<PotentialType> {
-    q.get::<PotentialFlow>(p)
-        .as_ref()
-        .as_ref()
-        .and_then(|e| e.ptype.as_ref().map(|a| a.value.clone()))
-        .or_else(|| {
-            q.get::<PotentialAttrsOf>(p)
-                .ptype
-                .as_ref()
-                .map(|a| a.value.clone())
-        })
 }
 
 /// A wire as a message prints it: its wire number (`101.3`), a core as `<cable>/<core>` (`-3W1/BU`), else its two
@@ -1184,7 +1174,7 @@ fn project_has_n(q: &Q) -> bool {
 // ---------------------------------------------------------------------------------------------------------
 // EW-POT-009
 
-/// EW-POT-009 "Unconnected CP" (doc 15 §4.3): completeness, o r, warning (unused: info), page.
+/// EW-POT-009 "Connection point without a wire" (doc 15 §4.3): completeness, o r, warning (unused: info), page.
 pub const UNCONNECTED_CP: RuleMeta = RuleMeta {
     id: "EW-POT-009",
     message: key!("rule-ew-pot-009"),
@@ -1201,8 +1191,8 @@ pub const UNCONNECTED_CP: RuleMeta = RuleMeta {
 /// EW-POT-009: an electrical connection point of a placed function with no connection (doc 08 §8.2, FR-CHK-018,
 /// D-23). Left out: interruption points; terminal CPs (strip statistics cover them); CPs of unplaced functions;
 /// non-physical CPs; optional CPs (`CpDef.optional`); CPs of another discipline (fluid ports are EW-FL-001). A CP
-/// counts as connected when a connection ends at it or it is a node of the stitch graph (a bridge, a rail, a
-/// declared link joins it). A CP marked `unused` is an info. Each function is checked on the first page of its
+/// counts as connected when a connection ends at it, or at the second clamp of the same point ([`joined_points`]: a
+/// supply's `+1` and `+2`), or it is a node of the stitch graph (a bridge, a rail, a declared link joins it). A CP marked `unused` is an info. Each function is checked on the first page of its
 /// representations (page order), so a function drawn twice is reported once; one finding per CP, target the
 /// function, discriminator the CP index, shown on that page. Left out too: the pin of a PLC channel whose effective
 /// state is spare, reserved or deactivated (doc 10 §3.2): the channel's state says that it stays unconnected; and the
@@ -1313,6 +1303,8 @@ impl Rule for UnconnectedCp {
                 if q.idx().connections_at(at).next().is_some()
                     || partition.is_node(at)
                     || channel_pin_needs_no_wire(q, f, c.idx)
+                    || (joined_points(q, CpRef::new(f, c.idx)).iter())
+                        .any(|cp| q.idx().connections_at(cp.key()).next().is_some())
                 {
                     continue;
                 }
@@ -1830,7 +1822,20 @@ impl Rule for WireNumberConflict {
             .iter()
             .filter_map(|w| w.number.as_ref().map(|n| (n.label.clone(), w)));
         if !q.get::<ew_derive::DrawingSettingsQ>(()).per_potential {
-            return duplicate_numbers(printed.map(|(label, w)| (label, w.wire)));
+            let of_a_potential = numbers_by_potential(q);
+            return (duplicate_numbers(printed.map(|(label, w)| (label, w.wire))).into_iter())
+                .map(|f| match of_a_potential.contains(f.subject_english().as_str()) {
+                    true => f.with_fix(QuickFix {
+                        label: text!("fix-number-by-potential"),
+                        command: "project.settings.set".to_owned(),
+                        params: serde_json::json!({
+                            "member": "drawing",
+                            "value": { "wire_numbering": "per_potential" },
+                        }),
+                    }),
+                    false => f,
+                })
+                .collect();
         }
         // Per potential the unit is the potential: its wires print one code, so one wire stands for each (label,
         // potential).
@@ -1840,6 +1845,25 @@ impl Rule for WireNumberConflict {
         }
         duplicate_numbers(units.into_iter().map(|((label, _), wire)| (label, wire)))
     }
+}
+
+/// The numbers that two or more wires print, all of one potential, as QElectroTech numbers: the scheme by potential
+/// takes them as they are (doc 08 §5.2), so EW-POT-015 and an import offer it. None under that scheme.
+pub fn numbers_by_potential(q: &Q) -> BTreeSet<String> {
+    if q.get::<ew_derive::DrawingSettingsQ>(()).per_potential {
+        return BTreeSet::new();
+    }
+    let numbers = q.get::<WireNumbers>(());
+    let mut of: BTreeMap<&str, Vec<&[ew_derive::PotentialId]>> = BTreeMap::new();
+    for w in &numbers.wires {
+        if let Some(n) = &w.number {
+            of.entry(&n.label).or_default().push(&w.potentials);
+        }
+    }
+    of.into_iter()
+        .filter(|(_, on)| on.len() > 1 && !on[0].is_empty() && on.iter().all(|p| *p == on[0]))
+        .map(|(label, _)| label.to_owned())
+        .collect()
 }
 
 /// The EW-POT-015 findings of `(label, wire)` pairs: one per label on two or more wires, in label order.
@@ -2241,7 +2265,7 @@ pub const CSA_BELOW_PROTECTION: RuleMeta = RuleMeta {
 
 /// EW-POT-022: a wire whose cross-section set by hand (level 7, in any unit, by its area) is below what the rating of its protecting
 /// device needs by the current table (doc 08 §4.2, §8.1): the size the derivation proposes for that rating
-/// (`wire_rating`, `csa_short_of`; a size below the table's first row falls short of a rating above that row's
+/// (`required_rating`, `csa_short_of`; a size below the table's first row falls short of a rating above that row's
 /// current). A core takes its cable's size (EW-POT-024 checks that) and a bond wire no rating, so neither is checked
 /// here. One finding per wire,
 /// target the connection that carries the override, with the fix "Take the proposed size": the override goes where
@@ -2270,7 +2294,7 @@ impl Rule for CsaBelowProtection {
             if w.core.is_some() {
                 continue;
             }
-            let Some((device, current)) = wire_rating(q, p, &w) else {
+            let Some(ew_derive::Protection { current, by, .. }) = required_rating(q, p, &w) else {
                 continue;
             };
             let Some(needed) = csa_short_of(size, current) else {
@@ -2286,12 +2310,6 @@ impl Rule for CsaBelowProtection {
             let mm2 = |c: &Csa| csa_with_unit(c).unwrap_or_default();
             let size_text = mm2(&given);
             let needed_text = mm2(&needed);
-            let tag = q
-                .get::<DeviceTag>(device)
-                .as_ref()
-                .as_ref()
-                .map(|t| t.short())
-                .unwrap_or_else(|| "?".to_owned());
             let wire = wire_text(q, &w);
             let value = if carried {
                 serde_json::Value::Null
@@ -2309,7 +2327,7 @@ impl Rule for CsaBelowProtection {
                 .arg("size", size_text)
                 .arg("needed", needed_text)
                 .arg("current", current.to_string())
-                .arg("device", tag)
+                .arg("device", by.words(q))
                 .with_fix(QuickFix {
                     label: text!("fix-take-proposed-size"),
                     command: "fields.set".to_owned(),

@@ -671,11 +671,21 @@ fn ref_axis((xn, xd): (i128, i128), (a, b): (i128, i128), (sn, sd): (i128, i128)
         .map(|c| c as u32)
 }
 
+/// The connection grid `Page` holds when deserialised (`ew_schema::page_grid`): clamped to `[1 mm, 100 mm]`.
+fn ref_page_grid((n, d): (u64, u64)) -> (i128, i128) {
+    let g = Grid::new(n, d).unwrap();
+    let (gn, gd) = (i128::from(g.num()), i128::from(g.den()));
+    if gn < gd * 1_000_000 {
+        (1_000_000, 1)
+    } else if gn > gd * 100_000_000 {
+        (100_000_000, 1)
+    } else {
+        (gn, gd)
+    }
+}
+
 fn ref_cell(p: &Params, x: i64, y: i64) -> Option<String> {
-    let g = (
-        i128::from(Grid::new(p.page_grid.0, p.page_grid.1).unwrap().num()),
-        { i128::from(Grid::new(p.page_grid.0, p.page_grid.1).unwrap().den()) },
-    );
+    let g = ref_page_grid(p.page_grid);
     let rat = |(n, d): (u64, u64)| {
         let g = Grid::new(n, d).unwrap();
         (i128::from(g.num()), i128::from(g.den()))
@@ -725,6 +735,32 @@ fn a_row_past_z_is_aa_in_the_rule_and_the_reference() {
     assert_eq!(ref_row_label(&az, 25), "Z");
     assert_eq!(ref_row_label(&az, 27), "AB");
     assert_eq!(ref_row_label(&az, 26 + 26 * 26), "AAA");
+}
+
+/// A page's grid is read as at least 1 mm and at most 100 mm (doc 06), and the reference reads it so: a point is not
+/// snapped to a stored grid of 771575/848 nm (a seed of `cell_of_matches_the_exact_reference` once found the reference
+/// doing that), and is snapped to 100 mm where the page stores 200 mm.
+#[test]
+fn a_page_grid_outside_1_to_100_mm_is_read_as_the_nearer_bound_in_the_rule_and_the_reference() {
+    let fine = Params {
+        page_grid: (771_575, 848),
+        header: None,
+        columns: (3, 0, (924, 1)),
+        rows: (4, false, (426_732, 469)),
+    };
+    let coarse = Params {
+        page_grid: (200_000_000, 1),
+        header: None,
+        columns: (5, 0, (100_000_000, 1)),
+        rows: (5, false, (100_000_000, 1)),
+    };
+    for (p, x, y, cell) in [(fine, 0, 910, "B0"), (coarse, 99_999_999, 0, "A1")] {
+        let m = model_of(&p);
+        let q = Q::new(&m);
+        let got = q.get::<CellOf>((id(PAGE), pt(x, y)));
+        assert_eq!((*got).as_ref().map(ToString::to_string).as_deref(), Some(cell));
+        assert_eq!(ref_cell(&p, x, y).as_deref(), Some(cell));
+    }
 }
 
 /// The two page grids of the format at realistic frame sizes: the native 4 mm grid with a 10 mm band and

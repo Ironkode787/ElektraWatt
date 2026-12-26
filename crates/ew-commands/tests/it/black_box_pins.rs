@@ -989,6 +989,7 @@ fn an_off_grid_paste_point_is_refused_in_words() {
             at: pt(G + 500_000, 2 * G),
             fragment: serde_json::from_value(fragment).expect("a fragment"),
             adapt: Vec::new(),
+            strips: Vec::new(),
         })
         .unwrap_err();
     match err {

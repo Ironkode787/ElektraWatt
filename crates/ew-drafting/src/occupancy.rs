@@ -55,6 +55,8 @@ pub enum Holder {
         pin: PinId,
         /// A node of its stub rather than its point.
         stub: bool,
+        /// For the node one step out, the move that a wire straight out of the pin arrives there by.
+        out: Option<Move>,
         /// Whether a wire of the page ends at it.
         wired: bool,
     },
@@ -160,17 +162,21 @@ impl Occupancy {
                     Holder::Pin {
                         pin: pin.id,
                         stub: false,
+                        out: None,
                         wired: w,
                     },
                 );
                 if let Some(side) = pin.side {
                     let u = side.unit();
-                    for d in [HALF, STUB] {
+                    let [half, step] = [HALF, STUB].map(|d| node_of(at.plus(Pt::new(u.x * d, u.y * d))));
+                    let out = (half.min(step), side.vertical());
+                    for (node, out) in [(half, None), (step, Some(out))] {
                         occ.hold(
-                            node_of(at.plus(Pt::new(u.x * d, u.y * d))),
+                            node,
                             Holder::Pin {
                                 pin: pin.id,
                                 stub: true,
+                                out,
                                 wired: w,
                             },
                         );

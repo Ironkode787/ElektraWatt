@@ -238,7 +238,7 @@ impl Session {
             .iter()
             .map(|r| {
                 defs.iter()
-                    .filter_map(|d| d.stored_text(&r.cells).map(|t| (d.key.clone(), words(&t))))
+                    .filter_map(|d| d.stored_text(&q, &r.cells).map(|t| (d.key.clone(), words(&t))))
                     .collect()
             })
             .collect();

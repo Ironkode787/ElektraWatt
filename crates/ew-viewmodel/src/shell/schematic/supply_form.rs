@@ -215,7 +215,11 @@ impl Area<State> {
             system_of(&names)
         };
         // The voltage the marks and the potentials there hold, where it is of the system's current, else the system's.
-        let volts_now = system_voltage(system, project.as_ref());
+        let held = |(end, name): (&SupplyEnd, &String)| {
+            Conductor::held(name, end.place.kind(), end.place.volts(), "")
+        };
+        let held: Vec<Conductor> = ends.iter().zip(&names).map(held).collect();
+        let volts_now = start_voltage(system, &held, project.as_ref());
         let volts_now = (ends.iter().map(|end| end.place.volts()))
             .find(|v| !v.is_empty() && is_dc(v) == is_dc(&volts_now))
             .unwrap_or(volts_now);
@@ -517,7 +521,8 @@ impl Area<State> {
         let mut begun = false;
         let page = self.canvas().map(|c| std::sync::Arc::clone(&c.page().tables));
         let before = self.history_cursor();
-        let said = self.supply_said(&act, shown);
+        let mut said = self.supply_said(&act, shown);
+        let looks = self.wire_looks();
         match self.supply_steps(&mut begun, &act, copies) {
             Ok(()) => {
                 // What follows a commit is said and done for the whole act: a new terminal turns to its mark's wire as
@@ -531,6 +536,8 @@ impl Area<State> {
                         key!("step-supply-place")
                     }),
                 );
+                said.extend(self.wires_changed(&looks, &[]));
+                self.tools.looks_before = None;
                 if !said.is_empty() {
                     self.notify(said.join(" "), true);
                 }

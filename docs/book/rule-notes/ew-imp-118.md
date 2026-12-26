@@ -21,7 +21,8 @@ Import a QElectroTech project with a junction of three conductors.
 
 ## How to fix
 
-The wiring order is on the junction's row in the property grid. There is no quick fix.
+Right-click the junction and choose Junction sequence…; its Wiring row in Properties opens the same dialog. There is no
+quick fix.
 
 ## Waiving
 

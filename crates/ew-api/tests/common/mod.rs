@@ -536,7 +536,7 @@ pub fn sample_with_end_brackets_over(edit: impl FnOnce(&mut Vec<Record>), memo: 
 }
 
 /// The number of the wire whose ends the wire list prints as `a` and `b`, either way round, each as its device and CP
-/// cells ("-X1011:PE,a", "-101G1,PE"): a test finds a wire by its ends, never by its generated number.
+/// cells ("-X1011:PE,a", "-101G1,PE"), without the location of the sample's cabinet: a test finds a wire by its ends, never by its generated number.
 pub fn wire_between(s: &Session, a: &str, b: &str) -> String {
     let csv = ew_api::output::row_export(
         &s.query(),
@@ -544,7 +544,8 @@ pub fn wire_between(s: &Session, a: &str, b: &str) -> String {
         None,
     )
     .expect("the wire list")
-    .csv;
+    .csv
+    .replace("+CAB-", "-");
     csv.lines()
         .filter_map(|l| l.strip_prefix("data,"))
         .find(|l| l.contains(&format!(",{a},{b},")) || l.contains(&format!(",{b},{a},")))

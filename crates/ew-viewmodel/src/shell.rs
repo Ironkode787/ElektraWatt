@@ -154,7 +154,7 @@ pub(crate) use whole::Whole;
 
 pub use bulk::PURGE_LISTED;
 pub use creation::{PAGE_TYPES, STRUCTURE_KINDS};
-pub use forms::{FormDialog, FormField, FormRow, FormTable, TICK, TICKED};
+pub use forms::{FormDialog, FormField, FormRow, FormTable, NO_TICK, TICK, TICKED};
 pub use navigation::{Focus, ListPages, RECENT_PAGES, SessionCalls, Stop};
 pub use navigators::{Chip, DragSource, FindingLook, MAX_CHIPS, ShownRow};
 pub use revision_state::RevisionStep;
@@ -533,6 +533,9 @@ pub enum CardOrigin {
         /// location): Apply folds the command's undo step into the node's while nothing came between, Cancel takes the
         /// node back; `None` for every other card.
         made: Option<(ew_api::output::Uuid, u64)>,
+        /// The card's title key when its command wraps another (a valve terminal's positions with its plugs in
+        /// `FixAll`); `None` uses the command's own title.
+        title: Option<Key<'static>>,
     },
     /// A gesture of a navigator's table: the card in the navigator's pane, with the gesture's cells, so that
     /// `table.resolve` and `table.drop` rebuild the command and a stale card retargets its rows.
@@ -769,10 +772,6 @@ struct Project {
 /// The spacing of a terminal row in grid steps until the user sets another: three, the least pitch at which the
 /// terminals' numbers and the strip's designation stand clear of the neighbours' leads.
 const TERMINAL_SPACING_DEFAULT: u32 = 3;
-
-/// How far a single picked terminal steps off a terminal of its strip it would stand on, in grid steps, where the page
-/// shows no pitch of that strip: the sample's cells hold their terminals two steps apart.
-const TERMINAL_PICK_STEPS: u32 = 2;
 
 /// All state of the application shell: the frame, which every area uses, and the state of each area (ADR-0035
 /// amendment 5). It derefs to [`Whole`](whole::Whole), the shell as the whole sees it, which derefs to [`Frame`].

@@ -408,37 +408,34 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    /// The committed agents of both self-tests are read whole and end in a hand-back, and a call becomes the command
+    /// that the harness runs.
     #[test]
-    fn the_agent_file_parses_and_its_calls_become_harness_commands() {
-        let text =
-            std::fs::read_to_string(crate::workspace_root().join("tools/blind/tasks/selftest/agent.jsonl"))
-                .unwrap();
-        let agent = parse_agent(&text).unwrap();
-        assert!(matches!(agent.last().unwrap().0, Call::Handback(_)));
-        // Every call of the file is one of the harness's commands.
-        for (call, _) in &agent {
-            let (args, _) = command_of(call);
-            assert!(
-                ["do", "look", "note", "friction", "handback"].contains(&args[0].as_str()),
-                "{args:?}"
-            );
+    fn the_agent_files_parse_and_their_calls_become_harness_commands() {
+        let tasks = crate::workspace_root().join("tools/blind/tasks");
+        for task in ["selftest", "selftest-visual"] {
+            let text = std::fs::read_to_string(tasks.join(task).join("agent.jsonl")).unwrap();
+            let agent = parse_agent(&text).unwrap();
+            let lines = text.lines().filter(|line| !line.trim().is_empty());
+            assert_eq!(agent.len(), lines.count(), "{task}");
+            assert!(matches!(agent.last(), Some((Call::Handback(_), _))), "{task}");
         }
-        let (args, stdin) = command_of(&Call::Do(vec![
-            json!({"params": {"b": 1, "a": 2}, "action": "x.y"}),
-        ]));
-        assert_eq!(args, ["do", "-"]);
-        assert_eq!(
-            stdin.unwrap(),
-            "{\"action\":\"x.y\",\"params\":{\"a\":2,\"b\":1}}\n"
-        );
-        let (args, _) = command_of(&Call::Look {
-            sections: vec!["canvas".to_owned()],
-            page: Some(String::new()),
-            diff: true,
-            menus: false,
-            zoom: None,
-        });
-        assert_eq!(args, ["look", "canvas", "--page", "--diff"]);
+        #[rustfmt::skip]
+        let calls = [
+            (json!({"do": [{"params": {"b": [{"z": 1, "y": 2}], "a": 2}, "action": "x.y"}]}), &["do", "-"][..], Some("{\"action\":\"x.y\",\"params\":{\"a\":2,\"b\":[{\"y\":2,\"z\":1}]}}\n")),
+            (json!({"kv": ["click", "x=1"]}), &["do", "click", "x=1"], None),
+            (json!({"look": {"sections": ["canvas"], "page": "", "diff": true}}), &["look", "canvas", "--page", "--diff"], None),
+            (json!({"look": {"zoom": [1, 2, 3, 4], "page": "101", "menus": true}}), &["look", "--zoom", "1", "2", "3", "4", "--page", "101", "--menus"], None),
+            (json!({"note": "patience 5 flow 5 x"}), &["note", "patience 5 flow 5 x"], None),
+            (json!({"friction": ["--saw", "x"]}), &["friction", "--saw", "x"], None),
+            (json!({"handback": "1. x"}), &["handback", "-"], Some("1. x")),
+        ];
+        for (line, command, stdin) in calls {
+            let agent = parse_agent(&line.to_string()).unwrap();
+            let (args, input) = command_of(&agent[0].0);
+            assert_eq!(args, command, "{line}");
+            assert_eq!(input.as_deref(), stdin, "{line}");
+        }
         assert!(parse_agent("{\"nothing\":1}").is_err());
     }
 }

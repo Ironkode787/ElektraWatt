@@ -12,7 +12,7 @@
 use std::path::PathBuf;
 
 use ew_api::PackageMember;
-use ew_api::checks::Severity;
+use ew_api::checks::{CheckMode, FindingState, Severity};
 use serde_json::{Map, Value, json};
 
 use super::State;
@@ -89,6 +89,9 @@ pub struct PackageFinding {
     pub rule: &'static str,
     /// Its severity.
     pub severity: Severity,
+    /// What Check project, which asks less, says otherwise of it ("not in Check project", "less serious in Check
+    /// project"); `None` where it shows the same.
+    pub otherwise: Option<strings::Key<'static>>,
     /// The finding, whose message is worded where it is shown ([`Self::message`]).
     pub finding: ew_api::checks::Finding,
     /// Its records by their numbers and tags, which Show lists.
@@ -111,7 +114,8 @@ impl PackageFinding {
 pub struct PackageDialog {
     /// The members, in the package's order.
     pub rows: Vec<PackageRow>,
-    /// The check's line: "Ready: nothing stands in the way." or what stood.
+    /// The check's line: "Ready: nothing stands in the way." or what stood, and what of it Check project does not show
+    /// or shows as less serious.
     pub ready: String,
     /// Whether nothing stood.
     pub clean: bool,
@@ -242,6 +246,9 @@ impl Area<State> {
             })
             .collect();
         let shown = |key: &str| old.is_some_and(|d| d.findings.iter().any(|f| f.key == key && f.shown));
+        // The release check asks more than Check project: said, so that its number does not read as another project's.
+        let online = session.check(session.online_scheme(), CheckMode::Online);
+        let (not_there, less_there) = (key!("package-not-in-project"), key!("package-less-in-project"));
         let findings: Vec<PackageFinding> = plan
             .findings()
             .into_iter()
@@ -250,6 +257,13 @@ impl Area<State> {
                 PackageFinding {
                     rule: f.rule,
                     severity: f.severity,
+                    otherwise: match (online.findings.iter())
+                        .find(|p| p.fingerprint == f.fingerprint && matches!(p.state, FindingState::Open))
+                    {
+                        None => Some(not_there),
+                        Some(p) if p.severity != f.severity => Some(less_there),
+                        Some(_) => None,
+                    },
                     finding: f.clone(),
                     // Its wires and devices; the cabinet a finding is about (its layout space) is in its message.
                     targets: f
@@ -283,11 +297,21 @@ impl Area<State> {
                     parts.push(strings::format_count(k, count(s)));
                 }
             }
-            strings::format_counted(
+            let mut line = strings::format_counted(
                 crate::count_key!("package-stood"),
                 findings.len(),
                 &[&parts.join(", ")],
-            )
+            );
+            for (otherwise, k) in [
+                (not_there, crate::count_key!("package-stood-alone")),
+                (less_there, crate::count_key!("package-stood-raised")),
+            ] {
+                let n = findings.iter().filter(|f| f.otherwise == Some(otherwise)).count();
+                if n > 0 {
+                    line = format!("{line} {}", strings::format_count(k, n));
+                }
+            }
+            line
         };
         let label = plan.revision.clone().unwrap_or_default();
         let mark = |label: &str| {

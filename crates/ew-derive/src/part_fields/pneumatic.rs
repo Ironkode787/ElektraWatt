@@ -148,6 +148,12 @@ impl Pieces {
             .any(|(_, d)| d.is_some_and(|d| d.cps.iter().any(|c| c.discipline == Discipline::Electrical)))
     }
 
+    /// Whether a piece of `p` is a source's: its function has an output.
+    pub(super) fn has_output(&self, p: &Part) -> bool {
+        self.entries(p)
+            .any(|(_, d)| d.is_some_and(|d| d.cps.iter().any(|c| c.source_output)))
+    }
+
     /// Whether `p` has coil pieces, each inside its valve: a piece on a coil function whose connection points are all
     /// not physical, as the solenoid of a valve on a valve terminal (rule 3.4).
     fn coils_inside(&self, p: &Part) -> bool {

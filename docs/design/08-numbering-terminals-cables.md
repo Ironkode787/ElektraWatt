@@ -45,7 +45,7 @@ The project has one of two schemes, a drawing setting apart ([03](03-domain-mode
   specification codes them, circuit number included, and every wire of the potential prints that code; a number of
   one's own still prints in place of the code; two potentials of one name are one. *What it is not:* it does not make
   the codes nor the circuit number, which the model does not have; it gives no code to a potential named only by its
-  fallback `<tag>:<cp>` (the wire prints none: name the potential), to a protective earth (type PE or PEN: its colour
+  fallback `(<tag>:<cp>)` (the wire prints none: name the potential), to a protective earth (type PE or PEN: its colour
   names it) nor to a bond wire, which joins two potentials. The counters of §5.1 stay stored underneath and print
   again when the scheme is switched back.
 
@@ -81,7 +81,7 @@ Wire tool, a wire made on placing or on a move, a paste, a macro, an import, a s
 | A wire is made: drawn, made on placing or on a move, pasted, duplicated, brought by a macro | The **next free number** of its page: one above the highest counter in use on the page. A gap that a deleted wire left is not filled, so a number that was pulled out of a cabinet does not come back on another wire |
 | Its route is edited, the symbols at its ends are moved on the page, the page is routed anew | Stays |
 | One end is put on another pin | Stays: it is the same wire, ended elsewhere |
-| A terminal's sides are swapped, its wires exchanging clamps | Stays, each wire its own |
+| A terminal's sides are swapped, or a part is chosen or corrected whose pins stand in another order: wires exchange clamps | Stays, each wire its own |
 | A wire is drawn onto it (a junction), or a junction's order is changed | A wire that still joins the same two pins keeps its number; otherwise, as for a cut, the wire that now holds its From end keeps it and the others are new |
 | It is cut in two by a device placed on it | The part that keeps the wire's From end keeps the number ([06](06-schematic-editor.md) §5.3); the other part is a new wire |
 | Two wires become one: the device between them is deleted, a junction dissolves | A number of one's own if one of the two has one, else the lower of the two numbers; the other number is free |
@@ -235,11 +235,11 @@ proposed is the
 one the cable takes: the scheme's format for a device with the `cable` aspect on the page shown, not the strips'
 format. A wire without a core takes one by what its potential says it is: its type, or without one a name (from a
 definition, a source point or the supply) that is a type's own word (`N`, `PE`, `L1`, `L2`, `L3`, `L`, `L+`, `L-`, `M`,
-`0V`). An N takes the blue core and a PE the green-yellow one (a PE with no green-yellow core left takes none); the
-other wires take the cores left in the selection's order, never the green-yellow one. The type proposed for wires
-in no cable is `<n>x<cross-section>`, or `<n>G<cross-section>` when one of them is a PE, so the protective conductor
-has its core. Retyping the type proposes the cores of the wires not yet in a cable afresh (a core typed for one is
-proposed again), and a wire of the cable keeps its core where the new type has it. On a selection that holds a
+`0V`). The shield's wire takes the shield (§7.2.1 rule 8), an N the blue core and a PE the green-yellow one (a PE with
+no green-yellow core left takes none); the other wires take the cores left in the selection's order, never the
+green-yellow one. The type proposed for wires in no cable is a cable part that fits them (§7.2.1). Retyping the type
+proposes the cores of the wires not yet in a cable afresh (a core typed for one is proposed again), and a wire of the
+cable keeps its core where the new type has it. On a selection that holds a
 cable's wire the same form opens that cable: a wire added takes a free core, a core emptied takes the wire out, a
 changed type sets the cores' cross-section. One press of Apply is one `cable.apply`, one transaction and one undo
 step that applies whole or not at all: a new cable made as `cable.create` makes it with its conductors' wires, or
@@ -260,8 +260,7 @@ by a conductor's colour (a sensor's BN, BK and BU), the wires are that device's 
   sensor's lead is chosen at the most and every further one is Apply. A part that only has cores enough, in other
   colours, is listed and never proposed.
 
-**The list of cable parts** that fit the wires puts the closest number of cores first, then the wires' size, and of
-parts alike in both the one of the cable made last, so the next cable of a kind is proposed as the one before it.
+**The list of cable parts,** its order and the cable proposed for wires that are no lead: §7.2.1.
 
 **The tick Pre-assembled** ("Voorgemonteerd") stands in the form under Length. For a new cable it is what the parts say
 of the type in the form (§7.3), and follows the type until a person sets it; he may always tick or untick it. On the
@@ -284,6 +283,148 @@ moves"). Two cores that leave one pin along one line (the earth and the shield)
 would print their names over each other, so a mark crosses one of them there and the other gets its own where it runs
 alone; and where three or more cores run side by side only for less than a mark needs, a stretch with room for all but
 one goes first.
+
+#### 7.2.1 Which cable is proposed
+
+**The program never proposes a cable that is thinner than the wires' size (rule 1), or that has no place for one of
+them.** The proposal is what Enter makes, so it is the first cable of the list that fits, or there is none. A place is a core, for a
+PE wire the green-yellow core, and for the shield's wire the shield. The shield's wire mostly lands on PE; counted as a
+PE wire, a motor's three phases, PE and shield were refused every cable, also with every core given by hand.
+
+**The one count,** `cable_room` in `ew-derive` (`part_text.rs`), for a new cable and for another part of one that exists:
+
+```rust
+/// What a wire needs: the core it was given or has, and the place it needs where the part has no core of that name.
+pub struct CoreNeed<'a> { pub core: Option<&'a str>, pub place: CorePlace }
+pub enum CorePlace { Core, GreenYellow, Shield }
+/// One need per core: its wires, several where a cable's core runs on over pages, and the name of the core they were
+/// given or have. The one answer to which wire is a PE's and which the shield's.
+pub fn core_needs<'a>(q: &Q, cores: &[(&[Id<Connection>], Option<&'a str>)]) -> Vec<CoreNeed<'a>>;
+/// The core of the part each wire takes, and what is short, if anything.
+pub fn cable_room(cores: &[CableCore], wires: &[CoreNeed]) -> CableRoom;
+pub struct CableRoom { pub given: Vec<Option<usize>>, pub short: Option<CableShort> }
+pub enum CableShort { ShieldFree, GreenYellow, Cores { have: usize, need: usize }, Shields }
+```
+
+A core that was given or that the wire has, and that the part names, goes first, whatever its colour. Of the rest each
+wire takes a place of its own kind; no wire but a PE's takes a green-yellow core, and none but the shield's a shield.
+`ShieldFree`: wires are left without a place, and the part has as many shields free.
+
+**The one list,** `Session::cable_type_offers(&self, wires: &[Uuid]) -> Vec<CableTypeOffer>`: every cable part of the
+project and the libraries, read once, in the list's order, each with one answer:
+
+```rust
+/// How a cable part suits the wires, best first: the list's order.
+pub enum CableFit { Fits, ShieldFree, Thinner, NoSize, Skip(CableShort) }
+```
+
+1. **The wires' size** is the largest cross-section among the selected wires that have one of their own
+   (`ew_derive::own_csa`), compared as an area (`Csa::area_mm2`, `Csa::same_area`). A cross-section is the wire's own
+   when a person typed it (on the wire or on its potential), when its cable's core states it, when its circuit class
+   gives it, or when it comes from the rating that EW-POT-024 would hold that wire against (`required_rating`). Where
+   none of the selected wires has one of its own, it is the largest cross-section they are drawn with; 1.5 mm² where
+   none has one, as the written type takes. The shield's wire is not asked. Where the form goes under a wire's drawn
+   size (a shared return sized by a larger circuit in the cabinet), the note under Type says so.
+2. **The answer** (`cable_fit`, which asks `cable_room` first): `Skip`, greyed with its reason, where a wire has no place
+   and no shield is free for it; `NoSize` where a core states no cross-section; `Thinner` where a core is thinner than the
+   wires; `ShieldFree`; else `Fits`. The shield's own size is not asked. One thin core makes the cable thin, also a
+   reduced protective conductor.
+3. **The order:** by that answer; then the size nearest to the wires', the same size first; then the fewest spare cores;
+   then the part of the cable made last, unshielded, and the number. A green-yellow core counts as spare where no wire is
+   a PE: 3X2.5 comes before 4G2.5, and 4G2.5 before 5G2.5. Skipped parts follow by reason and number.
+4. **The proposal** is the first offer, if it `Fits` or is `ShieldFree`; of the second Enter makes nothing before the
+   person has said which wire is the shield's (rule 7). `Session::cable_form` gives its number as the type, and the
+   window finds it in the list by `cable_part_choice`; it chooses nothing itself.
+5. **None fits:** the part and the type are empty, and the form says "No cable part here fits 3X16. Type 3X16 for a cable
+   without a part, or choose one from the list." Where the written type itself has no place for one of the wires (a
+   shield's, a second PE), it says instead "No cable part here fits these wires. Choose one from the list and give each
+   wire its core, or make one with New cable type…."; where every part is greyed, "No cable part here can take these
+   wires. New cable type… makes one that can." Enter makes nothing: the form asks for the size or part number, as it does
+   for any empty one.
+6. **By hand** every part that is not greyed can be chosen, and every part can be typed. Apply looks at the rows alone:
+   where each wire has a core of the part, or its shield, it takes them, whatever the count says. A row says what its
+   part is: "thinner than the wires", "no cross-section", "one wire left for its shield".
+7. **A wire that gets nothing** is named, at typing and at Apply, by one sentence (`coreless`) that says what is so:
+   - the shield is free: "103.5 gets no core: if it is the shield's wire, type SHIELD in its row; else choose a type with
+     more cores.", with the name the part gives its shield;
+   - a PE wire: the type has no green-yellow core left for it, or, where one is free, "it is a protective conductor (PE).
+     Type GNYE in its row."; the shield's wire: it has no shield left for it;
+   - any other: the cores are taken, or the free one is green-yellow, as before.
+
+   Where more wires say PE than the type has green-yellow cores and a shield is free, none of them is given a core:
+   which one is the shield's is not known, and a protective conductor on a shield is a wrong document.
+8. **The shield's wire** is known by its core, where it has or was given one that is a shield. Without a core, **a wire
+   with an end at a pin or a terminal named SH, with or without a number, or SHIELD counts as the shield's only where
+   its potential is said to be protective earth (PE) or functional earth (FE).** Every other wire, a potential that says
+   nothing included, is not the shield's, so `ShieldFree` asks the person, as it does for a clamp named S1. No other
+   place reads that name. `assign_cores` asks `core_needs`: it gives the shield's wire the free shield, then N the blue
+   core, a PE the green-yellow one, and the others what is left. A wire on PE that nothing names a shield's is a PE
+   wire.
+9. **A device's lead** keeps its own proposal (`lead_proposal`, by the pins' colours), and rules 1 to 5 do not bind it:
+   the lead is as thick as its maker made it, and the size its wires have before is only the cabinet's wire rule. What it
+   proposes has a place for every wire. Its last step takes the first offer with the pins' colours that is `Fits` or
+   `Thinner`; where nothing is known, the written size in the pins' colours stays proposed. Where a person gave one of the
+   device's wires a size by hand, rules 1 to 5 bind the lead too, so a `Thinner` offer is not proposed.
+
+**When §7.4 is built** (a shield's wire with an open end, a pin that carries Shield), its two signs join the bold
+sentence of rule 8, and nothing else here changes. A PE wire without a core does not take a free shield there either.
+
+| Place | What it does |
+|---|---|
+| `ew_derive::own_csa` (beside `required_rating`) | rule 1's owner: a wire's effective cross-section, and where its source is `SizeRule::Rating`, only if `required_rating` answers for that wire |
+| `cores_skip`, `CableSkip`, `cable_part_skip`, `wire_pe_counts`, `thickest_wire` | gone: `cable_room`, `CableShort` and `ew_derive::own_csa` |
+| `cable_type_offers`, `cable_fit` | rules 1 to 3; the only reader of the cable parts for the form |
+| `cable_form` | the proposal's number, or empty with the written type of rule 1's size for the line of rule 5, the shield's wire not counted in it; a lead as rule 9 |
+| `cable_from_wires_form` (window) | `cable_part_choice` of the form's type, for a lead and other wires alike; the line of rule 5 |
+| the note under the type (`size_words`, `size_under_words`) | why the wire setting rule 1's size has its size, and a sentence naming a shared return when the form goes under its drawn size |
+| `lead_proposal`, its first steps | take a part where `cable_room` is short of nothing |
+| typing (`retype`) | gives the cores and says rule 7's sentence, no longer the greyed row's |
+| Apply (`cable_apply`, `coreless`) | rule 6: no count of its own; a wire without a core is refused by rule 7's sentence |
+| the list's headings (`form_option_heading`) | "Fitting (n)" over those that `Fits`; "Can be chosen, but do not fit (n)" over the rest that can be chosen; "Cannot be chosen here (n)" |
+| `part.assign` (`cores_from_part`) and the part dialog (`cable_part_misfit`) | the same count over the cable's wires with the cores they have, so both refuse alike; a wire that is no PE no longer lands on a green-yellow core, and one without a place is refused; where the shield is free, `part.assign` names the Cable form, which asks which wire is the shield's |
+| the reasons: `form-cable-skip-…` and `part-misfit-cores`, `-pe`, `-shield` | one text for each `CableShort`, for the greyed rows of both dialogs |
+| `said_type` (`ew-api`), which says what a potential is | moves to `ew-derive`, for `core_needs` |
+| `cable_type_made` (back from New cable type…) | the same list, the new part chosen |
+| the fix of EW-CORE-034 | opens the same form on the wires, the shield's among them; EW-CORE-041's opens it on the cable that exists, which proposes nothing |
+
+| What a person does | The window says |
+|---|---|
+| Selects a motor's U1, V1, W1 of 2.5 mm² ▸ Cable… | EW-GEN-CBL-16, 4G2.5; the sensor cable stands lower, "thinner than the wires" |
+| The motor's two phases | EW-GEN-CBL-15, 3G2.5 |
+| The motor with its PE | EW-GEN-CBL-16, 4G2.5 |
+| The sample's motor with the wire from -X1031:SH to its PE, by Enter or by EW-CORE-034's fix | EW-GEN-CBL-25, 4G2.5 shielded: BN BK GY GNYE, and SHIELD on that wire, in whatever order they were selected; the unshielded parts are greyed, "no shield left for a shield's wire" |
+| The same, the part typed and BN BK GY GNYE SHIELD given | made |
+| The same with a drive's clamp named S1 | EW-GEN-CBL-25 proposed; the two wires on PE stay empty and one is named; Enter makes nothing until he gives GNYE and SHIELD |
+| Two wires of 0.75 mm² and one from a terminal SH to PE | EW-GEN-CBL-22, 2X0.75 shielded: BN BU SHIELD; made by Enter, and with the cores given |
+| Phase 1L1 from a terminal named SH to -103M1:U1, with V, W and PE | EW-GEN-CBL-16, 4G2.5; the phase takes BN, not SHIELD |
+| The same phase at a motor pin named SH | EW-GEN-CBL-16, 4G2.5; the phase takes BN, not SHIELD |
+| The same phase added to an EW-GEN-CBL-25 that exists (GY free) | the phase takes GY, not SHIELD |
+| PLC signal from a terminal SH4 to another strip's terminal, with 24 V | EW-GEN-CBL-4, 2X0.75; the signal takes a normal core, not SHIELD |
+| M without a voltage, Signal, PEN, or an untyped wire from a terminal SH to another strip's terminal, with 24 V | EW-GEN-CBL-4, 2X0.75; none is taken as SHIELD |
+| A PE wire at a terminal named sh (lowercase), or an FE wire at a terminal SH | taken as SHIELD |
+| Three control wires of 0.75 mm²; two of them | EW-GEN-CBL-6, 4G0.75; EW-GEN-CBL-4, 2X0.75 |
+| Sensor with numbered pins 1/4/3 (24 V, signal, shared 2.5 mm² 0 V); lamp or valve on a PLC output + shared 0 V | EW-GEN-CBL-6, 4G0.75; EW-GEN-CBL-4, 2X0.75; note under Type says 0V is 2.5 mm² in the cabinet; EW-POT-024 is silent |
+| Shielded sensor (24 V, shared 2.5 mm² 0 V, SH on PE) | EW-GEN-CBL-22, 2X0.75 shielded |
+| Two shared 2.5 mm² 0 V wires alone; lamp behind C6 on a 0 V shared with C16 | EW-GEN-CBL-15, 3G2.5 (fallback to drawn size); EW-GEN-CBL-4, 2X0.75 |
+| Chooses the shielded EW-GEN-CBL-25 for a motor without a shield's wire | made, its shield on no wire; EW-CORE-037 says so |
+| Types EW-GEN-CBL-17 (5G2.5, no shield) for the motor with its shield | the shield's wire is named: no shield left for it. He gives it BU by hand, and it is made |
+| Two wires from SH1 and SH2, a part with one shield | greyed, "no shield left for a shield's wire"; typed: the second is named, and SHIELD given twice is refused as now |
+| His own part 4G2.5 with Shielded ticked, the sample's five wires | as the starter's; after he made one with it, his comes first |
+| Another part for a cable whose shield carries a wire: one without a shield | greyed in the part dialog, and refused by a script, with the same reason |
+| Three wires of 1 mm² | EW-GEN-CBL-11, 4G1.5: the nearest above |
+| One wire of 0.75 and two of 2.5 mm² | EW-GEN-CBL-16: the thickest wire counts |
+| Three phases of 16 mm² | no part, no type, and the line of rule 5; Enter makes nothing |
+| Makes his own cable part 3X2.5, then the motor's three phases | his: no spare core |
+| His own part with three cores and no cross-section | in the list, "no cross-section"; never proposed; he can choose it |
+| Chooses the sensor cable for the motor by hand | it is made, and EW-POT-024 names it, behind a rated device |
+| A sensor's BN, BK, BU | EW-GEN-CBL-29, 3X0.25, or what the last such sensor has |
+
+**Left out:** a new check, command or setting; a refusal of a thinner cable; a size reckoned from length or current here
+(the wires' own size carries it). Two wires and a shield from a clamp that nothing names a shield's read as two wires and
+a PE, so 3G0.75 is proposed until §7.4 is built; the shielded part can be chosen. The wires of a device whose pins are
+named BN, BK and BU count as its lead whatever their size, so a heater with such pins may be proposed the sensor cable;
+EW-POT-024 names it behind a rated device. Cables already made keep what they have: an updated cable part does not reach
+their cores (backlog).
 
 ### 7.3 Pre-assembled cables
 
@@ -350,13 +491,58 @@ check has nothing to say of it.
 
 ### 7.4 Shields
 
-- **Model.** A shield is a conductor with `shield = true` (FR-CBL-007). Its terminations are ordinary `Core`
-  connections to a shield clamp, FE or PE, or to a connector shell CP.
-- **Single-ended shielding** is legal. A shield connected at neither end produces EW-CORE-037 (warning). The rule
-  skips cables carried only by single-line `Bus` lines (§7.5), where the bus connectors terminate the shield. The
-  -3W1 shield is terminated by the connector -3X1 to FE (FR-CBL-007, ▲U-21).
-- **Bonds.** A shield bonded to PE at a cabinet entry may use `Bond{kind: Shield}`, so that FE and PE stay distinct
-  where required.
+**A shield is a core of its cable, drawn as a wire, and either end of it may be left open.** It is a conductor with
+`shield = true` (FR-CBL-007). Its wire runs from a shield clamp, FE, PE or a connector shell to the same at the other
+end, or to an **open end**: the place where the shield is cut back and lands on nothing. Before, a wire had to end on a
+pin, so an open end was drawn on a pin made up for it, which the cable list printed as a terminal.
+
+**An open end** is an interruption point with `IpSpec.open_end = true`, beside `external`: the wire stops there on
+purpose. It has a symbol of its own (`ew.gen.open-end`, a short bar across the line's end, in both grids). A person makes
+one with `P` at the free end of the wire he draws: the card's new choice **Open end** ("Open einde") asks no name; or he
+ticks Open end in the Properties of an interruption point. It never pairs, names no potential, and is refused in words
+together with an external reference or a star source. `EndKind::Open` is what such a wire's end already is; no new kind.
+
+**At which ends is it connected? The one function:** `ew_derive::shield_ends(conductor) -> [Option<CpRef>; 2]`, the ends
+of its wire that are a device's pin or an external point. EW-CORE-037 asks it, and so do the form's note and the
+Properties of the core; the rule no longer asks only whether a wire is on the shield.
+
+**Which wire is the shield's?** `assign_cores` (cable_form.rs) alone says it, before it gives out the cores: a wire with an
+open end, or with an end at a pin that carries **Shield**, a new entry of Carries in Parts (`potential_role: shield`; it
+says what the pin is for and gives no potential a type, so the supply form does not offer it), or whose name starts with
+`SH`. Then N, PE and the others take their cores as before. A PE or FE wire still without a core takes the shield left
+free; any other wire never does.
+
+| Place | Becomes |
+|---|---|
+| Core cell of the Cable form | a list: the type's free cores, the shield as "Shield" ("Scherm"), and none; typing a name still works, in any case |
+| `coreless` (forms.rs) | counts cores without the shield: "… the type's 4 cores are taken; its shield is free: choose Shield in the wire's row, if it is the shield" |
+| Under the form's wires, the type having a shield no wire takes | "The shield is on no wire. Draw one from its clamp, to an open end where it stays open, and choose Shield." |
+| `cables_for` (the list of parts) | the shield's wires are counted by themselves: only parts with a shield are offered, and each says "Shield" after its cores |
+| The SHIELD row in the Cables panel | Properties: cable, core, and From and To; its menu has Go to, as a core's |
+| `end_cells`, `end_mltext` (conn.rs), `marker_end_text` (marking.rs) | an open end prints "not connected" ("niet aangesloten") in the cable list, the terminal diagram, the wire list and on a marker; an interruption point without a partner stays "open L1" |
+| `CableEnds` (cable_overview.rs) | an open end adds nothing to the cable's end A or B |
+| `IpPairingQ`, step 2c of the potential's name, the `ip_form` normaliser | leave an open end out |
+| EW-CORE-051 | says nothing of an open end on a cable's core; on a wire in no cable it stays, "a wire that ends open is no core of a cable" |
+
+A written type (`4G2.5`) has no shield: a shielded cable is chosen as a part, his own from New cable type… with Shielded
+ticked too. A cable carried by a single-line `Bus` line alone is not judged (§7.5): the bus connectors terminate its
+shield (-3W1's by -3X1 to FE, ▲U-21). A shield bonded to PE at a cabinet entry may use `Bond{kind: Shield}`, so that FE
+and PE stay distinct. **Left out:** a shield drawn as a loop round the cores, a clamp part proposed for it, one shield per
+pair, and what the fitter puts on the open end (the lists print `—` there).
+
+**An older project** opens unchanged: a shield on a made-up pin stays on it until a person draws the open end. A shield
+between two unpaired interruption points is now EW-CORE-037's.
+
+| What a person does | The window says |
+|---|---|
+| Wire U, V, W, PE and the clamp SH1 to a motor, PE too; Cable…, a shielded 4G2.5 | the SH1 wire has Shield, the motor's PE wire the green-yellow core, in whatever order they were selected |
+| The same with his own drive, whose clamp is named `S1` and carries Shield | the same |
+| The same with an unshielded 4G2.5 | refused: its 4 cores are taken; the parts offered have a shield |
+| Wire a transmitter's cable, its shield from the drive's clamp to an open end | the cable list: `-101T1:SH2`, "not connected"; the check is silent |
+| Move the clamp's end of it to an open end too | EW-CORE-037: connected at neither end |
+| Land the shield on a terminal, open at the field side | the terminal diagram: "not connected via -101W2 SHIELD" |
+| Leave the shield without a wire | the form's note; EW-CORE-037 |
+| Draw an open end on a wire in no cable | EW-CORE-051 |
 
 ### 7.5 Bus cables, single-line
 
@@ -475,6 +661,8 @@ p = prevent and r = release.
 | EW-POT-022 | Cross-section set by hand below the size the rating of the wire's protecting device needs by the current table (§4.2); fix "Take the proposed size" (0.3.5) | — | o r | warning |
 | EW-POT-023 | A wired protective device or source (power supply, transformer) that no supply reaches ([§14.5](08-supply-potentials.md#145-while-no-supply-reaches-the-wires)); one finding for the project | — | o r | warning |
 | EW-POT-024 | A cable whose cores are below the size the rating of their wires' protecting device needs by the same table (§4.2); one finding per cable; fix "Choose part…" (0.5.0) | — | o r | warning |
+| EW-POT-025 | The wires a supply reaches before any protective device while nothing states its protection, and those behind a protective device without a rated current ([§4.2.1](08-wire-protection.md#421-what-protects-a-wire)); one finding per supply and per device (0.5.0) | — | o r | warning |
+| EW-POT-026 | A device's clamp that carries the protective earth on to another device ([§3.7](08-connectivity-wires.md#37-bonds-and-rail-bonding)); one finding per clamp (0.5.0) | — | o r | warning |
 | EW-TERM-001 | Terminal without designation | FR-TRM-002, FR-CHK-016 | p o r | error |
 | EW-TERM-002 | Duplicate designation within a strip | FR-TRM-002, FR-CHK-016 | p o r | error |
 | EW-TERM-003 | Spare terminal wired on its field side | FR-TRM-009 | o | warning |
@@ -487,7 +675,7 @@ p = prevent and r = release.
 | EW-CORE-034 | External connection without a cable: the wires of an external point, and the single wires from a cabinet to a device outside it, per pair of devices (§7.7) | FR-CHK-033 | o r | warning |
 | EW-CORE-035 | Pre-assembled core on a pin other than the part's pin map | FR-CHK-056 | o r | warning |
 | EW-CORE-036 | Core assigned to two wires, or more assignments than cores (invariant CI-05) | FR-CBL-003, FR-CBL-011 | p o | error |
-| EW-CORE-037 | Shield connected at neither end | FR-CBL-007 | o | warning |
+| EW-CORE-037 | Shield connected at neither end: on no wire, or both its ends open (§7.4) | FR-CBL-007 | o | warning |
 | EW-CORE-038 | Pre-assembled cable whose part is sold by the metre (§7.3) | FR-CBL-013 | o r | info |
 
 A wire's number of its own has no rule value to deviate from (§5.5), so no rule compares it. The
@@ -571,6 +759,8 @@ BFS from main; every PE-typed CP not reached → error with the nearest reached 
 - non-physical CPs;
 - CPs whose CpDef is optional (`CpDef.optional`, [07](07-symbols-parts-macros.md) §2.4), such as the outgoing
   entry of a terminating bus connector or a parallel duplicate pin;
+- the second clamp of a point whose first has a wire: a supply's `+2` where `+1` is wired, because the two are joined
+  inside the device;
 - the pin of a PLC channel whose effective state is spare, reserved or deactivated ([10](10-plc-and-bus.md) §3.2):
   the channel's state already says that the pin stays free, so a card with one used channel gives no warning for the
   other seven;
@@ -677,14 +867,14 @@ derivation profiles keep wire numbers and properties byte-identical across EW re
    joined wire's number is §5.3's.
 4. **Junction on junction** with disagreeing feed arms is resolved deterministically and reported (EW-POT-011).
 5. **Odd chain-mode IPs.** The unpaired point keeps its wire open-ended. The wire record is marked "open end" and is
-   excluded from machine export (FR-CHK-017).
+   excluded from machine export (FR-CHK-017). A point ticked Open end is that on purpose (§7.4).
 6. **Wires to an external connection point** print the external target as their From end ("+J-E-206 /
    JE-N1000-03 (L)"). They are field wiring and are excluded from machine export by default.
    A placed point becomes one by the form What comes in here (`ip.supply_in`, [§14.2](08-supply-potentials.md#142-what-comes-in-here-one-form)): the supply that
    enters a drawing set by interruption points (L1, L2, L3, N, PE from another drawing) is an external reference, no
    flag of its own. One transaction makes the location node where the project lacks one of that code, the reference
    (reused for the same location and device), sets every point's `ip.external`, and the supply's
-   `origin.source` where the project has a supply without one; `remove` clears the points' `ip.external`. The
+   `origin.source` where the project has a supply without one (an infeed that stood before it stays the origin); `remove` clears the points' `ip.external`. The
    points then pair with nothing (no EW-CORE-051); their wires are an external connection, which EW-CORE-034 asks
    to be a cable's cores.
 7. **A core whose wire continues** through an IP as a `Wire` connection on another page is still a core. The `Wire`

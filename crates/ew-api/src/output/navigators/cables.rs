@@ -36,7 +36,7 @@ pub(super) fn cables_table(q: &Q, b: &mut Builder) {
         if ew_derive::mark_function(q, Id::from_uuid(cable)).is_some() {
             continue;
         }
-        let texts = ew_reports::csv::row_texts(q, &set, i);
+        let texts = ew_reports::csv::window_texts(q, &set, i);
         let part = cell_of(&set, &texts, "part").to_lowercase();
         match row_entity(&r.id, 1) {
             None => {

@@ -286,8 +286,8 @@ fn known_format(name: &'static str, format: &ExchangeFormat) -> Result<(), CmdEr
 /// exported, and the configuration project's stamp `exchange {format, version, file_sha256, direction: export,
 /// date}`. An AML file (`aml`) carries every station, module, channel, tag and bus node: one `exchange_record` each,
 /// and with `stations` those of the stations only, the records of the others staying. A tag table (`tia_xlsx`)
-/// carries the tags' names, data types, addresses and the comment in `comment_lang`: a tag's record takes those, and
-/// keeps every other value it holds; every other record stays. The image is the one the export wrote: the
+/// carries the tags' names, data types, addresses and the comment it prints in `comment_lang`: a tag's record takes
+/// those, and keeps every other value it holds; every other record stays. The image is the one the export wrote: the
 /// configuration project as it is on the transaction's base. The date is the export's document date, a parameter: a
 /// command reads no clock. EW-PLC-016 reports the configuration project once it differs from this snapshot
 /// (FR-PLC-035). Rejected: a record that does not exist ([`CmdError::NotFound`]); a format of a newer build or
@@ -364,7 +364,7 @@ impl Command for RecordExchange {
                 let carried = object
                     .fields
                     .iter()
-                    .filter(|(f, _)| vocabulary.carries(&object.object, f, &object.fields))
+                    .filter(|(f, _)| vocabulary.writes(&object.object, f, &object.fields))
                     .map(|(f, v)| (f.clone(), v.clone()))
                     .collect();
                 let fields = vocabulary.next(
@@ -853,7 +853,8 @@ fn write_node(tx: &mut TxBuilder<'_>, function: Id<Function>, changes: &[&Change
 }
 
 /// A new unplaced device named by `designation` (an IEC product designation, `-K01`) or, without one, by `name`: its
-/// tag is frozen to that text, its letter the text's leading letters (`K` when it has none).
+/// tag is frozen to that text without the place a text that begins with `=` or `+` has before it, its letter the
+/// leading letters of the last level that has any (`-A1-K1`: `K`, `PLC-1`: `PLC`; `K` when none has).
 fn new_device(
     tx: &mut TxBuilder<'_>,
     designation: Option<&str>,
@@ -862,12 +863,17 @@ fn new_device(
     aspects: DeviceAspects,
 ) -> Result<Id<Device>, CmdError> {
     let text = designation.unwrap_or(name).trim();
-    let product = text
-        .rsplit(['-', '+', '='])
-        .next()
-        .filter(|p| !p.is_empty())
-        .unwrap_or("PLC");
-    let letters: String = product.chars().take_while(char::is_ascii_alphabetic).collect();
+    let product = if text.starts_with(['=', '+']) {
+        text.rsplit(['-', '+', '=']).next().unwrap_or_default()
+    } else {
+        text.trim_start_matches('-')
+    };
+    let product = if product.is_empty() { "PLC" } else { product };
+    let letters: String = product
+        .rsplit('-')
+        .map(|level| level.chars().take_while(char::is_ascii_alphabetic).collect())
+        .find(|l: &String| !l.is_empty())
+        .unwrap_or_default();
     let bad = |e: ew_mltext::TextError| {
         CmdError::invalid_params(
             ApplyExchange::NAME,

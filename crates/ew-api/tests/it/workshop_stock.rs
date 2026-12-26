@@ -285,7 +285,7 @@ fn a_wire_without_a_part_is_said_with_the_mend_that_helps() {
     let (white, stock) = {
         let q = s.query();
         let white = (q.parts().iter())
-            .find(|(_, c)| c.item.part_number.as_str() == "EW-GEN-WIRE-0.75-WH")
+            .find(|(_, c)| c.item.part_number.as_str() == "EW-GEN-WIRE-2.5-WH")
             .map(|(id, _)| id)
             .expect("the white wire");
         let stock: Vec<Value> = (q.project().settings.workshop.stock.iter())
@@ -301,14 +301,14 @@ fn a_wire_without_a_part_is_said_with_the_mend_that_helps() {
     assert_eq!(
         f.message(),
         format!(
-            "The workshop stock has no wire of 0.75 mm² WH, so the wire, cut and order lists name no part for {wires} \
+            "The workshop stock has no wire of 2.5 mm² WH, so the wire, cut and order lists name no part for {wires} \
              wires."
         )
     );
     let mut dutch = f.clone();
     dutch.decimal_comma = None;
     let dutch = ew_checks::messages::render(&dutch, "nl-NL");
-    assert!(dutch.contains("0,75 mm² WH"), "{dutch}");
+    assert!(dutch.contains("2,5 mm² WH"), "{dutch}");
     let fix = |f: &ew_checks::Finding| f.fix.as_ref().map(|q| q.command.clone());
     assert_eq!(fix(&f).as_deref(), Some("workshop.add_generic"));
     let cmd = AnyCommand::of(&s.add_generic_stock_command().expect("white is missing")).unwrap();

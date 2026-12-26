@@ -24,6 +24,8 @@ part-hole-cell-size = its size
 part-hole-and = {" and "}
 error-part-cell-needed = Row { $p0 } needs a value here: only a value that may stay empty can be left out.
 error-part-value-needed = Give { $p0 } too: the part cannot be saved with the other values and without it.
+error-part-row-twice = Row { $p0 } gives the { $p1 } { $p2 }, as an earlier row does: give each row its own.
+error-part-row = Row { $p0 }, { $p1 }: { $p2 }.
 error-parts-written-partly = { $p0 } saved; { $p1 } not saved, as their library could not be written: { $p2 }
 error-part-gland-incomplete = A gland needs its thread and the smallest and largest cable it seals.
 error-part-gland-range = The largest cable a gland seals cannot be smaller than the smallest.
@@ -36,6 +38,8 @@ error-part-front-round = A round front needs the same Width and Height: give bot
 error-part-outline-locked = A part from a library keeps its front view: Import outline… changes a project's own part or a new one.
 error-part-outline-unreadable = { $p0 } cannot be read: { $p1 }
 error-part-accessory = No part is numbered { $p0 }
+# A number typed for a part: $p0 the number, $p1 the makers that have it, $p2 the first of them before the number.
+error-part-several-makers = Several makers have the number { $p0 }: { $p1 }. Write the maker before the number: { $p2 }.
 error-stock-kind = { $p0 } is no wire, ferrule, marker or cable gland: the stock keeps only those
 error-stock-gone = The part is not in its library any more: it cannot join the stock
 # What followed from a change of the workshop stock, a sentence each: $p0 a part number, $p1 the cables' tags.
@@ -81,6 +85,7 @@ refusal-strip-not-terminal = the row is not a terminal
 refusal-strip-terminal-strip = the terminal's strip is not a strip
 refusal-strip-insert-count = insert at least one terminal
 refusal-strip-designation-one = a designation names one terminal
+refusal-strip-unknown = the project has no terminal strip { $p0 }; choose one of the list, or New strip
 table-accessory-row = accessory row
 table-pos-move = move rows with Alt+Up and Alt+Down
 table-no-bridge = the terminal has no bridge
@@ -114,7 +119,7 @@ refusal-input-above = { $p0 } is above { $p1 }
 refusal-input-no-unit = “{ $p0 }” has no unit; units: { $p1 }
 refusal-input-ac-dc = “{ $p0 }”: type the number and its unit alone, such as 24 V; DC or AC is a potential's type, set at its definition
 # A typed function or location that is not read ($p0 its aspect, a noun with a capital; $p1 as typed).
-typed-node-missing = { $p0 } “{ $p1 }” is not in the project. One below another is written after it, such as { $p2 }A1{ $p2 }B2.
+typed-node-missing = { $p0 } “{ $p1 }” is not in the project. Make it in Project structure first; one below another is written after it, such as { $p2 }A1{ $p2 }B2.
 typed-node-several = { $p0 } “{ $p1 }” is more than one in the project: write one of { $p2 } whole.
 typed-node-other-aspect = “{ $p0 }” starts with { $p1 }, the sign of { $p2 }; { $p3 } starts with { $p4 }.
 refusal-input-form = no form of the project is called “{ $p0 }”; its forms: { $p1 }
@@ -134,6 +139,8 @@ refusal-input-shown = this field is shown, not edited
 refusal-tech-value = { $p0 } does not read as a technical value ({ $p1 }): type a number with its unit, such as 16 A, or a word, such as C
 refusal-tech-value-device = the device is not in the project
 refusal-input-no-part-copy = the project has no part copy “{ $p0 }”
+# A part number typed where only parts of one kind go, such as an enclosure's in a wire's Wire part.
+refusal-input-part-other-kind = { $p0 } is a part of another kind: choose one from the list
 error-no-part = The project has no part with the part number { $p0 }: choose one of the project's parts from the list
 # A word typed in the window that is not one of an enumerated field's, the field's words listed as the window
 # shows them.
@@ -236,10 +243,14 @@ props-supply-no-mark = The point has no supply mark: right-click it and choose S
 refusal-layout-length = Type a length in millimetres, such as 158.5.
 refusal-variant-no-part = The device has no part with variants.
 refusal-variant-unknown = { $p0 } has no variant { $p1 }; choose one of the list.
+refusal-length-no-holder = No length is set: a bridge, a cable's core and a stretch that several wires share have no length of their own. Select wires only.
 refusal-end-no-holder = This wire has no connection of its own to hold its end: every connection of it is shared with another wire.
 refusal-end-treatment-unknown = { $p0 } is no end treatment; choose ferrule, twin ferrule, ring lug or bare.
 refusal-end-part-unknown = The project holds no ferrule or ring lug part { $p0 }; choose one of the list.
 refusal-gland-part-unknown = The project holds no gland part { $p0 }: choose a gland with Choose part….
+fill-not-no-part = no part yet: give it one with Choose part…
+fill-not-stated = its part { $p0 } does not say what it mounts on: set Mounts on in Parts
+fill-not-otherwise = { $p0 }, not on a rail
 refusal-layout-length-comma = Type a length in millimetres, such as 158,5.
 refusal-layout-lengths-two = Type two lengths in millimetres, such as 40, 740.
 refusal-layout-hole-row = That row names no hole of the pattern.
@@ -526,7 +537,6 @@ error-part-piece-symbol = “{ $p0 }” is not one of the symbols of this kind o
 error-part-terminal-kind = “{ $p0 }” is neither a bus node nor a multipin
 error-part-terminal-solenoids = “{ $p0 }” is no number of solenoids per position: one or two
 error-part-terminal-plug = With { $p0 } positions solenoid { $p1 } needs plug pin { $p2 }: a plug has at most { $p3 } pins
-error-part-pin-role = “{ $p0 }” is not one of the roles of a pin
 error-part-field = A part's sheet has no field { $p0 }
 macro-pages-copy = An internal error stopped the macro: its pages could not be copied
 macro-pages-none = A page macro needs at least one page
@@ -605,8 +615,8 @@ symbol-anchor-slot = The anchor refers to a missing text slot in { $p0 }.
 symbol-graphic-invalid = Graphic { $p0 } is empty or uses an unsupported drawing type.
 symbol-geometry-limit = The symbol geometry exceeds the supported coordinate or complexity limit.
 symbol-slot-arrangement = Text arrangement { $p0 } refers to a missing slot.
-symbol-function-changed = The assigned function definition changed. Assign it again before saving.
-symbol-function-required = Assign a function definition to this symbol.
+symbol-function-changed = What the symbol is changed in its library. Choose What it is again before saving.
+symbol-function-required = Choose What it is first: what the symbol draws, such as a contact, a coil or a device box.
 symbol-input-object = The symbol document is not valid.
 symbol-import-review = Review the imported geometry, connections and source terms before saving.
 symbol-graphics-required = Draw at least one graphic before saving.
@@ -632,7 +642,7 @@ eplan-slk-record-unsupported = The symbol-library database contains an unsupport
 eplan-slk-folder-name = The SLK file names no database folder of its own: a plain folder name ending in .sdb, beside it.
 eplan-slk-link = “{ $p0 }” is a link: the database of an SLK file is read only as itself, never through a link.
 dxf-no-unit = The drawing names no unit. Choose the unit it is drawn in.
-dxf-no-blocks = The drawing has no named block to make a symbol of.
+dxf-no-blocks = the drawing has no named block to make a symbol of
 dxf-no-page = The project has no drawn page { $p0 }.
 dxf-outline-empty = { $p0 } holds no line to make an outline of.
 
@@ -650,12 +660,12 @@ error-part-pin-role = { $p0 } is no potential a pin can carry
 rack-channel-no-device = Nothing is wired to this channel yet: its function text will be that of the device wired to it. Until then the card prints the channel's symbol name in its cell: give it one.
 error-cable-section-cores = “{ $p0 }” is no number of cores: type a whole number from 1 to { $p1 }, such as 3
 error-cable-section-pe = A cable of one core has no protective conductor beside it: give it two cores or more, or untick the protective conductor
+error-cable-section-no-csa = The cores have no cross-section: type the square millimetres, such as 1.5, or a size such as AWG20 or 250 kcmil
+# A parts table's row: $p0 the count of its cores, $p1 the member that gives their size ("Cable ▸ Cross-section").
+error-cable-row-no-size = { $p0 } cores need a size: give it in the column that goes to { $p1 }, or name in Like a cable that has one
 error-cable-section-csa = “{ $p0 }” is no cross-section: type the square millimetres, such as 1.5, or a size such as AWG20 or 250 kcmil
 error-cable-section-core = Core { $p0 } needs a name of its own (“{ $p1 }”), such as 1 or BN
 error-cable-section-colour = Core { $p0 }: “{ $p1 }” is no colour code; type one such as BK, BN or GNYE, or leave it empty
-part-misfit-cores = { $p0 } cores, too few for its { $p1 } wires
-part-misfit-pe = no protective conductor for its PE wire
-part-misfit-shield = no shield for the wire on its shield
 part-use-glands = { $count ->
         [one] 1 cable gland
        *[many] { $n } cable glands
@@ -964,7 +974,7 @@ column-partner = Partner
 column-external = External
 column-usage = Usage
 column-part-number = Part number
-column-first-folio = First folio
+column-first-folio = First page
 column-size = W × H (mm)
 column-mount = Mount
 column-version = Version
@@ -998,6 +1008,7 @@ via-gland-hole-placed = placed
 via-gland-hole-not-placed = not placed
 via-cabinet-set = as it was set
 gland-why-no-diameter = { $p0 } has no gland: its cable part gives no outer diameter. Give the part one in Parts (Edit part…).
+duct-cut-length = Cut to { $p0 } mm where ducts meet
 gland-why-misfit = { $p0 } is { $p1 } mm across, and the gland chosen for it clamps { $p2 } to { $p3 } mm. Choose another gland, or empty the row to take one of the workshop stock.
 gland-why-none-seals = { $p0 } has no gland: no gland of the workshop stock seals its outer diameter of { $p1 } mm. Choose one in its Gland row, or add a gland to the stock.
 gland-why-pre-assembled = { $p0 } is pre-assembled, so no gland is asked for it. Choose one in its Gland row where it takes its own.
@@ -1067,7 +1078,10 @@ via-override-on-another = override on another connection
 via-no-supply = no supply
 via-colour-untyped = no type
 via-colour-no-row = built-in default: the colour profile has no row for its potential's type
+protected-by-supply = { $p0 }, { $p1 } A
+protected-by-unrated = { $p0 }, no rated current
 via-no-protection = no protective device upstream sizes it
+via-unrated-protection = { $p0 } has no rated current
 via-frozen = frozen
 via-frozen-sign-hidden = frozen (sign hidden)
 via-wire-numbering = wire numbering
@@ -1080,6 +1094,8 @@ note-action-show-wire-numbers = Show wire numbers
 # Under the size and the colour of a wire no supply reaches (doc 08 §14.7, S2 to S4), with the link to the supply form.
 note-no-supply-device = No supply reaches { $p0 }, so its rating does not size this wire.
 note-no-supply = No supply reaches this wire, so no protective device sizes it.
+# Under Type in Properties of several wires or potentials that cannot be changed together.
+note-potentials-apart = One of these potentials has no definition yet. Select its wire alone to set its name, type or voltage.
 note-colour-untyped = The potential has no type, so this is the default colour.
 note-action-supply-in = Supply comes in here…
 note-wire-number-stays = It stays with this wire. Renumber wires… puts a page's numbers back in drawing order.
@@ -1231,7 +1247,7 @@ part-start-fitting-line = Its thread, the tube it takes, its form.
 part-start-fluid = Other pneumatic device
 part-start-other-line = A silencer, an ejector, a suction cup: drawn with a symbol.
 # A cylinder's piston and stroke read from its type (doc 07 §5.14.3): the marks of the sizes.
-part-type-read = Read from its type { $p0 }.
+part-type-read = Its type { $p0 } reads the same.
 part-type-reads = Its type { $p0 } reads { $p1 }.
 part-type-reads-nothing = Its type gives no piston and stroke: they are read from a type written series-piston-stroke, such as CY-32-100. Type them here.
 # The label file's export profile in a line (doc 13-package §7.3): its form, then its headings.
@@ -1430,6 +1446,9 @@ package-marks-plates = the plates of the devices in the door
 package-draft-mark = Draft { $p0 }: not released
 package-draft-mark-none = Draft: no revision
 package-drawings-file = { $p0 } drawings.pdf
+package-drawings-page = { $p0 } page { $p1 }.pdf
+package-drawings-pages = { $p0 } pages { $p1 }.pdf
+package-drawings-some = { $p0 } { $p1 } pages from { $p2 } to { $p3 }.pdf
 package-about-pages = Every page of the drawings in page order, the list pages among them.
 package-about-labels = { $count ->
         [one] 1 label.
@@ -1636,9 +1655,12 @@ props-strip-others = { $count ->
 props-strip-no-accessories = no accessories
 # The text styles' row of Project properties: the link to the dialog that edits them.
 action-text-styles-link = Text styles…
+# The link in a junction's Wiring and Sequence rows: the dialog that edits them.
+action-junction-link = Junction sequence…
 refusal-cp-missing = That connection point no longer exists.
 # Where a person changes a row another command owns, as Properties names it ("This row is changed with …").
 where-edited-canvas = the canvas
+where-edited-junction = Junction sequence… (Draw ▸ Connect)
 where-edited-company-standard = New company standard… (Project)
 where-edited-check-level = Check level… (Project ▸ Setup)
 where-edited-text-styles = Text styles… (Project ▸ Setup)
@@ -1997,5 +2019,7 @@ ewz-pack-not-git = “{ $p0 }” is no git file an .ewz holds
 texts-stepped-aside = Moved the texts of { $p0 } to another place: something now stands where they stood.
 texts-stepped-aside-one-more = Moved the texts of { $p0 } and 1 more symbol to other places: something now stands where they stood.
 texts-stepped-aside-more = Moved the texts of { $p0 } and { $p1 } more symbols to other places: something now stands where they stood.
+pins-on-one-point = { $p0 } stands on { $p1 }, and the page shows no wire between them.
+pins-on-one-point-tube = { $p0 } stands on { $p1 }, and the page shows no tube between them.
 texts-of-ip = interruption point { $p0 }
 texts-of-sensor-mark = the mark of sensor { $p0 }

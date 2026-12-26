@@ -18,6 +18,10 @@ place-target-new = new { $p0 }
 place-target-join = join { $p0 }
 place-target-function = function
 place-target-part = new device { $p0 }
+# The ghost's pins that stand on a pin of the page, after what is placed: "new device K · not connected: pin 13 on -K1:14".
+place-on-pins = not connected: { $p0 }
+place-on-pin = pin { $p0 } on { $p1 }
+place-on-pin-terminal = terminal { $p0 } on { $p1 }
 place-target-variant = { $p0 } · { $p1 }
 place-target-terminal = terminal { $p1 } on { $p0 }
 place-target-new-strip = the new strip (no tag yet)
@@ -46,6 +50,19 @@ picker-comes-with-line = { $p0 } { $p1 }, { $p2 } { $p3 }
 picker-places = Places the { $p0 }
 picker-drawn-as-box = Drawn as a device box
 picker-holds = { $p0 } functions
+picker-terminal-positions-range = { $p0 }–{ $p1 } positions
+picker-terminal-positions = { $p0 ->
+        [one] 1 position
+       *[other] { $p0 } positions
+    }
+picker-terminal-inputs = { $p0 ->
+        [one] 1 input
+       *[other] { $p0 } inputs
+    }
+picker-terminal-modules = { $p0 ->
+        [one] up to 1 module
+       *[other] up to { $p0 } modules
+    }
 picker-empty = Nothing matches the filter
 picker-nobody-has-it = Nobody has it?
 picker-new-symbol = New symbol…
@@ -195,6 +212,8 @@ hint-structure-box-typing = Set the style, caption, location and external point;
 tool-select = Select
 tool-measure = Measure
 hint-select = Click to select; drag for a rubber band
+hint-select-band-encloses = Drawn to the right: selects only what lies wholly inside. Drawn to the left, it selects all it touches
+hint-select-band-touches = Drawn to the left: selects all it touches. Drawn to the right, it selects only what lies wholly inside
 hint-select-cp = A wire starts at this connection point: { $p0 }, then a click on it
 hint-measure-armed = Click or { $p0 } at the first point
 hint-measure-measuring = Click or { $p0 } at the second point; { $p1 } starts again
@@ -231,7 +250,9 @@ hud-name = Tool
 
 # The pick stack in words.
 hud-stack = { $p0 } objects overlap here · click again to select the next
-hud-selected = { $p0 } selected · { $p2 } deletes · { $p1 } rotates
+hud-selected = { $p0 } selected · { $p1 } deletes
+hud-selected-rotates = { $p0 } rotates
+hud-selected-moves = { $p0 } moves
 chip-clamp-side = { $p0 } · { $p1 ->
         [field] field side
        *[other] cabinet side
@@ -292,6 +313,7 @@ canvas-cp-used = Mark { $p0 } used
 canvas-cp-rename = Rename pin { $p0 }…
 # The canvas context menu's entries that fit the thing under the pointer.
 canvas-bridge-over = Bridge terminals { $p0 } and { $p1 } (passes { $p2 })
+canvas-bridge-levels = Bridge terminals on each level (passes { $p0 })
 canvas-make-cable = Make cable from the selection…
 canvas-go-partner = Go to partner { $p0 }
 canvas-go-partner-none = Go to partner
@@ -313,6 +335,7 @@ canvas-go-coil = Go to coil { $p0 }
 canvas-page-properties = Page properties
 canvas-go-to = Go to { $p0 }
 canvas-device-delete = Delete
+canvas-medium-delete = Delete medium
 # Delete on a generated page of the Pages list: $p0 the block's name, $p1 its folios (912, 912–912.3).
 canvas-report-block-delete = Delete report block “{ $p0 }” ({ $p1 })
 # Delete on a row of a marking of several rows of the Pages list: $p0 what goes ("1 page and 2 report blocks").
@@ -339,6 +362,8 @@ marker-recovered = { $p0 ->
     }
 label-paste-outside = some of it outside the drawing area
 label-paste-retag = { $p0 } becomes { $p1 }: a tag follows the page its device is drawn on
+label-paste-goes-on = goes on as { $p0 } · { $p1 }: new strip
+label-paste-new-strip = new strip · { $p1 }: goes on as { $p0 }
 label-paste = Paste { $p0 }
 label-paste-and = { $p0 } and { $p1 }
 label-paste-list = { $p0 }, { $p1 }
@@ -363,6 +388,7 @@ hint-paste = Click or { $p0 } to paste; { $p1 } ends
 overview-page-title = Valve terminal { $p0 }
 canvas-solenoid-draw = Draw solenoid { $p0 } on an electrical page…
 canvas-solenoid-draw-here = Draw solenoid { $p0 } on this page…
+canvas-place-on-canvas = Place on canvas…
 canvas-valve-go = Go to the valve { $p0 }
 picker-blank = Blanking plate
 picker-blank-detail = closes the position, no valve
@@ -689,9 +715,8 @@ hud-list-next = Next page
 hud-list-previous = Previous page
 hud-layout-locate-first = Next: give the cabinet's devices the location { $p0 }, then drag them from Unplaced devices onto the plate
 hud-layout-give-location = Give location { $p0 }…
-locate-title = Give the cabinet's devices their location
+locate-title = Give devices their location
 locate-ok = Give location
-locate-row-prefixed = { $p0 }: its tag will print { $p1 } in front, as its page draws another location
 hud-layout-start = Start with an enclosure: Enclosure on the Draw tab puts it on this page with its mounting plate
 tool-rail_draw = Rail
 tool-duct_draw = Duct
@@ -774,7 +799,7 @@ box-side-invalid = Put the pin on the top, bottom, left or right edge.
 box-new-part = New part
 box-what-line = Device box · { $p0 }
 box-line = A box with pins, as a device of this part is drawn
-box-pins-from-channels = This part's pins come from its channels and supply pins: their names and what they carry are changed in Parts under PLC. Arrange… sets where each pin stands on the box, and the box's size.
+box-pins-from-channels = This part's pins come from its channels and supply pins: their names and what they carry are changed in Parts under PLC, and what a digital output gives in the table of its pins. Arrange… sets where each pin stands on the box, and the box's size.
 box-pins-from-symbol = This part is drawn with a symbol: its connection points are the symbol's. Change them in the symbol.
 box-pin-unknown = The part has no such pin.
 box-pin-on-step = The pin stands at { $p0 } mm: a pin stands on a step of { $p1 } mm, clear of the corners, and { $p2 } mm is not one.
@@ -783,7 +808,7 @@ box-size-floor-height = The box goes no lower than { $p0 } mm: pin { $p1 } stand
 box-pin-name = Name
 box-pin-side = Edge
 box-pin-at = From the corner (mm)
-box-pin-at-help = The pin's distance from the box's top-left corner along its edge, in steps of the 4 mm connection grid.
+box-pin-at-help = The pin's distance from the box's top-left corner along its edge, in steps of the 4 mm connection grid. On a page of the 2.65 mm grid pins 8 mm apart stand under the poles of the starter symbols, on one of the 4 mm grid pins 12 mm apart.
 box-pin-title = Pin { $p0 }
 box-pin-line = of { $p0 }
 box-pins-selected = { $p0 } pins selected
@@ -799,7 +824,7 @@ box-size-value = { $p0 } × { $p1 } mm
 box-on-page = On a page of 4 mm grid: { $p0 } × { $p1 } steps
 box-card-too-wide = This box is wider than the drawing area of this project's pages ({ $p0 } mm): a page draws the card as { $p1 } boxes of { $p2 }, each on a page of its own. It stays as arranged on a drawing area of { $p3 } mm.
 box-add-pin = Add a pin
-box-add-pin-how = Adds a pin on the bottom edge; drag it to its place, or onto another edge
+box-add-pin-how = Adds a pin after the selected one, or on the bottom edge with none selected; drag it to its place, or onto another edge
 box-pins-empty = No pins yet. Add pin puts the first one on the box.
 box-canvas = Device box of { $p0 }
 box-select-how = Click a pin to select it; drag it along its edge or onto another one; drag the box's edges to size it; the arrow keys move a pin a grid step, Delete removes it
@@ -809,6 +834,8 @@ terminal-spacing-one = 1 grid step · { $p0 } mm
 terminal-spacing-steps = { $p0 } grid steps · { $p1 } mm
 terminals-spacing-title = Terminal spacing
 terminals-spacing-ok = Space
+terminal-to-strip-title = Move to another strip
+terminal-to-strip-ok = Move
 tool-frame = Edit frame
 hint-frame = Click a cell, a line or the numbers · Double-click a cell to type · Esc ends
 hint-frame-typing = Type the cell's text · Enter takes it · Esc keeps the cell as it was

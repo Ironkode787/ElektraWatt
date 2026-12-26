@@ -348,6 +348,15 @@ fn rails_and_ducts_go_in_come_out_and_are_exchanged() {
     );
     let wider = work(|fx| fx.record(DUCT)["params"]["duct"]["width"] = json!(60 * MM));
     assert_eq!(of(&wider, A::ReplaceCarrier), ["duct 40 × 60 → 60 × 60 mm"]);
+    // A new duct right across it cuts it in two; the pieces are named, not their sum.
+    let crossed = work(|fx| {
+        fx.push(
+            json!({"$k": "carrier", "id": uid(0xb11), "surface": uid(PLATE), "kind": "duct", "part": {"copy": uid(P_DUCT)},
+                "path": [[200 * MM, 280 * MM], [200 * MM, 420 * MM]],
+                "params": {"duct": {"width": 40 * MM, "height": 60 * MM}}}),
+        );
+    });
+    assert_eq!(of(&crossed, A::ReplaceCarrier), ["cut to 500 → 130 and 330 mm"]);
     let out = work(|fx| gone(fx, DUCT));
     // An open hole in a plate is no work.
     assert_eq!(
@@ -433,7 +442,7 @@ fn a_strip_is_read_by_its_order() {
         terminal(fx, T + 5);
         fx.record(T + 5)["terminal"]["seq"] = json!(25);
     });
-    assert_eq!(put_in, [row(A::AddTerminal, "after -X1:2")]);
+    assert_eq!(put_in, [row(A::AddTerminal, "after -X1:2; TRM-5")]);
     let passed = work(|fx| fx.record(T + 4)["terminal"]["seq"] = json!(5));
     assert_eq!(passed, [row(A::MoveTerminal, "first on -X1")]);
     let gone = work(|fx| take_out(fx, T + 2));
@@ -567,7 +576,7 @@ fn a_device_waits_for_the_one_in_its_place() {
     });
     let mounted: &ReworkItem = items.iter().find(|i| i.action == A::MountDevice).expect("a row");
     assert_eq!(mounted.reasons, [ReworkReason::Waits(ew_l10n::Text::bare("-F2"))]);
-    let words = ew_derive::text::rework_reasons(&Q::new(&release().build()), &mounted.reasons);
+    let words = reasons_text(&Q::new(&release().build()), &mounted.reasons);
     assert_eq!(words.english(), "-F2 stands there: take it out first, step 2");
 }
 
@@ -699,7 +708,7 @@ fn a_wire_at_a_moved_device_is_checked() {
     let rows = of_wire(&items);
     assert_eq!(rows.len(), 1, "{rows:?}");
     assert_eq!(rows[0].0, A::Replace);
-    let words = ew_derive::text::rework_reasons(&Q::new(&release().build()), &rows[0].1);
+    let words = reasons_text(&Q::new(&release().build()), &rows[0].1);
     assert_eq!(
         words.english(),
         "-E1 is moved; it is 150 mm too short to reach -E1:1: a new wire is cut"
@@ -759,7 +768,7 @@ fn a_place_that_is_missing_is_said() {
     assert_eq!(of(&placed, A::MakeHoles).len(), 1, "{placed:?}");
 }
 
-/// A bent duct has no centre line in words: its row names the page that draws it.
+/// A bent duct has no centre line in words: its row names the page that draws it and the pieces it is cut to.
 #[test]
 fn a_bent_duct_names_its_page() {
     let rows = work(|fx| {
@@ -772,7 +781,7 @@ fn a_bent_duct_names_its_page() {
     let mounted = of(&rows, A::Mount);
     assert_eq!(mounted.len(), 1, "{rows:?}");
     assert!(mounted[0].contains("see its line on the layout"), "{mounted:?}");
-    assert!(mounted[0].contains("cut to 310 mm"), "{mounted:?}");
+    assert!(mounted[0].contains("cut to 230 and 80 mm"), "{mounted:?}");
 }
 
 /// The words in Dutch write a size with a comma, a size of a text's own and one with a tag's point beside it alike.
@@ -936,7 +945,9 @@ fn a_new_strip_is_one_row_with_its_terminals_and_its_brackets() {
             "terminals 1 to 4, 4 in all; End bracket: 2 × BRK-6; End plate: 1 × PLT-2"
         )]
     );
-    let words = ew_derive::text::device_places(&Q::new(&closed.build()), &items[0].places).english();
+    let m = closed.build();
+    let words =
+        ew_derive::text::device_places(&Q::new(&m), &items[0].places, &|_, _| String::new()).english();
     assert!(words.starts_with(place), "{words}");
     let (_, rows) = work_on(&closed, |fx| *fx = base.clone());
     assert_eq!(rows.len(), 1, "{rows:?}");
@@ -983,12 +994,17 @@ fn a_part_with_a_place_of_its_own_says_where() {
     );
 }
 
+/// The reasons of a row in words, the devices of a stale way by their short tags.
+fn reasons_text(now: &Q, reasons: &[ReworkReason]) -> ew_l10n::Text {
+    ew_derive::text::rework_reasons(now, reasons, &ew_derive::short_names(now))
+}
+
 /// What the rows of `action` wait for, each by its words.
 fn waits(base: &Fx, action: A, change: impl FnOnce(&mut Fx)) -> Vec<String> {
     let (items, _) = work_on(base, change);
     let now = Q::new(&base.build());
     (items.iter().filter(|i| i.action == action))
-        .map(|i| ew_derive::text::rework_reasons(&now, &i.reasons).english())
+        .map(|i| reasons_text(&now, &i.reasons).english())
         .collect()
 }
 
@@ -1124,12 +1140,7 @@ fn a_wire_that_went_along_with_a_rail_is_checked() {
         (items
             .iter()
             .filter(|i| matches!(i.subject, ReworkSubject::Wire(_))))
-        .map(|i| {
-            (
-                i.action,
-                ew_derive::text::rework_reasons(&q, &i.reasons).english(),
-            )
-        })
+        .map(|i| (i.action, reasons_text(&q, &i.reasons).english()))
         .collect()
     };
     let moved = |length: i64| {
@@ -1202,7 +1213,7 @@ fn a_new_device_names_its_part_without_a_place() {
     gone(&mut now, HANDLE);
     let (_, rows) = work_on(&release(), |fx| *fx = now);
     let mount = of(&rows, A::MountDevice);
-    assert_eq!(mount, ["LMP-22: place missing"], "{rows:?}");
+    assert_eq!(mount, ["LMP-22: place missing; BRK-18, LMP-22"], "{rows:?}");
 }
 
 /// A wire whose part the release did not name is the wire it was; one part for another is another wire.
@@ -1309,11 +1320,14 @@ fn ways(fx: &Fx) -> BTreeMap<String, CommittedRoute> {
 /// The rows of each wire, by the wire's ID.
 type WireRows = BTreeMap<String, Vec<ReworkItem>>;
 
-/// The rows of the wires between `base` and `now`.
+/// The rows of the wires between `base` and `now` that are about the wires themselves: not those of the ends that come
+/// off an exchanged device and go back on.
 fn wire_rows(base: &Fx, now: &Fx) -> WireRows {
     let mut wires = WireRows::new();
     for i in work_on(base, |fx| *fx = now.clone()).0 {
-        if let ReworkSubject::Wire(w) = &i.subject {
+        if let ReworkSubject::Wire(w) = &i.subject
+            && i.action != A::Reconnect
+        {
             wires.entry(w.wire.id.to_string()).or_default().push(i);
         }
     }
@@ -1350,7 +1364,7 @@ fn judge(base: &Fx, what: &str, now: Fx, says: &Says) {
             assert_eq!(of.len(), 1, "{at}: {of:?}");
             let moved: Vec<String> = (of[0].reasons.iter())
                 .filter(|r| matches!(r, ReworkReason::Moved(_) | ReworkReason::Carrier(..)))
-                .map(|r| ew_derive::text::rework_reason(&q, r).english())
+                .map(|r| reasons_text(&q, std::slice::from_ref(r)).english())
                 .collect();
             let longer = is.get(&wire).zip(was.get(&wire)).map(|(is, was)| is - was);
             if moved.is_empty() {
@@ -1822,7 +1836,7 @@ fn says(base: &Fx, n: u128, change: impl FnOnce(&mut Fx)) -> Option<String> {
         .filter(|r| !matches!(r, ReworkReason::LengthUnknown(_)))
         .cloned()
         .collect();
-    Some(ew_derive::text::rework_reasons(&Q::new(&now.build()), &moved).english())
+    Some(reasons_text(&Q::new(&now.build()), &moved).english())
 }
 
 fn stretch(duct: u128, from: i64, to: i64) -> Value {
@@ -2063,7 +2077,7 @@ fn a_duct_is_named_with_its_face() {
     let down = |n: u128| move |fx: &mut Fx| fx.record(n)["path"] = through(&[(50, 250), (550, 250)]);
     assert_eq!(
         says(&base, WIRE_B, down(DUCT_B)).as_deref(),
-        Some("Duct 1 · Mounting plate of +CAB2 is moved")
+        Some("Duct 1 · -U2 mounting plate of +CAB2 is moved")
     );
     assert_eq!(says(&base, WIRE_B, down(DUCT)), None);
     assert_eq!(says(&base, LAID + 1, down(DUCT_B)), None);
@@ -2110,10 +2124,7 @@ fn a_wire_in_a_moved_duct_says_what_moved() {
         let rows = wire_rows(base, now);
         let of = &rows[&uid(LAID + 1)][0];
         let q = Q::new(&now.build());
-        (
-            of.action,
-            ew_derive::text::rework_reasons(&q, &of.reasons).english(),
-        )
+        (of.action, reasons_text(&q, &of.reasons).english())
     };
     let mut base = laid_release();
     gone(&mut base, DUCT_2);
@@ -2179,12 +2190,14 @@ fn what_lies_in_a_duct_unknown_is_named_by_the_closing_line() {
             (
                 "en-GB",
                 "the earth bond of a rail or a plate; a cable, a tube or a wire that Route has not laid, in a duct that \
-                 moved or went. No work in the cabinet: ",
+                 moved or went; a tube or a bus cable that stays on a replaced device, which comes off and goes back \
+                 on. No work in the cabinet: ",
             ),
             (
                 "nl-NL",
                 "; een kabel, een slang of een draad die Routeren niet heeft gelegd, in een kabelgoot die is verplaatst \
-                 of verwijderd. Geen werk in de kast: ",
+                 of verwijderd; een slang of een buskabel die op een vervangen apparaat blijft, die eraf en er weer \
+                 op gaat. Geen werk in de kast: ",
             ),
         ] {
             let said = ew_derive::text_in(&all, Some(&language.parse().expect("a tag")));

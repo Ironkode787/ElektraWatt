@@ -118,7 +118,9 @@ impl Command for SwapTerminalSides {
                 }
                 // Then everything at a clamp of a pair moves to the other clamp: the wires, and with them what says
                 // what they are, a bond or a potential's definition at the clamp.
-                tx.move_cps(&BTreeSet::from([f]), &|f, i| (f, other(i).unwrap_or(i)))?;
+                tx.move_cps(&BTreeSet::from([f]), &BTreeSet::new(), &|f, i| {
+                    (f, other(i).unwrap_or(i))
+                })?;
             }
         }
         Ok(Outcome::default())

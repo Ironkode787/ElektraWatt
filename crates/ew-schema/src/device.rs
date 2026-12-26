@@ -132,6 +132,16 @@ impl Device {
         self.parts.iter().find(|u| u.added.is_none())
     }
 
+    /// The device's typed tag, where it has one. A terminal has none: its strip and its number name it (doc 08
+    /// §6.11), so a tag an older project typed on one stands in the record and is read nowhere.
+    #[must_use]
+    pub fn frozen_tag(&self) -> Option<&FrozenTag> {
+        self.tag
+            .frozen
+            .as_ref()
+            .filter(|_| self.aspects.terminal.is_none())
+    }
+
     /// What each of `placements` (the device's placements) realises (doc 12 §2.3), in the order of `placements`;
     /// `primary` is the index of the device's primary part use. One assignment for the whole device, so that a part use
     /// is realised by at most one placement (of the whole device, or of one function placed on its own) and a placement
@@ -215,7 +225,6 @@ impl Device {
         if strip {
             return None;
         }
-        let mounts = |k: &crate::MountKind| !matches!(k, crate::MountKind::None | crate::MountKind::OnParent);
         // The uses without a number first: an own part chosen after the added parts (its own part cleared, then
         // chosen again) is still the device's primary part.
         let ordered = || {
@@ -224,7 +233,7 @@ impl Device {
                 .chain((0..self.parts.len()).filter(|i| self.parts[*i].added.is_some()))
         };
         ordered()
-            .find(|i| mount_kind(&self.parts[*i].part).is_some_and(|k| mounts(&k)))
+            .find(|i| mount_kind(&self.parts[*i].part).is_some_and(|k| k.mounts()))
             .or_else(|| ordered().find(|i| mount_kind(&self.parts[*i].part).is_none()))
     }
 }
@@ -685,6 +694,11 @@ pub struct Terminal {
 }
 
 impl Terminal {
+    /// Every name the terminal has on its strip: its designation and its levels' own.
+    pub fn designations(&self) -> impl Iterator<Item = &Ident> {
+        std::iter::once(&self.designation).chain(self.levels.iter().filter_map(|l| l.designation.as_ref()))
+    }
+
     /// The designation of level `level` (doc 08 §6.3): the level's own, else the terminal's, which is also that of a
     /// connection point without a level and of a level the terminal does not list.
     pub fn level_designation(&self, level: Option<u8>) -> &Ident {
@@ -979,6 +993,11 @@ pub struct CpOverride {
     /// The closure of a fluid port: a plug, a silencer or a blanking (doc 03 §15, FR-FLU-028).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub closure: Option<PortClosure>,
+    /// The program gave [`designation`](Self::designation), so that two contacts of a device do not print the same pins
+    /// (doc 07 §3.3.1): it goes when a part names the pin; absent: a person typed it. An optional member, additive
+    /// within format 0.1 (ADR-0011 amendment 6): an older build keeps it and prints the same.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub by_program: bool,
     /// Unknown members.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,

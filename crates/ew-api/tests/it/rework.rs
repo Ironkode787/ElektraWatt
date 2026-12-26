@@ -138,6 +138,98 @@ fn the_rework_list_compares_with_a_project_archive() {
     assert_eq!(list(base.join("missing.ewz")), Err("rework-not-opened"));
 }
 
+/// Where a breaker is exchanged the list names each wire that stays on it, an end a row: it comes off the old one and
+/// goes back on the new one, and no row reads as a new or a removed wire. A cable that is exchanged names the gland it
+/// goes through; its cores are new and have no such row.
+#[test]
+fn the_wires_that_stay_on_an_exchanged_device_come_off_and_go_back_on() {
+    let base = ew_testdir::Tmp::new("ew-rework-reconnect");
+    let file = base.join("before.ewz");
+    let sample = common::sample();
+    std::fs::write(&file, sample.export_ewz().expect("exported").bytes).expect("written");
+    let (breaker, (own, mut part)) = (device(&sample, "-102F1"), common::own_breaker(&sample, "16"));
+    // The breaker of the person's own names its first clamp another way.
+    part["cp_pattern"][0]["designation"] = json!("IN");
+    let hashed = |doc: &serde_json::Value| {
+        let parsed = ew_schema::LibDocument::from_value(doc.clone()).expect("a part document");
+        json!(ew_schema::Sha256(ew_format::library_copy_hash(&parsed).expect("a hash")).to_string())
+    };
+    part["sha256"] = hashed(&part);
+    let cable = device(&sample, "-104W1");
+    let (project, mut records, mut lib) = common::sample_records();
+    lib.push(ew_schema::LibDocument::from_value(part).expect("a part document"));
+    // The cable's part with a number of the person's own: as thick, so through the same gland.
+    let mut thick = (lib.iter())
+        .filter_map(|d| serde_json::to_value(d).ok())
+        .find(|d| d["part_number"] == "EW-GEN-CBL-6")
+        .expect("the cable's part");
+    let (library, item) = (Uuid::from_u128(0xc1), Uuid::from_u128(0xc2));
+    let copy: Id<ew_schema::Part> = ew_ids::v5::lib_copy_id(library, item);
+    thick["id"] = json!(copy.to_string());
+    thick["library_id"] = json!(library.to_string());
+    thick["item_id"] = json!(item.to_string());
+    thick["part_number"] = json!("OWN-CBL");
+    thick["sha256"] = hashed(&thick);
+    lib.push(ew_schema::LibDocument::from_value(thick).expect("a part document"));
+    for r in &mut records {
+        match r {
+            Record::Device(d) if d.id == breaker => d.parts[0].part.copy = own.parse().expect("an ID"),
+            Record::Device(d) if d.id == cable => d.parts[0].part.copy = copy,
+            _ => {}
+        }
+    }
+    let now = common::session_of(project, records, lib);
+    let rework = now.rework(&ReworkBase::File(file)).expect("the archive opens");
+    let list = now.rework_csv(&rework);
+    let rows: Vec<&str> = (list.lines())
+        .filter(|l| l.starts_with("data,Take off and connect again,"))
+        .collect();
+    // A clamp the new part names another way is named as it was too.
+    let renamed: Vec<&&str> = rows.iter().filter(|r| r.contains("IN")).collect();
+    assert!(!renamed.is_empty(), "{rows:?}");
+    for row in renamed {
+        assert!(
+            row.contains("from -102F1:1 to -102F1:IN, the wire stays"),
+            "{row}"
+        );
+    }
+    // The tubes and bus cables have no such row, and the list says so.
+    assert!(
+        list.contains(
+            "a tube or a bus cable that stays on a replaced device, which comes off and goes back on"
+        ),
+        "{list}"
+    );
+    let q = now.query();
+    let ends: Vec<String> = (q.get::<ew_derive::WireRecordSet>(()).iter())
+        .flat_map(|w| w.wire.ends.map(|e| e.cp))
+        .filter(|cp| q.functions().get(cp.function).and_then(|f| f.device) == Some(breaker))
+        .map(|cp| ew_derive::cp_label(&q, cp))
+        .collect();
+    assert!(!ends.is_empty());
+    assert_eq!(rows.len(), ends.len(), "{list}");
+    for end in &ends {
+        let says = match end.strip_suffix(":IN") {
+            Some(tag) => format!("from {tag}:1 to {end}, the wire stays"),
+            None => format!("at {end}, the wire stays"),
+        };
+        assert!(rows.iter().any(|r| r.contains(&says)), "{says}: {rows:?}");
+    }
+    assert!(
+        !list
+            .lines()
+            .any(|l| l.starts_with("data,Add,") || l.starts_with("data,Pull,")),
+        "{list}"
+    );
+    let replaced =
+        (list.lines().find(|l| l.starts_with("data,Replace cable,-104W1,"))).expect("the cable's row");
+    assert!(replaced.contains("open its gland "), "{replaced}");
+    assert!(
+        replaced.contains(" and close it again on the new cable"),
+        "{replaced}"
+    );
+}
+
 /// A breaker that keeps its tag and gets a part a person made himself is on the list, and so is a tube that a new page
 /// number marks anew; the labels of the change hold the breaker's and both markers of the tube. The list says what it
 /// does not compare, and says it too where it has no work.
@@ -198,6 +290,99 @@ fn another_part_and_another_tube_number_are_on_the_list() {
     );
 }
 
+/// A tube whose length nobody typed, in a project without estimates, says that its length is missing, as on every list
+/// (doc 09 §3.6): no line of the rework list explains a dash.
+#[test]
+fn a_tube_without_a_length_says_so() {
+    let base = ew_testdir::Tmp::new("ew-rework-tube");
+    let file = base.join("before.ewz");
+    std::fs::write(&file, common::sample().export_ewz().expect("exported").bytes).expect("written");
+    let (mut project, mut records, lib) = common::sample_records();
+    project.settings.fluid.estimates = Default::default();
+    for r in &mut records {
+        match r {
+            Record::Page(p) if p.folio.number == 201 => p.folio.number = 210,
+            Record::Connection(c) => {
+                if let ew_schema::ConnectionKind::Fluid(line) = &mut c.kind {
+                    line.length = ew_schema::LengthSource::Missing;
+                }
+            }
+            _ => {}
+        }
+    }
+    let now = common::session_of(project, records, lib);
+    let list = now.rework_csv(&now.rework(&ReworkBase::File(file)).expect("the archive opens"));
+    let tube =
+        (list.lines().find(|l| l.starts_with("data,Re-mark,210.1,"))).unwrap_or_else(|| panic!("{list}"));
+    assert!(tube.contains(",length missing,"), "{tube}");
+}
+
+/// A device and a cable that go in say what the workshop needs: the device its place and its part, the cable its type
+/// and, in the column of the wires' lengths, its own. A cable without a length leaves that empty.
+#[test]
+fn a_new_device_and_a_new_cable_name_their_part_their_place_and_their_length() {
+    let base = ew_testdir::Tmp::new("ew-rework-new");
+    let (dir, file) = (base.join("sample.ew"), base.join("before.ewz"));
+    common::copy_dir(Path::new(ew_testdir::SAMPLE), &dir);
+    let (mut before, _) = Session::open(
+        &dir,
+        store_options(&base.join("state")),
+        SessionOptions::default(),
+        Recovery::Keep,
+    )
+    .expect("the copy opens");
+    let (contactor, cable) = (device(&before, "-102Q1"), device(&before, "-103W1"));
+    before
+        .execute_with(
+            &AnyCommand {
+                name: "fields.set".into(),
+                params: json!({
+                    "kind": "device", "targets": [contactor.to_string(), cable.to_string()], "path": "state",
+                    "value": "not_fitted",
+                }),
+            },
+            Submit::from(Origin::Gui),
+        )
+        .expect("both are taken out of the state before");
+    before.save().expect("saved");
+    std::fs::write(&file, before.export_ewz().expect("exported").bytes).expect("written");
+    let now = |length: Option<i64>| {
+        let (project, mut records, lib) = common::sample_records();
+        for r in &mut records {
+            if let Record::Device(d) = r
+                && d.id == cable
+                && let Some(c) = &mut d.aspects.cable
+            {
+                c.length = length.map_or(ew_schema::LengthSource::Missing, |mm| {
+                    ew_schema::LengthSource::Manual(Nm(mm * 1_000_000))
+                });
+            }
+        }
+        common::session_of(project, records, lib)
+    };
+    let row = |now: &Session, start: &str| {
+        let list = now.rework_csv(
+            &now.rework(&ReworkBase::File(file.clone()))
+                .expect("the archive opens"),
+        );
+        (list.lines().find(|l| l.starts_with(start)).map(str::to_owned))
+            .unwrap_or_else(|| panic!("no {start}: {list}"))
+    };
+    let typed = now(Some(8_000));
+    let mounted = row(&typed, "data,Mount device,-102Q1,");
+    assert!(
+        mounted.contains("Mounting plate, page 902") && mounted.contains("; EW-GEN-CON-1"),
+        "{mounted}"
+    );
+    let added = row(&typed, "data,Add cable,-103W1,");
+    assert!(
+        added.contains(",8000,") && added.contains("EW-GEN-CBL-"),
+        "{added}"
+    );
+    let added = row(&now(None), "data,Add cable,-103W1,");
+    assert!(added.contains(",,") && !added.contains("8000"), "{added}");
+}
+
 /// A bridge that is gone comes off its strip: the row names the strip and the terminals the bridge joined.
 #[test]
 fn a_bridge_that_is_gone_comes_off_its_strip() {
@@ -211,10 +396,7 @@ fn a_bridge_that_is_gone_comes_off_its_strip() {
         .ids()
         .find_map(|d| Some((d, q.get::<ew_derive::StripBridges>(d).first()?.clone())))
         .expect("a strip with a bridge");
-    let (tag, terminals) = (
-        ew_derive::short_tag(&q, strip),
-        ew_derive::bridge_designations(&q, &bridge.terminals, &[]),
-    );
+    let (tag, terminals) = (ew_derive::short_tag(&q, strip), bridge.designations(&q));
     // The part stands in brackets: the terminals before it are a list of their own.
     let part = (bridge.part.as_ref())
         .map(|p| format!(" ({})", ew_derive::printed_number(&q, p)))
@@ -878,10 +1060,10 @@ fn the_labels_for_the_changes_are_named() {
             .unwrap_or_default()
     };
     let devices = names(ew_derive::LabelSet::DeviceLabels);
-    assert!(devices.iter().any(|n| n == "-102S3 · -102S3"), "{devices:?}");
+    assert!(devices.iter().any(|n| n == "+CAB-102S3 · -102S3"), "{devices:?}");
     let wires = names(ew_derive::LabelSet::WireMarkers);
     assert!(
-        wires.iter().any(|n| n == "102.10 at -X1021:3/a · -102S3:13"),
+        wires.iter().any(|n| n == "102.10 at +CAB-X1021:3/a · -102S3:13"),
         "{wires:?}"
     );
     // A file of the change is named so, and none is taken for a file of every label.

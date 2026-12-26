@@ -140,6 +140,55 @@ fn a_cable_is_offered_cable_parts_only() {
     );
 }
 
+/// What the open dialog says under the part `pn` once chosen: whether it can stand there, and in which words.
+fn said_under(s: &mut ShellModel, pn: &str) -> (bool, String) {
+    let row = index_of(s, pn);
+    done(s, "part.search", json!({ "row": row }));
+    s.part_replace_words(row - 1).expect("its words").stands
+}
+
+/// A cable, a cabinet and its mounting plate have no function, but their parts are narrowed all the same: the line
+/// under a part says what let it stand there, and of a part whose type is not known that. It said "-101W1 has no function
+/// to fit yet: any part can stand there." beside the parts that cannot. -103W1 has a shield with a wire on it.
+#[test]
+fn the_line_under_a_part_says_what_let_it_stand() {
+    let tmp = Tmp::new("part-sel-stands");
+    let mut s = writable(&tmp);
+    let room = |tag: &str| format!("It can stand there. It has room for every wire of {tag}.");
+    for (tag, part) in [("-101W1", "EW-GEN-CBL-12"), ("-103W1", "EW-GEN-CBL-23")] {
+        select(&mut s, tag);
+        done(&mut s, "part.choose", json!({}));
+        assert_eq!(said_under(&mut s, part), (true, room(tag)));
+        done(&mut s, "ui.dismiss", json!({}));
+    }
+    // A part whose type is not known yet, given to another device: it passes every kind.
+    select(&mut s, "-101F2");
+    done(&mut s, "part.placeholder", json!({"description": "To be chosen"}));
+    for (tag, part, said) in [
+        (
+            "-UC1",
+            "EW-GEN-ENC-1",
+            "-UC1 takes an enclosure, and this is one.",
+        ),
+        ("-UC1", "TBD", "Its type is not known yet."),
+        (
+            "-UC1-U1",
+            "EW-GEN-PLT-1",
+            "-UC1-U1 takes a mounting plate, and this is one.",
+        ),
+    ] {
+        select(&mut s, tag);
+        done(&mut s, "part.choose", json!({ "use": 0 }));
+        assert_eq!(
+            said_under(&mut s, part),
+            (true, format!("It can stand there. {said}")),
+            "{tag} {part}"
+        );
+        done(&mut s, "ui.dismiss", json!({}));
+    }
+    s.shutdown();
+}
+
 /// The part a thing has now changes nothing (doc 07 §5.11): on its row the lead says so, with no section under it,
 /// Replace is greyed with it and a script's pick is refused in its words, for a breaker as for the cabinet -UC1. Before,
 /// the lead read "-102F1 gets EW-GEN-MCB-1", and Replace committed nothing under a toast that said it had; then the
@@ -342,8 +391,7 @@ fn favourites_and_recent_persist() {
     // Choosing EW-GEN-CON-1, then EW-GEN-MCB-2: recent = [MCB-2, CON-1]; a held copy records nothing.
     let con = item_text(&s, "EW-GEN-CON-1");
     done(&mut s, "part.search", json!({ "text": "EW-GEN-CON-1" }));
-    let i = index_of(&s, "EW-GEN-CON-1");
-    done(&mut s, "part.pick", json!({ "index": i }));
+    done(&mut s, "part.pick", json!({ "part": "EW-GEN-CON-1" }));
     done(&mut s, "part.choose", json!({}));
     let mcb = item_text(&s, "EW-GEN-MCB-2");
     done(&mut s, "part.pick", json!({ "part": "EW-GEN-MCB-2" }));
@@ -386,7 +434,7 @@ fn choosing_commits_one_command() {
         .expect("a library part")
         + 1;
     let picked = results(&s)[i - 1].clone();
-    done(&mut s, "part.pick", json!({ "index": i }));
+    done(&mut s, "part.pick", json!({ "part": picked }));
     assert!(s.dialog().is_none(), "Choose closes the dialog");
     assert_eq!(steps(&s), n + 1, "one step");
     let (cmd, params) = last(&s);
@@ -898,7 +946,21 @@ fn another_part_lists_what_can_stand_there_with_its_data() {
         "{dutch}"
     );
     assert!(drawing.contains("“Installatieautomaat, 3-polig”"), "{drawing}");
+    // Shown on request, its row is greyed: Enter and a double click there are refused as Replace is.
     let n = steps(&s);
+    done(&mut s, "part.search", json!({"fits": false}));
+    let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = s.dialog() else {
+        panic!("the part dialog")
+    };
+    let own = (c.offers.iter())
+        .position(|o| o.part_number == "OWN-1")
+        .expect("OWN-1");
+    let grey = c.greyed(own).expect("greyed");
+    match s.dispatch("part.pick", &json!({"index": own + 1})) {
+        Outcome::Refused { reason } => assert_eq!(reason.english(), grey),
+        other => panic!("a greyed row picked: {other:?}"),
+    }
+    assert_eq!(steps(&s), n, "nothing changed");
     done(&mut s, "part.pick", json!({"part": "OWN-1"}));
     assert_eq!(steps(&s), n + 1, "chosen by its number");
 }

@@ -1,7 +1,8 @@
 # The plan
 
 **Running:** M5, fluid power, since 2026-12-16 ([m5.md](m5.md)); its release is 0.5.0. The rows that 0.4.5
-left are in [the backlog](backlog.md). **Next:** M5.5, hygiene, with no features: it starts from a count of the questions that several places in the code answer, and its file is written when M5 closes. **Done:**
+left are in [the backlog](backlog.md). Beside it, since 2026-12-25: M5.5, hygiene, with no features ([m5.5.md](m5.5.md)); nothing of it is part
+of 0.5.0. **Done:**
 M4.5, fixes and hygiene, closed with the release of 0.4.5 on 2026-12-16 ([m4.5.md](https://github.com/Ironkode787/ElektraWatt/blob/992989e2fda6651b7c7280a17c89f0557702bcb8/docs/plan/m4.5.md),
 [its plan for the structure](https://github.com/Ironkode787/ElektraWatt/blob/992989e2fda6651b7c7280a17c89f0557702bcb8/docs/plan/m4.5-architecture.md));
 M4, from the schematic to the built cabinet, closed with the release of 0.4.0 on 2026-12-05 ([m4.md](https://github.com/Ironkode787/ElektraWatt/blob/724e53a3181bc7957ad38ec102ab2cae1b32c329/docs/plan/m4.md));

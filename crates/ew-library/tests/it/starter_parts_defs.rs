@@ -1825,14 +1825,14 @@ pub(crate) fn defs() -> Vec<Def> {
                 "Digitale PLC-uitgangskaart, 8 kanalen",
             ],
             cps: vec![
-                ("1", None),
-                ("2", None),
-                ("3", None),
-                ("4", None),
-                ("5", None),
-                ("6", None),
-                ("7", None),
-                ("8", None),
+                ("1", Some("signal")),
+                ("2", Some("signal")),
+                ("3", Some("signal")),
+                ("4", Some("signal")),
+                ("5", Some("signal")),
+                ("6", Some("signal")),
+                ("7", Some("signal")),
+                ("8", Some("signal")),
                 ("L+", Some("l_plus")),
                 ("M", Some("m")),
             ],
@@ -2120,6 +2120,15 @@ pub(crate) fn defs() -> Vec<Def> {
             ],
             "2.5",
             "DBU",
+        ),
+        wire(
+            "EW-GEN-WIRE-2.5-WH",
+            [
+                "Single-core wire 2.5 mm², fine-stranded, white",
+                "Montagedraad 2,5 mm², fijndradig, wit",
+            ],
+            "2.5",
+            "WH",
         ),
         wire(
             "EW-GEN-WIRE-2.5-GNYE",
@@ -2505,13 +2514,13 @@ pub(crate) fn defs() -> Vec<Def> {
         bus_cable(
             "EW-GEN-CBL-29",
             [
-                "IO-Link sensor cable, 3 cores brown, black and blue",
-                "IO-Link-sensorkabel, 3 aders bruin, zwart en blauw",
+                "IO-Link sensor cable 3X0.25 mm², 3 cores brown, black and blue",
+                "IO-Link-sensorkabel 3X0,25 mm², 3 aders bruin, zwart en blauw",
             ],
             json!([
-                {"core": "L+", "colour": ["BN"]},
-                {"core": "CQ", "colour": ["BK"]},
-                {"core": "L-", "colour": ["BU"]},
+                {"core": "L+", "colour": ["BN"], "csa": "0.25"},
+                {"core": "CQ", "colour": ["BK"], "csa": "0.25"},
+                {"core": "L-", "colour": ["BU"], "csa": "0.25"},
             ]),
         ),
     ]

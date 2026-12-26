@@ -58,8 +58,8 @@ form-safety-evaluation = Safety evaluation
 form-safety-requirement = Safety requirement (such as SIL 2 or PL d)
 form-reason = Reason (optional)
 form-author = Author (optional)
-form-section-last = Last folio
-form-folio = Folio
+form-section-last = Last page
+form-folio = Page number
 form-page-type = Type
 form-title = Title
 form-section = Section number
@@ -80,6 +80,8 @@ form-terminal-part = Part
 form-terminal-count = How many
 form-terminal-from = First name, or all names
 form-terminal-tag = Tag of a new strip
+form-terminal-earth = The terminal named PE
+form-terminal-earth-same = As the others
 form-terminal-part-replaced = { $p0 } is not of this kind and number of levels: Part now proposes { $p1 }.
 form-renumber-section = Section (number, or front)
 # The line under Renumber pages' Start.
@@ -130,10 +132,13 @@ form-revision-git = Commit and tag in git
 form-cable-length-note = You can leave it empty for now: Check project then lists the cable as having no length, and the parts list says length missing for it.
 form-hint-cable-from-wires-pre-assembled = Tick it when its maker made its ends: a cable moulded on the sensor, or one with a plug. It is then not cut, and gets no gland and no ferrules at the sensor. Leave it off for a cable from the reel.
 form-locate-location = Location
-form-locate-devices = Devices on the wiring pages without a location (one wired only to terminals' field side stands in the field: unticked)
-form-locate-tick = In the cabinet
+form-locate-devices = Devices on the wiring pages without a location. A tag prints its location where its page shows another.
+form-locate-tick = Takes it
 form-enclosure-new-location = Code of the new location
+# $p0: the locations with an enclosure ("+CAB1, +CAB2").
+form-enclosure-location-several = Choose a location. These have an enclosure: { $p0 }.
 form-enclosure-part = Enclosure part
+form-enclosure-part-new = New enclosure…
 form-auto-fill-rail = Rail
 form-auto-fill-order = Order
 form-auto-fill-devices = Devices to place
@@ -161,6 +166,8 @@ form-cable = Cable
 form-cable-type = Size or part number
 # $p0 the size with its unit, $p1 the wire by its ends, $p2 what gives it the size, in the words of its Properties.
 form-cable-size-from = { $p0 } is the size of { $p1 }: { $p2 }.
+# $p0 the shared return's potential name (or wire), $p1 its drawn cross-section with unit.
+form-cable-size-under = { $p0 } is { $p1 } in the cabinet, where it returns several circuits; their sum is not checked.
 form-cable-type-note = As 3G1.5 (the last core green-yellow) or 4X0.75 for a cable without a part, or a cable part's number
 form-cable-kind = Cable type
 form-cable-no-part = No part: the size typed below
@@ -175,7 +182,7 @@ form-bus-termination-a = Termination on at the first end
 form-bus-termination-b = Termination on at the second end
 form-bus-plug-none = { $p0 }: no plug
 form-report-kind = Report
-form-first-folio = First folio
+form-first-folio = First page
 form-wire-standard-place = Placement
 choice-wire-standard-cover = Cover page (Recommended)
 choice-wire-standard-page = Separate report page
@@ -192,7 +199,7 @@ form-page-place-after = After { $p0 }
 form-page-place-first = First in section { $p0 }
 form-page-place-end = At the end of section { $p0 }
 form-page-new-first = Stands first in its section
-form-page-new-held = Page { $p0 } has this folio already; choose a free one
+form-page-new-held = Page { $p0 } has this number already; choose a free one
 form-page-type-note-title-page = The cover of the drawing set: the project's title block fields, no circuit.
 form-page-type-note-table-of-contents = A page that lists the pages; the program fills it.
 form-page-type-note-section-divider = The first page of a section: its title, no circuit.
@@ -221,11 +228,33 @@ form-accessory-where-start = at the start
 form-accessory-where-after = after terminal { $p0 }
 form-accessory-where-end = at the end
 form-accessory-ok = Add
+
+# What it is… of an imported element (doc 14 §4.18).
+form-element-what = What it is
+form-element-applies = Applies to
+form-element-points = Its points
+form-element-point = Point
+form-element-pin = Pin
+form-element-no-pin = no pin of it
+form-element-point-unnamed = point { $p0 }
+form-element-all = { $p0 ->
+        [one] the one element drawn with this symbol
+       *[other] all { $p0 } elements drawn with this symbol
+    }
 form-template-folder = Folder
 form-template-pages = Also keep its pages and their devices
 form-template-use = New projects start from it
 form-hint-project-save-as-template-folder = The company standard is made in a new folder of this name inside it.
 form-cable-type-new = New cable type…
+form-cable-shielded = shielded
+form-cable-thinner = thinner than the wires
+form-cable-no-csa = no cross-section
+form-cable-none-fits = No cable part here fits { $p0 }. Type { $p0 } for a cable without a part, or choose one from the list.
+form-cable-none-fits-wires = No cable part here fits these wires. Choose one from the list and give each wire its core, or make one with New cable type….
+form-cable-none-takes-wires = No cable part here can take these wires. New cable type… makes one that can.
+form-cable-heading-fit = Fitting ({ $p0 })
+form-cable-heading-other = Can be chosen, but do not fit ({ $p0 })
+form-cable-heading-unfit = Cannot be chosen here ({ $p0 })
 
 # A bus line's cable and plugs made in the window
 form-bus-cable-new = A new cable

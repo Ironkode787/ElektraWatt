@@ -778,7 +778,10 @@ fn a_closed_topic_says_what_it_shows() {
         points.split(" · ").next().unwrap_or_default()
     );
     done(&mut s, "props.project", json!({}));
-    assert_eq!(topic_line(&s, "supply").expect("Supply").summary, "not set");
+    assert_eq!(
+        topic_line(&s, "supply").expect("Supply").summary,
+        text_of(&s, "project/supply.u_nom")
+    );
     s.shutdown();
 }
 

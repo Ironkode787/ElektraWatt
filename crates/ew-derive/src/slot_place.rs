@@ -4,11 +4,13 @@
 //! Where the texts of a symbol stand in an orientation of it: the angle and the alignment a text prints with, and the
 //! place of each text slot ([`slot_places`]). `ew-scene` draws by it, and what measures a page's texts reads it.
 
+use std::collections::BTreeMap;
+
 use ew_dl::Path;
-use ew_schema::{Align, Dir4, Primitive, SlotKind, SymbolDef, TextSlot};
+use ew_schema::{Align, Dir4, Primitive, SlotKind, SymbolDef, TextSlot, Typeface};
 use ew_units::{Angle2, Nm, Orient2, Pt2, Rect};
 
-/// Ticks to a grid step of a symbol, for the distances of [`columns`].
+/// Ticks to a grid step of a symbol, for the distances of [`columns`] and [`open`].
 const TICKS: u32 = 16;
 /// The furthest a slot of a column stands under the one before it: a step and a half
 /// (docs/design/06a-texts-window.md §5.6 rule 5).
@@ -25,6 +27,16 @@ pub enum SlotLine {
     Quiet,
     /// Its text stands where a person or an import set it.
     Set,
+}
+
+/// The height of one line of text of em height `em` in `face`: the ascent and descent the scene's text box measures,
+/// rounded up to a hundredth of the em (the Noto faces 1.362 em, Routed Gothic 1.618).
+pub fn line_height(em: Nm, face: &Typeface) -> Nm {
+    let share = match face {
+        Typeface::TechnicalDrawing => 162,
+        Typeface::Standard | Typeface::Narrow | Typeface::Mono | Typeface::Unknown(_) => 137,
+    };
+    Nm(em.0.saturating_mul(share) / 100)
 }
 
 /// `d` turned by `variant` as a direction; an unknown direction is kept.
@@ -199,11 +211,15 @@ pub fn slot_align(def: &SymbolDef, slot: &TextSlot, angle: Angle2, variant: Orie
 /// Where each slot of `def` prints on a symbol in `variant` where no override moves or turns it, by slot index: its
 /// anchor in the symbol's frame after the variant and its alignment. A slot that prints nothing here (`line`) keeps both
 /// as its slot gives them, so a text an override moves keeps the alignment it was stored with and prints where it did.
-/// A slot stands at its point turned by the variant, aligned by [`slot_align`], but for two rules.
+/// A slot stands at its point turned by the variant, aligned by [`slot_align`], but for three rules. `high` is the height
+/// of one line of a slot's style ([`line_height`]).
 ///
 /// **The lines of a column close up** (docs/design/06a-texts-window.md §5.6 rule 5): the n-th line of a column
 /// ([`columns`]) that prints stands at its n-th slot, counted from the last where the texts stand over their points. A
 /// column with a set line, or with one the program keeps elsewhere, stands as its author drew it.
+///
+/// **No line begins before the one before it ends** (§5.6.1): a symbol's slots are drawn in grid steps and its texts in
+/// millimetres, so the lines that stand nearer than they are high are opened ([`open`]).
 ///
 /// **On a symbol with connection points turned a quarter** (B, D, F, H) its texts that print level are placed anew
 /// round its body so that none stands on another or on the symbol (owner, 2026-11-22). The body is the bounds of its
@@ -211,9 +227,14 @@ pub fn slot_align(def: &SymbolDef, slot: &TextSlot, angle: Angle2, variant: Orie
 /// that prints there. Lying flat (no pin leaves up or down), its tags stand centred above the body and its other texts
 /// centred below it; standing up (a symbol drawn lying), all stand right-aligned left of the body from its top, the tags
 /// first. Each stands a quarter step clear of the body and a line from the one before it, in the order they stand down
-/// the unturned symbol; a line is a step and a half, and only the slots that print take one. A pin's designation keeps
-/// its place at its pin.
-pub fn slot_places(def: &SymbolDef, variant: Orient2, line: impl Fn(usize) -> SlotLine) -> Vec<(Pt2, Align)> {
+/// the unturned symbol; a line is a step and a half, or the height of the line before where that is more, and only the
+/// slots that print take one. A pin's designation keeps its place at its pin.
+pub fn slot_places(
+    def: &SymbolDef,
+    variant: Orient2,
+    high: impl Fn(&TextSlot) -> Nm,
+    line: impl Fn(usize) -> SlotLine,
+) -> Vec<(Pt2, Align)> {
     // A bus symbol's texts stand inside its body and turn with it (doc 10 §2.7).
     if crate::is_bus_symbol(def) {
         return def
@@ -224,36 +245,43 @@ pub fn slot_places(def: &SymbolDef, variant: Orient2, line: impl Fn(usize) -> Sl
     }
     let shown = |i: usize| matches!(line(i), SlotLine::Prints | SlotLine::Kept(_));
     let near = def.grid.nm_of_tick(1, 4).map_or(0, |d| d.0);
-    let mut places: Vec<(Pt2, Align)> = def
+    let drawn: Vec<(Pt2, Align)> = def
         .text_slots
         .iter()
         .map(|s| (variant.apply(s.pos), slot_align(def, s, s.rot, variant)))
         .collect();
-    for column in columns(def) {
-        if column.iter().any(|&i| line(i) == SlotLine::Set) {
-            continue;
+    let elsewhere = |i: usize, at: Pt2| match line(i) {
+        SlotLine::Kept(r) => {
+            !(r.min().x.0 - near..=r.max().x.0 + near).contains(&at.x.0)
+                || !(r.min().y.0 - near..=r.max().y.0 + near).contains(&at.y.0)
         }
-        // Lines that stand over their points close up downward, to the slot nearest the body under them.
-        let over = align_parts(&def.text_slots[column[0]].align).is_some_and(|(_, v)| v > 0);
-        let printing: Vec<usize> = column.iter().copied().filter(|&i| shown(i)).collect();
-        let from = if over { column.len() - printing.len() } else { 0 };
-        let closed: Vec<(usize, Pt2)> = (printing.iter().zip(&column[from..]))
-            .map(|(&i, &at)| (i, variant.apply(def.text_slots[at].pos)))
-            .collect();
-        let elsewhere = |&(i, at): &(usize, Pt2)| match line(i) {
-            SlotLine::Kept(r) => {
-                !(r.min().x.0 - near..=r.max().x.0 + near).contains(&at.x.0)
-                    || !(r.min().y.0 - near..=r.max().y.0 + near).contains(&at.y.0)
-            }
-            _ => false,
-        };
-        if closed.iter().any(elsewhere) {
-            continue;
-        }
-        for (i, at) in closed {
+        _ => false,
+    };
+    // The columns closed up: each its printing lines and their places.
+    let mut closed: Vec<Vec<(usize, Pt2)>> = (columns(def).into_iter())
+        .filter(|column| column.iter().all(|&i| line(i) != SlotLine::Set))
+        .map(|column| {
+            // Lines that stand over their points close up downward, to the slot nearest the body under them.
+            let over = align_parts(&def.text_slots[column[0]].align).is_some_and(|(_, v)| v > 0);
+            let printing: Vec<usize> = column.iter().copied().filter(|&i| shown(i)).collect();
+            let from = if over { column.len() - printing.len() } else { 0 };
+            (printing.iter().zip(&column[from..]))
+                .map(|(&i, &at)| (i, variant.apply(def.text_slots[at].pos)))
+                .collect()
+        })
+        .collect();
+    let mut places = loop {
+        let mut places = drawn.clone();
+        for &(i, at) in closed.iter().flatten() {
             places[i].0 = at;
         }
-    }
+        open(def, variant, &high, shown, &mut places);
+        let columns = closed.len();
+        closed.retain(|c| !c.iter().any(|&(i, _)| elsewhere(i, places[i].0)));
+        if closed.len() == columns {
+            break places;
+        }
+    };
     let Some((body, flat)) = turned_body(def, variant) else {
         return places;
     };
@@ -283,33 +311,122 @@ pub fn slot_places(def: &SymbolDef, variant: Orient2, line: impl Fn(usize) -> Sl
     anew.sort_by_key(|&i| (!tag(i), def.text_slots[i].pos.y, def.text_slots[i].pos.x, i));
     let left = body.min().x.0.saturating_sub(clear);
     let centre = body.min().x.0.saturating_add(body.width().0 / 2);
-    let (mut above, mut below) = (0i64, 0i64);
-    for i in anew {
-        let up = flat && tag(i);
-        let line = if up { &mut above } else { &mut below };
-        let off = pitch.saturating_mul(*line);
-        let (at, align) = if !flat {
-            (
-                Pt2::new(Nm(left), Nm(body.min().y.0.saturating_add(off))),
-                Align::TopRight,
-            )
-        } else if up {
-            (
-                Pt2::new(Nm(centre), Nm(top.saturating_sub(clear).saturating_sub(off))),
-                Align::BottomCentre,
-            )
+    let mut above = top.saturating_sub(clear);
+    let mut below = if flat {
+        bottom.saturating_add(clear)
+    } else {
+        body.min().y.0
+    };
+    for i in anew.into_iter().filter(|&i| shown(i)) {
+        let line = high(&def.text_slots[i]).0;
+        if flat && tag(i) {
+            places[i] = (Pt2::new(Nm(centre), Nm(above)), Align::BottomCentre);
+            let (end, _) = def
+                .grid
+                .tick_span(Nm(above.saturating_sub(line)), Nm(above), TICKS);
+            above = above.saturating_sub(pitch).min(ticks(def, end).0);
         } else {
-            (
-                Pt2::new(Nm(centre), Nm(bottom.saturating_add(clear).saturating_add(off))),
-                Align::TopCentre,
-            )
-        };
-        if shown(i) {
-            places[i] = (at, align);
-            *line += 1;
+            places[i] = if flat {
+                (Pt2::new(Nm(centre), Nm(below)), Align::TopCentre)
+            } else {
+                (Pt2::new(Nm(left), Nm(below)), Align::TopRight)
+            };
+            let (_, end) = def
+                .grid
+                .tick_span(Nm(below), Nm(below.saturating_add(line)), TICKS);
+            below = below.saturating_add(pitch).max(ticks(def, end).0);
         }
     }
     places
+}
+
+/// `n` ticks of `def`'s grid ([`TICKS`]).
+fn ticks(def: &SymbolDef, n: i64) -> Nm {
+    def.grid.nm_of_tick(n, TICKS).unwrap_or(Nm::ZERO)
+}
+
+/// **No line begins before the one before it ends** (docs/design/06a-texts-window.md §5.6.1): of the slots of `def` that
+/// print (`shown`) on one edge of the symbol in `variant`, on one side of it and one way of reading, the tag among them,
+/// each line of `places` that would begin before the one before it ends moves to where that ends, in whole ticks of the
+/// symbol's grid, by which the page rounds its texts' boxes. The tag stands still and the lines give way from it; without
+/// one the end a column closes towards stands still. A pin's designation is no line.
+fn open(
+    def: &SymbolDef,
+    variant: Orient2,
+    high: impl Fn(&TextSlot) -> Nm,
+    shown: impl Fn(usize) -> bool,
+    places: &mut [(Pt2, Align)],
+) {
+    /// A line down its text: where it begins and ends, in ticks, and its slot.
+    type Line = (i64, i64, usize);
+    let mut edges: BTreeMap<(bool, i64, i128), Vec<Line>> = BTreeMap::new();
+    for (i, (at, align)) in places.iter().enumerate() {
+        let slot = &def.text_slots[i];
+        let upward = match upright_angle(slot.rot).0 {
+            0 => false,
+            90_000 => true,
+            _ => continue,
+        };
+        let Some((side, v)) = align_parts(align) else {
+            continue;
+        };
+        if !shown(i) || matches!(slot.kind, SlotKind::CpDesignation(_)) {
+            continue;
+        }
+        let (edge, down) = if upward { (at.y, at.x) } else { (at.x, at.y) };
+        let line = high(slot).0;
+        // How far the line stands over its point and under it; of a baseline's, a little more than any face's shares.
+        let (over, under) = match align {
+            Align::BaselineLeft | Align::BaselineCentre | Align::BaselineRight => {
+                (line.saturating_mul(79) / 100, line.saturating_mul(23) / 100)
+            }
+            _ if v > 0 => (line, 0),
+            _ if v < 0 => (0, line),
+            _ => (line - line / 2, line - line / 2),
+        };
+        let (begin, end) = (def.grid).tick_span(
+            Nm(down.0.saturating_sub(over)),
+            Nm(down.0.saturating_add(under)),
+            TICKS,
+        );
+        let edge = def.grid.tick_of(edge, TICKS).0;
+        edges
+            .entry((upward, edge, side))
+            .or_default()
+            .push((begin, end, i));
+    }
+    for ((upward, ..), mut lines) in edges {
+        let tag = |i: usize| matches!(def.text_slots[i].kind, SlotKind::Tag);
+        lines.sort_by_key(|&(begin, _, i)| (begin, !tag(i), i));
+        let still = lines.iter().position(|l| tag(l.2)).unwrap_or_else(|| {
+            // Its lines stand over their points, in the symbol as drawn, and the variant may turn it upside down.
+            let over = align_parts(&def.text_slots[lines[0].2].align).is_some_and(|(_, v)| v > 0);
+            let down = if upward { (1, 0) } else { (0, 1) };
+            let turned = variant.apply(Pt2::new(Nm(down.0), Nm(down.1)));
+            if over == (turned.x.0 + turned.y.0 < 0) {
+                0
+            } else {
+                lines.len() - 1
+            }
+        });
+        let mut give_way = |i: usize, by: i64| {
+            let at = &mut places[i].0;
+            let down = if upward { &mut at.x } else { &mut at.y };
+            down.0 = down.0.saturating_add(ticks(def, by).0);
+        };
+        let mut last = lines[still].1;
+        for &(begin, end, i) in &lines[still + 1..] {
+            let by = (last - begin).max(0);
+            give_way(i, by);
+            last = end + by;
+        }
+        let mut next = lines[still].0;
+        for &(begin, end, i) in lines[..still].iter().rev() {
+            let by = (end - next).max(0);
+            give_way(i, -by);
+            next = begin - by;
+        }
+    }
 }
 
 /// The columns of `def`'s text slots (docs/design/06a-texts-window.md §5.6 rule 5), each two slots or more from its

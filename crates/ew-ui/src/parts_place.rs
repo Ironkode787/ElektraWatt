@@ -15,13 +15,14 @@ use ew_viewmodel::ew_api::parts::{Lives, PartFound, PartScope};
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::shell::parts::parts_place::{group_hint, group_line, lives_words, table_hint, table_title};
 use ew_viewmodel::shell::parts_place_state::{Asking, LIST_ROWS, OpenSheet, PartsPlace};
+use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::{count_key, key, strings};
 use serde_json::json;
 
 use crate::app::Event;
 use crate::components;
 use crate::components::Tip as _;
-use crate::fields::{kept_field, view_field};
+use crate::fields::{TypedField, kept_field, view_field};
 use crate::icons::IconId;
 use crate::part_dialog::elide_to;
 use crate::theme;
@@ -36,6 +37,7 @@ mod strip;
 mod symbols;
 mod tables;
 
+pub(crate) use kinds::{add_pin, enter_next};
 use kinds::{bus_section, cable_section, pins_section, plc_section, plug_section};
 use pictures::pictures_column;
 pub(crate) use strip::drawing_strip;
@@ -73,6 +75,11 @@ pub(crate) struct PlaceView {
     refusals_shown: (u64, u64),
 }
 
+/// A command's name and, on the next line of its tooltip, what it does that the command beside it does not.
+fn with_hint(name: strings::Key<'_>, hint: strings::Key<'_>) -> String {
+    format!("{}\n{}", strings::text(name), strings::text(hint))
+}
+
 /// One command of the place's bar: a large or small button by its action and label; greyed with `reason`.
 fn place_command(
     ui: &mut Ui,
@@ -87,7 +94,7 @@ fn place_command(
         &CommandButton {
             id,
             label: label.to_owned(),
-            bar_label: label.to_owned(),
+            bar_label: label.split('\n').next().unwrap_or(label).to_owned(),
             icon,
             size,
             shortcut: String::new(),
@@ -149,7 +156,7 @@ pub(crate) fn toolbar(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) 
         if place_command(
             ui,
             "parts.like",
-            strings::text(key!("parts-like-this")),
+            &with_hint(key!("parts-like-this"), key!("parts-like-this-hint")),
             "copy",
             CommandSize::Large,
             like_reason,
@@ -198,27 +205,19 @@ pub(crate) fn toolbar(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) 
             push(events, "parts.export");
         }
         bar_divider(ui);
-        for (id, key, icon) in [
-            ("parts.own", key!("parts-own"), "file-plus"),
-            ("parts.keep", key!("parts-keep"), "folder-plus"),
+        let own = with_hint(key!("parts-own-from"), key!("parts-own-hint"));
+        for (id, words, icon) in [
+            ("parts.own", own.as_str(), "file-plus"),
+            ("parts.keep", strings::text(key!("parts-keep")), "folder-plus"),
             // Another part for every device of this project that uses it (doc 07 §5.11).
-            ("part.replace", key!("parts-replace"), "refresh"),
-            ("parts.remove", key!("parts-remove"), "trash"),
+            ("part.replace", strings::text(key!("parts-replace")), "refresh"),
+            ("parts.remove", strings::text(key!("parts-remove")), "trash"),
         ] {
             // With no project nothing is kept from one.
             if id == "parts.keep" && shell.parts_without_project() {
                 continue;
             }
-            if place_command(
-                ui,
-                id,
-                strings::text(key),
-                icon,
-                CommandSize::Large,
-                refusal(shell, id),
-            )
-            .clicked()
-            {
+            if place_command(ui, id, words, icon, CommandSize::Large, refusal(shell, id)).clicked() {
                 push(events, id);
             }
         }
@@ -235,19 +234,24 @@ pub(crate) fn toolbar(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) 
             {
                 events.push(save_event(open));
             }
-            // His own of a part devices use, kept for later: those devices stay on the part they have.
-            if open.is_some_and(|o| o.instead.is_some()) {
+            // His own of a part devices use: the other of Save, which leaves those devices on the part they have, and
+            // Save and use for.
+            if let Some((o, label)) = open.and_then(|o| Some((o, o.use_label()?))) {
                 ui.add_space(t.space_2);
                 if components::button(
                     ui,
                     components::Kind::Secondary,
-                    strings::text(key!("parts-save")),
+                    if o.use_first {
+                        strings::text(key!("parts-save"))
+                    } else {
+                        &label
+                    },
                     refusal(shell, "parts.save").as_deref(),
                     0.0,
                 )
                 .clicked()
                 {
-                    push(events, "parts.save");
+                    events.push(Event::Action("parts.save", json!({ "use": !o.use_first })));
                 }
             }
             // A new cable type's next size of the series beside Save: everything kept but the number and the
@@ -282,9 +286,10 @@ pub(crate) fn toolbar(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) 
     });
 }
 
-/// The sheet's next step, as its button says it: Save, or Save and use for the devices of the part it was made from.
+/// The sheet's next step, as its main button says it: Save, or Save and use for the devices of the part it was made
+/// from.
 fn save_event(open: Option<&OpenSheet>) -> Event {
-    match open.is_some_and(|o| o.instead.is_some()) {
+    match open.is_some_and(|o| o.use_first && o.use_label().is_some()) {
         true => Event::Action("parts.save", json!({ "use": true })),
         false => Event::Action("parts.save", json!({})),
     }
@@ -2217,7 +2222,7 @@ fn front_section(ui: &mut Ui, e: &OpenSheet, editable: bool, events: &mut Vec<Ev
             let words = if d.outline.is_empty() {
                 strings::text(key!("part-front-outline-none")).to_owned()
             } else {
-                strings::format(key!("part-front-outline-lines"), &[&d.outline.len().to_string()])
+                strings::format_count(count_key!("part-front-outline-lines"), d.outline.len())
             };
             ui.label(RichText::new(words).color(t.text_secondary.color32()));
             if editable {
@@ -2235,8 +2240,13 @@ fn front_section(ui: &mut Ui, e: &OpenSheet, editable: bool, events: &mut Vec<Ev
         false
     }));
     let save = crate::parts_sheet::grid(ui, cells, events);
+    let id = ui.make_persistent_id("part-outline-import");
+    components::import_report(ui, id, &e.outline_report());
     ui.add_space(t.space_3);
     if let Some(table) = d.table("mech.holes") {
+        if let Some(text) = table_hint(table.path) {
+            ui.add(egui::Label::new(components::small_secondary(&t, text)).wrap());
+        }
         crate::parts_sheet::ringed(ui, ringed_at(e, table.path), |ui| {
             declared_table(ui, e, table, editable, events);
         });
@@ -2673,15 +2683,19 @@ pub(crate) fn pin_cell(
     (text != value).then_some(text)
 }
 
-/// A cell's text field of a sheet table: no frame, a hairline under it, named `name`; the text typed when it changed.
-pub(crate) fn table_text(ui: &mut Ui, value: &str, name: &str, width: f32) -> Option<String> {
+/// A typed field in a cell of the box's pin table, `field` on `value`, named `name`: no frame, a hairline under it.
+pub(crate) fn table_text(
+    ui: &mut Ui,
+    shell: &ShellModel,
+    (field, value, name): (Field, &str, &str),
+    width: f32,
+    events: &mut Vec<Event>,
+) -> egui::Response {
     let t = theme::current(ui.ctx());
-    let mut text = value.to_owned();
-    let edit = kept_field(ui, &mut text, |ui, e| {
+    let edit = TypedField::new(field, name, value).show(ui, shell, events, |ui, e| {
         ui.add(e.frame(egui::Frame::NONE).desired_width(width))
     });
-    edit.widget_info(|| named_edit(value, &text, name));
-    // A text longer than the cell shows (a piece's pins "L+, M, PE") is whole in its tooltip.
+    // A text longer than the cell shows is whole in its tooltip.
     let edit = if components::text_width(ui, value, theme::font(&t.type_body)) > width {
         edit.on_hover_text(value)
     } else {
@@ -2697,7 +2711,7 @@ pub(crate) fn table_text(ui: &mut Ui, value: &str, name: &str, width: f32) -> Op
         edit.rect.bottom(),
         theme::stroke(t.border_width, colour),
     );
-    (text != value).then_some(text)
+    edit
 }
 
 #[cfg(test)]

@@ -206,8 +206,8 @@ fn a_part_made_from_another_keeps_its_sources_and_licence() {
 
 /// Make my own carries everything the part has (doc 07 §5.4): of every part of the starter content (each kind, with
 /// its functions, pins, technical data, accessories and symbols), the part its copy saves is the starter part as
-/// stored, member by member, but for who it is (its number and maker, and the numbers that order it or a variant of it:
-/// a list ordered the starter's blue terminal for his) and its facts (`meta`, whose key and status are a new part's,
+/// stored, member by member, but for who it is (its number and maker, the numbers that order it or a variant of it, and
+/// a variant's description: a list ordered the starter's blue terminal for his) and its facts (`meta`, whose key and status are a new part's,
 /// a_part_made_from_another_keeps_its_sources_and_licence).
 #[test]
 fn make_my_own_carries_everything_the_part_has() {
@@ -222,14 +222,14 @@ fn make_my_own_carries_everything_the_part_has() {
         }
         v
     };
-    // The starter part as his own holds it: its variants without a number.
+    // The starter part as his own holds it: its variants without a number or a description.
     let as_his = |p: &ew_schema::Part| {
         let mut v = stored(p);
         let variants = v.get_mut("variants").and_then(serde_json::Value::as_array_mut);
         for variant in variants.into_iter().flatten() {
             let variant = variant.as_object_mut().expect("a variant is an object");
-            for number in ["part_number", "order_number", "gtin"] {
-                variant.remove(number);
+            for his in ["part_number", "order_number", "gtin", "description"] {
+                variant.remove(his);
             }
         }
         v

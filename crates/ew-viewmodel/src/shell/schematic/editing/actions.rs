@@ -12,8 +12,9 @@ use crate::shell::whole::Area;
 use crate::shell::{Outcome, failed, string_param};
 use crate::strings;
 use crate::tools::{
-    CanvasEvent, EntityKind, Ghost, Picker, PickerMode, PickerRow, PlaceTool, SelectTool, SelectionChange,
-    ToolKey, ToolOutput, entity_kind, pt2, selection_kinds, tool_named, transform,
+    BlackBoxTool, CanvasEvent, EntityKind, Ghost, PartChoice, Picker, PickerMode, PickerRow, PlaceTool,
+    PortsOf, SelectTool, SelectionChange, ToolKey, ToolOutput, entity_kind, pt2, selection_kinds, tool_named,
+    transform,
 };
 use ew_api::commands::{BusSymbolAt, PlaceBusSymbols};
 use ew_api::commands::{Command as _, SetValveOccupancy, SwapTerminalSides};
@@ -111,15 +112,8 @@ impl Area<State> {
         };
         self.palette = None;
         self.tools.junction_editor = None;
-        let slots = self.template_slots();
         let mut picker = Picker::new(mode, &folio, cat);
-        for (p, part) in picker.catalogue.parts.iter().enumerate() {
-            for (k, f) in part.functions.iter().enumerate() {
-                if let Some((_, tag, _)) = slots.get(&(part.copy, f.index)) {
-                    picker.joins.insert((p, k), tag.clone());
-                }
-            }
-        }
+        picker.free = self.template_slots();
         self.tools.picker = Some(picker);
         Outcome::Done
     }
@@ -277,20 +271,20 @@ impl Area<State> {
             return Outcome::refused(key!("reason-no-picker-row"));
         };
         if let Some(reason_key) = picker.disabled(row) {
-            // SM25b m3: the grids' reason names both grids.
-            if reason_key == key!("reason-symbol-grid") {
-                return Outcome::Failed {
-                    message: picker.disabled_words(row).unwrap_or_default(),
-                };
-            }
             return Outcome::Refused {
                 reason: reason_key.into(),
             };
         }
         let (mode, cat, pending) = (picker.mode, Arc::clone(&picker.catalogue), picker.pending.clone());
+        // The part the choice places, with the variant its Variant row chose: read here, once.
+        let part = picker.part.or(picker.current_part());
+        let choice = part.and_then(|p| picker.choice(p));
         // A valve terminal's position being filled: the valve chosen goes in that cell.
-        if let (Some(fill), PickerRow::Part(pi) | PickerRow::PartFn(pi, _)) = (picker.cell, row) {
-            return self.fill_cell(fill, cat.parts[pi].copy);
+        if let (Some(fill), PickerRow::Part(_) | PickerRow::PartFn(..), Some(choice)) =
+            (picker.cell, row, &choice)
+        {
+            let choice = choice.clone();
+            return self.fill_cell(fill, &choice);
         }
         // Its Blanking plate: the position blanked, as the cell's menu does.
         if let (Some(fill), PickerRow::Blank) = (picker.cell, row) {
@@ -300,8 +294,8 @@ impl Area<State> {
             return self.dispatch("command.run", &params);
         }
         // A part without a function template asks for its symbol, then places with it.
-        if let (PickerRow::Symbol(i), Some(pi)) = (row, picker.part) {
-            return self.arm(cat, Pick::PartSymbol(pi, i), p);
+        if let (PickerRow::Symbol(i), Some(choice)) = (row, &choice) {
+            return self.arm(cat, Pick::PartSymbol(choice.clone(), i), p);
         }
         match (mode, row) {
             (PickerMode::Exchange, PickerRow::Symbol(i)) => self.arm_exchange(cat, i),
@@ -322,8 +316,8 @@ impl Area<State> {
                 }
             }
             // A part with a function template places its main function, as its first function row did.
-            (_, PickerRow::Part(pi)) => match self.tools.picker.as_ref().and_then(|p| p.part_main(pi)) {
-                Some(k) => self.arm(cat, Pick::PartFn(pi, k), p),
+            (_, PickerRow::Part(pi)) => match picker.part_main(pi).zip(choice) {
+                Some((k, choice)) => self.arm(cat, Pick::PartFn(choice, k), p),
                 None => {
                     if let Some(picker) = &mut self.tools.picker {
                         picker.choose_part(pi);
@@ -332,7 +326,10 @@ impl Area<State> {
                 }
             },
             (_, PickerRow::Symbol(i)) => self.arm(cat, Pick::Symbol(i), p),
-            (_, PickerRow::PartFn(a, b)) => self.arm(cat, Pick::PartFn(a, b), p),
+            (_, PickerRow::PartFn(_, k)) => match choice {
+                Some(choice) => self.arm(cat, Pick::PartFn(choice, k), p),
+                None => Outcome::refused(key!("reason-no-picker-row")),
+            },
             // The strip chooser: the pending terminal placement with the chosen strip.
             (_, PickerRow::Strip(i)) => {
                 let Some(pending) = pending else {
@@ -355,19 +352,15 @@ impl Area<State> {
                     params.insert("strip".into(), Value::from(cat.strips[i].id.to_string()));
                 }
                 // A part-first terminal picks its part again (G-PP finding 2).
-                let pick = pending
-                    .part
-                    .as_ref()
-                    .and_then(|(copy, template)| {
-                        let pi = cat.parts.iter().position(|r| r.copy.to_string() == *copy)?;
-                        let fi = cat.parts[pi]
-                            .functions
-                            .iter()
-                            .position(|f| f.index == *template)?;
-                        Some(Pick::PartFn(pi, fi))
-                    })
-                    .unwrap_or(Pick::Symbol(symbol));
-                self.arm(cat, pick, &params)
+                let pick = match pending.part {
+                    Some((choice, Some(entry))) => Pick::entry(&cat, choice, entry),
+                    Some((choice, None)) => Some(Pick::PartSymbol(choice, symbol)),
+                    None => Some(Pick::Symbol(symbol)),
+                };
+                match pick {
+                    Some(pick) => self.arm(cat, pick, &params),
+                    None => Outcome::refused(key!("reason-unknown-symbol")),
+                }
             }
             // Only a position being filled lists it (above).
             (_, PickerRow::Blank) => Outcome::refused(key!("reason-no-picker-row")),
@@ -435,9 +428,11 @@ impl Area<State> {
             let Some(shape) = shape.filter(|_| interfaces.iter().any(|i| i.label == *port)) else {
                 return Outcome::refused(key!("reason-port-drawn"));
             };
-            let tag = project.session.device_tag(id).unwrap_or_default();
-            let target = json!({"device": {"device": id.to_string()}});
-            return self.arm_ports(&cat, target, tag, &interfaces, shape, None);
+            let of = PortsOf::Device {
+                device: id.to_string(),
+                tag: project.session.device_tag(id).unwrap_or_default(),
+            };
+            return self.arm_ports(&cat, of, &interfaces, shape);
         }
         // A device by its printed tag (or its ID) joins it.
         if let Some(device) = device {
@@ -471,69 +466,43 @@ impl Area<State> {
             }
             (Ok(Some(part)), _) => {
                 let template = p.get("template").and_then(Value::as_u64).unwrap_or(0);
-                let Some(pi) = cat
+                let Some(row) = cat
                     .parts
                     .iter()
-                    .position(|r| r.part_number == part || r.copy.to_string() == part)
+                    .find(|r| r.part_number == part || r.copy.to_string() == part)
                 else {
                     return unknown;
                 };
+                let choice = PartChoice::of(row);
                 // A part without a function template is placed with the symbol named beside it.
-                if cat.parts[pi].functions.is_empty() {
+                if row.functions.is_empty() {
                     let i = match named(symbol.as_deref()) {
                         Ok(i) => i,
                         Err(e) => return e,
                     };
-                    Pick::PartSymbol(pi, i)
+                    Pick::PartSymbol(choice, i)
                 } else {
-                    let Some(fi) = cat.parts[pi]
-                        .functions
-                        .iter()
-                        .position(|f| u64::from(f.index) == template)
-                    else {
+                    let entry = u16::try_from(template).ok();
+                    let Some(pick) = entry.and_then(|entry| Pick::entry(&cat, choice, entry)) else {
                         return unknown;
                     };
-                    Pick::PartFn(pi, fi)
+                    pick
                 }
             }
             (_, Ok(Some(function))) => {
-                // An unplaced terminal row names its terminal device, which places the device's main
-                // function.
-                let main = Uuid::parse_str(function)
-                    .ok()
-                    .and_then(|u| self.project.as_ref()?.session.main_function(u))
-                    .map(|(f, key)| (f.to_string(), key));
-                let function = main.as_ref().map_or(function, |(f, _)| f.as_str());
-                // Without `symbol`, the drop of an unplaced function row takes the first
-                // catalogue symbol that draws the function's FnDef (the Devices navigator's function row names it).
-                let symbol = symbol.or_else(|| {
-                    let fndef = match &main {
-                        Some((_, key)) => key.clone(),
-                        None => self.function_fndef_key(function)?,
-                    };
-                    cat.symbols
-                        .iter()
-                        .find(|s| s.fndef_key == fndef && s.allowed && !s.black_box)
-                        // A black-box function (a station's supply pins) is drawn by the black-box frame.
-                        .or_else(|| {
-                            cat.symbols
-                                .iter()
-                                .find(|s| s.fndef_key == fndef && s.allowed && s.black_box)
-                        })
-                        // A black-box function on another FnDef (a multipin terminal's plug) by the frame too.
-                        .or_else(|| {
-                            let black_box = self.project.as_ref().is_some_and(|p| {
-                                function.parse().is_ok_and(|f| p.session.is_black_box_function(f))
-                            });
-                            cat.symbols.iter().find(|s| black_box && s.allowed && s.black_box)
-                        })
-                        .map(|s| s.key.clone())
+                // An unplaced terminal row names its terminal device, which places the device's main function.
+                let session = self.project_session();
+                let id = function.trim().parse::<Uuid>().ok().map(|id| {
+                    let main = session.and_then(|s| s.main_function(id));
+                    main.map_or(id, |(f, _)| f)
                 });
+                // Without `symbol`, the one that draws the function's piece.
+                let symbol = symbol.or_else(|| session?.function_symbol(self.current_folio()?, id?));
                 let i = match named(symbol.as_deref()) {
                     Ok(i) => i,
                     Err(e) => return e,
                 };
-                Pick::Function(function.to_owned(), i)
+                Pick::Function(id.map_or_else(|| function.to_owned(), |f| f.to_string()), i)
             }
             _ => match named(symbol.as_deref()) {
                 Ok(i) => Pick::Symbol(i),
@@ -601,51 +570,49 @@ impl Area<State> {
 
     /// Shift+V with Place: the next catalogue symbol (key order, wrapping) that draws the same function
     /// definition and the page allows; an embedded one only (a starter symbol is chosen through the picker).
-    /// `place.variant {variant}` (the Variant option of a part placement, doc 07 §5): the variant, by its key, name or
-    /// number (empty: the part's own), that the armed Place tool's next placements take, or that the browser's current
-    /// row arms it with. Refused in words for a part without variants and a text that names none of its variants.
+    /// `place.variant {variant}` (doc 07 §5.11.1): the variant, by its key, name or number (empty: the part's own
+    /// numbers), of the browser's current row's part while the browser is open, else of the part the armed tool places
+    /// (a symbol, a box or a bus symbol). Refused in words for a part without variants and a text that names none of
+    /// its variants.
     pub(crate) fn act_place_variant(&mut self, p: &Map<String, Value>) -> Outcome {
         let text = match string_param(p, "variant") {
             Ok(v) => v.unwrap_or_default().trim().to_owned(),
             Err(e) => return e,
         };
-        if let Some(picker) = &mut self.tools.picker {
-            let part = picker.current_part();
-            let Some(part) = part.and_then(|i| picker.catalogue.parts.get(i)) else {
-                return Outcome::refused(key!("reason-place-no-variants"));
-            };
-            if part.variants.is_empty() {
-                return Outcome::refused(key!("reason-place-no-variants"));
-            }
-            if text.is_empty() {
-                picker.variant = None;
-                return Outcome::Done;
-            }
-            return match part
-                .variants
-                .iter()
-                .find(|v| v.0 == text || v.1 == text || v.2 == text)
-            {
-                Some(v) => {
-                    picker.variant = Some(v.0.clone());
-                    Outcome::Done
-                }
-                None => failed(key!("error-place-variant"), &[&text]),
-            };
-        }
-        let set = self
-            .with_tool(|t, _| {
-                t.as_any_mut()
-                    .and_then(|a| a.downcast_mut::<PlaceTool>())
-                    .map(|p| p.set_part_variant(&text))
-            })
-            .flatten();
+        let in_browser = self.tools.picker.is_some();
+        let set = match &mut self.tools.picker {
+            Some(picker) => picker.choose_variant(&text),
+            None => self.tools.tool.as_any_mut().and_then(|tool| {
+                let choice = if tool.is::<PlaceTool>() {
+                    tool.downcast_mut::<PlaceTool>()?.choice_mut()?
+                } else {
+                    tool.downcast_mut::<BlackBoxTool>()?.choice_mut()?
+                };
+                choice.has_variants().then(|| choice.choose(&text))
+            }),
+        };
         match set {
-            Some(true) => Outcome::Done,
-            Some(false) if text.is_empty() => Outcome::refused(key!("reason-place-no-variants")),
-            Some(false) => failed(key!("error-place-variant"), &[&text]),
-            None => Outcome::refused(key!("reason-place-no-variants")),
+            Some(Ok(())) => {}
+            Some(Err(message)) => return Outcome::Failed { message },
+            None => return Outcome::refused(key!("reason-place-no-variants")),
         }
+        if !in_browser {
+            self.rejoin_template_slot();
+            // The label names the variant now, not at the pointer's next move.
+            let relabelled = self.with_tool(|t, cx| {
+                let tool = t.as_any_mut()?;
+                if tool.is::<PlaceTool>() {
+                    tool.downcast_mut::<PlaceTool>()?.relabel(cx)
+                } else {
+                    tool.downcast_mut::<BlackBoxTool>()?.relabel(cx)
+                }
+            });
+            if let Some(Some(ToolOutput::Transient(o))) = relabelled {
+                self.tools.overlay = o;
+            }
+            self.tools.preview = None;
+        }
+        Outcome::Done
     }
 
     fn next_rep_type(&mut self) -> Outcome {
@@ -669,7 +636,7 @@ impl Area<State> {
         let n = cat.symbols.len();
         let next = (1..n)
             .map(|k| &cat.symbols[(at + k) % n])
-            .find(|s| s.fndef_key == fndef && s.allowed && s.copy.is_some())
+            .find(|s| s.fndef_key == fndef && s.allowed && s.copy.is_some() && s.grid_mismatch.is_none())
             .cloned();
         let Some(row) = next else {
             return Outcome::refused(key!("reason-no-next-rep-type"));
@@ -792,6 +759,21 @@ impl Area<State> {
         }
     }
 
+    /// Whether R rotates something of the selection and M moves something of it, as [`Self::act_tool_key`] and
+    /// [`Self::act_tool_move`] take it: its symbols, and its symbols, texts and boxes; a device or a function selected
+    /// by reference as its symbols here.
+    pub(crate) fn selection_turns_and_moves(&self) -> (bool, bool) {
+        let Some(c) = self.canvas() else {
+            return (false, false);
+        };
+        let drawn = !self.drawn_reps_of_selection().is_empty();
+        let reps = selection_kinds(&self.tools.selection, &c.page().tables)
+            .iter()
+            .any(|(_, k)| *k == EntityKind::Rep);
+        let movable = !transform::selected_movable(&self.tools.selection, c.page()).is_empty();
+        (reps || drawn, movable || drawn)
+    }
+
     /// The representations of the page shown that the selection names by reference: for a selected device or function
     /// the page tables do not list, the representations drawing it; empty when nothing of the selection is drawn here.
     /// An actuator's marks are not among them: N-FL-6 puts them where its turn or move leaves them (doc 11 §3.4 rule 4).
@@ -857,11 +839,35 @@ impl Area<State> {
 
     /// A command of the host on the active selection (Delete): the tool's commit path with the after-commit duties.
     pub(in crate::shell) fn commit_from_host(&mut self, cmd: &dyn ew_api::DynCommand) -> Outcome {
-        self.tools.before_commit = self.canvas().map(|c| Arc::clone(&c.page().tables));
+        self.mark_before_commit();
         let out = self.run_commit(cmd);
         self.tools.overlay = crate::tools::Overlay::default();
         self.tools.preview = None;
         out
+    }
+
+    /// What the after-commit duties compare with, read before a drawing step commits: the page as drawn, and the wires
+    /// as they are before the first commit of the step.
+    pub(in crate::shell) fn mark_before_commit(&mut self) {
+        self.tools.before_commit = self.canvas().map(|c| Arc::clone(&c.page().tables));
+        if self.tools.looks_before.is_none() {
+            self.tools.looks_before = Some(self.wire_looks());
+        }
+    }
+
+    /// Says which wires that stood already took another size by the drawing step just committed (a load behind a larger
+    /// breaker on their return), as a change of a part does. A wire made a cable's core took the size of the cable the
+    /// person chose, which is not said.
+    fn say_resized(&mut self, mut before: Vec<ew_api::output::WireLook>) {
+        let now = self.wire_looks();
+        let wires = now.iter().filter(|w| !w.core).map(|w| (w.wire, &w.csa));
+        let sizes: std::collections::BTreeMap<_, _> = wires.collect();
+        before.retain(|w| sizes.get(&w.wire).is_some_and(|csa| **csa != w.csa));
+        if let Some(said) = self.wires_changed(&before, &[]) {
+            let undo = self.undo_offer();
+            self.notes
+                .push_beneath(Note::new("resized", said).offering([undo]));
+        }
     }
 
     /// The after-commit duties, at the end of a dispatch: a committed record the page tables no longer
@@ -881,6 +887,9 @@ impl Area<State> {
         // A sticky join target fills the next slot, then makes new auxiliary functions.
         self.refresh_join_target();
         self.cancel_stale_move();
+        if let Some(looks) = self.tools.looks_before.take() {
+            self.say_resized(looks);
+        }
         let Some(before) = self.tools.before_commit.take() else {
             self.tools.result_note = None;
             return;
@@ -935,8 +944,24 @@ impl Area<State> {
                     || (entity_kind(&before, *e).is_none() && session.is_none_or(|s| s.can_be_picked(e.0)))
             })
             .collect();
-        if kept != self.tools.selection.items && self.tools.selection.apply(&SelectionChange::Replace(kept)) {
-            self.announce_selection();
+        if kept != self.tools.selection.items {
+            let decks = if self.tools.selection.decks.is_empty() {
+                std::collections::BTreeMap::new()
+            } else if let Some(session) = session {
+                let mut kept_decks =
+                    session.selected_decks(kept.iter().map(|e| e.0), &self.tools.selection.decks);
+                kept_decks.retain(|d, l| !l.is_empty() && self.tools.selection.decks.contains_key(d));
+                kept_decks
+            } else {
+                std::collections::BTreeMap::new()
+            };
+            if self
+                .tools
+                .selection
+                .apply_with_decks(&SelectionChange::Replace(kept), decks)
+            {
+                self.announce_selection();
+            }
         }
     }
 

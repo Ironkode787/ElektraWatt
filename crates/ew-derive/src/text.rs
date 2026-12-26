@@ -299,6 +299,21 @@ pub fn mm_exact(nm: i128) -> String {
     }
 }
 
+/// What a rail or a duct is cut to ([`crate::carrier_cuts`]) in a sentence, without the unit, each length as `mm` writes
+/// it: "470", "160 and 170", "2 × 215 and 100"; `None` where it has no length.
+pub fn cut_lengths(cuts: &[(i128, u32)], mm: impl Fn(i128) -> TextArg) -> Option<TextArg> {
+    let mut items = (cuts.iter()).map(|(length, n)| match n {
+        1 => mm(*length),
+        n => text!("cut-lengths-times", n.to_string(), mm(*length)).into(),
+    });
+    let first = items.next()?;
+    let Some(last) = items.next_back() else {
+        return Some(first);
+    };
+    let all_but_last = items.fold(first, |a, b| text!("cut-lengths-comma", a, b).into());
+    Some(text!("cut-lengths-and", all_but_last, last).into())
+}
+
 /// Millimetres as the shortest decimal, with a decimal comma where `comma` (`7.5`, `7,5`): the one text of a length in
 /// millimetres, Properties' and the window's (with its unit, [`mm_with_unit`]).
 pub fn mm_words(nm: i128, comma: bool) -> String {
@@ -604,6 +619,7 @@ pub fn rework_action(action: ReworkAction) -> Text {
         ReworkAction::TakeOut => text!("rework-take-out"),
         ReworkAction::CloseHole => text!("rework-close-hole"),
         ReworkAction::CheckSetting => text!("rework-check-setting"),
+        ReworkAction::Reconnect => text!("rework-reconnect"),
         ReworkAction::RemoveDevice => text!("rework-remove-device"),
         ReworkAction::RemoveTerminal => text!("rework-remove-terminal"),
         ReworkAction::RemoveCable => text!("rework-remove-cable"),
@@ -799,7 +815,7 @@ pub fn rework_change(change: &ReworkChange) -> Text {
             (None, Some(a)) => text!("rework-change-plug-in", a),
             (None, None) => Text::bare(NONE),
         },
-        ReworkChange::Core(Some(b), Some(a)) if b.cable == a.cable => {
+        ReworkChange::Core(Some(b), Some(a)) if b.device == a.device || b.cable == a.cable => {
             text!("rework-change-core-same", b.core.clone(), a.core.clone())
         }
         ReworkChange::Core(b, a) => {
@@ -849,15 +865,15 @@ pub fn rework_change(change: &ReworkChange) -> Text {
             let side = |k: &Option<Text>| k.clone().unwrap_or_else(|| Text::bare(NONE));
             text!("rework-change-tube", side(b), side(a))
         }
-        ReworkChange::TubeEnd { from, to } => text!("rework-change-end", from.arg(), to.arg()),
+        ReworkChange::TubeEnd { from, to } => text!("rework-change-end", from.clone(), to.clone()),
         ReworkChange::Fitting(at, b, a) => text!(
             "rework-change-fitting",
-            at.arg(),
+            at.clone(),
             or_none(b.clone()),
             or_none(a.clone())
         ),
         ReworkChange::TubeRemark(at, b, a) => {
-            text!("rework-change-remark", at.arg(), lines(b), lines(a))
+            text!("rework-change-remark", at.clone(), lines(b), lines(a))
         }
         ReworkChange::Layout(_, words) => words.clone(),
         ReworkChange::Length(b, a) => {
@@ -939,8 +955,9 @@ pub fn rework_changes(changes: &[ReworkChange]) -> Text {
 }
 
 /// Why a row of the rework list is there (doc 13 §3.5): "its twin ferrule's partner 104.4 at -104A1:L+ changed size",
-/// "-104E2 is removed", "its potential 24V sets its size". `now` is the project as it is, which a stale way names.
-pub fn rework_reason(now: &crate::Q, reason: &crate::ReworkReason) -> Text {
+/// "-104E2 is removed", "its potential 24V sets its size". `now` is the project as it is, whose devices a stale way
+/// names by `name`.
+pub fn rework_reason(now: &crate::Q, reason: &crate::ReworkReason, name: &crate::Naming) -> Text {
     use crate::{CarrierFate, FollowedFrom, LengthOf, ReworkReason};
     match reason {
         ReworkReason::PartnerPulled { at, partner } => {
@@ -1029,7 +1046,7 @@ pub fn rework_reason(now: &crate::Q, reason: &crate::ReworkReason) -> Text {
         ReworkReason::WayGone => text!("rework-reason-way-gone"),
         ReworkReason::Laid => text!("rework-reason-laid"),
         ReworkReason::Rerouted => text!("rework-reason-rerouted"),
-        ReworkReason::WayStale(why) => text!("rework-reason-way-stale", stale_why(now, *why)),
+        ReworkReason::WayStale(why) => text!("rework-reason-way-stale", stale_why(now, *why, name)),
         ReworkReason::Moved(tag) => text!("rework-reason-moved", tag.clone()),
         ReworkReason::Carrier(what, CarrierFate::Moved) => text!("rework-reason-moved", what.clone()),
         ReworkReason::Carrier(what, CarrierFate::Replaced) => text!("rework-reason-replaced", what.clone()),
@@ -1045,12 +1062,12 @@ pub fn rework_reason(now: &crate::Q, reason: &crate::ReworkReason) -> Text {
 }
 
 /// A row's reasons in words, joined as its changes are ([`rework_reason`]).
-pub fn rework_reasons(now: &crate::Q, reasons: &[crate::ReworkReason]) -> Text {
+pub fn rework_reasons(now: &crate::Q, reasons: &[crate::ReworkReason], name: &crate::Naming) -> Text {
     let between = || text!("rework-changes-between");
     Text::bare(ew_l10n::List::new(
         reasons
             .iter()
-            .map(|r| TextArg::from(rework_reason(now, r)))
+            .map(|r| TextArg::from(rework_reason(now, r, name)))
             .collect(),
         between(),
         between(),
@@ -1058,10 +1075,12 @@ pub fn rework_reasons(now: &crate::Q, reasons: &[crate::ReworkReason]) -> Text {
 }
 
 /// A device's places in words, joined as a row's changes are ([`device_place`]).
-pub fn device_places(q: &crate::Q, places: &[crate::layout::DevicePlace]) -> Text {
+pub fn device_places(q: &crate::Q, places: &[crate::layout::DevicePlace], name: &crate::Naming) -> Text {
     let between = || text!("rework-changes-between");
     Text::bare(ew_l10n::List::new(
-        places.iter().map(|p| TextArg::from(device_place(q, p))).collect(),
+        (places.iter())
+            .map(|p| TextArg::from(device_place(q, p, name)))
+            .collect(),
         between(),
         between(),
     ))
@@ -2048,6 +2067,38 @@ pub fn surface_name(q: &crate::Q, surface: ew_ids::Id<ew_schema::MountingSurface
     )
 }
 
+/// An enclosure by its tag in a list of the whole project: its short tag, its full designation where another enclosure
+/// of the project has the same short one ("+CAB-UC1" beside "+FLD-UC1").
+pub fn enclosure_tag(q: &crate::Q, enclosure: ew_ids::Id<ew_schema::Enclosure>) -> String {
+    let enclosures = q.table::<ew_schema::Enclosure>();
+    let Some(device) = enclosures.get(enclosure).map(|e| e.device) else {
+        return String::new();
+    };
+    let short = crate::short_tag(q, device);
+    let alike =
+        (enclosures.iter()).any(|(_, e)| e.device != device && crate::short_tag(q, e.device) == short);
+    match q.get::<crate::DeviceTag>(device).as_ref() {
+        Some(tag) if alike => tag.full.clone(),
+        _ => short,
+    }
+}
+
+/// Whether the lists name the enclosure of a place: the project has more than one, each with its own door, bottom and
+/// Rail 1.
+pub fn names_enclosures(q: &crate::Q) -> bool {
+    q.table::<ew_schema::Enclosure>().len() > 1
+}
+
+/// A surface as every list of the project heads it: "Mounting plate", after its enclosure's tag where the project has
+/// more than one ("-UC2 mounting plate", [`names_enclosures`]).
+pub fn surface_heading(q: &crate::Q, surface: ew_ids::Id<ew_schema::MountingSurface>) -> Text {
+    if names_enclosures(q) {
+        Text::bare(surface_words(q, surface))
+    } else {
+        surface_name(q, surface)
+    }
+}
+
 /// The page number of a surface's first layout page; `None` for a surface no layout page shows.
 pub fn surface_folio(q: &crate::Q, surface: ew_ids::Id<ew_schema::MountingSurface>) -> Option<String> {
     let page = crate::layout::surface_page(q, surface)?;
@@ -2055,10 +2106,10 @@ pub fn surface_folio(q: &crate::Q, surface: ew_ids::Id<ew_schema::MountingSurfac
     order.entry(crate::PageRef::Drawn(page)).map(|e| e.folio.clone())
 }
 
-/// A surface as the papers name it, by its word and its first layout page: "Door, page 904" (the rework list's places);
-/// one no layout page shows by its cabinet: "Door of +CAB2".
+/// A surface as the papers name it, by its heading ([`surface_heading`]) and its first layout page: "Door, page 904"
+/// (the rework list's places); one no layout page shows by its cabinet: "Door of +CAB2".
 pub fn surface_on_page(q: &crate::Q, surface: ew_ids::Id<ew_schema::MountingSurface>) -> Text {
-    let word = surface_name(q, surface);
+    let word = surface_heading(q, surface);
     if let Some(folio) = surface_folio(q, surface) {
         return text!("surface-on-page", word, folio);
     }
@@ -2086,8 +2137,8 @@ pub fn carrier_on_page(q: &crate::Q, carrier: ew_ids::Id<ew_schema::Carrier>) ->
 
 /// A place of a device in the layout (doc 13 §6.1), as the rework list's Mount device and Remove device rows name it,
 /// in the assembly list's words: "Rail 2 · Mounting plate, page 902 · 25–70 mm from its left end", "Door, page 904 ·
-/// X 360, Y 560 mm from its bottom-left corner, in hole H5".
-pub fn device_place(q: &crate::Q, place: &crate::layout::DevicePlace) -> Text {
+/// X 360, Y 560 mm from its bottom-left corner, in hole H5". The device it stands on is written by `name`.
+pub fn device_place(q: &crate::Q, place: &crate::layout::DevicePlace, name: &crate::Naming) -> Text {
     use crate::layout::DevicePlace;
     match place {
         DevicePlace::Rail {
@@ -2124,19 +2175,19 @@ pub fn device_place(q: &crate::Q, place: &crate::layout::DevicePlace) -> Text {
                 place_holes(holes)
             )
         }
-        DevicePlace::OnDevice(on) => on_device(q, on),
+        DevicePlace::OnDevice(on) => on_device(q, on, name),
     }
 }
 
 /// What a device that mounts on another stands on (doc 13 §6.1): "on -201K1, position 2", "on -201K1", "on the tube from
-/// -201K1:3", "on another device, which the project does not name".
-pub fn on_device(q: &crate::Q, on: &crate::layout::OnWhat) -> Text {
+/// -201K1:3", "on another device, which the project does not name"; the device is written by `name`.
+pub fn on_device(q: &crate::Q, on: &crate::layout::OnWhat, name: &crate::Naming) -> Text {
     use crate::layout::OnWhat;
     match on {
-        OnWhat::Parent(p, Some(n)) => text!("place-on-parent-at", crate::short_tag(q, *p), n.to_string()),
-        OnWhat::Parent(p, None) => text!("place-on-parent", crate::short_tag(q, *p)),
-        OnWhat::Tube(end) => text!("place-on-tube", end.arg()),
-        OnWhat::Port(end) => text!("place-in-port", end.arg()),
+        OnWhat::Parent(p, Some(n)) => text!("place-on-parent-at", name(*p, None), n.to_string()),
+        OnWhat::Parent(p, None) => text!("place-on-parent", name(*p, None)),
+        OnWhat::Tube(end) => text!("place-on-tube", end.arg(q, name)),
+        OnWhat::Port(end) => text!("place-in-port", end.arg(q, name)),
         OnWhat::Unknown => text!("place-on-unknown"),
     }
 }
@@ -2323,12 +2374,12 @@ fn mm_unit(n: Nm) -> String {
 
 /// Why a stored way no longer holds, in words (doc 12 §8.5): "-X1031 moved", "its end moved from -102Q1:2 to
 /// -102Q1:4", "-102S1 is no longer placed", "duct 1 changed", "a duct of its way is gone". EW-LAY-011, a wire's
-/// Properties, the toast and Route's card print it.
-pub fn stale_why(q: &crate::Q, why: crate::layout::StaleWhy) -> Text {
+/// Properties, the toast, Route's card and the rework list print it, each device written by `name`.
+pub fn stale_why(q: &crate::Q, why: crate::layout::StaleWhy, name: &crate::Naming) -> Text {
     use crate::layout::StaleWhy;
-    let pin = |(f, i)| crate::cp_label(q, crate::CpRef::new(f, i));
+    let pin = |(f, i)| crate::cp_label_with(q, crate::CpRef::new(f, i), name);
     match why {
-        StaleWhy::Moved(d) => text!("way-moved", crate::short_tag(q, d)),
+        StaleWhy::Moved(d) => text!("way-moved", name(d, None)),
         StaleWhy::EndChanged { from, to } => {
             let (from_s, to_s) = (pin(from), pin(to));
             match (from_s.is_empty(), to_s.is_empty(), from_s == to_s) {
@@ -2338,13 +2389,14 @@ pub fn stale_why(q: &crate::Q, why: crate::layout::StaleWhy) -> Text {
                 (true, true, _) => text!("way-end-changed"),
             }
         }
-        StaleWhy::Unplaced(d) => text!("way-unplaced", crate::short_tag(q, d)),
+        StaleWhy::Unplaced(d) => text!("way-unplaced", name(d, None)),
         StaleWhy::DuctChanged(c) => match crate::layout::carrier_label(q, c) {
             Some(l) => text!("way-duct-changed", carrier_in_sentence(l)),
             None => text!("way-duct-gone"),
         },
         StaleWhy::DuctGone(_) => text!("way-duct-gone"),
         StaleWhy::PinMoved(cp) => text!("way-pin-moved", pin(cp)),
+        StaleWhy::OverFront(d) => text!("way-over-front", name(d, None)),
         StaleWhy::DuctOrDoor { duct, door } => match crate::layout::carrier_label(q, duct) {
             Some(l) => text!("way-duct-or-door", carrier_in_sentence(l), surface_words(q, door)),
             None => text!("way-duct-gone"),
@@ -2352,14 +2404,14 @@ pub fn stale_why(q: &crate::Q, why: crate::layout::StaleWhy) -> Text {
     }
 }
 
-/// A surface of a cabinet inside a sentence, after its enclosure's tag ("-UC1 door", "-UC1 left side").
+/// A surface of a cabinet inside a sentence, after its enclosure's tag ([`enclosure_tag`]: "-UC1 door", "-UC1 left
+/// side").
 pub fn surface_words(q: &crate::Q, surface: ew_ids::Id<ew_schema::MountingSurface>) -> TextArg {
     let face = crate::layout::face_of(q, surface);
     let tag = q
         .table::<ew_schema::MountingSurface>()
         .get(surface)
-        .and_then(|s| q.table::<ew_schema::Enclosure>().get(s.enclosure))
-        .map(|e| crate::short_tag(q, e.device));
+        .map(|s| enclosure_tag(q, s.enclosure));
     match (face, tag) {
         (Some(f), Some(t)) => surface_of(t, &f.kind, f.door, f.doors).into(),
         _ => text!("surface-other").into(),
@@ -2435,13 +2487,15 @@ pub fn length_words(q: &crate::Q, length: WireLength) -> Option<Text> {
             mm_unit(crate::layout::door_loop(q)),
             mm_unit(length)
         )),
-        WireLength::Stale { why, .. } => Some(text!("length-stale", stale_why(q, why))),
+        WireLength::Stale { why, .. } => {
+            Some(text!("length-stale", stale_why(q, why, &crate::short_names(q))))
+        }
         WireLength::Typed(_) | WireLength::WithCable(_) | WireLength::Missing => None,
     }
 }
 
 /// A stored way of `wire` told along its course (a wire's Way row, under it): "From -104A1-A1:M, into duct 1, along it
-/// to its end, across the hinge to -104E1"; "From -101G1:+#1 straight to -101G1:+#2" for a way over the fronts. Each kind
+/// to its end, across the hinge to -104E1"; "From -101G1:+#1 straight to -101G1:+#2" for a direct way. Each kind
 /// of step is a text of its own. An end is named by its pin; one whose pin is gone since Route laid the way (a contact
 /// changed from NO to NC) by the pin the wire ends at now, and one that names nothing as "an open end", never by
 /// nothing.
@@ -2507,7 +2561,7 @@ pub fn way_line(q: &crate::Q, way: &ew_schema::CommittedRoute, wire: &crate::Phy
 }
 
 /// A way in words (a wire's Way row): the ducts it runs along by their labels, then "door" where it crosses into one
-/// ("Duct 1, door"); "direct" for a way over the fronts.
+/// ("Duct 1, door"); "direct" for a way without a duct.
 pub fn way_words(q: &crate::Q, way: &[ew_schema::WayStep]) -> String {
     let mut parts: Vec<String> = Vec::new();
     for step in way {

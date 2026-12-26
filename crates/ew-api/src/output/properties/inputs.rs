@@ -165,15 +165,18 @@ fn strip_form_word<'t>(forms: &[crate::output::Form], text: &'t str) -> &'t str 
 
 /// Whether the row of member `member` of `kind`, of type `ty`, offers and takes the libraries' parts beside the
 /// project's (choosing one embeds it): a Parts row, the Part row of one part use (a cable's Part row refused a
-/// catalogue cable's number), a fluid line's tube part and the fittings at its ends, a medium's default tube.
+/// catalogue cable's number), a wire's or potential's wire part, a fluid line's tube part and the fittings at its ends,
+/// a medium's default tube.
 fn offers_library_parts(kind: &str, member: &str, ty: &FieldType) -> bool {
     ty.is_part_uses()
         || (kind == "device"
             && member == "part"
             && matches!(ty.inner(), FieldType::Link { kind } if kind == "part"))
         || (kind == "medium" && member == crate::output::fields::TUBE_PART)
+        || (kind == "potential_def" && member == crate::output::fields::WIRE_PART)
         || (kind == "connection"
             && (member == crate::output::fields::TUBE_PART
+                || member == crate::output::fields::WIRE_PART
                 || crate::output::fields::FITTING_PATHS.contains(&member)))
 }
 

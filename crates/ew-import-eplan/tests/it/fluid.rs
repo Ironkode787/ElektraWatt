@@ -30,6 +30,7 @@ fn fluid(key: &str) -> Option<FluidFn> {
                 ("ew.fn.valve-5-2-pilot-spring", &[], 1),
             ],
         )),
+        "ew.fn.valve-5-3-cc" => Some(valve(&["14", "12"], 0, &[])),
         "ew.fn.cylinder-double-acting" => Some(FluidFn::Cylinder),
         "ew.fn.cylinder-sensor" => Some(FluidFn::Mark),
         "ew.fn.flow-control-one-way" | "ew.fn.throttle" | "ew.fn.check-valve" => Some(FluidFn::Other),
@@ -258,6 +259,93 @@ fn a_pin_stands_on_the_point_of_its_name_past_an_unnamed_one() {
     );
 }
 
+/// Each coil template of a valve is a coil of its own, beside the valve as the main function: two on a monostable valve
+/// make it its bistable variant, one or none on a valve without such a variant keeps the valve and says so
+/// (EW-IMP-202). A user's row with an id wins over the shipped row of its group; a coil's template outside a valve part
+/// is a generic pin (EW-IMP-202), as no row maps it.
+#[test]
+fn a_valve_takes_its_coils_and_a_users_row_wins() {
+    let template = |pins: &str, definition: &str| {
+        let pins = pins.replace(' ', "&#10;");
+        format!(r#"<functiontemplate connectionDesignation="{pins}" functiondefinition="{definition}"/>"#)
+    };
+    let (coil_a, coil_b) = (template("A1 A2", "200.1.0"), template("B1 B2", "200.1.0"));
+    let valve = template("1 2 3 4 5", "5100.7.3");
+    let mine = template("1 2 3 4 5", "5100.7.9");
+    let xml = [
+        part("V1", "", "", &[&coil_a[..], &valve, &coil_b].concat()),
+        part("V2", "", "", &mine),
+        part("V3", "", "", &[&coil_a[..], &mine].concat()),
+        part("R1", "", "", &coil_a),
+    ]
+    .concat();
+    let fndefs = (table().with_user(
+        "[[map]]\ncategory = \"5100\"\ngroup = \"7\"\nid = \"9\"\nfndef = \"ew.fn.valve-5-3-cc\"\n",
+        |_| true,
+    ))
+    .unwrap();
+    let xml = format!("<partsmanagement>{xml}</partsmanagement>");
+    let read = read_with(&edz(&xml, &[]), &fndefs);
+    let coil = |names: &[&str]| ("ew.fn.valve-coil".to_owned(), false, pins(names));
+    let main = |key: &str| (key.to_owned(), true, pins(&["1", "2", "3", "4", "5"]));
+    let generic = ("ew.fn.blackbox".to_owned(), true, pins(&["A1", "A2"]));
+    let expected = [
+        (
+            vec![
+                coil(&["A1", "A2"]),
+                main("ew.fn.valve-5-2-sol-sol"),
+                coil(&["B1", "B2"]),
+            ],
+            json!(["14", "12"]),
+        ),
+        (vec![main("ew.fn.valve-5-3-cc")], Value::Null),
+        (
+            vec![coil(&["A1", "A2"]), main("ew.fn.valve-5-3-cc")],
+            json!(["14"]),
+        ),
+        (vec![generic], Value::Null),
+    ];
+    assert_eq!(read.drafts.len(), expected.len());
+    for (draft, (functions, solenoids)) in read.drafts.iter().zip(expected) {
+        assert_eq!(pieces(draft), functions, "{}", draft.part_number);
+        let sections = draft.body.get("sections");
+        let written = sections.map_or(Value::Null, |s| s["fluid"]["solenoids"].clone());
+        assert_eq!(written, solenoids, "{}", draft.part_number);
+    }
+    let kept = said(&read, 202);
+    assert_eq!(
+        kept.iter()
+            .filter(|kind| **kind == "eplan-valve-coils-kept")
+            .count(),
+        2,
+        "of V2 and V3: {kept:?}"
+    );
+    assert!(
+        kept.iter().any(|kind| *kind != "eplan-valve-coils-kept"),
+        "of R1: {kept:?}"
+    );
+}
+
+/// A cylinder's sizes come from its type, without a type from its part number; a type that reads nothing writes nothing.
+#[test]
+fn a_cylinders_sizes_come_from_its_type_else_its_number() {
+    let cylinder = r#"<functiontemplate connectionDesignation="1&#10;2" functiondefinition="5500.2.1"/>"#;
+    let xml = [
+        part("CY-40-250-X", "", "", cylinder),
+        part("C2", r#"P_ARTICLE_TYPENR="AB40-250""#, "", cylinder),
+    ]
+    .concat();
+    let read = read(&format!("<partsmanagement>{xml}</partsmanagement>"), &[]);
+    let [by_number, by_type] = read.drafts.as_slice() else {
+        panic!("two parts")
+    };
+    assert_eq!(
+        by_number.body["sections"]["fluid"]["cylinder"],
+        json!({"piston": 40_000_000, "stroke": 250_000_000})
+    );
+    assert!(by_type.body.get("sections").is_none());
+}
+
 /// Rules 5 and 7: a solenoid valve's macro names its ports one connection at a time (6002), its coil on an electrical
 /// valve definition (1100); frames, a distributor with unnamed points and an operating element without a point make
 /// nothing and say nothing. A piloted valve's pilot point (5103) is a pin of the valve, and the valve becomes the
@@ -454,8 +542,18 @@ fn a_tube_and_a_fitting_come_in_by_their_subgroup() {
         read.drafts[0].body["sections"]["fluid"]["tube"]["colour"],
         json!(["GN", "YE"])
     );
-    let read = self::read(&tube("7"), &[]);
-    assert!(read.drafts[0].body.get("sections").is_none());
+    // A code in small letters is that code, as a person may type it.
+    let read = self::read(&tube("bu"), &[]);
+    assert_eq!(
+        read.drafts[0].body["sections"]["fluid"]["tube"]["colour"],
+        json!(["BU"])
+    );
+    // A word that is no code of the program is said; a connection's number is no colour.
+    for (word, notes) in [("BL", vec!["eplan-tube-colour"]), ("7", vec![])] {
+        let read = self::read(&tube(word), &[]);
+        assert!(read.drafts[0].body.get("sections").is_none(), "{word}");
+        assert_eq!(said(&read, 2), notes, "{word}");
+    }
     let fitting = part(
         "EXA.600",
         r#"P_ARTICLE_PRODUCTSUBGROUP="126" P_ARTICLE_GROUPSYMBOLMACRO="$(MD_MACROS)\F.ems""#,

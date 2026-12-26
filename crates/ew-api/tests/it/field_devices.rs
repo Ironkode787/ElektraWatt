@@ -907,7 +907,7 @@ fn an_older_project_s_mounted_sensor_loses_its_stored_location_on_open() {
     let mut s = common::session_of(project, records, lib);
     assert!(own_slots(&s, sensor).is_empty());
     assert_eq!(stands(&s.query(), sensor), "+FLD");
-    let again = ew_commands::normalise::steps_on_open(s.world().model.clone(), &|_, _| None).1;
+    let again = ew_commands::normalise::steps_on_open(s.world().model.clone(), &|_, _| None, &|_| None).1;
     assert_eq!(again, Vec::new(), "a second open changes nothing");
     run_cmd(
         &mut s,
@@ -1115,24 +1115,29 @@ fn the_shops_lists_tell_one_story_of_two_locations() {
             out.dedup();
             out
         };
-        // The door, and a compartment in the door: the lists of the sample, to the letter.
+        // The door, and a compartment in the door: the lists of the sample, to the letter but for the lamp's new
+        // place in its name; the cut list's From and To name it too, so of it the heads and the pieces count.
+        let told = |s: &Session| {
+            let mut heads = lines(s, "cut_list");
+            heads.retain(|l| l.starts_with("heading,"));
+            let bought = ["consumables", "order_list"].map(|k| {
+                let of = |place: &str| format!("{place}{lamp}");
+                (lines(s, k).iter())
+                    .map(|l| l.replace(&of("+CAB+DOOR+LID"), &of("+CAB")))
+                    .map(|l| l.replace(&of("+CAB+DOOR"), &of("+CAB")))
+                    .collect::<Vec<_>>()
+            });
+            (heads, ew_derive::cut_rows(&s.query()), bought)
+        };
         let mut s = fresh();
-        let before = ["cut_list", "consumables", "order_list"].map(|k| lines(&s, k));
+        let before = told(&s);
         let door = nested(&mut s, Some("+CAB"), "DOOR", false);
         let lit = device(&s, lamp);
         move_to(&mut s, &[lit], &door);
-        assert_eq!(
-            ["cut_list", "consumables", "order_list"].map(|k| lines(&s, k)),
-            before,
-            "{drawn}"
-        );
+        assert_eq!(told(&s), before, "{drawn}");
         let deeper = nested(&mut s, Some(&door), "LID", false);
         move_to(&mut s, &[lit], &deeper);
-        assert_eq!(
-            ["cut_list", "consumables", "order_list"].map(|k| lines(&s, k)),
-            before,
-            "{drawn}"
-        );
+        assert_eq!(told(&s), before, "{drawn}");
 
         // A box below another location, neither with a layout: one place too.
         let mut s = fresh();
@@ -1285,4 +1290,42 @@ fn a_device_of_the_cabinets_door_belongs_to_its_layout() {
     );
     assert_eq!(asked(&s, &[lamp]).len(), 1, "it waits for its place");
     assert_eq!(fitted_elsewhere(&s.query(), lamp), None);
+}
+
+/// Every table of the window, and so the file `ew export table` writes of it, names a device as a list of the whole
+/// project does (doc 09 §3.6): one of the field with its location, whatever else its row says. On the sample with a
+/// strip and the valve terminal in the field, where a channel, its card and its station stand in one location. A wire's
+/// marker is quoted as it is printed on it.
+#[test]
+fn every_table_names_a_field_device_with_its_location() {
+    let mut s = common::sample();
+    let moved = ["-X1041", "-201K1"].map(|t| device(&s, t));
+    move_to(&mut s, &moved, "+FLD");
+    let q = s.query();
+    let field: Vec<String> = (q.devices().ids())
+        .filter(|d| stands(&q, *d) == "+FLD")
+        .map(|d| ew_derive::short_tag(&q, d))
+        .collect();
+    drop(q);
+    let short = |text: &str, tag: &str| {
+        text.match_indices(tag).any(|(at, _)| {
+            let (before, after) = (&text[..at], &text[at + tag.len()..]);
+            !before.ends_with("+FLD")
+                && !before.ends_with(char::is_alphanumeric)
+                && !after.starts_with(char::is_alphanumeric)
+        })
+    };
+    let mut bare = std::collections::BTreeSet::new();
+    for kind in NavKind::ALL.into_iter().filter(|k| k.has_table()) {
+        let table = s.table_export(&format!("nav:{}", kind.word())).expect("a table");
+        for row in &table.rows {
+            for (column, cell) in table.columns.iter().zip(&row.cells) {
+                let own_words = column.key.ends_with("_marker");
+                if !own_words && field.iter().any(|t| short(cell.text(), t)) {
+                    bare.insert(format!("{} {}: {}", kind.word(), column.key, cell.text()));
+                }
+            }
+        }
+    }
+    assert!(bare.is_empty(), "{bare:#?}");
 }

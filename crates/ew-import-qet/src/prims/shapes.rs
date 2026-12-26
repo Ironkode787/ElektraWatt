@@ -429,8 +429,6 @@ pub fn polygon(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>, out: &mut Parsed) -> R
 #[cfg(test)]
 mod tests {
     use ew_interop_api::{Code, ReportEntry, Say};
-    use ew_schema::Dash;
-    use ew_units::Grid;
 
     use super::*;
 
@@ -444,184 +442,185 @@ mod tests {
         (r, out, ctx.entries)
     }
 
-    fn px(s: &str) -> Nm {
-        Decimal::parse(s).unwrap().px_to_nm().unwrap()
-    }
-
     fn p(x: i64, y: i64) -> Pt2 {
         Pt2::new(Nm(x), Nm(y))
     }
 
-    fn default_stroke() -> Option<Stroke> {
-        StyleSpec::default().stroke
-    }
-
-    fn only_prim(out: &Parsed) -> &Primitive {
-        assert_eq!(out.graphics.len(), 1, "{:?}", out.graphics);
-        &out.graphics[0]
-    }
-
+    /// One element of a description each: the primitives it gives, as the symbol stores them (nm; `PEN` stands for the
+    /// default stroke), and what is reported of it.
     #[test]
-    fn line_plain() {
-        let (r, out, entries) = run(r#"<line x1="0" y1="-20" x2="10" y2="5.5"/>"#, line);
-        r.unwrap();
-        assert!(entries.is_empty());
-        let Primitive::Line(l) = only_prim(&out) else {
-            panic!()
-        };
-        assert_eq!(l.from, Pt2::new(Nm(0), Grid::QET_10PX.at(-2).unwrap()));
-        assert_eq!(l.to, Pt2::new(px("10"), px("5.5")));
-        assert_eq!(l.stroke, default_stroke());
-        assert!(l.extra.is_empty());
-        // A coordinate in Qt's exponent form.
-        let (r, out, _) = run(r#"<line x1="1.23457e+01" y1="0" x2="0" y2="0"/>"#, line);
-        r.unwrap();
-        let Primitive::Line(l) = only_prim(&out) else {
-            panic!()
-        };
-        assert_eq!(l.from.x, px("12.3457"));
-    }
-
-    #[test]
-    fn missing_attribute_is_item_error() {
-        let (r, out, _) = run(r#"<line x1="0" y1="0" x2="1"/>"#, line);
-        assert_eq!(
-            r.unwrap_err().0,
-            QetSay::ItemAttributeMissing {
-                name: ew_interop_api::Datum::from_file("y2")
-            }
-        );
-        assert!(out.graphics.is_empty());
-        let (r, ..) = run(r#"<line x1="abc" y1="0" x2="1" y2="1"/>"#, line);
-        assert!(r.is_err());
-    }
-
-    /// A vertical line from (0, 0) to (0, 10 px) with `length2="3"` and the end type `kind` at end 2.
-    fn vertical(kind: &str) -> (Parsed, Vec<ReportEntry>) {
-        let xml = format!(r#"<line x1="0" y1="0" x2="0" y2="10" end2="{kind}" length2="3"/>"#);
-        let (r, out, entries) = run(&xml, line);
-        r.unwrap();
-        (out, entries)
-    }
-
-    /// The four end types at end 2 of a vertical line (`length2="3"`), one case each: the marker is the second
-    /// graphic, after the line itself.
-    #[test]
-    fn end_markers() {
-        let (n, l) = (px("10").0, px("3").0);
-        let h = l / 2;
-        type Check = Box<dyn Fn(&Primitive)>;
-        let cases: [(&str, Check); 4] = [
+    fn an_element_gives_its_primitives_and_its_findings() {
+        let cases: &[(&str, &str, &[&str])] = &[
             (
-                "simple",
-                Box::new(move |g| {
-                    let Primitive::Polyline(m) = g else {
-                        panic!("case simple: {g:?}")
-                    };
-                    assert_eq!(m.points, vec![p(-h, n - l), p(0, n), p(h, n - l)], "case simple");
-                    assert_eq!(m.stroke, default_stroke(), "case simple");
-                }),
+                r#"<line x1="0" y1="-20" x2="10" y2="5.5"/>"#,
+                r#"{"line":{"from":[0,-5291667],"to":[2645833,1455208],PEN}}"#,
+                &[],
+            ),
+            // A coordinate in Qt's exponent form.
+            (
+                r#"<line x1="1.23457e+01" y1="0" x2="0" y2="0"/>"#,
+                r#"{"line":{"from":[3266466,0],"to":[0,0],PEN}}"#,
+                &[],
             ),
             (
-                "triangle",
-                Box::new(move |g| {
-                    let Primitive::Polygon(m) = g else {
-                        panic!("case triangle: {g:?}")
-                    };
-                    assert_eq!(
-                        m.points,
-                        vec![p(0, n), p(-h, n - l), p(h, n - l)],
-                        "case triangle"
-                    );
-                    assert!(m.closed, "case triangle");
-                    assert_eq!(m.fill, Some(Colour::ByLayer), "case triangle");
-                    assert_eq!(m.stroke, default_stroke(), "case triangle");
-                }),
+                r#"<line x1="0" y1="0" x2="10" y2="0" style="color:blue"/>"#,
+                r##"{"line":{"from":[0,0],"to":[2645833,0],"stroke":{"pen":"p026","colour":{"rgb":"#0000ff"}}}}"##,
+                &[],
             ),
             (
-                "circle",
-                Box::new(move |g| {
-                    let Primitive::Circle(m) = g else {
-                        panic!("case circle: {g:?}")
-                    };
-                    assert_eq!((m.centre, m.r), (p(0, n - h), Nm(h)), "case circle");
-                    assert_eq!(m.fill, Some(Colour::ByLayer), "case circle");
-                }),
+                r#"<line x1="0" y1="0" x2="1"/>"#,
+                "",
+                &["EW-IMP-002 qet-item-attribute-missing: name=y2"],
             ),
             (
-                "diamond",
-                Box::new(move |g| {
-                    let Primitive::Polygon(m) = g else {
-                        panic!("case diamond: {g:?}")
-                    };
-                    assert_eq!(
-                        m.points,
-                        vec![p(0, n), p(-h, n - h), p(0, n - l), p(h, n - h)],
-                        "case diamond"
-                    );
-                    assert!(m.closed, "case diamond");
-                    assert_eq!(m.fill, Some(Colour::ByLayer), "case diamond");
-                }),
+                r#"<line x1="abc" y1="0" x2="1" y2="1"/>"#,
+                "",
+                &["EW-IMP-002 qet-item-attribute-bad: name=x1, value=abc, why=syntax"],
+            ),
+            // The four line ends, at end 2 of a line downward: the end's figure follows the line.
+            (
+                r#"<line x1="0" y1="0" x2="0" y2="10" end2="simple" length2="3"/>"#,
+                r#"{"line":{"from":[0,0],"to":[0,2645833],PEN}} {"polyline":{"points":[[-396875,1852083],[0,2645833],[396875,1852083]],PEN}}"#,
+                &[],
+            ),
+            (
+                r#"<line x1="0" y1="0" x2="0" y2="10" end2="triangle" length2="3"/>"#,
+                r#"{"line":{"from":[0,0],"to":[0,2645833],PEN}} {"polygon":{"points":[[0,2645833],[-396875,1852083],[396875,1852083]],"closed":true,PEN,"fill":"by_layer"}}"#,
+                &[],
+            ),
+            (
+                r#"<line x1="0" y1="0" x2="0" y2="10" end2="circle" length2="3"/>"#,
+                r#"{"line":{"from":[0,0],"to":[0,2645833],PEN}} {"circle":{"centre":[0,2248958],"r":396875,PEN,"fill":"by_layer"}}"#,
+                &[],
+            ),
+            (
+                r#"<line x1="0" y1="0" x2="0" y2="10" end2="diamond" length2="3"/>"#,
+                r#"{"line":{"from":[0,0],"to":[0,2645833],PEN}} {"polygon":{"points":[[0,2645833],[-396875,2248958],[0,1852083],[396875,2248958]],"closed":true,PEN,"fill":"by_layer"}}"#,
+                &[],
+            ),
+            // End 1 comes first and points the other way.
+            (
+                r#"<line x1="0" y1="0" x2="0" y2="10" end1="simple" end2="circle" length1="3" length2="3"/>"#,
+                r#"{"line":{"from":[0,0],"to":[0,2645833],PEN}} {"polyline":{"points":[[396875,793750],[0,0],[-396875,793750]],PEN}} {"circle":{"centre":[0,2248958],"r":396875,PEN,"fill":"by_layer"}}"#,
+                &[],
+            ),
+            // An end is filled in the colour of its line.
+            (
+                r#"<line x1="0" y1="0" x2="0" y2="10" end2="triangle" style="color:red"/>"#,
+                r##"{"line":{"from":[0,0],"to":[0,2645833],"stroke":{"pen":"p026","colour":{"rgb":"#ff0000"}}}} {"polygon":{"points":[[0,2645833],[-198437,2248958],[198437,2248958]],"closed":true,"stroke":{"pen":"p026","colour":{"rgb":"#ff0000"}},"fill":{"rgb":"#ff0000"}}}"##,
+                &[],
+            ),
+            // A slanted line, 3-4-5: the base of the end is 0.6 and 0.8 of its length (1.5 px) back.
+            (
+                r#"<line x1="0" y1="0" x2="30" y2="40" end2="triangle"/>"#,
+                r#"{"line":{"from":[0,0],"to":[7937500,10583333],PEN}} {"polygon":{"points":[[7937500,10583333],[7540625,10384895],[7858125,10146771]],"closed":true,PEN,"fill":"by_layer"}}"#,
+                &[],
+            ),
+            // A line without a length has no direction for an end.
+            (
+                r#"<line x1="5" y1="5" x2="5" y2="5" end1="simple" end2="triangle"/>"#,
+                r#"{"line":{"from":[1322917,1322917],"to":[1322917,1322917],PEN}}"#,
+                &[],
+            ),
+            (
+                r#"<line x1="0" y1="0" x2="0" y2="10" end1="none" end2="square"/>"#,
+                r#"{"line":{"from":[0,0],"to":[0,2645833],PEN}}"#,
+                &["EW-IMP-004 qet-line-end-unsupported: value=square"],
+            ),
+            (
+                r#"<rect x="10" y="20" width="-30" height="10" rx="2" ry="-3"/>"#,
+                r#"{"rect":{"rect":[[-5291667,5291667],[2645833,7937500]],"rx":529167,"ry":793750,PEN}}"#,
+                &[],
+            ),
+            (
+                r#"<rect x="0" y="0" width="4" height="4" style="line-style:dashed;filling:black"/>"#,
+                r#"{"rect":{"rect":[[0,0],[1058333,1058333]],"stroke":{"pen":"p026","dash":"dash42"},"fill":"by_layer"}}"#,
+                &[],
+            ),
+            // A style that is not known is kept as it stands.
+            (
+                r#"<rect x="0" y="0" width="1" height="1" style="line-style:wavy;filling:none"/>"#,
+                r#"{"rect":{"rect":[[0,0],[264583,264583]],PEN,"qet.style.line-style":"wavy"}}"#,
+                &["EW-IMP-004 qet-style-unsupported: name=line-style, value=wavy"],
+            ),
+            (
+                r#"<ellipse x="-5" y="-2.5" width="10" height="5"/>"#,
+                r#"{"ellipse":{"rect":[[-1322917,-661458],[1322917,661458]],PEN}}"#,
+                &[],
+            ),
+            (
+                r#"<circle x="-7.5" y="2" diameter="15"/>"#,
+                r#"{"circle":{"centre":[0,2513542],"r":1984375,PEN}}"#,
+                &[],
+            ),
+            (
+                r#"<arc x="0" y="0" width="10" height="20" start="90" angle="-180.5"/>"#,
+                r#"{"arc":{"rect":[[0,0],[2645833,5291667]],"start":90000,"sweep":-180500,PEN}}"#,
+                &[],
+            ),
+            (
+                r#"<arc x="0" y="0" width="1" height="1" start="0" angle="1" style="filling:red"/>"#,
+                r#"{"arc":{"rect":[[0,0],[264583,264583]],"sweep":1000,PEN}}"#,
+                &["EW-IMP-004 qet-arc-fill-unsupported"],
+            ),
+            (
+                r#"<polygon x1="0" y1="0" x2="10" y2="0" x3="10" y3="10" style="filling:black"/>"#,
+                r#"{"polygon":{"points":[[0,0],[2645833,0],[2645833,2645833]],"closed":true,PEN,"fill":"by_layer"}}"#,
+                &[],
+            ),
+            // An open polygon has no fill.
+            (
+                r#"<polygon x1="0" y1="0" x2="10" y2="0" closed="false" style="filling:black"/>"#,
+                r#"{"polyline":{"points":[[0,0],[2645833,0]],PEN}}"#,
+                &[],
+            ),
+            // Its points end at the first number that is missing, count from 1 without a leading zero and stand in
+            // the order of their numbers.
+            (
+                r#"<polygon x1="0" y1="0" x2="1" y2="1" x4="5" y4="5"/>"#,
+                r#"{"polygon":{"points":[[0,0],[264583,264583]],"closed":true,PEN}}"#,
+                &[],
+            ),
+            (
+                r#"<polygon y2="1" x2="1" x02="5" y02="5" x0="7" y0="7" y1="0" x1="0" y3="9" xa="3"/>"#,
+                r#"{"polygon":{"points":[[0,0],[264583,264583]],"closed":true,PEN}}"#,
+                &[],
+            ),
+            (
+                r#"<polygon x1="0" y1="0"/>"#,
+                "",
+                &["EW-IMP-002 qet-item-polygon-points: count=1"],
+            ),
+            (
+                r#"<polygon x1="0" y1="0" x2="1"/>"#,
+                "",
+                &["EW-IMP-002 qet-item-attribute-missing: name=y2"],
+            ),
+            (
+                r#"<polygon x1="0" y1="0" x2="z" y2="1"/>"#,
+                "",
+                &["EW-IMP-002 qet-item-attribute-bad: name=x2, value=z, why=syntax"],
             ),
         ];
-        for (kind, check) in &cases {
-            let (out, entries) = vertical(kind);
-            assert!(entries.is_empty(), "case {kind}: {entries:?}");
-            assert_eq!(out.graphics.len(), 2, "case {kind}");
-            check(&out.graphics[1]);
+        let mut wrong = String::new();
+        for (element, primitives, says) in cases {
+            let xml = format!("<description>{element}</description>");
+            let doc = roxmltree::Document::parse(&xml).unwrap();
+            let mut ctx = PrimCtx::new("t.elmt", None, Decimal::ZERO, Decimal::ZERO);
+            let mut out = Parsed::default();
+            super::super::parse_description(doc.root_element(), &mut ctx, &mut out);
+            let got: Vec<String> = (out.graphics.iter())
+                .map(|g| serde_json::to_string(g).unwrap())
+                .collect();
+            let got = got.join(" ").replace(r#""stroke":{"pen":"p026"}"#, "PEN");
+            let said: Vec<String> = (ctx.entries.iter())
+                .map(|e| format!("{} {}", e.code, e.say))
+                .collect();
+            if got != *primitives || said != *says {
+                wrong += &format!("{element}\n  {got}\n  {said:?}\n");
+            }
         }
-    }
-
-    #[test]
-    fn end1_marker_comes_first_and_points_the_other_way() {
-        let (n, l) = (px("10").0, px("3").0);
-        let h = l / 2;
-        let xml =
-            r#"<line x1="0" y1="0" x2="0" y2="10" end1="simple" end2="circle" length1="3" length2="3"/>"#;
-        let (r, out, _) = run(xml, line);
-        r.unwrap();
-        assert_eq!(out.graphics.len(), 3);
-        let Primitive::Polyline(m1) = &out.graphics[1] else {
-            panic!()
-        };
-        // E = (0, 0), d = (0, -n), normal (n, 0): side(back(L), t) = (t, L).
-        assert_eq!(m1.points, vec![p(h, l), p(0, 0), p(-h, l)]);
-        let Primitive::Circle(m2) = &out.graphics[2] else {
-            panic!()
-        };
-        assert_eq!(m2.centre, p(0, n - h));
-    }
-
-    #[test]
-    fn marker_fill_uses_stroke_colour() {
-        let xml = r#"<line x1="0" y1="0" x2="0" y2="10" end2="triangle" style="color:red"/>"#;
-        let (r, out, _) = run(xml, line);
-        r.unwrap();
-        let Primitive::Line(l) = &out.graphics[0] else {
-            panic!()
-        };
-        let colour = l.stroke.as_ref().unwrap().colour.clone();
-        assert_ne!(colour, Colour::ByLayer);
-        let Primitive::Polygon(m) = &out.graphics[1] else {
-            panic!()
-        };
-        assert_eq!(m.fill, Some(colour));
-    }
-
-    /// M8, importer half: `color:blue` on a line is an `Rgb` stroke colour, which `ew-scene` lowers to a blue
-    /// stroke brush (`ew-scene` test `stroke_colour_becomes_the_stroke_brush`).
-    #[test]
-    fn line_color_blue_is_an_rgb_stroke() {
-        let (r, out, entries) = run(r#"<line x1="0" y1="0" x2="10" y2="0" style="color:blue"/>"#, line);
-        r.unwrap();
-        assert!(entries.is_empty());
-        let Primitive::Line(l) = only_prim(&out) else {
-            panic!()
-        };
-        assert_eq!(
-            l.stroke.as_ref().unwrap().colour,
-            Colour::Rgb(ew_schema::Rgb([0x00, 0x00, 0xff]))
-        );
+        assert!(wrong.is_empty(), "{wrong}");
     }
 
     #[test]
@@ -635,242 +634,12 @@ mod tests {
     }
 
     #[test]
-    fn diagonal_marker_uses_rounded_division() {
-        let xml = r#"<line x1="0" y1="0" x2="30" y2="40" end2="triangle"/>"#;
-        let (r, out, _) = run(xml, line);
-        r.unwrap();
-        let (dx, dy) = (i128::from(px("30").0), i128::from(px("40").0));
-        assert_eq!((dx, dy), (7_937_500, 10_583_333));
-        let len = isqrt_round((dx * dx + dy * dy) as u128) as i128;
-        assert_eq!(len, 13_229_166);
-        let l = i128::from(px("1.5").0);
-        assert_eq!(l, 396_875);
-        let bx = dx - div_round_ties_even(dx * l, len);
-        let by = dy - div_round_ties_even(dy * l, len);
-        let h = l / 2;
-        let sx = |t: i128| bx + div_round_ties_even(-dy * t, len);
-        let sy = |t: i128| by + div_round_ties_even(dx * t, len);
-        let Primitive::Polygon(m) = &out.graphics[1] else {
-            panic!()
-        };
-        let want = vec![
-            p(dx as i64, dy as i64),
-            p(sx(h) as i64, sy(h) as i64),
-            p(sx(-h) as i64, sy(-h) as i64),
-        ];
-        assert_eq!(m.points, want);
-        // 3-4-5: the base centre is 0.6 L and 0.8 L back from E.
-        assert_eq!((bx, by), (7_937_500 - 238_125, 10_583_333 - 317_500));
-    }
-
-    #[test]
-    fn unsupported_end_reported_and_line_kept() {
-        let xml = r#"<line x1="0" y1="0" x2="0" y2="10" end1="none" end2="square"/>"#;
-        let (r, out, entries) = run(xml, line);
-        r.unwrap();
-        assert_eq!(out.graphics.len(), 1);
-        assert_eq!(entries.len(), 1);
-        assert_eq!(entries[0].code, Code::DROPPED_BY_DESIGN);
-        assert_eq!(
-            entries[0].say,
-            Say::from(QetSay::LineEndUnsupported {
-                value: ew_interop_api::Datum::from_file("square")
-            })
-        );
-    }
-
-    #[test]
-    fn zero_length_line_has_no_marker() {
-        let xml = r#"<line x1="5" y1="5" x2="5" y2="5" end1="simple" end2="triangle"/>"#;
-        let (r, out, entries) = run(xml, line);
-        r.unwrap();
-        assert_eq!(out.graphics.len(), 1);
-        assert!(entries.is_empty());
-    }
-
-    #[test]
-    fn rect_negative_width_normalised_with_radii() {
-        let xml = r#"<rect x="10" y="20" width="-30" height="10" rx="2" ry="-3"/>"#;
-        let (r, out, entries) = run(xml, rect);
-        r.unwrap();
-        assert!(entries.is_empty());
-        let Primitive::Rect(rc) = only_prim(&out) else {
-            panic!()
-        };
-        assert_eq!(
-            rc.rect,
-            Bounds(Rect::from_points(
-                p(px("-20").0, px("20").0),
-                p(px("10").0, px("30").0)
-            ))
-        );
-        assert_eq!((rc.rx, rc.ry, rc.shadow), (px("2"), px("3"), None));
-        assert_eq!(rc.fill, None);
-    }
-
-    #[test]
-    fn rect_fill_and_dashed_style() {
-        let xml = r#"<rect x="0" y="0" width="4" height="4" style="line-style:dashed;filling:black"/>"#;
-        let (r, out, _) = run(xml, rect);
-        r.unwrap();
-        let Primitive::Rect(rc) = only_prim(&out) else {
-            panic!()
-        };
-        assert_eq!(rc.fill, Some(Colour::ByLayer));
-        assert_eq!(rc.stroke.as_ref().unwrap().dash, Dash::Dash42);
-    }
-
-    #[test]
-    fn ellipse_box() {
-        let (r, out, _) = run(r#"<ellipse x="-5" y="-2.5" width="10" height="5"/>"#, ellipse);
-        r.unwrap();
-        let Primitive::Ellipse(e) = only_prim(&out) else {
-            panic!()
-        };
-        assert_eq!(
-            e.rect,
-            Bounds(Rect::from_points(
-                p(px("-5").0, px("-2.5").0),
-                p(px("5").0, px("2.5").0)
-            ))
-        );
-    }
-
-    #[test]
-    fn circle_odd_diameter() {
-        let (r, out, _) = run(r#"<circle x="-7.5" y="2" diameter="15"/>"#, circle);
-        r.unwrap();
-        let Primitive::Circle(c) = only_prim(&out) else {
-            panic!()
-        };
-        assert_eq!(c.centre, Pt2::new(px("0"), px("9.5")));
-        assert_eq!(c.r, px("7.5"));
-        assert_eq!(c.r, Nm(1_984_375));
-    }
-
-    #[test]
-    fn arc_keeps_angles_and_reports_fill() {
-        let xml =
-            r#"<arc x="0" y="0" width="10" height="20" start="90" angle="-180.5" style="filling:red"/>"#;
-        let (r, out, entries) = run(xml, arc);
-        r.unwrap();
-        let Primitive::Arc(a) = only_prim(&out) else {
-            panic!()
-        };
-        assert_eq!(
-            (a.start, a.sweep),
-            (ew_units::Angle2(90_000), ew_units::Angle2(-180_500))
-        );
-        assert_eq!(entries.len(), 1);
-        assert_eq!(entries[0].code, Code::DROPPED_BY_DESIGN);
-        let (r, _, entries) = run(
-            r#"<arc x="0" y="0" width="1" height="1" start="0" angle="1"/>"#,
-            arc,
-        );
-        r.unwrap();
-        assert!(entries.is_empty());
-    }
-
-    #[test]
-    fn polygon_closed_by_default() {
-        let xml = r#"<polygon x1="0" y1="0" x2="10" y2="0" x3="10" y3="10" style="filling:black"/>"#;
-        let (r, out, _) = run(xml, polygon);
-        r.unwrap();
-        let Primitive::Polygon(g) = only_prim(&out) else {
-            panic!()
-        };
-        assert!(g.closed);
-        assert_eq!(
-            g.points,
-            vec![p(0, 0), p(px("10").0, 0), p(px("10").0, px("10").0)]
-        );
-        assert_eq!(g.fill, Some(Colour::ByLayer));
-    }
-
-    #[test]
-    fn polygon_not_closed_is_polyline_without_fill() {
-        let xml = r#"<polygon x1="0" y1="0" x2="10" y2="0" closed="false" style="filling:black"/>"#;
-        let (r, out, entries) = run(xml, polygon);
-        r.unwrap();
-        assert!(entries.is_empty());
-        let Primitive::Polyline(g) = only_prim(&out) else {
-            panic!()
-        };
-        assert_eq!(g.points.len(), 2);
-    }
-
-    #[test]
-    fn polygon_stops_at_first_missing_x_and_needs_two_points() {
-        let (r, out, _) = run(r#"<polygon x1="0" y1="0"/>"#, polygon);
-        assert!(r.is_err());
-        assert!(out.graphics.is_empty());
-        let (r, ..) = run(r#"<polygon x1="0" y1="0" x2="1"/>"#, polygon);
-        assert_eq!(
-            r.unwrap_err().0,
-            QetSay::ItemAttributeMissing {
-                name: ew_interop_api::Datum::from_file("y2")
-            }
-        );
-        let (r, out, _) = run(r#"<polygon x1="0" y1="0" x2="1" y2="1" x4="5" y4="5"/>"#, polygon);
-        r.unwrap();
-        let Primitive::Polygon(g) = only_prim(&out) else {
-            panic!()
-        };
-        assert_eq!(g.points.len(), 2);
-    }
-
-    /// Only canonical indices count (as `format!("x{k}")` lookups did), in index order, whatever the
-    /// attribute order.
-    #[test]
-    fn polygon_reads_canonical_indices_in_order() {
-        let xml = r#"<polygon y2="1" x2="1" x02="5" y02="5" x0="7" y0="7" y1="0" x1="0" y3="9" xa="3"/>"#;
-        let (r, out, _) = run(xml, polygon);
-        r.unwrap();
-        let Primitive::Polygon(g) = only_prim(&out) else {
-            panic!()
-        };
-        assert_eq!(g.points, vec![p(0, 0), p(px("1").0, px("1").0)]);
-        let (r, ..) = run(r#"<polygon x1="0" y1="0" x2="z" y2="1"/>"#, polygon);
-        assert_eq!(
-            r.unwrap_err().0,
-            QetSay::ItemAttributeBad {
-                name: ew_interop_api::Datum::from_file("x2"),
-                value: ew_interop_api::Datum::from_file("z"),
-                why: ew_interop_api::DecimalWhy::Syntax
-            }
-        );
-    }
-
-    #[test]
-    fn unsupported_style_key_reported_and_kept() {
-        let xml = r#"<rect x="0" y="0" width="1" height="1" style="line-style:wavy;filling:none"/>"#;
-        let (r, out, entries) = run(xml, rect);
-        r.unwrap();
-        assert_eq!(entries.len(), 1);
-        assert_eq!(entries[0].code, Code::DROPPED_BY_DESIGN);
-        assert_eq!(
-            entries[0].say,
-            Say::from(QetSay::StyleUnsupported {
-                name: ew_interop_api::Datum::from_file("line-style"),
-                value: ew_interop_api::Datum::from_file("wavy")
-            })
-        );
-        let Primitive::Rect(rc) = only_prim(&out) else {
-            panic!()
-        };
-        assert_eq!(
-            rc.extra["qet.style.line-style"],
-            serde_json::Value::String("wavy".to_owned())
-        );
-    }
-
-    #[test]
     fn unsupported_style_pairs_kept_are_capped_per_primitive() {
         let style = (0..20).map(|i| format!("k{i}:v")).collect::<Vec<_>>().join(";");
         let xml = format!(r#"<rect x="0" y="0" width="1" height="1" style="{style}"/>"#);
         let (r, out, entries) = run(&xml, rect);
         r.unwrap();
-        let Primitive::Rect(rc) = only_prim(&out) else {
+        let Primitive::Rect(rc) = &out.graphics[0] else {
             panic!()
         };
         let kept: Vec<_> = rc.extra.keys().filter(|k| k.starts_with("qet.style.")).collect();

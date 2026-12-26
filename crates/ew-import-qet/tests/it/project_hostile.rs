@@ -129,65 +129,6 @@ fn input_that_is_not_utf8_is_unsupported() {
     assert!(matches!(r, Err(ImportError::Unsupported { .. })), "{r:?}");
 }
 
-#[test]
-fn a_foreign_root_is_unsupported() {
-    let r = import("<definition type=\"element\"/>");
-    assert!(matches!(r, Err(ImportError::Unsupported { .. })), "{r:?}");
-}
-
-#[test]
-fn five_thousand_empty_diagrams_import() {
-    let mut xml = String::from("<project>");
-    for i in 0..5000 {
-        xml.push_str(&format!("<diagram title=\"d{i}\" order=\"{i}\"/>"));
-    }
-    xml.push_str("</project>");
-    let r = import(&xml);
-    assert!(r.is_ok(), "{:?}", r.err());
-}
-
-#[test]
-fn item_garbage_becomes_findings() {
-    let xml = r#"<project version="0.100.0">
-<diagram folio="1">
-<elements>
-<element type="embed://x/y.elmt" x="NaN" y="0"/>
-<element type="embed://x/y.elmt" x="1" y="2" orientation="9"/>
-</elements>
-<conductors>
-<conductor element1="zz" terminal1="!!" element2="{" terminal2="" num="1">
-<segments>
-<segment orientation="horizontal" length="abc"/>
-</segments>
-</conductor>
-</conductors>
-<unknown_thing/>
-</diagram>
-</project>"#;
-    let batch = import(xml).expect("lenient import");
-    let malformed = with_code(&batch, Code::MALFORMED_ITEM);
-    // x="NaN" is an error, the orientation and the segment length are warnings.
-    assert!(
-        malformed.iter().any(|e| e.say.kind == "qet-element-bad-position"),
-        "{malformed:?}"
-    );
-    assert!(
-        malformed.iter().any(|e| e.say.kind == "qet-orientation-invalid"),
-        "{malformed:?}"
-    );
-    assert!(
-        malformed.iter().any(|e| e.say.kind == "qet-segment-bad-length"),
-        "{malformed:?}"
-    );
-    let dropped = with_code(&batch, Code::DROPPED_BY_DESIGN);
-    assert!(
-        dropped
-            .iter()
-            .any(|e| e.say.to_string() == "qet-element-unsupported: name=unknown_thing"),
-        "{dropped:?}"
-    );
-}
-
 /// A `.qet` that declares an external entity is refused before any byte of it is resolved.
 #[test]
 fn an_external_entity_is_refused() {

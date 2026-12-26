@@ -169,34 +169,34 @@ fn function_tag_forms_resolve_slots_and_refuse_with_reasons() {
     place_at(&mut s, (66, 36));
     done(&mut s, "ui.dismiss", json!({}));
     assert_eq!(rep_at(&s, (66, 36)).unwrap().functions, a.functions);
-    // Two slots: `function=<tag>` is refused with them listed; `<tag>:<slot>` picks one; an unknown slot is refused.
+    // Two slots, the relay's next free pins: `function=<tag>` is refused with them listed; `<tag>:<slot>` picks one; an unknown slot is refused.
     let b = join_at(&mut s, &tag, (66, 42));
     let c = join_at(&mut s, &tag, (66, 48));
     delete_rep(&mut s, &b);
     delete_rep(&mut s, &c);
     let m = failed(&mut s, "place.pick", json!({"symbol": NO, "function": tag}));
     assert!(
-        m.contains("has 2 unplaced") && m.contains(&format!("{tag}:13-14")),
+        m.contains("has 2 unplaced") && m.contains(&format!("{tag}:23-24")),
         "{m}"
     );
     let m = failed(
         &mut s,
         "place.pick",
-        json!({"symbol": NO, "function": format!("{tag}:23-24")}),
+        json!({"symbol": NO, "function": format!("{tag}:43-44")}),
     );
     assert!(
-        m.contains("slot 23-24") && m.contains(&format!("{tag}:13-14")),
+        m.contains("slot 43-44") && m.contains(&format!("{tag}:23-24")),
         "{m}"
     );
     done(
         &mut s,
         "place.pick",
-        json!({"symbol": NO, "function": format!("{tag}:13-14")}),
+        json!({"symbol": NO, "function": format!("{tag}:33-34")}),
     );
     place_at(&mut s, (66, 54));
     done(&mut s, "ui.dismiss", json!({}));
     let placed = rep_at(&s, (66, 54)).unwrap();
-    assert!(placed.functions == b.functions || placed.functions == c.functions);
+    assert_eq!(placed.functions, c.functions);
     // An ID still works.
     done(
         &mut s,

@@ -151,8 +151,9 @@ pub const PLACEHOLDER_PART_NUMBER: &str = "TBD";
 
 impl Part {
     /// The words a search finds the part by besides its number, type, maker and description: its key, its order
-    /// number, its GTIN and the value of each property of its own, in every language it has (doc 07 §5.3). The
-    /// libraries' index and the search of the parts a project holds both read them.
+    /// number, its GTIN, the value of each property of its own, in every language it has (doc 07 §5.3), and its data: its
+    /// technical values ("400 V"), its cores' and its clamps' cross-sections. The libraries' index, the search of the
+    /// parts a project holds and Insert device all read them.
     pub fn search_keywords(&self) -> Vec<String> {
         let mut out: Vec<String> = Vec::new();
         out.extend(self.meta.key.as_ref().map(|k| k.as_str().to_owned()));
@@ -167,6 +168,21 @@ impl Part {
                 .collect();
             out.push(words.join(" / "));
         }
+        for value in self.tech_data.iter().map(|t| &t.value) {
+            match value {
+                crate::TechVal::Quantity(q) => out.push(format!("{} {}", q.value, q.unit.symbol())),
+                crate::TechVal::Ident(word) => out.push(word.as_str().to_owned()),
+                crate::TechVal::Unknown(_) => {}
+            }
+        }
+        let cores = self.sections.cable_cores.iter().filter_map(|c| match &c.csa {
+            Some(crate::Csa::Mm2(size)) => Some(*size),
+            _ => None,
+        });
+        let sizes: std::collections::BTreeSet<Dec3> = cores
+            .chain(self.cp_pattern.iter().filter_map(|c| c.csa_max))
+            .collect();
+        out.extend(sizes.into_iter().map(|size| format!("{size} mm\u{b2}")));
         out
     }
 
@@ -182,7 +198,8 @@ impl Part {
 
     /// The part as its variant `key` is listed (doc 07 §2.5 "Variants"): the part number, order number, type
     /// designation, GTIN and description the variant gives, else the part's, and its technical values winning by key
-    /// over the part's. The part itself without a key or for a key it does not hold (EW-CORE-085 reports that).
+    /// over the part's. A variant without a description of its own is described by the part's words with its name after
+    /// them ("Feed-through terminal, Blue"), in each language of either. The part itself without a key or for a key it does not hold (EW-CORE-085 reports that).
     pub fn with_variant(&self, key: Option<&str>) -> Cow<'_, Part> {
         let Some(v) = key.and_then(|k| self.variant(k)) else {
             return Cow::Borrowed(self);
@@ -200,9 +217,11 @@ impl Part {
         if v.gtin.is_some() {
             p.gtin = v.gtin.clone();
         }
-        if !v.description.is_empty() {
-            p.description = v.description.clone();
-        }
+        p.description = if v.description.is_empty() {
+            described_with(&self.description, &v.name)
+        } else {
+            v.description.clone()
+        };
         if !v.tech_data.is_empty() {
             let mut values: Vec<TechValue> = p
                 .tech_data
@@ -217,6 +236,19 @@ impl Part {
         }
         Cow::Owned(p)
     }
+}
+
+/// The text `words` with `name` after it, in each language of either; the one of them that is not empty.
+fn described_with(words: &MlText, name: &MlText) -> MlText {
+    if words.is_empty() || name.is_empty() {
+        return if words.is_empty() { name } else { words }.clone();
+    }
+    let both = |lang| format!("{}, {}", words.text_in(lang), name.text_in(lang));
+    if words.is_neutral() && name.is_neutral() {
+        return MlText::neutral(&both(None));
+    }
+    let languages = words.languages().chain(name.languages());
+    MlText::from_langs(languages.map(|l| (l.clone(), both(Some(l)))))
 }
 
 /// One accessory of a part (doc 07 §2.5 "Accessories"): the accessory part, how many in its order unit, and per what.
@@ -283,7 +315,7 @@ pub struct PartVariant {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<IdentS>")]
     pub gtin: Option<Ident>,
-    /// Its own description.
+    /// Its own description; empty, it follows the part's ([`Part::with_variant`]).
     #[serde(default, skip_serializing_if = "MlText::is_empty")]
     #[schemars(with = "MlTextS")]
     pub description: MlText,
@@ -293,14 +325,6 @@ pub struct PartVariant {
     /// Unknown members.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,
-}
-
-impl PartVariant {
-    /// Whether the variant gives at least one of its own part number, order number or description, so that a parts
-    /// list can tell it from its part (Parts and `part.edit_copy` refuse a variant without).
-    pub fn has_own_number(&self) -> bool {
-        self.part_number.is_some() || self.order_number.is_some() || !self.description.is_empty()
-    }
 }
 
 /// The device box of a part ([`Part::box_`]): the rectangle a device of the part is drawn as and the pins on its
@@ -585,6 +609,14 @@ pub struct MechData {
     /// Unknown members.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,
+}
+
+impl MountKind {
+    /// Whether it mounts the part in its own right (D8 case 5): every kind but Not mounted and on its parent, a kind of a
+    /// newer format included.
+    pub fn mounts(&self) -> bool {
+        !matches!(self, MountKind::None | MountKind::OnParent)
+    }
 }
 
 impl MechData {

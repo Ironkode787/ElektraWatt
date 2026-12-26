@@ -1426,7 +1426,12 @@ fn a_part_given_to_a_cable_sets_its_cores() {
     }
     let mut lib = library();
     lib.extend(
-        [cable_part(1, &["BN", "BU", "GNYE"]), cable_part(2, &["BN"])].map(ew_schema::LibDocument::Part),
+        [
+            cable_part(1, &["BN", "BU", "GNYE"]),
+            cable_part(2, &["BN"]),
+            cable_part(3, &["BN", "GNYE"]),
+        ]
+        .map(ew_schema::LibDocument::Part),
     );
     let mut e = engine(Model::from_records(p, records, lib).expect("valid model"));
     let mut cmd = cable_cmd(&["1", "2"]);
@@ -1447,7 +1452,9 @@ fn a_part_given_to_a_cable_sets_its_cores() {
     };
     let rev = e.model().rev();
     rejected(e.execute(&assign(2)));
-    assert_eq!(e.model().rev(), rev, "too few cores: nothing changes");
+    // Doc 08 §7.2.1: a wire whose potential does not say PE no longer lands on a green-yellow core.
+    rejected(e.execute(&assign(3)));
+    assert_eq!(e.model().rev(), rev, "too few non-PE cores: nothing changes");
     e.execute(&assign(1)).unwrap();
     let cores = |e: &Engine| {
         let mut out: Vec<(String, String)> = e

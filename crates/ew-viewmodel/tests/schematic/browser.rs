@@ -240,7 +240,11 @@ fn the_browser_chooses_a_variant_and_says_what_no_symbol_draws() {
         .expect("the terminal's row");
     done(&mut s, "picker.row", json!({"to": "first", "step": row}));
     done(&mut s, "place.variant", json!({"variant": "EW-GEN-TRM-1-BU"}));
-    assert_eq!(s.picker().and_then(|p| p.variant.clone()).as_deref(), Some("BU"));
+    let choice = s
+        .picker()
+        .and_then(|p| p.choice(p.current_part()?))
+        .expect("the choice");
+    assert_eq!(choice.variant(), Some("BU"));
     assert!(matches!(
         s.dispatch("place.variant", &json!({"variant": "RD"})),
         ew_viewmodel::shell::Outcome::Failed { .. }

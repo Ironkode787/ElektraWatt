@@ -1,0 +1,43 @@
+# A persona brief of the round before 0.5.0's second candidate, job 3: persona `switcher` (a panel builder),
+# picture-only, from an empty project. It holds three devices of the tester's own with their measures and holes, two
+# shielded cables straight from a device, a cabinet with a depth and a clearance that matter, and the workshop's
+# package. `check-brief brief-n3-drive-cabinet` proves it runnable by replaying `solution.uiscript` and deciding
+# `acceptance.toml` on its exports.
+kind = "brief"
+grade = 3
+version = 1
+turn_budget = 240
+senses = ["text", "visual"]
+requires = [
+    "part: EW-GEN-TRM-1",
+    "part: EW-GEN-TRM-2",
+    "part: EW-GEN-MCB-3",
+    "part: EW-GEN-MOT-1",
+    "part: EW-GEN-CBL-22",
+    "part: EW-GEN-CBL-25",
+    "part: EW-GEN-ENC-1",
+    "part: EW-GEN-RAIL-1",
+    "part: EW-GEN-DUCT-1",
+    "part: EW-GEN-GLD-M20",
+    "part: EW-GEN-GLD-M16",
+    "action: parts.new",
+    "action: part.pin",
+    "action: structure.new",
+    "action: strip.new",
+    "action: tool.wire",
+    "action: cable.from_wires",
+    "action: layout.enclosure_new",
+    "action: tool.rail_draw",
+    "action: tool.duct_draw",
+    "action: tool.place_layout",
+    "action: layout.glands_place",
+    "action: layout.route",
+    "action: report_block.new",
+    "action: lists.export",
+    "action: labels.write",
+    "action: package.export",
+    "action: file.export_pdf",
+]
+areas = ["new page", "own part", "a box with pins", "terminal strips", "shielded cables", "locations", "wiring", "panel layout", "rails and ducts", "door", "clearances", "cable glands", "wire lengths", "workshop lists", "labels", "workshop package", "check", "save and export"]
+task_id = "N3"
+rounds = ["RC2"]

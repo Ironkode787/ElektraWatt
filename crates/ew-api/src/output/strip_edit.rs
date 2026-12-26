@@ -9,7 +9,7 @@
 //!   unknown members; a part covering no terminal is dropped); the other groups stay verbatim; for a non-empty L, each
 //!   run of E consecutive in the strip's terminal order becomes a group L, merged with a directly adjacent part
 //!   labelled L that has no unknown members; the list is sorted by `from_seq` (stable). An empty L only removes.
-//! - **Bridge parts**: the part of the bridge group of each terminal is set on the group's carrier
+//! - **Bridge parts**: the part of the bridge group of each terminal at its level is set on the group's carrier
 //!   (`overrides.wire_part`), the part text resolved among the `accessory` parts; an empty text clears it.
 //! - **Accessories**: one `fields.set` of `strip.accessories` per strip, kept sorted by `after_seq` (stable);
 //!   an accessory's part text is resolved among the part kinds of its kind ([`accessory_part_kinds`]), and offered
@@ -24,17 +24,23 @@
 //! `fields.set` when every target gets the same (kind, path, value), else one `fields.set_many` with one entry per
 //! (kind, path, value) in the order of first appearance. Every order is named (NFR-REL-07).
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use ew_derive::{MainFunction, Q, short_tag};
 use ew_ids::Id;
 use ew_mltext::MlText;
-use ew_schema::{AccessoryKind, AnyId, Device, FnDef, LibDocument, Part, PartKind, TerminalGroup};
+use ew_schema::{AccessoryKind, AnyId, Device, FnDef, LibDocument, Part, PartKind, Terminal, TerminalGroup};
 use serde_json::{Value, json};
 
 use super::fields::{FieldChoice, ParseCx, PartCopyText, PartMiss, find_part, part_order};
 use super::navigators::Uuid;
 use super::properties::SheetCx;
-use crate::commands::{InsertTerminals, KindName, MoveTerminals, SetFields, SetManyFields};
+use crate::commands::{
+    DesignateTerminals, InsertTerminals, KindName, MoveTerminals, SetFields, SetManyFields,
+    TerminalDesignation,
+};
 use crate::{AnyCommand, CmdError, DynCommand, Session};
+use ew_commands::commands::numbers_there;
 
 /// The strip-editor columns whose cells compile through [`Session::strip_edit`].
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -45,6 +51,19 @@ pub enum StripCell {
     BridgePart,
     /// An accessory's part; a terminal's variant (its part's own number or a variant's).
     AccessoryPart,
+}
+
+/// The strips a pasted copy's terminals can go on with ([`Session::strips_to_go_on`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct GoesOn {
+    /// The strips, each the fragment's and the project's.
+    pub strips: Vec<Uuid>,
+    /// Whether they have a terminal on the page, so that a paste proposes them.
+    pub here: bool,
+    /// What the copied terminals are called there (`-X1021:4`).
+    pub terminals: Vec<String>,
+    /// The same with each strip named once: `-X1021:4, 5, 6`.
+    pub words: String,
 }
 
 /// One strip gesture.
@@ -59,8 +78,8 @@ pub enum StripEdit {
     },
     /// The part of the bridges of `terminals`; `""` clears it.
     BridgePart {
-        /// The terminal devices.
-        terminals: Vec<Uuid>,
+        /// The terminal devices, each with the level whose bridge is meant (1 for a terminal of one level).
+        terminals: Vec<(Uuid, u8)>,
         /// The part text.
         part: String,
     },
@@ -143,14 +162,30 @@ pub enum StripEdit {
         /// The designation (count 1 only).
         designation: Option<String>,
     },
-    /// Moves `terminals` before `before` (absent: to the end).
+    /// Moves `terminals` before `before` (absent: to the end) of the strip `to`.
     Move {
         /// The terminal devices.
         terminals: Vec<Uuid>,
         /// The terminal to move before.
         before: Option<Uuid>,
+        /// The strip they go to.
+        to: StripTarget,
     },
 }
+
+/// The strip a move's terminals go to (doc 08 §6.11).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum StripTarget {
+    /// The one they are on.
+    Own,
+    /// This strip of the project.
+    Strip(Uuid),
+    /// A new strip.
+    New,
+}
+
+/// The value of New strip where a strip is chosen from a list, beside the strips' IDs.
+pub const NEW_STRIP: &str = "new";
 
 /// Why a strip gesture does not compile.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -304,25 +339,86 @@ struct Work {
 }
 
 /// One bridge group as the page description lists it: its label `BR<n>` and its terminals in (`seq`, ID)
-/// order, each as its device and its printed name `<strip>:<designation>`.
+/// order, each as its device, the level the bridge is at on it and its printed name `<strip>:<designation>`.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct BridgeRow {
     /// `BR<n>`, numbered as the terminal diagrams and the strip editor number them.
     pub label: String,
     /// The strip device.
     pub strip: Uuid,
-    /// The terminals: (device, `-X1031:1`).
-    pub terminals: Vec<(Uuid, String)>,
+    /// The terminals: (device, level, `-X1031:1`).
+    pub terminals: Vec<(Uuid, u8, String)>,
+    /// The bridge connections of the group.
+    pub connections: Vec<Uuid>,
     /// Whether the group has its part (a bridge without one goes to the workshop as TBD).
     pub has_part: bool,
     /// The strip's tag (`-X1022`).
     pub strip_tag: String,
-    /// The designations it joins but the last, the last, and those it passes (`ew_derive::bridge_designations`;
+    /// The designations it joins but the last, the last, and those it passes (`BridgeGroup::designations`;
     /// the last empty for a bridge over neighbours).
     pub designations: (String, String, String),
 }
 
+impl BridgeRow {
+    /// Whether the bridge joins the terminal device `terminal` at `level` ([`ew_derive::BridgeGroup::joins`]).
+    pub fn joins(&self, terminal: Uuid, level: u8) -> bool {
+        self.terminals
+            .iter()
+            .any(|(t, l, _)| *t == terminal && *l == level)
+    }
+
+    /// Whether the bridge joins the terminal device `terminal` at one of the levels a selection names of it
+    /// ([`Session::selected_decks`], [`ew_derive::BridgeGroup::joins_any`]).
+    pub fn joins_any(&self, terminal: Uuid, levels: &BTreeSet<u8>) -> bool {
+        (self.terminals.iter()).any(|(t, l, _)| *t == terminal && (levels.is_empty() || levels.contains(l)))
+    }
+
+    /// The terminals it joins, the strip named once: `-X1021:1, 2, 3`.
+    pub fn words(&self) -> String {
+        let (head, last, _) = &self.designations;
+        let sep = if head.is_empty() { "" } else { ", " };
+        format!("{}:{head}{sep}{last}", self.strip_tag)
+    }
+}
+
 impl Session {
+    /// The connection point a bridge ends on at the terminal of function `function` (doc 08 §6.5), as the terminal's own
+    /// part names its clamps ([`ew_derive::FunctionCps`]), wherever its symbols are drawn: on the level `level`
+    /// (doc 08 §6.3), without one on its lowest level, the bridge shaft, else the first clamp of side 1; `None` for a
+    /// terminal with neither.
+    pub fn bridge_end(&self, function: Uuid, level: Option<u8>) -> Option<u16> {
+        let q = self.query();
+        let function: Id<ew_schema::Function> = Id::from_uuid(function);
+        let cps = q.get::<ew_derive::FunctionCps>(function);
+        let ends = cps.iter().filter_map(|c| {
+            let shaft = match c.clamp {
+                Some(ew_schema::ClampKey::Shaft(n)) => Some(n),
+                _ => None,
+            };
+            let at = c.level.unwrap_or(1);
+            ((shaft.is_some() || c.side == Some(ew_schema::Side::Side1)) && level.is_none_or(|l| l == at))
+                .then_some((at, shaft.is_none(), shaft, c.idx))
+        });
+        ends.min().map(|(.., idx)| idx)
+    }
+
+    /// The levels that the selected records `ids` name of each terminal block, with any explicit row levels `decks`,
+    /// none for a block selected whole ([`ew_derive::selected_decks`]).
+    pub fn selected_decks(
+        &self,
+        ids: impl IntoIterator<Item = Uuid>,
+        decks: &BTreeMap<Uuid, BTreeSet<u8>>,
+    ) -> BTreeMap<Uuid, BTreeSet<u8>> {
+        let decks = ew_derive::selected_decks(&self.query(), ids, decks);
+        decks.into_iter().map(|(d, l)| (d.as_uuid(), l)).collect()
+    }
+
+    /// The level of a terminal (doc 08 §6.3) that connection point `idx` of its function `function` is on, as its part
+    /// names it; 1 for one without a level.
+    pub fn cp_level(&self, function: Uuid, idx: u16) -> u8 {
+        ew_derive::cp_level(&self.query(), Id::from_uuid(function), idx)
+    }
+
     /// Every bridge group of the project, in `BR<n>` order (`bridge_groups`).
     pub fn bridges(&self) -> Vec<BridgeRow> {
         let q = self.query();
@@ -335,34 +431,165 @@ impl Session {
                     .terminals
                     .iter()
                     .map(|t| {
-                        let designation = q
-                            .devices()
-                            .get(*t)
-                            .and_then(|d| d.aspects.terminal.as_ref())
-                            .map(|a| a.designation.as_str().to_owned())
-                            .unwrap_or_default();
-                        (t.as_uuid(), format!("{strip_tag}:{designation}"))
+                        let level = g.levels.get(t).copied().unwrap_or(1);
+                        (
+                            t.as_uuid(),
+                            level,
+                            format!("{strip_tag}:{}", g.designation(&q, *t)),
+                        )
                     })
                     .collect();
                 BridgeRow {
                     label,
                     strip: strip.as_uuid(),
                     terminals,
+                    connections: g.connections.iter().map(|c| c.as_uuid()).collect(),
                     has_part: g.part.is_some(),
-                    designations: ew_derive::bridge_designations(&q, &g.terminals, &g.passed),
+                    designations: g.designations(&q),
                     strip_tag,
                 }
             })
             .collect()
     }
 
-    /// The key of the function definition of the function `record` (the drop of an unplaced function
-    /// row arms the Place tool with a symbol drawing that definition; the row names the function in words since cycle
-    /// 37), else the definition's ID text; `None` when `record` is no function.
-    pub fn function_fndef_key(&self, record: Uuid) -> Option<String> {
+    /// What a bridge over the terminals `at`, each at a level, would join and pass ([`BridgeRow::designations`]); `None`
+    /// where they are not terminals of one strip.
+    pub fn bridge_over(&self, at: &[(Uuid, u8)]) -> Option<(String, String, String)> {
+        let at = at.iter().map(|(t, level)| (Id::from_uuid(*t), *level)).collect();
+        ew_derive::bridge_over(&self.query(), &at)
+    }
+
+    /// The strips a terminal can go to, each with its tag, in natural tag order (Properties ▸ Terminal strip and Move
+    /// to strip…).
+    pub fn strip_choices(&self) -> Vec<(Uuid, String)> {
         let q = self.query();
-        let f = q.functions().get(Id::from_uuid(record))?;
-        Some(super::navigators::fndef_name(&q, f))
+        (super::navigators::strips(&q).into_iter())
+            .map(|d| (d.as_uuid(), short_tag(&q, d)))
+            .collect()
+    }
+
+    /// The strip a person means by `text`, a choice's value or a strip's tag as typed (the sign may be left out).
+    pub fn strip_of_text(&self, text: &str) -> Option<StripTarget> {
+        let text = text.trim();
+        if text == NEW_STRIP {
+            return Some(StripTarget::New);
+        }
+        let bare = |t: &str| t.trim_start_matches('-').to_lowercase();
+        (self.strip_choices().into_iter())
+            .find(|(id, tag)| id.to_string() == text || (!text.is_empty() && bare(tag) == bare(text)))
+            .map(|(id, _)| StripTarget::Strip(id))
+    }
+
+    /// Terminals by strip and number in the order of their strips, a strip named once: `-X1021:4, 5, 6`.
+    pub fn terminals_in_words(&self, terminals: &[Uuid]) -> String {
+        let q = self.query();
+        let mut found: Vec<(Id<Device>, u32, String)> = (terminals.iter())
+            .filter_map(|t| {
+                let a = q.devices().get(Id::from_uuid(*t))?.aspects.terminal.clone()?;
+                Some((a.strip, a.seq, a.designation.as_str().to_owned()))
+            })
+            .collect();
+        found.sort();
+        let strips: BTreeSet<Id<Device>> = found.iter().map(|(s, ..)| *s).collect();
+        let of = |strip: Id<Device>| {
+            let numbers: Vec<&str> = (found.iter().filter(|(s, ..)| *s == strip))
+                .map(|(.., n)| n.as_str())
+                .collect();
+            format!("{}:{}", short_tag(&q, strip), numbers.join(", "))
+        };
+        strips.into_iter().map(of).collect::<Vec<_>>().join(", ")
+    }
+
+    /// The strips of `fragment` (`ParsedFragment::params`) that its copied terminals can go on with when it is pasted
+    /// on `page` (doc 08 §6.11): those the project still has, unless the copy holds the strip's segment, which makes a
+    /// new strip, or draws only what a cut took away, which comes back itself. Those with a terminal drawn on `page`
+    /// alone where there are any ([`GoesOn::here`]), else every one; `None` for none.
+    pub fn strips_to_go_on(&self, fragment: &Value, page: Uuid) -> Option<GoesOn> {
+        let q = self.query();
+        if fragment["project"] != q.project().id.to_string() {
+            return None;
+        }
+        let records = fragment["records"].as_array()?;
+        let of_kind = |kind: &'static str| records.iter().filter(move |r| r["$k"] == kind);
+        let drawn_on = |d: Id<Device>| -> Vec<Uuid> {
+            (q.idx().functions_of_device(d))
+                .flat_map(|f| q.idx().reps_of_function(f).collect::<Vec<_>>())
+                .filter_map(|r| Some(q.reps().get(r)?.page.as_uuid()))
+                .collect()
+        };
+        let mut copied: BTreeMap<Id<Device>, Vec<(Id<Device>, Terminal)>> = BTreeMap::new();
+        for r in of_kind("device") {
+            let id = r["id"].as_str().and_then(|i| i.parse::<Id<Device>>().ok());
+            let terminal = serde_json::from_value::<Terminal>(r["terminal"].clone()).ok();
+            if let (Some(id), Some(t)) = (id, terminal) {
+                copied.entry(t.strip).or_default().push((id, t));
+            }
+        }
+        copied.retain(|strip, terminals| {
+            q.devices().get(*strip).is_some_and(|d| d.aspects.strip.is_some())
+                && !of_kind("function").any(|f| f["device"] == strip.to_string())
+                && terminals.iter().any(|(t, _)| !drawn_on(*t).is_empty())
+        });
+        let is_here =
+            |strip: Id<Device>| (q.idx().terminals_of_strip(strip)).any(|t| drawn_on(t).contains(&page));
+        let here = copied.keys().any(|s| is_here(*s));
+        let mut out = GoesOn {
+            strips: Vec::new(),
+            here,
+            terminals: Vec::new(),
+            words: String::new(),
+        };
+        let mut words = Vec::new();
+        for (strip, mut terminals) in copied.into_iter().filter(|(s, _)| !here || is_here(*s)) {
+            let used: Vec<String> = (q.idx().terminals_of_strip(strip))
+                .filter_map(|t| q.devices().get(t)?.aspects.terminal.clone())
+                .flat_map(|t| {
+                    t.designations()
+                        .map(|d| d.as_str().to_owned())
+                        .collect::<Vec<_>>()
+                })
+                .collect();
+            terminals.sort_by_key(|(id, t)| (t.seq, *id));
+            let mut coming: Vec<Terminal> = terminals.into_iter().map(|(_, t)| t).collect();
+            numbers_there(&used, &mut coming, true);
+            let tag = short_tag(&q, strip);
+            let numbers: Vec<&str> = coming.iter().map(|t| t.designation.as_str()).collect();
+            words.push(format!("{tag}:{}", numbers.join(", ")));
+            out.terminals.extend(numbers.iter().map(|n| format!("{tag}:{n}")));
+            out.strips.push(strip.as_uuid());
+        }
+        out.words = words.join(", ");
+        (!out.strips.is_empty()).then_some(out)
+    }
+
+    /// The command of a terminal's tag typed as its strip and its number (`-X1021:4`, doc 08 §6.11): it goes to that
+    /// strip under that number, or has that number on its own; refused in words for any other text.
+    pub(super) fn terminal_named(&self, terminal: Uuid, text: &str) -> Result<AnyCommand, crate::Text> {
+        let refused = || ew_commands::text!("refusal-terminal-named-by-strip");
+        let (strip, number) = text.trim().rsplit_once(':').ok_or_else(refused)?;
+        let Some(StripTarget::Strip(strip)) = self.strip_of_text(strip) else {
+            return Err(refused());
+        };
+        let designation = ew_mltext::Ident::from_input(number.trim()).map_err(|_| refused())?;
+        let id: Id<Device> = Id::from_uuid(terminal);
+        let own =
+            (self.query().devices().get(id)).and_then(|d| Some(d.aspects.terminal.as_ref()?.strip.as_uuid()));
+        let command = if own == Some(strip) {
+            AnyCommand::of(&DesignateTerminals {
+                assignments: vec![TerminalDesignation {
+                    terminal: id,
+                    designation,
+                }],
+            })
+        } else {
+            AnyCommand::of(&MoveTerminals {
+                terminals: vec![id],
+                strip: Some(Id::from_uuid(strip)),
+                designations: vec![designation],
+                ..MoveTerminals::default()
+            })
+        };
+        command.map_err(|_| refused())
     }
 
     /// The main function of the device `record` and the key of its function definition (an unplaced
@@ -470,10 +697,22 @@ impl Session {
                     designation,
                 },
             ] => return insert(&q, *strip, *before, *count, designation.as_deref()),
-            [StripEdit::Move { terminals, before }] => {
+            [
+                StripEdit::Move {
+                    terminals,
+                    before,
+                    to,
+                },
+            ] => {
                 return AnyCommand::of(&MoveTerminals {
                     terminals: terminals.iter().copied().map(Id::from_uuid).collect(),
                     before: before.map(Id::from_uuid),
+                    strip: match to {
+                        StripTarget::Strip(strip) => Some(Id::from_uuid(*strip)),
+                        StripTarget::Own | StripTarget::New => None,
+                    },
+                    new_strip: *to == StripTarget::New,
+                    ..MoveTerminals::default()
                 })
                 .map_err(StripEditError::Command);
             }
@@ -1032,12 +1271,12 @@ pub(crate) fn relabel(
     out
 }
 
-/// On the working copies: the part of the bridge group of every terminal, on its carrier.
+/// On the working copies: the part of the bridge group of every terminal at its level, on the group's carrier.
 fn bridge_part(
     q: &Q,
     cx: &dyn ParseCx,
     work: &mut Work,
-    terminals: &[Uuid],
+    terminals: &[(Uuid, u8)],
     part: &str,
 ) -> Result<(), StripEditError> {
     let value = if part.trim().is_empty() {
@@ -1046,9 +1285,9 @@ fn bridge_part(
         json!({ "copy": resolve(cx, part, BRIDGE_PART_KINDS)? })
     };
     let groups = ew_derive::bridge_groups(q);
-    for t in terminals {
+    for (t, level) in terminals {
         let id: Id<Device> = Id::from_uuid(*t);
-        let Some((_, _, g)) = groups.iter().find(|(_, _, g)| g.terminals.contains(&id)) else {
+        let Some((_, _, g)) = groups.iter().find(|(_, _, g)| g.joins(id, *level)) else {
             return Err(StripEditError::Refused(key!("table-no-bridge")));
         };
         let carrier = g.carrier.as_uuid();

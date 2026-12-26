@@ -15,6 +15,7 @@
 //! **Host commits** go through the tool's commit path: `Session::execute_with` in the window,
 //! `Session::run_script` headless. A failed host commit leaves the tool unarmed and shows the message in the banner.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use ew_api::commands::{Connect, EndpointParam};
@@ -31,7 +32,9 @@ use crate::shell::whole::{Area, run_handler};
 use crate::shell::{Outcome, failed};
 use crate::strings;
 use crate::strings::Key;
-use crate::tools::{BlackBoxTool, BoxTarget, Ghost, Picker, PickerRow, PlaceTool, ResultNote, Tool, ToolCx};
+use crate::tools::{
+    BlackBoxTool, BoxTarget, Ghost, PartChoice, Picker, PickerRow, PlaceTool, ResultNote, Tool, ToolCx,
+};
 
 mod arming;
 
@@ -41,15 +44,24 @@ mod actions;
 pub(in crate::shell::schematic) enum Pick {
     /// A symbol row: its index in the catalogue.
     Symbol(usize),
-    /// A template function: the part's and the function's indices.
-    PartFn(usize, usize),
+    /// A template function: the part chosen and the function's index in it.
+    PartFn(PartChoice, usize),
     /// A part without a function template with a symbol row, or a terminal's part drawn by the kind Terminal… chose:
-    /// the part's and the symbol's indices.
-    PartSymbol(usize, usize),
+    /// the part chosen and the symbol's index.
+    PartSymbol(PartChoice, usize),
     /// Another representation of a function, with a symbol row.
     Function(String, usize),
     /// An existing device (`place.pick device=<tag>`), with a symbol row.
     Join(super::join::JoinPick, usize),
+}
+
+impl Pick {
+    /// Entry `entry` of the function template of the part `choice`; `None` where `cat` lists no such part or entry.
+    fn entry(cat: &PlaceCatalogue, choice: PartChoice, entry: u16) -> Option<Pick> {
+        let part = cat.parts.iter().find(|r| r.copy == choice.copy())?;
+        let fi = part.functions.iter().position(|f| f.index == entry)?;
+        Some(Pick::PartFn(choice, fi))
+    }
 }
 
 /// The browser's picture of a part's function drawn as a box: the box on the 4 mm grid as the part lays it out, else a
@@ -361,7 +373,8 @@ impl Area<State> {
                 moved,
                 into,
                 far,
-            } => self.say_placed(before, now, pos, wires, moved, into, far),
+                retagged,
+            } => self.say_placed(before, now, pos, wires, moved, into, far, retagged),
             // An interruption point dropped on a pin says where it stands, what it connects to and the way
             // to place it free (the key from the keymap).
             ResultNote::IpConnected {
@@ -378,7 +391,8 @@ impl Area<State> {
                 unplaced,
                 undrawn,
                 cables,
-            } => self.say_deleted(now, names, wires, others, unplaced, undrawn, cables),
+                removed,
+            } => self.say_deleted(now, names, wires, others, unplaced, undrawn, cables, removed),
             // A cut says what it took and the wires it removed with it; the paste brings the cut items back.
             ResultNote::Cut {
                 symbols,
@@ -402,6 +416,7 @@ impl Area<State> {
         moved: Option<String>,
         into: bool,
         far: Vec<((i64, i64), String, Uuid, u16)>,
+        retagged: Option<String>,
     ) {
         // The representation the placement added at its insertion point (the lowest ID if several), else the one
         // it added elsewhere (a valve placed in a terminal's cell stands at the cell's point).
@@ -536,6 +551,7 @@ impl Area<State> {
         };
         // A valve dropped into a valve terminal's box says where it sits now.
         let mut sentences: Vec<String> = std::iter::once(text)
+            .chain(retagged)
             .chain(joints)
             .chain(rep.device.filter(|_| into).and_then(|d| self.seat_words(d)))
             .collect();
@@ -596,6 +612,54 @@ impl Area<State> {
         self.notes.push(Note::of("edit", sentences).offering([undo]));
     }
 
+    /// What was removed with terminals: their parts, and each bridge that is gone or joins fewer.
+    fn removed_words(&self, r: &crate::tools::RemovedTerminals) -> Vec<String> {
+        let mut out = vec![strings::format_counted(
+            crate::count_key!("toast-terminals-removed"),
+            r.count,
+            &[&r.words],
+        )];
+        if !r.parts.is_empty() {
+            let mut counted: BTreeMap<&str, usize> = BTreeMap::new();
+            for p in &r.parts {
+                *counted.entry(p).or_default() += 1;
+            }
+            let parts: Vec<String> = (counted.into_iter())
+                .map(|(p, n)| {
+                    if n == 1 {
+                        p.to_owned()
+                    } else {
+                        format!("{n} × {p}")
+                    }
+                })
+                .collect();
+            out.push(strings::format_counted(
+                crate::count_key!("toast-terminals-removed-parts"),
+                r.parts.len(),
+                &[&parts.join(", ")],
+            ));
+        }
+        let Some(session) = self.project_session() else {
+            return out;
+        };
+        let now = session.bridges();
+        for (was, members) in &r.bridges {
+            let left: Vec<String> = (now.iter())
+                .filter(|b| members.iter().any(|(t, level)| b.joins(*t, *level)))
+                .map(ew_api::output::BridgeRow::words)
+                .collect();
+            out.push(if left.is_empty() {
+                strings::format(key!("toast-terminals-removed-bridge"), &[was])
+            } else {
+                strings::format(
+                    key!("toast-terminals-removed-bridge-left"),
+                    &[was, &left.join("; ")],
+                )
+            });
+        }
+        out
+    }
+
     /// A delete says the interruption points and the wires it took, the devices it left without a symbol, the
     /// terminals it left drawn nowhere and the cables it left connecting nothing, the last two with Remove them from the
     /// project (it, for one) beside its Undo.
@@ -609,6 +673,7 @@ impl Area<State> {
         unplaced: Vec<(EntityRef, String, bool)>,
         undrawn: Vec<EntityRef>,
         cables: Vec<(EntityRef, String)>,
+        removed: Option<crate::tools::RemovedTerminals>,
     ) {
         let gone = wires
             .iter()
@@ -656,8 +721,9 @@ impl Area<State> {
                 &[&tags.join(", ")],
             )
         });
-        let sentences: Vec<String> = ips
-            .into_iter()
+        let removed = removed.map(|r| self.removed_words(&r)).unwrap_or_default();
+        let sentences: Vec<String> = (removed.into_iter())
+            .chain(ips)
             .chain(others)
             .chain(unplaced)
             .chain(terminals)
@@ -931,7 +997,7 @@ impl Area<State> {
         let mut row = cat
             .symbols
             .iter()
-            .find(|s| s.key == key)
+            .find(|s| s.key == key || s.copy.is_some_and(|c| c.to_string() == key))
             .cloned()
             .ok_or(no_row.clone())?;
         let project = self.project.as_ref().ok_or(no_row.clone())?;

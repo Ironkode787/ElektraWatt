@@ -125,30 +125,14 @@ fn golden_lineage_namespace_is_derived_from_its_anchor() {
 
 #[test]
 fn golden_library_documents_are_canonical() {
-    let kinds: Vec<Option<Kind>> = GOLDEN_LIB
+    let seen: std::collections::BTreeSet<Kind> = GOLDEN_LIB
         .iter()
-        .map(|t| assert_lib_canonical(&fill(t)).kind())
+        .filter_map(|t| assert_lib_canonical(&fill(t)).kind())
         .collect();
-    assert_eq!(
-        kinds,
-        [
-            Some(Kind::Fndef),
-            Some(Kind::Symbol),
-            Some(Kind::Form),
-            Some(Kind::Part),
-            Some(Kind::Macro),
-            Some(Kind::Manufacturer),
-            Some(Kind::PlcProfile),
-            Some(Kind::Part),
-            Some(Kind::Part),
-            Some(Kind::Part),
-            Some(Kind::Part),
-            Some(Kind::Part),
-            Some(Kind::Part),
-            Some(Kind::Part),
-            Some(Kind::Part)
-        ]
-    );
+    let library = Kind::ALL
+        .into_iter()
+        .filter(|k| k.is_library() && k.status() == ew_schema::KindStatus::Implemented);
+    assert_eq!(seen, library.collect(), "every library kind has a document");
 }
 
 #[test]
@@ -550,7 +534,7 @@ fn a_complete_release_record_round_trips_and_a_malformed_member_is_refused() {
             r#""archive":{{"name":"V2.0.ewarchive","sha256":"{h3}"}},"changed_pages":["@P1","@P103"],"content_digest":"{h1}","#,
             r#""derivation_profile":"2027.1","generation":7,"git_tag":"ew/rev/V2.0","#,
             r#""page_digests":{{"@P1":"0123456789abcdef0123456789abcdef","@P103":"fedcba9876543210fedcba9876543210"}},"#,
-            r#""released_on":"2025-04-21","rule_packs":[{{"id":"EW-CORE","version":"1.0.0"}}]}}}}"#
+            r#""released_on":"2025-04-21","rule_packs":[{{"id":"EW-CORE","version":"1.0.0"}}],"page_digest_recipe":2}}}}"#
         ),
         h1 = hash("a"),
         h2 = hash("b"),

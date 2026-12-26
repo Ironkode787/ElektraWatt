@@ -4,7 +4,7 @@
 //! The contacts of a part are its pieces (doc 07 §2.5): Check project counts the contacts its sheet shows, never those
 //! of the starter part it came from.
 
-use crate::common::{Tmp, cursor, done, grid_point};
+use crate::common::{Tmp, cursor, done, grid_point, tables};
 use crate::parts_placed_as_made::{field, place, project, sheet};
 use ew_viewmodel::ew_api::{self, Session};
 use ew_viewmodel::shell::ShellModel;
@@ -87,6 +87,22 @@ fn draw(s: &mut ShellModel, tag: &str, symbol: &str, count: i64, k: (i64, i64)) 
     }
 }
 
+/// Places part `number` at grid point `k` and gives the tag of the new device, whatever letter its part gives it.
+fn placed(s: &mut ShellModel, number: &str, k: (i64, i64)) -> String {
+    let before: Vec<_> = tables(s).reps.iter().map(|r| r.id).collect();
+    place(s, "the Place tool", number, Some(0), k, false).expect("placed");
+    let tables = tables(s);
+    let new = (tables.reps.iter())
+        .find(|r| !before.contains(&r.id))
+        .expect("a new symbol");
+    let label = (tables.cps.iter())
+        .find(|c| c.rep == new.id)
+        .expect("a pin")
+        .label
+        .clone();
+    label.split(':').next().unwrap_or_default().to_owned()
+}
+
 const DRAWN_NO: &str = "ew.iec.contact-no@qet10";
 const DRAWN_NC: &str = "ew.iec.contact-nc@qet10";
 
@@ -97,25 +113,20 @@ fn check_project_counts_the_contacts_the_sheet_shows() {
     let tmp = Tmp::new("own-contacts");
     let mut s = project(&tmp);
     let ways = [Way::Like, Way::Own, Way::Empty];
+    let mut tags = Vec::new();
     for (i, way) in ways.into_iter().enumerate() {
         let (number, x) = (format!("WALK-C{i}"), 10 + 30 * i as i64);
         make(&mut s, way, &number, false, &[NO, NC]);
-        place(&mut s, "the Place tool", &number, Some(0), (x, 10), false).expect("placed");
-        let tag = format!("-1K{}", i + 1);
+        let tag = placed(&mut s, &number, (x, 10));
         draw(&mut s, &tag, DRAWN_NO, 5, (x, 20));
         draw(&mut s, &tag, DRAWN_NC, 1, (x + 20, 20));
+        tags.push(tag);
     }
     place(&mut s, "the Place tool", STARTER, Some(0), (10, 40), false).expect("the starter");
     assert_eq!(found(&mut s, &tmp), Vec::<String>::new());
 
-    for i in 0..ways.len() {
-        draw(
-            &mut s,
-            &format!("-1K{}", i + 1),
-            DRAWN_NO,
-            1,
-            (34 + 30 * i as i64, 20),
-        );
+    for (i, tag) in tags.iter().enumerate() {
+        draw(&mut s, tag, DRAWN_NO, 1, (34 + 30 * i as i64, 20));
     }
     let too_many = found(&mut s, &tmp);
     assert_eq!(too_many.len(), ways.len(), "{too_many:#?}");
@@ -130,8 +141,8 @@ fn a_contact_taken_off_the_sheet_is_no_more_the_parts() {
     let tmp = Tmp::new("own-contacts-less");
     let mut s = project(&tmp);
     make(&mut s, Way::Like, "WALK-C", true, &[]);
-    place(&mut s, "the Place tool", "WALK-C", Some(0), (10, 10), false).expect("placed");
-    draw(&mut s, "-1K1", DRAWN_NO, 4, (10, 20));
+    let tag = placed(&mut s, "WALK-C", (10, 10));
+    draw(&mut s, &tag, DRAWN_NO, 4, (10, 20));
     let said = found(&mut s, &tmp);
     assert!(
         said.len() == 1 && said[0].ends_with("its parts have 3 NO, 0 NC, 0 changeover"),

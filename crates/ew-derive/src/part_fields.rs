@@ -152,6 +152,13 @@ pub enum Has {
     Mounted,
     /// A mounted part that is placed on a rail or a surface by itself: a mounted part but a duct and an accessory.
     Placed,
+    /// A placed part that is not said to be Not mounted, nor to stand on its parent: one that takes room in the cabinet.
+    Stands,
+    /// A placed part that is not said to be Not mounted: one that stands in the cabinet, or on its parent there, where
+    /// its depth reaches behind a door ([`crate::behind_door`]).
+    Reaches,
+    /// A mounted part that takes room in the cabinet and that the assembly list prints: every one but a duct.
+    Listed,
     /// A part that needs holes made for it: it mounts in a cut-out of a door or a wall, or is screwed on.
     Cutout,
     /// A placed part that stands behind a door, not in its cut-out: the closed door must clear what is in front of it.
@@ -198,6 +205,9 @@ pub enum Has {
     /// An [`Has::Electric`] device whose supply voltage a feature reads, but not a solenoid valve: its voltage is its
     /// coil's, asked once, as Coil voltage (doc 07 §5.14, `fluid.coil`).
     Supply,
+    /// An [`Has::Electric`] device with a pin that gives a voltage, by itself or by its piece: a power supply, a battery, a
+    /// transformer. Not a PLC module, whose outputs switch a supply that is another one.
+    Gives,
     /// A part with a PLC section: a module or a station.
     Plc,
     /// A part that holds cylinder data: a cylinder, a gripper, a rotary drive (doc 11 §2.6).
@@ -230,6 +240,16 @@ impl Has {
             ),
             // An accessory (a plug, a bridge, an end plate) is placed with what it goes with, never on its own.
             Has::Placed => Has::Mounted.holds(p, pieces) && !matches!(p.kind, K::Duct | K::Accessory),
+            Has::Stands => Has::Placed.holds(p, pieces) && Has::Listed.holds(p, pieces),
+            Has::Reaches => {
+                Has::Placed.holds(p, pieces)
+                    && p.mech.as_ref().and_then(|m| m.mount_kind.as_ref()) != Some(&MountKind::None)
+            }
+            Has::Listed => {
+                Has::Mounted.holds(p, pieces)
+                    && p.kind != K::Duct
+                    && (p.mech.as_ref().and_then(|m| m.mount_kind.as_ref())).is_none_or(MountKind::mounts)
+            }
             Has::Cutout => matches!(
                 p.mech.as_ref().and_then(|m| m.mount_kind.as_ref()),
                 Some(MountKind::DoorCutout | MountKind::Screw)
@@ -293,6 +313,14 @@ impl Has {
                         pneumatic_kind(p, pieces),
                         Some(PneuKind::Valve | PneuKind::TerminalValve)
                     )
+            }
+            Has::Gives => {
+                let gives = |c: &ew_schema::CpData| {
+                    (c.output.as_ref()).is_some_and(|o| o.voltage > ew_units::Dec3::ZERO)
+                };
+                Has::Electric.holds(p, pieces)
+                    && !Has::Plc.holds(p, pieces)
+                    && (p.cp_pattern.iter().any(gives) || pieces.has_output(p))
             }
             Has::Plc => p.sections.plc.is_some(),
             Has::Cylinder => p.sections.fluid.as_ref().is_some_and(|f| f.cylinder.is_some()),
@@ -1069,10 +1097,12 @@ impl Has {
             | Has::StemFitting
             | Has::StemlessFitting
             | Has::Electric
-            | Has::Supply => key!("part-not-here-kind"),
+            | Has::Supply
+            | Has::Gives => key!("part-not-here-kind"),
             Has::Mounted => key!("part-not-here-mounted"),
             Has::Brings => key!("part-not-here-brings"),
             Has::Placed => key!("part-not-here-placed"),
+            Has::Stands | Has::Reaches | Has::Listed => key!("part-not-here-stands"),
             Has::Cutout => key!("part-not-here-cutout"),
             Has::Behind => key!("part-not-here-behind"),
             Has::Pinned => key!("part-not-here-pins"),
@@ -1348,6 +1378,31 @@ mod tests {
             std::fs::write(dir.join("part-fields.json"), &text).expect("part-fields.json");
         }
         assert!(text.contains("\"Mounting plate\""), "{text}");
+    }
+
+    /// A part that is not mounted takes no room in the cabinet: no size is asked of it, and its fields stay to be typed.
+    #[test]
+    fn a_part_that_is_not_mounted_lacks_no_size() {
+        const SIZES: [&str; 3] = ["mech.width", "mech.height", "mech.depth"];
+        let sizes = |mount: Option<&str>| {
+            let p = part("device", serde_json::json!({"mech": {"mount_kind": mount}}));
+            let lacks = lacks(&p, &Pieces::default());
+            let lacks = |path: &&str| (lacks.iter().flat_map(|l| &l.fields)).any(|f| f.path == *path);
+            let asked: Vec<&str> = SIZES.into_iter().filter(lacks).collect();
+            let shown = fields_of(&p, &Pieces::default())
+                .iter()
+                .any(|f| f.path == "mech.width");
+            (asked, shown)
+        };
+        assert_eq!(sizes(Some("ts35x7_5")), (SIZES.to_vec(), true));
+        assert_eq!(
+            sizes(None),
+            (SIZES.to_vec(), true),
+            "nobody has said how it mounts"
+        );
+        assert_eq!(sizes(Some("none")), (vec![], true));
+        // A contact block takes no place of its own; the closed door has to clear it behind its operator.
+        assert_eq!(sizes(Some("on_parent")), (vec!["mech.depth"], true));
     }
 
     #[test]

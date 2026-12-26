@@ -766,7 +766,7 @@ fn a_sensor_plugs_into_the_input_module_of_the_terminal_that_drives_it() {
     let set = q.get::<ew_reports::BlockRows>(block);
     let rows: Vec<Vec<String>> = (0..set.rows.len())
         .map(|i| ew_reports::csv::row_texts(&q, &set, i))
-        .filter(|r| r.iter().any(|c| c == &held))
+        .filter(|r| r.contains(&format!("+FLD{held}")))
         .collect();
     // Station, slot, address, target and state.
     let cells: Vec<[&str; 5]> = (rows.iter())
@@ -774,7 +774,13 @@ fn a_sensor_plugs_into_the_input_module_of_the_terminal_that_drives_it() {
         .collect();
     assert_eq!(
         cells,
-        [["-201K1", "1", first.address.as_str(), held.as_str(), "used"]]
+        [[
+            "+CAB-201K1",
+            "1",
+            first.address.as_str(),
+            &format!("+FLD{held}"),
+            "used"
+        ]]
     );
     drop(q);
     // The module deleted: the sensor is free again, and EW-FL-017 names it; one undo brings both back.
@@ -898,16 +904,19 @@ fn an_input_cell_holds_its_address_and_connected_through_names_the_way() {
         let lang: ew_mltext::LangTag = lang.parse().expect("a language");
         t.text_for(&lang).map(|w| w.to_string()).unwrap_or_default()
     };
+    let short = ew_derive::short_names(&q);
     let cells: Vec<[String; 5]> = (q.get::<ew_derive::ActuatorRows>(()).iter())
         .flat_map(|r| r.sensors.iter().map(move |c| (r, c)))
         .filter(|(_, c)| c.at == Some(SensorPosition::Retracted))
         .map(|(r, c)| {
+            let input = ew_derive::input_text(&q, c.sensor, c.input.as_ref(), &short);
+            let through = ew_derive::through_words(&q, c.sensor, c.input.as_ref(), &short);
             [
-                r.tag.clone(),
-                words(&c.input_text, "en-GB"),
-                words(&c.input_text, "nl-NL"),
-                words(&c.through, "en-GB"),
-                words(&c.through, "nl-NL"),
+                ew_derive::short_tag(&q, r.device),
+                words(&input, "en-GB"),
+                words(&input, "nl-NL"),
+                words(&through, "en-GB"),
+                words(&through, "nl-NL"),
             ]
         })
         .collect();
@@ -931,7 +940,6 @@ fn an_input_cell_holds_its_address_and_connected_through_names_the_way() {
         ]
         .map(|r| r.map(str::to_owned))
     );
-    drop(q);
     let m2 = device(&s, "-201M2");
     assert_eq!(
         ["retracted_input", "retracted_through"].map(|c| table_cell(&s, m2, c)),
@@ -994,7 +1002,7 @@ fn connected_through_follows_a_wire_through_its_junction() {
         .find(|r| r.device == m1)
         .and_then(|r| r.sensors.iter().find(|c| c.at == Some(SensorPosition::Retracted)))
         .and_then(|c| {
-            c.through
+            ew_derive::through_words(&q, c.sensor, c.input.as_ref(), &ew_derive::short_names(&q))
                 .text_for(&"en-GB".parse().expect("a language"))
                 .map(|w| w.to_string())
         })
@@ -1045,7 +1053,7 @@ fn the_window_shows_a_cylinder_s_sensors_and_sets_their_part() {
         !keys.contains(&"tubes"),
         "the printed list keeps the tubes: {keys:?}"
     );
-    assert_eq!(table_cell(&s, m1, "retracted"), b1_tag);
+    assert_eq!(table_cell(&s, m1, "retracted"), format!("+FLD{b1_tag}"));
     assert_eq!(table_cell(&s, m1, "retracted_input"), "not connected");
     assert_eq!(table_cell(&s, m1, "sensor_part"), "OWN-CYS-1");
     // The Sensor part cell: the starter's mountable part replaces the sensor's own.
@@ -1685,10 +1693,12 @@ fn blocks_keep_to_the_rule(s: &Session, cylinders: &[Id<Device>; 2], sensors: &[
                 .map(|(_, p)| p)
                 .collect();
             assert!(free.is_empty(), "{who}: lies on another while {free:?} is free");
-            // The finding names the block's owner, or its tag or address as the text another lies on.
+            // The finding names the block's owner, or a line of it as the text another lies on.
             let names = |t: &String| {
                 t.contains(&format!(" of {}", words[0]))
-                    || words[..2].iter().any(|w| t.contains(&format!("“{w}”")))
+                    || words
+                        .iter()
+                        .any(|w| t.contains(&format!("{}”", w.trim_start_matches("∞ "))))
             };
             assert!(
                 named.iter().any(names),

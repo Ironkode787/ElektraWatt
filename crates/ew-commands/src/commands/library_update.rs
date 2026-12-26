@@ -5,7 +5,6 @@
 //! doc 07 §4.5 ([`classify_update`]), which the session's update plan shows on the card.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
 
 use ew_ids::Id;
 use ew_model::{AnyKey, AnyRow, EndpointKey};
@@ -13,18 +12,17 @@ use ew_schema::{
     AnyId, Device, FnDef, Function, FunctionKind, LibCopy, LibDocument, Medium, MediumDef, Page, Part,
     PotentialDef, Representation, Sha256, SymbolDef, TemplateFn, template_entry_of_function,
 };
-use ew_units::Pt2;
+use ew_units::{Nm, Pt2};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::command::{Command, Outcome};
-use crate::commands::connection::follow_moved_cps;
+use crate::commands::connection::{WayOut, follow_moved_cps_leaving};
 use crate::commands::library::{check_copy, read_copy};
 use crate::error::CmdError;
 use crate::geometry::{RepCp, rep_cps, sub};
 use crate::meta::CommandMeta;
-use crate::normalise::entry_after;
 use crate::normalise::part_functions::{FollowedEnds, followed, followed_ends, piece_pairs};
 use crate::proxy::UuidS;
 use crate::tx::TxBuilder;
@@ -480,9 +478,9 @@ fn named_items(doc: &LibDocument) -> BTreeSet<(ew_schema::Kind, AnyId)> {
 }
 
 /// The functions whose CP endpoints a copy defines (see [`UpdateLibraryCopies`]).
-fn affected_functions(tx: &TxBuilder<'_>, doc: &LibDocument) -> Vec<Id<Function>> {
+fn affected_functions(tx: &TxBuilder<'_>, held: &LibDocument, new: &LibDocument) -> Vec<Id<Function>> {
     let mut out = BTreeSet::new();
-    match doc {
+    match held {
         LibDocument::Fndef(c) => {
             let id: Id<ew_schema::FnDef> = c.id;
             for f in tx.iter::<Function>() {
@@ -493,6 +491,8 @@ fn affected_functions(tx: &TxBuilder<'_>, doc: &LibDocument) -> Vec<Id<Function>
         }
         LibDocument::Part(c) => {
             let id: Id<Part> = c.id;
+            let gains_pins = c.item.cp_pattern.is_empty()
+                && matches!(new, LibDocument::Part(n) if !n.item.cp_pattern.is_empty());
             let template: BTreeSet<Id<ew_schema::FnDef>> = c
                 .item
                 .function_template
@@ -507,11 +507,15 @@ fn affected_functions(tx: &TxBuilder<'_>, doc: &LibDocument) -> Vec<Id<Function>
                     let Some(func) = tx.get::<Function>(f) else {
                         continue;
                     };
-                    // A box takes a part's pattern only from its device's own part.
+                    let group = func.added.filter(|n| d.parts.iter().any(|u| u.added == Some(*n)));
+                    let in_group = d.parts.iter().any(|u| u.part.copy == id && u.added == group);
+                    // A box takes its pins from its own part-use group, including when a pinless part or placeholder
+                    // gains pins for the first time.
                     let pattern = matches!(func.kind, FunctionKind::BlackBox)
-                        && !c.item.cp_pattern.is_empty()
-                        && d.parts.iter().any(|u| u.part.copy == id && u.added.is_none());
-                    if template.contains(&func.def) || pattern {
+                        && in_group
+                        && (!c.item.cp_pattern.is_empty()
+                            || gains_pins && crate::normalise::part_functions::is_bare_box(tx, &func));
+                    if (template.contains(&func.def) && in_group) || pattern {
                         out.insert(f);
                     }
                 }
@@ -610,7 +614,7 @@ fn piece_moves(
         .added
         .is_some_and(|n| device.parts.iter().any(|u| u.added == Some(n)));
     let main = func.role == ew_schema::FnRole::Main;
-    let n = entry_after(&new.function_template, Some(pairs), was, main, added);
+    let n = ew_derive::part_lay::entry_after(&new.function_template, Some(pairs), was, main, added);
     let FollowedEnds {
         same,
         old,
@@ -696,12 +700,76 @@ fn function_moves(
         .collect()
 }
 
-/// The moves accumulated across one `library.update` (or `part.edit_copy`): the CP remap, the blocked pins (each entry
-/// once, though several copies, a symbol and its FnDef, reach the same pin), the positional-rename notices, and the
-/// function endpoints already noticed as renamed so a rename appears once across copies.
+/// How a pinless part or placeholder gaining pins pairs a bare box's own pin names (`BoxCp.name`): asks the one
+/// owner `ew_derive::part_pins` by name alone (no positional fallback, no rename notice). Returns `(moves, entry)`
+/// when `f` is a bare box whose held part named no pins and whose new part names pins.
+fn pinless_box_moves(
+    tx: &TxBuilder<'_>,
+    f: Id<Function>,
+    held: &Part,
+    new: &Part,
+) -> Option<(Vec<CpMove>, Option<usize>)> {
+    if !held.cp_pattern.is_empty() || new.cp_pattern.is_empty() {
+        return None;
+    }
+    let func = tx.get::<Function>(f)?;
+    if !crate::normalise::part_functions::is_bare_box(tx, &func) {
+        return None;
+    }
+    let base = ew_derive::Q::new(tx.base_model());
+    let own = ew_derive::own_function(&base, f, None)?;
+    let synthetic = if new.function_template.is_empty() {
+        let def = tx.get::<LibCopy<FnDef>>(func.def)?;
+        let mut p = new.clone();
+        p.function_template = vec![TemplateFn {
+            fndef: ew_schema::LibRef {
+                library: ew_ids::Id::from_uuid(def.library_id.as_uuid()),
+                item: ew_ids::Id::from_uuid(def.item_id.as_uuid()),
+                version_req: "*".to_owned(),
+                extra: ew_schema::Extra::new(),
+            },
+            main: true,
+            cps: new.cp_pattern.iter().map(|c| c.idx).collect(),
+            symbol: None,
+            extra: ew_schema::Extra::new(),
+        }];
+        Some(p)
+    } else {
+        None
+    };
+    let effective = synthetic.as_ref().unwrap_or(new);
+    let pieces = ew_derive::part_pins(std::slice::from_ref(&own), effective, &|r| {
+        let copy: Id<FnDef> = ew_ids::v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
+        tx.get::<LibCopy<FnDef>>(copy).map(|c| c.item.clone())
+    });
+    let taken = pieces.into_iter().next().flatten()?;
+    let entry = (synthetic.is_none() && taken.entry < new.function_template.len()).then_some(taken.entry);
+    let moves = taken
+        .pins
+        .into_iter()
+        .map(|(endpoint, target)| {
+            let name = own
+                .points
+                .iter()
+                .find(|(idx, ..)| *idx == endpoint)
+                .map(|(_, own_name, _)| own_name.clone())
+                .unwrap_or_else(|| endpoint.to_string());
+            (endpoint, name, target.map(|(to, _)| to), None)
+        })
+        .collect();
+    Some((moves, entry))
+}
+
+/// The moves accumulated across one `library.update` (or `part.edit_copy`): the CP remap, the unwired endpoints that
+/// leave the part (so `follow_part_boxes` drops them rather than letting them collide), the template entries taken by
+/// bare boxes whose part gained pins, the blocked pins (each entry once, though several copies, a symbol and its FnDef,
+/// reach the same pin), the positional-rename notices, and the function endpoints already noticed as renamed so a
+/// rename appears once across copies.
 #[derive(Default)]
 pub(crate) struct PinMoveOut {
     pub(crate) remap: BTreeMap<(Id<Function>, u16), u16>,
+    pub(crate) dropped: BTreeSet<(Id<Function>, u16)>,
+    pub(crate) settled_entries: Vec<(Id<Function>, usize)>,
     pub(crate) blocked: Vec<TextArg>,
     pub(crate) renamed: Vec<Text>,
     seen_renamed: BTreeSet<(Id<Function>, u16)>,
@@ -752,10 +820,17 @@ pub(crate) fn pin_moves(
         (LibDocument::Part(h), LibDocument::Part(c)) => piece_pairs(tx, &h.item, &c.item),
         _ => Vec::new(),
     };
-    for f in affected_functions(tx, held) {
+    for f in affected_functions(tx, held, new) {
         let moves = match (held, new) {
             (LibDocument::Part(h), LibDocument::Part(c)) => {
-                piece_moves(tx, f, h, &c.item, &pairs, (explicit, &target))
+                if let Some((box_moves, entry)) = pinless_box_moves(tx, f, &h.item, &c.item) {
+                    if let Some(entry) = entry {
+                        out.settled_entries.push((f, entry));
+                    }
+                    Some((true, box_moves))
+                } else {
+                    piece_moves(tx, f, h, &c.item, &pairs, (explicit, &target))
+                }
             }
             _ => None,
         };
@@ -776,15 +851,20 @@ pub(crate) fn pin_moves(
                 None => {
                     // The pin by its printed designation, an interruption point's by its name; an entry another copy
                     // or another segment of the same wire gave already is not listed again.
-                    for what in attached(tx, f, endpoint) {
-                        let entry: TextArg = text!(
-                            "refusal-library-update-blocked-pin",
-                            crate::words::cp(tx, f, endpoint),
-                            what
-                        )
-                        .into();
-                        if !out.blocked.contains(&entry) {
-                            out.blocked.push(entry);
+                    let on = attached(tx, f, endpoint);
+                    if on.is_empty() {
+                        out.dropped.insert((f, endpoint));
+                    } else {
+                        for what in on {
+                            let entry: TextArg = text!(
+                                "refusal-library-update-blocked-pin",
+                                crate::words::cp(tx, f, endpoint),
+                                what
+                            )
+                            .into();
+                            if !out.blocked.contains(&entry) {
+                                out.blocked.push(entry);
+                            }
                         }
                     }
                 }
@@ -818,6 +898,17 @@ pub(crate) fn pin_moves(
 
 /// What is attached at a function CP: connections, potential and medium definitions, bonds and channel bindings, in words.
 pub(crate) fn attached(tx: &TxBuilder<'_>, f: Id<Function>, ep: u16) -> Vec<Text> {
+    attached_except_module(tx, None, f, ep)
+}
+
+/// [`attached`], leaving out the channels of `skip_module` (a PLC module's own channels are carried by
+/// `module_pin_binding` before `part_functions` runs).
+pub(crate) fn attached_except_module(
+    tx: &TxBuilder<'_>,
+    skip_module: Option<Id<Device>>,
+    f: Id<Function>,
+    ep: u16,
+) -> Vec<Text> {
     let at = EndpointKey::Cp(f, ep);
     let mut out = Vec::new();
     out.extend(
@@ -848,6 +939,9 @@ pub(crate) fn attached(tx: &TxBuilder<'_>, f: Id<Function>, ep: u16) -> Vec<Text
     out.extend(
         tx.channels_at_cp(f, ep)
             .into_iter()
+            .filter(|c| {
+                skip_module.is_none_or(|m| tx.get::<ew_schema::Channel>(*c).is_none_or(|ch| ch.module != m))
+            })
             .map(|c| crate::words::channel(tx, c)),
     );
     out
@@ -859,9 +953,6 @@ pub fn attached_to(model: &ew_model::Model, f: Id<Function>, ep: u16) -> Vec<Tex
     let mut ids = ew_ids::SystemSource;
     attached(&TxBuilder::new(model, &mut ids), f, ep)
 }
-
-/// The function CPs an update moves: (function, old endpoint) → new endpoint.
-type Remap = BTreeMap<(Id<Function>, u16), u16>;
 
 /// One copy to update: the held document, the new document, its key, and whether the hash changed.
 type Update = (LibDocument, LibDocument, AnyKey, bool);
@@ -884,9 +975,10 @@ impl Command for UpdateLibraryCopies {
             tx.put_row(row);
         }
         // With the function definitions its new pieces name, which the pairing of the pieces reads.
-        let (remap, renamed) = self.pin_remap(tx, &updates, &seen)?;
-        // The representations of an updated symbol, with where their CPs stand before the update: the routes of their
-        // connections follow the CPs the new drawing moves.
+        let (moves, renamed) = self.pin_remap(tx, &updates, &seen)?;
+        let (remap, dropped, settled_entries) = (moves.remap, moves.dropped, moves.settled_entries);
+        // The representations of an updated symbol or a function whose CPs remap, with where their CPs stand before the
+        // update: the routes of their connections follow the CPs that move.
         let symbols: BTreeSet<Id<SymbolDef>> = updates
             .iter()
             .filter_map(|(_, new, _, changed)| match new {
@@ -894,15 +986,8 @@ impl Command for UpdateLibraryCopies {
                 _ => None,
             })
             .collect();
-        let drawn: Vec<(Arc<Representation>, Vec<RepCp>)> = tx
-            .iter::<Representation>()
-            .into_iter()
-            .filter(|r| symbols.contains(&r.symbol))
-            .map(|r| {
-                let cps = rep_cps(tx, &r);
-                (r, cps)
-            })
-            .collect();
+        let drawn = drawn_before(tx, &symbols, &remap);
+        drop_gone_overrides(tx, &dropped)?;
         apply_remap(tx, &remap)?;
         let mut parts: Vec<Id<ew_schema::Part>> = Vec::new();
         for (_, new, _, changed) in updates {
@@ -917,9 +1002,14 @@ impl Command for UpdateLibraryCopies {
             };
             tx.put_row(row);
         }
+        for (f, entry) in &settled_entries {
+            if tx.get::<Function>(*f).is_some_and(|x| x.template_entry.is_none()) {
+                tx.update::<Function>(*f, |x| x.template_entry = u16::try_from(*entry).ok())?;
+            }
+        }
         // The drawn boxes of an updated part's devices take its pins and sockets, each kept pin under its new index.
         for part in parts {
-            crate::commands::box_follow::follow_part_boxes(tx, part, &remap)?;
+            crate::commands::box_follow::follow_part_boxes(tx, part, &remap, &dropped)?;
             crate::commands::box_follow::follow_bus_symbols(tx, part)?;
         }
         follow_drawn_cps(tx, drawn, &remap)?;
@@ -1023,7 +1113,7 @@ impl UpdateLibraryCopies {
         tx: &TxBuilder<'_>,
         updates: &[Update],
         seen: &BTreeSet<AnyKey>,
-    ) -> Result<(Remap, Vec<Text>), CmdError> {
+    ) -> Result<(PinMoveOut, Vec<Text>), CmdError> {
         let name = Self::NAME;
         // the explicit mappings, by copy
         let mut maps: BTreeMap<AnyId, (usize, &CpMapParam)> = BTreeMap::new();
@@ -1067,7 +1157,7 @@ impl UpdateLibraryCopies {
             ));
         }
         let notices = out.take_notices();
-        Ok((out.remap, notices))
+        Ok((out, notices))
     }
 
     /// The closure documents to embed, each checked, given once and not held; refused when a changed copy's new
@@ -1135,15 +1225,54 @@ impl UpdateLibraryCopies {
     }
 }
 
-/// The routes of the connections at the representations of an updated symbol follow the CPs the new drawing moves
-/// (`drawn`: each representation with where its CPs stood before the update; `remap`: the CPs' new indices).
-fn follow_drawn_cps(
+/// The representations whose CPs may move during `library.update` or `part.edit_copy` (those drawn by an updated
+/// symbol, or drawing a function in `remap`; black boxes and bus symbols are followed by `box_follow`), each with where
+/// its CPs stand before the update.
+pub(crate) fn drawn_before(
+    tx: &TxBuilder<'_>,
+    symbols: &BTreeSet<Id<SymbolDef>>,
+    remap: &BTreeMap<(Id<Function>, u16), u16>,
+) -> Vec<(Id<Representation>, Vec<RepCp>)> {
+    let remapped: BTreeSet<Id<Function>> = remap.keys().map(|(f, _)| *f).collect();
+    if symbols.is_empty() && remapped.is_empty() {
+        return Vec::new();
+    }
+    tx.iter::<Representation>()
+        .into_iter()
+        .filter(|r| symbols.contains(&r.symbol) || r.functions.iter().any(|f| remapped.contains(f)))
+        .filter(|r| {
+            let sym = tx.get::<LibCopy<SymbolDef>>(r.symbol);
+            let is_box = r.box_.is_some() && sym.as_ref().is_some_and(|s| s.item.cps.is_empty());
+            let is_bus = sym.as_ref().is_some_and(|s| ew_derive::is_bus_copy(&s.item));
+            !is_box && !is_bus
+        })
+        .map(|r| {
+            let cps = rep_cps(tx, &r);
+            (r.id, cps)
+        })
+        .collect()
+}
+
+/// The routes of the connections at `drawn` (captured by [`drawn_before`]) follow the CPs that move in the update or
+/// pin remap (`remap`: the CPs' new indices), leaving along a CP's new direction and round its symbol's body where the
+/// direction changed.
+pub(crate) fn follow_drawn_cps(
     tx: &mut TxBuilder<'_>,
-    drawn: Vec<(Arc<Representation>, Vec<RepCp>)>,
+    drawn: Vec<(Id<Representation>, Vec<RepCp>)>,
     remap: &BTreeMap<(Id<Function>, u16), u16>,
 ) -> Result<(), CmdError> {
-    for (rep, before) in drawn {
-        let mut moves: BTreeMap<(Id<Function>, u16), Pt2> = BTreeMap::new();
+    type PageMoves = (
+        BTreeMap<(Id<Function>, u16), Pt2>,
+        BTreeMap<(Id<Function>, u16), WayOut>,
+    );
+    let mut by_page: BTreeMap<Id<Page>, PageMoves> = BTreeMap::new();
+    for (rid, before) in drawn {
+        let Some(rep) = tx.get::<Representation>(rid) else {
+            continue;
+        };
+        let body = crate::geometry::rep_body(tx, &rep)
+            .map(|[x0, y0, x1, y1]| (Pt2::new(Nm(x0), Nm(y0)), Pt2::new(Nm(x1), Nm(y1))));
+        let (moves, outs) = by_page.entry(rep.page).or_default();
         for a in rep_cps(tx, &rep) {
             let Some(b) = before.iter().find(|b| {
                 b.function == a.function && remap.get(&(b.function, b.idx)).copied().unwrap_or(b.idx) == a.idx
@@ -1155,10 +1284,15 @@ fn follow_drawn_cps(
             {
                 moves.entry((a.function, a.idx)).or_insert(d);
             }
+            if let Some(out) = a.out.filter(|o| Some(*o) != b.out) {
+                outs.entry((a.function, a.idx)).or_insert((out, body));
+            }
         }
-        if !moves.is_empty() {
-            let grid = tx.require::<Page>(rep.page)?.grid;
-            follow_moved_cps(tx, rep.page, grid, &moves, text!("refusal-move-what-update"))?;
+    }
+    for (page, (moves, outs)) in by_page {
+        if !moves.is_empty() || !outs.is_empty() {
+            let grid = tx.require::<Page>(page)?.grid;
+            follow_moved_cps_leaving(tx, page, grid, &moves, &outs, text!("refusal-move-what-update"))?;
         }
     }
     Ok(())
@@ -1172,6 +1306,60 @@ fn held_sha_of(doc: &LibDocument) -> Option<Sha256> {
     doc.copy_meta().map(|c| c.sha256)
 }
 
+/// Drops `cp_overrides` on endpoints that leave their part (`dropped`), before [`apply_remap`] so they never collide
+/// with another pin taking the freed index; user-typed renames emit `notice-pin-name-gone`.
+pub(crate) fn drop_gone_overrides(
+    tx: &mut TxBuilder<'_>,
+    dropped: &BTreeSet<(Id<Function>, u16)>,
+) -> Result<(), CmdError> {
+    if dropped.is_empty() {
+        return Ok(());
+    }
+    let base_q = ew_derive::Q::new(tx.base_model());
+    let functions: BTreeSet<Id<Function>> = dropped.iter().map(|(f, _)| *f).collect();
+    for f in functions {
+        let Some(func) = tx.get::<Function>(f) else {
+            continue;
+        };
+        if func.cp_overrides.is_empty() {
+            continue;
+        }
+        let mut drop_any = false;
+        let dev_name = func
+            .device
+            .map(|d| crate::words::device(tx, d))
+            .unwrap_or_else(|| crate::words::function(tx, f));
+        for o in func.cp_overrides.iter() {
+            if dropped.contains(&(f, o.idx)) {
+                drop_any = true;
+                if let (Some(renamed), false) = (&o.designation, o.by_program) {
+                    let old_name = ew_derive::base_cp_designation(&base_q, f, o.idx)
+                        .unwrap_or_else(|| o.idx.to_string());
+                    tx.notice(text!(
+                        "notice-pin-name-gone",
+                        dev_name.clone(),
+                        old_name,
+                        renamed.as_str()
+                    ));
+                }
+            }
+        }
+        if drop_any {
+            let kept: Vec<_> = func
+                .cp_overrides
+                .iter()
+                .filter(|o| !dropped.contains(&(f, o.idx)))
+                .cloned()
+                .collect();
+            let kept = ew_schema::KeyedList::from_vec(kept).map_err(|e| {
+                CmdError::internal(format!("{}: CP overrides of {f}: {e}", UpdateLibraryCopies::NAME))
+            })?;
+            tx.update::<Function>(f, |x| x.cp_overrides = kept)?;
+        }
+    }
+    Ok(())
+}
+
 /// Moves every record at a CP `(function, old)` to `new` ([`TxBuilder::move_cps`]), and the functions' `cp_overrides`,
 /// each record once (a swap maps both ends from the state before).
 pub(crate) fn apply_remap(
@@ -1182,7 +1370,9 @@ pub(crate) fn apply_remap(
         return Ok(());
     }
     let functions: BTreeSet<Id<Function>> = remap.keys().map(|(f, _)| *f).collect();
-    tx.move_cps(&functions, &|f, i| (f, remap.get(&(f, i)).copied().unwrap_or(i)))?;
+    tx.move_cps(&functions, &BTreeSet::new(), &|f, i| {
+        (f, remap.get(&(f, i)).copied().unwrap_or(i))
+    })?;
     for f in functions {
         let func = tx.require::<Function>(f)?;
         if func.cp_overrides.is_empty() {

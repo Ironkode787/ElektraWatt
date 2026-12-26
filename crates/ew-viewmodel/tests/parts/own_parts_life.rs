@@ -1250,6 +1250,12 @@ fn what_it_is_finds_a_piece_by_its_words_in_both_languages_and_its_keywords() {
     // A main contact is no piece of its own (a main switch is: its keyword starts with "main").
     let main = found(&mut s, "main contact");
     assert!(main.is_empty(), "{main:?}");
+    // The program keeps a cylinder and a coil's valve as a pole: no word for either.
+    let pole = found(&mut s, "pole");
+    assert!(
+        pole.iter().all(|c| !c.words.to_lowercase().contains("cylinder")),
+        "{pole:?}"
+    );
     s.shutdown();
 }
 
@@ -1312,6 +1318,69 @@ fn a_wires_part_row_takes_a_kept_part_by_its_number() {
     assert_eq!(out, Outcome::Done, "{}", said(&s));
     let text = s.describe();
     assert!(text.contains("EX-WR-1"), "the wire takes his part: {text}");
+    s.shutdown();
+}
+
+/// R2-30: a wire's Part chooser (and a potential definition's wire part) offers only wire parts — never enclosures,
+/// CPUs, relays, cables or tubes — including library wire parts and a user-made wire part.
+#[test]
+fn a_wires_part_chooser_offers_only_wire_parts() {
+    let tmp = Tmp::new("wire-part-chooser");
+    let mut s = tmp.sample_in(Mode::Headless, true, "102");
+    project_parts(
+        &mut s,
+        &tmp,
+        "EX-WR-2,Example,EX-WR-2,wire,,Wire 1.0 GY,m,,,,,,,,,,,\n",
+    );
+    done(&mut s, "page.goto", json!({"folio": "102"}));
+    done(
+        &mut s,
+        "select.set",
+        json!({"refs": ["wire:-102F1:2 -> -X1021:1/a"]}),
+    );
+    done(
+        &mut s,
+        "props.edit",
+        json!({"row": "connection/derived.wire_part"}),
+    );
+    let choices = s
+        .property_grid()
+        .choices()
+        .expect("wire part choices")
+        .items
+        .clone();
+    assert!(
+        choices.iter().any(|(w, _)| w.starts_with("EX-WR-2 ")),
+        "user wire part offered: {choices:?}"
+    );
+    assert!(
+        choices.iter().any(|(w, _)| w.starts_with("EW-GEN-WIRE-")),
+        "starter wire parts offered: {choices:?}"
+    );
+    assert!(
+        choices
+            .iter()
+            .all(|(w, _)| w.starts_with("EX-WR-2 ") || w.starts_with("EW-GEN-WIRE-")),
+        "only wire parts offered (no enclosures, CPUs or devices): {choices:?}"
+    );
+    done(&mut s, "props.cancel", json!({}));
+    // Typing a non-wire part (enclosure) into the wire part row is refused; a library wire part is accepted.
+    let bad = s.dispatch(
+        "props.set",
+        &json!({"row": "connection/derived.wire_part", "value": "EW-GEN-ENC-1"}),
+    );
+    let Outcome::Failed { message } = bad else {
+        panic!("an enclosure is no wire part: {bad:?}");
+    };
+    assert_eq!(
+        message,
+        "EW-GEN-ENC-1 is a part of another kind: choose one from the list"
+    );
+    let good = s.dispatch(
+        "props.set",
+        &json!({"row": "connection/derived.wire_part", "value": "EW-GEN-WIRE-1.5-BK"}),
+    );
+    assert_eq!(good, Outcome::Done, "{}", said(&s));
     s.shutdown();
 }
 

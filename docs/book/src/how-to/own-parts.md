@@ -52,9 +52,11 @@ beside Save: the next size opens with everything but the number and the cross-se
 2. The **Pin pattern** gives the pin of channel n: `{n+1}` gives the pins 1 to 8, `X2:{n+1}` gives X2:1 to X2:8. The
    line under it shows the first and the last pin ("Channel 0 → pin 1 … channel 7 → pin 8"), so that a wrong pattern
    shows before you save, and the next line the input or output bits the card occupies.
-3. Type the supply pins (**Supply L+ pin**, **Supply M pin**) when the card has them, and the **Allowed slots**
+3. For outputs, type at **Gives** in the table of the pins what each output switches, such as `24 V DC`: its wires then
+   take the colour of a signal of that voltage.
+4. Type the supply pins (**Supply L+ pin**, **Supply M pin**) when the card has them, and the **Allowed slots**
    (`1-8, 10`) when the data sheet restricts them. **Save**.
-4. Place the card beside the CPU from the device browser: it stands as a box with its pins, joins the project's CPU,
+5. Place the card beside the CPU from the device browser: it stands as a box with its pins, joins the project's CPU,
    and its channels are addressed and bound to their pins. The catalogue of a station's rack (**Rack…**) offers it as
    a module.
 
@@ -103,10 +105,11 @@ switch, 8 ports) and EW-GEN-PND-1 (a PROFINET device, 2 ports).
 1. Open the part in Parts: from the list (type a part of its number, maker or description), or select a device and
    choose **Project ▸ Parts**, which opens on the device's part.
 2. A part of your own, in My parts or only in this project, opens ready to change. A starter part or a part of another
-   library is not yours to change: its fields show what it is, and **Make my own** starts a part of your own with its
+   library is not yours to change: its fields show what it is, and **Make my own from it** starts a part of your own with its
    data, which you save under a part number of your own. Where the project uses the other part (a device, a cable, the
    end brackets of a strip, a rail, the workshop stock), **Save and use for** gives yours to all of them and takes you
-   back to the page; **Save** only saves it.
+   back to the page; **Save** only saves it. The main button is the first where you came to Parts for that part
+   (**Edit part…**), and **Save** where you looked it up in the list.
 3. Change what you need and **Save**. One press: a part of My parts is saved there as its next version and the
    project's copy changes with it, in one step that one **Undo** takes back; a part only in this project changes in
    place. The message says what was saved and which devices use it ("CON-18-24 is saved in My parts. This project has
@@ -217,7 +220,7 @@ cylinder, whichever card it began from.
   a bistable valve gets a second coil, with pins B1 and B2 waiting greyed, and **Solenoids** under Pneumatics reads
   14, 12.
 - **A cylinder's piston and stroke are read from its type.** A type written series-piston-stroke, such as
-  CY-32-100-PPV-A, fills Piston diameter 32 and Stroke 100, each marked "Read from its type". A value you type
+  CY-32-100-PPV-A, fills Piston diameter 32 and Stroke 100, each marked "Its type … reads the same.". A value you type
   instead stays. **Mode of operation** shows greyed what the cylinder piece draws until you choose one.
 - **A valve terminal** has its **Kind** (Bus node or Multipin), its **Positions**, **Fewest positions** and **Most
   positions**, and **Solenoids per position**, which writes the outputs or the plug pins of every position.

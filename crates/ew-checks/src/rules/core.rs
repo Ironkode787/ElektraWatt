@@ -1046,7 +1046,7 @@ fn frozen(q: &Q, t: &Target) -> bool {
     t.kind == Kind::Device
         && q.devices()
             .get(t.id.cast::<Device>())
-            .is_some_and(|d| d.tag.frozen.is_some())
+            .is_some_and(|d| d.frozen_tag().is_some())
 }
 
 /// The keeper order of a group (doc 15 §6.4): (1) a device with a frozen tag first; (3) then the older

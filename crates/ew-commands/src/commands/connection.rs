@@ -23,6 +23,7 @@ use serde_json::Value;
 use crate::command::{Command, Outcome};
 use crate::commands::assign::embed_closure;
 use crate::commands::common::EndpointParam;
+use crate::commands::junction_order::settle_junctions;
 use crate::error::CmdError;
 use crate::geometry::{require_on_grid, require_route, require_split_point};
 use crate::meta::CommandMeta;
@@ -67,7 +68,7 @@ fn resolve_end(
 
 /// A new wire `new_wire` ending on a point `at` of `connection` (docs/design/06a-drafting.md §7.6): a new junction
 /// there, of the bevel form unless `dot` asks for the dot, the connection split at it, the junction's sequence
-/// `[W′, W″, new wire]`. The junction.
+/// `[W′, W″, new wire]` until the new wire has its route ([`settle_junctions`]). The junction.
 pub(crate) fn split_at(
     tx: &mut TxBuilder<'_>,
     connection: Id<Connection>,
@@ -125,46 +126,58 @@ pub(crate) fn split_at(
     Ok(junction)
 }
 
-/// The way a bevel junction points (docs/design/06a-drafting.md §2.3, §7.6): its stroke joins the arm of the second
-/// wire of its sequence (which leads to the terminal that carries two wires of the chain) and the first wire's arm
-/// where the two stand square, else the third's; `None` where the routes give no such pair (an unrouted arm, arms in
-/// one line).
-pub(crate) fn bevel_orient(tx: &TxBuilder<'_>, j: &Junction) -> Option<Orient2> {
-    let arm = |c: &Id<Connection>| -> Option<(i64, i64)> {
-        let c = tx.get::<Connection>(*c)?;
-        let r = &c.route;
-        let next = if r.first() == Some(&j.at) {
-            r.iter().find(|p| **p != j.at)?
-        } else if r.last() == Some(&j.at) {
-            r.iter().rev().find(|p| **p != j.at)?
-        } else {
-            return None;
-        };
-        let (dx, dy) = (next.x.0 - j.at.x.0, next.y.0 - j.at.y.0);
-        Some(if dx.abs() >= dy.abs() {
-            (dx.signum(), 0)
-        } else {
-            (0, dy.signum())
-        })
+/// The unit step connection `c` leaves junction `j` by, as its route is drawn; `None` for an unrouted one.
+pub(super) fn arm_step(j: &Junction, c: &Connection) -> Option<(i64, i64)> {
+    let r = &c.route;
+    let next = if r.first() == Some(&j.at) {
+        r.iter().find(|p| **p != j.at)?
+    } else if r.last() == Some(&j.at) {
+        r.iter().rev().find(|p| **p != j.at)?
+    } else {
+        return None;
     };
-    let arms: Vec<Option<(i64, i64)>> = j.sequence.iter().map(arm).collect();
-    let b = (*arms.get(1)?)?;
-    let square = |a: &(i64, i64)| a.0 * b.0 + a.1 * b.1 == 0;
-    let other = arms
-        .first()
-        .copied()
-        .flatten()
-        .filter(square)
-        .or_else(|| arms.get(2).copied().flatten().filter(square))?;
-    // At `r0` the bevel's stroke joins the left arm and the one below.
+    let (dx, dy) = (next.x.0 - j.at.x.0, next.y.0 - j.at.y.0);
+    Some(if dx.abs() >= dy.abs() {
+        (dx.signum(), 0)
+    } else {
+        (0, dy.signum())
+    })
+}
+
+/// Whether two arms stand square to each other.
+pub(super) fn square(a: (i64, i64), b: (i64, i64)) -> bool {
+    a.0 * b.0 + a.1 * b.1 == 0
+}
+
+/// The rotation (`R0`–`R270`) whose bevel stroke joins the two square unit directions `a` and `b`
+/// (at `R0` the bevel joins the left arm and the one below).
+pub(super) fn bevel_for_pair(a: (i64, i64), b: (i64, i64)) -> Option<Orient2> {
     Orient2::ALL[..4].iter().copied().find(|o| {
         let unit = |p: Pt2| (p.x.0, p.y.0);
         let pair = [
             unit(o.apply(Pt2::new(ew_units::Nm(-1), ew_units::Nm(0)))),
             unit(o.apply(Pt2::new(ew_units::Nm(0), ew_units::Nm(1)))),
         ];
-        pair.contains(&b) && pair.contains(&other)
+        pair.contains(&a) && pair.contains(&b)
     })
+}
+
+/// The way a bevel junction points (docs/design/06a-drafting.md §2.3, §7.6): its stroke joins the arm of the second
+/// wire of its sequence (which leads to the terminal that carries two wires of the chain) and the first wire's arm
+/// where the two stand square, else the third's; `None` where the routes give no such pair (an unrouted arm, arms in
+/// one line).
+pub(crate) fn bevel_orient(tx: &TxBuilder<'_>, j: &Junction) -> Option<Orient2> {
+    let arms: Vec<Option<(i64, i64)>> = (j.sequence.iter())
+        .map(|c| arm_step(j, &*tx.get::<Connection>(*c)?))
+        .collect();
+    let b = (*arms.get(1)?)?;
+    let other = arms
+        .first()
+        .copied()
+        .flatten()
+        .filter(|a| square(*a, b))
+        .or_else(|| arms.get(2).copied().flatten().filter(|a| square(*a, b)))?;
+    bevel_for_pair(b, other)
 }
 
 /// Sets the way each bevel junction of `junctions` points from the routes that meet at it ([`bevel_orient`]).
@@ -448,8 +461,9 @@ impl Connect {
         };
         let (kind, joint) = super::port_ends::drawn_kind(tx, &line)?;
         line.kind = kind;
+        let ends = [line.a.clone(), line.b.clone()];
         tx.insert(line)?;
-        point_bevels(tx, &made)?;
+        settle_junctions(tx, &made, &ends)?;
         Ok((new_id, joint))
     }
 }
@@ -907,6 +921,10 @@ impl Command for EditJunction {
             next.sequence = seq.clone();
         }
         tx.put(next);
+        // A bevel says which wires share a terminal: a new order turns it, unless the edit says how it stands.
+        if self.sequence.is_some() && self.style.is_none() {
+            point_bevels(tx, &[self.junction])?;
+        }
         Ok(Outcome::primary((Kind::Junction, self.junction.cast())))
     }
 }
@@ -1440,6 +1458,7 @@ impl Command for DrawToIp {
         let b = Endpoint::Cp(function, idx);
         require_route(tx, self.page, &a, &b, &self.route, "/route")?;
         let key = (Kind::Connection, new_id.cast());
+        let start = a.clone();
         tx.insert(Connection {
             id: new_id,
             v: 1,
@@ -1454,7 +1473,7 @@ impl Command for DrawToIp {
             computed: false,
             extra: Extra::new(),
         })?;
-        point_bevels(tx, &made)?;
+        settle_junctions(tx, &made, &[start])?;
         Ok(Outcome::primary(key))
     }
 }
@@ -1648,7 +1667,25 @@ pub(crate) fn follow_moved_cps(
     moves: &std::collections::BTreeMap<(Id<Function>, u16), Pt2>,
     what: Text,
 ) -> Result<(), CmdError> {
-    let functions: std::collections::BTreeSet<Id<Function>> = moves.keys().map(|(f, _)| *f).collect();
+    follow_moved_cps_leaving(tx, page, grid, moves, &Default::default(), what)
+}
+
+/// The new leaving direction of a moved CP and the symbol's bounding box on the page, for [`geometry::leave_along`].
+pub(crate) type WayOut = (Pt2, Option<(Pt2, Pt2)>);
+
+/// [`follow_moved_cps`], and each end at a CP of `outs` (function CP → its new leaving direction and the symbol's
+/// bounding box on `page`) then leaves along that direction (`geometry::leave_along`), going round the body where the
+/// stretched end pointed into it.
+pub(crate) fn follow_moved_cps_leaving(
+    tx: &mut TxBuilder<'_>,
+    page: Id<Page>,
+    grid: ew_units::Grid,
+    moves: &std::collections::BTreeMap<(Id<Function>, u16), Pt2>,
+    outs: &std::collections::BTreeMap<(Id<Function>, u16), WayOut>,
+    what: Text,
+) -> Result<(), CmdError> {
+    let functions: std::collections::BTreeSet<Id<Function>> =
+        moves.keys().chain(outs.keys()).map(|(f, _)| *f).collect();
     let mut connections: std::collections::BTreeSet<Id<Connection>> = Default::default();
     for f in functions {
         connections.extend(tx.connections_of_function(f));
@@ -1662,12 +1699,25 @@ pub(crate) fn follow_moved_cps(
             Endpoint::Cp(f, idx) => moves.get(&(*f, *idx)).copied(),
             _ => None,
         };
+        let out = |e: &Endpoint| match e {
+            Endpoint::Cp(f, idx) => outs.get(&(*f, *idx)).copied(),
+            _ => None,
+        };
         let (da, db) = (end(&c.a), end(&c.b));
-        if da.is_none() && db.is_none() {
+        let (oa, ob) = (out(&c.a), out(&c.b));
+        if da.is_none() && db.is_none() && oa.is_none() && ob.is_none() {
             continue;
         }
         let mut route = c.route.clone();
-        if crate::geometry::follow_ends(&mut route, grid, da, db).is_err() {
+        let followed = crate::geometry::follow_ends(&mut route, grid, da, db).and_then(|()| {
+            [(oa, true), (ob, false)]
+                .into_iter()
+                .filter_map(|(o, start)| Some((o?, start)))
+                .try_for_each(|((o, body), start)| {
+                    crate::geometry::leave_along(&mut route, grid, start, (o, body))
+                })
+        });
+        if followed.is_err() {
             return tx.reject(text!(
                 "refusal-move-route-out-of-range",
                 what.clone(),

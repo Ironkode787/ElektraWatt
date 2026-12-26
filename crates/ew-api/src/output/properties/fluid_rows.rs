@@ -1035,10 +1035,13 @@ pub(super) fn sensor_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
         let rows = q.get::<ew_derive::ActuatorRows>(());
         let row = rows.iter().find(|r| r.device == device);
         let driven = row
-            .filter(|r| !r.valve_text.is_empty())
-            .map(|r| match r.outputs.as_str() {
-                "" => r.valve_text.clone(),
-                outputs => format!("{}{sep}{outputs}", r.valve_text),
+            .filter(|r| !r.valves.is_empty())
+            .map(|r| {
+                let valves: Vec<String> = r.valves.iter().map(|v| ew_derive::short_tag(q, *v)).collect();
+                match r.outputs.as_str() {
+                    "" => valves.join(", "),
+                    outputs => format!("{}{sep}{outputs}", valves.join(", ")),
+                }
             })
             .unwrap_or_else(|| "—".to_owned());
         let valves: Vec<Value> = row

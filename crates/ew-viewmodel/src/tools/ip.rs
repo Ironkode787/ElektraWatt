@@ -15,6 +15,7 @@
 //! | floating | `Press` primary or `Activate`, the ghost's CP on a free grid point, or Alt held | floating | `Commit(ip.place …)`; sticky |
 //! | floating | `Press` primary or `Activate`, the ghost's CP on a pin | floating | `Commit(connection.draw_to_ip {a: the pin, route: []} …)`, an external point's with its `external`; on a box's upper or lower side the point stood off with its route (see below); sticky |
 //! | floating | `Press` primary or `Activate`, the ghost's CP on another interruption point | floating | refused by the host ([`IpTool::refusal`]): nothing committed, the ghost stays |
+//! | floating | another page shows ([`IpTool::go_on`]) | floating | its name, direction, star and external reference stay; the symbols are the new page's |
 //! | floating | `Escape` | — | `None` (the host returns to Select) |
 //!
 //! **The name** is the typed one, unchanged; else, while a point of the project waits for a partner of the tool's
@@ -50,6 +51,10 @@
 //! with `ip.place`. An external connection point connects the same way. On the CP of another interruption
 //! point the click is refused in words.
 //!
+//! **Level with a pin it connects too**, by the Place tool's own search ([`super::autoconnect`]): where the ghost's CP
+//! faces a free pin on one line, the click commits `connection.draw_to_ip` with the straight route between the two, the
+//! ghost shows the wire and says so; Alt places the point free, and a far pin is not taken.
+//!
 //! **On a drawn box's pin** (doc 06 §3.5) EW's two forms, which are never turned, never lie along or in the
 //! box: on a pin of its lower side the point stands one grid step below the pin, on its upper side two steps above
 //! it, joined by a straight wire (`connection.draw_to_ip` with that route, [`IpTool::stand_off`]; the ghost shows it
@@ -61,11 +66,12 @@ use std::sync::Arc;
 
 use ew_api::checks::rules::pot::MARK_BESIDE_PIN_NM;
 use ew_api::commands::{Command as _, DrawToIp, PlaceIp};
-use ew_api::geometry::{Dir, orient_point, orient_then};
+use ew_api::geometry::{Dir, orient_dir, orient_point, orient_then};
 use ew_api::output::{PageTables, SymbolShape, TableCp, TablePotential, Uuid};
 use ew_api::{AnyCommand, next_in_series};
 use serde_json::{Value, json};
 
+use super::autoconnect::{GhostCp, ProposalTarget, proposals};
 use super::{
     Anchor, Button, CanvasEvent, Ghost, MarkerKind, Overlay, OverlayItem, Tool, ToolCx, ToolKey, ToolOutput,
     orient2,
@@ -265,7 +271,7 @@ fn inside_polyline(line: &[(i64, i64)], c: (i64, i64)) -> bool {
 }
 
 /// Whether `p` lies on the segment from `a` to `b`, its ends included (exact, in `i128`).
-fn on_segment(a: (i64, i64), b: (i64, i64), p: (i64, i64)) -> bool {
+pub(super) fn on_segment(a: (i64, i64), b: (i64, i64), p: (i64, i64)) -> bool {
     let w = |v: i64| i128::from(v);
     let cross = (w(b.0) - w(a.0)) * (w(p.1) - w(a.1)) - (w(b.1) - w(a.1)) * (w(p.0) - w(a.0));
     cross == 0 && (a.0.min(b.0)..=a.0.max(b.0)).contains(&p.0) && (a.1.min(b.1)..=a.1.max(b.1)).contains(&p.1)
@@ -465,6 +471,8 @@ pub struct IpTool {
     /// The library documents the placement embeds (`ip.place`'s `copies`); the host sends only those the
     /// project lacks.
     copies: Vec<Value>,
+    /// Whether the page's type autoconnects (doc 06 §2.2).
+    autoconnect: bool,
     /// Alt held on the last pointer move or press: a drop on a pin places the point without connecting.
     suppressed: bool,
     /// The pin the last overlay's click would connect to, in words (the ghost's `connects`).
@@ -483,7 +491,8 @@ pub struct IpTool {
 pub(super) enum DropOn {
     /// A free grid point, or Alt held: `ip.place`.
     Free,
-    /// The pin of the page at the ghost's CP (the first in the page tables' order): `connection.draw_to_ip`.
+    /// The pin of the page at the ghost's CP (the first in the page tables' order), or the one it stands level with
+    /// ([`IpTool::level_with`]): `connection.draw_to_ip`.
     Pin(TableCp),
     /// Refused, with the words the host shows.
     Refused(String),
@@ -512,6 +521,7 @@ impl IpTool {
             project,
             project_rev: rev,
             copies: Vec::new(),
+            autoconnect: false,
             suppressed: false,
             shown_connects: None,
             shown_taken: None,
@@ -541,14 +551,41 @@ impl IpTool {
         self
     }
 
+    /// The tool with autoconnect on or off (the page type's, doc 06 §2.2).
+    pub fn with_autoconnect(mut self, on: bool) -> IpTool {
+        self.autoconnect = on;
+        self
+    }
+
     /// The tool holding EW's two forms: its shape is the source form, `target` the target form; a point
     /// is drawn with its direction's form and never turned.
     pub fn with_target(mut self, target: Option<Arc<SymbolShape>>) -> IpTool {
+        self.set_target(target);
+        self
+    }
+
+    fn set_target(&mut self, target: Option<Arc<SymbolShape>>) {
         self.target = target.map(|t| {
             let outline: Outline = t.outline.clone().into();
             (t, outline)
         });
-        self
+    }
+
+    /// Another page is on show: the tool floats that page's symbols (`shape` and the `target` form, with the `copies`
+    /// they need) by its autoconnect, at no point yet; what it places stays as chosen.
+    pub fn go_on(
+        &mut self,
+        (shape, target): (Arc<SymbolShape>, Option<Arc<SymbolShape>>),
+        copies: Vec<Value>,
+        autoconnect: bool,
+        cx: &ToolCx<'_>,
+    ) {
+        self.replace_shape(shape);
+        self.set_target(target);
+        self.copies = copies;
+        self.autoconnect = autoconnect;
+        self.at = None;
+        let _ = self.refresh(cx);
     }
 
     /// Whether the tool draws EW's two forms (no external reference set, which has a symbol of its own).
@@ -659,9 +696,15 @@ impl IpTool {
     /// Where a point dropped on `pin` at the insertion point `pos` stands, and the route of its wire from the pin
     /// (empty: its connection point on the pin). On a pin of a box's lower side the point stands one grid step below
     /// the pin, on the upper side two steps above it (its cross-reference under the arrow needs the room), joined by
-    /// a straight wire, so that its arrow never lies along the box's edge (doc 06 §3.5); elsewhere on the pin.
+    /// a straight wire, so that its arrow never lies along the box's edge (doc 06 §3.5); elsewhere on the pin. A point
+    /// level with the pin stands where it is, joined by the straight wire between the two.
     fn stand_off(&self, cx: &ToolCx<'_>, pos: (i64, i64), pin: &TableCp) -> ((i64, i64), Vec<(i64, i64)>) {
         use ew_units::{Grid, Nm};
+        if let Some(c) = self.cp_at(pos, &cx.page.tables)
+            && c != pin.at
+        {
+            return (pos, vec![pin.at, c]);
+        }
         let steps = match self.box_side(cx, pin) {
             Some(Dir::Down) => 1,
             Some(Dir::Up) => -2,
@@ -831,7 +874,7 @@ impl IpTool {
             footprints_meet(&here, &there).then(|| (ip.name.clone(), r.pos, there))
         });
         let Some((other, at, there)) = crowded else {
-            return DropOn::Free;
+            return self.level_with(cx, c, &name).map_or(DropOn::Free, DropOn::Pin);
         };
         // The grid steps straight above or below the other point at which the two clear each other.
         let step = cx.snapper.page_of_index(1) - cx.snapper.page_of_index(0);
@@ -846,6 +889,36 @@ impl IpTool {
             key!("notice-ip-too-close"),
             &[&other, &steps.to_string(), &crate::canvas::mm1(steps * step)],
         ))
+    }
+
+    /// The pin a point whose CP stands at `c` is level with and faces, as the Place tool joins a symbol's connection
+    /// point ([`proposals`]); `None` on a page that does not autoconnect.
+    fn level_with(&self, cx: &ToolCx<'_>, c: (i64, i64), name: &str) -> Option<TableCp> {
+        if !self.autoconnect {
+            return None;
+        }
+        let (shape, _, orient) = self.drawn(self.placed_direction());
+        let cp = shape.cps.first()?;
+        let ghost = GhostCp {
+            symbol_cp: cp.symbol_cp,
+            designation: name.to_owned(),
+            at: c,
+            dir: orient_dir(orient, cp.dir),
+            connected: false,
+            strip_tag: None,
+            fluid: cp.fluid,
+            valve_port: cp.valve_port,
+            contact: false,
+            fitting: false,
+        };
+        let tables = &cx.page.tables;
+        let found = proposals(&[ghost], tables, &[], super::wire::drawing_area(cx), 0);
+        found.list.iter().find_map(|p| match &p.target {
+            ProposalTarget::Cp { function, idx, .. } => (tables.cps.iter())
+                .find(|x| x.function == function.0 && x.idx == *idx)
+                .cloned(),
+            ProposalTarget::Split { .. } => None,
+        })
     }
 
     /// The words of the refusal of a click at the press point `at` (sheet nm, and whether Alt is held; `None` for Enter

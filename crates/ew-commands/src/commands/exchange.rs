@@ -283,11 +283,15 @@ fn derived_pin_map(
                 extra: Extra::new(),
             })
             .collect()),
-        Err((symbol_cp, fn_cp)) => tx.reject(text!(
-            "refusal-exchange-no-counterpart",
-            symbol_cp.to_string(),
-            fn_cp.to_string()
-        )),
+        Err((symbol_cp, fn_cp)) => {
+            let name = new_cps.get(&fn_cp).cloned();
+            let has: Vec<&str> = own_cps.iter().map(|(_, d)| d.as_str()).collect();
+            tx.reject(text!(
+                "refusal-exchange-no-counterpart",
+                name.unwrap_or_else(|| symbol_cp.to_string()),
+                has.join(", ")
+            ))
+        }
     }
 }
 

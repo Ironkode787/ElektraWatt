@@ -163,7 +163,7 @@ unbinds another channel on the same CP (FR-PLC-005); an explicit binding wins ov
   else the first part use whose part has a PLC section), creates the missing channels, and gives an existing channel
   0 … count − 1 the part's channel kind with a notice, keeping its binding; a kind of a newer format is kept with a
   notice. Surplus channels stay and are named in a notice; the derivation reads only the channels below the count.
-- **N2** (`solenoid_binding`): for the valve at position q (p = q − 1; of two children at one position the lower ID)
+- **N2** (`solenoid_binding`): for the valve at position q (p = q − 1; the one `valve_slots` names, of two the lower ID)
   and each map entry, the channel `solenoid_channel(entry, p)` below the channel count and the coil `coil_cp_idx`
   over the valve's functions in ID order, the same evaluation as `solenoid_positions`. A pair is considered when its
   valve is new in the transaction, moved (parent or position), re-parted or gained a function, or when its channel is
@@ -512,8 +512,9 @@ The valve terminal is **one device tree in three disciplines** (ARCH §4.3, REF-
   2. **Blanking plate** and **Empty**: every position of the range, Empty listing the tubes and bindings each removed
      valve takes;
   3. **State** ▸ Used, Spare, Reserved, Not fitted ("Status" ▸ In gebruik, Reserve, Gereserveerd, Niet geplaatst):
-     every valve of the range;
-  4. **Fill down** (Ctrl+D): the first row's part, or its state with the cursor in the State column, onto the range's
+     every valve of the range; Spare plugs their open working ports in the same step, as Set spare does
+     ([11](11-printed.md) §8.4 rule 7);
+  4. **Fill down** (Ctrl+D): the first row's part and variant, or its state with the cursor in the State column, onto the range's
      other rows;
   5. **Paste** (Ctrl+V, Edit ▸ Paste) of part numbers onto the Part column, below.
 

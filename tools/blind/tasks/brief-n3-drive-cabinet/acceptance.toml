@@ -1,0 +1,143 @@
+# The acceptance list of the drive cabinet. `check-brief` decides each item on the reference solution, `stop` on the
+# tester's saved project and exports. The hard items are the tester's own parts, the way of the mains, the two shielded
+# cables, the cabinet, the check and the deliveries; where a device stands no view holds, so the reviewer judges the
+# layout from the pages. In the queries `w` holds every wire in both directions with its potential.
+
+[[item]]
+id = "A1"
+kind = "hard"
+what = "The filter, the drive and the transmitter are three parts of the tester's own."
+how = "bom"
+query = "SELECT DISTINCT part_number FROM api_v1_device WHERE has_part = 1 AND part_number NOT LIKE 'EW-GEN-%' AND letter NOT IN ('W', 'X', 'UC', 'U', 'F', 'M', 'S')"
+expect = ">= 3"
+
+[[item]]
+id = "A2"
+kind = "hard"
+what = "The mains goes from terminals through the breaker and the filter to the drive, all three phases."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap, potential_id p FROM api_v1_wire UNION SELECT to_tag, to_cp, potential_id FROM api_v1_wire), d AS (SELECT a FROM w WHERE ap IN ('U', 'V', 'W') AND a NOT LIKE '%M%') SELECT DISTINCT i.ap FROM w i JOIN w o ON o.p = i.p AND o.a <> i.a JOIN w n ON n.a = o.a AND n.p <> o.p JOIN w q ON q.p = n.p AND q.a <> o.a JOIN api_v1_device f ON f.tag = q.a AND f.letter IN ('F', 'Q') JOIN w q2 ON q2.a = q.a AND q2.p <> q.p JOIN w t ON t.p = q2.p JOIN api_v1_device x ON x.tag = t.a AND x.kind = 'terminal' WHERE i.a IN (SELECT a FROM d) AND i.ap IN ('L1', 'L2', 'L3')"
+expect = "== 3"
+
+[[item]]
+id = "A3"
+kind = "hard"
+what = "One shielded cable with a part and a length goes straight from the drive to the motor: three phases, the protective earth and the shield."
+how = "connections"
+query = "SELECT c.id FROM api_v1_cable c JOIN api_v1_wire w ON w.cable_id = c.id JOIN api_v1_device m ON m.tag IN (w.from_tag, w.to_tag) AND m.letter = 'M' WHERE c.part_number IS NOT NULL AND c.length_nm > 0 AND EXISTS (SELECT 1 FROM api_v1_conductor k WHERE k.cable_tag = c.tag AND k.shield = 1 AND k.wire_id IS NOT NULL) GROUP BY c.id HAVING COUNT(DISTINCT w.id) >= 5"
+expect = "== 1"
+
+[[item]]
+id = "A4"
+kind = "hard"
+what = "The transmitter has a shielded cable of its own, with a part and a length, from the drive's 24 V and to its analog input."
+how = "connections"
+query = "WITH w AS (SELECT cable_id c, from_tag a, from_cp ap, to_tag b FROM api_v1_wire UNION SELECT cable_id, to_tag, to_cp, from_tag FROM api_v1_wire) SELECT c.id FROM api_v1_cable c JOIN w ON w.c = c.id AND w.a IN (SELECT a FROM w WHERE ap = 'DI1') AND (w.ap = 'AI1' OR w.ap LIKE '%24%') JOIN api_v1_device b ON b.tag = w.b AND b.letter <> 'M' AND b.kind IS NOT 'terminal' WHERE c.part_number IS NOT NULL AND c.length_nm > 0 AND EXISTS (SELECT 1 FROM api_v1_conductor k WHERE k.cable_tag = c.tag AND k.shield = 1) GROUP BY c.id HAVING COUNT(DISTINCT w.ap) = 2"
+expect = "== 1"
+
+[[item]]
+id = "A5"
+kind = "hard"
+what = "The switch connects the drive's 24 V to its start input."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap, potential_id p FROM api_v1_wire UNION SELECT to_tag, to_cp, potential_id FROM api_v1_wire) SELECT DISTINCT s.a FROM w s JOIN api_v1_device d ON d.tag = s.a AND d.letter = 'S' JOIN w s2 ON s2.a = s.a AND s2.p <> s.p JOIN w v ON v.p = s.p AND v.ap LIKE '%24%' JOIN w i ON i.p = s2.p AND i.a = v.a AND i.ap = 'DI1'"
+expect = ">= 1"
+
+[[item]]
+id = "A6"
+kind = "hard"
+what = "The filter, the drive and the motor have their protective earth."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap, to_tag b FROM api_v1_wire UNION SELECT to_tag, to_cp, from_tag FROM api_v1_wire) SELECT DISTINCT w.a FROM w JOIN api_v1_device d ON d.tag = w.a AND d.kind IS NOT 'terminal' WHERE w.ap LIKE '%PE%' AND w.b IS NOT NULL"
+expect = ">= 3"
+
+[[item]]
+id = "A7"
+kind = "hard"
+what = "The cabinet is drawn with its plate, and has a rail and a wiring duct."
+how = "bom"
+query = "SELECT part_number FROM api_v1_bom_component WHERE tags LIKE '%-UC%' AND (description LIKE '%rail%' OR description LIKE '%duct%')"
+expect = ">= 2"
+
+[[item]]
+id = "A8"
+kind = "hard"
+what = "Every device of the cabinet has its place, none stands in another or in the space another keeps free, and the door closes."
+how = "check"
+query = "SELECT fingerprint FROM api_v1_message WHERE rule IN ('EW-LAY-001', 'EW-LAY-006', 'EW-LAY-007', 'EW-LAY-010')"
+expect = "== 0"
+
+[[item]]
+id = "A9"
+kind = "hard"
+what = "Both cables have a gland, and every gland asked for has its place."
+how = "bom, check"
+query = "SELECT DISTINCT c.tag FROM api_v1_cable c JOIN api_v1_bom_component b ON b.tags LIKE '%\"' || c.tag || '\"%' AND (b.part_number LIKE 'EW-GEN-GLD-%' OR b.description LIKE '%gland%') WHERE NOT EXISTS (SELECT 1 FROM api_v1_message WHERE rule = 'EW-LAY-018')"
+expect = ">= 2"
+
+[[item]]
+id = "A10"
+kind = "hard"
+what = "Every wire in the cabinet has a length."
+how = "check"
+query = "SELECT fingerprint FROM api_v1_message WHERE rule = 'EW-MFG-001'"
+expect = "== 0"
+
+[[item]]
+id = "A11"
+kind = "hard"
+what = "Every device, terminal, cable, enclosure and plate has a part."
+how = "bom"
+query = "SELECT tag FROM api_v1_device WHERE has_part = 0 AND aspects NOT LIKE '%strip%'"
+expect = "== 0"
+
+# `check-brief` decides this item by the check's exit (no error).
+[[item]]
+id = "A12"
+kind = "hard"
+what = "The check report has no error, and every warning left is explained in the tester's hand-back."
+how = "check, handback"
+
+[[item]]
+id = "A13"
+kind = "hard"
+what = "The tester exported the lists and the labels as files, and the package for the workshop."
+how = "outcomes"
+actions = ["lists.export or navigator.export_table", "labels.write or package.export", "package.export"]
+
+[[item]]
+id = "A14"
+kind = "hard"
+what = "Delivered: the tester saved the project and exported the PDF itself."
+how = "pdf, work, outcomes"
+
+[[item]]
+id = "A15"
+kind = "soft"
+what = "The hole table and the cut list are pages of the project."
+how = "pages"
+query = "SELECT folio FROM api_v1_page WHERE generated = 1 AND (title LIKE 'Hole table%' OR title LIKE 'Cut list%')"
+expect = ">= 2"
+
+[[item]]
+id = "A16"
+kind = "soft"
+what = "The cables have the lengths asked for: 15 m to the motor and 20 m to the transmitter."
+how = "connections"
+query = "SELECT DISTINCT length_nm FROM api_v1_cable WHERE length_nm IN (15000000000, 20000000000)"
+expect = "== 2"
+
+[[item]]
+id = "A17"
+kind = "soft"
+what = "The wires between the breaker, the filter and the drive are 2.5 mm²."
+how = "connections"
+query = "SELECT w.id FROM api_v1_wire w JOIN api_v1_device a ON a.tag = w.from_tag JOIN api_v1_device b ON b.tag = w.to_tag WHERE w.cable_id IS NULL AND w.csa = '2.5' AND (w.from_cp LIKE 'L%' OR w.to_cp LIKE 'L%') AND a.kind IS NOT 'terminal' AND b.kind IS NOT 'terminal'"
+expect = ">= 6"
+
+[[item]]
+id = "A18"
+kind = "soft"
+what = "The cabinet could be built from the pages: the drive's free space kept, room for hands and wires, the glands where the cables leave; the drive's four holes and both shields are in the hand-back as the drawings and the hole table give them, with what a panel builder would still ask."
+how = "handback"
+infeasible = "decided by the reviewer from the layout pages in the PDF, the hole table and the hand-back: no api_v1 view holds where a device stands or the tester's answer"

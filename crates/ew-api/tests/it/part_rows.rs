@@ -194,6 +194,63 @@ fn own_part(s: &mut Session, number: &str, accessory: Option<&str>) {
     run(s, &made.command).expect("the part is made");
 }
 
+/// A number that two makers have is no part's name: as an accessory it is refused in words that name both and say how
+/// to choose, in either language, and with its maker before it the accessory is that maker's part.
+#[test]
+fn an_accessory_two_makers_number_alike_is_named_with_its_maker() {
+    let tmp = ew_testdir::Tmp::new("ew-part-rows-two-makers");
+    let mut s = crate::parts_place::sample_with_my_parts(&tmp);
+    let [acme, borealis] = ["Acme", "Borealis"].map(|maker| {
+        let mut d = s.new_part_draft().expect("a new part");
+        for (f, v) in [("manufacturer", maker), ("part_number", "FT 4")] {
+            s.set_draft_field(&mut d, f, v).expect(f);
+        }
+        s.new_part_in_my_parts(&d).expect("in My parts");
+        d.copy
+    });
+    let mut d = s.new_part_draft().expect("a new part");
+    assert!(d.add_table_row("accessories"));
+    let field = "accessories[0].part";
+    let Err(PartDraftError::Field(m)) = s.set_draft_field(&mut d, field, "ft 4") else {
+        panic!(
+            "a number of two makers takes one of them: {:?}",
+            d.table("accessories")
+        );
+    };
+    let words = ew_reports::words::in_languages(&m.text);
+    let said = |lang: &str| ew_derive::text_in(&words, lang.parse().ok().as_ref()).to_owned();
+    assert_eq!(
+        said("en-GB"),
+        "Several makers have the number ft 4: Acme, Borealis. Write the maker before the number: Acme ft 4."
+    );
+    assert_eq!(
+        said("nl-NL"),
+        "Meer fabrikanten hebben het nummer ft 4: Acme, Borealis. Schrijf de fabrikant voor het nummer: Acme ft 4."
+    );
+    for (number, typed, shown, item) in [
+        ("OWN-TRM-A", "Acme FT 4", "Acme FT 4", acme),
+        ("OWN-TRM-B", "borealis ft 4", "Borealis FT 4", borealis),
+    ] {
+        own_part(&mut s, number, Some(typed));
+        {
+            let q = s.query();
+            let (_, part) = (q.parts().iter())
+                .find(|(_, c)| c.item.part_number.as_str() == number)
+                .expect("the terminal's part");
+            assert_eq!(part.item.accessories[0].part.item.as_uuid(), item, "{typed}");
+        }
+        // Reopening the part keeps the maker beside the shared number and reads back without ambiguity.
+        let mut reopened = s.part_draft(copy_of(&s, number)).expect("reopened");
+        let cell = reopened.table("accessories").expect("accessories").rows[0][0].clone();
+        assert_eq!(cell, shown, "{number}");
+        s.set_draft_field(&mut reopened, "accessories[0].part", &cell)
+            .expect("the reopened cell reads back");
+        s.set_draft_field(&mut reopened, "accessories[0].qty", "2")
+            .expect("a second piece");
+        s.part_edit_command(&reopened).expect("the reopened part saves");
+    }
+}
+
 /// Delete part… asks who names the copy: a part of one's own that another part names as its accessory is refused in
 /// words that name that part, and goes once nothing names it.
 #[test]
@@ -296,11 +353,13 @@ fn a_parts_front_view_and_holes_are_read_checked_and_saved() {
     let (list, sheet) = d.front_preview().expect("a front to preview");
     assert_eq!(list.items.len(), 3);
     assert_eq!(sheet.0, sheet.1);
-    // An outline of a drawing without a unit, read in millimetres.
+    // An outline of a drawing without a unit, read in millimetres, which the import says.
     let tmp = ew_testdir::Tmp::new("ew-api-part-outline");
     let dxf = tmp.path("front.dxf");
     std::fs::write(&dxf, SQUARE_DXF).unwrap();
-    assert_eq!(s.draft_outline_import(&mut d, &dxf), Ok(1));
+    let noticed = s.draft_outline_import(&mut d, &dxf).expect("an outline");
+    let codes: Vec<String> = noticed.iter().map(|e| e.code.to_string()).collect();
+    assert_eq!(codes, ["EW-IMP-251"]);
     let made = s.new_part_command(&d).expect("the new part's command");
     run(&mut s, &made.command).expect("the part is made");
     let copy = copy_of(&s, "OWN-LAMP");
@@ -1056,4 +1115,188 @@ fn a_hole_row_names_only_the_cells_it_lacks() {
             "Gat 2 heeft zijn X, zijn Y en zijn soort nodig."
         ]
     );
+}
+
+/// A pin's potential that is none of the list is refused with `error-part-pin-role` in both languages (a duplicate
+/// key in `session.ftl` previously masked this wording).
+#[test]
+fn an_unknown_pin_potential_is_refused_in_words() {
+    let s = common::new_project(7);
+    let mut d = s.new_part_draft().expect("a new part");
+    let pin = d.add_pin(Some("1"));
+    let Err(PartDraftError::Field(m)) = d.set_pin(pin, None, Some("bogus"), None) else {
+        panic!("unknown potential role must be refused");
+    };
+    assert_eq!(m.text.key(), "error-part-pin-role");
+    assert_eq!(
+        ["en-GB", "nl-NL"].map(|l| ew_api::catalogue().text_or_english(&m.text, l)),
+        [
+            "bogus is no potential a pin can carry",
+            "bogus is geen potentiaal die een pen kan voeren",
+        ]
+    );
+}
+
+/// Every table of the sheet takes its rows in the order a person types them (FT-2815): saved and opened again, the sheet
+/// shows them all, those of a list that has a key in the order of its keys and those of any other list as typed.
+#[test]
+fn a_table_is_saved_whatever_order_its_rows_are_typed_in() {
+    type Cells = &'static [(&'static str, &'static str)];
+    /// A table by its path, the card its sheet starts from, what is typed beside it, its rows, and whether they have a key.
+    type Case = (&'static str, &'static str, Cells, [Cells; 2], bool);
+    let cases: [Case; 7] = [
+        (
+            "variants",
+            "terminal",
+            &[],
+            [
+                &[("key", "24v"), ("name", "24 V")],
+                &[("key", "230v"), ("name", "230 V")],
+            ],
+            true,
+        ),
+        (
+            "cp_pattern",
+            "device",
+            // The second piece's pins are named first, so the first piece's stand after them.
+            &[
+                ("pieces[1].what", "ew.fn.contact-no"),
+                ("pieces[1].pins", "13, 14"),
+                ("pieces[0].what", "ew.fn.coil"),
+                ("pieces[0].pins", "A1, A2"),
+            ],
+            [&[("csa_max", "2.5")], &[("csa_max", "4")]],
+            true,
+        ),
+        (
+            "accessories",
+            "terminal",
+            &[],
+            [
+                &[("part", "EW-GEN-EP-1"), ("qty", "2"), ("per", "strip")],
+                &[("part", "EW-GEN-EB-1"), ("qty", "1"), ("per", "rail_group")],
+            ],
+            false,
+        ),
+        (
+            "configured.components",
+            "device",
+            &[("kind", "configured"), ("configured.order_code", "CFG-1")],
+            [
+                &[("part", "EW-GEN-TRM-1"), ("qty", "2")],
+                &[("part", "EW-GEN-MCB-1"), ("qty", "1")],
+            ],
+            false,
+        ),
+        (
+            "sections.enclosure.doors",
+            "enclosure",
+            &[],
+            [
+                &[("hinge", "right"), ("width", "600")],
+                &[("hinge", "left"), ("width", "400")],
+            ],
+            false,
+        ),
+        (
+            "sections.fluid.ports",
+            "flow",
+            &[],
+            [
+                &[("designation", "2"), ("push_in_od", "8")],
+                &[("designation", "1"), ("push_in_od", "6")],
+            ],
+            false,
+        ),
+        (
+            "mech.holes",
+            "device",
+            &[
+                ("mech.width", "60"),
+                ("mech.height", "60"),
+                ("mech.mount_kind", "screw"),
+            ],
+            [
+                &[
+                    ("x", "50"),
+                    ("y", "50"),
+                    ("hole.kind", "fixing"),
+                    ("hole.size", "M4"),
+                ],
+                &[
+                    ("x", "10"),
+                    ("y", "10"),
+                    ("hole.kind", "fixing"),
+                    ("hole.size", "M3"),
+                ],
+            ],
+            false,
+        ),
+    ];
+    let tables: Vec<&str> = cases.iter().map(|c| c.0).collect();
+    for f in ew_api::part_fields::PART_FIELDS {
+        if let ew_api::part_fields::Entry::Column(table) = f.entry {
+            assert!(tables.contains(&table), "a case for the table {table}");
+        }
+    }
+    let mut s = common::sample();
+    for (n, (path, start, fields, rows, keyed)) in cases.into_iter().enumerate() {
+        let start = ew_api::parts::start_named(start).expect(start);
+        let mut d = s.start_sheet(start).expect("its sheet");
+        d.to_library = false;
+        let number = format!("OWN-{n}");
+        while path == "cp_pattern" && d.pieces.len() < 2 {
+            d.add_piece();
+        }
+        let set = |d: &mut ew_api::PartSheet, field: &str, value: &str| {
+            s.set_draft_field(d, field, value)
+                .unwrap_or_else(|e| panic!("{field} = {value}: {e:?}"));
+            s.reread(d);
+        };
+        for (f, v) in [("manufacturer", "Example"), ("part_number", number.as_str())]
+            .iter()
+            .chain(fields)
+        {
+            set(&mut d, f, v);
+        }
+        for (i, cells) in rows.iter().enumerate() {
+            if d.table(path).is_none_or(|t| t.rows.len() <= i) {
+                assert!(d.add_table_row(path), "{path}: a row is added");
+            }
+            for (member, value) in *cells {
+                set(&mut d, &format!("{path}[{i}].{member}"), value);
+            }
+        }
+        let shown = |d: &ew_api::PartSheet| {
+            let t = d.table(path).expect("the table");
+            let mut rows: Vec<(Option<String>, Vec<String>)> = (t.rows.iter().enumerate())
+                .map(|(i, r)| (t.keys.get(i).cloned(), r.clone()))
+                .collect();
+            if keyed {
+                rows.sort();
+            }
+            rows
+        };
+        let typed = shown(&d);
+        // A row added and left empty is none; the pins' rows are the pins.
+        assert_eq!(d.add_table_row(path), path != "cp_pattern", "{path}");
+        let made = s
+            .new_part_command(&d)
+            .unwrap_or_else(|e| panic!("{path} is saved: {e:?}"));
+        run(&mut s, &made.command).expect("the part is made");
+        let again = s.part_draft(copy_of(&s, &number)).expect("opened again");
+        assert_eq!(shown(&again), typed, "{path}");
+        // One cell typed makes it a row, refused by its number for what it lacks (a door and a port lack nothing).
+        if !matches!(
+            path,
+            "cp_pattern" | "sections.enclosure.doors" | "sections.fluid.ports"
+        ) {
+            let (member, value) = rows[0][0];
+            d.add_table_row(path);
+            s.set_draft_field(&mut d, &format!("{path}[3].{member}"), value)
+                .expect("its first cell");
+            let why = format!("{:?}", s.new_part_command(&d).expect_err("half filled in"));
+            assert!(why.contains(&format!("{path}[3].")), "{path}: {why}");
+        }
+    }
 }

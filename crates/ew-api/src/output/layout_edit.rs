@@ -39,6 +39,7 @@ use super::fields::{Category, EditRoute, FieldReadOnly, FieldType};
 use super::panel::PageSurfaceView;
 use super::properties::{DerivedRow, PropRow, Provenance, RowAction, RowLabel, RowValue};
 use super::scale_fit::{drawn_outline, layout_room, page_fitting_scale};
+use super::strip_edit::{StripEdit, StripEditError};
 use crate::commands::{
     AttachChildren, CarrierParamsParam, CentreThings, ChildSpec, DefineMedium, EditCarrier, EditEnclosure,
     EditFeature, EditLayoutSpace, EditSurface, HintCp, HoleChoiceEdit, KindName, LabelModeParam, LabelsParam,
@@ -68,7 +69,7 @@ pub struct LayoutEdit {
     pub kind: String,
     /// The record.
     pub target: Uuid,
-    /// The selection's other records of the kind, for a row that sets them all at once (a tube's medium); empty for
+    /// The selection's other records of the kind, for a row that sets them all at once (a wire's length); empty for
     /// the others.
     pub others: Vec<Uuid>,
     /// The row's path (`derived.position`).
@@ -620,6 +621,26 @@ impl Session {
                 };
                 super::properties::cp_designation_command(&q, entry.function, entry.idx, text)
             }
+            // A terminal's strip and its tag, its strip and its number (doc 08 §6.11).
+            ("device", "terminal.strip") => {
+                let Some(to) = self.strip_of_text(text) else {
+                    return invalid(text!("refusal-strip-unknown", text));
+                };
+                self.strip_edit(&StripEdit::Move {
+                    terminals: std::iter::once(edit.target)
+                        .chain(edit.others.iter().copied())
+                        .collect(),
+                    before: None,
+                    to,
+                })
+                .map_err(|e| match e {
+                    StripEditError::Command(e) => LayoutEditError::Command(e),
+                    _ => LayoutEditError::Refused(text!("refusal-strip-unknown", text)),
+                })
+            }
+            ("device", "tag") => self
+                .terminal_named(edit.target, text)
+                .map_err(LayoutEditError::Refused),
             // The centre of a free thing on a face, or of each of several (doc 12-3d §12.6): one `layout.centre`.
             ("placement" | "surface_feature", "centre_x" | "centre_y") => {
                 let Some(v) = Nm::within_file(length_or(length_text())?) else {
@@ -637,25 +658,27 @@ impl Session {
                 };
                 typed(&CentreThings { things, x, y })
             }
-            // A wire's length typed in Properties (doc 13 §3.3), from any connection of the wire: where the Connections
-            // table writes it, the wire's first own connection (`WireRecord::own`); an empty text clears it there.
+            // The length typed in Properties for each wire selected (doc 13 §3.3), from any connection of the wire:
+            // where the Connections table writes it, the wire's first own connection (`WireRecord::own`); an empty text
+            // clears it there. A connection without a length of its own (a bridge, a cable's core) refuses the edit.
             ("connection", "length") => {
                 let records = q.get::<ew_derive::WireRecordSet>(());
                 let selection: Vec<Id<ew_schema::Connection>> = std::iter::once(edit.target)
                     .chain(edit.others.iter().copied())
                     .map(Id::from_uuid)
                     .collect();
-                let Some(holder) = super::properties::wire_of_selection(
-                    &q,
-                    &records,
-                    &selection,
-                    Id::from_uuid(edit.target),
-                )
-                .ok()
-                .flatten()
-                .and_then(|r| r.own().first().copied()) else {
-                    return invalid(text!("refusal-end-no-holder"));
+                let holder = |c: &Id<ew_schema::Connection>| {
+                    super::properties::wire_of_selection(&q, &records, &selection, *c)
+                        .ok()
+                        .flatten()
+                        .filter(|r| !matches!(r.length, ew_derive::WireLength::WithCable(_)))
+                        .and_then(|r| r.own().first().map(|own| own.cast()))
                 };
+                let Some(mut targets) = selection.iter().map(holder).collect::<Option<Vec<_>>>() else {
+                    return invalid(text!("refusal-length-no-holder"));
+                };
+                targets.sort();
+                targets.dedup();
                 let value = if text.is_empty() {
                     Value::Null
                 } else {
@@ -669,7 +692,7 @@ impl Session {
                 };
                 typed(&SetFields {
                     kind: KindName::Connection,
-                    targets: vec![holder.cast()],
+                    targets,
                     path: "overrides.length".to_owned(),
                     value,
                     copies: Vec::new(),
@@ -924,19 +947,24 @@ impl Session {
                 })
             }
             // A valve's position on its module or valve terminal: `assembly.attach` there at the typed position, which
-            // refuses a position another child holds in words.
+            // refuses a position another child holds in words. An emptied field takes the number off a device that is
+            // neither a valve nor a blanking plate; those have one.
             ("device", "position") => {
-                let Some(position) = text.parse::<u32>().ok().filter(|p| *p > 0) else {
+                let device = q.devices().get(Id::from_uuid(edit.target));
+                let position = text.parse::<u32>().ok().filter(|p| *p > 0);
+                let off = text.is_empty()
+                    && device.is_some_and(|d| !super::properties::holds_valve_position(&q, d));
+                if position.is_none() && !off {
                     return Err(LayoutEditError::Refused(text!("props-position-number")));
-                };
-                let Some(parent) = q.devices().get(Id::from_uuid(edit.target)).and_then(|d| d.parent) else {
+                }
+                let Some(parent) = device.and_then(|d| d.parent) else {
                     return Err(LayoutEditError::Refused(text!("props-position-no-terminal")));
                 };
                 typed(&AttachChildren {
                     parent,
                     children: vec![ChildSpec {
                         device: Id::from_uuid(edit.target),
-                        position: Some(position),
+                        position,
                     }],
                     swap: false,
                 })
@@ -1013,10 +1041,7 @@ impl Session {
                     let pattern = if edit.kind == "placement" {
                         ew_derive::layout::placement_holes(&q, Id::from_uuid(edit.target))
                     } else {
-                        q.table::<Carrier>()
-                            .get(Id::from_uuid(edit.target))
-                            .map(|c| ew_derive::layout::carrier_fixings(c, &q.project().settings.workshop))
-                            .unwrap_or_default()
+                        ew_derive::layout::carrier_fixings(&q, Id::from_uuid(edit.target))
                     };
                     let Some((at, _)) = pattern.get(usize::from(index)) else {
                         return invalid(text!("refusal-layout-hole-row"));
@@ -1681,7 +1706,7 @@ impl Session {
             .min_web
             .unwrap_or(crate::checks::rules::holes::DEFAULT_WEB);
         let placed = snap.map(|s| s.placed).unwrap_or_default();
-        ew_derive::layout::gland_start(&q, s, &placed, &row, web)
+        ew_derive::layout::gland_start(s, &placed, &row, web)
     }
 
     /// What a single gland of `cable` snaps to on `surface` ([`GlandSnap`]): the glands placed there already, each with
@@ -1829,8 +1854,8 @@ impl Session {
             .collect()
     }
 
-    /// Of those, the devices drawn on a wiring page, each with whether it stands behind terminals in the field
-    /// (`ew_derive::layout::unlocated_drawn`), by tag.
+    /// The devices drawn on a wiring page without a location, whatever their part says of mounting, each with whether it
+    /// seems to stand outside the cabinet (`ew_derive::layout::unlocated_drawn`), by tag.
     pub fn unlocated_drawn_devices(&self) -> Vec<(Uuid, bool)> {
         ew_derive::layout::unlocated_drawn(&self.query())
             .into_iter()
@@ -1838,11 +1863,22 @@ impl Session {
             .collect()
     }
 
-    /// The devices Auto-fill rail offers for a rail of the mounting surface `surface`, each with its first guess of
-    /// whether it goes on the rail (`ew_derive::layout::fill_candidates`): its layout space's unplaced devices, then
-    /// the devices without a location. Empty for a surface the project does not hold.
-    pub fn fill_candidates(&self, surface: Uuid) -> Vec<(Uuid, bool)> {
+    /// The devices Auto-fill rail lists for a rail of the mounting surface `surface`, each with why it does not go on a
+    /// rail, in words with what to do, and whether it seems to stand outside the cabinet
+    /// (`ew_derive::layout::fill_candidates`): its layout space's unplaced devices, then the devices without a location.
+    /// Empty for a surface the project does not hold.
+    pub fn fill_candidates(&self, surface: Uuid) -> Vec<(Uuid, Option<crate::Text>, bool)> {
+        use ew_derive::layout::NotOnRail;
         let q = self.query();
+        let copies = q.table::<LibCopy<Part>>();
+        let why = |not: NotOnRail| match not {
+            NotOnRail::NoPart => text!("fill-not-no-part"),
+            NotOnRail::NotStated(part) => text!(
+                "fill-not-stated",
+                (copies.get(part.copy)).map_or_else(String::new, |c| c.item.part_number.as_str().to_owned())
+            ),
+            NotOnRail::Otherwise(kind) => text!("fill-not-otherwise", ew_derive::text::mount_kind(&kind)),
+        };
         let space = q
             .table::<MountingSurface>()
             .get(Id::from_uuid(surface))
@@ -1851,15 +1887,9 @@ impl Session {
         space.map_or_else(Vec::new, |space| {
             ew_derive::layout::fill_candidates(&q, space)
                 .into_iter()
-                .map(|(d, guess)| (d.as_uuid(), guess))
+                .map(|(d, not, outside)| (d.as_uuid(), not.map(why), outside))
                 .collect()
         })
-    }
-
-    /// Whether giving `device` the location node `location` makes its tags print that location on a page that draws
-    /// them (`ew_derive::would_print_location`); `false` for an ID that names neither.
-    pub fn would_print_location(&self, device: Uuid, location: Uuid) -> bool {
-        ew_derive::would_print_location(&self.query(), Id::from_uuid(device), Id::from_uuid(location))
     }
 
     /// The project's locations (the structure nodes of the location aspect) as `(node, +code path)`, in the one order
@@ -1871,6 +1901,31 @@ impl Session {
             .map(|n| (n.id, ew_derive::layout::location_text(&q, Id::from_uuid(n.id))))
             .filter(|(_, code)| !code.is_empty())
             .collect()
+    }
+
+    /// The location Create enclosure proposes, opened on the page `page`; `None` where the person chooses between
+    /// several with an enclosure, or no location is left but a supply's
+    /// (`ew_derive::layout::proposed_cabinet_location`).
+    pub fn proposed_cabinet_location(&self, page: Option<Uuid>) -> Option<Uuid> {
+        ew_derive::layout::proposed_cabinet_location(&self.query(), page.map(Id::from_uuid))
+            .map(|l| l.as_uuid())
+    }
+
+    /// The location Give location… proposes for the devices outside the cabinet: of those outside every cabinet the one
+    /// most devices on the wiring pages have, never a supply's (`ew_derive::layout::proposed_field_location`).
+    pub fn proposed_field_location(&self) -> Option<Uuid> {
+        ew_derive::layout::proposed_field_location(&self.query()).map(|l| l.as_uuid())
+    }
+
+    /// Whether the location `location` is one a supply comes from (`ew_derive::layout::supply_locations`).
+    pub fn is_supply_location(&self, location: Uuid) -> bool {
+        ew_derive::layout::supply_locations(&self.query()).contains(&Id::from_uuid(location))
+    }
+
+    /// Whether the cabinet at the location `cabinet` holds the location `location` (`ew_derive::layout::cabinet_of`):
+    /// itself, or one under it without a layout of its own.
+    pub fn cabinet_holds(&self, cabinet: Uuid, location: Uuid) -> bool {
+        ew_derive::layout::cabinet_of(&self.query(), Id::from_uuid(location)) == Some(Id::from_uuid(cabinet))
     }
 
     /// The project's layout spaces as `(space id, display name, location node id)`, ordered by name then ID.

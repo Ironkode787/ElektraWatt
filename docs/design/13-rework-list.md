@@ -38,11 +38,15 @@ same wire in both states, so the untouched partner of a wire drawn anew at a twi
 
 **The order of work.** The rows stand in the order a fitter works, each step under a heading with its rows' count, and
 the list's first line says so: 1. Drill and mount (Make holes, Mount, Move, Slide, Move device, Move terminal, Mount
-device, Add terminal, Add cable); 2. Pull, take out and exchange (Remove device, terminal and cable, Take out, Replace
+device, Add terminal, Add cable); 2. Pull, take out and exchange (Take off and connect again, Remove device, terminal and cable, Take out, Replace
 and Replace device, terminal and cable, Close hole, Change parts, Unplug, Pull, Pull bus cable, Pull tube); 3. Move and
 re-make ends (Change core, Move end, Move plug, Re-make end, Check length); 4. Add and replace (Replace, Replace tube,
 Add, Add bus cable, Add tube, Plug in); 5. Mark and set (Re-mark, Re-label, Check setting). Within a step the rows follow the table below, then the numbering order of the state each row prints. The
 steps are `ReworkStep`, declared once with the actions they hold.
+
+**How a row names a device.** In every column, Change and Because too, and the same in the dialog, the Excel file and
+the CSV: without the location of the project's one cabinet as it stands now, else with its location, so that -102F1 of
++CAB and -102F1 of +FLD are `-102F1` and `+FLD-102F1` ([09](09-reports-forms.md) §3.6).
 
 **What a row says.** One row per thing the fitter does. The rows of the metal (Make holes, Mount, Move, Slide, Take out,
 Replace and Close hole of a rail or a duct), of a device or a terminal that stands elsewhere and of a setting are
@@ -51,10 +55,11 @@ Replace and Close hole of a rail or a duct), of a device or a terminal that stan
 | Action | When | The Change cell |
 |---|---|---|
 | Remove device, Remove terminal, Remove cable | a device label, terminal marker or cable marker of the release is gone, or the device is now not fitted; a strip that comes out is one Remove device | a device: where it stood in the release (below); a strip also what it holds, as Mount device says it; else — |
-| Replace device, Replace terminal, Replace cable | a kept device has another part of its own (another number, or another manufacturer's part of the same number; a manufacturer with another name is the same one) | `part EW-GEN-MCB-1 → OWN-MCB-C16`, every other part that comes or goes, and its label's new text |
+| Replace device, Replace terminal, Replace cable | a kept device has another part of its own (another number, or another manufacturer's part of the same number; a manufacturer with another name is the same one) | `part EW-GEN-MCB-1 → OWN-MCB-C16`, every other part that comes or goes, and its label's new text; of a cable that goes through the gland it had, `open its gland EW-GEN-GLD-M16 and close it again on the new cable` |
 | Move device, Move terminal | a kept device is in another location, or sits on another device or at another place of it: a sensor on another cylinder or at another position, a valve at another valve position, a module in another slot, a terminal on another strip | `location +CAB → +FLD`; `on -201M1, retracted → on -201M2, retracted`; `on -201K1, position 2 → on -201K1, position 5` |
 | Change parts | a kept device has other parts beside its own (a second part, an accessory, a bridge of a strip), got or lost its own, or a port of it is closed another way | `fit 2 × BLOCK-1`; of a part with a place of its own that place, `LMP-22 goes here: Door, page 904 · …`, `LMP-22 comes off here: …`; `take off the bridge 1, 2 (EW-GEN-BRG-2)`; `take its part OLD-1 off`; `at -201Q1:3: plug → silencer` |
 | Unplug | the plug of a device comes out of its input and goes into no other | `plug out of I0.3 at -201K1` |
+| Take off and connect again | a kept wire or core ends at a device or a terminal that is replaced, on the clamp it had: one row per end. Not where another row has that end loose (Move end, Re-make end), nor for a wire that is cut anew or a core of a replaced cable | `at -102F1:1, the wire stays`; where the new part names the clamp another way, `from -101G1:+1 to -101G1:V+, the wire stays` |
 | Pull, Pull bus cable, Pull tube | a wire, a bus cable or a tube of the release is gone | a wire, a bus cable: —; a tube: what it is, `PU 6×4 BU, EW-GEN-TUB-6` |
 | Change core | a kept wire runs over another core | `core 2 → 3`, with the cable where it is another one; both its markers are printed anew |
 | Replace, Replace cable, Replace tube | a kept wire changed its cross-section, colour or wire part (one name for another), became a core or was one; a wire, a cable or a tube is too short for an end that moved or whose device did | `size 1.5 → 2.5 mm²` and every other change; a moved end of a replaced wire as `end -104A1-A1:2 → -104A1-A1:4: a new wire is cut, both its ends made and marked anew`, as the labels of the change print both its markers |
@@ -65,7 +70,7 @@ Replace and Close hole of a rail or a duct), of a device or a terminal that stan
 | Check length | the length changed, one that Route laid by more than the Reserve per end; of a tube or a cable only a length a person typed (nobody cuts to an estimate); or a point of a wire, a cable, a bus cable, a tube or a plugged device's lead, an end or a point of its stored way, lies further from where it lay than the Reserve per end, or its points went apart by more than both its reserves ([the cabinet](13-rework-cabinet.md) §3.5.9) | `length 600 → 650 mm`; else — |
 | Re-mark | the text of a marker at an end of a wire or tube changed | `marker at -101Q1:1: -X1011:L1 → -X1012:L1` |
 | Re-label | a device, terminal, strip or cable label's text changed, or a plate in the door has another text, is new or is gone at a kept device | the old and the new text |
-| Mount device, Add terminal, Add cable | a device label, terminal marker or cable marker is new; a strip whose first terminals are new is one Mount device, and Add terminal is for a terminal that goes into a strip the release had | a device: where it goes (below), "place missing" where the layout gives a device, or a part of it with a place of its own, none, "in +FLD" or "on the machine" outside the cabinet; a strip: also `terminals 1 to 8, 8 in all; End bracket: 2 × BRK-6; End plate: 1 × PLT-2`; a terminal: `after -X1021:8`; a cable: — |
+| Mount device, Add terminal, Add cable | a device label, terminal marker or cable marker is new; a strip whose first terminals are new is one Mount device, and Add terminal is for a terminal that goes into a strip the release had | a device: where it goes (below), "place missing" where the layout gives a device, or a part of it with a place of its own, none, "in +FLD" or "on the machine" outside the cabinet, "see page 102-D6" where no cabinet is drawn; then its parts; a strip: also `terminals 1 to 8, 8 in all; End bracket: 2 × BRK-6; End plate: 1 × PLT-2`; a terminal: `after -X1021:8` and its part; a cable: its part, with its type where the part's number does not say it, and in Length mm the length a person typed (empty without one) |
 | Add, Add bus cable, Add tube | a wire, a bus cable or a tube is new | a wire: —; a bus cable: its plugs; a tube: what it is |
 | Plug in | a plug goes into an input and came out of none, also that of a new device | `plug into I0.5 at -201K1` |
 
@@ -127,12 +132,12 @@ row here.
 |---|---|---|
 | `device` | the device, its parts, its glands and accessories, its location, what it sits on, a terminal's strip, a cable's typed length, its label | rows: Mount, Remove, Replace, Move, Change parts, Check length, Re-label, Check setting. A device without a part has its Mount and Remove too. Not compared: where an end plate or a partition stands in its strip |
 | `function` | the closure of a port | rows: Change parts; Check setting (a bus port's address and termination) |
-| `connection` | a wire, a core, a bridge, a bus cable with its plugs, a tube with its fittings | rows: Pull, Add, Replace, Change core, Move end, Re-make end, Check length, Re-mark, Change parts (a bridge), Check setting (a plug's termination switch). No work in the cabinet: a part that is only named now. A test walks the kinds: one with a length has its row where an end's device moved |
+| `connection` | a wire, a core, a bridge, a bus cable with its plugs, a tube with its fittings | rows: Pull, Add, Take off and connect again, Replace, Change core, Move end, Re-make end, Check length, Re-mark, Change parts (a bridge), Check setting (a plug's termination switch). Not compared: a tube or a bus cable that stays on a replaced device. No work in the cabinet: a part that is only named now. A test walks the kinds: one with a length has its row where an end's device moved |
 | `junction` | the ends its connections make; a tee's part | rows: Move end, Re-make end |
 | `conductor` | the core: its name, colour and cross-section | rows: Change core, Replace |
 | `channel` | the plug in it, and its lead | rows: Unplug, Move plug, Check length, Plug in. No work in the cabinet: its address, which the PLC program takes |
 | `device_link` | the cylinder a sensor sits on, and its position there | rows: Move device. A valve that drives a cylinder does so by its tubes |
-| `part` | what a part prints and whose it is | rows: Replace device, Change parts, Replace, Replace tube, Re-make end |
+| `part` | what a part prints and whose it is | rows: Replace device, Take off and connect again, Change parts, Replace, Replace tube, Re-make end |
 | `manufacturer` | nothing: a maker's name; which maker a part is of is the part's | no row |
 | `project`, `potential_def`, `medium`, `medium_def` | the size, colour and part a wire or a tube takes from a setting, a potential or a medium; the length allowance | rows: Replace, Replace tube, Re-make end, Check length, Re-mark, Re-label |
 | `committed_route` | the length of the wire, and the points of the way it lay along in the release | rows: Check length, Replace. Another route is no work where its length is the release's within the Reserve per end, unless a point of the release's way moved ([the cabinet](13-rework-cabinet.md) §3.5.9) |

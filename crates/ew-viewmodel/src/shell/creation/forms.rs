@@ -13,7 +13,7 @@ use crate::shell::Frame;
 use crate::shell::forms::{Spec, given_flag, given_text, text_param};
 use crate::shell::{Dialog, Mode, Outcome, Whole, failed};
 use crate::strings;
-use crate::tools::pt2;
+use crate::tools::{PartChoice, pt2};
 use ew_api::AnyCommand;
 use ew_api::ReportKind;
 use ew_api::commands::{
@@ -193,13 +193,13 @@ impl Whole {
     /// The form Put a station on this page: "Put -1A1 here" for each station or bus device the bus page does not draw
     /// yet (with `pending`, each PLC station of its part copy; on an electrical page each station or module of its part
     /// copy no electrical page draws), the first chosen, then "A new station" ("A new module" where only modules are
-    /// offered). `pending` is the placement that asked (the part, the letter given and the template entry), which "A new
-    /// station" goes on with.
+    /// offered). `pending` is the placement that asked (the part chosen, the letter given and the template entry),
+    /// which "A new station" goes on with.
     pub(in crate::shell) fn ask_put_station(
         &mut self,
-        pending: Option<(ew_api::output::Uuid, Option<String>, u16)>,
+        pending: Option<(PartChoice, Option<String>, u16)>,
     ) -> Outcome {
-        let offered = self.stations_off_page(pending.as_ref().map(|(part, _, _)| *part));
+        let offered = self.stations_off_page(pending.as_ref().map(|(choice, _, _)| choice.copy()));
         let modules = !offered.is_empty()
             && self
                 .project_session()

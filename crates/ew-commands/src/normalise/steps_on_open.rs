@@ -18,6 +18,11 @@
 //! - an enclosure without its own section (`Enclosure.section`, doc 12 §2.8) takes that of its device's first part use
 //!   whose part copy has one, as the project holds the copy, without the plate: the size it was drawn with, which every
 //!   reader then reads from the enclosure; where no part of its device has one, it stays without (not known);
+//! - an element imported from QElectroTech is written as the program's own function it stands for
+//!   ([`ew_schema::starter::as_own`], doc 14 §4.18): each FnDef of the project's own import library that is still in
+//!   QElectroTech's words, as the importer writes it now; its hash follows its item. Drawings, tags and wires stay;
+//! - the starter's heater whose points say L and N takes the starter's item as it is now, whose points name no conductor
+//!   (doc 07 §2.4); its hash and version follow. A copy changed in the project is an item of its own and stays;
 //! - a sensor mounted on an actuator holds no structure slot of its own, which nothing reads while the mount holds
 //!   (doc 11 §3.4 rule 14);
 //! - no bond stands without its wire, and one wire is one bond (doc 08 §3.7): a record without a wire goes, and of
@@ -35,9 +40,10 @@ use std::sync::Arc;
 use ew_derive::Q;
 use ew_ids::{Id, Uuid};
 use ew_model::{AnyKey, AnyRow, Model, Op};
+use ew_schema::starter::FN_HEATER;
 use ew_schema::{
-    AccessoryKind, Bond, Device, Enclosure, LibCopy, LibDocument, Part, PartKind, Placement, ReportBlock,
-    Sha256,
+    AccessoryKind, Bond, Device, Enclosure, FnDef, LibCopy, LibDocument, Part, PartKind, Placement,
+    PotentialType, ReportBlock, Sha256,
 };
 
 use super::part_numbers::numbered_uses;
@@ -49,20 +55,26 @@ type Step<'a> = dyn Fn(&Q) -> Vec<Op> + 'a;
 const WIRE_DEFAULT: &str = "wire_default";
 
 /// The steps on open of a project of an earlier version (see the module), on the model itself. `item_kind` is the
-/// accessory kind the library item `(library, item)` says, where a library the program holds has it. Returns the model
-/// and the keys the steps changed, which the next save writes.
+/// accessory kind the library item `(library, item)` says, where a library the program holds has it; `starter` the
+/// starter's copy of the function definition of a key. Returns the model and the keys the steps changed, which the next
+/// save writes.
 pub fn steps_on_open(
     model: Model,
     item_kind: &dyn Fn(Uuid, Uuid) -> Option<AccessoryKind>,
+    starter: &dyn Fn(&str) -> Option<&'static LibCopy<FnDef>>,
 ) -> (Model, Vec<AnyKey>) {
     let (mut model, mut keys) = super::number_on_open(model);
     let accessory_kinds = |q: &Q| accessory_kind_ops(q, item_kind);
-    let steps: [&Step; 7] = [
+    let imported = |q: &Q| imported_function_ops(q, starter);
+    let heater = |q: &Q| heater_ops(q, starter);
+    let steps: [&Step; 9] = [
         &part_use_ops,
         &legend_list_ops,
         &wire_default_ops,
         &accessory_kinds,
         &enclosure_section_ops,
+        &imported,
+        &heater,
         &mounted_sensor_ops,
         &bond_ops,
     ];
@@ -117,6 +129,51 @@ fn accessory_kind_ops(q: &Q, item_kind: &dyn Fn(Uuid, Uuid) -> Option<AccessoryK
         ));
     }
     ops
+}
+
+/// The ops that write each FnDef the project's QElectroTech import made, where it is still in QElectroTech's words, as
+/// the program's own function (`starter` gives it by its key). Its `sha256` becomes the hash of its item.
+fn imported_function_ops(q: &Q, starter: &dyn Fn(&str) -> Option<&'static LibCopy<FnDef>>) -> Vec<Op> {
+    let library = q.project().id.as_uuid();
+    let mut ops = Vec::new();
+    for (_, copy) in q
+        .fndefs()
+        .iter()
+        .filter(|(_, c)| c.library_id.as_uuid() == library)
+    {
+        let Some(item) = ew_schema::starter::as_own(&copy.item, |key| starter(key).map(|c| c.item.clone()))
+        else {
+            continue;
+        };
+        let mut after = LibCopy::<FnDef>::clone(copy);
+        after.item = item;
+        if let Some(hash) = ew_format::library_copy_hash(&LibDocument::Fndef(after.clone())) {
+            after.sha256 = Sha256(hash);
+        }
+        ops.push(Op::update(
+            AnyRow::of(LibCopy::<FnDef>::clone(copy)),
+            AnyRow::of(after),
+        ));
+    }
+    ops
+}
+
+/// The op that gives the project's copy of the starter's heater the starter's item, where a point of it says L or N, as
+/// the starter's did (doc 07 §2.4).
+fn heater_ops(q: &Q, starter: &dyn Fn(&str) -> Option<&'static LibCopy<FnDef>>) -> Vec<Op> {
+    let says = |c: &LibCopy<FnDef>| {
+        (c.item.cps.iter()).any(|c| matches!(c.potential_role, Some(PotentialType::L | PotentialType::N)))
+    };
+    let held = starter(FN_HEATER).and_then(|now| Some((q.fndefs().get(now.id)?, now)));
+    (held.into_iter())
+        .filter(|(held, _)| says(held))
+        .map(|(held, now)| {
+            Op::update(
+                AnyRow::of(LibCopy::<FnDef>::clone(held)),
+                AnyRow::of(LibCopy::<FnDef>::clone(now)),
+            )
+        })
+        .collect()
 }
 
 /// The ops that give each enclosure without its own section that of its device's first part use whose copy has one,

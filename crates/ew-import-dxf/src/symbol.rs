@@ -23,8 +23,8 @@ use ew_interop_api::{Code, DxfSay, ImportError, Limits, ReportEntry, Severity};
 use ew_mltext::{Ident, MlText};
 use ew_units::{Angle2, Grid, Nm, Pt2, Rect};
 
-use crate::emit::{Unit, bounds};
-use crate::geom::{Affine, Converter, Geo, HAlign, Pattern, TOLERANCE_NM};
+use crate::emit::{Unit, bounds, note_entries};
+use crate::geom::{Affine, Converter, Geo, HAlign, Notes, Pattern, TOLERANCE_NM};
 use crate::parse::{Entity, parse};
 
 /// The most a connection point may move when snapped before it is reported: 0.1 mm.
@@ -66,7 +66,8 @@ pub struct BlockSymbol {
     pub tag: Option<SymbolSlot>,
     /// The function-text slot (step 2).
     pub function_text: Option<SymbolSlot>,
-    /// What the steps noticed: EW-IMP-251 (no unit), EW-IMP-256 (a point snapped), a block without connection points.
+    /// What the conversion noticed (as [`crate::Converted::entries`]) and the steps: EW-IMP-256 (a point snapped), a
+    /// block without connection points.
     pub entries: Vec<ReportEntry>,
 }
 
@@ -120,7 +121,12 @@ pub fn symbols(
         conv.block_shapes(&block.name)?;
         spent = conv.spent() - d.held;
         let shapes = std::mem::take(&mut conv.shapes);
-        if shapes.is_empty() && !block.entities.iter().any(|e| e.kind == "ATTDEF") {
+        let notes = std::mem::take(&mut conv.notes);
+        // A block that lost all it draws stays, so that its loss is told.
+        if shapes.is_empty()
+            && notes == Notes::default()
+            && !block.entities.iter().any(|e| e.kind == "ATTDEF")
+        {
             continue;
         }
         let base = block.base;
@@ -135,20 +141,15 @@ pub fn symbols(
             Some(Pt2::new(Nm(to_nm(p.0 * scale)?), Nm(to_nm(-p.1 * scale)?)))
         };
         let mut graphics = Vec::new();
+        let mut bad = Vec::new();
         for s in &shapes {
-            if let Some(p) = primitive(&s.geo, s.dash, s.width, scale, &frame) {
-                graphics.push(p);
+            match primitive(&s.geo, s.dash, s.width, scale, &frame) {
+                Some(p) => graphics.push(p),
+                None => bad.push(s.key.clone()),
             }
         }
         let bbox = bounds(&shapes).and_then(|[lo, hi]| Some(Rect::from_points(frame(lo)?, frame(hi)?)));
-        let mut entries: Vec<ReportEntry> = Vec::new();
-        if header.is_none() {
-            entries.push(ReportEntry::new(
-                Code::imp(251),
-                Severity::Warning,
-                DxfSay::UnitChosen { unit: unit.word() },
-            ));
-        }
+        let mut entries = note_entries(header.is_none().then_some(unit), &notes, &bad, file);
         // Steps 2 and 3: the attribute definitions.
         let mut tag = None;
         let mut function_text = None;
@@ -420,28 +421,44 @@ fn primitive(
     })
 }
 
+/// A part's front outline read from a drawing ([`outline`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct FrontOutline {
+    /// The outline's polylines in the part frame (nm, the extents' lower-left corner at the origin, y up).
+    pub lines: Vec<Vec<Pt2>>,
+    /// What the conversion noticed, as [`crate::Converted::entries`]; nothing of its texts' fonts, which are no outline.
+    pub entries: Vec<ReportEntry>,
+}
+
 /// The part front outline of a DXF drawing (FR-IMP-035): every line, polyline, arc, circle, ellipse and spline of the
-/// model space as a polyline in the part frame (nm, the extents' lower-left corner at the origin, y up), curves
-/// flattened within 0.01 mm. Texts, fills and points are not outline.
+/// model space as a polyline, curves flattened within 0.01 mm, and the boundary of a filled area as a closed one. Texts and
+/// points are not outline. `file` names the source in the report.
 ///
 /// # Errors
 ///
 /// As [`crate::convert`].
-pub fn outline(bytes: &[u8], limits: &Limits, unit: Option<Unit>) -> Result<Vec<Vec<Pt2>>, ImportError> {
+pub fn outline(
+    bytes: &[u8],
+    limits: &Limits,
+    unit: Option<Unit>,
+    file: &str,
+) -> Result<FrontOutline, ImportError> {
     let d = parse(bytes, limits)?;
-    let unit = d
-        .header_int("INSUNITS")
-        .and_then(Unit::from_insunits)
+    let header = d.header_int("INSUNITS").and_then(Unit::from_insunits);
+    let unit = header
         .or(unit)
         .ok_or_else(|| ImportError::unsupported(ew_interop_api::RefuseSay::DxfNoUnit))?;
     let scale = unit.nm();
     let mut conv = Converter::new(&d, TOLERANCE_NM / scale, None);
     conv.entities(d.entities.iter().filter(|e| !e.paper()), Affine::IDENTITY, "", 0)?;
+    conv.notes.shx.clear();
+    let entries = note_entries(header.is_none().then_some(unit), &conv.notes, &[], file);
     let lines: Vec<(Vec<(f64, f64)>, bool)> = conv
         .shapes
         .iter()
         .filter_map(|s| match &s.geo {
             Geo::Poly { pts, closed } => Some((pts.clone(), *closed)),
+            Geo::Fill { pts } => Some((pts.clone(), true)),
             Geo::Arc { c, r, start, sweep } => Some((
                 crate::geom::arc_points(*c, *r, *start, *sweep, TOLERANCE_NM / scale),
                 false,
@@ -477,5 +494,5 @@ pub fn outline(bytes: &[u8], limits: &Limits, unit: Option<Unit>) -> Result<Vec<
             out.push(line);
         }
     }
-    Ok(out)
+    Ok(FrontOutline { lines: out, entries })
 }

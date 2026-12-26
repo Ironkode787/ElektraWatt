@@ -60,9 +60,9 @@ impl PartSheet {
             .then(|| (text.to_owned(), CylinderData::sizes_of_type(text)))
     }
 
-    /// The mark of a cylinder's piston or stroke at `path` (§5.14.3 rule 6): "Read from its type …" where the size is
-    /// what the type reads, "Its type … reads 32 mm." where it is another; where the type reads nothing and the size is
-    /// empty, the sentence that says how a type is read. `None` elsewhere.
+    /// The mark of a cylinder's piston or stroke at `path` (§5.14.3 rule 6): "Its type … reads the same." where the
+    /// size equals what the type reads, "Its type … reads 32 mm." where it is another; where the type reads nothing
+    /// and the size is empty, the sentence that says how a type is read. `None` elsewhere.
     pub fn type_says(&self, path: &str) -> Option<crate::Text> {
         let (text, reading) = self.type_reading()?;
         let size = crate::output::parse_mm(self.row_text(path)?);

@@ -191,7 +191,7 @@ fn said(m: &ew_model::Model) -> (Vec<String>, String, Vec<String>, bool) {
     let actuators = q
         .get::<ActuatorRows>(())
         .iter()
-        .map(|r| r.tubes.clone())
+        .map(|r| r.tube_words(&q, &ew_derive::short_names(&q)).english())
         .collect();
     let (open, listed) = tube_ends(&q, &[]);
     let not_valve = |p: &String| !p.starts_with("-?Q1");
@@ -274,7 +274,7 @@ fn what_stands_in_a_port_waits_for_no_place_in_the_cabinet() {
         waits.sort();
         let on: Vec<String> = (on_parents(&q, id(SPACE)).iter())
             .map(|(d, _, on)| {
-                let on = ew_derive::text::on_device(&q, on).english();
+                let on = ew_derive::text::on_device(&q, on, &ew_derive::short_names(&q)).english();
                 format!("{} {}", tag_of(*d), on.replace('?', ""))
             })
             .collect();

@@ -1,47 +1,47 @@
 row,Pos,DT,Manufacturer,Part number,Description,Qty,Unit
 heading,Layout 902,,,,,,
-data,1,-UC1,Generic,EW-GEN-ENC-1,Wall enclosure 600 × 800 × 250 mm,1,pc
-data,2,-UC1-U1,Generic,EW-GEN-PLT-1,Mounting plate 520 × 720 mm,1,pc
+data,1,+CAB-UC1,Generic,EW-GEN-ENC-1,Wall enclosure 600 × 800 × 250 mm,1,pc
+data,2,+CAB-UC1-U1,Generic,EW-GEN-PLT-1,Mounting plate 520 × 720 mm,1,pc
 data,3,Rail 1,Generic,EW-GEN-RAIL-1,DIN rail TS 35 × 7.5,0.47 m,m
 data,4,Rail 2,Generic,EW-GEN-RAIL-1,DIN rail TS 35 × 7.5,0.47 m,m
 data,5,Duct 1,Generic,EW-GEN-DUCT-1,Wiring duct 40 × 60 mm,0.47 m,m
-data,6,-101F1,Generic,EW-GEN-MCB-4,"Miniature circuit breaker, 2 poles",1,pc
-data,7,-101G1,Generic,EW-GEN-PSU-1,"Power supply unit, AC to DC",1,pc
-data,8,-101Q1,Generic,EW-GEN-SW-3,"Main switch, 3 poles",1,pc
-data,9,-101W2,Generic,EW-GEN-EST-6,"Earth stud M6 × 20 for a tapped hole M6, with nuts and washers",1,pc
-data,10,-102F1,Generic,EW-GEN-MCB-1,"Miniature circuit breaker, 1 pole",1,pc
-data,11,-102Q1,Generic,EW-GEN-CON-1,Contactor with three main contacts and one auxiliary normally open contact,1,pc
-data,12,-103F1,Generic,EW-GEN-MCB-3,"Miniature circuit breaker, 3 poles",1,pc
-data,13,-103W2,Generic,EW-GEN-EST-6,"Earth stud M6 × 20 for a tapped hole M6, with nuts and washers",1,pc
-data,14,-104A1,Generic,EW-GEN-CPU-2,"PLC CPU with PROFINET and PROFIBUS DP interfaces, without on-board I/O",1,pc
-data,15,-104A1-A1,Generic,EW-GEN-DI-1,"PLC digital input card, 8 channels",1,pc
-data,16,-104A1-A2,Generic,EW-GEN-DO-1,"PLC digital output card, 8 channels",1,pc
-data,17,-201K1,Example,EX-VTM-8,"Valve terminal with PROFIBUS DP bus node, 4 to 8 valve positions, 2 outputs each",1,pc
-data,18,-201K1-K1,Generic,EW-GEN-VTI-1,"Input module for a valve terminal, 8 inputs M8",1,pc
-data,19,-201K1-Q1,Generic,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",1,pc
-data,20,-201K1-Q2,Generic,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",1,pc
-data,21,-201K1-Q3,Generic,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",1,pc
-data,22,-201K1-Q4,Generic,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",1,pc
-data,23,-201X1,Generic,EW-GEN-AIR-1,Air supply: service unit G1/4 with shut-off valve and filter regulator,1,pc
-data,24,-X1011,,"EW-GEN-TRM-1, EW-GEN-TRM-1-BU, EW-GEN-TRM-2","Terminal strip, 5 terminals",1,pc
-data,25,-X1021,,EW-GEN-TRM-1,"Terminal strip, 8 terminals",1,pc
-data,26,-X1031,,"EW-GEN-TRM-1, EW-GEN-TRM-2","Terminal strip, 5 terminals",1,pc
-data,27,-X1041,,EW-GEN-TRM-1,"Terminal strip, 8 terminals",1,pc
+data,6,+CAB-101F1,Generic,EW-GEN-MCB-4,"Miniature circuit breaker, 2 poles",1,pc
+data,7,+CAB-101G1,Generic,EW-GEN-PSU-1,"Power supply unit, AC to DC",1,pc
+data,8,+CAB-101Q1,Generic,EW-GEN-SW-3,"Main switch, 3 poles",1,pc
+data,9,+CAB-101W2,Generic,EW-GEN-EST-6,"Earth stud M6 × 20 for a tapped hole M6, with nuts and washers",1,pc
+data,10,+CAB-102F1,Generic,EW-GEN-MCB-1,"Miniature circuit breaker, 1 pole",1,pc
+data,11,+CAB-102Q1,Generic,EW-GEN-CON-1,Contactor with three main contacts and one auxiliary normally open contact,1,pc
+data,12,+CAB-103F1,Generic,EW-GEN-MCB-3,"Miniature circuit breaker, 3 poles",1,pc
+data,13,+CAB-103W2,Generic,EW-GEN-EST-6,"Earth stud M6 × 20 for a tapped hole M6, with nuts and washers",1,pc
+data,14,+CAB-104A1,Generic,EW-GEN-CPU-2,"PLC CPU with PROFINET and PROFIBUS DP interfaces, without on-board I/O",1,pc
+data,15,+CAB-104A1-A1,Generic,EW-GEN-DI-1,"PLC digital input card, 8 channels",1,pc
+data,16,+CAB-104A1-A2,Generic,EW-GEN-DO-1,"PLC digital output card, 8 channels",1,pc
+data,17,+CAB-201K1,Example,EX-VTM-8,"Valve terminal with PROFIBUS DP bus node, 4 to 8 valve positions, 2 outputs each",1,pc
+data,18,+CAB-201K1-K1,Generic,EW-GEN-VTI-1,"Input module for a valve terminal, 8 inputs M8",1,pc
+data,19,+CAB-201K1-Q1,Generic,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",1,pc
+data,20,+CAB-201K1-Q2,Generic,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",1,pc
+data,21,+CAB-201K1-Q3,Generic,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",1,pc
+data,22,+CAB-201K1-Q4,Generic,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",1,pc
+data,23,+CAB-201X1,Generic,EW-GEN-AIR-1,Air supply: service unit G1/4 with shut-off valve and filter regulator,1,pc
+data,24,+CAB-X1011,,"EW-GEN-TRM-1, EW-GEN-TRM-1-BU, EW-GEN-TRM-2","Terminal strip, 5 terminals",1,pc
+data,25,+CAB-X1021,,EW-GEN-TRM-1,"Terminal strip, 8 terminals",1,pc
+data,26,+CAB-X1031,,"EW-GEN-TRM-1, EW-GEN-TRM-2","Terminal strip, 5 terminals",1,pc
+data,27,+CAB-X1041,,EW-GEN-TRM-1,"Terminal strip, 8 terminals",1,pc
 data,28,,Generic,EW-GEN-COV-40,"Duct cover, 40 mm wide",0.47 m,m
 data,29,,Generic,EW-GEN-EB-1,End bracket for TS 35,8,pc
 data,30,,Generic,EW-GEN-EP-1,End plate for 5.2 mm feed-through and PE terminals,4,pc
 heading,Layout 904,,,,,,
-data,1,-101Q1,Generic,EW-GEN-HDL-1,Door coupling handle for a main switch,1,pc
-data,2,-102E1,Generic,EW-GEN-LMP-1,Pilot lamp,1,pc
-data,3,-102S1,Generic,EW-GEN-PB-1,Pushbutton with one normally open contact,1,pc
-data,4,-102S2,Generic,EW-GEN-PB-2,Pushbutton with one normally closed contact,1,pc
-data,5,-104E1,Generic,EW-GEN-LMP-3,"Signal lamp, green",1,pc
-data,6,-104E2,Generic,EW-GEN-LMP-2,"Signal lamp, red",1,pc
+data,1,+CAB-101Q1,Generic,EW-GEN-HDL-1,Door coupling handle for a main switch,1,pc
+data,2,+CAB-102E1,Generic,EW-GEN-LMP-1,Pilot lamp,1,pc
+data,3,+CAB-102S1,Generic,EW-GEN-PB-1,Pushbutton with one normally open contact,1,pc
+data,4,+CAB-102S2,Generic,EW-GEN-PB-2,Pushbutton with one normally closed contact,1,pc
+data,5,+CAB-104E1,Generic,EW-GEN-LMP-3,"Signal lamp, green",1,pc
+data,6,+CAB-104E2,Generic,EW-GEN-LMP-2,"Signal lamp, red",1,pc
 heading,Layout 905,,,,,,
-data,1,-201X4,Generic,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,1,pc
-data,2,-201X5,Generic,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,1,pc
-data,3,-201X6,Generic,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,1,pc
-data,4,-201X7,Generic,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,1,pc
+data,1,+CAB-201X4,Generic,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,1,pc
+data,2,+CAB-201X5,Generic,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,1,pc
+data,3,+CAB-201X6,Generic,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,1,pc
+data,4,+CAB-201X7,Generic,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,1,pc
 data,5,-101W1,Generic,EW-GEN-GLD-M20,"Cable gland M20, polyamide",1,pc
 data,6,-103W1,Generic,EW-GEN-GLD-M20,"Cable gland M20, polyamide",1,pc
 data,7,-104W1,Generic,EW-GEN-GLD-M16,"Cable gland M16, polyamide",1,pc

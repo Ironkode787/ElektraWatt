@@ -108,6 +108,8 @@ pub struct ConnGroup {
     pub pins: String,
     /// Its rows of the table `cp_pattern`, from 0.
     pub rows: Vec<usize>,
+    /// The name each of its rows reads, as the head names its pin.
+    pub names: Vec<String>,
 }
 
 /// A terminal's level: the names of its left and its right clamp's pins, the program's (doc 08 §6.3: they print
@@ -649,7 +651,9 @@ impl PartSheet {
         // Each pin's name as the row shows it (a level's pins by their clamp's letter, doc 08 §6.3) and whether it is
         // joined to the one before.
         let mut group = |of: ConnOf, names: Vec<(&str, String, bool)>| {
-            let rows: Vec<usize> = names.iter().filter_map(|(n, _, _)| row_of(n)).collect();
+            let (rows, read): (Vec<usize>, Vec<String>) = (names.iter())
+                .filter_map(|(n, shown, _)| Some((row_of(n)?, shown.clone())))
+                .unzip();
             if rows.is_empty() {
                 return;
             }
@@ -660,7 +664,12 @@ impl PartSheet {
                 }
                 pins.push_str(shown);
             }
-            out.push(ConnGroup { of, pins, rows });
+            out.push(ConnGroup {
+                of,
+                pins,
+                rows,
+                names: read,
+            });
         };
         fn named(n: &str, joined: bool) -> (&str, String, bool) {
             (n, n.to_owned(), joined)
@@ -722,6 +731,7 @@ impl PartSheet {
                     of: ConnOf::Pin,
                     pins: k.clone(),
                     rows: vec![i],
+                    names: vec![k.clone()],
                 });
             }
         }

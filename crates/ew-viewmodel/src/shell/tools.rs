@@ -474,7 +474,10 @@ impl Whole {
         // A page or tab change ends the gesture a sticky refusal belonged to.
         self.tools.notice = None;
         self.tools.notice_sticky = false;
-        self.end_editing_tool();
+        // An interruption point's partner stands on another page: its tool goes on there.
+        if !(crate::actions::editable_page(self).is_ok() && self.ip_goes_on()) {
+            self.end_editing_tool();
+        }
         // A tool the change ended says so: the keys typed for it next went to the canvas without a word.
         if was != "select" && self.tools.tool.name() == "select" {
             let label = crate::tools::tool_label(&was);
@@ -870,7 +873,7 @@ impl Whole {
         let any = AnyCommand::of(cmd).ok();
         // A drop into a valve terminal's box says where the device sits now.
         let into = any.as_ref().is_some_and(seats_into);
-        self.tools.before_commit = self.canvas().map(|c| Arc::clone(&c.page().tables));
+        self.mark_before_commit();
         // The wires a placement draws by its autoconnect hints, said in the toast, and the far hits it offers.
         let (connects, far) = match &follows.placed {
             Some(p) if p.autoconnect => match &any {
@@ -944,7 +947,10 @@ impl Whole {
                     .collect();
                 self.notify(parts.join(" "), true);
             }
-            _ if done => self.say_retagged(cmd, any.as_ref(), &follows, &retag, &moved_back),
+            // A placement says them in its result line.
+            _ if done && follows.placed.is_none() => {
+                self.say_retagged(cmd, any.as_ref(), &follows, &retag, &moved_back)
+            }
             _ => {}
         }
         // A refused interruption point keeps its ghost where it was and says why.
@@ -961,7 +967,8 @@ impl Whole {
             self.offer_tip(super::Tip::LineOnCp, Vec::new());
         }
         if done && let (Some(placed), Some(any)) = (follows.placed, &any) {
-            self.note_placement(any, placed, connects, into, far);
+            let retagged = self.retagged_words(cmd.name(), &retag);
+            self.note_placement(any, placed, connects, into, far, retagged);
         }
         if let Some(ip) = follows.ip.clone() {
             self.note_ip(done, ip, any.as_ref());
@@ -1060,13 +1067,16 @@ impl Frame {
 /// The most things the toast of lost work names before it counts the rest ([`Whole::say_lost`]).
 const LOST_FEW: usize = 3;
 
+/// The most pins on one point the toast names before it counts the rest ([`Whole::say_aside`]): a breaker's four poles.
+const PINS_FEW: usize = 4;
+
 impl Whole {
     /// Keeps the notices of the command just committed, whatever ran it: the work it lost ([`ew_api::lost_work`]) for
     /// its own toast at the end of the action ([`Self::say_lost`]; a later commit of the action, a fitted paste's
-    /// routes, keeps it), the texts that stepped aside and the pages a move left worse for theirs
+    /// routes, keeps it), the texts that stepped aside, the pins set on one point and the pages a move left worse for theirs
     /// ([`Self::say_aside`]), the rest in the window's words for the toasts that say them.
     pub(super) fn took_notices(&mut self, notices: &[ew_api::Text]) {
-        let aside = |n: &ew_api::Text| ew_api::output::texts_stepped_aside(n) || ew_api::left_worse(n);
+        let aside = |n: &ew_api::Text| ew_api::output::said_after_any_edit(n) || ew_api::left_worse(n);
         for n in notices.iter().filter(|n| aside(n)) {
             if !self.tools.commit_aside.contains(n) {
                 self.tools.commit_aside.push(n.clone());
@@ -1083,8 +1093,9 @@ impl Whole {
         self.tools.commit_notices = said.into_iter().map(rejected_words).collect();
     }
 
-    /// The texts of a symbol the person did not touch that stepped aside for what the action drew, and the new faults of
-    /// the pages it moved symbols from and to, as a toast of its own beneath the action's own toasts, whatever the action
+    /// The texts of a symbol the person did not touch that stepped aside for what the action drew, the pins it set on one
+    /// point (the first few, and how many more: Check project names each) and the new faults of the pages it moved
+    /// symbols from and to, as a toast of its own beneath the action's own toasts, whatever the action
     /// was (doc 06a §5.5 rule 9, §6.1 rule 7), with Undo of the step.
     pub(super) fn say_aside(&mut self) {
         let mut aside = std::mem::take(&mut self.tools.commit_aside);
@@ -1092,10 +1103,22 @@ impl Whole {
             return;
         }
         // What asks for work leads.
-        aside.sort_by_key(|n| !ew_api::left_worse(n));
-        let said: Vec<String> = (aside.iter())
+        aside.sort_by_key(|n| (!ew_api::left_worse(n), !ew_api::output::pins_on_one_point(n)));
+        let mut pins = 0;
+        aside.retain(|n| {
+            pins += usize::from(ew_api::output::pins_on_one_point(n));
+            pins <= PINS_FEW || !ew_api::output::pins_on_one_point(n)
+        });
+        let mut said: Vec<String> = (aside.iter())
             .map(|n| strings::sentence(&rejected_words(n)))
             .collect();
+        if pins > PINS_FEW {
+            said.push(strings::format_counted(
+                crate::count_key!("toast-more-pins-on-one-point"),
+                pins - PINS_FEW,
+                &[],
+            ));
+        }
         let undo = self.undo_offer();
         self.notes.push_beneath(
             Note::new("texts-aside", said.join(" "))
@@ -1208,6 +1231,7 @@ impl Frame {
         connects: Option<(bool, Vec<(String, String)>)>,
         into: bool,
         far: Vec<((i64, i64), String, ew_api::output::Uuid, u16)>,
+        retagged: Option<String>,
     ) {
         let pos = match (any.parse::<PlaceSymbol>(), any.parse::<PlaceBlackBox>()) {
             (Ok(Some(p)), _) => p.pos,
@@ -1234,6 +1258,7 @@ impl Frame {
             moved: placed.moved,
             into,
             far,
+            retagged,
         });
     }
 }
@@ -2880,117 +2905,9 @@ mod ft779 {
     }
 }
 
+/// A refused card's words after a language switch.
 #[cfg(test)]
-mod refused_card {
-    use super::*;
-    use crate::properties::{Card, MacroInsert, PendingEdit};
-    use crate::shell::CardOrigin;
-    use crate::shell::ShellModel;
-
-    /// A card of `origin` whose preview of `name` was refused with `refusal`.
-    fn refused(name: &str, refusal: PreviewRefusal, origin: CardOrigin) -> Card {
-        Card {
-            preview: PreviewState {
-                base_rev: 0,
-                command: Value::Null,
-                name: name.to_owned(),
-                result: Err(refusal),
-                derived: Default::default(),
-            },
-            edit: PendingEdit::for_command(AnyCommand {
-                name: name.to_owned(),
-                params: Value::Null,
-            }),
-            targets: 0,
-            changes: 0,
-            reason: key!("reason-macro-insert"),
-            origin,
-        }
-    }
-
-    /// An open refused card words its refusal when it is shown, so a language switch words it again, whole, with no
-    /// new preview: a macro card refused by a prevent rule in its lead line and in its refusal, which the rule's code
-    /// leads; the grid's refusal of a target it has no section for, "target 2" in English and "doel 2" in Dutch.
-    #[test]
-    fn a_refused_card_follows_a_language_switch() {
-        let mut shell = ShellModel::for_tests();
-        let prevented = CmdError::Prevented {
-            rule: "EW-CORE-052".to_owned(),
-            keys: Vec::new(),
-            text: Box::new(ew_commands::text!("refusal-params-no-target")),
-        };
-        let insert = MacroInsert {
-            key: String::new(),
-            name: "PSU".to_owned(),
-            page: ew_api::output::Uuid::nil(),
-            at: (0, 0),
-            instance: ew_api::output::Uuid::nil(),
-            value_set: None,
-            value_sets: Vec::new(),
-            fields: Vec::new(),
-            conflicts: Vec::new(),
-        };
-        let macro_card = refused(
-            "macro.insert",
-            PreviewRefusal::command_rule_first(prevented),
-            CardOrigin::Parts(crate::shell::parts::dialogs::PartsCardOrigin::Macro(Box::new(
-                insert,
-            ))),
-        );
-        let target_twice = CmdError::invalid_params(
-            "fields.set",
-            "/targets/1",
-            ew_commands::text!("refusal-params-target-twice"),
-        );
-        let grid = refused(
-            "fields.set",
-            shell.refusal(&target_twice, None),
-            CardOrigin::Properties(crate::shell::properties::dialogs::PropertiesCardOrigin::Properties),
-        );
-        // Each card's lead line with its rule, and its refusal (its Apply's reason, its status, the transcript).
-        let read = |c: &Card| {
-            let lead = c.failed_lead().expect("a refused card's lead");
-            (lead.text, lead.rule, c.preview.refusal_words())
-        };
-        let english = [read(&macro_card), read(&grid)];
-        assert!(strings::set_locale("nl"));
-        let dutch = [read(&macro_card), read(&grid)];
-        assert!(strings::set_locale("en"));
-        let rule = Some("EW-CORE-052".to_owned());
-        let some = |s: &str| Some(s.to_owned());
-        assert_eq!(
-            english,
-            [
-                (
-                    "The macro cannot be inserted here: give at least one target".to_owned(),
-                    rule.clone(),
-                    some("EW-CORE-052: give at least one target"),
-                ),
-                (
-                    "failed: on target 2: the target is listed twice".to_owned(),
-                    None,
-                    some("on target 2: the target is listed twice"),
-                ),
-            ]
-        );
-        assert_eq!(
-            dutch,
-            [
-                (
-                    "De macro kan hier niet worden ingevoegd: geef ten minste één doel".to_owned(),
-                    rule,
-                    some("EW-CORE-052: geef ten minste één doel"),
-                ),
-                (
-                    "mislukt: op doel 2: het doel staat twee keer in de lijst".to_owned(),
-                    None,
-                    some("op doel 2: het doel staat twee keer in de lijst"),
-                ),
-            ]
-        );
-        shell.shutdown();
-    }
-}
+mod refused_card;
 
 /// Every refusal of a command's parameters in the window's words (review of FT-2547).
 #[cfg(test)]

@@ -1598,7 +1598,7 @@ fn exchange_refuses_an_unmatched_symbol_cp_that_names_a_function_cp() {
     // function CP 1.
     rejected_with(
         e.execute(&exchange(REP_L, SYM_LACK)),
-        "no counterpart by designation",
+        "draws connection point “3”, and the device has 1, 2.",
     );
     assert_eq!(e.model().rev(), rev);
     // An explicit map settles it.

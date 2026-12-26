@@ -178,6 +178,7 @@ fn rows(kind: &str) -> Vec<Vec<String>> {
                 .iter()
                 .map(|c| match c {
                     Cell::Ident(s) => s.replace("-?", "-"),
+                    Cell::Tag(d) => ew_derive::short_tag(&q, *d).replace("-?", "-"),
                     Cell::Text(t) => t.as_neutral().unwrap_or_default().to_owned(),
                     Cell::Number(n) => n.to_string(),
                     Cell::Bool(b) => b.to_string(),

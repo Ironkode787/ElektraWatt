@@ -450,12 +450,14 @@ part-field-tech-value = Value
 part-field-tech-value-in = value
 part-field-tech-rated-current = Rated current
 part-field-tech-rated-current-in = rated current
+part-field-tech-output-current = Output current
+part-field-tech-output-current-in = output current
 part-field-tech-load-current = Load current
 part-field-tech-load-current-in = load current
-part-field-tech-power = Power
-part-field-tech-power-in = power
-part-field-tech-voltage = Voltage
-part-field-tech-voltage-in = voltage
+part-field-tech-power = Load power
+part-field-tech-power-in = load power
+part-field-tech-voltage = Load voltage
+part-field-tech-voltage-in = load voltage
 part-field-tech-colour = Colour
 part-field-tech-colour-in = colour
 # The technical values the program knows that no field of the sheet declares, by their key (`part-tech-<key>`, `_` as
@@ -464,7 +466,6 @@ part-tech-characteristic = Characteristic
 part-tech-channel-current = Channel current
 part-tech-coil-voltage = Coil voltage
 part-tech-input-voltage = Input voltage
-part-tech-output-current = Output current
 part-tech-output-voltage = Output voltage
 part-tech-rated-power = Rated power
 part-tech-rated-residual-current = Rated residual current
@@ -560,6 +561,8 @@ part-sheet-tube-pressure = Operating pressure
 part-sheet-tube-bend = Min. bending radius
 part-sheet-order-increment = Packaging unit
 part-sheet-rated-current = Max. output current, Max. output current of a sensor
+part-sheet-load-power = Power
+part-sheet-load-voltage = Voltage
 part-says-order-number = Printed in the order list beside the maker's part number, by which a part is ordered where it has none.
 part-says-kind = Decides what the sheet asks for and where the part is offered.
 part-says-accessory-kind = Add accessory… offers this part for that kind.
@@ -640,6 +643,7 @@ part-says-plc = What the PLC configuration makes of the part.
 part-says-ratings = Without { $p0 } the check of the load on its outputs skips it.
 part-says-bus = What the network pages and their checks make of the part.
 part-says-tech = Printed where a list or a text field names the value.
+part-says-output-current = Sizes the wires it feeds before any protective device.
 part-says-rated-current = Sizes the wires it protects.
 part-says-load = Counted in the load of the PLC output that drives it.
 part-says-terminal-colour = Printed in the assembly list.
@@ -665,6 +669,7 @@ part-not-here-kind = It reads nothing of this kind of part.
 part-not-here-mounted = It does not stand in the cabinet by itself: this does not apply.
 part-not-here-brings = A wire uses it up, or it is counted by its length: nothing comes with it.
 part-not-here-placed = It is not placed on a rail or the plate: this does not apply.
+part-not-here-stands = It is not mounted: it takes no place in the cabinet.
 part-not-here-cutout = It neither goes in a cut-out nor is screwed on: it needs no holes.
 part-not-here-behind = It sits in the door's cut-out: the closed door has nothing to clear in front of it.
 part-not-here-pins = It has no pins: this does not apply.
@@ -697,6 +702,8 @@ part-field-cp-pattern-face-in = where each pin is wired
 ## A member of a column map named as the mapping and an import's sentences name it ([`part_fields::member_text`])
 
 part-member-in-group = { $p0 } ▸ { $p1 }
+# The words a table heads the column of the part a row starts as with, joined by ", ".
+part-member-like-sheet = Works like, Similar to, Same as, Based on
 part-member-like = Like (the number of a part it starts as)
 part-member-tech-data = Technical data: { $p0 }
 part-member-free-prop = Free property: { $p0 }
@@ -715,3 +722,10 @@ part-member-report-from = From
 part-member-report-to = To
 part-member-report-from-level = From level
 part-member-report-to-level = To level
+
+## Cable part room shortages (`ew_derive::CableShort`, doc 08 §7.2.1)
+
+cable-short-shield-free = one wire left for its shield
+cable-short-green-yellow = no green-yellow core left for PE
+cable-short-cores = { $p0 } cores available, { $p1 } needed
+cable-short-shields = no shield left for a shield's wire

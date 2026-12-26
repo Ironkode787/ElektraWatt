@@ -17,9 +17,12 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use ew_derive::text::writes_comma;
-use ew_derive::{DeviceTag, DisplayedTag, DrawnPageOrder, PageOrder, PageRef, Policy, Q, Query, folio_label};
+use ew_derive::{
+    DeviceTag, DrawnPageOrder, PageDisplayStructure, PageOrder, PageRef, Policy, Q, Query, ResolvedStructure,
+    folio_label,
+};
 use ew_ids::Id;
-use ew_mltext::{LangTag, MlText, NaturalKey, natural_key};
+use ew_mltext::{LangTag, NaturalKey, natural_key};
 use ew_schema::{Device, OrderUnit, Unit};
 use ew_units::Dec3;
 
@@ -38,8 +41,8 @@ pub enum TagForm {
 /// The context of one rendering.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct RenderOptions {
-    /// The output language; `None` prints neutral text and the decimal separator of the project's formatting
-    /// settings (the point when it sets none).
+    /// The output language; `None`: the words in the project's language ([`ew_derive::print_language`]) and the decimal
+    /// separator of its formatting settings (the point when it sets none), as a CSV and the window's tables have them.
     pub lang: Option<LangTag>,
     /// The form of tags.
     pub tag_form: TagForm,
@@ -47,6 +50,9 @@ pub struct RenderOptions {
     pub tbd: Option<String>,
     /// The page being drawn, for the displayed form of tags (the structure of that page is omitted).
     pub page: Option<PageRef>,
+    /// Whether a table of the window is filled, which has no page: its tags then leave out what a list of the
+    /// whole project prints in its heading ([`ew_derive::project_heading`]). A CSV, which prints it, sets neither.
+    pub window: bool,
 }
 
 impl Default for RenderOptions {
@@ -56,6 +62,7 @@ impl Default for RenderOptions {
             tag_form: TagForm::Displayed,
             tbd: None,
             page: None,
+            window: false,
         }
     }
 }
@@ -77,12 +84,15 @@ pub(crate) fn render_for_pagination(q: &Q, cell: &Cell, opts: &RenderOptions) ->
 }
 
 fn render_with(q: &Q, cell: &Cell, opts: &RenderOptions, paginate: bool) -> String {
+    let lang = opts.lang.clone().or_else(|| ew_derive::print_language(q));
+    let words = |t: &ew_l10n::Text| crate::words::text(t, lang.as_ref());
     match cell {
-        Cell::Text(ml) => text(ml, opts.lang.as_ref()),
+        Cell::Text(ml) => ew_derive::text_in(ml, lang.as_ref()).to_owned(),
         Cell::Ident(s) | Cell::Address(s) => s.clone(),
+        Cell::Named(n) => n.print(q, lang.as_ref(), &heading(q, opts)),
         Cell::Number(n) => n.to_string(),
-        Cell::Bool(b) => words(&if *b { text!("cell-yes") } else { text!("cell-no") }, opts),
-        Cell::Tag(id) => tag(q, *id, opts),
+        Cell::Bool(b) => words(&if *b { text!("cell-yes") } else { text!("cell-no") }),
+        Cell::Tag(id) => tag(q, *id, opts, &heading(q, opts)),
         Cell::Folio(p) => folio_with(q, *p, paginate),
         Cell::Folios(ps) => folios_with(q, ps, paginate),
         Cell::CellRef(p, c) => format!("{}-{c}", folio_with(q, *p, paginate)),
@@ -96,7 +106,7 @@ fn render_with(q: &Q, cell: &Cell, opts: &RenderOptions, paginate: bool) -> Stri
                 _ => decimal(*v, comma),
             };
             if is_piece(unit) {
-                return format!("{n} {}", words(&text!("cell-piece"), opts));
+                return format!("{n} {}", words(&text!("cell-piece")));
             }
             match unit_symbol(unit) {
                 "" => n,
@@ -105,51 +115,44 @@ fn render_with(q: &Q, cell: &Cell, opts: &RenderOptions, paginate: bool) -> Stri
         }
         Cell::Colour(c) => ew_derive::colour_text(c),
         Cell::Date(d) => q.project().settings.formatting.date_format().format(*d),
-        Cell::Range(ds) => compress_range(q, ds),
+        Cell::Range(ds) => {
+            let heading = heading(q, opts);
+            compress_range(q, ds, &|d| tag(q, d, opts, &heading))
+        }
         Cell::Tbd => match &opts.tbd {
             Some(own) => own.clone(),
-            None => words(&text!("cell-tbd"), opts),
+            None => words(&text!("cell-tbd")),
         },
-        Cell::Missing(reason) => words(
-            &match reason {
-                MissingReason::Length => text!("cell-length-missing"),
-                MissingReason::Part => text!("cell-part-missing"),
-                MissingReason::CrossSection => text!("cell-cross-section-missing"),
-                MissingReason::Colour => text!("cell-colour-missing"),
-                MissingReason::Manufacturer => text!("cell-manufacturer-missing"),
-            },
-            opts,
-        ),
+        Cell::Missing(reason) => words(&match reason {
+            MissingReason::Length => text!("cell-length-missing"),
+            MissingReason::Part => text!("cell-part-missing"),
+            MissingReason::CrossSection => text!("cell-cross-section-missing"),
+            MissingReason::Colour => text!("cell-colour-missing"),
+            MissingReason::Manufacturer => text!("cell-manufacturer-missing"),
+        }),
         Cell::Stale(v, _) => format!("≈ {}", render_with(q, v, opts, paginate)),
         Cell::Empty => String::new(),
     }
 }
 
-/// The program's own word of a cell in the output language (English without one).
-fn words(t: &ew_l10n::Text, opts: &RenderOptions) -> String {
-    crate::words::text(t, opts.lang.as_ref())
-}
-
-/// The text in `lang` (`ew_derive::text_in`: the neutral text, else that language, else its language, else the first
-/// language's text, else "").
-fn text(ml: &MlText, lang: Option<&LangTag>) -> String {
-    ew_derive::text_in(ml, lang).to_owned()
-}
-
-fn tag(q: &Q, id: Id<Device>, opts: &RenderOptions) -> String {
-    let t = q.get::<DeviceTag>(id);
-    let Some(t) = t.as_ref() else {
-        return String::new();
-    };
+/// The structure that the reader has before him where a list names a device ([`ew_derive::list_tag`]): the page's, the
+/// project's in a table of the window; empty in full and in a CSV or an Excel file.
+fn heading(q: &Q, opts: &RenderOptions) -> ResolvedStructure {
     match (opts.tag_form, opts.page) {
-        (TagForm::Full, _) => t.full.clone(),
-        (TagForm::Displayed, Some(PageRef::Drawn(p))) => (*q.get::<DisplayedTag>((id, p))).clone(),
-        // A list's page omits the structure it prints its tags against (`list_display_structure`), so that a device of
-        // another location carries its location (`+FLD-102H1` on a list of +CAB) and reads where it sorts.
-        (TagForm::Displayed, Some(page @ PageRef::Generated { .. })) => {
-            t.displayed(&ew_derive::list_display_structure(q, page))
+        (TagForm::Displayed, Some(PageRef::Drawn(p))) => q.get::<PageDisplayStructure>(p).as_ref().clone(),
+        (TagForm::Displayed, Some(page)) => ew_derive::list_display_structure(q, page),
+        (TagForm::Displayed, None) if opts.window => ew_derive::project_heading(q),
+        (TagForm::Displayed, None) | (TagForm::Full, _) => ResolvedStructure::default(),
+    }
+}
+
+/// A device's tag in full, else as a list under `heading` names it.
+fn tag(q: &Q, id: Id<Device>, opts: &RenderOptions, heading: &ResolvedStructure) -> String {
+    match opts.tag_form {
+        TagForm::Full => {
+            (q.get::<DeviceTag>(id).as_ref().as_ref()).map_or_else(String::new, |t| t.full.clone())
         }
-        (TagForm::Displayed, _) => t.short(),
+        TagForm::Displayed => ew_derive::list_tag(q, id, None, heading),
     }
 }
 
@@ -341,14 +344,14 @@ impl Query for TagClassMembers {
 
 /// The compressed tag list of a [`Cell::Range`] (FR-REP-046, doc 09 §3.6).
 ///
-/// Tags print in displayed form without structure. The class of a tag is its device's letter code plus
+/// Each tag prints as `name` says, as the page prints a [`Cell::Tag`]. The class of a tag is its device's letter code plus
 /// its assembly root (a terminal: its strip). Within a class the devices are ordered by the natural order
 /// of the short tag (ties by device ID); a maximal run of the given devices that is consecutive in that
-/// order, with no other device of the class between, prints "first … last" from three devices on
+/// order, with no other device of the class between and none printed with another structure, prints "first … last" from three devices on
 /// ("…" is U+2026 with spaces) and as a ", " list below that. A terminal run drops the strip prefix of its
 /// last element ("-X1031:1 … 20"). Runs of several classes are ordered by the natural order of their first
 /// tag.
-pub fn compress_range(q: &Q, devices: &[Id<Device>]) -> String {
+pub fn compress_range(q: &Q, devices: &[Id<Device>], name: &dyn Fn(Id<Device>) -> String) -> String {
     let given: BTreeSet<Id<Device>> = devices.iter().copied().collect();
     let mut classes: BTreeSet<Class> = BTreeSet::new();
     for d in &given {
@@ -363,6 +366,8 @@ pub fn compress_range(q: &Q, devices: &[Id<Device>]) -> String {
     }
     // Every tagged device of those classes, ordered per class (memoised for the whole project).
     let all = q.get::<TagClassMembers>(());
+    // What the page prints before the short tag: the devices of one run stand in one location.
+    let place = |e: &ClassMember| name(e.1).strip_suffix(e.2.as_str()).map(str::to_owned);
     let mut runs: Vec<(NaturalKey, Id<Device>, String)> = Vec::new();
     for class in &classes {
         let Some(list) = all.get(class) else { continue };
@@ -373,11 +378,12 @@ pub fn compress_range(q: &Q, devices: &[Id<Device>]) -> String {
                 continue;
             }
             let mut j = i;
-            while j + 1 < list.len() && given.contains(&list[j + 1].1) {
+            let first = place(&list[i]);
+            while j + 1 < list.len() && given.contains(&list[j + 1].1) && place(&list[j + 1]) == first {
                 j += 1;
             }
             let text = if j - i + 1 >= 3 {
-                let (first, last) = (&list[i].2, &list[j].2);
+                let (first, last) = (&name(list[i].1), &name(list[j].1));
                 let tail = match (first.split_once(':'), last.split_once(':')) {
                     (Some((a, _)), Some((b, t))) if a == b => t,
                     _ => last.as_str(),
@@ -386,7 +392,7 @@ pub fn compress_range(q: &Q, devices: &[Id<Device>]) -> String {
             } else {
                 list[i..=j]
                     .iter()
-                    .map(|e| e.2.as_str())
+                    .map(|e| name(e.1))
                     .collect::<Vec<_>>()
                     .join(", ")
             };
@@ -456,7 +462,10 @@ mod tests {
     fn a_run_of_three_terminals_compresses_and_a_gap_breaks_it() {
         let m = model();
         let q = Q::new(&m);
-        let t = |ns: &[u128]| compress_range(&q, &ns.iter().map(|n| dev(*n)).collect::<Vec<_>>());
+        let t = |ns: &[u128]| {
+            let devices = ns.iter().map(|n| dev(*n)).collect::<Vec<_>>();
+            compress_range(&q, &devices, &|d| short_tag(&q, d).unwrap_or_default())
+        };
         assert_eq!(t(&[0x11, 0x12, 0x13]), "-X1:1 … 3");
         assert_eq!(t(&[0x13, 0x11, 0x12, 0x14]), "-X1:1 … 4");
         assert_eq!(t(&[0x11, 0x12]), "-X1:1, -X1:2");
@@ -475,10 +484,14 @@ mod tests {
         let mut q = Q::with_recorder(&m, Rc::clone(&rec));
         for _ in 0..5 {
             assert_eq!(
-                compress_range(&q, &[dev(0x11), dev(0x12), dev(0x13)]),
+                compress_range(&q, &[dev(0x11), dev(0x12), dev(0x13)], &|d| short_tag(&q, d)
+                    .unwrap_or_default()),
                 "-X1:1 … 3"
             );
-            assert_eq!(compress_range(&q, &[dev(0x21)]), "-X2:1");
+            assert_eq!(
+                compress_range(&q, &[dev(0x21)], &|d| short_tag(&q, d).unwrap_or_default()),
+                "-X2:1"
+            );
         }
         assert_eq!(q.diagnostics().cached("tag_class_members"), 1);
         let evaluated = rec.evaluated();

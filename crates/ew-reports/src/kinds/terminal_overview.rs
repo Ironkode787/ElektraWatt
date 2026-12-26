@@ -4,7 +4,7 @@
 //! `terminal_overview`: the terminal strip overview (FR-REP-010).
 
 use ew_derive::{
-    DevicePartLines, DrawnPageOrder, MainRep, PageOrderV, PageRef, Q, RepAnchorCell, StructureOf, short_tag,
+    DevicePartLines, DrawnPageOrder, MainRep, PageOrderV, PageRef, Q, RepAnchorCell, StructureOf,
 };
 use ew_ids::Id;
 use ew_schema::{Device, RepType, ReportBlock, ReportKind, Representation};
@@ -76,7 +76,7 @@ impl ReportKindDef for TerminalOverview {
             let mut parts: Vec<(String, i64)> = Vec::new();
             for (_, t) in &terminals {
                 let Some(dev) = q.devices().get(*t) else { continue };
-                let bridged = bridges.iter().any(|b| b.terminals.contains(t));
+                let bridged = bridges.iter().any(|b| b.group.terminals.contains(t));
                 match terminal_state(&dev.state, terminal_wired(q, *t, &by_cp), bridged) {
                     TerminalState::Used => used += 1,
                     TerminalState::Spare => spare += 1,
@@ -104,12 +104,7 @@ impl ReportKindDef for TerminalOverview {
                 .to_string();
             let set_columns = &set.columns;
             let mut cells = vec![Cell::Empty; set_columns.len()];
-            put(
-                set_columns,
-                &mut cells,
-                "strip",
-                Cell::ident(&short_tag(q, strip)),
-            );
+            put(set_columns, &mut cells, "strip", Cell::Tag(strip));
             put(set_columns, &mut cells, "location", Cell::ident(&location));
             put(
                 set_columns,

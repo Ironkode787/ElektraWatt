@@ -271,8 +271,8 @@ pub struct DuctAssembly {
     pub part: Option<PartRef>,
     /// What its part brings with it per unit (its cover).
     pub with: Vec<crate::DerivedAccessory>,
-    /// Its cut length, its path rounded up to the project's cut increment.
-    pub cut: Option<i128>,
+    /// What it is cut to ([`crate::carrier_cuts`]).
+    pub cuts: Vec<(i128, u32)>,
     /// Its centre line from the datum corner's edge it runs along ([`RailAssembly::across`]).
     pub across: i128,
     /// Its two ends from the datum corner along it, the smaller first.
@@ -318,7 +318,7 @@ pub fn duct_assembly(q: &Q, duct: Id<Carrier>) -> Option<DuctAssembly> {
             .map_or(0, |l| l.n),
         part: carrier.part.clone(),
         with: crate::cut_list::carrier_brings(q, &[duct]),
-        cut: carrier_length(q, duct).map(|l| cut_to(q, l)),
+        cuts: crate::carrier_cuts(q, duct),
         across,
         ends,
         runs_across: m.axis.dir.k() % 2 == 0,

@@ -347,6 +347,10 @@ fn set_lines(shown: &crate::shell::parts_place_state::ImportSet, middle: bool, l
             lines.push(format!("    \"{}\"", user(&s)));
         }
     }
+    let not_listed = (shown.set.as_ref()).and_then(|s| s.not_listed_said(strings::rule_language()));
+    if let Some(s) = not_listed {
+        lines.push(format!("  \"{}\"", user(&s)));
+    }
     for (path, text) in &shown.texts {
         lines.push(format!("  as-it-will-be {path} \"{}\"", user(text)));
     }

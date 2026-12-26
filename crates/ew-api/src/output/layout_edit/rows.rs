@@ -921,11 +921,7 @@ fn mountable_uses<'d>(q: &Q, device: &'d Device, on: &CarrierRef) -> Vec<&'d ew_
                 .table::<LibCopy<Part>>()
                 .get(u.part.copy)
                 .and_then(|c| c.item.mech.as_ref().and_then(|m| m.mount_kind.clone()));
-            let mounts = !matches!(
-                mount,
-                Some(ew_schema::MountKind::None | ew_schema::MountKind::OnParent)
-            );
-            mounts
+            mount.as_ref().is_none_or(ew_schema::MountKind::mounts)
                 && profile
                     .as_ref()
                     .is_none_or(|r| fits_rail(mount.as_ref(), r) != Fit::DoesNotFit)
@@ -1128,6 +1124,14 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
         }
         _ => {}
     }
+    // A duct that others cross or meet is cut into other pieces than its typed length (doc 12 §5.2).
+    let cuts = ew_derive::carrier_cuts(q, id);
+    if cuts != [(ew_derive::cut_to(q, length), 1)]
+        && let Some(cut) = ew_derive::text::cut_lengths(&cuts, |l| mm_sheet(l, comma(q)).into())
+        && let Some(row) = rows.iter_mut().find(|r| r.key == "carrier/derived.length")
+    {
+        row.note = Some(text!("duct-cut-length", cut));
+    }
     rows.push(bool_row(
         k,
         "pe_bond",
@@ -1136,7 +1140,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
         EditCarrier::NAME,
     ));
     if let Some(s) = q.table::<MountingSurface>().get(c.surface) {
-        let pattern = ew_derive::layout::carrier_fixings(c, &q.project().settings.workshop);
+        let pattern = ew_derive::layout::carrier_fixings(q, id);
         rows.extend(hole_rows(
             q,
             k,

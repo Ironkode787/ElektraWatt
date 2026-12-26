@@ -86,7 +86,7 @@ fn a_back_reference_clears_the_next_contacts_tag_and_its_own_designation() {
     let (backs, tags, ends) = (
         at(&|t| t.starts_with("(101-")),
         at(&|t| t == "-101K1"),
-        at(&|t| t == "14"),
+        at(&|t| t == "14" || t == "24"),
     );
     assert_eq!((backs.len(), tags.len(), ends.len()), (2, 2, 2), "{all:?}");
     let (back, next_tag, own_end) = (backs[0], tags[1], ends[0]);

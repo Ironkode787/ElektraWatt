@@ -62,6 +62,16 @@ fn strip_tagged(
     done(s, "tool.select", json!({}));
 }
 
+/// The next row of terminals, and with it the arrows of a supply, `steps` grid steps apart.
+pub(crate) fn spaced(s: &mut ShellModel, steps: &str) {
+    done(
+        s,
+        "tool.place_terminal",
+        json!({"strip": "new", "spacing": steps}),
+    );
+    done(s, "tool.select", json!({}));
+}
+
 /// Wires the pins `pins`, each with the next.
 pub(crate) fn wire(s: &mut ShellModel, pins: &[&str]) {
     done(s, "tool.wire", json!({}));
@@ -326,6 +336,43 @@ fn own_names_fill_the_rows_and_what_is_typed_stays() {
     s.shutdown();
 }
 
+/// A pole of a direct current alone (0 V, the only conductor of a supply that comes in on another page) starts with a
+/// direct voltage, by the terminal's designation, by Names and by a name typed in the row; beside a phase or with a
+/// voltage typed the form's stays.
+#[test]
+fn a_pole_alone_starts_with_a_direct_voltage() {
+    let tmp = Tmp::new("supply-pole");
+    let mut s = project(&tmp);
+    strip(&mut s, &["0V", "1"], (20, 20), (4, 0), 0);
+    let ends = terminals(&s);
+    select(&mut s, &ends[..1]);
+    done(&mut s, "ip.supply_in", json!({}));
+    assert_eq!(field(&s, "voltage"), "24 V DC");
+    assert_eq!(rows(&s)[0][1..], ["0V", "m", "24 V DC"]);
+    done(&mut s, "ui.dismiss", json!({}));
+    select(&mut s, &ends[1..]);
+    done(&mut s, "ip.supply_in", json!({}));
+    s.set_form_table_cell(0, Some(0), "0V");
+    assert_eq!(rows(&s)[0][1..], ["0V", "m", "24 V DC"]);
+    done(&mut s, "ui.dismiss", json!({}));
+
+    select_ids(&mut s, &[]);
+    done(&mut s, "supply.place", json!({}));
+    s.set_form_field("system", "supply_own");
+    s.set_form_field("names", "0V");
+    assert_eq!(field(&s, "voltage"), "24 V DC");
+    assert_eq!(rows(&s), [["0V", "m", "24 V DC"]]);
+    s.set_form_field("names", "0V, 48V");
+    assert_eq!(rows(&s), [["0V", "m", "48 V DC"], ["48V", "l_plus", "48 V DC"]]);
+    s.set_form_field("names", "0V, L1");
+    assert_eq!(field(&s, "voltage"), "400 V AC");
+    assert_eq!(rows(&s)[1], ["L1", "l1", "400 V AC"]);
+    s.set_form_field("voltage", "12 V DC");
+    s.set_form_field("names", "0V");
+    assert_eq!(field(&s, "voltage"), "12 V DC", "typed");
+    s.shutdown();
+}
+
 /// A voltage that does not read is refused by its row, the form stays open and nothing is placed.
 #[test]
 fn a_voltage_that_does_not_read_keeps_the_form() {
@@ -464,8 +511,48 @@ fn the_notice_stands_until_a_supply_reaches_the_breaker() {
     s.shutdown();
 }
 
+/// The finding's fix and the notice go to the strip of an unfed breaker from a layout page too, where they were refused
+/// as if they drew on it; with no such terminal the marks would float over the layout, which is refused in its words.
+#[test]
+fn the_missing_supply_is_reached_from_a_layout_page() {
+    let tmp = Tmp::new("supply-from-layout");
+    let mut s = project(&tmp);
+    let p = grid_point(&s, (20, 34));
+    cursor(&mut s, p);
+    done(&mut s, "tool.place", json!({}));
+    done(&mut s, "place.pick", json!({"part": "EW-GEN-MCB-3"}));
+    done(&mut s, "canvas.activate", json!({"alt": true}));
+    done(&mut s, "tool.select", json!({}));
+    let layout = json!({"folio": "900", "type": "panel_layout", "title": "Panel"});
+    done(&mut s, "page.new", layout);
+    done(&mut s, "page.goto", json!({"folio": "900"}));
+    let Outcome::Refused { reason } = s.dispatch("supply.unfed", &json!({})) else {
+        panic!("no terminal the supply could come in at");
+    };
+    assert!(reason.english().contains("layout"), "{}", reason.english());
+    done(&mut s, "page.goto", json!({"folio": "101"}));
+    strip(&mut s, &["L1"], (20, 20), (4, 0), 0);
+    let pins = |s: &ShellModel, end: &str| {
+        let of = tables(s)
+            .cps
+            .iter()
+            .filter(|c| c.label.contains(end))
+            .cloned()
+            .collect::<Vec<_>>();
+        of.into_iter().max_by_key(|c| c.at.1).expect("a pin").label
+    };
+    let (low, pole) = (pins(&s, ":L1"), pins(&s, "F1:1"));
+    wire(&mut s, &[&low, &pole]);
+    done(&mut s, "page.goto", json!({"folio": "900"}));
+    done(&mut s, "supply.unfed", json!({}));
+    assert_eq!(rows(&s).len(), 1, "the form on the strip's terminal");
+    assert_eq!(s.submit_form(), Outcome::Done);
+    assert_eq!(marks(&s).len(), 1, "on its page");
+    s.shutdown();
+}
+
 /// What the row `path` of the one wire at the pin `pin` shows, and whether it was set by hand.
-fn wire_row(s: &mut ShellModel, pin: &str, path: &str) -> (String, bool) {
+pub(crate) fn wire_row(s: &mut ShellModel, pin: &str, path: &str) -> (String, bool) {
     let wires: Vec<String> = (tables(s).cps.iter())
         .filter(|c| c.label == pin)
         .flat_map(|c| c.connections.iter().map(ToString::to_string))
@@ -524,6 +611,11 @@ fn a_colour_and_a_size_set_by_hand_stay_when_the_supply_becomes_known() {
     select(&mut s, &supply);
     done(&mut s, "ip.supply_in", json!({"system": "supply_dc"}));
     assert_eq!(s.submit_form(), Outcome::Done);
+    let said = toast(&s);
+    assert!(
+        said.contains(" changed from ") && said.contains(" to WH"),
+        "{said}"
+    );
     let now = wire_row(&mut s, a, COLOUR);
     assert!(
         now.0.starts_with("WH") && now != before,
@@ -672,6 +764,7 @@ fn two_marks_never_join_one_terminal() {
     };
     let three = [["L1"], ["L2"], ["L3"]];
     let left = "N and PE are not placed: there is no free terminal for them.";
+    spaced(&mut s, "2");
     select_ids(&mut s, &[]);
     done(&mut s, "supply.place", json!({"system": "supply_3p"}));
     let first = free_side(&s, ":1");
@@ -681,7 +774,8 @@ fn two_marks_never_join_one_terminal() {
     at_each.sort();
     assert_eq!(at_each, three);
     assert!(marks(&s).len() == 3 && toast(&s).contains(left), "{}", toast(&s));
-    // Again at the wired side: the first mark on it would leave the second the other side of that terminal.
+    // Again at the wired side: the first mark on it would leave the second the other side of that terminal, two grid
+    // steps on.
     done(&mut s, "supply.place", json!({"system": "supply_3p"}));
     let rev = s.revision();
     let wired = free_side(&s, ":1");

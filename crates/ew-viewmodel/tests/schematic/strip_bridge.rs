@@ -692,6 +692,149 @@ fn partless_terminals_bridge_at_their_side1_cp() {
     );
 }
 
+/// A bridge ends on the clamp the terminal's own part names, whatever order the part lists its pins in: its side-1
+/// clamp, or its bridge shaft, by the connection point of the terminal that is drawn as it (doc 08 §6.5).
+#[test]
+fn a_bridge_ends_on_the_clamp_the_part_names() {
+    for (n, cps, template, end) in [
+        // Clamp b listed before clamp a: the side-1 clamp is the terminal's second connection point.
+        (1, ["0,b,,1,side2,b", "1,a,,1,side1,a"], "0;1", (1, "a")),
+        // The template turns them back: the side-1 clamp is its first.
+        (2, ["0,b,,1,side2,b", "1,a,,1,side1,a"], "1;0", (0, "a")),
+        // A bridge shaft that is the part's pin 5 is the terminal's second connection point.
+        (3, ["2,a,,1,side1,a", "5,s1,,1,,s1"], "2;5", (1, "s1")),
+    ] {
+        let tmp = Tmp::new(&format!("bridge-own-order-{n}"));
+        let mut s = actual_size(&tmp, "101");
+        let rows: String = cps
+            .iter()
+            .map(|c| format!("OWN-T:{},OWN-T,{c}\n", &c[..1]))
+            .collect();
+        std::fs::write(
+            tmp.0.join("part_cps.csv"),
+            format!("key,part,idx,designation,potential_role,level,side,clamp\n{rows}"),
+        )
+        .unwrap();
+        std::fs::write(
+            tmp.0.join("part_templates.csv"),
+            format!("key,part,n,fndef,main,cps\nOWN-T:t0,OWN-T,0,ew.fn.terminal,true,{template}\n"),
+        )
+        .unwrap();
+        common::import_parts(
+            &mut s,
+            &tmp,
+            "OWN-T,Generic,OWN-T,terminal,,Terminal of one's own,piece,,,,,,ts35x7_5,,,,,\n",
+        );
+        let reps = partless_strip(&mut s, 2);
+        let ids: Vec<String> = reps.iter().map(|r| r.id.to_string()).collect();
+        for id in &ids {
+            select_ids(&mut s, std::slice::from_ref(id));
+            common::give_part(&mut s, "OWN-T");
+        }
+        select_ids(&mut s, &ids);
+        done(&mut s, "strip.bridge", json!({}));
+        let last = s.recorded_commands().last().expect("the commit");
+        assert_eq!(
+            last.params["a"],
+            json!({"cp": {"function": function_of(&reps[0]), "idx": end.0}}),
+            "{cps:?} by {template}: clamp {}",
+            end.1
+        );
+    }
+}
+
+/// Two terminals of two levels on a new strip of 101, of the part `part`, their second levels' symbols alone on a new
+/// page, which is on show: those two symbols.
+fn second_levels_on_a_page_of_their_own(s: &mut ShellModel, part: &str) -> Vec<TableRep> {
+    let before: Vec<_> = tables(s).reps.iter().map(|r| r.id).collect();
+    let at = free_row(s, 3)[0];
+    done(
+        s,
+        "tool.place_terminal",
+        json!({"strip": "new", "part": part, "levels": "2", "count": "2"}),
+    );
+    cursor(s, at);
+    done(s, "canvas.activate", json!({"alt": true}));
+    done(s, "tool.select", json!({}));
+    let t = tables(s);
+    let second: Vec<String> = (t.reps.iter())
+        .filter(|r| !before.contains(&r.id))
+        .filter(|r| t.cps.iter().any(|c| c.rep == r.id && c.level == Some(2)))
+        .map(|r| r.id.to_string())
+        .collect();
+    assert_eq!(second.len(), 2, "a symbol of level 2 for each terminal");
+    select_ids(s, &second);
+    done(s, "edit.move_to_page", json!({"page": "new"}));
+    if s.preview_summary().is_some() {
+        done(s, "preview.apply", json!({}));
+    }
+    let moved: Vec<TableRep> = tables(s).reps.clone();
+    let mut ids: Vec<String> = moved.iter().map(|r| r.id.to_string()).collect();
+    ids.sort();
+    let mut expected = second;
+    expected.sort();
+    assert_eq!(ids, expected, "the second levels alone on the page shown");
+    moved
+}
+
+/// Bridge terminals on two terminals' second levels joins those levels, by the clamp of side 1 the part names there, on
+/// whatever page their symbols stand and whatever shaft the first level has: beside the bridge of the first levels, and
+/// it is one undo step (doc 08 §6.3, §6.5).
+#[test]
+fn the_second_levels_bridge_on_a_page_of_their_own() {
+    for own in [false, true] {
+        let tmp = Tmp::new(&format!("bridge-second-level-{own}"));
+        let mut s = actual_size(&tmp, "101");
+        // The starter's terminal of two levels, and one of one's own whose first level has a bridge shaft.
+        let (part, first, second) = if own {
+            std::fs::write(
+                tmp.0.join("part_cps.csv"),
+                "key,part,idx,designation,potential_role,level,side,clamp\n\
+                 OWN-2L:0,OWN-2L,0,a,,1,side1,a\nOWN-2L:1,OWN-2L,1,b,,1,side2,b\n\
+                 OWN-2L:2,OWN-2L,2,a,,2,side1,a\nOWN-2L:3,OWN-2L,3,b,,2,side2,b\n\
+                 OWN-2L:4,OWN-2L,4,s1,,1,,s1\n",
+            )
+            .unwrap();
+            std::fs::write(
+                tmp.0.join("part_templates.csv"),
+                "key,part,n,fndef,main,cps\nOWN-2L:t0,OWN-2L,0,ew.fn.terminal,true,0;1;2;3;4\n",
+            )
+            .unwrap();
+            common::import_parts(
+                &mut s,
+                &tmp,
+                "OWN-2L,Generic,OWN-2L,terminal,,Terminal of two levels,piece,,,,,,ts35x7_5,,,,,\n",
+            );
+            ("OWN-2L", 4, 2)
+        } else {
+            ("EW-GEN-TRM-3", 0, 2)
+        };
+        let reps = second_levels_on_a_page_of_their_own(&mut s, part);
+        let functions: Vec<String> = reps.iter().map(function_of).collect();
+        let bridged = |s: &ShellModel| {
+            let last = s.recorded_commands().last().expect("the commit").clone();
+            assert_eq!(last.cmd, "connection.draw", "{part}");
+            let end = |e: &str| last.params[e]["cp"]["idx"].clone();
+            (end("a"), end("b"), last.params["kind"]["bridge"]["shaft"].clone())
+        };
+        // The terminals themselves selected: their first levels.
+        select_ids(&mut s, &functions);
+        done(&mut s, "strip.bridge", json!({}));
+        assert_eq!(bridged(&s), (json!(first), json!(first), json!(1)), "{part}");
+        // Their symbols on the page: the second levels.
+        let symbols: Vec<String> = reps.iter().map(|r| r.id.to_string()).collect();
+        for _ in 0..2 {
+            select_ids(&mut s, &symbols);
+            let rev = s.revision();
+            done(&mut s, "strip.bridge", json!({}));
+            assert_eq!(s.revision(), rev.map(|r| r + 1), "one undo step");
+            assert_eq!(bridged(&s), (json!(second), json!(second), json!(2)), "{part}");
+            refused(&mut s, "strip.bridge", json!({}));
+            done(&mut s, "edit.undo", json!({}));
+        }
+    }
+}
+
 /// The bridges the G-PP drafter drew on folio 103 of the old reference project, on a new strip of 101 whose terminals
 /// were placed by symbol and carry no part: a chain of four, a pair and a chain of three, each in one step and its own
 /// group.
@@ -977,7 +1120,7 @@ fn se13_take_out_of_the_bridge() {
     assert_eq!(last(&s, 1), (vec!["edit.delete".to_owned()], br1.clone()));
     assert!(
         s.describe()
-            .contains("toast \"Took 4 terminals out of their bridges.\" undo"),
+            .contains("toast \"Took 4 terminals out of BR1.\" undo"),
         "the toast"
     );
     done(&mut s, "edit.undo", json!({}));

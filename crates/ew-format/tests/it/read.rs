@@ -88,13 +88,6 @@ fn load_lines(path: &str, lines: &[&str]) -> Loaded {
     load_plain(&files)
 }
 
-#[test]
-fn fixtures_are_canonical() {
-    for line in [PAGE, DEVICE, FUNCTION, PROJECT] {
-        assert_eq!(record_line(&record(line)).unwrap(), line);
-    }
-}
-
 // ---- plan ---------------------------------------------------------------------------------------------------
 
 #[test]

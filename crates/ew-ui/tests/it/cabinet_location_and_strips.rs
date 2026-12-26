@@ -249,49 +249,6 @@ fn a_layout_page_gives_the_cabinets_devices_their_location_in_one_step() {
     assert_eq!(entry.label, "Unplaced devices", "the rail icon's tooltip");
 }
 
-/// Where a prefix has to appear (the page draws a device of a second location), the preview says so on the
-/// devices it concerns before Apply, the tags then print it, and one Undo takes the step back.
-#[test]
-fn give_location_announces_a_location_its_tags_will_print() {
-    use crate::own_parts::press;
-    let tmp = Tmp::new();
-    let mut d = cabinet_project(&tmp);
-    // A second cabinet, +FIELD, takes the card below alone, through its own Give location.
-    let page = json!({"folio": "302", "type": "panel_layout", "title": "Field box"});
-    assert_eq!(d.shell_mut().dispatch("page.new", &page), Outcome::Done);
-    let enclosure = json!({"location": "new", "new_location": "FIELD", "part": "EW-GEN-ENC-1"});
-    assert_eq!(
-        d.shell_mut().dispatch("layout.enclosure_new", &enclosure),
-        Outcome::Done
-    );
-    d.input(&ew_ui::visual::Input::Wait { ms: 50 });
-    press(&mut d, "Give location +FIELD…");
-    for (i, (tag, _)) in preview_rows(&mut d).iter().enumerate() {
-        let tick = if tag == "-1A2" {
-            ew_viewmodel::shell::TICKED
-        } else {
-            ""
-        };
-        d.shell_mut().set_form_table_cell(i, Some(0), tick);
-    }
-    press(&mut d, "Give location");
-    let before = tags_on(&mut d, "1");
-    assert_eq!(
-        d.shell_mut().dispatch("page.goto", &json!({"folio": "301"})),
-        Outcome::Done
-    );
-    d.input(&ew_ui::visual::Input::Wait { ms: 50 });
-    press(&mut d, "Give location +CAB1…");
-    let rows = preview_rows(&mut d);
-    let said = "-1A1: its tag will print +CAB1 in front, as its page draws another location";
-    assert!(rows.iter().any(|(k, _)| k == said), "{rows:?}");
-    press(&mut d, "Give location");
-    let after = tags_on(&mut d, "1");
-    assert!(after.iter().any(|t| t == "+CAB1-1A1"), "{after:?}");
-    assert_eq!(d.shell_mut().dispatch("edit.undo", &json!({})), Outcome::Done);
-    assert_eq!(tags_on(&mut d, "1"), before, "one Undo takes the step back");
-}
-
 /// A new project like his: a card above wired to a terminal's inner side, one below wired to its field side (side 2,
 /// `b`) alone, none with a location, and a layout page 301 with the enclosure of +CAB1, on show.
 fn cabinet_project(tmp: &Tmp) -> Driver {

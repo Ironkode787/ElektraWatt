@@ -158,7 +158,7 @@ fn one_label_column_and_full_width_fields() {
     let mut h = window(&tmp);
     let mut edges = Vec::new();
     for (action, label) in [
-        ("page.new", "Folio"),
+        ("page.new", "Page number"),
         ("structure.new", "Designation"),
         ("external_ref.new", "Device"),
         ("pages.renumber", "Start"),

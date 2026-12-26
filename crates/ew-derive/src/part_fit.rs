@@ -6,17 +6,21 @@
 //! dialog (`ew-api`'s `part_offers`) asks it for every offer and words the first reason found. Whether the part's function is the device's is the caller's (it ranks the offers by it
 //! already) and comes in as `function_fits`. Nothing is stored.
 
+use std::collections::BTreeMap;
+
 use ew_ids::Id;
 use ew_mltext::natural_key;
 use ew_model::EndpointKey;
 use ew_schema::{
-    Connection, Csa, Device, Enclosure, FnRole, Function, LibRef, MountingSurface, Part, PartKind,
-    SurfaceKind,
+    Connection, CpData, Csa, Device, Enclosure, FnDef, FnRole, Function, LibRef, MountingSurface, Part,
+    PartKind, SurfaceKind, TemplateFn, template_entry_of_function,
 };
 use ew_units::Dec3;
 
 use crate::Q;
 use crate::cps::FunctionCps;
+use crate::part_lay;
+use crate::part_pins::{OwnFunction, TakenPiece, own_function, part_pins, piece_owners};
 use crate::potentials::PotentialPartition;
 use crate::wire_props::WirePropsOf;
 
@@ -48,13 +52,163 @@ pub enum Misfit {
 }
 
 /// `part_fit(device, part)`: `None` when `part` fits `device`, else the first reason it does not ([`Misfit`]): its
-/// function (`function_fits` false), a pin the device has wired that the part's pattern lacks (designations compared
-/// natural-normalised), a clamp of the pattern with a cross-section range that a wire on it lies outside of (its
+/// function (`function_fits` false), a pin the device's own functions have wired that the part lacks ([`part_pins`]), a clamp of the pattern with a cross-section range that a wire on it lies outside of (its
 /// effective cross-section, doc 08 §4). A part without a CP pattern has its pins from its functions and is not judged
 /// by pins; a clamp without a range takes any wire. A function whose pins no pattern describes is not judged
 /// ([`beside_the_pattern`]).
 pub fn part_fit(q: &Q, device: Id<Device>, part: &Part, function_fits: bool) -> Option<Misfit> {
-    fit_report(q, device, part, function_fits).0
+    let held = |r: &LibRef| {
+        let copy = ew_ids::v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
+        q.fndefs().get(copy).map(|c| c.item.clone())
+    };
+    fit_report(q, device, part, function_fits, &held).0
+}
+
+/// The pin of a part a connection point of a device is, once the part stands there.
+enum Judged<'p> {
+    /// That pin.
+    Pin(&'p CpData),
+    /// A point of a piece that names no pins, which prints its function's names: nothing to judge.
+    Unnamed,
+    /// The part has no such pin.
+    Missing,
+}
+
+/// The own functions of `device` as `part` would find them: `None` for one that has a piece of the part it replaces, or
+/// that is of a new version of it, whose pins are looked up by the name that part gives them, so that a rename on the
+/// device never blocks; else what [`part_pins`] gives it, the pieces of the others being theirs.
+fn pieces_of(
+    q: &Q,
+    device: &Device,
+    functions: &[Id<Function>],
+    part: &Part,
+    def_of: &dyn Fn(&LibRef) -> Option<FnDef>,
+) -> BTreeMap<Id<Function>, Option<TakenPiece>> {
+    let names = |f: &Function, t: &TemplateFn| {
+        ew_ids::v5::lib_copy_id::<FnDef>(t.fndef.library.as_uuid(), t.fndef.item.as_uuid()) == f.def
+    };
+    let rows: Vec<(Id<Function>, &Function)> = (functions.iter())
+        .filter_map(|f| Some((*f, &**q.functions().get(*f)?)))
+        .collect();
+    let parts = q.parts();
+    let uses =
+        (device.parts.iter()).filter_map(|u| parts.get(u.part.copy).map(|p| (u.part.copy, u.added, &p.item)));
+    // The piece each follows now, of whichever part of the device.
+    let follows: BTreeMap<Id<Function>, (Id<Part>, usize)> = (rows.iter())
+        .filter_map(|(id, f)| {
+            let (copy, _, n) =
+                template_entry_of_function(uses.clone(), f.added, f.template_entry, |t| names(f, t))?;
+            Some((*id, (copy, n)))
+        })
+        .collect();
+    let old = device.own_part().map(|u| u.part.copy);
+    // A bare box (a definition without points of its own) always pairs its pins by name through `part_pins`.
+    let had = piece_owners(rows.iter().filter_map(|(id, f)| {
+        if q.fndefs().get(f.def).is_some_and(|d| d.item.cps.is_empty()) {
+            return None;
+        }
+        let (_, n) = follows.get(id).filter(|(copy, _)| Some(*copy) == old)?;
+        Some((*id, *n, *f))
+    }));
+    let version = |old| {
+        parts
+            .get(old)
+            .is_some_and(|old| part_lay::is_version_of(old, part))
+    };
+    if !had.is_empty() && had.len() == rows.len() && old.is_some_and(version) {
+        return BTreeMap::new();
+    }
+    // One that follows another part of the device stays with it.
+    let elsewhere = |id: &Id<Function>| follows.get(id).is_some_and(|(copy, _)| Some(*copy) != old);
+    let template = &part.function_template;
+    let takes = piece_owners(rows.iter().filter_map(|(id, f)| {
+        if q.fndefs().get(f.def).is_some_and(|d| d.item.cps.is_empty()) {
+            return None;
+        }
+        let own = f.template_entry.map(usize::from);
+        let named = own.filter(|n| template.get(*n).is_some_and(|t| names(f, t)));
+        let n = match had.get(id) {
+            Some(was) => (named.or_else(|| template.iter().position(|t| names(f, t))))
+                .or_else(|| part_lay::entry_after(template, None, *was, f.role == FnRole::Main, false))?,
+            None if had.is_empty() => named?,
+            None => return None,
+        };
+        Some((*id, n, *f))
+    }));
+    let own: Vec<(Id<Function>, OwnFunction)> = (functions.iter())
+        .filter(|f| !elsewhere(f))
+        .filter_map(|f| Some((*f, own_function(q, *f, takes.get(f).copied())?)))
+        .collect();
+    let (ids, own): (Vec<_>, Vec<_>) = own.into_iter().unzip();
+    (ids.into_iter().zip(part_pins(&own, part, def_of)))
+        .filter(|(f, _)| !had.contains_key(f))
+        .collect()
+}
+
+/// The pin of `part` that connection point `cp` of function `f` is, `piece` being what [`pieces_of`] says of `f`.
+fn judged<'p>(
+    q: &Q,
+    (f, cp): (Id<Function>, &crate::Cp),
+    part: &'p Part,
+    piece: Option<&Option<TakenPiece>>,
+) -> Judged<'p> {
+    let at = |pin: Option<u16>| match pin {
+        Some(pin) => (part.cp_pattern.iter().find(|d| d.idx == pin)).map_or(Judged::Missing, Judged::Pin),
+        None => Judged::Unnamed,
+    };
+    if let Some(to) = piece.and_then(Option::as_ref).and_then(|t| t.pin(cp.idx)) {
+        return to.map_or(Judged::Missing, |(_, pin)| at(pin));
+    }
+    let name = crate::base_cp_designation(q, f, cp.idx).unwrap_or_else(|| cp.designation.clone());
+    let key = natural_key(&name);
+    if let Some(named) = (part.cp_pattern.iter()).find(|d| natural_key(d.designation.as_str()) == key) {
+        return Judged::Pin(named);
+    }
+    // A name no part gave: the point stands where the part draws its function, as a contact beyond the part's does.
+    if cp.pin.is_none()
+        && let Some(func) = q.functions().get(f)
+        && let Some(def) = q.fndefs().get(func.def)
+        && let Some(n) = (part.function_template.iter()).position(|t| {
+            ew_ids::v5::lib_copy_id::<FnDef>(t.fndef.library.as_uuid(), t.fndef.item.as_uuid()) == func.def
+        })
+        && let Some(end) = (part_lay::ends(part, n, Some(&def.item)).iter()).find(|e| e.idx == cp.idx)
+    {
+        return at(end.pin);
+    }
+    Judged::Missing
+}
+
+/// What a device's records make it, which narrows the parts it takes as its own (doc 12 §3.1), where a function would
+/// say what fits.
+#[derive(Clone, Copy)]
+enum MadeOf {
+    /// A valve terminal's blanking plate.
+    BlankingPlate,
+    /// The device a cabinet names.
+    Enclosure,
+    /// The device a plate surface names.
+    MountingPlate,
+    /// A cable.
+    Cable,
+}
+
+fn made_of(q: &Q, device: Id<Device>) -> Option<MadeOf> {
+    if crate::is_blanking_plate(q, device) {
+        Some(MadeOf::BlankingPlate)
+    } else if q.table::<Enclosure>().iter().any(|(_, e)| e.device == device) {
+        Some(MadeOf::Enclosure)
+    } else if (q.table::<MountingSurface>().iter())
+        .any(|(_, s)| s.kind == SurfaceKind::Plate && s.device == Some(device))
+    {
+        Some(MadeOf::MountingPlate)
+    } else {
+        q.devices()
+            .get(device)?
+            .aspects
+            .cable
+            .as_ref()
+            .map(|_| MadeOf::Cable)
+    }
 }
 
 /// Why `part` cannot be the own part of `device`, a thing its records make one kind (doc 12 §3.1): the device a cabinet
@@ -65,32 +219,48 @@ pub fn part_fit(q: &Q, device: Id<Device>, part: &Part, function_fits: bool) -> 
 /// takes an enclosure only"); `None` where it can, for a placeholder (its kind is not known yet), and for any other
 /// device, whose function says what fits it.
 pub fn kind_misfit(q: &Q, device: Id<Device>, part: &Part) -> Option<ew_l10n::Text> {
+    let made = made_of(q, device)?;
     let s = &part.sections;
-    if crate::is_blanking_plate(q, device) {
-        let tag = crate::short_tag(q, device);
-        return (!may_be_blanking_plate(part) && !part.is_placeholder())
-            .then(|| text!("part-kind-only-blanking-plate", tag));
-    }
-    let (own, by_section) = if q.table::<Enclosure>().iter().any(|(_, e)| e.device == device) {
-        (PartKind::Enclosure, s.enclosure.is_some())
-    } else if (q.table::<MountingSurface>().iter())
-        .any(|(_, s)| s.kind == SurfaceKind::Plate && s.device == Some(device))
-    {
-        (PartKind::MountingPlate, s.mounting_plate.is_some())
-    } else if q.devices().get(device)?.aspects.cable.is_some() {
-        (PartKind::Cable, !s.cable_cores.is_empty())
-    } else {
-        return None;
+    let takes = match made {
+        MadeOf::BlankingPlate => may_be_blanking_plate(part),
+        MadeOf::Enclosure => part.kind == PartKind::Enclosure || s.enclosure.is_some(),
+        MadeOf::MountingPlate => part.kind == PartKind::MountingPlate || s.mounting_plate.is_some(),
+        MadeOf::Cable => part.kind == PartKind::Cable || !s.cable_cores.is_empty(),
     };
-    if own == part.kind || by_section || part.is_placeholder() {
+    if takes || part.is_placeholder() {
         return None;
     }
     let tag = crate::short_tag(q, device);
-    Some(match own {
-        PartKind::Enclosure => text!("part-kind-only-enclosure", tag),
-        PartKind::MountingPlate => text!("part-kind-only-mounting-plate", tag),
-        _ => text!("part-kind-only-cable", tag),
+    Some(match made {
+        MadeOf::BlankingPlate => text!("part-kind-only-blanking-plate", tag),
+        MadeOf::Enclosure => text!("part-kind-only-enclosure", tag),
+        MadeOf::MountingPlate => text!("part-kind-only-mounting-plate", tag),
+        MadeOf::Cable => text!("part-kind-only-cable", tag),
     })
+}
+
+/// What lets `part`, which [`kind_misfit`] passes (and, for a cable, the count of its cores), stand at `device`, a
+/// thing its records make one kind: the line the part dialog says under the part, where no function says what fits.
+/// `None` for any other device.
+pub fn kind_stands(q: &Q, device: Id<Device>, part: &Part) -> Option<ew_l10n::Text> {
+    let made = made_of(q, device)?;
+    if part.is_placeholder() {
+        return Some(text!("part-kind-stands-placeholder"));
+    }
+    let tag = crate::short_tag(q, device);
+    Some(match made {
+        MadeOf::BlankingPlate => text!("part-kind-stands-blanking-plate", tag),
+        MadeOf::Enclosure => text!("part-kind-stands-enclosure", tag),
+        MadeOf::MountingPlate => text!("part-kind-stands-mounting-plate", tag),
+        MadeOf::Cable if counts_cores(part) => text!("part-kind-stands-cores", tag),
+        MadeOf::Cable => text!("part-kind-stands-cable", tag),
+    })
+}
+
+/// Whether the cores of `part` are counted against a cable's wires ([`crate::cable_room`]): a cable part that lists
+/// them. The part dialog greys one that has no room.
+pub fn counts_cores(part: &Part) -> bool {
+    part.kind == PartKind::Cable && !part.sections.cable_cores.is_empty()
 }
 
 /// Whether `part` can be a valve terminal's blanking plate: a device, an accessory or a kind this version does not know,
@@ -119,8 +289,15 @@ fn beside_the_pattern(q: &Q, f: Id<Function>) -> bool {
 }
 
 /// [`part_fit`], and whether a clamp the device has wired has no cross-section range in the part (doc 07 §4.3: such a
-/// clamp takes any wire, and the offer says that its clamp sizes are not given).
-pub fn fit_report(q: &Q, device: Id<Device>, part: &Part, function_fits: bool) -> (Option<Misfit>, bool) {
+/// clamp takes any wire, and the offer says that its clamp sizes are not given). `def_of` gives the definition an entry
+/// of the part's template names, which the project may not hold.
+pub fn fit_report(
+    q: &Q,
+    device: Id<Device>,
+    part: &Part,
+    function_fits: bool,
+    def_of: &dyn Fn(&LibRef) -> Option<FnDef>,
+) -> (Option<Misfit>, bool) {
     if !function_fits {
         let main = part
             .function_template
@@ -139,28 +316,36 @@ pub fn fit_report(q: &Q, device: Id<Device>, part: &Part, function_fits: bool) -
     }
     let mut no_size = false;
     let partition = q.get::<PotentialPartition>(());
+    let Some(dev) = q.devices().get(device) else {
+        return (None, false);
+    };
+    // A part added to the device keeps its own functions, whichever part takes the device's own part's place.
+    let added = |f: Id<Function>| {
+        let n = q.functions().get(f).and_then(|f| f.added);
+        n.is_some() && dev.parts.iter().any(|u| u.added == n)
+    };
     let mut functions: Vec<_> = (q.idx().functions_of_device(device))
-        .filter(|f| !beside_the_pattern(q, *f))
+        .filter(|f| !beside_the_pattern(q, *f) && !added(*f))
         .collect();
     functions.sort();
+    let pieces = pieces_of(q, dev, &functions, part, def_of);
     for f in functions {
         let cps = q.get::<FunctionCps>(f);
         for (idx, mut conns) in q.idx().connected_cps_of_function(f) {
             let Some(cp) = cps.iter().find(|c| c.idx == idx) else {
                 continue;
             };
-            let key = natural_key(&cp.designation);
-            let Some(data) = part
-                .cp_pattern
-                .iter()
-                .find(|d| natural_key(d.designation.as_str()) == key)
-            else {
-                return (
-                    Some(Misfit::MissingPin {
-                        pin: cp.designation.clone(),
-                    }),
-                    false,
-                );
+            let data = match judged(q, (f, cp), part, pieces.get(&f)) {
+                Judged::Pin(data) => data,
+                Judged::Unnamed => continue,
+                Judged::Missing => {
+                    return (
+                        Some(Misfit::MissingPin {
+                            pin: cp.designation.clone(),
+                        }),
+                        false,
+                    );
+                }
             };
             if crate::lead::moulded_pin(part, data) {
                 continue;

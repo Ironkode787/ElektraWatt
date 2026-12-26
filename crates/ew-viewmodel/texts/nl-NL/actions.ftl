@@ -110,6 +110,7 @@ command-edit-delete = Verwijderen
 command-edit-paste = Plakken
 command-external_ref-create = Externe verwijzing maken
 command-ip-supply_in = Markeren waar de voeding binnenkomt
+command-symbol-set_function = Zeggen wat een geïmporteerd element is
 command-fields-set = Eigenschap instellen
 command-fields-set_many = Eigenschappen instellen
 command-ip-arrange = Onderbrekingspunten schikken
@@ -265,6 +266,7 @@ action-part-edit-card = Artikel bewerken…
 action-tool-wire = Draad
 action-canvas-activate-alt = Klikken met Alt op de rastercursor
 action-tool-next-proposal = Volgend voorstel voor automatisch verbinden
+action-paste-other-strip = Op de strook of op een nieuwe plakken
 action-tool-connect-on-move = Verbinden tijdens verplaatsen
 action-layout-route = Routeren
 tooltip-layout-route = Routeer de draden van de selectie, of van de pagina. De symbolen blijven waar ze staan.
@@ -291,6 +293,7 @@ action-ip-name-hint = Enter of Tab beëindigt de naam en geeft de toetsen terug 
 action-ip-external = Externe verwijzing
 action-ip-continue-on = Voortzetten op pagina…
 action-ip-supply-in = Voeding komt hier binnen…
+action-symbol-set-function = Wat het is…
 action-ui-app-menu = App-menu
 action-ui-context-menu = Contextmenu
 # Supply on the Draw tab: what comes in, placed as supply marks in one go.
@@ -874,6 +877,7 @@ action-cable-connect-cores = Aders verbinden…
 
 # Tekenen ▸ Verbinden ▸ Kabel…: de geselecteerde draden als aders van een kabel, in één formulier.
 action-cable-from-wires = Kabel…
+tooltip-cable-from-wires = Selecteer de draden op een pagina en kies daarna Kabel.
 action-cable-delete = Kabel verwijderen (draden behouden)
 menu-report-open = Openen
 menu-report-edit-columns = Kolommen bewerken…
@@ -1020,6 +1024,7 @@ action-plc-module-right = Module naar rechts
 
 # The spacing of a terminal row.
 action-terminals-spacing = Tussenafstand…
+action-terminal-to-strip = Naar andere strook…
 action-templates-open = Bedrijfsstandaarden…
 action-project-save-as-template = Opslaan als bedrijfsstandaard…
 action-project-check-level = Controleniveau…

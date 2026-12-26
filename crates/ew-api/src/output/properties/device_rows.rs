@@ -24,7 +24,7 @@ use super::{
 };
 use crate::Session;
 use crate::commands::AttachChildren;
-use crate::commands::{KindName, SetFields};
+use crate::commands::{KindName, MoveTerminals, SetFields};
 use crate::output::fields::{Category, EditRoute, FieldReadOnly, FieldType};
 use crate::part_editor::tech_text;
 
@@ -37,6 +37,23 @@ pub(crate) fn cable_gland(q: &Q, d: Id<Device>) -> Option<ew_derive::layout::Cab
             .find(|g| g.cable == d)
             .cloned()
     })
+}
+
+/// Whether a device is one that holds a position of a valve terminal (`ew_derive::ValveSlots`): a valve or a blanking
+/// plate.
+pub(crate) fn holds_valve_position(q: &Q, d: &Device) -> bool {
+    d.kind == Some(ew_schema::DeviceKind::BlankingPlate) || !ew_derive::valve_functions(q, d.id).is_empty()
+}
+
+/// What the Gland row of a cable offers: the project's gland parts by their number, or none (the proposal again).
+fn gland_choice(q: &Q) -> FieldType {
+    let mut options: Vec<String> = (q.parts().iter())
+        .filter(|(_, c)| c.item.sections.gland.is_some())
+        .map(|(_, c)| c.item.part_number.as_str().to_owned())
+        .collect();
+    options.sort_by(|a, b| ew_mltext::natural_cmp(a, b));
+    options.dedup();
+    FieldType::Optional(Box::new(FieldType::Enum { options }))
 }
 
 /// The Gland row's value of a cable's gland, on the cable's sheet and on its hole's: the gland's part number, and how
@@ -276,6 +293,15 @@ fn tech_values(q: &Q, device: Id<Device>) -> Vec<TechValue> {
         })
         .map(str::to_owned)
         .collect();
+    // What it is drawn as may give a voltage or protect wires where its part does not say so.
+    let output = "output_current".to_owned();
+    if part.is_some() && !keys.contains(&output) && ew_derive::is_supply_device(q, device) {
+        keys.push(output);
+    }
+    let rated = "rated_current".to_owned();
+    if part.is_some() && !keys.contains(&rated) && ew_derive::is_protective_device(q, device) {
+        keys.push(rated);
+    }
     let of_part = part
         .as_ref()
         .map(|p| ew_derive::part_values(&p.item))
@@ -475,18 +501,28 @@ impl Session {
         if devices.len() == 1 {
             actions.push(RowAction::Edit);
         }
-        if any_frozen {
+        // A terminal's tag is its strip and its number, typed as both (doc 08 §6.11): it has none of its own to freeze.
+        let terminal = devices
+            .iter()
+            .any(|d| q.devices().get(*d).is_some_and(|d| d.aspects.terminal.is_some()));
+        if any_frozen && !terminal {
             actions.push(RowAction::Unfreeze);
         }
         // Freeze on several devices is one `fields.set_many` with each device's own product designation.
-        if !all_frozen {
+        if !all_frozen && !terminal {
             actions.push(RowAction::Freeze);
         }
+        let partner = if terminal {
+            let command = MoveTerminals::NAME.to_owned();
+            ("derived.tag", EditRoute::Command { command }, false)
+        } else {
+            ("tag.frozen", editable("tag.frozen"), true)
+        };
         out.push(derived(DerivedRow {
             kind: "device",
             name: "tag",
             label: text!("field-word-tag").into(),
-            partner: Some(("tag.frozen", editable("tag.frozen"), true)),
+            partner: Some(partner),
             category: Category::Identity,
             ty: FieldType::Ident,
             value,
@@ -586,8 +622,9 @@ impl Session {
             }));
         }
         // A valve's position on its valve terminal (`assembly.attach` owns the member, so the
-        // schema's own row under Structure is read-only): one Key row for valves and the children of a module with valve positions, typed into to move
-        // one valve to another position (`assembly.attach` through `Session::layout_edit`).
+        // schema's own row under Structure is read-only): one Key row for valves and blanking plates, typed into to move
+        // one to another position (`assembly.attach` through `Session::layout_edit`). Another child of a module with
+        // valve positions (a supply plate) holds none: it has the row only while it has a number, to take it off.
         // Per device: its module with valve positions (if any) and its position there; `None` for no valve.
         type Seat = (Option<Id<Device>>, Option<u32>);
         let seats: Vec<Option<Seat>> = devices
@@ -596,7 +633,8 @@ impl Session {
                 // A PLC module stands in the row of modules, its slot its PLC group's (doc 10 §3.7).
                 let dev = q.devices().get(*d).filter(|dev| !ew_derive::in_module_row(dev))?;
                 let module = dev.parent.filter(|p| ew_derive::valve_positions(q, *p).is_some());
-                (module.is_some() || ew_derive::device_fits_terminal(q, *d))
+                let seated = module.is_some() && (dev.position.is_some() || holds_valve_position(q, dev));
+                (seated || ew_derive::device_fits_terminal(q, *d))
                     .then_some((module, module.and(dev.position)))
             })
             .collect();
@@ -770,7 +808,7 @@ impl Session {
                     false,
                 )),
                 category: Category::Part,
-                ty: FieldType::Optional(Box::new(FieldType::Text)),
+                ty: gland_choice(q),
                 value: RowValue::One {
                     json: Value::String(String::new()),
                     text: String::new(),
@@ -797,7 +835,7 @@ impl Session {
                     false,
                 )),
                 category: Category::Part,
-                ty: FieldType::Optional(Box::new(FieldType::Text)),
+                ty: gland_choice(q),
                 value: RowValue::One {
                     json: Value::String(part.clone()),
                     text: part,
@@ -1208,7 +1246,8 @@ pub(crate) fn device_cp_entries(q: &Q, device: Id<Device>) -> Vec<DeviceCpEntry>
 }
 
 /// Builds the `fields.set` command that sets or clears the designation override of CP `idx` on `function`,
-/// preserving all other override fields (`unused`, `alias`, `description`, `closure`, `extra`).
+/// preserving all other override fields (`unused`, `alias`, `description`, `closure`, `extra`). A name typed so is a
+/// person's: it takes the program's mark with it (`by_program`), and so does Reset.
 pub(crate) fn cp_designation_command(
     q: &Q,
     function: Id<ew_schema::Function>,
@@ -1243,7 +1282,10 @@ pub(crate) fn cp_designation_command(
     let mut list: Vec<ew_schema::CpOverride> = func.cp_overrides.iter().cloned().collect();
     let at = list.iter().position(|o| o.idx == idx);
     match (at, ident) {
-        (Some(i), Some(d)) => list[i].designation = Some(d),
+        (Some(i), Some(d)) => {
+            list[i].designation = Some(d);
+            list[i].by_program = false;
+        }
         (None, Some(d)) => {
             list.push(ew_schema::CpOverride {
                 idx,
@@ -1252,12 +1294,14 @@ pub(crate) fn cp_designation_command(
                 description: None,
                 unused: false,
                 closure: None,
+                by_program: false,
                 extra: Default::default(),
             });
             list.sort_by_key(|o| o.idx);
         }
         (Some(i), None) => {
             list[i].designation = None;
+            list[i].by_program = false;
             let o = &list[i];
             if o.alias.is_none()
                 && o.description.is_none()

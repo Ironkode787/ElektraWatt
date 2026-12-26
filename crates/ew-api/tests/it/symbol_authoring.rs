@@ -97,6 +97,73 @@ fn qet_conversion_details_survive_a_portable_round_trip() {
     assert_eq!(reopened.import_details, draft.import_details);
 }
 
+/// A block's lines that a DXF import leaves out (on a frozen layer, of a type the reader does not take) are named among
+/// its drawing's details, in the reader's language; a block with nothing else is a drawing too, so its loss is named.
+#[test]
+fn a_dxf_symbol_names_what_its_import_left_out() {
+    let line = |layer: &str| format!("0\nLINE\n8\n{layer}\n10\n0\n20\n0\n11\n8\n21\n4\n");
+    let block = |name: &str, content: &str| {
+        format!("0\nBLOCK\n8\n0\n2\n{name}\n70\n0\n10\n0\n20\n0\n{content}0\nENDBLK\n8\n0\n")
+    };
+    let hidden = line("OLD").repeat(2);
+    let solids = "0\n3DSOLID\n8\n0\n".repeat(3);
+    let dxf = format!(
+        "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n\
+         0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n0\nLAYER\n2\nOLD\n70\n1\n62\n7\n0\nENDTAB\n0\nENDSEC\n\
+         0\nSECTION\n2\nBLOCKS\n{}{}{}0\nENDSEC\n0\nEOF\n",
+        block("LAMP", &hidden),
+        block("PUMP", &line("0")),
+        block("VALVE", &format!("{}{hidden}{solids}", line("0"))),
+    );
+    let dir = ew_testdir::Tmp::new("dxf-symbol-left-out");
+    let path = dir.path("own.dxf");
+    std::fs::write(&path, dxf).unwrap();
+    let drafts = symbols::open(&path, "own").unwrap();
+    let left_out = |name: &str, lang: &str| -> Vec<String> {
+        let draft = drafts
+            .iter()
+            .find(|d| d.symbol.name.neutral_or_first() == Some(name))
+            .unwrap_or_else(|| panic!("{name}"));
+        draft
+            .import_details
+            .iter()
+            .map(|d| d.words(lang))
+            .filter(|w| !w.contains(name))
+            .collect()
+    };
+    let layer = "2 items on the layer OLD, which is off or frozen, were not imported.";
+    assert_eq!(left_out("LAMP", "en-GB"), [layer]);
+    assert!(left_out("PUMP", "en-GB").is_empty());
+    assert_eq!(
+        left_out("VALVE", "en-GB"),
+        [layer, "3 entities of the type 3DSOLID were not imported."]
+    );
+    assert_eq!(
+        left_out("VALVE", "nl-NL"),
+        [
+            "2 items op de laag OLD, die uit of bevroren is, zijn niet geïmporteerd.",
+            "3 objecten van het type 3DSOLID zijn niet geïmporteerd."
+        ]
+    );
+}
+
+/// A drawing an earlier version exported says of each path whether it is closed: the reader takes it, so the drawing can
+/// be saved, a path that says it is open as a polyline and one that says it is closed as a polygon.
+#[test]
+fn a_path_that_says_whether_it_is_closed_is_read() {
+    use ew_schema::Primitive;
+    let draft = SymbolDraft::new("example.path", "Path").unwrap();
+    let mut json = serde_json::to_value(&draft).unwrap();
+    let path = |closed: bool| json!({"polyline": {"points": [[0, 0], [4_000_000, 0], [0, 4_000_000]], "closed": closed}});
+    json["symbol"]["graphics"] = json!([path(false), path(true)]);
+    let read = SymbolDraft::parse(&serde_json::to_vec(&json).unwrap()).unwrap();
+    assert!(
+        matches!(read.symbol.graphics.as_slice(), [Primitive::Polyline(open), Primitive::Polygon(shut)]
+            if open.extra.is_empty() && shut.closed && shut.points == open.points)
+    );
+    assert!(read.validate().iter().all(|i| i.code != "symbol-unknown-member"));
+}
+
 /// A draft an older build saved holds the finding as a sentence: it opens, shows as it was saved in either language,
 /// and is saved as it was.
 #[test]
@@ -284,6 +351,37 @@ fn eplan_draft_needs_terms_review_and_reliable_connections() {
         d.documents(symbols::DRAFT_LIBRARY, &mut ew_ids::SystemSource)
             .is_err()
     );
+}
+
+/// The pins of an EPLAN symbol are those its part gets from the same file: a function of a macro names each of its
+/// points, those without a name none, at places of their own; of a part with two variants the first gives them.
+#[test]
+fn an_eplan_symbol_has_the_pins_of_its_part() {
+    let pins = |data: &[u8], file: &str| -> (Vec<String>, usize) {
+        let drafts = symbols::import_eplan(data, file, "example.import").unwrap();
+        assert_eq!(drafts.len(), 1);
+        let d = &drafts[0];
+        let names = (d.function.cps.as_slice().iter())
+            .map(|c| c.designation.to_string())
+            .collect();
+        let places: std::collections::BTreeSet<_> = d
+            .symbol
+            .cps
+            .as_slice()
+            .iter()
+            .map(|c| (c.pos.x, c.pos.y))
+            .collect();
+        (names, places.len())
+    };
+    let names =
+        |of: &[&str]| -> (Vec<String>, usize) { (of.iter().map(|n| (*n).to_owned()).collect(), of.len()) };
+    let part = br#"<partsmanagement><part P_ARTICLE_PARTNR="Example"><variant P_ARTICLE_VARIANT="1"><functiontemplate connectionDesignation="1&#10;2"/></variant><variant P_ARTICLE_VARIANT="2"><functiontemplate connectionDesignation="1&#10;2&#10;3"/></variant></part></partsmanagement>"#;
+    assert_eq!(pins(part, "parts.xml"), names(&["1", "2"]));
+    let coil = br#"<EplanPxfRoot PxfVersion="1.23"><MacroVariant><O31 A531="0/0" A532="4/0"/><O17 A185="A1;A2"><S40x1201 A762="0/0"/></O17><O17 A185=";14"><S40x1201 A762="20/0"/></O17><O17 A185=";"><S40x1201 A762="40/0"/></O17></MacroVariant></EplanPxfRoot>"#;
+    assert_eq!(pins(coil, "coil.ems"), names(&["A1", "A2", "14"]));
+    // Two functions one step below one another: no two pins on one point.
+    let near = br#"<EplanPxfRoot PxfVersion="1.23"><MacroVariant><O31 A531="0/0" A532="4/0"/><O17 A185="1;2"><S40x1201 A762="0/0"/></O17><O17 A185="3;4"><S40x1201 A762="0/-4"/></O17></MacroVariant></EplanPxfRoot>"#;
+    assert_eq!(pins(near, "near.ems"), names(&["1", "2", "3", "4"]));
 }
 
 #[test]

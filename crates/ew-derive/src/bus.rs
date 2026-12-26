@@ -378,18 +378,13 @@ fn passed_through(q: &Q, ports: &[Id<Function>], bus: &BusSystem) -> Vec<Id<Func
 
 /// A bus line's end as the bus lists name it: an interruption point with an external partner by that partner
 /// (`external_partner_text`), a port by its device's tag and interface (`-201U1:DP`), a passive port (a connector) by
-/// its device's tag alone, a port without a device by its interface, another interruption point by its name.
-pub fn bus_end_label(q: &Q, f: Id<Function>) -> String {
+/// its device's tag alone, a port without a device by its interface, another interruption point by its name. The device
+/// is written by `name`.
+pub fn bus_end_label(q: &Q, f: Id<Function>, name: &crate::Naming) -> String {
     let Some(func) = q.functions().get(f) else {
         return String::new();
     };
-    let tag = |d: Id<Device>| {
-        q.get::<crate::DeviceTag>(d)
-            .as_ref()
-            .as_ref()
-            .map(|t| t.short())
-            .unwrap_or_default()
-    };
+    let tag = |d: Id<Device>| name(d, None);
     match (&func.bus_port, func.device, &func.kind) {
         (_, _, FunctionKind::Ip(ip)) if ip.external.is_some() => ip
             .external
@@ -405,15 +400,21 @@ pub fn bus_end_label(q: &Q, f: Id<Function>) -> String {
 
 /// The ends of one core of a bus cable, over which no wire runs (the bus line uses every core of its cable): at
 /// each end of the cable's line the pin its port's signal map gives the core ([`bus_core_pins`]), else the end itself
-/// ([`bus_end_label`]); `None` at both for a cable that carries no line.
-pub fn bus_core_ends(q: &Q, cable: Id<Device>, core: &str, shield: bool) -> [Option<String>; 2] {
+/// ([`bus_end_label`]), its device written by `name`; `None` at both for a cable that carries no line.
+pub fn bus_core_ends(
+    q: &Q,
+    cable: Id<Device>,
+    core: &str,
+    shield: bool,
+    name: &crate::Naming,
+) -> [Option<String>; 2] {
     let Some(line) = cable_bus_line(q, cable) else {
         return [None, None];
     };
     let pins = bus_core_pins(q, cable, core, shield);
     let end = |i: usize, e: &Endpoint| match (pins[i], e.function()) {
-        (Some(cp), _) => Some(crate::cp_label(q, cp)),
-        (None, Some(f)) => Some(bus_end_label(q, f)),
+        (Some(cp), _) => Some(crate::cp_label_with(q, cp, name)),
+        (None, Some(f)) => Some(bus_end_label(q, f, name)),
         (None, None) => None,
     };
     [end(0, &line.a), end(1, &line.b)]

@@ -648,6 +648,14 @@ impl SetFields {
                 crate::commands::duty::set_duty(tx, t, member, value)?;
             }
             KindName::Device => {
+                // A terminal is named by its strip and its number (doc 08 §6.11); clearing an older project's tag is
+                // no name.
+                if path == "tag.frozen"
+                    && !value.is_null()
+                    && tx.require::<Device>(t.cast())?.aspects.terminal.is_some()
+                {
+                    return tx.reject(text!("refusal-terminal-named-by-strip"));
+                }
                 set_one::<Device>(tx, t, path, value)?;
                 if path == "structure" || path.starts_with("structure.") {
                     let d = tx.require::<Device>(t.cast())?;

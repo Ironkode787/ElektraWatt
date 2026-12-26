@@ -314,20 +314,19 @@ pub(crate) fn function_kind_words(q: &Q, f: &Function) -> Option<&'static str> {
 /// (`ew_schema::template_entry_of_function`); `None` otherwise (the row is hidden).
 pub(crate) fn part_function_text(q: &Q, f: &Function) -> Option<Text> {
     f.template_entry?;
-    template_entry_resolves(q, f).then(|| function_kind_text(q, f))
+    followed_entry(q, f).map(|_| function_kind_text(q, f))
 }
 
-/// Whether a function's device has a part use whose template has an entry naming the function's FnDef copy.
-fn template_entry_resolves(q: &Q, f: &Function) -> bool {
-    let Some(device) = f.device.and_then(|d| q.devices().get(d).cloned()) else {
-        return false;
-    };
+/// The template entry a function follows among its device's part uses (`ew_schema::template_entry_of_function`).
+pub(in crate::output) fn followed_entry(q: &Q, f: &Function) -> Option<TemplateFn> {
+    let device = q.devices().get(f.device?)?.clone();
     let parts = q.parts();
     let uses = device
         .parts
         .iter()
         .filter_map(|u| parts.get(u.part.copy).map(|p| ((), u.added, &p.item)));
-    template_entry_of_function(uses, f.added, f.template_entry, |t| names_def(t, f)).is_some()
+    let ((), part, n) = template_entry_of_function(uses, f.added, f.template_entry, |t| names_def(t, f))?;
+    Some(part.function_template[n].clone())
 }
 
 /// Whether a template entry names the function's FnDef copy (`v5(NS_LIBCOPY, library ‖ item)`).

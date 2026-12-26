@@ -10,10 +10,11 @@ use crate::common;
 
 use std::sync::Arc;
 
-use ew_api::output::{ListFormat, PdfDate, RowExport, RowsOutput, list_output, workbook_dump};
+use ew_api::output::{ListFormat, PdfDate, RowExport, RowsOutput, list_output, row_export, workbook_dump};
 use ew_api::{PackageAsk, PackageError, PackageMember, Session};
 use ew_schema::{Date, Record, RevisionState};
 use ew_zip::{Entry, ZipLimits};
+use serde_json::json;
 
 /// The package's date in these tests.
 const DATE: PdfDate = PdfDate::ymd(2026, 11, 27);
@@ -67,7 +68,7 @@ fn one_of_kind<'a>(entries: &'a [Entry], kind: &str) -> &'a Entry {
 }
 
 /// The text of every page of the PDF `bytes`.
-fn pdf_texts(bytes: &[u8]) -> Vec<String> {
+pub(crate) fn pdf_texts(bytes: &[u8]) -> Vec<String> {
     let bytes: Arc<[u8]> = Arc::from(bytes);
     let pages = ew_scene::pdf_text::pdf_page_labels(Arc::clone(&bytes))
         .expect("a PDF")
@@ -194,6 +195,125 @@ fn the_package_is_the_same_bytes_twice_and_its_manifest_names_each_entry() {
     ew_testdir::compare_or_bless(&expected, contents.as_bytes());
 }
 
+/// What a person did to a list goes with it in the package and in `ew export bom` (doc 09 §3.8): a row typed into the
+/// wire list, the columns chosen for it with a heading of one's own, a wire left out of it on purpose, and the same of
+/// the parts list. A list nobody changed keeps its kind's columns. A wire that a second wire list still has stays in.
+#[test]
+fn a_typed_row_the_chosen_columns_and_a_row_left_out_go_with_a_list() {
+    let mut s = Session::new(common::sample().world().model.clone(), Default::default());
+    let block = |s: &Session, folio: u32| {
+        let q = s.query();
+        let found = q
+            .report_blocks()
+            .iter()
+            .find(|(_, b)| b.first_folio == Some(folio));
+        found.expect("the list").0
+    };
+    let (wires, parts) = (block(&s, 907), block(&s, 901));
+    let (wire, part) = {
+        let q = s.query();
+        // The first row's cell of the column `key`, and its records: it goes when all of them are left out.
+        let first = |b, key: &str| {
+            let set = ew_reports::rows_of(&q, b);
+            let i = (set.rows.iter().position(|r| !r.sources.is_empty())).expect("a row");
+            let name = ew_reports::csv::row_texts(&q, &set, i)[set.column(key).expect("the column")].clone();
+            let records: Vec<String> = set.rows[i].sources.iter().map(ToString::to_string).collect();
+            (name, records)
+        };
+        (first(wires, "no"), first(parts, "part_number"))
+    };
+    for (of, path, value) in [
+        (
+            wires,
+            "added_rows",
+            json!([{"cells": {"no": "Spare", "from": "Bag of 5"}}]),
+        ),
+        (
+            wires,
+            "columns",
+            json!([{"key": "from", "weight": 2, "heading": {"en-GB": "Start"}}, {"key": "no", "weight": 1}]),
+        ),
+        (wires, "manual", json!({"exclude": wire.1})),
+        (
+            parts,
+            "added_rows",
+            json!([{"cells": {"part_number": "EW-OWN-9", "qty": "3"}}]),
+        ),
+        (
+            parts,
+            "columns",
+            json!([{"key": "part_number", "weight": 2}, {"key": "qty", "weight": 1}]),
+        ),
+        (parts, "manual", json!({"exclude": part.1})),
+    ] {
+        common::run_cmd(
+            &mut s,
+            "fields.set",
+            json!({"kind": "report_block", "targets": [of.to_string()], "path": path, "value": value}),
+        );
+    }
+    let (_, entries) = package(&s, &ask());
+    let list = |kind: &str| workbook_dump(&one_of_kind(&entries, kind).data).expect("a workbook");
+    let dump = list("wire_list");
+    assert_eq!(dump.lines().nth(1), Some("Start\tNo."), "{dump}");
+    assert!(
+        dump.lines().any(|l| l == "Bag of 5\tSpare"),
+        "the typed row: {dump}"
+    );
+    let has = |dump: &str| dump.lines().any(|l| l.ends_with(&format!("\t{}", wire.0)));
+    assert!(!has(&dump), "wire {} is left out: {dump}", wire.0);
+    let q = s.query();
+    let whole = q.get::<ew_derive::WireRecordSet>(()).len();
+    let bridges = ew_derive::bridge_groups(&q).len();
+    // Two head lines, the heading of the bridges and the rows the page has: a wire goes with the devices of its ends.
+    let printed = ew_reports::rows_of(&q, wires).data_rows();
+    assert_eq!(dump.lines().count(), 2 + 1 + printed, "{dump}");
+    assert!(printed < whole + bridges + 1, "the page leaves one out");
+    assert!(
+        list("cut_list").contains("Part number"),
+        "no choice made: the kind's columns"
+    );
+    let bom = row_export(&q, &RowExport::Bom(ew_api::BomMode::Component), None).expect("the parts list");
+    assert_eq!(bom.csv.lines().next(), Some("row,Part number,Qty"), "{}", bom.csv);
+    assert!(bom.csv.lines().any(|l| l == "data,EW-OWN-9,3"), "{}", bom.csv);
+    let whole = q.get::<ew_derive::BomRows>(ew_api::BomMode::Component).len();
+    assert_eq!(
+        bom.rows,
+        whole - 1 + 1,
+        "one part out, the typed row in: {}",
+        bom.csv
+    );
+    let left_out = format!("data,{},", part.0);
+    assert!(
+        !bom.csv.lines().any(|l| l.starts_with(&left_out)),
+        "{left_out} {}",
+        bom.csv
+    );
+    drop(q);
+
+    // A second wire list, which has the wire.
+    let (project, mut records, lib) = common::sample_records();
+    let mut second = None;
+    for r in &mut records {
+        if let Record::ReportBlock(b) = r
+            && b.first_folio == Some(907)
+        {
+            let mut other = b.clone();
+            other.id = ew_ids::Id::from_uuid(ew_ids::Uuid::from_u128(0x5050_0002));
+            other.first_folio = Some(970);
+            second = Some(other);
+            b.manual = serde_json::from_value(json!({"exclude": wire.1})).expect("a selection");
+            b.columns =
+                serde_json::from_value(json!([{"key": "from", "weight": 1}, {"key": "no", "weight": 1}]))
+                    .expect("columns");
+        }
+    }
+    records.push(Record::ReportBlock(second.expect("the wire list")));
+    let (_, entries) = package(&common::session_of(project, records, lib), &ask());
+    let dump = workbook_dump(&one_of_kind(&entries, "wire_list").data).expect("a workbook");
+    assert!(has(&dump), "wire {} stands in the other list: {dump}", wire.0);
+}
+
 /// Each list of the package is the list as Export list… writes it, for people: the wire list's file is the one
 /// `list_output` writes, byte for byte, with the columns its page prints (the ends' parts and strip lengths among them,
 /// not the engineering columns), no `id` column and no hidden sheet of the round trip; every strip of the sample has
@@ -256,6 +376,49 @@ fn the_lists_are_the_lists_exports_and_contents_counts_the_wires_without_a_lengt
         )),
         "{contents}"
     );
+}
+
+/// Contents tells two strips of one typed tag in two cabinets apart, as the wire list's first page does (doc 09 §3.6):
+/// it said of `-X1021` that both its sides are the cabinet's and that its field side differs per terminal, each of
+/// another strip.
+#[test]
+fn contents_tells_two_strips_of_one_tag_apart() {
+    let mut s = common::sample();
+    let id = |s: &Session, tag: &str| s.resolve_reference(&format!("tag:{tag}")).expect("the strip");
+    let strip = id(&s, "-X1041");
+    let field = (s.layout_locations().into_iter())
+        .find(|(_, code)| code == "+FLD")
+        .map(|(id, _)| id.to_string())
+        .expect("the field");
+    let part = (s.layout_part_offers("enclosure").into_iter())
+        .find(|o| o.number == "EW-GEN-ENC-1" && o.copies.is_empty())
+        .expect("the enclosure part")
+        .part;
+    common::run_cmd(
+        &mut s,
+        "layout.enclosure.create_from_part",
+        serde_json::json!({"location": field, "part": part.to_string()}),
+    );
+    for (path, value) in [
+        ("structure.location", serde_json::json!(field)),
+        ("tag.frozen", serde_json::json!({"text": "X1021"})),
+    ] {
+        common::run_cmd(
+            &mut s,
+            "fields.set",
+            serde_json::json!({"kind": "device", "targets": [strip.to_string()], "path": path, "value": value}),
+        );
+    }
+    let (_, entries) = package(&s, &ask());
+    let contents = String::from_utf8(entry(&entries, |n| n == "Contents.txt").data.clone()).expect("UTF-8");
+    let sides: Vec<&str> = contents.lines().filter(|l| l.starts_with("  On ")).collect();
+    assert!(
+        ["+CAB-X1021", "+FLD-X1021"]
+            .iter()
+            .all(|t| sides.iter().any(|l| l.contains(t))),
+        "{sides:#?}"
+    );
+    assert!(!sides.iter().any(|l| l.contains(" -X1021")), "{sides:#?}");
 }
 
 /// A draft's pages carry the draft mark; the package of a release carries none, and one whose only finding is EW-MFG-001
@@ -404,7 +567,7 @@ fn contents_says_a_wire_outside_the_built_cabinets_is_not_the_fitters_to_measure
 }
 
 /// The contactor -102Q1 of the sample's cabinet without a location, and no way laid: its wires are made in the shop, so
-/// the wire list prints neither end with +CAB, as if the wire left the cabinet; the cut list says that -102Q1 has no
+/// the wire list of the one cabinet prints neither end with +CAB, as if the wire left it; the cut list says that -102Q1 has no
 /// location where it would say only that the length is missing, and Contents says so of the cabinet's wires.
 #[test]
 fn a_wire_to_a_device_without_a_location_stays_in_the_cabinet_and_the_lists_say_why_it_has_no_length() {
@@ -436,10 +599,13 @@ fn a_wire_to_a_device_without_a_location_stays_in_the_cabinet_and_the_lists_say_
             .map(str::to_owned)
             .collect::<Vec<_>>()
     };
-    let wires: Vec<String> = lines("wire_list")
-        .into_iter()
+    let q = s.query();
+    let list = ew_reports::project_rows(&q, &ew_schema::ReportKind::WireList, None).expect("the wire list");
+    let wires: Vec<String> = (0..list.rows.len())
+        .map(|i| ew_reports::csv::window_texts(&q, &list, i).join(","))
         .filter(|l| l.contains("-102Q1,"))
         .collect();
+    drop(q);
     assert!(!wires.is_empty());
     assert!(wires.iter().all(|l| !l.contains("+CAB")), "{wires:#?}");
     let cut = lines("cut_list");

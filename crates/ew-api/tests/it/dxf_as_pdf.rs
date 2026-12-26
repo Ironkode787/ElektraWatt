@@ -562,3 +562,110 @@ fn a_moved_text_keeps_the_name_of_its_own_slot() {
     );
     assert!(!names.contains("TAG_2"), "{insert:?}");
 }
+
+/// The DXF of the sample's cover, which draws the logo twice, with the SVG `body` in a view box of 40 × 10 as its logo.
+fn cover_with_logo(body: &str) -> DxfExport {
+    let mut s = common::sample();
+    let svg = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 10">{body}</svg>"#);
+    run(
+        &mut s,
+        "project.company.set",
+        json!({"logo": ew_api::base64_encode(svg.as_bytes())}),
+    );
+    let options = ExportOptions {
+        pages: ew_api::output::PageSelection::parse("1").expect("a folio"),
+        ..ExportOptions::default()
+    };
+    s.export_dxf(&options, &DxfLayers::default(), false)
+        .expect("the DXF set")
+}
+
+/// The boundary path flags of each hatch of `colour` in the export's page: one entry per loop.
+fn hatches(dxf: &DxfExport, colour: u32) -> Vec<Vec<String>> {
+    entities(&dxf.files[0].text)
+        .iter()
+        .filter(|e| get(e, 0) == Some("HATCH") && get(e, 420) == Some(colour.to_string().as_str()))
+        .map(|e| {
+            let loops: Vec<String> = e
+                .iter()
+                .filter(|(c, _)| *c == 92)
+                .map(|(_, v)| v.clone())
+                .collect();
+            assert_eq!(get(e, 91), Some(loops.len().to_string().as_str()));
+            loops
+        })
+        .collect()
+}
+
+/// A logo's outlined letters are one path, their holes drawn the other way round: one hatch whose loops are the letters
+/// (3: outer, a polyline) and the holes (2: a polyline), so a CAD program leaves the holes open. Shapes of one path that
+/// all run the same way have no hole where they overlap (the display list's non-zero rule): a hatch each.
+#[test]
+fn the_holes_of_a_logos_letters_stay_open() {
+    let dxf = cover_with_logo(
+        r##"<path fill="#123456" d="M0 0H10V10H0Z M3 3V7H7V3Z M20 0H30V10H20Z M23 3V7H27V3Z"/>
+            <path fill="#654321" d="M32 0H38V4H32Z M34 2H40V6H34Z"/>"##,
+    );
+    assert_eq!(hatches(&dxf, 0x12_34_56), [["3", "2", "3", "2"]; 2]);
+    assert_eq!(hatches(&dxf, 0x65_43_21), [["3"]; 4]);
+}
+
+/// A DXF has no clip and no opacity: a page that needs one says so once, whatever it needs it for; art that lies in its
+/// box and is opaque says nothing, and what is wholly transparent is not drawn.
+#[test]
+fn a_page_whose_logo_a_dxf_cannot_clip_or_fade_says_so_once() {
+    let said = "1 page with shapes a DXF cannot clip or make transparent, drawn whole and opaque";
+    let rows = [
+        // What the logo holds, its body, whether the page says so, how often its shape is drawn (the cover has two logos).
+        (
+            "in its box",
+            r##"<path fill="#123456" d="M0 0H40V10H0Z"/>"##,
+            false,
+            2,
+        ),
+        // The curve's handles lie outside the box, its line does not.
+        (
+            "a curve in its box",
+            r##"<path fill="#123456" d="M0 5C10 -1 30 -1 40 5Z"/>"##,
+            false,
+            2,
+        ),
+        (
+            "past its box",
+            r##"<path fill="#123456" d="M30 0H60V10H30Z"/>"##,
+            true,
+            2,
+        ),
+        (
+            "half transparent",
+            r##"<path fill="#123456" opacity="0.5" d="M0 0H9V9H0Z"/>"##,
+            true,
+            2,
+        ),
+        (
+            "both",
+            r##"<path fill="#123456" opacity="0.5" d="M0 0H9V9H0Z"/><path stroke="#000" fill="none" d="M0 1H50"/>"##,
+            true,
+            2,
+        ),
+        (
+            "wholly transparent",
+            r##"<path fill="#123456" fill-opacity="0" d="M0 0H9V9H0Z"/>"##,
+            false,
+            0,
+        ),
+    ];
+    let got: Vec<_> = rows
+        .iter()
+        .map(|(what, body, ..)| {
+            let dxf = cover_with_logo(body);
+            let findings = ew_api::output::page_findings_summary(&dxf.findings).unwrap_or_default();
+            (*what, findings.contains(said), hatches(&dxf, 0x12_34_56).len())
+        })
+        .collect();
+    let want: Vec<_> = rows
+        .iter()
+        .map(|(what, _, says, drawn)| (*what, *says, *drawn))
+        .collect();
+    assert_eq!(got, want);
+}

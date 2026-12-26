@@ -538,7 +538,7 @@ impl EditorView {
             ui.scope_builder(UiBuilder::new().max_rect(left), |ui| {
                 ui.set_clip_rect(left.intersect(ui.clip_rect()));
                 stop(ui, Stop::EditorOutline, left, key!("pane-editor-outline"));
-                self.box_outline(ui, b, events);
+                self.box_outline(ui, shell, b, events);
             });
             ui.scope_builder(UiBuilder::new().max_rect(centre), |ui| {
                 ui.set_clip_rect(centre.intersect(ui.clip_rect()));
@@ -648,29 +648,6 @@ impl EditorView {
                                 t.error.color32(),
                                 strings::sentence_start(&strings::render(error)).as_ref(),
                             );
-                            // A page on another connection grid offers a new page with the symbol's grid: the
-                            // published symbol placed there, or a test copy.
-                            let (text, offer) = if editor.published().is_some() {
-                                (key!("symbol-place-new-page"), "symbol.new_page")
-                            } else {
-                                (key!("symbol-scratch"), "symbol.scratch")
-                            };
-                            // Greyed where the shell refuses the offer, with its reason.
-                            let refusal = ew_viewmodel::actions::find(offer)
-                                .and_then(|m| m.enabled_now(shell).err())
-                                .map(|r| strings::render(&r));
-                            if editor.offer_new_page
-                                && components::button(
-                                    ui,
-                                    Kind::Secondary,
-                                    label(text),
-                                    refusal.as_deref(),
-                                    0.0,
-                                )
-                                .clicked()
-                            {
-                                action(events, offer, json!({}));
-                            }
                         });
                 },
             );
@@ -1008,34 +985,27 @@ impl EditorView {
                     own_rows(ui, shell, editor, &editor.terms_rows(), events);
                 }
             }
-            if !outline.import_notes.is_empty() {
-                let id = ui.make_persistent_id("symbol-outline-import");
-                let title = label(key!("symbol-import-notes"));
-                if components::section_header(ui, id, title, Some(outline.import_notes.len()), false) {
-                    for note in &outline.import_notes {
-                        ui.add(
-                            egui::Label::new(egui::RichText::new(note).font(theme::font(&t.type_small)))
-                                .wrap(),
-                        );
-                    }
-                    let mut reviewed = outline.import_reviewed;
-                    if ui
-                        .checkbox(&mut reviewed, label(key!("symbol-reviewed")))
-                        .changed()
-                    {
-                        action(
-                            events,
-                            "parts.field",
-                            json!({ "field": "symbol.reviewed", "value": reviewed.to_string() }),
-                        );
-                    }
+            let id = ui.make_persistent_id("symbol-outline-import");
+            if components::import_report(ui, id, &outline.import_notes) {
+                let mut reviewed = outline.import_reviewed;
+                if ui
+                    .checkbox(&mut reviewed, label(key!("symbol-reviewed")))
+                    .changed()
+                {
+                    action(
+                        events,
+                        "parts.field",
+                        json!({ "field": "symbol.reviewed", "value": reviewed.to_string() }),
+                    );
                 }
             }
             // What keeps the symbol from being saved, each a click to the thing; none: ready to save.
             let id = ui.make_persistent_id("symbol-outline-todo");
             ui.add_space(t.space_2);
             if outline.todo.is_empty() {
-                panels::ready_line(ui, label(key!("symbol-valid")));
+                if editor.locked.is_none() {
+                    panels::ready_line(ui, label(key!("symbol-valid")));
+                }
             } else if components::section_header(
                 ui,
                 id,

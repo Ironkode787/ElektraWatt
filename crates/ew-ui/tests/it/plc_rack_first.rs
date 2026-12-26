@@ -1086,7 +1086,10 @@ fn a_station_row_dropped_on_the_bus_page_puts_it_there() {
     drop_row(&mut h);
     assert_eq!(
         h.state().shell().banner(),
-        Some("A station is put on a bus-topology page: open one, or make one with PLC ▸ New bus page")
+        Some(
+            "A PLC station or a bus device goes on a bus page, which shows what the bus connects: open one, or make \
+             one with PLC ▸ New bus page"
+        )
     );
     h.state_mut().shell_mut().shutdown();
 }

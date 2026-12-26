@@ -7,10 +7,12 @@
 //! Not here: the rows themselves (`sections.rs` and the `*_rows.rs` files beside this one); the field types and
 //! their texts (`output/fields.rs`).
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use ew_derive::{Q, StructurePath};
 use ew_ids::{Id, Uuid};
 use ew_rds::Aspect;
-use ew_schema::{Kind, StructureNode};
+use ew_schema::{Device, Kind, StructureNode};
 
 use super::header::record_title;
 use crate::output::fields::{DisplayCx, ParseCx};
@@ -23,6 +25,8 @@ pub(crate) struct SheetCx<'q> {
     library: Vec<crate::output::fields::PartCopyText>,
     /// The session whose libraries the rule of offered parts reads.
     session: &'q crate::Session,
+    /// The levels of a terminal block the selection names ([`ew_derive::selected_decks`]): the bridges a row means.
+    pub(super) decks: BTreeMap<Id<Device>, BTreeSet<u8>>,
     /// The copies and the items a list of parts leaves out (`Session::not_offered`), worked out when a row first
     /// resolves a part: a sheet that resolves none opens no library.
     not_offered: std::cell::OnceCell<crate::parts::NotOffered>,
@@ -49,6 +53,7 @@ impl<'q> SheetCx<'q> {
             source: source_language(q),
             library: Vec::new(),
             session,
+            decks: BTreeMap::new(),
             not_offered: std::cell::OnceCell::new(),
         }
     }
@@ -79,10 +84,7 @@ impl<'q> SheetCx<'q> {
                 id: c.id.as_uuid().hyphenated().to_string(),
                 number: c.item.part_number.as_str().to_owned(),
                 manufacturer: session.library_manufacturer(&c.item.manufacturer),
-                kind: serde_json::to_value(&c.item.kind)
-                    .ok()
-                    .and_then(|v| v.as_str().map(str::to_owned))
-                    .unwrap_or_default(),
+                kind: crate::part_offers::kind_word(&c.item.kind),
                 description: ew_derive::text_in(&c.item.description, lang.as_ref()).to_owned(),
             })
             .collect();
@@ -236,10 +238,7 @@ impl ParseCx for SheetCx<'_> {
                 id: id.as_uuid().hyphenated().to_string(),
                 number: p.item.part_number.as_str().to_owned(),
                 manufacturer: ew_derive::manufacturer_name(self.q, &p.item.manufacturer),
-                kind: serde_json::to_value(&p.item.kind)
-                    .ok()
-                    .and_then(|v| v.as_str().map(str::to_owned))
-                    .unwrap_or_default(),
+                kind: crate::part_offers::kind_word(&p.item.kind),
                 description: ew_derive::printed_text(self.q, &p.item.description).to_owned(),
             })
             .collect()

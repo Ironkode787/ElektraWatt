@@ -11,15 +11,14 @@ use ew_schema::{AccessoryKind, Carrier, CarrierRef, Corner, Device, MountingSurf
 use ew_units::{Dec3, Nm, Pt2};
 
 use super::LeftOut;
-use crate::Q;
 use crate::layout::{
     CarrierLabel, CarrierLabelKind, DevicePlace, Feature, GroupAccessories, Made, Mounted, StripItemKind,
-    StripLayout, carrier_length, duct_assembly, face_of, from_datum, rail_assembly, strip_terminals,
-    surface_datum,
+    StripLayout, duct_assembly, face_of, from_datum, rail_assembly, strip_terminals, surface_datum,
 };
 use crate::text::{
     carrier_label, corner_in_sentence, made, mm, mm_tenth_short, rail_start, surface_folio, surface_on_page,
 };
+use crate::{Naming, Q};
 
 /// The holes of one thing in one face that are made alike.
 pub(super) struct HoleGroup {
@@ -32,7 +31,7 @@ pub(super) struct HoleGroup {
 }
 
 /// Texts joined by `between`.
-fn joined(items: impl IntoIterator<Item = Text>, between: &str) -> Text {
+pub(super) fn joined(items: impl IntoIterator<Item = Text>, between: &str) -> Text {
     let between = || Text::bare(between);
     let items = items.into_iter().map(TextArg::from).collect();
     Text::bare(List::new(items, between(), between()))
@@ -61,7 +60,7 @@ fn measured(q: &Q, surface: Id<MountingSurface>, at: (i128, i128)) -> (i128, i12
 
 /// A device that passed a neighbour on its rail: the rail once, from where to where, `was` from the end the rail is
 /// measured from now.
-pub(super) fn along_rail(now: &Q, to: &DevicePlace, was: (i128, i128)) -> Text {
+pub(super) fn along_rail(now: &Q, to: &DevicePlace, was: (i128, i128), name: &Naming) -> Text {
     let DevicePlace::Rail {
         surface,
         number,
@@ -70,7 +69,7 @@ pub(super) fn along_rail(now: &Q, to: &DevicePlace, was: (i128, i128)) -> Text {
         to: end,
     } = to
     else {
-        return crate::text::device_place(now, to);
+        return crate::text::device_place(now, to, name);
     };
     let rail = carrier_label(CarrierLabel {
         kind: CarrierLabelKind::Rail,
@@ -89,9 +88,9 @@ pub(super) fn along_rail(now: &Q, to: &DevicePlace, was: (i128, i128)) -> Text {
 }
 
 /// A device that went across its face: the face once, from where to where, `was` its centre in the face's frame.
-pub(super) fn across_face(now: &Q, to: &DevicePlace, was: (i128, i128)) -> Text {
+pub(super) fn across_face(now: &Q, to: &DevicePlace, was: (i128, i128), name: &Naming) -> Text {
     let DevicePlace::Surface { surface, at, holes } = to else {
-        return crate::text::device_place(now, to);
+        return crate::text::device_place(now, to, name);
     };
     let was = measured(now, *surface, was);
     text!(
@@ -118,15 +117,16 @@ pub(super) fn turn(quarters: u8, alone: bool) -> Text {
     }
 }
 
-/// A run of neighbours of the rail `rail` that slid by `by` from its start; `None` without the rail.
-pub(super) fn slide(now: &Q, rail: Id<Carrier>, by: i128, items: &[Mounted]) -> Option<Text> {
+/// A run of neighbours of the rail `rail` that slid by `by` from its start, each written by `name`; `None` without the
+/// rail.
+pub(super) fn slide(now: &Q, rail: Id<Carrier>, by: i128, items: &[Mounted], name: &Naming) -> Option<Text> {
     let assembly = rail_assembly(now, rail)?;
     let face = surface_on_page(now, assembly.surface);
     let end = rail_start(assembly.start);
     let items = joined(
         items
             .iter()
-            .map(|i| text!("rework-slide-item", crate::short_tag(now, i.device), mm(i.from))),
+            .map(|i| text!("rework-slide-item", name(i.device, None), mm(i.from))),
         ", ",
     );
     Some(if by > 0 {
@@ -212,14 +212,14 @@ pub(super) fn carrier(q: &Q, c: Id<Carrier>, full: bool) -> Option<Text> {
         None => match surface_folio(q, carrier.surface) {
             Some(folio) => text!(
                 "rework-carrier-bent",
-                crate::text::surface_name(q, carrier.surface),
+                crate::text::surface_heading(q, carrier.surface),
                 folio
             ),
             None => text!("rework-carrier-bent-no-page", face()),
         },
     }];
     if full {
-        let cut = carrier_length(q, c).map(|l| text!("rework-cut-to", mm(crate::cut_to(q, l))));
+        let cut = crate::text::cut_lengths(&crate::carrier_cuts(q, c), mm).map(|l| text!("rework-cut-to", l));
         out.extend(cut);
         let with = crate::cut_list::carrier_brings(q, &[c]);
         let number =
@@ -337,9 +337,9 @@ pub(super) fn strip(q: &Q, strip: Id<Device>) -> Vec<Text> {
     out
 }
 
-/// The cut length of a rail or a duct before and after; "—" where its line gives none.
-pub(super) fn cut(b: Option<i128>, a: Option<i128>) -> Text {
-    let side = |l: Option<i128>| l.map_or_else(|| "\u{2014}".into(), mm);
+/// What a rail or a duct is cut to before and after ([`crate::carrier_cuts`]); "—" where its line gives no length.
+pub(super) fn cut(b: &[(i128, u32)], a: &[(i128, u32)]) -> Text {
+    let side = |cuts| crate::text::cut_lengths(cuts, mm).unwrap_or_else(|| "\u{2014}".into());
     text!("rework-cut-from-to", side(b), side(a))
 }
 

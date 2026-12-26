@@ -188,6 +188,39 @@ impl DuctLine {
             .collect()
     }
 
+    /// Two opposite corners of the stretch from position `from` to `to` across the duct's width, as the duct is cut
+    /// (doc 12 §5.2): an end of the stretch at a point of the path lies where the piece cut there ends. `None` where
+    /// nothing of the duct is left.
+    pub fn as_cut(&self, from: i128, to: i128) -> Option<[(i128, i128); 2]> {
+        let half = self.width / 2;
+        let stretch = self.stretch(from, to);
+        let boxes = stretch.windows(2).flat_map(|w| {
+            let along_x = w[0].1 == w[1].1;
+            let (a, b) = (w[0].min(w[1]), w[0].max(w[1]));
+            let axes = move |p: (i128, i128)| if along_x { p } else { (p.1, p.0) };
+            let ((lo, line), (hi, _)) = (axes(a), axes(b));
+            self.outline.iter().filter_map(move |r| {
+                let of = |p: Pt2| axes((i128::from(p.x.0), i128::from(p.y.0)));
+                let ((r_lo, low), (r_hi, high)) = (of(r.min()), of(r.max()));
+                if (low, high) != (line - half, line + half) || r_lo >= hi || r_hi <= lo {
+                    return None;
+                }
+                let from = if self.path.contains(&a) {
+                    r_lo
+                } else {
+                    lo.max(r_lo)
+                };
+                let to = if self.path.contains(&b) {
+                    r_hi
+                } else {
+                    hi.min(r_hi)
+                };
+                Some([axes((from, low)), axes((to, high))])
+            })
+        });
+        boxes.reduce(|[a, b], [c, d]| [(a.0.min(c.0), a.1.min(c.1)), (b.0.max(d.0), b.1.max(d.1))])
+    }
+
     /// The points that hold what lies in the duct from position `from` to `to` (doc 13-rework-cabinet §3.5.9, rule 1):
     /// the two ends of each straight piece of the stretch ([`DuctLine::stretch`]), each with whether the piece runs along
     /// X; of a stretch of no length its one point, the way the duct runs there.
@@ -463,10 +496,13 @@ pub struct Entry {
     pub stub: i128,
     /// The difference between the pin's height and the duct's half height.
     pub climb: i128,
+    /// Whether the line runs back over the front of the pin's own device.
+    pub front: bool,
 }
 
 /// The entries of a pin: straight out of its edge to the first duct that line meets, and back across its own
 /// device's front to the first duct on the other side; a line that meets another footprint first is not taken.
+/// Which of them a wire takes is the matter of its way's [`Cost`].
 /// `own` is the pin's footprint, `others` the other footprints of its surface.
 pub fn entries(graph: &DuctGraphV, spot: &PinSpot, own: Rect, others: &[Rect]) -> Vec<Entry> {
     let p = (i128::from(spot.at.x.0), i128::from(spot.at.y.0));
@@ -511,6 +547,7 @@ pub fn entries(graph: &DuctGraphV, spot: &PinSpot, own: Rect, others: &[Rect]) -
                 pos,
                 stub: t,
                 climb: (i128::from(spot.h.0) - graph.ducts[i].height / 2).abs(),
+                front: dir != out,
             });
         }
     }
@@ -646,6 +683,8 @@ pub enum StaleWhy {
     /// A pin of an end stands elsewhere on its device, which did not move: its part or its drawing gave it another
     /// edge or place.
     PinMoved((Id<Function>, u16)),
+    /// The way runs over the front of this device while the ducts give one over fewer fronts (doc 12 §8.1).
+    OverFront(Id<Device>),
     /// A way into a door measures another run, its stretches still on their ducts: the duct or the door changed.
     DuctOrDoor {
         /// The duct.
@@ -729,8 +768,9 @@ impl Query for LaidSpaces {
 }
 
 /// `route_status(wire)`: whether the wire's stored way holds (doc 12 §8.5): its ends are the pins as they are now, and
-/// its run, measured again along its steps over today's ducts, is the run it stored. The first cause found is named:
-/// an end that moved to another pin, a device no longer placed, a pin that moved, a duct gone, a duct changed.
+/// its run, measured again along its steps over today's ducts, is the run it stored, and it runs over no front the ducts
+/// spare it. The first cause found is named: an end that moved to another pin, a device no longer placed, a pin that
+/// moved, a duct gone, a duct changed, a front.
 pub fn route_status(q: &Q, wire: &PhysicalWire) -> RouteStatus {
     let Some(r) = stored_way(q, wire) else {
         return RouteStatus::None;
@@ -786,7 +826,10 @@ pub fn route_status(q: &Q, wire: &PhysicalWire) -> RouteStatus {
         }
     }
     match measure(q, &r.ends, &r.way) {
-        Ok(run) if run == r.run => RouteStatus::Holds { run: r.run, door },
+        Ok(run) if run == r.run => match needless_front(q, wire, &r) {
+            Some(d) => stale(StaleWhy::OverFront(d)),
+            None => RouteStatus::Holds { run: r.run, door },
+        },
         Ok(_) => {
             // A way into a door whose stretches all still lie on their ducts: the duct or the door (its size, its
             // hinge, where it hangs) changed, and the stored way does not say which.
@@ -1222,8 +1265,31 @@ fn has_room(room: &Room, i: usize, a: i128, b: i128, area: i128, cap: i128) -> b
     })
 }
 
-/// The shortest way through the ducts between the entries of two pins, with room under the limit when `cap` is given:
-/// its stretches `(duct, from, to)` in order and its cost, or `None`.
+/// What a way costs, the one order Route compares ways in (doc 12 §8.1, §8.4), the first member before the next: how
+/// often it runs over a device's front, whether it takes a duct over the fill limit, and its length.
+type Cost = (i128, bool, i128);
+
+/// The best way through the ducts between the entries of two pins by its [`Cost`], or `None`.
+fn best_way(
+    graph: &DuctGraphV,
+    from: &[Entry],
+    to: &[Entry],
+    room: &Room,
+    area: i128,
+    caps: &[i128],
+) -> Option<(Stretches, Cost)> {
+    [Some(caps), None]
+        .into_iter()
+        .filter_map(|c| {
+            let (way, (fronts, run)) = shortest(graph, from, to, room, area, c)?;
+            Some((way, (fronts, c.is_none(), run)))
+        })
+        .min_by_key(|(_, cost)| *cost)
+}
+
+/// The way through the ducts between the entries of two pins over the fewest fronts, the shortest of them, with room
+/// under the limit when `caps` is given: its stretches `(duct, from, to)` in order, the fronts and the length, or
+/// `None`.
 fn shortest(
     graph: &DuctGraphV,
     from: &[Entry],
@@ -1231,7 +1297,7 @@ fn shortest(
     room: &Room,
     area: i128,
     caps: Option<&[i128]>,
-) -> Option<(Stretches, i128)> {
+) -> Option<(Stretches, (i128, i128))> {
     // The nodes: per duct its joint and entry positions, in (duct, position) order; then the two ends.
     let mut pos: Vec<Vec<i128>> = vec![Vec::new(); graph.ducts.len()];
     for j in &graph.joints {
@@ -1253,12 +1319,12 @@ fn shortest(
     }
     let node = |d: usize, x: i128| base[d] + pos[d].binary_search(&x).unwrap_or(0);
     let (s, t) = (n, n + 1);
-    let mut adj: Vec<Vec<(usize, i128)>> = vec![Vec::new(); n + 2];
+    let mut adj: Vec<Vec<(usize, (i128, i128))>> = vec![Vec::new(); n + 2];
     for (d, p) in pos.iter().enumerate() {
         for k in 1..p.len() {
             let ok = caps.is_none_or(|c| has_room(room, d, p[k - 1], p[k], area, c[d]));
             if ok {
-                let (a, b, w) = (base[d] + k - 1, base[d] + k, p[k] - p[k - 1]);
+                let (a, b, w) = (base[d] + k - 1, base[d] + k, (0, p[k] - p[k - 1]));
                 adj[a].push((b, w));
                 adj[b].push((a, w));
             }
@@ -1266,20 +1332,21 @@ fn shortest(
     }
     for j in &graph.joints {
         let (a, b) = (node(j.a.0, j.a.1), node(j.b.0, j.b.1));
-        adj[a].push((b, j.len));
-        adj[b].push((a, j.len));
+        adj[a].push((b, (0, j.len)));
+        adj[b].push((a, (0, j.len)));
     }
+    let enter = |e: &Entry| (i128::from(e.front), e.stub + e.climb);
     for e in from {
-        adj[s].push((node(e.duct, e.pos), e.stub + e.climb));
+        adj[s].push((node(e.duct, e.pos), enter(e)));
     }
     for e in to {
-        adj[node(e.duct, e.pos)].push((t, e.stub + e.climb));
+        adj[node(e.duct, e.pos)].push((t, enter(e)));
     }
-    let mut dist: Vec<Option<i128>> = vec![None; n + 2];
+    let mut dist: Vec<Option<(i128, i128)>> = vec![None; n + 2];
     let mut prev: Vec<Option<usize>> = vec![None; n + 2];
     let mut heap = BinaryHeap::new();
-    dist[s] = Some(0);
-    heap.push(Reverse((0i128, s)));
+    dist[s] = Some((0, 0));
+    heap.push(Reverse(((0, 0), s)));
     while let Some(Reverse((c, u))) = heap.pop() {
         if dist[u].is_some_and(|d| c > d) {
             continue;
@@ -1288,7 +1355,7 @@ fn shortest(
             break;
         }
         for &(v, w) in &adj[u] {
-            let nc = c + w;
+            let nc = (c.0 + w.0, c.1 + w.1);
             if dist[v].is_none_or(|d| nc < d) {
                 dist[v] = Some(nc);
                 prev[v] = Some(u);
@@ -1374,9 +1441,8 @@ fn neighbours(q: &Q, a: Id<Placement>, b: Id<Placement>) -> bool {
 }
 
 /// `plan_routes(space, scope)`: the one pass of doc 12 §8.4 over the cabinet of `space`. The planned wires are laid one
-/// after another in the order of the wire list; each takes the shortest way along which no piece of duct goes over the
-/// fill limit with it, or the direct way where that is shorter; where no way has room it takes the shortest all the
-/// same. The ways not planned hold their room. Run by `layout.route` and by Route's preview.
+/// after another in the order of the wire list; each takes, of its ways through the ducts and its direct one, the way of
+/// the least [`Cost`]. The ways not planned hold their room. Run by `layout.route` and by Route's preview.
 pub fn plan_routes(q: &Q, space: Id<LayoutSpace>, scope: &RouteScope) -> RoutePlan {
     let wires = cabinet_wires(q, space);
     let Some(plate) = plate_of_space(q, space) else {
@@ -1403,7 +1469,7 @@ pub fn plan_routes(q: &Q, space: Id<LayoutSpace>, scope: &RouteScope) -> RoutePl
         .iter()
         .map(|d| limit * inner_area(q, d.carrier).0)
         .collect();
-    let footprints: Vec<Rect> = footprints_on(q, plate).into_iter().map(|(_, r)| r).collect();
+    let footprints = footprints_on(q, plate);
     let on = Surfaces {
         plate,
         doors: doors_of(q, plate),
@@ -1439,7 +1505,7 @@ pub fn plan_routes(q: &Q, space: Id<LayoutSpace>, scope: &RouteScope) -> RoutePl
             CabinetWire::Routed if !planned(&r) => Planned::Kept,
             CabinetWire::Routed => {
                 let area = wire_area(q, &r).map_or(0, |a| a.0);
-                match lay(q, &r, &on, &graph, &footprints, &room, area, &caps) {
+                match lay(q, &r.wire, &on, &graph, &footprints, &room, area, &caps) {
                     Ok(way) => {
                         hold(&mut room, &graph, &way.steps, area);
                         Planned::Way(way)
@@ -1522,6 +1588,87 @@ fn resolve(q: &Q, cp: (Id<Function>, u16), on: &Surfaces) -> Result<End, NoWay> 
     })
 }
 
+/// The placement whose front the straight way between two pins, across and along, runs over: `None` where one of its two
+/// corners keeps it clear of the inside of every footprint, as for a jumper along one edge.
+fn direct_front(a: &RouteEnd, b: &RouteEnd, footprints: &[(Id<Placement>, Rect)]) -> Option<Id<Placement>> {
+    let at = |e: &RouteEnd| (i128::from(e.at.x.0), i128::from(e.at.y.0));
+    let (a, b) = (at(a), at(b));
+    let over = |c: (i128, i128)| {
+        let hit = footprints
+            .iter()
+            .find(|(_, r)| crosses(*r, a, c) || crosses(*r, c, b));
+        hit.map(|(p, _)| *p)
+    };
+    let drawn = over((b.0, a.1))?;
+    over((a.0, b.1)).map(|_| drawn)
+}
+
+/// The placements over whose front a way runs (doc 12 §8.1): from a pin back over its device to a duct behind it, or
+/// straight between two pins; as many as its [`Cost`] counts.
+fn fronts(q: &Q, ends: &[RouteEnd; 2], way: &[WayStep]) -> Vec<Id<Placement>> {
+    let [first, last] = ends;
+    let spot = |e: &RouteEnd| {
+        let p = placement_of_function(q, e.cp.0)?;
+        Some((p, q.get::<PinSpots>(p).as_ref().as_ref()?.spot(e.cp)?.out))
+    };
+    if way.is_empty() {
+        // Two devices of one door are joined behind it: their pins have no way out of an edge.
+        return match spot(first) {
+            Some((_, out)) if out != (0, 0) => {
+                Vec::from_iter(direct_front(first, last, &footprints_on(q, first.surface)))
+            }
+            _ => Vec::new(),
+        };
+    }
+    let back = |e: &RouteEnd, step: Option<&WayStep>, start: bool| {
+        let Some(WayStep::Duct(d)) = step else {
+            return None;
+        };
+        let pos = i128::from(if start { d.from.0 } else { d.to.0 });
+        let (_, foot) = DuctLine::of(q, d.carrier)?.at(pos)?;
+        let (p, out) = spot(e)?;
+        let along = (foot.0 - i128::from(e.at.x.0)) * i128::from(out.0)
+            + (foot.1 - i128::from(e.at.y.0)) * i128::from(out.1);
+        (along < 0).then_some(p)
+    };
+    [back(first, way.first(), true), back(last, way.last(), false)]
+        .into_iter()
+        .flatten()
+        .collect()
+}
+
+/// Whether a stored way runs over the front of a device (doc 12 §8.1): what a wire's Length says of it.
+pub fn over_front(q: &Q, r: &CommittedRoute) -> bool {
+    !fronts(q, &r.ends, &r.way).is_empty()
+}
+
+/// The device over whose front the stored way `r` of `wire` runs although Route lays the wire over fewer.
+fn needless_front(q: &Q, wire: &PhysicalWire, r: &CommittedRoute) -> Option<Id<Device>> {
+    let over = fronts(q, &r.ends, &r.way);
+    let front = *over.first()?;
+    let plate = plate_of_space(q, r.space)?;
+    let graph = q.get::<DuctGraph>(plate);
+    let on = Surfaces {
+        plate,
+        doors: doors_of(q, plate),
+    };
+    // Which fronts a way runs over does not hang on the room in the ducts: they count as empty.
+    let caps = vec![0; graph.ducts.len()];
+    let way = lay(
+        q,
+        wire,
+        &on,
+        &graph,
+        &footprints_on(q, plate),
+        &Room::new(),
+        0,
+        &caps,
+    )
+    .ok()?;
+    let fewer = fronts(q, &way.ends, &way.steps).len() < over.len();
+    fewer.then(|| q.table::<Placement>().get(front).map(|p| p.device))?
+}
+
 /// The steps of a way through the ducts of `graph`.
 fn duct_steps(graph: &DuctGraphV, stretches: Stretches) -> Vec<WayStep> {
     stretches
@@ -1537,20 +1684,20 @@ fn duct_steps(graph: &DuctGraphV, stretches: Stretches) -> Vec<WayStep> {
         .collect()
 }
 
-/// Lays one wire: the shortest way with room, or the direct way where it is shorter, else the shortest way; a wire
-/// into a door through the ducts and across the hinge ([`lay_door`]); two devices of one door directly.
+/// Lays one wire: of its best way through the ducts and its direct way the one of the less [`Cost`]; a wire into a
+/// door through the ducts and across the hinge ([`lay_door`]); two devices of one door directly.
 #[allow(clippy::too_many_arguments)]
 fn lay(
     q: &Q,
-    r: &WireRecord,
+    wire: &PhysicalWire,
     on: &Surfaces,
     graph: &DuctGraphV,
-    footprints: &[Rect],
+    footprints: &[(Id<Placement>, Rect)],
     room: &Room,
     area: i128,
     caps: &[i128],
 ) -> Result<Way, NoWay> {
-    let [a, b] = r.wire.ends.map(|e| (e.cp.function, e.cp.idx));
+    let [a, b] = wire.ends.map(|e| (e.cp.function, e.cp.idx));
     let (ea, eb) = (resolve(q, a, on)?, resolve(q, b, on)?);
     let ends = [ea.record(), eb.record()];
     match (ea.surface == on.plate, eb.surface == on.plate) {
@@ -1568,18 +1715,17 @@ fn lay(
         (true, false) => return lay_door(q, &ea, &eb, false, on.plate, graph, footprints, room, area, caps),
         (false, true) => return lay_door(q, &eb, &ea, true, on.plate, graph, footprints, room, area, caps),
     }
+    let direct_over = direct_front(&ends[0], &ends[1], footprints);
+    let footprints: Vec<Rect> = footprints.iter().map(|f| f.1).collect();
     let direct = neighbours(q, ea.placement, eb.placement)
         .then(|| measure(q, &ends, &[]).ok())
-        .flatten();
-    let na = entries(graph, &ea.spot, ea.footprint, footprints);
-    let nb = entries(graph, &eb.spot, eb.footprint, footprints);
-    let steps = |stretches: Stretches| duct_steps(graph, stretches);
-    let with_room = shortest(graph, &na, &nb, room, area, Some(caps));
-    let chosen: Option<Vec<WayStep>> = match (with_room, direct) {
-        (Some((s, c)), Some(d)) if i128::from(d.0) >= c => Some(steps(s)),
-        (Some((s, _)), None) => Some(steps(s)),
-        (_, Some(_)) => Some(Vec::new()),
-        (None, None) => shortest(graph, &na, &nb, room, area, None).map(|(s, _)| steps(s)),
+        .flatten()
+        .map(|run| (i128::from(direct_over.is_some()), false, i128::from(run.0)));
+    let na = entries(graph, &ea.spot, ea.footprint, &footprints);
+    let nb = entries(graph, &eb.spot, eb.footprint, &footprints);
+    let chosen = match (best_way(graph, &na, &nb, room, area, caps), direct) {
+        (Some((s, c)), d) if d.is_none_or(|d| c <= d) => Some(duct_steps(graph, s)),
+        (_, d) => d.map(|_| Vec::new()),
     };
     let Some(steps) = chosen else {
         // A pin that meets no duct, else two pins whose ducts no way joins.
@@ -1603,8 +1749,8 @@ fn lay(
 }
 
 /// Lays a wire from the pin `plate_end` on the plate to the pin `door_end` in a door (doc 12 §8.1): through the ducts
-/// to the end or the corner of a duct from which the rest into the door is shortest ([`door_rest`]), with room where a
-/// way has it; `door_first` when the door's end is the wire's first.
+/// to the end or the corner of a duct from which the rest into the door is shortest ([`door_rest`]), by the least
+/// [`Cost`]; `door_first` when the door's end is the wire's first.
 #[allow(clippy::too_many_arguments)]
 fn lay_door(
     q: &Q,
@@ -1613,13 +1759,14 @@ fn lay_door(
     door_first: bool,
     plate: Id<MountingSurface>,
     graph: &DuctGraphV,
-    footprints: &[Rect],
+    footprints: &[(Id<Placement>, Rect)],
     room: &Room,
     area: i128,
     caps: &[i128],
 ) -> Result<Way, NoWay> {
     let into = door_end.record();
-    let from = entries(graph, &plate_end.spot, plate_end.footprint, footprints);
+    let footprints: Vec<Rect> = footprints.iter().map(|f| f.1).collect();
+    let from = entries(graph, &plate_end.spot, plate_end.footprint, &footprints);
     // Every end and corner of a duct, with the rest from there as its stub.
     let exits: Vec<Entry> = graph
         .ducts
@@ -1632,12 +1779,11 @@ fn lay_door(
                 pos,
                 stub: door_rest(q, plate, p, &into)?,
                 climb: 0,
+                front: false,
             })
         })
         .collect();
-    let found = shortest(graph, &from, &exits, room, area, Some(caps))
-        .or_else(|| shortest(graph, &from, &exits, room, area, None));
-    let Some((stretches, _)) = found else {
+    let Some((stretches, _)) = best_way(graph, &from, &exits, room, area, caps) else {
         return Err(if from.is_empty() {
             NoWay::NoDuct {
                 cp: plate_end.cp,

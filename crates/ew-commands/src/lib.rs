@@ -116,7 +116,7 @@ pub use engine::{
 };
 pub use error::{
     CmdError, HistoryBlock, asset_error_text, cause_text, ident_error_text, path_error_text,
-    schema_error_text, serde_error_text,
+    schema_error_text, schema_reason, serde_error_text,
 };
 pub use history::{History, HistoryEntry, HistoryLimits};
 pub use kept::{
@@ -128,7 +128,7 @@ pub use limits::{
 pub use meta::{CommandMeta, Confirmation, Cost, Exposure, Origin};
 pub use registry::{AnyCommand, CommandRegistry, RegisteredCommand};
 pub use transaction::{Submit, Transaction};
-pub use tx::{IndexRead, ReadSet, TxBuilder};
+pub use tx::{IndexRead, MovedCps, ReadSet, TxBuilder};
 pub use words::{comma_joined, damaged_copy as damaged_copy_words, page_kind as page_kind_words};
 
 #[cfg(test)]

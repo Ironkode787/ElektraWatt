@@ -440,6 +440,38 @@ pub fn pairs(old: &Part, new: &Part, defs: Defs<'_>) -> Vec<Option<usize>> {
     pair_pieces(&read(old, defs), &read(new, defs), &same_pin(old, new))
 }
 
+/// The entry a function follows once its part draws otherwise. Between two versions of a part (`pairs`, of
+/// [`pairs`]) the one its piece `was` pairs with; else, where no piece pairs with it, by its place: a
+/// function of an added part (`added`) the entry at its own index whatever that entry's `main` flag; the main one for
+/// the main function, and for another the entry at its own index where that entry is no main entry. The one rule: the
+/// normaliser follows it, and `ew-api` reads it to know which symbols a part's command carries.
+pub fn entry_after(
+    template: &[TemplateFn],
+    pairs: Option<&[Option<usize>]>,
+    was: usize,
+    main: bool,
+    added: bool,
+) -> Option<usize> {
+    let pair = pairs.and_then(|p| p.get(was).copied().flatten());
+    pair.or_else(|| {
+        entry_for(template, main, Some(was), added).filter(|n| pairs.is_none_or(|p| !p.contains(&Some(*n))))
+    })
+}
+
+/// The entry of a function by its place ([`entry_after`]).
+fn entry_for(template: &[TemplateFn], main: bool, at: Option<usize>, added: bool) -> Option<usize> {
+    if added {
+        at.filter(|i| *i < template.len())
+    } else if main {
+        template
+            .iter()
+            .position(|t| t.main)
+            .or((!template.is_empty()).then_some(0))
+    } else {
+        at.filter(|i| template.get(*i).is_some_and(|t| !t.main))
+    }
+}
+
 /// A connection point a piece gives its function.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct End {

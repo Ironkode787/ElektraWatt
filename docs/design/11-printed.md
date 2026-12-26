@@ -143,8 +143,8 @@ page and the lists alike; and beside it, **a closed port is drawn closed and has
     Pressure bar, on the page, in the tab, the CSV and the XLSX, from the same rows as the actuator list's; "—" for a
     single-acting cylinder's return and for a cylinder without sizes. The report is named **Air consumption and force**
     ("Luchtverbruik en kracht") in the list of reports, on the button and on its tab; a block with a title of its own
-    keeps it. The page then prints eleven columns; the room comes from Nominal flow, headed "Nominal l/min" /
-    "Nominaal l/min", and Note. The actuator list keeps
+    keeps it. The page then prints twelve columns (including Load N); the room comes from Nominal flow, headed "Nom. l/min",
+    and Dutch Air/cycle ("Nl/cyclus"). The actuator list keeps
     its columns: its twelve fill the sheet.
 20. **A magnetic sensor on a cylinder drawn without a magnet** is named by EW-FL-028, information, on in every scheme:
     "-201B1 is mounted on -201M1, which is drawn without a magnetic piston: a magnetic sensor does not switch there."

@@ -1,0 +1,4 @@
+{"$schema":"ew.uiscript/1","label":"brief-n4-qet-import prelude"}
+{"action":"tools.company_standard","params":{}}
+{"action":"wizard.finish","params":{"dir":"company"}}
+{"action":"wizard.cancel","params":{}}

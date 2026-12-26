@@ -66,7 +66,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // Draw ▸ Place ▸ Terminal…: its own small form (strip, kind, part, how many, from which number, a new strip's tag),
     // then the Place tool floating the first terminal; a click lays the row. Terminals are placed this way only.
     keeps_banner(with_params(
-        "strip?:text, kind?:text, part?:text, count?:uint, from?:text, tag?:text, spacing?:uint",
+        "strip?:text, kind?:text, part?:text, count?:uint, from?:text, earth?:text, tag?:text, spacing?:uint",
         in_canvas(placed(
             place(Group::Place, 3, CommandSize::Small, Some(key!("bar-terminal"))),
             "ew-terminal-strip",
@@ -750,6 +750,15 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         None,
         |s, _| s.send_proposal_key(),
     )))),
+    keeps_banner(hidden(in_canvas(act(
+        "paste.other_strip",
+        View,
+        Menu::Edit,
+        &["S"],
+        editable_page,
+        None,
+        |s, _| s.act_paste_other_strip(),
+    )))),
     // Placing on a panel page (doc 12 §12.4). Tab, R, X and the arrows keep their bindings:
     // on a panel page the shell maps them to these hidden actions (`Whole::shortcut_action`); Shift+Tab is
     // `layout.previous`'s own canvas binding.
@@ -1140,9 +1149,9 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             ),
         ),
     ),
-    // The layout page's Give location…, offered by its HUD while the cabinet's devices have no location.
+    // The layout page's Give location…, offered by its HUD while devices have no location.
     with_params(
-        "location?:text, devices?:json",
+        "location?:text, new_location?:text, devices?:json",
         hidden(act(
             "layout.locate_devices",
             Command,
@@ -1314,14 +1323,24 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.act_route_handle_move(p),
         ))),
     ),
-    keeps_banner(in_canvas(act(
-        "junction.open",
-        View,
-        Menu::Draw,
-        &[],
-        one_junction,
-        grp(Group::Connect),
-        |s, _| s.act_junction_open(),
+    keeps_banner(in_canvas(with_params(
+        "junction?:text",
+        with_icon(
+            "arrows-sort",
+            enabled_when_named(
+                &["junction"],
+                |m, _| writable(m),
+                act(
+                    "junction.open",
+                    View,
+                    Menu::Draw,
+                    &[],
+                    one_junction,
+                    grp(Group::Connect),
+                    |s, p| s.act_junction_open(p),
+                ),
+            ),
+        ),
     ))),
     keeps_banner(with_params(
         "from:uint, to:uint",
@@ -1527,6 +1546,19 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 |s, p| s.lens_mut::<schematic::State>().act_ip_external(p),
             ),
         ))),
+    )),
+    // What it is… of an imported element (its right-click menu, Properties and the part dialog).
+    keeps_banner(with_params(
+        "function?:text, points?:json, element?:text",
+        act(
+            "symbol.set_function",
+            Command,
+            Menu::Draw,
+            &[],
+            element_to_say,
+            grp(Group::Connect),
+            |s, p| s.lens_mut::<schematic::State>().act_set_element_function(p),
+        ),
     )),
     // Supply comes in here… on the selected terminals or interruption points (their right-click menu and Properties).
     keeps_banner(with_params(
@@ -1824,6 +1856,22 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, _| s.act_terminal_swap_sides(),
         ),
     ))),
+    // Move to strip…: the canvas's terminals, the strip editor's rows (doc 08 §6.11).
+    with_params(
+        "strip?:text",
+        with_icon(
+            "ew-terminal-strip",
+            act(
+                "terminal.to_strip",
+                Command,
+                Menu::Edit,
+                &[],
+                two_strip_terminals_or_one,
+                slot(Menu::Edit),
+                |s, p| s.lens_mut::<schematic::State>().act_terminal_to_strip(p),
+            ),
+        ),
+    ),
     // Take out of the bridge: the canvas's terminals, the strip editor's rows (doc 08 §6.5).
     with_icon(
         "link-off",
@@ -1869,7 +1917,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // every device of a marked group, get one location in one undo step; Move to location… on a layout page's
     // selection (`selected`) its devices.
     with_params(
-        "location?:text, selected?:bool",
+        "location?:text, new_location?:text, selected?:bool",
         hidden(in_navigator(with_icon(
             "current-location",
             act(
@@ -2044,7 +2092,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 Command,
                 Menu::Draw,
                 &[],
-                editable_page,
+                writable,
                 None,
                 |s, p| s.lens_mut::<schematic::State>().act_supply_unfed(p),
             ),

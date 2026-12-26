@@ -97,9 +97,10 @@ In the project's language, in a folder per kind; the sample's names (drawing num
 | Manifest | `manifest.json` | §8.3 | — |
 
 - **The lists** are those whose kind is a workshop list: `ReportKindDef::workshop`, declared with the kind, which the
-  package and nothing else reads. Each list is the whole project's rows in the kind's order with the columns its page
-  prints, one row per row, as Export list… writes it (`list_output`): its headings and the program's words in its cells
-  in the project's language, as its page prints them, its numbers numbers ([09](09-reports-forms.md) §3.8), and
+  package and nothing else reads. Each list is the whole project's rows in the kind's order, then the rows typed into the
+  project's lists of that kind, without what a person left out of them ([09](09-reports-forms.md) §3.8), with the
+  columns chosen for the first of them (else the columns its page prints). It is written one row per row, as Export
+  list… writes it (`list_output`): its headings and the program's words in its cells in the project's language, as its page prints them, its numbers numbers ([09](09-reports-forms.md) §3.8), and
   nothing of the round trip: no `id` column and no hidden sheet, which a list for people does not need and Export
   table… and `ew export report --format xlsx` keep. The engineering columns stay one tick away on the list's page (List
   columns…). A project without a page of that kind still gets the file. The cut list's Tubes group is the tube cut list of the package ([11](11-fluid-power.md) §8.2).
@@ -212,8 +213,9 @@ wide as the print pre-dialog (`size.dialog.preview`: 1248 px at 1920, [16a](16a-
   the wire list prints no strip length."); the label files' row each field a marker part lacks (its characters per
   line). Each is the sentence `ew_derive::part_fields` declares for its reader, and Contents lists them all.
 - **Right, Before it goes to the workshop**: the check's line, "Ready: nothing stands in the way." or "3 things: 1
-  stops a release, 2 are warnings.", and under it every finding of the check, those that stop a release first, each
-  with its rule's message, **Show** (its wires or devices listed under it, by their numbers and tags) and its fix as a
+  stops a release, 2 are warnings.", then what of it Check project, which asks less, says otherwise ("Check project does
+  not show 2 of them. Check project shows 1 of them as less serious."; each of these says it beside its rule), and
+  under it every finding of the check, those that stop a release first, each with its rule's message, **Show** (its wires or devices listed under it, by their numbers and tags) and its fix as a
   button (Route for a way or a length, Mark not used, as in Messages), which runs the fix: a fix with a card of its
   own (Mark not used) stands in front of the dialog, and once the card is applied or cancelled the dialog is back,
   read again, the finding mended no longer offering its fix and the choices made kept; a fix that leads elsewhere
