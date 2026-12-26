@@ -91,16 +91,36 @@ impl Session {
         out
     }
 
-    /// The parts a page draws with symbol `symbol` (Parts drawn with it, doc 07 §5.6): those with a piece that names
-    /// it, and those with a piece of its function that names none, which the starter's symbol draws; a function the
-    /// starter library has no symbol for is drawn by whichever there is.
+    /// The parts a page draws with symbol `symbol` (Parts drawn with it, doc 07 §5.6): those with a piece that
+    /// [`ew_derive::placed_symbol`] draws with `symbol` on a page of its kind and grid.
     pub fn parts_drawn_with(&self, symbol: Option<&LibRef>, fndef: &LibRef) -> Vec<DrawnPart> {
+        let Some(symbol) = symbol else {
+            return Vec::new();
+        };
+        let target = ew_ids::v5::lib_copy_id::<ew_schema::SymbolDef>(
+            symbol.library.as_uuid(),
+            symbol.item.as_uuid(),
+        );
+        let q = self.query();
+        let symbols = self.symbols_at_hand(&q);
+        let Some(sym) = symbols.iter().find(|s| s.id == target) else {
+            return Vec::new();
+        };
         let def = ew_ids::v5::lib_copy_id(fndef.library.as_uuid(), fndef.item.as_uuid());
-        let unnamed = symbol.is_some_and(|s| s.library.as_uuid() == ew_schema::starter::LIBRARY)
-            || crate::output::starter_symbol_name(def, "en").is_none();
-        self.parts_drawing(&|t| match &t.symbol {
-            Some(s) => symbol.is_some_and(|x| same(s, x)),
-            None => unnamed && same(&t.fndef, fndef),
+        let candidates: Vec<&LibCopy<ew_schema::SymbolDef>> = symbols
+            .iter()
+            .map(AsRef::as_ref)
+            .filter(|s| {
+                let r = &s.item.fndef;
+                ew_ids::v5::lib_copy_id::<ew_schema::FnDef>(r.library.as_uuid(), r.item.as_uuid()) == def
+            })
+            .collect();
+        let kinds = std::slice::from_ref(&sym.item.rep_type);
+        let grid = Some(sym.item.grid);
+        self.parts_drawing(&|t| {
+            same(&t.fndef, fndef)
+                && ew_derive::placed_symbol(Some(t), def, Some(kinds), grid, candidates.iter().copied())
+                    .is_some_and(|s| s.id == target)
         })
     }
 
