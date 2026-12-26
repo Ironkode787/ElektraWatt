@@ -261,7 +261,7 @@ selecting every terminal of a bridge removes it.
 
 **Which bridge of a block.** Each level of a block is bridged on its own (§6.3), so a terminal alone does not say which
 bridge is meant. The selection names the levels (`ew_derive::selected_decks`): a selected symbol, and a row of the
-Terminal strips table, is one level, both symbols of a block are both, and a block selected whole is on every bridge it
+Terminal strips table whose level is drawn, is one level (a row without a symbol is the whole block), both symbols of a block are both, and a block selected whole is on every bridge it
 has ("BR1, BR2"). The menu, the messages, the Bridge row, Take out of the bridge and the choice of a part follow it, and
 Take out of the bridge names the bridges the terminals left. Bridge terminals makes a bridge on each level named, over
 the blocks with that level, in one undo step; blocks selected whole are bridged on their lowest level. A refused move of terminals and
