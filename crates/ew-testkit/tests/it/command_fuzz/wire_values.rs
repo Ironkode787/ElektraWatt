@@ -109,10 +109,19 @@ pub fn check(before: &Q, after: &Q, moved: &MovedCps) -> Result<(), String> {
             w
         })
         .collect();
-    let shape = |w: &PhysicalWire| (w.id, w.constituents.clone(), clamps(w));
+    let shape = |q: &Q, w: &PhysicalWire| {
+        let eps: Vec<_> = (w.constituents.iter())
+            .filter_map(|c| {
+                q.connections()
+                    .get(*c)
+                    .map(|r| (ew_model::EndpointKey::of(&r.a), ew_model::EndpointKey::of(&r.b)))
+            })
+            .collect();
+        (w.id, w.constituents.clone(), clamps(w), eps)
+    };
     let still = was.iter().zip(&wb).filter(|(was, now)| was.ends == now.ends);
-    let shapes_before: BTreeSet<_> = still.map(|(w, _)| shape(w)).collect();
-    let changed: Vec<bool> = wa.iter().map(|w| !shapes_before.contains(&shape(w))).collect();
+    let shapes_before: BTreeSet<_> = still.map(|(w, _)| shape(before, w)).collect();
+    let changed: Vec<bool> = wa.iter().map(|w| !shapes_before.contains(&shape(after, w))).collect();
     if !changed.iter().any(|c| *c) && wb.len() == wa.len() {
         return Ok(());
     }
