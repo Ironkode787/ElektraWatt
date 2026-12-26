@@ -1766,11 +1766,22 @@ fn a_fixing_pitch_below_one_millimetre_is_refused() {
             else {
                 panic!("{row}: {bad} mm must be refused");
             };
-            assert!(
-                message.contains("at least 1 mm"),
-                "{row}: expected at least 1 mm refusal, got: {message}"
+            assert_eq!(
+                message,
+                format!("{bad} mm is no distance between fixing holes: give at least 1 mm"),
+                "{row}: unexpected English refusal"
             );
         }
+        done(&mut shell, "view.language", json!({"value": "nl"}));
+        let Outcome::Failed { message } = shell.dispatch("props.set", &json!({"row": row, "value": "0.5"}))
+        else {
+            panic!("{row}: 0.5 mm must be refused in Dutch");
+        };
+        assert_eq!(
+            message,
+            "0.5 mm is geen afstand tussen bevestigingsgaten: geef minstens 1 mm"
+        );
+        done(&mut shell, "view.language", json!({"value": "en"}));
         done(&mut shell, "props.set", json!({"row": row, "value": "1"}));
         assert_eq!(text(&shell, row), "1 mm");
     }
