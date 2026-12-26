@@ -328,6 +328,7 @@ fn ip_supply_in_marks_the_points_with_one_external_reference() {
     let mark = |points: Vec<Id<Function>>| MarkSupplyIn {
         points,
         location: Some(ident("Supply")),
+        location_node: None,
         device: Some(ident("-X0")),
         remove: false,
         group: None,
@@ -349,6 +350,7 @@ fn ip_supply_in_marks_the_points_with_one_external_reference() {
     let off = MarkSupplyIn {
         points: vec![FN_IP_101],
         location: None,
+        location_node: None,
         device: None,
         remove: true,
         group: None,

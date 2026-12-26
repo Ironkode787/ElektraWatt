@@ -18,10 +18,10 @@ use ew_ids::{Id, Uuid};
 use ew_model::EndpointKey;
 use ew_schema::{AcDc, Device, Function, PotentialType};
 use ew_units::Dec3;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::is_wire;
-use crate::Session;
+use crate::{AnyCommand, Session, Text};
 use crate::commands::MarkSupplyIn;
 use crate::geometry::Dir;
 use crate::output::potential_edit::{
@@ -431,11 +431,14 @@ pub(super) fn infeed_place(q: &Q, cp: CpRef, point: bool) -> Option<InfeedPlace>
     })
 }
 
-/// The code of the location and the device the external reference `x` names, each empty for none.
+/// The location, as it prints, and the device the external reference `x` names, each empty for none.
 fn source_words(q: &Q, x: Id<ew_schema::ExternalRef>) -> Option<(String, String)> {
     let x = q.external_refs().get(x).cloned()?;
     let location = match x.location {
-        Some(l) => q.structure_nodes().get(l)?.code.to_string(),
+        Some(l) => {
+            q.structure_nodes().get(l)?;
+            q.get::<ew_derive::StructurePath>(l).designation()
+        }
         None => String::new(),
     };
     let device = x.device.as_ref().map(ToString::to_string);
@@ -548,6 +551,7 @@ impl Session {
         let command = MarkSupplyIn {
             points: vec![f],
             location: None,
+            location_node: None,
             device: None,
             remove: false,
             group: None,
@@ -710,8 +714,9 @@ impl Session {
             && !ew_derive::cable_connects(&q, cable)
     }
 
-    /// Where the interruption point `point` (its function) comes from: its external reference's location by its code and the
-    /// device there (`Supply`, `-X0`), each empty where the reference holds none; `None` for a point without one.
+    /// Where the interruption point `point` (its function) comes from: its external reference's location as it prints
+    /// and the device there (`+MA+UP`, `-X0`), each empty where the reference holds none; `None` for a point without
+    /// one.
     pub fn supply_source(&self, point: Uuid) -> Option<(String, String)> {
         let q = self.query();
         let ew_schema::FunctionKind::Ip(ip) = &q.functions().get(Id::from_uuid(point))?.kind else {
@@ -725,6 +730,32 @@ impl Session {
     pub fn proposed_source(&self) -> Option<(String, String)> {
         let q = self.query();
         source_words(&q, q.get::<ew_derive::ProjectSupply>(()).home?)
+    }
+
+    /// The `ip.supply_in` that says `points` come from `location` and from `device` there, each not known where its
+    /// text is empty: the location the text names ([`Self::typed_node`]), else, where the text holds no path, a new one
+    /// of that code at the top.
+    ///
+    /// # Errors
+    ///
+    /// The refusal in words of a text that names more than one location, or a path that no location has.
+    pub fn supply_in_command(&self, points: &[Uuid], location: &str, device: &str) -> Result<AnyCommand, Text> {
+        let known = |text: &str| (!text.is_empty()).then(|| text.to_owned());
+        let mut params = json!({
+            "points": points.iter().map(Uuid::to_string).collect::<Vec<_>>(),
+            "device": known(device),
+        });
+        if let Some(typed) = known(location) {
+            let sign = ew_rds::Aspect::Location.default_sign();
+            let path = typed.trim().trim_start_matches(sign).contains(sign);
+            match self.typed_node(ew_rds::Aspect::Location, &typed) {
+                Ok(node) => params["location_node"] = json!(node.to_string()),
+                Err(why) if path || why.key() != "typed-node-missing" => return Err(why),
+                Err(_) => params["location"] = json!(typed),
+            }
+        }
+        // The device, and the code of a new location, are the text typed: the engine reads and refuses them.
+        Ok(AnyCommand::named::<MarkSupplyIn>(params))
     }
 
     /// The other points of the group of the marked supply point `point` (`IpSpec::group`): the points of its

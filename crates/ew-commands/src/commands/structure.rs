@@ -1046,6 +1046,15 @@ fn shown_surface(tx: &TxBuilder<'_>, page: Id<Page>) -> Option<Id<ew_schema::Mou
     })
 }
 
+/// Rejects the node `id` unless it stands and is a location.
+fn require_location(tx: &TxBuilder<'_>, id: Id<StructureNode>) -> Result<(), CmdError> {
+    let node = tx.require::<StructureNode>(id)?;
+    if node.aspect != Open::Known(Aspect::Location) {
+        return tx.reject(text!("refusal-external-ref-not-location", node.code.as_str()));
+    }
+    Ok(())
+}
+
 /// `external_ref.create` (`CreateExternalRef`): a point outside the project that an interruption point or
 /// a structure box can name (doc 03 §6, FR-XRF-011): a device, and optionally its connection, at a
 /// location node, optionally in another project ("JE-N1000-03", connection "L", at +J-E-206).
@@ -1084,10 +1093,7 @@ impl Command for CreateExternalRef {
 
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<Outcome, CmdError> {
         if let Some(location) = self.location {
-            let node = tx.require::<StructureNode>(location)?;
-            if node.aspect != Open::Known(Aspect::Location) {
-                return tx.reject(text!("refusal-external-ref-not-location", node.code.as_str()));
-            }
+            require_location(tx, location)?;
         }
         let id: Id<ExternalRef> = tx.mint();
         tx.insert(ExternalRef {
@@ -1106,12 +1112,13 @@ impl Command for CreateExternalRef {
 
 /// `ip.supply_in` (`MarkSupplyIn`): the interruption points `points` are where the supply comes into the
 /// drawing set from another one (L1, L2, L3, N, PE from another drawing), or signals from another cabinet: each
-/// becomes an external point of one external reference, the device (or address) `device` at the location node coded
-/// `location`, in one transaction. Either may be left out where it is not known, both for a far end not known (doc 06
-/// §3.5).
+/// becomes an external point of one external reference, the device (or address) `device` at the location
+/// `location_node` or `location`, in one transaction. Either may be left out where it is not known, both for a far end
+/// not known (doc 06 §3.5).
 ///
-/// The location node is the first location node of that code, else a new top-level one; the reference is the first of
-/// that location and device (each given or not) without a connection or another project, else a new one. The
+/// The location is the node `location_node` (of the location aspect, else rejected), else the top-level location coded
+/// `location`, made where there is none; the reference is the first of that location and device (each given or not)
+/// without a connection or another project, else a new one. The
 /// project's supply takes it as its origin (`supply.origin.source`) when the project has a supply without one, or the
 /// place of the infeed that stood first before it ([`ew_derive::ProjectSupply`]). With `remove`, the points lose their external reference instead (the node and the reference stay). Nothing is stored
 /// that the format did not hold: an external point is `ip.external` naming an `ExternalRef` (doc 03 §6, FR-XRF-012).
@@ -1129,10 +1136,15 @@ pub struct MarkSupplyIn {
     /// The interruption points' functions.
     #[schemars(with = "Vec<UuidS>")]
     pub points: Vec<Id<Function>>,
-    /// The code of the location the points come from, with or without its sign; none where it is not known.
+    /// The code of a location at the top that the points come from, with or without its sign; none where it is not
+    /// known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<IdentS>")]
     pub location: Option<Ident>,
+    /// The location the points come from where it stands already, at any depth; it goes before `location`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<UuidS>")]
+    pub location_node: Option<Id<StructureNode>>,
     /// The device there that feeds the points, or an address there; none where it is not known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<IdentS>")]
@@ -1187,7 +1199,7 @@ impl Command for MarkSupplyIn {
             }
             return Ok(Outcome::default());
         }
-        if let (Some(join), None, None) = (self.group, &self.location, &self.device) {
+        if let (Some(join), None, None, None) = (self.group, &self.location, self.location_node, &self.device) {
             return group_points(tx, &self.points, join);
         }
         let location = Open::Known(Aspect::Location);
@@ -1201,13 +1213,17 @@ impl Command for MarkSupplyIn {
                 })?),
             },
         };
+        if let Some(node) = self.location_node {
+            require_location(tx, node)?;
+        }
         let node = match &code {
+            _ if self.location_node.is_some() => self.location_node,
             None => None,
             Some(code) => Some(
                 match tx
                     .iter::<StructureNode>()
                     .iter()
-                    .find(|n| n.aspect == location && n.code == *code)
+                    .find(|n| n.aspect == location && n.parent.is_none() && n.code == *code)
                     .map(|n| n.id)
                 {
                     Some(id) => id,

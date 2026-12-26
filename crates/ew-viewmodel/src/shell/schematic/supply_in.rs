@@ -160,6 +160,7 @@ impl Area<State> {
             return self.commit_from_host(&MarkSupplyIn {
                 points: points.iter().copied().map(Id::from_uuid).collect(),
                 location: None,
+                location_node: None,
                 device: None,
                 remove,
                 group,

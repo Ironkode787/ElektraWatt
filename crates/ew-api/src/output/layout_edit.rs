@@ -43,7 +43,7 @@ use super::strip_edit::{StripEdit, StripEditError};
 use crate::commands::{
     AttachChildren, CarrierParamsParam, CentreThings, ChildSpec, DefineMedium, EditCarrier, EditEnclosure,
     EditFeature, EditLayoutSpace, EditSurface, HintCp, HoleChoiceEdit, KindName, LabelModeParam, LabelsParam,
-    LockPlacement, MarkSupplyIn, MovePlacement, PlaceMode, SetFields, SetManyFields, SetProfile,
+    LockPlacement, MovePlacement, PlaceMode, SetFields, SetManyFields, SetProfile,
     SetSurfaceView,
 };
 use crate::{AnyCommand, CmdError, DynCommand, Session};
@@ -871,8 +871,6 @@ impl Session {
                 } else {
                     (place, text.to_owned())
                 };
-                let known = |s: String| (!s.is_empty()).then_some(s);
-                let (location, device) = (known(location), known(device));
                 let mut points: Vec<Uuid> = std::iter::once(edit.target)
                     .chain(edit.others.iter().copied())
                     .collect();
@@ -881,11 +879,8 @@ impl Session {
                         points.push(p);
                     }
                 }
-                let points: Vec<String> = points.iter().map(Uuid::to_string).collect();
-                // The place and the device are the text typed: the engine reads and refuses them (a form's text).
-                Ok(AnyCommand::named::<MarkSupplyIn>(
-                    json!({"points": points, "location": location, "device": device}),
-                ))
+                self.supply_in_command(&points, &location, &device)
+                    .map_err(LayoutEditError::Refused)
             }
             // A configuration project's address profile, chosen among the profiles at hand; the
             // command refuses a text that names none.

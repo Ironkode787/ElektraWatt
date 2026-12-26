@@ -83,12 +83,7 @@ fn the_place_a_supply_comes_from_is_offered_in_the_panels_order() {
         .shown_rows(ew_viewmodel::navigators::NavKind::Structure)
         .into_iter()
         .filter(|r| r.key.contains("structure_node:") && r.label.starts_with('+'))
-        .filter_map(|r| {
-            r.label
-                .split_whitespace()
-                .next()
-                .map(|d| d.trim_start_matches('+').to_owned())
-        })
+        .filter_map(|r| r.label.split_whitespace().next().map(str::to_owned))
         .collect();
     assert_eq!(offered, panel);
     s.shutdown();

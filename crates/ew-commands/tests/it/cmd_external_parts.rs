@@ -19,6 +19,7 @@ fn mark(points: Vec<Id<Function>>, location: Option<&str>, device: Option<&str>)
     MarkSupplyIn {
         points,
         location: location.map(ident),
+        location_node: None,
         device: device.map(ident),
         remove: false,
         group: None,
@@ -56,25 +57,6 @@ fn ip_supply_in_takes_an_address_alone_or_a_far_end_not_known() {
         unknown.id,
         "one reference for a far end not known"
     );
-}
-
-/// A location written with its sign (`+UP`) is the node `UP`, the one a mark without the sign finds; the
-/// sign alone is refused.
-#[test]
-fn ip_supply_in_takes_a_location_with_or_without_its_sign() {
-    let mut e = engine(mini_model());
-    let r = e
-        .execute(&mark(vec![FN_IP_101], Some("+UP"), None))
-        .expect("a location with its sign");
-    let node = row(&e, primary::<ExternalRef>(&r))
-        .location
-        .expect("a location node");
-    assert_eq!(row(&e, node).code, ident("UP"));
-    let r = e
-        .execute(&mark(vec![FN_IP_102], Some("UP"), None))
-        .expect("the same location without its sign");
-    assert_eq!(row(&e, primary::<ExternalRef>(&r)).location, Some(node));
-    assert!(e.execute(&mark(vec![FN_IP_101], Some("+"), None)).is_err());
 }
 
 /// `external_ref.create` takes a location alone, or nothing at all.

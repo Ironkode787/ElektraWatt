@@ -251,7 +251,7 @@ fn supply_points_that_stand_together_print_their_place_once() {
         .clone();
     let row = "function/derived.supply_place";
     match find_row(&sheet, row).map(|(_, r)| r.value.clone()) {
-        Some(RowValue::One { text, .. }) => assert_eq!(text, "Supply"),
+        Some(RowValue::One { text, .. }) => assert_eq!(text, "+Supply"),
         other => panic!("{row}: {other:?}"),
     }
     assert_eq!(

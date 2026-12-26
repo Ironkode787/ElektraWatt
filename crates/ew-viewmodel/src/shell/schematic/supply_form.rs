@@ -15,7 +15,7 @@
 
 use ew_api::AnyCommand;
 use ew_api::DynCommand;
-use ew_api::commands::{DrawToIp, KindName, MarkSupplyIn, PlaceIp, SetFields};
+use ew_api::commands::{DrawToIp, KindName, PlaceIp, SetFields};
 use ew_api::output::{
     ComesIn, Conductor as Comes, Differs, Id, Infeed, InfeedPlace, InputError, TableCp, TableEnd, Uuid,
     conductor_of_name,
@@ -706,14 +706,13 @@ impl Area<State> {
         all.extend(of_row.iter().filter(|p| !act.points.contains(p)));
         let comes = |(point, how): (&Uuid, &How)| matches!(how, How::Comes(..)).then_some(*point);
         let new: Vec<Uuid> = of_row.iter().zip(&act.hows).filter_map(comes).collect();
-        for (source, points) in self.sources(act.form, &all, &new) {
-            let known = |text: String| (!text.is_empty()).then_some(text);
-            // The place and the device are typed: the engine reads and refuses them.
-            let command = AnyCommand::named::<MarkSupplyIn>(json!({
-                "points": points.iter().map(Uuid::to_string).collect::<Vec<_>>(),
-                "location": known(source.0),
-                "device": known(source.1),
-            }));
+        for ((location, device), points) in self.sources(act.form, &all, &new) {
+            let Some(session) = self.project_session() else {
+                return Err(Outcome::refused(key!("reason-no-project")));
+            };
+            let command = session
+                .supply_in_command(&points, &location, &device)
+                .map_err(|why| refused_in_words(&why))?;
             self.supply_step(begun, &command)?;
         }
         for ((point, how), reading) in of_row.iter().zip(&act.hows).zip(&act.readings) {

@@ -1341,17 +1341,11 @@ impl Session {
                     if let [one] = targets
                         && let Some((place, device)) = self.supply_source(*one)
                     {
-                        // The locations' codes in the one order of the structure, the Project structure panel's; a
-                        // code two locations share stands once.
-                        let mut places: Vec<String> = Vec::new();
-                        for row in self.structure_nodes(ew_rds::Aspect::Location) {
-                            let Some(node) = q.structure_nodes().get(Id::from_uuid(row.id)) else {
-                                continue;
-                            };
-                            if !places.iter().any(|p| p == node.code.as_str()) {
-                                places.push(node.code.as_str().to_owned());
-                            }
-                        }
+                        // The locations as they print, in the one order of the structure, the Project structure
+                        // panel's.
+                        let places: Vec<String> = (self.structure_nodes(ew_rds::Aspect::Location).into_iter())
+                            .map(|row| row.designation)
+                            .collect();
                         for (name, label, text, ty) in [
                             (
                                 "supply_place",

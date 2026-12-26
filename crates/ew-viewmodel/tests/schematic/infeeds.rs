@@ -106,7 +106,7 @@ pub(crate) fn origins(s: &mut ShellModel) -> Vec<(String, String)> {
             shown(s, "function/derived.supply_place"),
             shown(s, "function/derived.supply_device"),
         );
-        out.push((name(&rep), format!("+{place} / {device}")));
+        out.push((name(&rep), format!("{place} / {device}")));
     }
     out.sort();
     select_ids(s, &[]);
@@ -412,7 +412,7 @@ fn r9_r10_the_form_shows_the_potential_and_keeps_its_origin() {
     };
     assert_eq!(
         (field("location").as_str(), field("device").as_str()),
-        ("UPS", "-G9")
+        ("+UPS", "-G9")
     );
     done(&mut s, "ui.dismiss", json!({}));
     goto(&mut s, "101");
@@ -498,7 +498,7 @@ fn r10_a_new_infeed_beside_two_supplies_has_an_origin() {
     select(&mut s, &all);
     done(&mut s, "ip.supply_in", json!({}));
     for (field, says) in [
-        ("location", "‹varies› (2); new: Supply"),
+        ("location", "‹varies› (2); new: +Supply"),
         ("device", "‹varies› (2); new: -X0"),
     ] {
         assert_eq!(origin_field(&s, field).1.as_deref(), Some(says));
@@ -551,7 +551,7 @@ fn r10_a_new_supply_starts_from_the_origin_drawn() {
     let free = row(&s, 20);
     select(&mut s, &free[1..]);
     done(&mut s, "ip.supply_in", json!({}));
-    assert_eq!(origin_field(&s, "location"), ("UPS".to_owned(), None));
+    assert_eq!(origin_field(&s, "location"), ("+UPS".to_owned(), None));
     assert_eq!(origin_field(&s, "device"), ("-G9".to_owned(), None));
     s.shutdown();
 }
