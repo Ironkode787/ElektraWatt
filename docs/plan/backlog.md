@@ -273,6 +273,7 @@ mend.
 - FT-2900 `ew-derive, ew-scene` (a device not fitted): A panel page still draws a device set Not fitted as if it stood there, without its hole. A mark for it needs pictures first.
 - FT-2901 `ew-derive` (a device not fitted): The bus plug at a port of a device set Not fitted leaves the parts list, where the fitting of a tube drawn to such a device is counted. The bus cable stays.
 - FT-2902 `ew-derive, ew-reports` (a device not fitted): The wire list prints a wire to a device set Not fitted as any other, with its length, its ferrules and its markers, so the workshop cuts and lays a wire to a device that is not there. The consumables count it too.
+- FT-3001 `ew-reports, docs/design/10-exchange.md` (a device not fitted): The PLC card list counts channels under Used, Spare, Reserved and Deactivated only, so channels in state Not fitted drop out of all four counts without a column of their own.
 
 ## M6
 
