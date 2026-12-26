@@ -105,19 +105,36 @@ HUD; chips avoid it (§7.4).
    form when given nothing must end with "…".
 4. **One word per concept**, the standard's or EPLAN's (doc 16 §4.1 item 8): device, function, connection point,
    interruption point, potential, structure identifier, part. QET and EPLAN synonyms are palette aliases, not labels.
-5. **Messages say what happened, why, and what to do** (NFR-UX-07), in that order, in at most two sentences: "The PDF
-   was not written: the folder does not exist. Choose another folder." No "Please", no exclamation marks, no blame,
-   no codes without words (a rule ID follows the words: "Contact T55 switches N-55 without its line conductor
-   (EW-POT-013)").
-   A reason (`reason-*`, the words a refused or disabled
-   command shows in the status line, a tooltip or a menu) ends without a full stop, also when it holds two clauses
-   ("This row is a heading: its members are set in the rows under it"); an error message (`error-*`), a toast
-   and a banner are sentences and end with one. A command's words are lower-case, to stand after a title; a refusal
-   shown alone (in a banner, a toast, the status line, beside a dialog's buttons, under a form's fields or at the
-   foot of a part's sheet) starts as a sentence, where the window draws it (`strings::sentence_start`). A line that
-   opens with a name keeps it as it was written: a tag, a code, a number, a file name, a path, a command, a quoted
-   value, and at a sheet's foot a value of the refusal (a maker's name, `strings::sentence_of`). Any other toast's
-   title, a status note and a line of the log read as they were written.
+5. **How the program speaks** (NFR-UX-07):
+   1. The program speaks as a tool of the trade does: short, in the words of the standards and of the programs a
+      draughtsman knows.
+   2. A label is one to four words; a sentence is for a message, a hint or a help text.
+   3. A message says what is wrong with which thing and then what to do, in at most two sentences of about twenty
+      words; a reason is given only where the person cannot act without it.
+   4. One sentence, one full stop: no semicolon, no dash, and a colon only after a label or before a list, a value or
+      an example.
+   5. Things do not speak or act: write is, has, contains, shows, is printed, or tell the person what to do.
+   6. Use the word every program uses: default, current, selected, custom, reset, manually, automatically, enter,
+      discard, invalid, required.
+   7. "The" before "its": one possessive in a sentence, never "its part's", never "of its own".
+   8. Say what the person sees and can do, never how the program is built.
+   9. A command, a row or a button named in a sentence is written exactly as its label, and the sentence tells the
+      person to use it.
+   10. Dutch is written as Dutch: "u", "die" or "deze" for a thing and never "haar", and one word of the trade per
+       thing.
+
+   A writer and a reviewer search a text for: "; ", "stands", "holds", "says", "of its own", "by hand", "by itself",
+   "preselected", "page shown", "already" before a stop; in Dutch "haar", "je", "met de hand".
+
+   No "Please", no exclamation marks, no blame, no codes without words (a rule ID follows the words: "Contact T55
+   switches N-55 without its line conductor (EW-POT-013)"). A reason (`reason-*`, the words a refused or disabled
+   command shows in the status line, a tooltip or a menu) is one sentence without a full stop; an error message
+   (`error-*`), a toast and a banner are sentences and end with one. A command's words are lower-case, to stand after a
+   title; a refusal shown alone (in a banner, a toast, the status line, beside a dialog's buttons, under a form's
+   fields or at the foot of a part's sheet) starts as a sentence, where the window draws it
+   (`strings::sentence_start`). A line that opens with a name keeps it as it was written: a tag, a code, a number, a
+   file name, a path, a command, a quoted value, and at a sheet's foot a value of the refusal (a maker's name,
+   `strings::sentence_of`). Any other toast's title, a status note and a line of the log read as they were written.
 6. **Numbers**: a space between value and unit ("2.5 mm²", "69 %"); counts with their noun ("3 devices",
    "1 selected"); "of" for positions ("Page 6 of 36", "2 of 4 placed").
 7. **Keys** are written as on the keyboard with "+" ("Ctrl+Shift+H") in text and tooltips, and as spaced keys in a key
