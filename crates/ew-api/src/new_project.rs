@@ -501,6 +501,9 @@ impl Session {
             project.master.created = Some(today);
         }
         options.job.write(&mut project);
+        if options.decimal_comma && matches!(template, ProjectTemplate::Builtin) {
+            project.settings.formatting.decimal_separator = Some(ew_schema::DecimalSeparator::Comma);
+        }
         project
             .settings
             .fluid

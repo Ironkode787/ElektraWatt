@@ -124,3 +124,4 @@ change here.
 - text-change: The pages and lists of a project that writes a decimal comma print wire markers, technical data, duct and tube sizes, holes and cut allowances with a comma. They printed a point beside the lists' comma.
 - text-change: The Pages table shows a page's type in words, as Properties and New page do, in the window's language. It showed `multi_line`.
 - behaviour-change: The filter of the Pages list finds a page by every cell of its row, as the Pages table does: its type, its form or its revision. It found by folio and title alone.
+- behaviour-change: A new project made in a window that writes a decimal comma writes a comma, from New project and from the company standard's Decimal separator. Both started at a point in every window.

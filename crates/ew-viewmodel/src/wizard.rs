@@ -731,11 +731,16 @@ pub struct Draft {
 
 impl Default for Draft {
     fn default() -> Draft {
+        let mut values: BTreeMap<String, String> = FIELDS
+            .iter()
+            .map(|f| (f.key.to_owned(), f.default.to_owned()))
+            .collect();
+        // The decimal mark starts as the window writes it; a saved draft keeps its own.
+        if strings::LengthOf::Library.comma() {
+            values.insert("decimal".to_owned(), "comma".to_owned());
+        }
         Draft {
-            values: FIELDS
-                .iter()
-                .map(|f| (f.key.to_owned(), f.default.to_owned()))
-                .collect(),
+            values,
             custom_colour: None,
             logo: None,
             logo_lost: false,

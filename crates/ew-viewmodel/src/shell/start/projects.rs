@@ -270,6 +270,7 @@ impl Area<State> {
         let options = SessionOptions {
             wire_numbers,
             job,
+            decimal_comma: strings::LengthOf::Library.comma(),
             ..self.session_options()
         };
         match Session::new_project(from, NewProjectKind::Schematic, options) {

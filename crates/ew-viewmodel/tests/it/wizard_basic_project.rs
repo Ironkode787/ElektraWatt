@@ -347,3 +347,37 @@ fn a_template_of_the_wizard_carries_the_readable_text_styles() {
         serde_json::to_value(ew_api::new_project_text_styles()).unwrap()
     );
 }
+
+/// A new project and the wizard's basic project start with the decimal mark of the window's language: a Dutch window
+/// writes a comma into both.
+#[test]
+fn a_new_project_of_a_dutch_window_writes_a_comma() {
+    let tmp = Tmp::new("wizard-comma");
+    let mut shell = ShellModel::new(
+        Mode::Headless,
+        ShellConfig::in_dir(&tmp.0.join("config"), "0.0.0-test"),
+    );
+    done(&mut shell, "view.language", json!({"value": "nl"}));
+    let basic = tmp.0.join("company.ew");
+    done(&mut shell, "tools.company_standard", json!({}));
+    done(
+        &mut shell,
+        "wizard.finish",
+        json!({ "dir": basic.to_string_lossy() }),
+    );
+    let new = tmp.0.join("new.ew");
+    done(
+        &mut shell,
+        "file.new",
+        json!({"dir": new.to_string_lossy(), "template": "builtin"}),
+    );
+    done(&mut shell, "view.language", json!({"value": "en"}));
+    shell.shutdown();
+    for dir in [&basic, &new] {
+        let project = &records(dir, &["project.jsonl"])[0];
+        assert_eq!(
+            project["settings"]["formatting"]["decimal_separator"], "comma",
+            "{dir:?}"
+        );
+    }
+}

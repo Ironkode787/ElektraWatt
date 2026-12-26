@@ -450,6 +450,9 @@ pub struct SessionOptions {
     /// The job's identity New project asks for ([`NewJob`]), written into a new project ([`Session::new_project`]);
     /// its empty members keep what the basic project holds.
     pub job: NewJob,
+    /// Whether a new project from the built-in basic project writes a decimal comma (New project in a window that
+    /// writes one); one made from a basic project directory keeps that project's mark.
+    pub decimal_comma: bool,
     /// Whether an edit keeps the texts of its pages where they stood (docs/design/06a-texts-window.md §5.5 rule 8):
     /// the window and its headless twin do, a program that writes a page does not.
     pub hold_texts: bool,
@@ -483,6 +486,7 @@ impl Default for SessionOptions {
             today: None,
             stock: Vec::new(),
             job: NewJob::default(),
+            decimal_comma: false,
         }
     }
 }
