@@ -309,10 +309,21 @@ fn a_paste_on_another_page_shows_the_card_and_keeps_the_terminal_and_its_bridges
     let points_before = points(&s);
     cut(&mut s, &[rep]);
     done(&mut s, "pages.open", json!({"folio": "110"}));
+    done(&mut s, "edit.paste_clip", json!({}));
+    let at = json!({"x_mm": 150.0, "y_mm": 100.0});
+    done(&mut s, "canvas.pointer", at.clone());
+    done(&mut s, "canvas.dwell", json!({"ms": 100}));
+    let labels: Vec<String> = s.tool_overlay().labels().map(str::to_owned).collect();
+    assert!(
+        labels.iter().any(|l| l == "Move 1 symbol"),
+        "the ghost names the move, and leaves the wires to the card: {labels:?}"
+    );
+    done(&mut s, "ui.dismiss", json!({}));
     done(&mut s, "edit.paste_in_place", json!({}));
     assert!(s.property_grid().card().is_some(), "the card says the pairs first");
     done(&mut s, "preview.apply", json!({}));
     assert!(toast(&s).starts_with("Moved 1 terminal of "), "{}", toast(&s));
+    assert!(s.preview_state().is_none(), "the ghost's preview went with the ghost");
     assert!(tables(&s).reps.iter().any(|r| r.id == rep), "the same symbol");
     assert!(points(&s) > 0, "a pair's end here");
     assert_eq!(state(&saved(&mut s, &tmp.sample_copy())), before);

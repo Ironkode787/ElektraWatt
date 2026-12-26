@@ -269,8 +269,8 @@ impl PasteTool {
         ])
     }
 
-    /// The label: `paste <n> records`, the dropped connections, the predicted tags, and the preview's notices (the wires
-    /// a paste that brings cut devices back removes on another page).
+    /// The label: what the block holds, the dropped connections, the predicted tags and the preview's notices; a cut's
+    /// move reads "Move <what>" and the tags that follow the page.
     /// What the block holds and what it leaves out, in a person's words ("paste 21 records, 5 connections
     /// dropped"): "Paste 3 symbols and 4 wires; 2 wires left out: their other end was not copied". Symbols are the
     /// representations, wires the connections, other items the texts, graphics and boxes; the records behind them

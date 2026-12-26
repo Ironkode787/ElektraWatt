@@ -1044,6 +1044,8 @@ impl Whole {
         moved.page?;
         let card = self.move_card(PageMove::ToPage(&moved), None, false)?;
         self.tools.overlay = Overlay::default();
+        // The ghost's preview goes with the ghost: the card holds the move's own.
+        self.tools.preview = None;
         self.end_editing_tool();
         Some(card)
     }
@@ -1810,9 +1812,10 @@ impl Frame {
             Ok(p) => project.session.derived_diff(p),
             Err(_) => Default::default(),
         };
-        // A cut's move says before the click that a tag follows the page, as its toast says after it: a device's, or a
-        // strip's, not a terminal's, which is its strip's with its number.
-        let follows: Vec<String> = if cmd.name() == MoveReps::NAME {
+        // What the ghost's label says besides. A cut's move says before the click that a tag follows the page, as its
+        // toast says after it: a device's, or a strip's, not a terminal's, which is its strip's with its number. What
+        // it does to wires stands on its card.
+        let notices: Vec<String> = if cmd.name() == MoveReps::NAME {
             let q = project.session.query();
             (derived.tags.iter())
                 .filter(|c| {
@@ -1823,27 +1826,25 @@ impl Frame {
                 .map(|c| strings::format(key!("label-paste-retag"), &[&c.before, &c.after]))
                 .collect()
         } else {
-            Vec::new()
+            (result.as_ref())
+                .map(|p| notices_words(&p.outcome().notices))
+                .unwrap_or_default()
         };
         self.count(|c| c.preview_with += 1);
         // What the tool may show of its preview (the predicted tag, the unmapped CPs).
-        let mut info = PreviewInfo {
+        let info = PreviewInfo {
             ok: result.is_ok(),
             tags: derived
                 .tags
                 .iter()
                 .map(|c| (c.before.clone(), c.after.clone()))
                 .collect(),
-            notices: result
-                .as_ref()
-                .map(|p| notices_words(&p.outcome().notices))
-                .unwrap_or_default(),
+            notices,
             message: result.as_ref().err().map(|r| r.words(&json)),
             put_down: (cmd.name() == PasteFragment::NAME)
                 .then(|| result.as_ref().ok().map(ew_api::window::paste_counts))
                 .flatten(),
         };
-        info.notices.extend(follows);
         self.tools.preview = Some(PreviewState {
             base_rev: rev,
             result,
