@@ -416,3 +416,41 @@ fn the_recovery_dialog_refuses_with_the_reason_the_gate_gives() {
     assert_eq!(refused(&mut s, "tool.wire", json!({})), "symbol-editor-active");
     s.shutdown();
 }
+
+/// A lock held by a session that is still running opens the project read-only in a second window and refuses edits.
+#[test]
+fn a_lock_held_by_a_live_session_opens_read_only_and_refuses_edits() {
+    let tmp = Tmp::new("lock-live");
+    let dir = project(&tmp);
+    let mut holder = shell(&tmp, Mode::Headless);
+    crate::common::make_project(&mut holder, &dir, &[]);
+    done(
+        &mut holder,
+        "page.new",
+        json!({"folio": "101", "type": "multi_line", "title": "Live"}),
+    );
+    done(&mut holder, "file.save", json!({}));
+    assert_eq!(holder.access(), Some(AccessMode::Edit));
+
+    let mut second = shell(&tmp, Mode::Headless);
+    open(&mut second, &dir);
+    assert!(matches!(
+        second.access(),
+        Some(AccessMode::ReadOnly { reason_key }) if reason_key == key!("readonly-locked")
+    ));
+    assert_eq!(
+        second.banner(),
+        Some("This project is open read-only: another session holds the project.")
+    );
+    assert_eq!(second.dialog(), None);
+    assert_eq!(
+        refused(
+            &mut second,
+            "page.new",
+            json!({"folio": "102", "type": "multi_line", "title": "Blocked"}),
+        ),
+        "reason-read-only"
+    );
+    second.shutdown();
+    holder.shutdown();
+}
