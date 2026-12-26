@@ -1398,10 +1398,14 @@ pub(super) fn editable_selection(m: &Whole) -> Result<(), Text> {
             Ok(())
         };
     }
+    selection_on_page(m)
+}
+
+/// Cut, Duplicate and Delete on a page: an editable page with something selected that this page has something of. A
+/// page chosen in the page list is not offered to them on a schematic page.
+pub(super) fn selection_on_page(m: &Whole) -> Result<(), Text> {
     editable_page(m)?;
-    // A selection Delete has nothing of on this page (a page chosen in the page list) is not
-    // offered here.
-    if m.selection().is_empty() || !m.delete_has_target() {
+    if m.selection().is_empty() || (panel_page(m).is_err() && !m.delete_has_target()) {
         Err(key!("reason-nothing-selected").into())
     } else {
         Ok(())
@@ -1419,7 +1423,7 @@ pub(super) fn macro_scope_shown(m: &Whole) -> Result<(), Text> {
     }
 }
 
-/// Cut and Duplicate: an editable page with something selected.
+/// An editable page with something selected: the Cable actions of the canvas.
 pub(super) fn selection_editable(m: &Whole) -> Result<(), Text> {
     editable_page(m)?;
     selection_shown(m)

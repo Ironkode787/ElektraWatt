@@ -407,16 +407,22 @@ fn a_page_chosen_in_the_page_list_is_not_counted_on_the_canvas() {
     assert_eq!(s.canvas_selected(), 0);
     assert_eq!(hud(&s).prompt, s.tool_hint());
     assert!(!bar(&s, false).iter().any(|f| f.kind == StatusKind::Selection));
-    let delete = actions::find("edit.delete_selection").unwrap();
-    assert_eq!(
-        (delete.enabled)(&s),
-        Err(key!("reason-nothing-selected").into()),
-        "Delete is not offered for the page record"
-    );
+    // Nor are Cut and Duplicate, which were offered and then refused.
+    let offered = ["edit.delete_selection", "edit.cut", "edit.duplicate"].map(|id| actions::find(id).unwrap());
+    for action in offered {
+        assert_eq!(
+            (action.enabled)(&s),
+            Err(key!("reason-nothing-selected").into()),
+            "{} is not offered for the page record",
+            action.id
+        );
+    }
     // A device selected by its tag and drawn on the page counts, as Delete takes it.
     done(&mut s, "select.set", json!({"refs": ["tag:-101F1"]}));
     assert_eq!(s.canvas_selected(), 1);
-    assert_eq!((delete.enabled)(&s), Ok(()));
+    for action in offered {
+        assert_eq!((action.enabled)(&s), Ok(()), "{}", action.id);
+    }
     let selected: Vec<String> = bar(&s, false)
         .into_iter()
         .filter(|f| f.kind == StatusKind::Selection)

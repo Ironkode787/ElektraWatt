@@ -78,3 +78,4 @@ change here.
 - behaviour-change: Discard on the drawing of a symbol is offered while a text is still in one of its fields.
 - behaviour-change: Add hole here… and Place cable glands on a panel page that shows no enclosure say to start with an enclosure. They said to open a panel page.
 - behaviour-change: A paste, a duplicate and a placement select all they put on the page, texts, graphics and structure boxes too, so one drag moves them together. Insert macro selects what it put down.
+- behaviour-change: Cut and Duplicate are greyed for a page chosen in the page list, as Delete is. They were offered and then refused.
