@@ -190,7 +190,8 @@ pub struct EndOverride {                      // WireOverrides.end_a and .end_b:
   from the states before and after, whatever the command was:
   - a wire with the same two clamps as before (matched by `wire_changes`, §3.5) has the same values, and so has one
     whose clamp the command moved with all that stands at it (Swap sides, [08](08-terminals.md) §6.3; a part whose
-    pins stand in another order, [07](07-behaviour-libraries.md) §3.3.1), its length too;
+    pins stand in another order, [07](07-behaviour-libraries.md) §3.3.1), its length too, each end with its
+    clamp, also where the two clamps of one wire change places;
   - a wire whose clamps changed has what divides of the wires it is made from (those that lost a clamp it ends at):
     its colour, size and the other members, each end set by hand from the wire that ended at its clamp, and no typed
     length, which nobody measured. A device placed on a wire cuts it into two such wires; a deleted arm or a junction

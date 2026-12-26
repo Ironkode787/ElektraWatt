@@ -5,12 +5,13 @@
 //! leaves alone.
 
 use ew_api::Session;
-use ew_derive::{FunctionCps, Q};
+use ew_derive::{CpRef, FunctionCps, Q};
 use ew_ids::Id;
 use ew_schema::{Connection, ConnectionKind, Device, EndMarker, EndOverride, Endpoint, Record, Side};
 use serde_json::json;
 
 use crate::common::{self, run_cmd};
+use crate::pins_of_a_part::made;
 
 /// The wires (no cores) at the clamps of side `side` of the terminal `t`.
 fn wires_at(q: &Q, t: Id<Device>, side: &Side) -> Vec<Id<Connection>> {
@@ -82,6 +83,41 @@ fn swap_sides_keeps_every_wire_s_number_and_values() {
         let changed: Vec<_> = (before.iter().zip(values(&s))).filter(|(b, a)| *b != a).collect();
         assert!(changed.is_empty(), "{changed:#?}");
     }
+}
+
+/// A wire between the two clamps of one terminal turns with them: the end set by hand at one clamp stands at the other
+/// afterwards, as every wire's does, and undo puts it back.
+#[test]
+fn swap_sides_takes_each_end_of_a_wire_between_the_two_clamps_along() {
+    let mut s = common::sample();
+    let t = terminal(&s, "-X1021:1");
+    let f = s
+        .query()
+        .idx()
+        .functions_of_device(t)
+        .next()
+        .expect("its function");
+    let draw = json!({"a": {"cp": [f, 0]}, "b": {"cp": [f, 1]}});
+    let drawn = run_cmd(&mut s, "connection.draw", draw);
+    let wire = drawn.outcome.primary.expect("the wire").1.to_string();
+    for (path, treatment) in [("overrides.end_a", "bare"), ("overrides.end_b", "ring_lug")] {
+        let set =
+            json!({"kind": "connection", "targets": [wire], "path": path, "value": {"treatment": treatment}});
+        run_cmd(&mut s, "fields.set", set);
+    }
+    let ends = |s: &Session| {
+        let made = made(s, wire.parse().expect("an ID"));
+        [0, 1].map(|idx| made[&CpRef::new(f, idx)].clone())
+    };
+    assert_eq!(ends(&s), ["Bare", "RingLug"]);
+    run_cmd(
+        &mut s,
+        "terminal.swap_sides",
+        json!({"terminals": [t.to_string()]}),
+    );
+    assert_eq!(ends(&s), ["RingLug", "Bare"]);
+    s.undo(&ew_api::Origin::Gui).expect("undone");
+    assert_eq!(ends(&s), ["Bare", "RingLug"]);
 }
 
 /// The sample as a first-timer draws it: no device has a location, and the motor's cable is drawn as wires.

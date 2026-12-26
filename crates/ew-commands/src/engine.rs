@@ -44,7 +44,7 @@ use crate::meta::{CommandMeta, Cost, Exposure, Origin};
 use crate::normalise::{Normaliser, normalise};
 use crate::registry::{AnyCommand, CommandRegistry};
 use crate::transaction::{Submit, Transaction};
-use crate::tx::{ReadSet, TxBuilder};
+use crate::tx::{MovedCps, ReadSet, TxBuilder};
 
 /// The prevent hook used when none is plugged in: accepts every candidate.
 #[derive(Clone, Copy, Debug, Default)]
@@ -91,6 +91,8 @@ pub struct Receipt {
     pub created: Vec<AnyKey>,
     /// The number of normaliser passes (1: the command's output was already normal).
     pub passes: usize,
+    /// Where what stood at a connection point went.
+    pub moved: MovedCps,
 }
 
 /// What undo or redo restored.
@@ -139,6 +141,7 @@ pub struct Preview {
     outcome: Outcome,
     created: Vec<AnyKey>,
     passes: usize,
+    moved: MovedCps,
     assets: Vec<Asset>,
 }
 
@@ -243,6 +246,7 @@ struct Prepared {
     outcome: Outcome,
     created: Vec<AnyKey>,
     passes: usize,
+    moved: MovedCps,
     /// The assets the transaction brings (already in `candidate`).
     assets: Vec<Asset>,
 }
@@ -492,6 +496,7 @@ impl Engine {
             }
         }
         let (anew, moved_pages) = (tx.texts_anew().clone(), tx.moved_pages().clone());
+        let moved = tx.moved_cps().clone();
         let (mut ops, read_set, created, assets) = tx.finish();
         if !wired_seats.is_empty() {
             let mut before = TxBuilder::new(base, &mut *self.ids);
@@ -571,6 +576,7 @@ impl Engine {
             outcome,
             created,
             passes,
+            moved,
             assets,
         })
     }
@@ -589,6 +595,7 @@ impl Engine {
             outcome,
             created,
             passes,
+            moved,
             assets,
             ..
         } = prepared;
@@ -648,6 +655,7 @@ impl Engine {
             outcome,
             created,
             passes,
+            moved,
         }
     }
 
@@ -699,6 +707,7 @@ impl Engine {
             outcome: prepared.outcome,
             created: prepared.created,
             passes: prepared.passes,
+            moved: prepared.moved,
             assets: prepared.assets,
         })
     }
@@ -740,6 +749,7 @@ impl Engine {
             outcome,
             created,
             passes,
+            moved,
             assets,
             ..
         } = preview;
@@ -760,6 +770,7 @@ impl Engine {
                 outcome,
                 created,
                 passes,
+                moved,
                 assets,
             };
             return Ok(self.finalize(prepared, command, meta, submit));
@@ -789,6 +800,7 @@ impl Engine {
                     outcome,
                     created,
                     passes,
+                    moved,
                     assets,
                 };
                 return Ok(self.finalize(prepared, command, meta, submit));

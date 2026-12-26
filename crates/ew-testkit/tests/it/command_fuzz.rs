@@ -594,7 +594,7 @@ fn apply(session: &mut Session, c: &CmdStep, stats: &mut FuzzStats) -> Result<Ap
             }
             // (g) a wire's own values follow the wire.
             if changed {
-                wire_values::check(&qb, &qa).map_err(|e| format!("`{}`: {e}", c.name))?;
+                wire_values::check(&qb, &qa, &receipt.moved).map_err(|e| format!("`{}`: {e}", c.name))?;
             }
             // The undo law. A non-undoable command is exempt: `project.assets.purge` is a marker that never moves
             // the revision, and `revision.release` moves it but is never undone (a released revision is immutable).
@@ -2421,32 +2421,53 @@ fn a_zero_volt_at_a_junction_of_the_pe_wiring_keeps_its_wires() {
             name: "potential.define".to_owned(),
             params: serde_json::json!({"at": {"junction": {"junction": junction}}, "name": "0V", "ptype": "m"}),
         };
-        session.execute(&define).expect("0 V at the junction");
-        wire_values::check(&before, &session.query()).unwrap_or_else(|e| panic!("0 V at {junction}: {e}"));
+        let done = session.execute(&define).expect("0 V at the junction");
+        wire_values::check(&before, &session.query(), &done.moved)
+            .unwrap_or_else(|e| panic!("0 V at {junction}: {e}"));
         session.undo(&ew_api::Origin::Gui).expect("the definition undone");
     }
 }
 
 /// The long run's seeds 1, 2 and 6: `terminal.swap_sides` leaves each wire the wire it is, its typed length with it
 /// (doc 08 §6.3), and oracle (g) knows such a wire again, though its clamp is another one. On every terminal of the
-/// sample the command takes.
+/// sample the command takes, each with a wire between its own two clamps, whose ends set by hand go with their clamps.
 #[test]
 fn swap_sides_keeps_the_typed_lengths_the_oracle_looks_for() {
     let mut session = open_session(1);
     let sample = session.query();
     let mut swapped = 0;
     for (t, _) in (sample.devices().iter()).filter(|(_, d)| d.aspects.terminal.is_some()) {
+        let clamps: Vec<_> = (sample.idx().functions_of_device(t))
+            .flat_map(|f| (0..2).map(move |i| serde_json::json!({"cp": [f, i]})))
+            .collect();
+        let draw = AnyCommand {
+            name: "connection.draw".to_owned(),
+            params: serde_json::json!({"a": clamps[0], "b": clamps[1]}),
+        };
+        let drawn = session.execute(&draw).expect("a wire between the two clamps");
+        let (_, wire) = drawn.outcome.primary.expect("the wire");
+        for (end, treatment) in [("end_a", "bare"), ("end_b", "ring_lug")] {
+            let set = AnyCommand {
+                name: "fields.set".to_owned(),
+                params: serde_json::json!({"kind": "connection", "targets": [wire.to_string()],
+                    "path": format!("overrides.{end}"), "value": {"treatment": treatment}}),
+            };
+            session.execute(&set).expect("the end set by hand");
+        }
         let before = session.query();
         let swap = AnyCommand {
             name: "terminal.swap_sides".to_owned(),
             params: serde_json::json!({"terminals": [t]}),
         };
-        if session.execute(&swap).is_err() {
-            continue; // One a strip segment draws, or without a clamp on each side: refused in words.
+        // One a strip segment draws, or without a clamp on each side, is refused in words.
+        if let Ok(done) = session.execute(&swap) {
+            swapped += 1;
+            wire_values::check(&before, &session.query(), &done.moved).unwrap_or_else(|e| panic!("{t}: {e}"));
+            session.undo(&ew_api::Origin::Gui).expect("the swap undone");
         }
-        swapped += 1;
-        wire_values::check(&before, &session.query()).unwrap_or_else(|e| panic!("{t}: {e}"));
-        session.undo(&ew_api::Origin::Gui).expect("the swap undone");
+        for _ in 0..3 {
+            session.undo(&ew_api::Origin::Gui).expect("the wire undone");
+        }
     }
     assert!(swapped > 0, "the sample has a terminal whose sides swap");
 }

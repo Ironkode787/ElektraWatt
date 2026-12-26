@@ -311,7 +311,7 @@ pub(super) fn move_attached(
     to: Id<Function>,
     idx: &dyn Fn(u16) -> u16,
 ) -> Result<(), CmdError> {
-    tx.move_cps(&BTreeSet::from([from]), &|_, i| (to, idx(i)))?;
+    tx.move_cps(&BTreeSet::from([from]), &BTreeSet::new(), &|_, i| (to, idx(i)))?;
     let channels: Vec<Id<Channel>> = tx
         .iter::<Channel>()
         .into_iter()

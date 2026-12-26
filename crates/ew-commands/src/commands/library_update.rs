@@ -1181,7 +1181,9 @@ pub(crate) fn apply_remap(
         return Ok(());
     }
     let functions: BTreeSet<Id<Function>> = remap.keys().map(|(f, _)| *f).collect();
-    tx.move_cps(&functions, &|f, i| (f, remap.get(&(f, i)).copied().unwrap_or(i)))?;
+    tx.move_cps(&functions, &BTreeSet::new(), &|f, i| {
+        (f, remap.get(&(f, i)).copied().unwrap_or(i))
+    })?;
     for f in functions {
         let func = tx.require::<Function>(f)?;
         if func.cp_overrides.is_empty() {

@@ -180,7 +180,7 @@ pub(super) struct Before {
     /// Each as it stood.
     pub(super) was: Vec<PhysicalWire>,
     /// The same wires in the same order, each end at the clamp where what stood at its clamp is now
-    /// ([`TxBuilder::moved_cp`]): what the wires after are compared with. A clamp alone would take one wire for another
+    /// ([`TxBuilder::moved_cps`]): what the wires after are compared with. A clamp alone would take one wire for another
     /// where two clamps change places.
     pub(super) now: Vec<PhysicalWire>,
 }
@@ -472,11 +472,8 @@ pub(super) fn wiring_change<R>(
     let was = wires_of(&qb, &around(&qb, &after), &ips);
     let moved = |w: &PhysicalWire| {
         let mut now = w.clone();
-        // A wire between two clamps that change places is put back as it was (`terminal.face_card`).
-        if !after.iter().any(|a| a.id == w.id && clamps(a) == clamps(w)) {
-            for e in &mut now.ends {
-                (e.cp.function, e.cp.idx) = tx.moved_cp(e.cp.function, e.cp.idx);
-            }
+        for e in &mut now.ends {
+            e.cp = tx.moved_cps().now(w.id, e.cp);
         }
         now
     };

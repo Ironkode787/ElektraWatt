@@ -8,6 +8,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use ew_derive::CpRef;
 use ew_ids::{EntropyError, Id, IdSource, UnixTime, Uuid, V7Generator};
 use ew_model::{AnyKey, AnyRow, Asset, EndpointKey, Entity, Model, Op, Rev, RowId};
 use ew_schema::{
@@ -229,6 +230,33 @@ fn first_key(kind: Kind) -> AnyKey {
     (kind, Id::from_uuid(Uuid::nil()))
 }
 
+/// Where a transaction moved what stood at connection points ([`TxBuilder::move_cps`]): how a wire is known whose clamp
+/// moved, each end by itself, also where its two clamps changed places.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct MovedCps {
+    /// The point before the transaction and the point now; one nothing was moved from is left out.
+    to: BTreeMap<CpRef, CpRef>,
+    /// The wires that stayed at their points while the rest moved.
+    stayed: BTreeSet<Id<Connection>>,
+}
+
+impl MovedCps {
+    /// Where the end of `wire` that stood at `cp` before the transaction was moved to; `cp` where nothing moved it.
+    pub fn now(&self, wire: Id<Connection>, cp: CpRef) -> CpRef {
+        let there = self.to.get(&cp).filter(|_| !self.stayed.contains(&wire));
+        there.copied().unwrap_or(cp)
+    }
+
+    /// Notes a further move, `asked` the points that had something at them with where it went.
+    fn then(&mut self, asked: BTreeMap<CpRef, CpRef>) {
+        let known: BTreeSet<CpRef> = self.to.keys().copied().collect();
+        for there in self.to.values_mut() {
+            *there = asked.get(there).copied().unwrap_or(*there);
+        }
+        (self.to).extend(asked.into_iter().filter(|(from, _)| !known.contains(from)));
+    }
+}
+
 /// The scratch snapshot of one transaction: a base [`Model`] plus pending row puts, with read-your-writes.
 ///
 /// - Reads (`get`, `iter`, the index lookups) see the pending puts and record what they read from the base
@@ -269,9 +297,8 @@ pub struct TxBuilder<'a> {
     /// The connections reported by moves and pastes ([`TxBuilder::wire_moved`]), with the displacement of a wire whose
     /// two ends moved together (`None` when pulled along, cut or pasted).
     moved_wires: BTreeMap<Id<Connection>, Option<ew_units::Pt2>>,
-    /// Where what stood at a connection point of the base stands now ([`TxBuilder::move_cps`]); a point nothing was
-    /// moved from is left out.
-    moved_cps: BTreeMap<(Id<Function>, u16), (Id<Function>, u16)>,
+    /// Where what stood at a connection point went ([`TxBuilder::move_cps`]).
+    moved_cps: MovedCps,
 }
 
 impl std::fmt::Debug for TxBuilder<'_> {
@@ -303,7 +330,7 @@ impl<'a> TxBuilder<'a> {
             moved_pages: BTreeSet::new(),
             points: Vec::new(),
             moved_wires: BTreeMap::new(),
-            moved_cps: BTreeMap::new(),
+            moved_cps: MovedCps::default(),
         }
     }
 
@@ -843,10 +870,12 @@ impl<'a> TxBuilder<'a> {
     /// so a new kind of record at a connection point follows without a word here. A representation's pin map and a
     /// function's own CP data say what a point is, not that something is at it: they stay the caller's.
     ///
-    /// [`Self::moved_cp`] then tells where a point's records went, by which a wire is known after its clamp moved.
+    /// The wires `stay` are left at their points. [`Self::moved_cps`] then tells where a point's records went, by which
+    /// a wire is known after its clamp moved.
     pub(crate) fn move_cps(
         &mut self,
         functions: &BTreeSet<Id<Function>>,
+        stay: &BTreeSet<Id<Connection>>,
         to: &dyn Fn(Id<Function>, u16) -> (Id<Function>, u16),
     ) -> Result<(), CmdError> {
         let model = self.planning_snapshot()?;
@@ -855,11 +884,14 @@ impl<'a> TxBuilder<'a> {
             .flat_map(|f| model.referrers(&(Kind::Function, f.cast())))
             .filter(|(link, _)| link.field.ends_with("cp[0]"))
             .map(|(_, key)| key)
+            .filter(|(kind, id)| *kind != Kind::Connection || !stay.contains(&id.cast()))
             .collect();
         let asked = RefCell::new(BTreeMap::new());
         let noted = |f, i| {
             let there = to(f, i);
-            asked.borrow_mut().insert((f, i), there);
+            asked
+                .borrow_mut()
+                .insert(CpRef::new(f, i), CpRef::new(there.0, there.1));
             there
         };
         for key in at {
@@ -875,20 +907,14 @@ impl<'a> TxBuilder<'a> {
                 self.put_row(moved);
             }
         }
-        let asked = asked.into_inner();
-        let before = self.moved_cps.clone();
-        for there in self.moved_cps.values_mut() {
-            *there = asked.get(there).copied().unwrap_or(*there);
-        }
-        self.moved_cps
-            .extend(asked.into_iter().filter(|(from, _)| !before.contains_key(from)));
+        self.moved_cps.then(asked.into_inner());
+        self.moved_cps.stayed.extend(stay);
         Ok(())
     }
 
-    /// Where what stood at the connection point `(function, idx)` of the base stands now ([`Self::move_cps`]).
-    pub(crate) fn moved_cp(&self, function: Id<Function>, idx: u16) -> (Id<Function>, u16) {
-        let there = self.moved_cps.get(&(function, idx));
-        there.copied().unwrap_or((function, idx))
+    /// Where what stood at a connection point of the base went ([`Self::move_cps`]).
+    pub(crate) fn moved_cps(&self) -> &MovedCps {
+        &self.moved_cps
     }
 
     /// Removes a row without consulting the delete policies. The caller guarantees that nothing still

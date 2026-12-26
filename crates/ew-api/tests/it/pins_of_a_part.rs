@@ -15,9 +15,11 @@ use crate::qet_elements::{
 
 use ew_api::output::NavKind;
 use ew_api::{AnyCommand, AssignMode, PartTarget, Session};
+use ew_derive::{CpRef, WireRecordSet};
 use ew_ids::Id;
 use ew_schema::{Connection, Device, Function, NumberSpec, WireOverrides};
 use serde_json::json;
+use std::collections::BTreeMap;
 
 const NO: &str = "ew.fn.contact-no";
 const CO: &str = "ew.fn.contact-co";
@@ -292,6 +294,70 @@ fn a_coil_and_a_lamp_whose_points_stand_the_other_way_round_are_wired_by_name() 
     assert_eq!(held(&s), was);
 
     // The names of the part's two pins, corrected in Parts.
+    let save = pins_exchanged(&s);
+    run(&mut s, &save);
+    assert_eq!(held(&s), was);
+}
+
+/// The two ends of `wire` as the wire list reads them: each clamp with how its end is made.
+pub(crate) fn made(s: &Session, wire: Id<Connection>) -> BTreeMap<CpRef, String> {
+    let q = s.query();
+    let all = q.get::<WireRecordSet>(());
+    let r = all
+        .iter()
+        .find(|r| r.wire.id == wire)
+        .expect("a wire of the lists");
+    (r.wire.ends.iter().zip(&r.ends))
+        .map(|(end, made)| (end.cp, format!("{:?}", made.treatment)))
+        .collect()
+}
+
+/// A wire between two pins of one device that change index, by the choice of a part and by Save in Parts: each end set by
+/// hand stays at its pin, and undo puts it back.
+#[test]
+fn a_wire_between_two_pins_of_a_device_keeps_each_end_at_its_pin() {
+    let points = [(0, -10, "n", "A2"), (0, 10, "s", "A1")];
+    let coil = def("", "coil", "master", &kind(&[("type", "coil")]), 1, &points);
+    let placed = placed("coil.elmt", 1, (100, 100), 2, "-K1", true, "", &[]);
+    let mut s = imported("jumper", &file(&[coil], &[placed], &[]));
+    let k = tagged(&s, "-K1");
+    let coil = functions(&s, k)[0].0;
+    connect(&mut s, (coil, 1), (coil, 0));
+    let wire = held(&s)[0].0;
+    for (path, treatment) in [("overrides.end_a", "bare"), ("overrides.end_b", "ring_lug")] {
+        let set = json!({"kind": "connection", "targets": [wire.to_string()], "path": path,
+            "value": {"treatment": treatment}});
+        common::run_cmd(&mut s, "fields.set", set);
+    }
+    let at_pins = |s: &Session| -> BTreeMap<String, String> {
+        let pins = &functions(s, k)[0].1;
+        let ends = made(s, wire).into_iter();
+        ends.map(|(cp, made)| (pins[usize::from(cp.idx)].clone(), made))
+            .collect()
+    };
+    let ends = |a: &str, b: &str| BTreeMap::from([(a.into(), "Bare".into()), (b.into(), "RingLug".into())]);
+    let mut seen = vec![at_pins(&s)];
+    own_part(&mut s, "K-1314", &[("ew.fn.coil", &["13", "14"])]);
+    choose(&mut s, k, "K-1314");
+    seen.push(at_pins(&s));
+    s.undo(&ew_api::Origin::Gui).expect("the choice undone");
+    seen.push(at_pins(&s));
+    choose(&mut s, k, "K-1314");
+    seen.push(at_pins(&s));
+    let save = pins_exchanged(&s);
+    run(&mut s, &save);
+    seen.push(at_pins(&s));
+    s.undo(&ew_api::Origin::Gui).expect("the save undone");
+    seen.push(at_pins(&s));
+    let (drawn, chosen) = (ends("A1", "A2"), ends("13", "14"));
+    assert_eq!(
+        seen,
+        [&drawn, &chosen, &drawn, &chosen, &chosen, &chosen].map(Clone::clone)
+    );
+}
+
+/// Save of the part K-1314 with the names of its two pins exchanged in Parts.
+fn pins_exchanged(s: &Session) -> AnyCommand {
     let copy = (s.query().parts().iter())
         .find(|(_, c)| c.item.part_number.as_str() == "K-1314")
         .map(|(id, _)| id.as_uuid());
@@ -299,9 +365,7 @@ fn a_coil_and_a_lamp_whose_points_stand_the_other_way_round_are_wired_by_name() 
     for (field, pin) in [("pieces[0].pins[0]", "14"), ("pieces[0].pins[1]", "13")] {
         s.set_draft_field(&mut d, field, pin).expect(field);
     }
-    let save = s.part_edit_command(&d).expect("Save");
-    run(&mut s, &save);
-    assert_eq!(held(&s), was);
+    s.part_edit_command(&d).expect("Save")
 }
 
 /// The file of -K1, an element of the starter function `what` whose two points are called `points` in the file's order and

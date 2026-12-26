@@ -186,21 +186,22 @@ impl Command for FaceCard {
                 .into_iter()
                 .filter_map(|id| tx.get::<Connection>(id))
                 .collect();
-            // Everything at the two clamps changes places: the wires, and with them what says what they are, a bond or a
-            // potential's definition at the clamp.
-            tx.move_cps(&BTreeSet::from([f]), &|f, k| (f, other(k).unwrap_or(k)))?;
-            for was in wires {
-                let between = [&was.a, &was.b]
-                    .iter()
-                    .all(|e| matches!(e, Endpoint::Cp(g, k) if *g == f && other(*k).is_some()));
-                tx.update::<Connection>(was.id, |c| {
-                    if between {
-                        // A wire between the two pins themselves stays as it is.
-                        (c.a, c.b) = (was.a.clone(), was.b.clone());
-                    } else if was.page.is_some_and(|p| anew.contains(&p)) {
-                        c.route.clear();
-                    }
-                })?;
+            // A wire between the two pins themselves stays as it is.
+            let between: BTreeSet<_> = (wires.iter())
+                .filter(|w| {
+                    [&w.a, &w.b]
+                        .iter()
+                        .all(|e| matches!(e, Endpoint::Cp(g, k) if *g == f && other(*k).is_some()))
+                })
+                .map(|w| w.id)
+                .collect();
+            // Everything else at the two clamps changes places: the wires, and with them what says what they are, a bond
+            // or a potential's definition at the clamp.
+            tx.move_cps(&BTreeSet::from([f]), &between, &|f, k| (f, other(k).unwrap_or(k)))?;
+            for was in wires.iter().filter(|w| !between.contains(&w.id)) {
+                if was.page.is_some_and(|p| anew.contains(&p)) {
+                    tx.update::<Connection>(was.id, |c| c.route.clear())?;
+                }
             }
         }
         Ok(Outcome::primary((Kind::Device, device.cast())))

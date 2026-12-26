@@ -290,7 +290,7 @@ impl Command for TurnRound {
             x if x == k => i,
             x => x,
         };
-        tx.move_cps(&BTreeSet::from([f]), &|g, x| (g, other(x)))?;
+        tx.move_cps(&BTreeSet::from([f]), &BTreeSet::new(), &|g, x| (g, other(x)))?;
         // What closes a port stays where it is on the page, as a line does.
         let was = tx.require::<Function>(f)?;
         let closure = |x: u16| was.cp_overrides.get(&x).and_then(|o| o.closure.clone());
