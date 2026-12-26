@@ -14,8 +14,7 @@ use ew_model::{AnyKey, AnyRow, Asset, Model, ModelError, Op, Rev};
 use ew_schema::{COMPANY_MEMBER, Device, Kind, Page, Record};
 use ew_store::mem::{DirSync, MemVfs};
 use ew_store::{
-    Access, Identity, ManualClock, Opened, ProcessProbe, ProcessState, ReadOnlyReason, Store, StoreOptions,
-    Vfs,
+    Identity, ManualClock, Opened, ProcessProbe, ProcessState, Store, StoreOptions, Vfs,
 };
 
 /// A probe that knows exactly one live process.
@@ -202,23 +201,13 @@ pub fn options(vfs: &Arc<MemVfs>, pid: u32) -> StoreOptions {
     o
 }
 
-/// Opens the project as process `pid`; a stale lock (its owner is dead) is taken over.
+/// Opens the project as process `pid`; a dead holder's lock is replaced by `Store::open`.
 ///
 /// # Errors
 ///
 /// A description of the failure when the project does not open at all.
 pub fn try_reopen(vfs: &Arc<MemVfs>, pid: u32) -> Result<Opened, String> {
-    let root = root();
-    let opened =
-        Store::open(&root, options(vfs, pid)).map_err(|e| format!("Store::open failed: {e} ({e:?})"))?;
-    if let Access::ReadOnly(ReadOnlyReason::LockedBy(info)) = &opened.report.access {
-        if info.stale {
-            drop(opened);
-            return Store::take_over(&root, options(vfs, pid))
-                .map_err(|e| format!("Store::take_over failed: {e} ({e:?})"));
-        }
-    }
-    Ok(opened)
+    Store::open(&root(), options(vfs, pid)).map_err(|e| format!("Store::open failed: {e} ({e:?})"))
 }
 
 /// [`try_reopen`], panicking when the project does not open.

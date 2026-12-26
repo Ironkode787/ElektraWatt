@@ -14,10 +14,10 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::common::{small_fixture, tree};
-use ew_store::lock::{TakeoverError, new_session_id};
+use ew_store::lock::new_session_id;
 use ew_store::{
-    Access, Changes, Clock, Identity, LockRecord, LockState, ManualClock, OpenError, OpenMode, Opened,
-    ProcessProbe, ProcessState, ReadOnlyReason, SaveError, Store, StoreOptions,
+    Access, Changes, Clock, Identity, LockRecord, LockState, ManualClock, OpenMode, Opened, ProcessProbe,
+    ProcessState, ReadOnlyReason, SaveError, Standing, Store, StoreOptions,
 };
 
 const LOCK: &str = ".~ew.lock";
@@ -130,14 +130,6 @@ fn secs(t: SystemTime) -> u64 {
     t.duration_since(UNIX_EPOCH).unwrap().as_secs()
 }
 
-fn expect_takeover_error(result: Result<Opened, OpenError>) -> TakeoverError {
-    match result {
-        Err(OpenError::Takeover(e)) => *e,
-        Err(e) => panic!("expected a takeover error, got {e}"),
-        Ok(o) => panic!("expected a takeover error, got access {:?}", o.report.access),
-    }
-}
-
 #[test]
 fn first_open_takes_the_lock() {
     let s = Scratch::new();
@@ -170,7 +162,7 @@ fn second_instance_opens_read_only_naming_the_holder() {
     let mut b = Store::open(&s.project, s.opts(1002, "<host>", &[])).unwrap();
     let info = locked_by(&b);
     assert_eq!(info.record.as_ref(), Some(&a_record));
-    assert!(!info.stale);
+    assert_eq!(info.standing, Standing::Here);
     assert_eq!(
         format!("{}", info.record.as_ref().unwrap()),
         format!("<os user>@<host> since {}", a_record.started_at)
@@ -262,87 +254,286 @@ fn crashed_holder(s: &Scratch, host: &str, pid: u32, after: Duration) -> String 
     session
 }
 
-#[test]
-fn stale_by_age() {
-    let s = Scratch::new();
-    let a_session = crashed_holder(&s, "<host>", 1001, 61 * MIN);
-    let b = s.opts(1002, "<other host>", &[]);
-    let b_session = b.identity.session.clone();
-    let opened = Store::open(&s.project, b.clone()).unwrap();
-    assert!(locked_by(&opened).stale);
-    drop(opened);
-    let taken = Store::take_over(&s.project, b).unwrap();
-    assert_eq!(taken.report.access, Access::Edit);
-    assert_eq!(s.lock_record().session, b_session);
-    assert!(s.project.join(format!("{STALE_PREFIX}{a_session}")).exists());
-    drop(taken);
+/// A probe returning one fixed [`ProcessState`] for every PID.
+#[derive(Debug)]
+struct FixedProbe(ProcessState);
 
-    // 59 minutes: not stale, the takeover is refused.
-    let s = Scratch::new();
-    crashed_holder(&s, "<host>", 1001, 59 * MIN);
-    let b = s.opts(1002, "<other host>", &[]);
-    let opened = Store::open(&s.project, b.clone()).unwrap();
-    assert!(!locked_by(&opened).stale);
-    drop(opened);
-    let e = expect_takeover_error(Store::take_over(&s.project, b));
-    assert!(matches!(e, TakeoverError::NotStale(_)), "{e:?}");
-    assert!(s.stale_files().is_empty());
+impl ProcessProbe for FixedProbe {
+    fn probe(&self, _pid: u32) -> ProcessState {
+        self.0
+    }
 }
 
 #[test]
-fn stale_by_dead_pid_on_the_same_host() {
-    let s = Scratch::new();
-    let a_session = crashed_holder(&s, "<host>", 1001, Duration::ZERO);
-    let b = s.opts(1002, "<host>", &[1001]);
-    let opened = Store::open(&s.project, b.clone()).unwrap();
-    assert!(
-        locked_by(&opened).stale,
-        "a dead PID on the same host is stale at once"
-    );
-    drop(opened);
-    let taken = Store::take_over(&s.project, b).unwrap();
-    assert_eq!(taken.report.access, Access::Edit);
-    assert!(s.project.join(format!("{STALE_PREFIX}{a_session}")).exists());
-    drop(taken);
+fn who_may_write() {
+    let rec_start = UNIX_EPOCH + Duration::from_secs(1_792_222_918);
+    struct Row {
+        label: &'static str,
+        raw_lock: Option<&'static [u8]>,
+        holder_host: &'static str,
+        holder_pid: u32,
+        holder_started: SystemTime,
+        opener_host: &'static str,
+        opener_pid: u32,
+        opener_started: SystemTime,
+        age: Duration,
+        probe: ProcessState,
+        standing: Standing,
+        edit_plain: bool,
+        edit_take_over: bool,
+    }
+    let rows = [
+        Row {
+            label: "same host runs, 61 minutes old",
+            raw_lock: None,
+            holder_host: "<host>",
+            holder_pid: 1001,
+            holder_started: rec_start,
+            opener_host: "<host>",
+            opener_pid: 1002,
+            opener_started: rec_start,
+            age: 61 * MIN,
+            probe: ProcessState::Alive { started: Some(rec_start) },
+            standing: Standing::Here,
+            edit_plain: false,
+            edit_take_over: false,
+        },
+        Row {
+            label: "same host runs, started before the record's time",
+            raw_lock: None,
+            holder_host: "<host>",
+            holder_pid: 1001,
+            holder_started: rec_start,
+            opener_host: "<host>",
+            opener_pid: 1002,
+            opener_started: rec_start,
+            age: Duration::ZERO,
+            probe: ProcessState::Alive {
+                started: Some(rec_start - 5 * MIN),
+            },
+            standing: Standing::Here,
+            edit_plain: false,
+            edit_take_over: false,
+        },
+        Row {
+            label: "same host, no process",
+            raw_lock: None,
+            holder_host: "<host>",
+            holder_pid: 1001,
+            holder_started: rec_start,
+            opener_host: "<host>",
+            opener_pid: 1002,
+            opener_started: rec_start,
+            age: Duration::ZERO,
+            probe: ProcessState::Dead,
+            standing: Standing::Dead,
+            edit_plain: true,
+            edit_take_over: true,
+        },
+        Row {
+            label: "same host, PID started two minutes later",
+            raw_lock: None,
+            holder_host: "<host>",
+            holder_pid: 1001,
+            holder_started: rec_start,
+            opener_host: "<host>",
+            opener_pid: 1002,
+            opener_started: rec_start,
+            age: Duration::ZERO,
+            probe: ProcessState::Alive {
+                started: Some(rec_start + 2 * MIN),
+            },
+            standing: Standing::Dead,
+            edit_plain: true,
+            edit_take_over: true,
+        },
+        Row {
+            label: "same host, my own PID with another start",
+            raw_lock: None,
+            holder_host: "<host>",
+            holder_pid: 1002,
+            holder_started: rec_start,
+            opener_host: "<host>",
+            opener_pid: 1002,
+            opener_started: rec_start + 2 * MIN,
+            age: Duration::ZERO,
+            probe: ProcessState::Alive {
+                started: Some(rec_start + 2 * MIN),
+            },
+            standing: Standing::Dead,
+            edit_plain: true,
+            edit_take_over: true,
+        },
+        Row {
+            label: "same host, probe unknown, fresh",
+            raw_lock: None,
+            holder_host: "<host>",
+            holder_pid: 1001,
+            holder_started: rec_start,
+            opener_host: "<host>",
+            opener_pid: 1002,
+            opener_started: rec_start,
+            age: Duration::ZERO,
+            probe: ProcessState::Unknown,
+            standing: Standing::Unsure,
+            edit_plain: false,
+            edit_take_over: true,
+        },
+        Row {
+            label: "other host, 59 minutes",
+            raw_lock: None,
+            holder_host: "<host>",
+            holder_pid: 1001,
+            holder_started: rec_start,
+            opener_host: "<other host>",
+            opener_pid: 1002,
+            opener_started: rec_start,
+            age: 59 * MIN,
+            probe: ProcessState::Dead,
+            standing: Standing::Elsewhere,
+            edit_plain: false,
+            edit_take_over: false,
+        },
+        Row {
+            label: "other host, 61 minutes",
+            raw_lock: None,
+            holder_host: "<host>",
+            holder_pid: 1001,
+            holder_started: rec_start,
+            opener_host: "<other host>",
+            opener_pid: 1002,
+            opener_started: rec_start,
+            age: 61 * MIN,
+            probe: ProcessState::Alive { started: Some(rec_start) },
+            standing: Standing::Unsure,
+            edit_plain: false,
+            edit_take_over: true,
+        },
+        Row {
+            label: "no record, 59 minutes",
+            raw_lock: Some(b"not a lock record\n"),
+            holder_host: "<host>",
+            holder_pid: 1001,
+            holder_started: rec_start,
+            opener_host: "<host>",
+            opener_pid: 1002,
+            opener_started: rec_start,
+            age: 59 * MIN,
+            probe: ProcessState::Dead,
+            standing: Standing::Elsewhere,
+            edit_plain: false,
+            edit_take_over: false,
+        },
+        Row {
+            label: "no record, 61 minutes",
+            raw_lock: Some(b"not a lock record\n"),
+            holder_host: "<host>",
+            holder_pid: 1001,
+            holder_started: rec_start,
+            opener_host: "<host>",
+            opener_pid: 1002,
+            opener_started: rec_start,
+            age: 61 * MIN,
+            probe: ProcessState::Alive { started: Some(rec_start) },
+            standing: Standing::Unsure,
+            edit_plain: false,
+            edit_take_over: true,
+        },
+    ];
 
-    // Same host, PID alive: not stale.
-    let s = Scratch::new();
-    crashed_holder(&s, "<host>", 1001, Duration::ZERO);
-    let b = s.opts(1002, "<host>", &[]);
-    let opened = Store::open(&s.project, b.clone()).unwrap();
-    assert!(!locked_by(&opened).stale);
-    drop(opened);
-    let e = expect_takeover_error(Store::take_over(&s.project, b));
-    assert!(matches!(e, TakeoverError::NotStale(_)), "{e:?}");
+    for row in rows {
+        let setup = |take_over: bool| -> (Scratch, StoreOptions) {
+            let s = Scratch::new();
+            if let Some(raw) = row.raw_lock {
+                std::fs::write(s.lock_path(), raw).unwrap();
+                s.set_lock_mtime(s.start);
+                s.clock.advance(row.age);
+            } else {
+                let mut h = s.opts(row.holder_pid, row.holder_host, &[]);
+                h.identity.pid_started = row.holder_started;
+                let a = Store::open(&s.project, h).unwrap();
+                assert_eq!(a.report.access, Access::Edit, "{}", row.label);
+                a.store.crash();
+                s.set_lock_mtime(s.start);
+                s.clock.advance(row.age);
+            }
+            let mut b = s.opts(row.opener_pid, row.opener_host, &[]);
+            b.identity.pid_started = row.opener_started;
+            b.probe = Arc::new(FixedProbe(row.probe));
+            b.take_over = take_over;
+            (s, b)
+        };
+
+        // Check standing via Lock::read before opening.
+        let (s, b) = setup(false);
+        let read = b.lock(&s.project).read(s.clock.now()).unwrap().unwrap();
+        assert_eq!(read.standing, row.standing, "standing: {}", row.label);
+
+        // Open without take_over.
+        let opened = Store::open(&s.project, b).unwrap();
+        if row.edit_plain {
+            assert_eq!(opened.report.access, Access::Edit, "plain: {}", row.label);
+        } else {
+            assert_eq!(
+                locked_by(&opened).standing,
+                row.standing,
+                "plain read-only: {}",
+                row.label
+            );
+        }
+        drop(opened);
+
+        // Open with take_over = true.
+        let (s, b) = setup(true);
+        let b_session = b.identity.session.clone();
+        let opened = Store::open(&s.project, b).unwrap();
+        if row.edit_take_over {
+            assert_eq!(opened.report.access, Access::Edit, "take_over: {}", row.label);
+            assert_eq!(s.lock_record().session, b_session, "{}", row.label);
+        } else {
+            assert_eq!(
+                locked_by(&opened).standing,
+                row.standing,
+                "take_over refused: {}",
+                row.label
+            );
+        }
+        drop(opened);
+    }
 }
 
 #[test]
 fn two_takeovers_one_winner() {
     let s = Scratch::new();
     crashed_holder(&s, "<host>", 1001, 61 * MIN);
-    let mut b = Store::take_over(&s.project, s.opts(1002, "<other host>", &[])).unwrap();
+    let mut b_opts = s.opts(1002, "<other host>", &[]);
+    b_opts.take_over = true;
+    let mut b = Store::open(&s.project, b_opts).unwrap();
     assert_eq!(b.report.access, Access::Edit);
     // B's lock is fresh: its heartbeat sets the modification time to the clock's now.
     assert_eq!(b.store.heartbeat().unwrap(), LockState::Held);
     let b_record = s.lock_record();
 
     // C, starting from the same stale state, meets B's fresh lock.
-    let e = expect_takeover_error(Store::take_over(&s.project, s.opts(1003, "<host>", &[])));
-    assert!(
-        matches!(e, TakeoverError::NotStale(_) | TakeoverError::Lost),
-        "{e:?}"
-    );
+    let mut c_opts = s.opts(1003, "<host>", &[]);
+    c_opts.take_over = true;
+    let c = Store::open(&s.project, c_opts).unwrap();
+    assert_eq!(locked_by(&c).standing, Standing::Elsewhere);
     assert_eq!(s.lock_record(), b_record);
+    drop(c);
     drop(b);
 
     // A racing winner already renamed: the stale target name exists while A's stale lock is in place.
+    // C is on another host, since A's PID "runs" under `Probe(&[])`.
     let s = Scratch::new();
     let a_session = crashed_holder(&s, "<host>", 1001, 61 * MIN);
     let a_record = s.lock_record();
     let target = s.project.join(format!("{STALE_PREFIX}{a_session}"));
     std::fs::write(&target, b"winner").unwrap();
-    let e = expect_takeover_error(Store::take_over(&s.project, s.opts(1003, "<host>", &[])));
-    assert!(matches!(e, TakeoverError::Lost), "{e:?}");
+    let mut c_opts = s.opts(1003, "<other host>", &[]);
+    c_opts.take_over = true;
+    let c = Store::open(&s.project, c_opts).unwrap();
+    assert!(matches!(c.report.access, Access::ReadOnly(ReadOnlyReason::LockedBy(_))));
     assert_eq!(s.lock_record(), a_record, "C did not take the lock");
     assert_eq!(std::fs::read(&target).unwrap(), b"winner");
 }
@@ -357,9 +548,10 @@ fn a_takeover_that_crashed_after_its_hard_link_does_not_block_the_next_one() {
     let a_record = s.lock_record();
     let copy = s.project.join(format!("{STALE_PREFIX}{a_session}"));
     std::fs::hard_link(s.lock_path(), &copy).unwrap();
-    let b = s.opts(1002, "<other host>", &[]);
+    let mut b = s.opts(1002, "<other host>", &[]);
+    b.take_over = true;
     let b_session = b.identity.session.clone();
-    let taken = Store::take_over(&s.project, b).unwrap();
+    let taken = Store::open(&s.project, b).unwrap();
     assert_eq!(taken.report.access, Access::Edit);
     assert_eq!(s.lock_record().session, b_session);
     assert_eq!(

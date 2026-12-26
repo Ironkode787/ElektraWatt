@@ -65,7 +65,10 @@ mod store;
 mod vfs;
 
 pub use clock::{Clock, ManualClock, SystemClock};
-pub use lock::{HEARTBEAT, Identity, LockInfo, LockRecord, OsProbe, ProcessProbe, ProcessState, STALE_AFTER};
+pub use lock::{
+    HEARTBEAT, Identity, LockInfo, LockRecord, OsProbe, ProcessProbe, ProcessState, STALE_AFTER, Standing,
+    TAKEOVER_SETTLE,
+};
 #[cfg(debug_assertions)]
 pub use rows::record_file_in;
 pub use store::{

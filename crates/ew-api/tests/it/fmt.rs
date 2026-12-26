@@ -245,14 +245,9 @@ fn after_crash(
         Ok(o) => o,
         Err(e) => return Err(format!("the project does not open: {e}")),
     };
-    let opened = match &opened.report.access {
-        Access::Edit => opened,
-        Access::ReadOnly(ReadOnlyReason::LockedBy(info)) if info.stale => {
-            drop(opened);
-            Store::take_over(&root(), options(vfs, 3)).map_err(|e| format!("take-over failed: {e}"))?
-        }
-        other => return Err(format!("opens {other:?}")),
-    };
+    if opened.report.access != Access::Edit {
+        return Err(format!("opens {:?}", opened.report.access));
+    }
     let generation = opened.report.generation;
     opened.store.close();
     let now = files(vfs);
@@ -884,18 +879,11 @@ fn after_repair_fault(
     canonical: &[u8],
     backup_bytes: &[u8],
 ) -> Result<(u64, bool), String> {
-    let take_over =
-        || Store::take_over(&root(), repair_options(vfs, 3)).map_err(|e| format!("take-over failed: {e}"));
     let opened = Store::open(&root(), repair_options(vfs, 3))
         .map_err(|e| format!("the project does not open: {e}"))?;
-    let opened = match &opened.report.access {
-        Access::Edit => opened,
-        Access::ReadOnly(ReadOnlyReason::LockedBy(info)) if info.stale => {
-            drop(opened);
-            take_over()?
-        }
-        other => return Err(format!("opens {other:?}")),
-    };
+    if opened.report.access != Access::Edit {
+        return Err(format!("opens {:?}", opened.report.access));
+    }
     let generation = opened.report.generation;
     opened.store.close();
     let now = files(vfs);

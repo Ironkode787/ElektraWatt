@@ -24,7 +24,7 @@ use crate::clock::{Clock, SystemClock};
 use crate::journal::{self, Diff, Journal, RecoveryInfo, ReplayError, Segment};
 use crate::lock::{
     Acquire, Holder, Identity, Lock, LockInfo, LockRecord, OsProbe, PROJECT_LOCK, ProcessProbe, STALE_AFTER,
-    TAKEOVER_SETTLE, TakeoverError,
+    Standing, TAKEOVER_SETTLE, TakeoverError,
 };
 use crate::rows::{all_keys, file_of, follow_closure, is_library, record_row, row_line_key, row_text};
 use crate::vfs::{OsVfs, Vfs, is_transient, join};
@@ -103,6 +103,9 @@ pub struct StoreOptions {
     /// [`crate::cloud::detect`]: an open that finds a listed file missing (EW-CORE-003, a half-synced
     /// folder) waits [`crate::external::CLOUD_RECHECK`] and reads the project once more before it reports.
     pub cloud_synced: bool,
+    /// Whether the caller confirmed taking over an unsure lock ([`Standing::Unsure`]): read by the open alone and
+    /// cleared in the store that is kept.
+    pub take_over: bool,
 }
 
 impl StoreOptions {
@@ -122,13 +125,14 @@ impl StoreOptions {
             read_only_wait: READ_ONLY_WAIT,
             repair: false,
             cloud_synced: false,
+            take_over: false,
         }
     }
 
     /// The start of a front-end that keeps journals: the state directory and its `journal/` made
     /// user-only, the leftover journal segments of every project older than [`journal::KEEP_LEFTOVERS`] deleted, and
     /// the projects whose leftover journals hold unsaved transactions, newest last change first, without a project
-    /// whose lock is live ([`Lock::is_stale`]: another session has it open). Empty without a state directory.
+    /// whose lock is live ([`Standing::Here`] or [`Standing::Elsewhere`]). Empty without a state directory.
     pub fn start_up_scan(&self) -> Vec<journal::LeftoverProject> {
         let Some(state) = &self.state_dir else {
             return Vec::new();
@@ -140,7 +144,10 @@ impl StoreOptions {
         // A project whose lock is live is open in another session: its journal is neither pruned nor offered.
         let live = |project: &Path| {
             let lock = self.lock(project).read(now);
-            matches!(lock, Ok(Some(info)) if !info.stale)
+            matches!(
+                lock,
+                Ok(Some(info)) if matches!(info.standing, Standing::Here | Standing::Elsewhere)
+            )
         };
         journal::scan_projects(vfs, state, now, &live)
     }
@@ -155,6 +162,8 @@ impl StoreOptions {
             probe: &*self.probe,
             me: &self.identity,
             stale_after: STALE_AFTER,
+            settle: TAKEOVER_SETTLE,
+            take_over: self.take_over,
         }
     }
 }

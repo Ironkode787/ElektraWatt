@@ -83,6 +83,31 @@ pub fn rfc3339(t: SystemTime) -> String {
     )
 }
 
+/// Parses an RFC 3339 UTC timestamp in whole seconds (`2026-10-17T07:42:10Z`), as [`rfc3339`] writes it.
+pub fn parse_rfc3339(s: &str) -> Option<SystemTime> {
+    let b = s.as_bytes();
+    if b.len() != 20 || b[4] != b'-' || b[7] != b'-' || b[10] != b'T' || b[13] != b':' || b[16] != b':' || b[19] != b'Z'
+    {
+        return None;
+    }
+    let num = |range: std::ops::Range<usize>| s.get(range)?.parse::<i64>().ok();
+    let (year, month, day) = (num(0..4)?, num(5..7)?, num(8..10)?);
+    let (hour, min, sec) = (num(11..13)?, num(14..16)?, num(17..19)?);
+    if !(1..=12).contains(&month)
+        || !(1..=31).contains(&day)
+        || !(0..=23).contains(&hour)
+        || !(0..=59).contains(&min)
+        || !(0..=59).contains(&sec)
+    {
+        return None;
+    }
+    let days = days_from_civil(year, month, day);
+    let secs = days
+        .checked_mul(86_400)?
+        .checked_add(hour * 3_600 + min * 60 + sec)?;
+    u64::try_from(secs).ok().map(|s| UNIX_EPOCH + Duration::from_secs(s))
+}
+
 /// The date `(year, month, day)` of the day `days` after 1970-01-01 (before it when negative), by the proleptic
 /// Gregorian calendar (H. Hinnant's `civil_from_days`): the one civil date of the program, which the lock record, the
 /// print's date and the window's date of today read.
@@ -118,6 +143,13 @@ mod tests {
     fn rfc3339_dates() {
         assert_eq!(rfc3339(UNIX_EPOCH), "1970-01-01T00:00:00Z");
         assert_eq!(rfc3339(ManualClock::fixed().now()), "2026-10-17T07:42:10Z");
+        assert_eq!(parse_rfc3339("1970-01-01T00:00:00Z"), Some(UNIX_EPOCH));
+        assert_eq!(
+            parse_rfc3339("2026-10-17T07:42:10Z"),
+            Some(ManualClock::fixed().now())
+        );
+        assert_eq!(parse_rfc3339("not a date"), None);
+        assert_eq!(parse_rfc3339("2026-13-01T00:00:00Z"), None);
         // A leap day and the end of a century year.
         assert_eq!(
             rfc3339(UNIX_EPOCH + Duration::from_secs(951_782_400)),

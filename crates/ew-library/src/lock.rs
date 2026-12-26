@@ -18,7 +18,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use ew_store::lock::{
-    Acquire, Identity, Lock, LockFile, LockInfo, STALE_AFTER, TAKEOVER_SETTLE, TakeoverError,
+    Acquire, Identity, Lock, LockFile, LockInfo, STALE_AFTER, Standing, TAKEOVER_SETTLE, TakeoverError,
 };
 use ew_store::{Clock as _, OsProbe, OsVfs, SystemClock};
 
@@ -63,6 +63,8 @@ fn lock<'a>(dir: &'a Path, me: &'a Identity, policy: &LockPolicy) -> Lock<'a> {
         probe: &OsProbe,
         me,
         stale_after: policy.stale_after,
+        settle: policy.settle,
+        take_over: false,
     }
 }
 
@@ -71,7 +73,7 @@ fn held_error(info: &LockInfo) -> LibraryError {
     let (holder, host, since) = info.record.as_ref().map_or_else(Default::default, |r| {
         (r.user.clone(), r.host.clone(), r.started_at.clone())
     });
-    if info.stale {
+    if info.standing == Standing::Unsure {
         LibraryError::Stale {
             holder,
             host,
@@ -225,6 +227,15 @@ mod tests {
         assert!(!dir.join(LOCK).exists());
         // No lock: a takeover is an ordinary acquire.
         take_over(&dir, &me, &quick()).unwrap();
+        release(&dir, &me).unwrap();
+        // A lock left by a dead process on this host is replaced automatically by acquire.
+        let mut dead = other(&me.host);
+        dead.session = ew_store::lock::new_session_id();
+        dead.pid = 0;
+        plant(&dir, &dead, Duration::ZERO);
+        acquire(&dir, &me, &quick()).unwrap();
+        let ours = LockRecord::parse(&std::fs::read(dir.join(LOCK)).unwrap()).unwrap();
+        assert_eq!(ours.session, me.session);
         release(&dir, &me).unwrap();
     }
 

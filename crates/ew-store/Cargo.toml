@@ -31,6 +31,8 @@ ew-hack = { version = "0.5.0", path = "../ew-hack" }
 ew-schema = { path = "../ew-schema" }
 # The session ID of the lock and the journal (ew-ids holds every identifier generator).
 ew-ids = { path = "../ew-ids" }
+# Process liveness and start time on the host OS (keeps unsafe out of ew-store).
+ew-sysprobe = { path = "../ew-sysprobe" }
 
 [dev-dependencies]
 automod.workspace = true

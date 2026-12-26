@@ -20,7 +20,7 @@ impl Store {
     pub fn open(root: &Path, opts: StoreOptions) -> Result<Opened, OpenError> {
         if opts.cloud_synced {
             let clock = Arc::clone(&opts.clock);
-            let first = Store::open_inner(root, opts.clone(), false);
+            let first = Store::open_inner(root, opts.clone());
             let missing = |findings: &[Finding]| {
                 findings
                     .iter()
@@ -39,20 +39,7 @@ impl Store {
             drop(opened);
             clock.sleep(crate::external::CLOUD_RECHECK);
         }
-        Store::open_inner(root, opts, false)
-    }
-
-    /// Takes over a stale lock (doc 05 §7.4; the caller has confirmed) and opens the project for editing.
-    ///
-    /// # Errors
-    ///
-    /// [`OpenError::Takeover`] when the lock is not stale or another instance won; otherwise as
-    /// [`Store::open`].
-    pub fn take_over(root: &Path, opts: StoreOptions) -> Result<Opened, OpenError> {
-        match opts.lock(root).take_over(TAKEOVER_SETTLE).map_err(io_err(root))? {
-            Ok(_) => Store::open_inner(root, opts, true),
-            Err(e) => Err(OpenError::Takeover(Box::new(e))),
-        }
+        Store::open_inner(root, opts)
     }
 
     /// A store over `root` that has loaded nothing yet.
@@ -90,7 +77,7 @@ impl Store {
         }
     }
 
-    pub(super) fn open_inner(root: &Path, opts: StoreOptions, locked: bool) -> Result<Opened, OpenError> {
+    pub(super) fn open_inner(root: &Path, mut opts: StoreOptions) -> Result<Opened, OpenError> {
         let vfs = Arc::clone(&opts.vfs);
         match vfs.stat(root) {
             Ok(s) if s.kind == EntryKind::Dir => {}
@@ -98,16 +85,18 @@ impl Store {
             Err(e) => return Err(io_err(root)(e)),
         }
         let mut access = Access::Edit;
-        let mut holds_lock = locked;
+        let mut holds_lock = false;
         if opts.mode == OpenMode::ReadOnly {
             access = Access::ReadOnly(ReadOnlyReason::Requested);
-        } else if !locked {
+        } else {
             match opts.lock(root).acquire().map_err(io_err(root))? {
                 Acquire::Held => holds_lock = true,
                 Acquire::HeldBy(info) => access = Access::ReadOnly(ReadOnlyReason::LockedBy(Box::new(info))),
                 Acquire::NotWritable(why) => access = Access::ReadOnly(ReadOnlyReason::NotWritable(why)),
             }
         }
+        // `take_over` applies to this open alone, never to later lock acquisitions on the kept store.
+        opts.take_over = false;
         let mut store = Store::blank(root, opts, access, holds_lock);
         // From here on, an error drops `store`, which releases the lock.
         let result = store.load();
@@ -665,15 +654,15 @@ impl Store {
         self.journal = Some(j);
     }
 
-    /// Whether no live session holds the lock: the lock is stale, absent or unreadable as a record. A
-    /// read-only opener then treats an intent as abandoned by a crashed writer.
+    /// Whether the writer is certainly gone: no lock, or a lock whose holder on this host is dead. For any other
+    /// standing a read-only opener waits its 5 s for a save in progress.
     pub(super) fn writer_gone(&self) -> bool {
         if let Access::ReadOnly(ReadOnlyReason::LockedBy(info)) = &self.access {
-            return info.stale;
+            return info.standing == Standing::Dead;
         }
         match self.opts.lock(&self.root).read(self.opts.clock.now()) {
             Ok(None) => true,
-            Ok(Some(info)) => info.stale,
+            Ok(Some(info)) => info.standing == Standing::Dead,
             Err(_) => false,
         }
     }

@@ -32,17 +32,9 @@ fn options_at(vfs: &Arc<MemVfs>, pid: u32, secs: u64) -> StoreOptions {
     o
 }
 
-/// Opens for editing as process `pid` at `secs`; the stale lock of a crashed (dead) process is taken over.
+/// Opens for editing as process `pid` at `secs`; a dead holder's lock is replaced by `Store::open`.
 fn open_at(vfs: &Arc<MemVfs>, pid: u32, secs: u64) -> Opened {
     let opened = Store::open(&root(), options_at(vfs, pid, secs)).expect("the project opens");
-    if let Access::ReadOnly(ReadOnlyReason::LockedBy(info)) = &opened.report.access {
-        assert!(info.stale, "only crashed processes hold the lock here");
-        drop(opened);
-        let taken =
-            Store::take_over(&root(), options_at(vfs, pid, secs)).expect("the stale lock is taken over");
-        assert_eq!(taken.report.access, Access::Edit);
-        return taken;
-    }
     assert_eq!(opened.report.access, Access::Edit);
     opened
 }
@@ -253,13 +245,7 @@ fn a_read_only_repair_open_summarises_a_crashed_sessions_journal() {
     let open = |repair: bool| {
         let mut o = options_at(&vfs, 2, 20);
         o.repair = repair;
-        let opened = Store::open(&root(), o.clone()).expect("the project opens");
-        if let Access::ReadOnly(ReadOnlyReason::LockedBy(info)) = &opened.report.access {
-            assert!(info.stale);
-            drop(opened);
-            return Store::take_over(&root(), o).expect("the stale lock is taken over");
-        }
-        opened
+        Store::open(&root(), o).expect("the project opens")
     };
     let plain = open(false);
     assert_eq!(plain.report.access, Access::ReadOnly(ReadOnlyReason::Integrity));

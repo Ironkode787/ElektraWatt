@@ -156,9 +156,11 @@ fn a_purge_of_listed_hashes_removes_exactly_those_or_nothing() {
 #[test]
 fn a_purge_is_refused_unless_the_session_is_saved_and_clean() {
     let (vfs, _) = four_assets(DirSync::Explicit);
-    // Read-only: another session holds the lock.
+    // Read-only: another live session holds the lock.
     let held = reopen(&vfs, 2);
-    let mut other = Store::open(&root(), options(&vfs, 3)).expect("opens read-only");
+    let mut o = options(&vfs, 3);
+    o.probe = Arc::new(crate::common::TestProbe { alive: 2 });
+    let mut other = Store::open(&root(), o).expect("opens read-only");
     assert!(matches!(other.report.access, Access::ReadOnly(_)));
     // The plan is a preview: it works read-only; the purge does not.
     assert_eq!(other.store.purge_plan(&BTreeSet::new()).unwrap().remove.len(), 1);

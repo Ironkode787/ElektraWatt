@@ -130,7 +130,7 @@ fn a_second_session_is_read_only() {
     let (s, dir) = created(&state);
     let (mut other, report) = Session::open(&dir, store_options(&state), options(9), Recovery::Keep).unwrap();
     assert!(
-        matches!(&report.access, Access::ReadOnly(ReadOnlyReason::LockedBy(info)) if !info.stale),
+        matches!(&report.access, Access::ReadOnly(ReadOnlyReason::LockedBy(info)) if info.standing == ew_api::Standing::Here),
         "{:?}",
         report.access
     );

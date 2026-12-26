@@ -669,16 +669,28 @@ fn incomplete_save_rolls_forward_at_the_next_open() {
     }
 }
 
+#[derive(Debug)]
+struct UnknownProbe;
+
+impl ew_store::ProcessProbe for UnknownProbe {
+    fn probe(&self, _pid: u32) -> ew_store::ProcessState {
+        ew_store::ProcessState::Unknown
+    }
+}
+
 #[test]
 fn stale_lock_of_a_crashed_save_opens_read_only_not_as_an_error() {
-    // A crash between the intent and the manifest rename leaves `manifest.json.tmp-2` and a stale lock. A
-    // plain open must report the stale lock (so that the caller can offer the takeover), not fail.
+    // A crash between the intent and the manifest rename leaves `manifest.json.tmp-2` and a lock whose holder
+    // cannot be judged (Unknown probe -> Unsure). A plain open must report the unsure lock (so the caller can
+    // offer Edit here), read the abandoned intent in memory, and write nothing.
     let s = crashed_incomplete_save(DirSync::Explicit);
-    let opened = Store::open(&root(), options(&s.vfs, 2));
+    let mut o = options(&s.vfs, 2);
+    o.probe = Arc::new(UnknownProbe);
+    let opened = Store::open(&root(), o);
     match opened {
         Ok(o) => match &o.report.access {
             Access::ReadOnly(ReadOnlyReason::LockedBy(info)) => {
-                assert!(info.stale);
+                assert_eq!(info.standing, ew_store::Standing::Unsure);
                 // The abandoned intent is read in memory: generation g1, exactly, and nothing written.
                 assert_eq!(o.report.generation, 2);
                 assert!(
@@ -692,9 +704,9 @@ fn stale_lock_of_a_crashed_save_opens_read_only_not_as_an_error() {
                 );
                 assert!(project_files(&s.vfs, &root()).contains_key("manifest.json.tmp-2"));
             }
-            other => panic!("expected a read-only session behind a stale lock, got {other:?}"),
+            other => panic!("expected a read-only session behind an unsure lock, got {other:?}"),
         },
-        Err(e) => panic!("a plain open behind a crashed save's stale lock fails: {e:?}"),
+        Err(e) => panic!("a plain open behind a crashed save's unsure lock fails: {e:?}"),
     }
 }
 
@@ -744,7 +756,7 @@ fn behind_a_lock_that_looks_alive_a_read_only_open_reads_the_intent_after_the_wa
                 Access::ReadOnly(ReadOnlyReason::Requested) => assert_eq!(open_mode, OpenMode::ReadOnly),
                 Access::ReadOnly(ReadOnlyReason::LockedBy(info)) => {
                     assert_eq!(open_mode, OpenMode::Edit);
-                    assert!(!info.stale);
+                    assert_eq!(info.standing, ew_store::Standing::Here);
                 }
                 other => panic!("{mode:?} {open_mode:?}: unexpected access {other:?}"),
             }

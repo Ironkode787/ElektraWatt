@@ -658,8 +658,9 @@ fn update_damaged_copies_is_refused_beside_another_finding_and_under_another_loc
     let Opened { model, store, .. } = Store::open(&root, options(&vfs, 1)).expect("opens");
     let mut store = store;
     let (next, keys) = with_copy(&model, &path);
-    // Another session takes the lock after the read-only open gave it back.
-    let other = options(&vfs, 2);
+    // Another live session (on another host) takes the lock after the read-only open gave it back.
+    let mut other = options(&vfs, 2);
+    other.identity.host = "<other host>".into();
     assert!(matches!(
         other.lock(&root).acquire(),
         Ok(ew_store::lock::Acquire::Held)

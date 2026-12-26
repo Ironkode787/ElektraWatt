@@ -332,8 +332,9 @@ pub use ew_sqlview as sql;
 /// ([`Session::recovery_refusal`]): the CLI's `ew recover` and the shell name them through `ew-api`.
 pub use ew_store::journal::{Collision, RecoveryInfo, ReplayError};
 pub use ew_store::{
-    Access, Clock, OpenError, OpenMode, OpenReport, OsVfs, PurgeError, PurgeFile, PurgePlan, ReadOnlyReason,
-    RecoverError, SaveError, SaveStep, StoreOptions, SystemClock, Vfs, state_dir_in,
+    Access, Clock, LockInfo, LockRecord, OpenError, OpenMode, OpenReport, OsVfs, PurgeError, PurgeFile,
+    PurgePlan, ReadOnlyReason, RecoverError, SaveError, SaveStep, Standing, StoreOptions, SystemClock, Vfs,
+    state_dir_in,
 };
 /// The as-built archive's layout and atomic write, and the git port of a release (doc 05 §14):
 /// the CLI and the shell name them through `ew-api` (no workspace edge of their own); likewise `.ewz` transport
