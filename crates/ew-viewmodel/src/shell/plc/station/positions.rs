@@ -519,8 +519,8 @@ impl Area<State> {
     /// under the cursor (F2 or a
     /// click opens it with `text` absent; `text` commits it, and with `down` (Enter) the cursor goes to the next
     /// position; `cancel` closes it) and its State list (`column` `state` with `state`). Each is a one-row
-    /// `valve.set_positions` committed at once, as a table cell is; a number the Part cell does not know is refused
-    /// under the row in the paste's words.
+    /// `valve.set_positions` committed at once, as a table cell is, or the variant's edit alone
+    /// ([`Self::revariant_valve`]); a number the Part cell does not know is refused under the row in the paste's words.
     pub(crate) fn act_plc_rack_cell(&mut self, p: &Map<String, Value>) -> Outcome {
         let terminal = or_return!(self.rack_station());
         let Some(view) = self.shown_rack() else {
@@ -591,9 +591,12 @@ impl Area<State> {
                 .project_session()
                 .map(ew_api::Session::plate_parts)
                 .unwrap_or_default();
-            // Unchanged, the text writes nothing (it may be a number no paste would know).
-            let unchanged =
-                at.as_ref().is_some_and(|a| a.holder.is_some()) && shown.as_deref() == Some(text.trim());
+            // Unchanged but for its case, the text writes nothing (it may be a number no paste would know, or one
+            // that a variant without a number of its own shares with its part).
+            let unchanged = at.as_ref().is_some_and(|a| a.holder.is_some())
+                && shown
+                    .as_deref()
+                    .is_some_and(|s| s.eq_ignore_ascii_case(text.trim()));
             match match_line(&text, &parts, &plates) {
                 _ if unchanged => None,
                 Line::Keep => {
@@ -636,6 +639,7 @@ impl Area<State> {
         }
         if let Some(tab) = self.station_tab_mut() {
             tab.part_cell = None;
+            tab.error = None;
         }
         if flag(p, "down") {
             let step = Map::from_iter([("step".to_owned(), Value::from(1))]);

@@ -502,10 +502,18 @@ fn the_part_cell_reads_back_a_variants_number() {
     done(&mut s, "history.show", json!({"on": true}));
     let steps = |s: &ShellModel| s.history_pane().view().expect("the history").cursor;
     let before = steps(&s);
-    enter(&mut s, "MY-VLV-BU");
+    // A number typed right after a refused one takes the refusal's words away, whichever way it is written.
+    let refused_then = |s: &mut ShellModel, text: &str| {
+        select(s, terminal, 1, false);
+        failed(s, "plc.rack_cell", json!({"text": "MY-VLV-XX"}));
+        assert!(s.station_tab().is_some_and(|t| t.error.is_some()));
+        done(s, "plc.rack_cell", json!({"text": text}));
+        assert!(s.station_tab().is_some_and(|t| t.error.is_none()), "{text}");
+    };
+    refused_then(&mut s, "my-vlv-bu");
     assert_eq!(steps(&s), before, "unchanged, nothing is written");
 
-    enter(&mut s, "MY-VLV");
+    refused_then(&mut s, "MY-VLV");
     assert_eq!(holds(&s, terminal)[0], "MY-VLV", "the variant is off");
     enter(&mut s, "MY-VLV-BU");
     select(&mut s, terminal, 1, false);
