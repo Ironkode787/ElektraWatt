@@ -927,35 +927,35 @@ fn tutorial_a_pneumatic_circuit_runs_as_its_page_says() {
     assert_eq!(
         lines_of(&tubes, &["row \"2."]),
         [
-            "row \"2.1\" \"-2M1:A\" \"-2R1:1\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            "row \"2.1\" \"-2M1:A\" \"-2R1:1\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"length missing\" \
              \"missing\" \"\" \"\" \"\" cursor \"Tag\"",
-            "row \"2.2\" \"-2Q1:4\" \"-2R1:2\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            "row \"2.2\" \"-2Q1:4\" \"-2R1:2\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"length missing\" \
              \"missing\" \"\" \"\" \"\"",
-            "row \"2.3\" \"-2M1:B\" \"-2R2:1\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            "row \"2.3\" \"-2M1:B\" \"-2R2:1\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"length missing\" \
              \"missing\" \"\" \"\" \"\"",
-            "row \"2.4\" \"-2Q1:2\" \"-2R2:2\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            "row \"2.4\" \"-2Q1:2\" \"-2R2:2\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"length missing\" \
              \"missing\" \"\" \"\" \"\"",
-            "row \"2.5\" \"-2X1:1\" \"-2V1:1\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            "row \"2.5\" \"-2X1:1\" \"-2V1:1\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"length missing\" \
              \"missing\" \"\" \"\" \"\"",
-            "row \"2.6\" \"-2V1:2\" \"-2Q1:1\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            "row \"2.6\" \"-2V1:2\" \"-2Q1:1\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"length missing\" \
              \"missing\" \"\" \"\" \"\"",
             // Step 19: the terminal's own supply port 1.
-            "row \"2.7\" \"-2X2:1\" \"-2K1:1\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            "row \"2.7\" \"-2X2:1\" \"-2K1:1\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"length missing\" \
              \"missing\" \"\" \"\" \"\"",
             // Steps 21 and 22: the terminal's valve -2K1-Q1 drives the cylinder -2M2, fed through the terminal.
             // An end at the terminal's ports says they take the tube itself.
-            "row \"2.8\" \"-2K1-Q1:4\" \"-2M2:A\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            "row \"2.8\" \"-2K1-Q1:4\" \"-2M2:A\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"length missing\" \
              \"missing\" \"push-in port\" \"\" \"\"",
-            "row \"2.9\" \"-2K1-Q1:2\" \"-2M2:B\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            "row \"2.9\" \"-2K1-Q1:2\" \"-2M2:B\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"length missing\" \
              \"missing\" \"push-in port\" \"\" \"\"",
             // Step 23: Drive a cylinder… on -2K1-Q2, each working line through its flow control.
-            "row \"2.10\" \"-2K1-Q2:4\" \"-2R3:2\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            "row \"2.10\" \"-2K1-Q2:4\" \"-2R3:2\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"length missing\" \
              \"missing\" \"push-in port\" \"\" \"\"",
-            "row \"2.11\" \"-2R3:1\" \"-2M3:A\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            "row \"2.11\" \"-2R3:1\" \"-2M3:A\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"length missing\" \
              \"missing\" \"\" \"\" \"\"",
-            "row \"2.12\" \"-2K1-Q2:2\" \"-2R4:2\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            "row \"2.12\" \"-2K1-Q2:2\" \"-2R4:2\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"length missing\" \
              \"missing\" \"push-in port\" \"\" \"\"",
-            "row \"2.13\" \"-2R4:1\" \"-2M3:B\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            "row \"2.13\" \"-2R4:1\" \"-2M3:B\" \"Compressed air, 6 bar\" \"EW-GEN-TUB-6\" \"6×4\" \"length missing\" \
              \"missing\" \"\" \"\" \"\"",
         ]
     );
