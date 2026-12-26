@@ -118,3 +118,4 @@ change here.
 - behaviour-change: A table of the window, and what Ctrl+C copies from it, writes the project's decimal mark. A Dutch project that sets no separator showed `1.5` where its pages print `1,5`.
 - behaviour-change: A CSV's decimal mark goes with its preset. `ew` (also the files in a release's archive and the rework list), `excel-en` and `rfc4180` have a point in every project, `excel-nl` a comma. `ew export` of a comma project mixed both in one file.
 - behaviour-change: Export list… and Export table… write a CSV file in the project's decimal mark: a comma project's with `;` between the fields and `,` in the numbers, which a Dutch spreadsheet opens as columns and numbers.
+- behaviour-change: Properties and Find show a cross-section, a technical value, a number field and a part's quantity with the project's decimal mark, as the lists print it (`0,75 mm²`, `0,5 A`). They showed a point in a comma project.

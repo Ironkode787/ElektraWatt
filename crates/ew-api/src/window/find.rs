@@ -418,6 +418,8 @@ impl Session {
             }
         };
         let q = self.query();
+        // A technical value reads as Properties shows it.
+        let comma = self.decimal_comma();
         let order = q.get::<PageOrder>(());
         let drawn: Vec<(Id<Page>, String)> = order
             .entries
@@ -542,7 +544,10 @@ impl Session {
                             candidates.push(c);
                         }
                         Some(v @ Value::Object(_)) => {
-                            let shown = format_field_value(&FieldType::Quantity, v);
+                            let mut shown = format_field_value(&FieldType::Quantity, v);
+                            if comma {
+                                shown = ew_l10n::render::decimal_with_comma(&shown);
+                            }
                             let text = ew_mltext::to_nfc(&format!("{key}={shown}")).into_owned();
                             let mut c = base(row_path, key!("find-field-property"), text);
                             c.fixed = Some(text!("find-fixed-quantity"));

@@ -76,6 +76,15 @@ fn csa_text(value: &Value) -> String {
         .unwrap_or_else(|| compact_json(value))
 }
 
+/// A number written with a point (`0.75 mm²`) in the decimal mark of `cx`.
+fn marked(cx: &dyn DisplayCx, text: &str) -> String {
+    if cx.decimal_comma() {
+        ew_l10n::render::decimal_with_comma(text)
+    } else {
+        text.to_owned()
+    }
+}
+
 /// The typographic symbol of a persisted unit spelling; a spelling of a newer format as it is.
 fn unit_text(unit: &str) -> &str {
     ew_schema::Unit::named(unit).map_or(unit, |u| u.symbol())
@@ -103,17 +112,17 @@ pub(crate) fn format_with(cx: &dyn DisplayCx, ty: &FieldType, value: &Value) -> 
             other => compact_json(other),
         },
         FieldType::Dec3 => match value {
-            Value::String(s) => s.clone(),
+            Value::String(s) => marked(cx, s),
             other => compact_json(other),
         },
         FieldType::Quantity => match (
             value.get("value").and_then(Value::as_str),
             value.get("unit").and_then(Value::as_str),
         ) {
-            (Some(v), Some(u)) => format!("{v} {}", unit_text(u)),
+            (Some(v), Some(u)) => format!("{} {}", marked(cx, v), unit_text(u)),
             _ => compact_json(value),
         },
-        FieldType::Csa => csa_text(value),
+        FieldType::Csa => marked(cx, &csa_text(value)),
         FieldType::Nm => value.as_i64().map_or_else(
             || compact_json(value),
             |nm| ew_derive::text::mm_sheet_with_unit(i128::from(nm), cx.decimal_comma()),
@@ -165,7 +174,7 @@ pub(crate) fn format_with(cx: &dyn DisplayCx, ty: &FieldType, value: &Value) -> 
                                 .or_else(|| copy.map(|c| format!("id:{c}")))
                                 .unwrap_or_default();
                             let qty = i.get("qty").and_then(Value::as_str).unwrap_or("");
-                            format!("{number} × {qty}")
+                            format!("{number} × {}", marked(cx, qty))
                         })
                         .collect::<Vec<_>>()
                         .join(crate::output::PropRow::BETWEEN_WORDS)

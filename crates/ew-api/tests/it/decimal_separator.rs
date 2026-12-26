@@ -8,7 +8,7 @@
 use crate::common;
 
 use ew_api::Session;
-use ew_api::output::NavKind;
+use ew_api::output::{NavKind, RowValue};
 use ew_api::output::{
     CsvOptions, ListFormat, PageTableOf, Preset, RowExport, RowsFormat, RowsOutput, list_output,
     row_output,
@@ -173,4 +173,38 @@ fn a_table_of_the_window_takes_the_project_s_decimal_mark() {
     let file = s.table_export_csv("nav:connections", Preset::ExcelEn).unwrap();
     let mut cells = file.rows.iter().flat_map(|r| &r.cells);
     assert!(cells.any(|c| c.text() == "0.75"), "an English spreadsheet's file has a point");
+}
+
+/// Every text of the Properties of `record`.
+fn property_texts(s: &Session, record: ew_ids::Uuid) -> Vec<String> {
+    let sheet = s.property_sheet(&[record]);
+    (sheet.sections.iter().flat_map(|section| &section.rows))
+        .filter_map(|r| match &r.value {
+            RowValue::One { text, .. } => Some(text.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A comma project's Properties show its numbers with a comma, a wire's cross-section as a device's technical value,
+/// and take them back as they stand.
+#[test]
+fn properties_show_the_project_s_decimal_mark() {
+    let (mut project, records, lib) = common::sample_records();
+    project.settings.formatting.decimal_separator = Some(DecimalSeparator::Comma);
+    let mut s = common::session_of(project, records, lib);
+    let breaker = s.resolve_reference("tag:-101F1").expect("-101F1");
+    let wire = (s.navigator_table(NavKind::Connections).nodes.iter())
+        .find(|n| n.table_row && n.label == "101.15")
+        .map(|n| n.records[0])
+        .expect("101.15");
+    let params = |value: &str| {
+        serde_json::json!({"kind": "device", "targets": [breaker], "path": "tech_data",
+            "value": [{"key": "rated_current", "value": {"value": value, "unit": "A"}}]})
+    };
+    common::run_cmd(&mut s, "fields.set", params("0.5"));
+    let device = property_texts(&s, breaker);
+    assert!(device.iter().any(|t| t == "0,5 A"), "{device:?}");
+    let size = property_texts(&s, wire);
+    assert!(size.iter().any(|t| t == "0,75 mm²"), "{size:?}");
 }

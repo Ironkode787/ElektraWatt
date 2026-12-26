@@ -25,7 +25,7 @@ use super::{
 use crate::Session;
 use crate::commands::AttachChildren;
 use crate::commands::{KindName, MoveTerminals, SetFields};
-use crate::output::fields::{Category, EditRoute, FieldReadOnly, FieldType};
+use crate::output::fields::{Category, DisplayCx as _, EditRoute, FieldReadOnly, FieldType};
 use crate::part_editor::tech_text;
 
 /// The gland of the cable `d` where it leaves a cabinet (the first cabinet by space order); `None` for a device that
@@ -267,9 +267,9 @@ pub(crate) fn variant_options(q: &Q, part: &ew_schema::Part) -> Vec<String> {
 type TechValue = (String, Option<String>, Provenance);
 
 /// The technical values of `device` (doc 07 §9.1 step 4): the values its part's kind declares
-/// (`ew_derive::part_fields`), set or not, then every other its part or itself holds, each with its text and where it
-/// comes from.
-fn tech_values(q: &Q, device: Id<Device>) -> Vec<TechValue> {
+/// (`ew_derive::part_fields`), set or not, then every other its part or itself holds, each with its text (a quantity
+/// with a decimal comma where `comma`) and where it comes from.
+fn tech_values(q: &Q, device: Id<Device>, comma: bool) -> Vec<TechValue> {
     let Some(dev) = q.devices().get(device) else {
         return Vec::new();
     };
@@ -307,14 +307,19 @@ fn tech_values(q: &Q, device: Id<Device>) -> Vec<TechValue> {
         .filter(|k| !keys.contains(k))
         .collect();
     keys.extend(held);
+    let shown = |v: &ew_schema::TechVal| match v {
+        ew_schema::TechVal::Ident(_) => tech_text(v),
+        _ if comma => ew_l10n::render::decimal_with_comma(&tech_text(v)),
+        _ => tech_text(v),
+    };
     keys.into_iter()
         .map(|key| {
             let own = dev.tech_data.iter().find(|t| t.key.as_str() == key);
             let of_part = part.as_ref().zip(of_part.get(&key));
             let (text, provenance) = match (own, of_part) {
-                (Some(t), _) => (Some(tech_text(&t.value)), Provenance::Authored),
+                (Some(t), _) => (Some(shown(&t.value)), Provenance::Authored),
                 (None, Some((p, v))) => (
-                    Some(tech_text(v)),
+                    Some(shown(v)),
                     Provenance::Inherited {
                         from: crate::Text::bare(p.item.part_number.as_str().to_owned()),
                     },
@@ -355,7 +360,8 @@ fn tech_label(key: &str) -> RowLabel {
 /// The technical rows of `devices` (`device/derived.tech.<key>`), see [`Session::derived_rows_of_device`]: the values
 /// every one of them has a row for, in the first one's order, each one value where they agree, else "varies".
 fn tech_rows(q: &Q, cx: &SheetCx<'_>, devices: &[Id<Device>]) -> Vec<Built> {
-    let per_device: Vec<Vec<TechValue>> = devices.iter().map(|d| tech_values(q, *d)).collect();
+    let comma = cx.decimal_comma();
+    let per_device: Vec<Vec<TechValue>> = devices.iter().map(|d| tech_values(q, *d, comma)).collect();
     let Some(first) = per_device.first() else {
         return Vec::new();
     };
