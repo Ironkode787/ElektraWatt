@@ -166,10 +166,10 @@ pub fn name_of_conductor(ptype: &PotentialType, voltage: Option<Dec3>) -> Option
     Some(word.to_owned())
 }
 
-/// The voltage the name of an output states, in V, and its current where the name says it: `+12V`, `24 V`, `5VDC`,
+/// The voltage the name of a pin states, in V, and its current where the name says it: `+12V`, `24 V`, `5VDC`,
 /// `-12 V DC`, `24V'`. A sign says DC. `None` for a name without a voltage and for a 0 V, which is the return of its
 /// circuit.
-fn stated_voltage(name: &str) -> Option<Stated> {
+pub fn stated_voltage(name: &str) -> Option<(Dec3, Option<AcDc>)> {
     let (value, current, _) = voltage_in(name)?;
     (value > Dec3::ZERO).then_some((value, current))
 }

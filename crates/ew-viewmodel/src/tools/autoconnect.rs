@@ -435,17 +435,27 @@ fn conductor(word: &str) -> Option<PotentialType> {
 /// Whether a ghost CP designated `designation` would join the page's CP `q` of another conductor (a placement must not
 /// join a neutral pin to a phase because they stand near): the designation stands for a conductor ([`conductor`]), and
 /// the type of `q`'s potential, else its name, for one that does not go with it
-/// ([`role_compatible`](ew_api::output::role_compatible)). A fallback name is no conductor's. A point that nothing
-/// reaches has no potential yet: an interruption point's own name says what it will carry.
+/// ([`role_compatible`](ew_api::output::role_compatible)). A fallback name is no conductor's, and neither is a signal's
+/// or an open type. A point that nothing reaches has no potential yet: an interruption point's own name says what it
+/// will carry.
 fn other_conductor(designation: &str, q: &TableCp, tables: &PageTables) -> bool {
-    let there = match &q.potential {
-        Some(p) => p
-            .ptype
-            .clone()
-            .or_else(|| (!p.fallback).then(|| conductor(&p.name)).flatten()),
-        None => (tables.reps.iter().find(|r| r.id == q.rep))
-            .and_then(|r| r.ip.as_ref())
-            .and_then(|ip| conductor(&ip.name)),
+    use ew_api::output::stated_voltage;
+    let (ptype, name) = match &q.potential {
+        Some(p) => (p.ptype.clone(), (!p.fallback).then_some(p.name.as_str())),
+        None => {
+            let ip = (tables.reps.iter().find(|r| r.id == q.rep)).and_then(|r| r.ip.as_ref());
+            (None, ip.map(|ip| ip.name.as_str()))
+        }
+    };
+    // A pin's `24V` does not say AC or DC (a transformer's), so it goes with a potential of as many volts.
+    if let Some((volts, None)) = stated_voltage(designation)
+        && name.and_then(stated_voltage).is_some_and(|(v, _)| v == volts)
+    {
+        return false;
+    }
+    let there = match ptype {
+        None | Some(PotentialType::Signal | PotentialType::Undefined) => name.and_then(conductor).or(ptype),
+        said => said,
     };
     matches!(
         (conductor(designation), there),
@@ -831,8 +841,16 @@ mod tests {
             ("+", typed("1M", false, PotentialType::M), false),
             // The type counts where the name is only the fallback, as behind a breaker.
             ("N", typed("(F1:2)", true, PotentialType::L1), false),
-            // The type counts before the name.
+            // The type counts before the name, but one that is no conductor's.
             ("-", typed("24V", false, PotentialType::M), true),
+            ("+", typed("0V", false, PotentialType::Signal), false),
+            ("+", typed("0V", false, PotentialType::Undefined), false),
+            // A pin's voltage alone is AC or DC, as a transformer's is.
+            ("24V", named("24VAC", false), true),
+            ("24V", typed("24VAC", false, PotentialType::L), true),
+            ("24V", typed("230VAC", false, PotentialType::L), false),
+            ("24VDC", named("24VAC", false), false),
+            ("24V", named("0V", false), false),
         ] {
             let mut t = tables();
             let mut target = cp(1, (0, 10 * G), Dir::Up, "-F1:1");
