@@ -129,11 +129,11 @@ the Output tab.
     `907-907.5`; or open the list's page and choose **Current page**. **Export PDF…** asks the same **Range**: every
     page by default, or the current page, the pages you selected in the page list, sections or the pages you type;
     **Export…** then asks for the file.
-17. To hand one list over as a file, open its page and choose **Output ▸ Workshop ▸ Export list…** (also in the
-    menu of the list's page). It writes the columns the page prints, one row per wire, as an Excel file in the project's
-    language, or, for a file name that ends in `.csv`, a CSV with English headings for a program. A size or a length is a number
-    under a heading that carries its unit, such as "Length mm". The package holds every workshop list as such an Excel
-    file
+17. To hand one list over as a file, open its page and choose **Output ▸ Workshop ▸ Export list…** (also in the menu of
+    the list's page). It writes the columns the page prints, one row per wire, as an Excel file in the project's
+    language, or, for a file name that ends in `.csv`, a CSV with English headings for a program. A size or a length is
+    a number under a heading that carries its unit, such as "Length mm". The package holds every workshop list as such
+    an Excel file
     ([Export the labels, the drilling drawings and the package](workshop-package.md)), and on the command line
     `ew export wires` and `ew export report` write one list
     ([Use the command line on the sample project](headless-workflow.md)).
