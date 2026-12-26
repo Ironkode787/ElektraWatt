@@ -773,9 +773,41 @@ fn an_undrawn_level_row_acts_on_its_level() {
             .enabled
     );
 
-    // One undo removes the level-2 bridge.
+    // Move selection away to level 1, then undo and redo: HistoryContext and sync_navigators restore only the three
+    // level-2 marks and Bridge terminals acts on level 2 without re-selecting.
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "strips", "keys": [&undrawn_l1[0]]}),
+    );
     done(&mut s, "edit.undo", json!({}));
     assert_eq!(tail_cells(&s), [""; 6], "one undo restores");
+    let l2_marked: std::collections::BTreeSet<String> = undrawn_l2.iter().cloned().collect();
+    assert_eq!(
+        s.nav(NavKind::Strips).expect("strips").marked(),
+        &l2_marked,
+        "undo restores only the three level-2 row marks"
+    );
+    done(&mut s, "edit.redo", json!({}));
+    assert_eq!(
+        s.nav(NavKind::Strips).expect("strips").marked(),
+        &l2_marked,
+        "redo keeps only the three level-2 row marks"
+    );
+    assert_eq!(
+        prop_bridge(&s),
+        ("BR1".to_owned(), Some("Joins 8, 10 and 12.".to_owned())),
+        "redo restores Properties on level 2"
+    );
+    done(&mut s, "edit.undo", json!({}));
+    done(&mut s, "strip.bridge", json!({}));
+    assert_eq!(
+        tail_cells(&s),
+        ["", "BR1", "", "BR1", "", "BR1"],
+        "Bridge terminals after undo still bridges level 2 without re-selecting"
+    );
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(tail_cells(&s), [""; 6]);
 
     // Context menu on the first and third undrawn level-2 rows names level 2's numbers (8 and 12, passes 10).
     done(
