@@ -488,11 +488,23 @@ import-dxf-item-not-number = Een item heeft een coördinaat die geen getal is en
 import-dxf-item-out-of-range = Een item ligt buiten het coördinatenbereik van een pagina en is niet geïmporteerd.
 import-dxf-spline-too-large = Een item is niet geïmporteerd: de spline heeft meer dan { $limit } stuurpunten.
 import-dxf-block-too-deep = Een item is niet geïmporteerd: het blok { $block } is dieper genest dan { $limit } niveaus.
-import-dxf-layer-hidden = { $count } items op de laag { $layer }, die uit of bevroren is, zijn niet geïmporteerd.
+import-dxf-layer-hidden =
+    { $count ->
+        [one] 1 item op de laag { $layer }, die uit of bevroren is, is niet geïmporteerd.
+       *[other] { $count } items op de laag { $layer }, die uit of bevroren is, zijn niet geïmporteerd.
+    }
 import-dxf-shx-substituted = Teksten in het SHX-lettertype { $font } worden in { $family } getekend; hun breedtes kunnen verschillen.
-import-dxf-entities-unsupported = { $count } objecten van het type { $entity } zijn niet geïmporteerd.
+import-dxf-entities-unsupported =
+    { $count ->
+        [one] 1 object van het type { $entity } is niet geïmporteerd.
+       *[other] { $count } objecten van het type { $entity } zijn niet geïmporteerd.
+    }
 import-dxf-external-file = Het externe bestand { $name } is niet geopend; een kader staat in zijn plaats.
-import-dxf-hatch-pattern = { $count } arceringen met het patroon { $pattern } zijn teruggebracht tot hun omtrek.
+import-dxf-hatch-pattern =
+    { $count ->
+        [one] 1 arcering met het patroon { $pattern } is teruggebracht tot de omtrek.
+       *[other] { $count } arceringen met het patroon { $pattern } zijn teruggebracht tot hun omtrek.
+    }
 import-dxf-dwg-converted = { $name } is voor de import door de ODA File Converter naar DXF omgezet.
 import-dxf-block-no-pins = Het blok { $block } noemt geen aansluitpunten; zet ze met het aansluitpuntgereedschap.
 import-dxf-pins-snapped = Aansluitpunten van het blok { $block } zijn tot { DECIMAL($moved) } mm op het aansluitraster verschoven.

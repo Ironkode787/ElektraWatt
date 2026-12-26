@@ -487,11 +487,23 @@ import-dxf-item-not-number = An item has a coordinate that is not a number and w
 import-dxf-item-out-of-range = An item lies outside the coordinate range of a page and was not imported.
 import-dxf-spline-too-large = An item was not imported: the spline has more than { $limit } control points.
 import-dxf-block-too-deep = An item was not imported: the block { $block } is nested deeper than { $limit } levels.
-import-dxf-layer-hidden = { $count } items on the layer { $layer }, which is off or frozen, were not imported.
+import-dxf-layer-hidden =
+    { $count ->
+        [one] 1 item on the layer { $layer }, which is off or frozen, was not imported.
+       *[other] { $count } items on the layer { $layer }, which is off or frozen, were not imported.
+    }
 import-dxf-shx-substituted = Texts in the SHX font { $font } are drawn in { $family }; their widths may differ.
-import-dxf-entities-unsupported = { $count } entities of the type { $entity } were not imported.
+import-dxf-entities-unsupported =
+    { $count ->
+        [one] 1 entity of the type { $entity } was not imported.
+       *[other] { $count } entities of the type { $entity } were not imported.
+    }
 import-dxf-external-file = The external file { $name } was not opened; a frame stands in for it.
-import-dxf-hatch-pattern = { $count } hatches in the pattern { $pattern } were reduced to their outline.
+import-dxf-hatch-pattern =
+    { $count ->
+        [one] 1 hatch in the pattern { $pattern } was reduced to its outline.
+       *[other] { $count } hatches in the pattern { $pattern } were reduced to their outline.
+    }
 import-dxf-dwg-converted = { $name } was converted to DXF by the ODA File Converter before the import.
 import-dxf-block-no-pins = The block { $block } names no connection points; place them with the connection-point tool.
 import-dxf-pins-snapped = Connection points of the block { $block } moved by up to { DECIMAL($moved) } mm onto the connection grid.
