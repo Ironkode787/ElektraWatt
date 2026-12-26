@@ -306,10 +306,12 @@ refusal-inv-024 = een slang verbindt fluïdumpoorten van één mediumfamilie
 refusal-inv-025 = een ventiel stuurt niet zichzelf aan, en ook niet de module of het ventieleiland waar het bij hoort
 refusal-inv-026 = de structuur van een sectie heeft per aspect een structuurknooppunt van dat aspect
 refusal-inv-027 = elk toegevoegd artikel van een apparaat heeft een eigen nummer, en een artikel zonder nummer staat ten hoogste één keer op een apparaat
-refusal-rel-label-format = het label { $p0 } volgt niet de revisielabelnotatie { $p1 } van het project. Voer een label in die notatie in{ $p2 }.
-refusal-rel-label-follow = het label { $p0 } komt niet na revisie { $p1 }. Voer een later label in{ $p2 }.
+refusal-rel-label-format = het label { $p0 } volgt niet de revisielabelnotatie { $p1 } van het project. Voer een label in die notatie in.
+refusal-rel-label-format-next = het label { $p0 } volgt niet de revisielabelnotatie { $p1 } van het project. Voer een label in die notatie in. { $p2 }
+refusal-rel-label-follow = het label { $p0 } komt niet na revisie { $p1 }. Voer een later label in.
+refusal-rel-label-follow-next = het label { $p0 } komt niet na revisie { $p1 }. Voer een later label in. { $p2 }
 refusal-rel-label-precede = het label { $p0 } komt niet vóór { $p1 }, het label van de open revisie. De open revisie moet de laatste zijn. Voer een eerder label in.
-refusal-rel-label-next = ; het volgende vrije label is { $p0 }
+refusal-rel-label-next = Het volgende vrije label is { $p0 }.
 # assembly.attach, valve.add and device.link.
 refusal-assembly-position-twice = positie { $p0 } is aan twee kinderen toegewezen ({ $p1 } en { $p2 })
 refusal-assembly-cycle = apparaat { $p0 } bevat { $p1 } al. Een samenstelling kan zichzelf niet bevatten.

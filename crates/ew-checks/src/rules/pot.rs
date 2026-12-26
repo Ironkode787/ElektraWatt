@@ -1677,8 +1677,8 @@ impl Rule for NSwitching {
                                     text!("word-stranded-load", load.clone(), line.clone()).into()
                                 })
                                 .collect(),
-                            text!("join-semicolon"),
-                            text!("join-semicolon"),
+                            text!("join-comma"),
+                            text!("join-comma"),
                         ),
                     ),
                 };

@@ -830,7 +830,7 @@ impl Whole {
         if out != Outcome::Done {
             return out;
         }
-        let mut text = match (&attach, &wired_to) {
+        let text = match (&attach, &wired_to) {
             (Some((_, tag, _, card_tag, position)), _) => strings::format(
                 key!("toast-bind-attached"),
                 &[tag, card_tag, &position.to_string(), &words, &pin],
@@ -838,14 +838,12 @@ impl Whole {
             (None, Some(device)) => strings::format(key!("toast-bind-wired"), &[&words, &pin, device]),
             (None, None) => strings::format(key!("toast-bind-done"), &[&words, &pin]),
         };
-        // Each displaced channel goes inside the sentence, before its full stop.
+        // Each displaced channel is a sentence of its own.
+        let mut parts = vec![text];
         for d in &displaced {
-            text = format!(
-                "{}{}.",
-                strings::without_stop(&text),
-                strings::format(key!("toast-bind-displaced"), &[d])
-            );
+            parts.push(strings::format(key!("toast-bind-displaced"), &[d]));
         }
+        let text = ew_l10n::listed(&parts);
         self.notify(text, true);
         Outcome::Done
     }

@@ -178,9 +178,8 @@ fn every_toast_ends_with_its_full_stop() {
         "toast-back-to-editor",
         "toast-place-contact",
     ];
-    const FRAGMENTS: [&str; 5] = [
+    const FRAGMENTS: [&str; 4] = [
         "toast-external-git",
-        "toast-bind-displaced",
         "toast-cable-new-cores",
         "toast-cable-new-cores-one",
         "toast-device-retagged",

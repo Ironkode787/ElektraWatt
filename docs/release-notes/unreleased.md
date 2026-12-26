@@ -17,6 +17,7 @@ change here.
 
 - text-change: The messages, reasons, refusals, notices, hints and help texts of the program, and the notes and words of the printed lists, are reworded in plain words in English and Dutch ("entered manually" for "typed by hand"); a script that compares the text of a message or a list cell must expect the new words.
 - text-change: Command-line errors whose message ends in a full stop now write the outcome ("Nothing was saved.") as a sentence of its own instead of gluing it with a semicolon.
+- text-change: Six joined messages (`toast-bind-displaced`, `terminal-parts-no-folio`, `refusal-rel-label-next`, `join-semicolon`, `label-paste-dropped` and `cabinet-route-lead`) now read as separate sentences or comma-separated items without leading semicolons.
 - behaviour-change: Opening a project after ElektraWatt was killed now replaces the leftover lock automatically and opens for editing (or offers Recover when unsaved changes exist, and Recover in the start-up offer replays them directly). Projects open in another window on this computer stay read-only without being timed out, and an unsure lock from another computer asks "Edit this project here?" with Open read-only and Edit here. `ew` replaces dead locks automatically too.
 - api-add: `file.open` takes `take_over?:bool` to confirm opening a project with an unsure lock for editing.
 

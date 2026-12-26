@@ -446,7 +446,7 @@ fn a_device_wired_to_the_card_binds_the_card_pin() {
     let toast = s.toast().expect("the bind's toast").text.clone();
     assert_eq!(
         toast,
-        format!("Bound I0.0 to {card}:3, where {switch} is wired; I0.2 was bound there and is now unbound.")
+        format!("Bound I0.0 to {card}:3, where {switch} is wired. I0.2 was bound there and is now unbound.")
     );
     done(&mut s, "edit.undo", json!({}));
     assert_eq!(address_at(&s, &format!("{card}:3")).as_deref(), Some("I0.2"));
@@ -651,7 +651,7 @@ fn a_displaced_channel_is_named() {
     let toast = s.toast().unwrap();
     assert_eq!(
         toast.text,
-        "Bound Q0.0 to -101A2:4; Q0.3 was bound there and is now unbound."
+        "Bound Q0.0 to -101A2:4. Q0.3 was bound there and is now unbound."
     );
     assert!(toast.action().is_some(), "Undo");
     assert!(!toast.text.contains('@'));

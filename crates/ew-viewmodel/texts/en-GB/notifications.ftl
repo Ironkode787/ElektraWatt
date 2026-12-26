@@ -506,7 +506,7 @@ toast-load-warning = Warning above a load share of { $p1 } %. { $p0 ->
     }.
 
 # A channel the bind unbound (FR-PLC-005), appended to the bind's toast.
-toast-bind-displaced = ; { $p0 } was bound there and is now unbound
+toast-bind-displaced = { $p0 } was bound there and is now unbound.
 job-kind-table = Table export
 job-kind-import = Drawing import
 job-kind-read = Import read

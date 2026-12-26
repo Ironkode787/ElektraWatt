@@ -279,18 +279,20 @@ impl PasteTool {
             return strings::format(key!("label-paste-move"), &[&cut.words()]);
         }
         let what = counts_words(self.put_down.unwrap_or_else(|| self.fragment.counts()));
-        let mut text = strings::format(key!("label-paste"), &[&what]);
-        if self.dropped > 0 {
-            text.push_str(&strings::format_count(
-                crate::count_key!("label-paste-dropped"),
-                self.dropped,
-            ));
-        }
+        let mut head = strings::format(key!("label-paste"), &[&what]);
         let named =
             |t: &&String| !(self.goes_on.as_ref()).is_some_and(|g| self.going_on && g.terminals.contains(*t));
         let tags: Vec<&str> = self.tags.iter().filter(named).map(String::as_str).collect();
         if !tags.is_empty() {
-            text.push_str(&format!(": {}", tags.join(", ")));
+            head.push_str(&format!(": {}", tags.join(", ")));
+        }
+        let mut parts = vec![head];
+        if self.dropped > 0 {
+            parts[0].push('.');
+            parts.push(strings::format_count(
+                crate::count_key!("label-paste-dropped"),
+                self.dropped,
+            ));
         }
         if let Some(g) = &self.goes_on {
             let words = if self.going_on {
@@ -298,14 +300,10 @@ impl PasteTool {
             } else {
                 key!("label-paste-new-strip")
             };
-            text.push_str(&format!(
-                "; {}",
-                strings::format(words, &[&g.words, &self.strip_key])
-            ));
+            parts.push(strings::format(words, &[&g.words, &self.strip_key]));
         }
-        for n in &self.notices {
-            text.push_str(&format!("; {n}"));
-        }
+        parts.extend(self.notices.iter().cloned());
+        let mut text = ew_l10n::listed(&parts);
         if let Some(left) = &self.not_copied {
             text.push_str(&format!(" · {left}"));
         }

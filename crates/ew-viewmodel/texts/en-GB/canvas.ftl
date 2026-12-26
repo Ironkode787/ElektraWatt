@@ -380,8 +380,8 @@ label-paste-other = { $p0 ->
        *[other] { $p0 } other items
     }
 label-paste-dropped = { $p0 ->
-        [one] ; 1 wire left out: its other end was not copied
-       *[other] ; { $p0 } wires left out: their other end was not copied
+        [one] 1 wire left out: its other end was not copied.
+       *[other] { $p0 } wires left out: their other end was not copied.
     }
 tool-paste = Paste
 hint-paste = Click or { $p0 } to paste. { $p1 } ends.
@@ -920,16 +920,16 @@ frame-template = Company standard
 
 # Route on a panel page: the card of a cabinet's plan (doc 12 §12.5).
 cabinet-route-lead = { $p0 ->
-        [one] Route: cabinet { $p2 }. 1 wire is routed through the ducts{ $p1 ->
+        [one] Route: cabinet { $p2 }. 1 wire is routed through the ducts.{ $p1 ->
             [0] {""}
-            [one] ; 1 is made on site
-           *[other] ; { $p1 } are made on site
-        }. Nothing has changed yet.
-       *[other] Route: cabinet { $p2 }. { $p0 } wires are routed through the ducts{ $p1 ->
+            [one] {" "}1 is made on site.
+           *[other] {" "}{ $p1 } are made on site.
+        } Nothing has changed yet.
+       *[other] Route: cabinet { $p2 }. { $p0 } wires are routed through the ducts.{ $p1 ->
             [0] {""}
-            [one] ; 1 is made on site
-           *[other] ; { $p1 } are made on site
-        }. Nothing has changed yet.
+            [one] {" "}1 is made on site.
+           *[other] {" "}{ $p1 } are made on site.
+        } Nothing has changed yet.
     }
 cabinet-route-lead-gone = { $p0 ->
         [one] Route: cabinet { $p1 }. 1 route of a wire that is no longer in this cabinet is removed. Nothing has changed yet.

@@ -346,8 +346,8 @@ label-paste-other = { $p0 ->
        *[other] { $p0 } andere elementen
     }
 label-paste-dropped = { $p0 ->
-        [one] ; 1 draad weggelaten: het andere eind was niet gekopieerd
-       *[other] ; { $p0 } draden weggelaten: hun andere eind was niet gekopieerd
+        [one] 1 draad weggelaten: het andere eind was niet gekopieerd.
+       *[other] { $p0 } draden weggelaten: hun andere eind was niet gekopieerd.
     }
 tool-paste = Plakken
 hint-paste = Klik of { $p0 } om te plakken. { $p1 } stopt.
@@ -868,16 +868,16 @@ frame-template = Bedrijfsstandaard
 
 # Route on a panel page: the card of a cabinet's plan (doc 12 §12.5).
 cabinet-route-lead = { $p0 ->
-        [one] Routeren: kast { $p2 }. 1 draad wordt door de kabelgoot geleid{ $p1 ->
+        [one] Routeren: kast { $p2 }. 1 draad wordt door de kabelgoot geleid.{ $p1 ->
             [0] {""}
-            [one] ; 1 wordt ter plaatse gemaakt
-           *[other] ; { $p1 } worden ter plaatse gemaakt
-        }. Er is nog niets veranderd.
-       *[other] Routeren: kast { $p2 }. { $p0 } draden worden door de kabelgoot geleid{ $p1 ->
+            [one] {" "}1 wordt ter plaatse gemaakt.
+           *[other] {" "}{ $p1 } worden ter plaatse gemaakt.
+        } Er is nog niets veranderd.
+       *[other] Routeren: kast { $p2 }. { $p0 } draden worden door de kabelgoot geleid.{ $p1 ->
             [0] {""}
-            [one] ; 1 wordt ter plaatse gemaakt
-           *[other] ; { $p1 } worden ter plaatse gemaakt
-        }. Er is nog niets veranderd.
+            [one] {" "}1 wordt ter plaatse gemaakt.
+           *[other] {" "}{ $p1 } worden ter plaatse gemaakt.
+        } Er is nog niets veranderd.
     }
 cabinet-route-lead-gone = { $p0 ->
         [one] Routeren: kast { $p1 }. 1 route van een draad die niet meer in deze kast ligt, wordt verwijderd. Er is nog niets veranderd.

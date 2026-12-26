@@ -1119,12 +1119,17 @@ impl Rule for TerminalNotWhole {
             return Vec::new();
         };
         vec![match continue_drawing(q, d) {
-            Ok(params) => found.arg("after", "").with_fix(QuickFix {
-                label: text!("fix-continue-drawing"),
-                command: "valve_terminal.draw_parts".to_owned(),
-                params,
-            }),
-            Err(page) => found.arg("after", text!("terminal-parts-no-folio", folio(page))),
+            Ok(params) => found
+                .arg("after_kind", "none")
+                .arg("after", "")
+                .with_fix(QuickFix {
+                    label: text!("fix-continue-drawing"),
+                    command: "valve_terminal.draw_parts".to_owned(),
+                    params,
+                }),
+            Err(page) => found
+                .arg("after_kind", "some")
+                .arg("after", text!("terminal-parts-no-folio", folio(page))),
         }]
     }
 }

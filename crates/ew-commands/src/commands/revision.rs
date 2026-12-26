@@ -229,21 +229,18 @@ fn refuse_label_out_of_order(
     let opening = *state == RevisionState::Open;
     let current = || revisions.iter().filter(|r| !r.is_withdrawal());
     // The finding by key, its English the one the CLI prints.
-    let next = || -> ew_l10n::TextArg {
-        let n = if opening {
-            format.next_after(
-                taken
-                    .iter()
-                    .filter(|r| !r.is_withdrawal())
-                    .map(|r| r.label.as_str()),
-            )
-        } else {
-            None
-        };
-        n.map_or_else(
-            || "".into(),
-            |n| text!("refusal-rel-label-next", n.to_string()).into(),
-        )
+    let next = || -> Option<ew_l10n::Text> {
+        opening
+            .then(|| {
+                format.next_after(
+                    taken
+                        .iter()
+                        .filter(|r| !r.is_withdrawal())
+                        .map(|r| r.label.as_str()),
+                )
+            })
+            .flatten()
+            .map(|n| text!("refusal-rel-label-next", n.to_string()))
     };
     let prevented = |text: ew_l10n::Text, keys| CmdError::Prevented {
         rule: LABEL_ORDER_RULE.into(),
@@ -251,15 +248,20 @@ fn refuse_label_out_of_order(
         text: Box::new(text),
     };
     let Some(key) = format.order_key(label.as_str()) else {
-        return Err(prevented(
-            text!(
-                "refusal-rel-label-format",
+        let finding = match next() {
+            Some(n) => text!(
+                "refusal-rel-label-format-next",
                 label.to_string(),
                 format.pattern().to_string(),
-                next()
+                n
             ),
-            Vec::new(),
-        ));
+            None => text!(
+                "refusal-rel-label-format",
+                label.to_string(),
+                format.pattern().to_string()
+            ),
+        };
+        return Err(prevented(finding, Vec::new()));
     };
     let keyed = current().filter_map(|r| format.order_key(r.label.as_str()).map(|k| (k, r)));
     let bound = if opening {
@@ -271,12 +273,15 @@ fn refuse_label_out_of_order(
         return Ok(());
     };
     let finding = if opening {
-        text!(
-            "refusal-rel-label-follow",
-            label.to_string(),
-            r.label.to_string(),
-            next()
-        )
+        match next() {
+            Some(n) => text!(
+                "refusal-rel-label-follow-next",
+                label.to_string(),
+                r.label.to_string(),
+                n
+            ),
+            None => text!("refusal-rel-label-follow", label.to_string(), r.label.to_string()),
+        }
     } else {
         text!(
             "refusal-rel-label-precede",

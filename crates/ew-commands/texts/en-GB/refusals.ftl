@@ -309,10 +309,12 @@ refusal-inv-024 = a tube connects fluid ports of one medium family
 refusal-inv-025 = a valve does not drive itself, or the module or valve terminal it belongs to
 refusal-inv-026 = the structure of a section has, for each aspect, a structure node of that aspect
 refusal-inv-027 = each added part of a device has its own number, and a part without a number is on a device at most once
-refusal-rel-label-format = the label { $p0 } is not in the revision label format { $p1 } of the project. Enter a label in that format{ $p2 }.
-refusal-rel-label-follow = the label { $p0 } does not come after revision { $p1 }. Enter a later label{ $p2 }.
+refusal-rel-label-format = the label { $p0 } is not in the revision label format { $p1 } of the project. Enter a label in that format.
+refusal-rel-label-format-next = the label { $p0 } is not in the revision label format { $p1 } of the project. Enter a label in that format. { $p2 }
+refusal-rel-label-follow = the label { $p0 } does not come after revision { $p1 }. Enter a later label.
+refusal-rel-label-follow-next = the label { $p0 } does not come after revision { $p1 }. Enter a later label. { $p2 }
 refusal-rel-label-precede = the label { $p0 } does not come before { $p1 }, the label of the open revision. The open revision must be the last one. Enter an earlier label.
-refusal-rel-label-next = ; the next free label is { $p0 }
+refusal-rel-label-next = The next free label is { $p0 }.
 # assembly.attach, valve.add and device.link.
 refusal-assembly-position-twice = position { $p0 } is assigned to two children ({ $p1 } and { $p2 })
 refusal-assembly-cycle = device { $p0 } already contains { $p1 }. An assembly cannot contain itself.

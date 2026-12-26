@@ -236,7 +236,7 @@ fn route_on_902_opens_the_cabinets_card_and_apply_stores_the_ways() {
     assert!(lead.starts_with("Route: cabinet +CAB. "), "{lead}");
     // The cylinder sensors' wires are the sample's only ones made on site, as the lead says.
     assert!(
-        lead.ends_with(" are routed through the ducts; 6 are made on site. Nothing has changed yet."),
+        lead.ends_with(" are routed through the ducts. 6 are made on site. Nothing has changed yet."),
         "{lead}"
     );
     assert!(
@@ -578,11 +578,11 @@ fn the_lead_names_the_wires_made_on_site_only_where_there_are_any() {
     );
     assert_eq!(
         lead(1, 1),
-        "Route: cabinet +CAB. 1 wire is routed through the ducts; 1 is made on site. Nothing has changed yet."
+        "Route: cabinet +CAB. 1 wire is routed through the ducts. 1 is made on site. Nothing has changed yet."
     );
     assert_eq!(
         lead(3, 2),
-        "Route: cabinet +CAB. 3 wires are routed through the ducts; 2 are made on site. Nothing has changed yet."
+        "Route: cabinet +CAB. 3 wires are routed through the ducts. 2 are made on site. Nothing has changed yet."
     );
     assert!(strings::set_locale("nl"));
     let (none, two) = (lead(1, 0), lead(3, 2));
@@ -593,7 +593,7 @@ fn the_lead_names_the_wires_made_on_site_only_where_there_are_any() {
     );
     assert_eq!(
         two,
-        "Routeren: kast +CAB. 3 draden worden door de kabelgoot geleid; 2 worden ter plaatse gemaakt. Er is nog niets veranderd."
+        "Routeren: kast +CAB. 3 draden worden door de kabelgoot geleid. 2 worden ter plaatse gemaakt. Er is nog niets veranderd."
     );
 }
 
