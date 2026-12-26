@@ -155,8 +155,8 @@ fn a_level_row_selects_its_symbol_and_f2_on_bridge_bridges_at_that_level() {
 
 /// The papers and the window name a bridge by the deck it is on (doc 08 §6.3): the first and the third block bridged on
 /// level 2, on +24V, their level 1 on L1. The toast, the wire list, the assembly list and the finding of a bridge
-/// without a part say 2 and 6 over 4, on +24V, where they named level 1's numbers and L1; the terminal diagram, which
-/// had the deck right, passes the second block on that deck alone.
+/// without a part say 2 and 6 over 4, on +24V, where they named level 1's numbers and L1, and so do the rework list and
+/// `ew sql`; the terminal diagram, which had the deck right, passes the second block on that deck alone.
 #[test]
 fn a_bridge_on_the_second_deck_is_named_by_that_deck() {
     let tmp = Tmp::new("bridge-deck");
@@ -175,11 +175,17 @@ fn a_bridge_on_the_second_deck_is_named_by_that_deck() {
         .filter(|(_, l)| *l == 2)
         .map(|(r, _)| r)
         .collect();
+    let file = tmp.0.join("new.ew");
+    done(&mut s, "file.save", json!({}));
+    let (before, _) = Session::open_read_only(&file, "test").expect("the project");
+    let archive = tmp.0.join("before.ewz");
+    std::fs::write(&archive, before.export_ewz().expect("exported").bytes).expect("written");
+    drop(before);
     done(&mut s, "select.set", json!({"ids": [two[0], two[2]]}));
     done(&mut s, "strip.bridge", json!({}));
     assert_eq!(common::toast(&s), "Bridged 2 and 6 of -1X1; the bridge passes 4.");
     done(&mut s, "file.save", json!({}));
-    let (session, _) = Session::open_read_only(&tmp.0.join("new.ew"), "test").expect("the project");
+    let (session, _) = Session::open_read_only(&file, "test").expect("the project");
     let list = |kind: &str| {
         row_export(&session.query(), &RowExport::Kind(kind.to_owned()), None)
             .expect(kind)
@@ -208,6 +214,18 @@ fn a_bridge_on_the_second_deck_is_named_by_that_deck() {
         "{}",
         finding.message()
     );
+    // The rework list's row of the strip, and the bridge's row of `ew sql`.
+    let rework = (session.rework(&ew_viewmodel::ew_api::ReworkBase::File(archive))).expect("the archive opens");
+    let rework = session.rework_csv(&rework);
+    assert!(rework.contains("fit the bridge 2, 6"), "{rework}");
+    let sql = session.sql_projection(None).expect("the projection builds");
+    let set = (sql.reader(ew_viewmodel::ew_api::sql::Profile::EW_SQL).expect("a reader"))
+        .query("SELECT from_tag, to_tag FROM api_v1_wire WHERE kind = 'bridge'")
+        .expect("the bridges");
+    let ends: Vec<Vec<String>> = (set.rows.iter())
+        .map(|r| r.iter().map(|c| c.text()).collect())
+        .collect();
+    assert_eq!(ends, [["-1X1:2", "-1X1:6"]]);
     // The Bridge cell of the Terminal strips table, a row per level.
     done(&mut s, "navigator.show", json!({"kind": "strips"}));
     done(&mut s, "navigator.table", json!({"kind": "strips", "on": true}));
