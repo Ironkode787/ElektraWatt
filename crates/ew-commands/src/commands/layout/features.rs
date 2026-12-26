@@ -42,7 +42,7 @@ fn hole_of(name: &'static str, kind: &str, size: &str) -> Result<Hole, CmdError>
 pub(super) fn on_sheet(name: &'static str, surface: &MountingSurface, at: Pt2) -> Result<(), CmdError> {
     let (w, h) = ew_derive::layout::sheet_size(surface).unwrap_or((Nm::ZERO, Nm::ZERO));
     if at.x < Nm::ZERO || at.y < Nm::ZERO || at.x > w || at.y > h {
-        let mm = |n: Nm| ew_derive::mm_tenth_short(i128::from(n.0));
+        let mm = |n: Nm| ew_l10n::TextArg::Measured(ew_derive::mm_tenth_short(i128::from(n.0)));
         return Err(CmdError::invalid_params(
             name,
             "/at",
@@ -444,7 +444,7 @@ pub(crate) fn hole_member(
 ) -> Result<(), CmdError> {
     use crate::commands::settings::{SetProjectSettings, member_value};
     let refused = |t: ew_l10n::Text| Err(CmdError::invalid_params(SetProjectSettings::NAME, "/value", t));
-    let mm = |n: i128| ew_derive::mm_exact(n);
+    let mm = |n: i128| ew_l10n::TextArg::Measured(ew_derive::mm_exact(n));
     let clear = value.is_null();
     match path {
         "fixing" if clear => workshop.fixing = Default::default(),

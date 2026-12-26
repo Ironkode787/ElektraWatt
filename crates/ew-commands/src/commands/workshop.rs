@@ -85,7 +85,7 @@ impl Command for SetWorkshopStock {
             Some(Some(n)) if n.0 <= 0 => {
                 return Err(bad(
                     "/cut_increment",
-                    text!("refusal-stock-cut", ew_derive::mm_exact(i128::from(n.0))),
+                    text!("refusal-stock-cut", ew_l10n::TextArg::Measured(ew_derive::mm_exact(i128::from(n.0)))),
                 ));
             }
             Some(n) => *n,
@@ -213,7 +213,7 @@ pub(crate) fn set_member(tx: &mut TxBuilder<'_>, path: &str, value: &Value) -> R
             if n.0 <= 0 {
                 return Err(settings_bad(
                     "/value",
-                    text!("refusal-stock-cut", ew_derive::mm_exact(i128::from(n.0))),
+                    text!("refusal-stock-cut", ew_l10n::TextArg::Measured(ew_derive::mm_exact(i128::from(n.0)))),
                 ));
             }
             workshop.cut_increment = Some(n);

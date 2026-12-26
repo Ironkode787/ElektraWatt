@@ -1011,6 +1011,7 @@ impl Has {
 /// What the ferrule choice ([`Feature::FerruleChoice`]) does where the workshop stock holds no part of `form` for the
 /// sizes `sizes` ("1.5 mm², 2.5 mm²"): those ends are listed without a part (doc 13 §4.4).
 pub fn no_stock_end(form: crate::EndForm, sizes: &str) -> Text {
+    let sizes = ew_l10n::TextArg::Measured(sizes.to_owned());
     match form {
         crate::EndForm::Ferrule => text!("part-stock-no-ferrule", sizes),
         crate::EndForm::TwinFerrule => text!("part-stock-no-twin-ferrule", sizes),
@@ -1021,7 +1022,7 @@ pub fn no_stock_end(form: crate::EndForm, sizes: &str) -> Text {
 /// What the match of a wire with the stock ([`Feature::StockMatch`]) does where no wire part of the workshop stock
 /// matches the wires of `kinds` ("1.5 mm² BK, 2.5 mm² GNYE"): the lists name no part for them.
 pub fn no_stock_wire(kinds: &str) -> Text {
-    text!("part-stock-no-wire", kinds)
+    text!("part-stock-no-wire", ew_l10n::TextArg::Measured(kinds.to_owned()))
 }
 
 /// A part's missing datum that an outcome comes from (doc 07 §5.7): a finding or a refusal carries it, and the window

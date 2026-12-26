@@ -691,8 +691,8 @@ fn card(
                 label: ew_derive::text::carrier_label(label),
                 size: format!(
                     "{}×{}",
-                    ew_derive::mm_exact(i128::from(d.width.0)),
-                    ew_derive::mm_exact(i128::from(d.height.0))
+                    crate::output::layout_edit::mm_text(now, i128::from(d.width.0)),
+                    crate::output::layout_edit::mm_text(now, i128::from(d.height.0))
                 ),
                 percent: fill.percent(),
                 inner_mm2: ew_units::arith::div_round_ties_away(inner, 1_000_000_000_000),

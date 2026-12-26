@@ -371,13 +371,14 @@ fn check_pose_on(tx: &TxBuilder<'_>, target: &Target, pose: &Pose3) -> Result<()
 
 /// A pose off its carrier in words ([`PoseError`]'s text, keyed).
 fn pose_words(e: &PoseError) -> Text {
+    let mm = |n| ew_l10n::TextArg::Measured(ew_derive::mm_exact(n));
     match e {
         PoseError::OffRailAxis => text!("refusal-layout-pose-rail-axis"),
         PoseError::RailTurn => text!("refusal-layout-pose-rail-turn"),
         PoseError::OffRail(s, l) => text!(
             "refusal-layout-pose-off-rail",
-            ew_derive::mm_exact(*s),
-            ew_derive::mm_exact(*l)
+            mm(*s),
+            mm(*l)
         ),
         PoseError::OffSurface => text!("refusal-layout-pose-surface-plane"),
         PoseError::SurfaceTurn => text!("refusal-layout-pose-surface-turn"),
@@ -1245,6 +1246,7 @@ struct Wording<'n> {
 fn snap_text(tx: &TxBuilder<'_>, q: &Q, w: &Wording<'_>, e: SnapError) -> Text {
     let item = w.item.clone();
     let swap = w.mode == PlaceMode::Swap;
+    let mm = |n| TextArg::Measured(ew_derive::mm_exact(n));
     let placed = |p: Option<Id<Placement>>| match (p, p.and_then(|p| w.names.get(&p))) {
         (_, Some(name)) => TextArg::Plain(name.clone()),
         (Some(p), None) => placed_tag(tx, p),
@@ -1257,7 +1259,7 @@ fn snap_text(tx: &TxBuilder<'_>, q: &Q, w: &Wording<'_>, e: SnapError) -> Text {
                 "refusal-layout-snap-no-gap",
                 rail,
                 item,
-                ew_derive::mm_exact(width)
+                mm(width)
             )
         }
         SnapError::MovedLocked => text!("refusal-layout-snap-unlock", item),
@@ -1269,7 +1271,7 @@ fn snap_text(tx: &TxBuilder<'_>, q: &Q, w: &Wording<'_>, e: SnapError) -> Text {
         } if swap => text!(
             "refusal-layout-snap-swap-past-end",
             placed(Some(p)),
-            ew_derive::mm_exact(by)
+            mm(by)
         ),
         SnapError::PastEnd {
             neighbour: Some(p),
@@ -1277,13 +1279,13 @@ fn snap_text(tx: &TxBuilder<'_>, q: &Q, w: &Wording<'_>, e: SnapError) -> Text {
         } => text!(
             "refusal-layout-snap-push-past-end",
             placed(Some(p)),
-            ew_derive::mm_exact(by)
+            mm(by)
         ),
         SnapError::PastEnd { neighbour: None, by } => {
             text!(
                 "refusal-layout-snap-item-past-end",
                 sentence_start(&item),
-                ew_derive::mm_exact(by)
+                mm(by)
             )
         }
         SnapError::SwapAcrossRails => text!("refusal-layout-snap-swap-across"),

@@ -1193,7 +1193,7 @@ pub fn medium_at(name: impl Into<TextArg>, bar: ew_units::Dec3) -> Text {
 /// The medium `medium` behind a regulator that sets `bar` ("Compressed air, 6 bar → 2.5 bar").
 pub fn medium_regulated(medium: impl Into<TextArg>, bar: ew_units::Dec3) -> Text {
     let medium: TextArg = medium.into();
-    text!("medium-regulated", medium, bar.to_string())
+    text!("medium-regulated", medium, TextArg::Measured(bar.to_string()))
 }
 
 /// The medium `name`, whose nominal pressure is `own`, as it stands at the pressure `bar`, as the page and the lists
@@ -1211,6 +1211,15 @@ pub fn medium_standing(q: &crate::Q, name: &MlText, own: ew_units::Dec3, bar: ew
         };
         (tag, text)
     }))
+}
+
+/// `text`, a measured value written with a point (`2.5 mm²`, `6×4`), with the decimal mark the project's pages print.
+pub fn printed_measure(q: &crate::Q, text: String) -> String {
+    if writes_comma(q, crate::print_language(q).as_ref()) {
+        ew_l10n::render::decimal_with_comma(&text)
+    } else {
+        text
+    }
 }
 
 /// The number `value` as the lists print a quantity in the language `tag` ([`writes_comma`]).
@@ -1996,7 +2005,7 @@ pub fn made(m: &crate::layout::Made) -> Text {
 /// "Gland M20", "Hole Ø 6", "Rectangular cut-out 92 × 92"; a hole of a newer format by its stored form.
 pub fn hole_what(hole: &ew_schema::Hole) -> Text {
     use ew_schema::Hole;
-    let mm = |n: Nm| mm_tenth_short(i128::from(n.0));
+    let mm = |n: Nm| TextArg::Measured(mm_tenth_short(i128::from(n.0)));
     match hole {
         Hole::Round { d } => text!("hole-what-round", mm(*d)),
         Hole::Fixing(_) => text!("hole-what-fixing", hole.to_string()),
@@ -2378,8 +2387,8 @@ pub fn accessory_kinds(kind: &ew_schema::AccessoryKind) -> Text {
 }
 
 /// A length in millimetres with its unit, exact (`821.3 mm`): the ways' words.
-fn mm_unit(n: Nm) -> String {
-    format!("{} mm", mm_exact(i128::from(n.0)))
+fn mm_unit(n: Nm) -> TextArg {
+    TextArg::Measured(format!("{} mm", mm_exact(i128::from(n.0))))
 }
 
 /// Why a stored way no longer holds, in words (doc 12 §8.5): "-X1031 moved", "its end moved from -102Q1:2 to

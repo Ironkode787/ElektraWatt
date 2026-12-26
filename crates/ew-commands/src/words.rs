@@ -350,8 +350,8 @@ pub(crate) fn point(tx: &TxBuilder<'_>, page_id: ew_ids::Id<Page>, p: ew_units::
     let p = on_sheet(tx, page_id, p);
     text!(
         "refusal-words-point",
-        ew_derive::mm_tenth_float(p.x),
-        ew_derive::mm_tenth_float(p.y),
+        TextArg::Measured(ew_derive::mm_tenth_float(p.x)),
+        TextArg::Measured(ew_derive::mm_tenth_float(p.y)),
         page(tx, page_id)
     )
 }
@@ -389,8 +389,8 @@ pub(crate) fn position(tx: &TxBuilder<'_>, page: ew_ids::Id<Page>, p: ew_units::
     let p = on_sheet(tx, page, p);
     text!(
         "refusal-words-position",
-        ew_derive::mm_tenth_float(p.x),
-        ew_derive::mm_tenth_float(p.y)
+        TextArg::Measured(ew_derive::mm_tenth_float(p.x)),
+        TextArg::Measured(ew_derive::mm_tenth_float(p.y))
     )
 }
 

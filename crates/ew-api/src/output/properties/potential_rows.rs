@@ -302,7 +302,11 @@ fn protected_row(q: &Q, cx: &SheetCx<'_>, potentials: &[PotentialId]) -> Built {
             let by = protected.by?;
             Some(match (by, protected.rating) {
                 (ew_derive::Protector::Supply(_), Some(r)) => {
-                    text!("protected-by-supply", by.words(q), r.current.to_string())
+                    text!(
+                        "protected-by-supply",
+                        by.words(q),
+                        ew_l10n::TextArg::Measured(r.current.to_string())
+                    )
                 }
                 (ew_derive::Protector::Device(_), None) => text!("protected-by-unrated", by.words(q)),
                 _ => crate::Text::bare(by.words(q).english()),

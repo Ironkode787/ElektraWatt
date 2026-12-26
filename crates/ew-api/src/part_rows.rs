@@ -884,7 +884,11 @@ fn apply_front(draft: &PartSheet, json: &mut Value) -> Result<(), PartDraftError
             continue;
         };
         if !(0..=w).contains(&x) || !(0..=h).contains(&y) {
-            let mm = |n: i64| ew_derive::mm_exact(i128::from(n));
+            // A part is no project's: the window's mark, which the sheet asks for its own numbers.
+            let mm = |n: i64| {
+                let text = ew_derive::mm_exact(i128::from(n));
+                shown(None, &text, draft.comma == Some(true)).into_owned()
+            };
             return Err(PartDraftError::Field(message(
                 &format!("mech.holes[{i}].x"),
                 key!("error-part-hole-off"),

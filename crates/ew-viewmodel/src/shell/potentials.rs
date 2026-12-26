@@ -40,7 +40,7 @@ impl Frame {
             let said = |look: &WireLook| {
                 let mut parts = Vec::new();
                 if old.csa != w.csa {
-                    parts.push(look.csa.clone());
+                    parts.push(look.csa.as_deref().map(strings::measured));
                 }
                 if old.colour != w.colour {
                     parts.push(look.colour.clone());

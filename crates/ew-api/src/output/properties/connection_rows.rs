@@ -964,10 +964,10 @@ fn length_note(q: &Q, r: &ew_derive::WireRecord) -> crate::Text {
         WireLength::Typed(_) => match route_status(q, &r.wire) {
             RouteStatus::Holds { run, door } | RouteStatus::Stale { run, door, .. } => ew_derive::text!(
                 "length-typed-routed",
-                format!(
+                ew_l10n::TextArg::Measured(format!(
                     "{} mm",
                     ew_derive::mm_exact(i128::from(routed_length(q, run, door).0))
-                )
+                ))
             ),
             RouteStatus::None => ew_derive::text!("length-typed-by-hand"),
         },
@@ -1036,7 +1036,10 @@ pub(super) fn prop_via(
             ..
         } => {
             use ew_derive::Reach;
-            let (by, amps) = (rating.by.words(q), rating.current.to_string());
+            let (by, amps) = (
+                rating.by.words(q),
+                ew_l10n::TextArg::Measured(rating.current.to_string()),
+            );
             let basis = ew_l10n::TextArg::Ml(ew_derive::current_table_basis_text());
             match rating.reach {
                 Reach::Behind => ew_derive::text!("prop-via-rating", potential, by, amps, basis),

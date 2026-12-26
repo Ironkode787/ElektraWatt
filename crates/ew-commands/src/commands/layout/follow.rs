@@ -302,18 +302,19 @@ pub(crate) fn follow_device_parts(tx: &mut TxBuilder<'_>, changed: &[Id<Device>]
                 Some(pl) => ew_derive::layout::placement_words(&qn, pl, placed_tag(tx, p)),
                 None => placed_tag(tx, p),
             };
+            let mm = |n| ew_l10n::TextArg::Measured(ew_derive::mm_exact(n));
             let short = match judged {
                 Some(Err(SnapError::PastEnd { by, .. })) => Some(text!(
                     "notice-part-rail-short",
                     placed(*p),
-                    ew_derive::mm_exact(wider),
+                    mm(wider),
                     rail_in_sentence(&qb, c),
-                    ew_derive::mm_exact((wider - by).max(0))
+                    mm((wider - by).max(0))
                 )),
                 Some(Err(SnapError::Locked(Some(locked)))) => Some(text!(
                     "notice-part-rail-locked",
                     placed(*p),
-                    ew_derive::mm_exact(wider),
+                    mm(wider),
                     placed(locked),
                     rail_in_sentence(&qb, c)
                 )),

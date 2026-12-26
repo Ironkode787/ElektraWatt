@@ -892,7 +892,11 @@ impl IpTool {
             .unwrap_or(12);
         DropOn::Refused(crate::strings::format(
             key!("notice-ip-too-close"),
-            &[&other, &steps.to_string(), &crate::canvas::mm1(steps * step)],
+            &[
+                &other,
+                &steps.to_string(),
+                &crate::strings::mm_number(&crate::canvas::mm1(steps * step), crate::strings::LengthOf::Library),
+            ],
         ))
     }
 

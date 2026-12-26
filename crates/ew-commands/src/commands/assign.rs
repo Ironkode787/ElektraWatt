@@ -698,7 +698,7 @@ pub(crate) fn restyled_wires(tx: &mut TxBuilder<'_>, by_part: bool) -> Result<Ve
             .collect();
         if !wires.is_empty() {
             let device = crate::words::device(tx, r.device);
-            let current = r.current.to_string();
+            let current = ew_l10n::TextArg::Measured(r.current.to_string());
             thin.push(text!(
                 "notice-wires-before-thin",
                 named_list(wires),
@@ -710,6 +710,7 @@ pub(crate) fn restyled_wires(tx: &mut TxBuilder<'_>, by_part: bool) -> Result<Ve
     let mut out: Vec<ew_l10n::Text> = changes
         .into_iter()
         .map(|((was, now), wires)| {
+            let (was, now) = (ew_l10n::TextArg::Measured(was), ew_l10n::TextArg::Measured(now));
             if by_part {
                 text!("notice-part-wires", named_list(wires), was, now)
             } else {

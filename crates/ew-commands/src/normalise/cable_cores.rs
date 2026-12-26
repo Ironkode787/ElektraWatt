@@ -206,6 +206,7 @@ fn said(tx: &TxBuilder<'_>, cable: Id<Device>, base: &BTreeMap<Id<Conductor>, Co
     for ((was, is), cores) in resized {
         let one = cores.len() == 1;
         let cores = named_list(cores);
+        let (was, is) = (TextArg::Measured(was), TextArg::Measured(is));
         clauses.push(if one {
             text!("notice-part-cores-changed-one", cores, was, is).into()
         } else {
@@ -215,6 +216,7 @@ fn said(tx: &TxBuilder<'_>, cable: Id<Device>, base: &BTreeMap<Id<Conductor>, Co
     for (what, cores) in gets {
         let one = cores.len() == 1;
         let cores = named_list(cores);
+        let what = TextArg::Measured(what);
         clauses.push(if one {
             text!("notice-part-cores-changed-gets-one", cores, what).into()
         } else {
@@ -224,6 +226,7 @@ fn said(tx: &TxBuilder<'_>, cable: Id<Device>, base: &BTreeMap<Id<Conductor>, Co
     for (what, cores) in loses {
         let one = cores.len() == 1;
         let cores = named_list(cores);
+        let what = TextArg::Measured(what);
         clauses.push(if one {
             text!("notice-part-cores-changed-loses-one", cores, what).into()
         } else {

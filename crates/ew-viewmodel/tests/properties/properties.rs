@@ -1778,7 +1778,7 @@ fn a_fixing_pitch_below_one_millimetre_is_refused() {
         };
         assert_eq!(
             message,
-            "0.5 mm is geen geldige afstand tussen bevestigingsgaten. Voer minstens 1 mm in."
+            "0,5 mm is geen geldige afstand tussen bevestigingsgaten. Voer minstens 1 mm in."
         );
         done(&mut shell, "view.language", json!({"value": "en"}));
         done(&mut shell, "props.set", json!({"row": row, "value": "1"}));

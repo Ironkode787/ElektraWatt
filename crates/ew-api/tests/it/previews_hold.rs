@@ -589,7 +589,7 @@ fn audit_replace_with(
         .collect();
     for t in &rail_said {
         let arg = |i: usize| match t.args().get(i) {
-            Some(ew_api::TextArg::Plain(p)) => p.clone(),
+            Some(ew_api::TextArg::Plain(p) | ew_api::TextArg::Measured(p)) => p.clone(),
             other => format!("{other:?}"),
         };
         let (Some((was, ..)), Some((now, length, end))) = (rail_before, on_rail(s, first_device)) else {
