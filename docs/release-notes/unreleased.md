@@ -117,11 +117,11 @@ change here.
 - behaviour-change: The search in Parts narrows the rows of an imported set, also a refused row by its number or description. It did nothing there.
 - behaviour-change: A table of the window, and what Ctrl+C copies from it, writes the project's decimal mark. A Dutch project that sets no separator showed `1.5` where its pages print `1,5`.
 - behaviour-change: A CSV's decimal mark goes with its preset. `ew` (also the files in a release's archive and the rework list), `excel-en` and `rfc4180` have a point in every project, `excel-nl` a comma. `ew export` of a comma project mixed both in one file.
-- behaviour-change: Export list… and Export table… write a CSV file in the project's decimal mark: a comma project's with `;` between the fields and `,` in the numbers, which a Dutch spreadsheet opens as columns and numbers.
+- behaviour-change: Export list… and Export table… write a CSV file in the project's decimal mark. A comma project's file has `;` between the fields and `,` in the numbers, and a Dutch spreadsheet opens it as columns and numbers.
 - behaviour-change: Properties and Find show a cross-section, a technical value, a number field and a part's quantity with the project's decimal mark, as the lists print it (`0,75 mm²`, `0,5 A`). They showed a point in a comma project.
 - text-change: In a window that writes a decimal comma, a part's sheet in Parts shows its saved numbers with a comma, in its fields, technical data, tables and the room kept free. It showed a point. A list of sizes keeps the point.
 - text-change: A refusal, a notice and a Properties line that names a measure, such as a pin's cross-section or a wire's length, writes it with the decimal mark of the window's language. A Dutch window showed `82.5 mm`.
 - text-change: The pages and lists of a project that writes a decimal comma print wire markers, technical data, duct and tube sizes, holes and cut allowances with a comma. They printed a point beside the lists' comma.
 - text-change: The Pages table shows a page's type in words, as Properties and New page do, in the window's language. It showed `multi_line`.
-- behaviour-change: The filter of the Pages list finds a page by every cell of its row, as the Pages table does: its type, its form or its revision. It found by folio and title alone.
+- behaviour-change: The filter of the Pages list finds a page by every cell of its row, as the Pages table does, such as its type, its form or its revision. It found by folio and title alone.
 - behaviour-change: A new project made in a window that writes a decimal comma writes a comma, from New project and from the company standard's Decimal separator. Both started at a point in every window.
