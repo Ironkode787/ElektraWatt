@@ -482,7 +482,7 @@ impl Session {
     }
 
     /// The table of `key` as [`Session::table_export`] gives it, a report table in the language `lang` (an Excel file's,
-    /// whose headings and words are the project's language; a CSV's: `None`).
+    /// whose headings are in the project's language too; a CSV's: `None`).
     fn current_table(&self, key: &str, lang: Option<&ew_mltext::LangTag>) -> Result<Current, TableError> {
         let (kind, strip) = match parse_key(key)? {
             TableKey::Report => {
@@ -623,7 +623,7 @@ impl Session {
                 (key, sheet, base)
             }
         };
-        // A workbook holds a list in the project's language, a CSV in English: the file is read against the same table.
+        // A workbook's headings are in the project's language, a CSV's in English: the file is read against the same table.
         let lang = match format {
             SourceFormat::Xlsx => ew_derive::print_language(&self.query()),
             SourceFormat::Csv => None,

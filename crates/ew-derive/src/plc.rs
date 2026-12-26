@@ -2152,7 +2152,7 @@ impl Query for ChannelTexts {
                             "target.dt" => device.and_then(product),
                             "target.function_text" => function_text
                                 .as_ref()
-                                .and_then(|t| t.neutral_or_first().map(str::to_owned)),
+                                .map(|t| crate::printed_text(q, t).to_owned()),
                             "pin" => target.and_then(|t| t.pin).and_then(|pin| {
                                 q.get::<crate::FunctionCps>(pin.function)
                                     .iter()

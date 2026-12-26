@@ -605,9 +605,10 @@ struct Builder {
     nodes: Vec<NavNode<crate::Text>>,
     /// The keys the table holds, each once ([`Builder::push`]).
     keys: BTreeSet<String>,
-    /// Whether a measured number is written with a point whatever the project sets: the table the command line prints
-    /// and the round-trip export reads back ([`Session::navigator_table`]); else as the project prints it.
-    point: bool,
+    /// Whether the table is the one the command line prints and the round-trip export writes and reads back
+    /// ([`Session::navigator_table`]): a measured number with a point whatever the project sets, and a text of the
+    /// project's as its pages print it; else both as the window shows them.
+    export: bool,
 }
 
 impl Builder {
@@ -720,8 +721,9 @@ impl Session {
     /// merge evidence (the manifest's `merged`, a git merge or rebase in progress, `--after-merge`): a
     /// change of that evidence without a new revision shows at the next revision.
     ///
-    /// Its words are English and its measured numbers are written with a point whatever the project sets: the command
-    /// line prints it and the round-trip export writes it and reads it back.
+    /// Its words are English, the project's texts in the language its pages print, and its measured numbers are written
+    /// with a point whatever the project sets: the command line prints it and the round-trip export writes it and reads
+    /// it back.
     pub fn navigator_table(&self, kind: NavKind) -> NavTable {
         self.texts_of(kind, true).render(crate::Text::english)
     }
@@ -738,20 +740,20 @@ impl Session {
         let mut b = Builder {
             nodes: Vec::new(),
             keys: BTreeSet::new(),
-            point: false,
+            export: false,
         };
         let q = self.query();
         structure_table(&q, &mut b, show_all_aspects);
         b.finish(NavKind::Structure, rev)
     }
 
-    /// The table of `kind` in texts, a measured number written with a point when `point` ([`Builder::point`]).
-    fn texts_of(&self, kind: NavKind, point: bool) -> NavTable<crate::Text> {
+    /// The table of `kind` in texts, those of an export when `export` ([`Builder::export`]).
+    fn texts_of(&self, kind: NavKind, export: bool) -> NavTable<crate::Text> {
         let rev = self.world().rev.0;
         let mut b = Builder {
             nodes: Vec::new(),
             keys: BTreeSet::new(),
-            point,
+            export,
         };
         let q = self.query();
         match kind {
@@ -991,7 +993,7 @@ fn row_segment(id: &ew_reports::RowId) -> String {
     id.to_string().replace('/', ",")
 }
 
-/// The cells of row `i` of `set` as the list prints them without a language, except the columns `words`, whose cells
+/// The cells of row `i` of `set` as the project's lists print them, except the columns `words`, whose cells
 /// are the program's words (a device's kind, a terminal's state): those read in every language of the list texts.
 fn report_cells(q: &Q, set: &ew_reports::RowSet, i: usize, words: &[&str]) -> Vec<crate::Text> {
     let worded: Vec<usize> = words.iter().filter_map(|k| set.column(k)).collect();
@@ -1095,7 +1097,7 @@ mod tests {
         let mut b = Builder {
             nodes: Vec::new(),
             keys: BTreeSet::new(),
-            point: false,
+            export: false,
         };
         let push = |b: &mut Builder, parent, segment: &str| {
             let label = crate::Text::bare(crate::TextArg::Plain(segment.into()));

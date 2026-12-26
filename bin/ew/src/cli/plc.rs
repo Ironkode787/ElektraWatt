@@ -96,7 +96,7 @@ pub(super) fn run_plc_export(word: &str, a: &PlcExportCli, io: &mut Io<'_>) -> i
         config: a.config.clone(),
         stations: a.station.clone(),
         date,
-        lang: a.lang.clone().or_else(|| session.source_language()),
+        lang: a.lang.clone(),
         ..PlcOptions::default()
     };
     let export = match session.plc_export(format, &options) {
@@ -317,7 +317,7 @@ pub(super) fn run_plc_import(schema: &str, a: &PlcImportCli, io: &mut Io<'_>) ->
     let options = PlcOptions {
         config: a.config.clone(),
         date,
-        lang: a.lang.clone().or_else(|| session.source_language()),
+        lang: a.lang.clone(),
         complete: a.complete,
         resolutions: resolutions.unwrap_or_default(),
         ..PlcOptions::default()

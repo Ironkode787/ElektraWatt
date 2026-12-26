@@ -709,7 +709,7 @@ impl Query for MediumRows {
             let mut consumers: Vec<Id<Device>> = consumers.into_iter().collect();
             consumers.sort_by_key(|d| natural_key(&short_tag(q, *d)));
             rows.push((
-                m.name.neutral_or_first().unwrap_or_default().to_owned(),
+                crate::printed_text(q, &m.name).to_owned(),
                 MediumRow {
                     medium: id,
                     sources,

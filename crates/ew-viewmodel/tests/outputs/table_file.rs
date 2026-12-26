@@ -955,7 +955,7 @@ fn a_file_of_another_project_is_refused() {
 
 /// Output ▸ Workshop ▸ Export list… writes the list on show by the one writer the package calls (`list_output`):
 /// greyed with its reason on a schematic page; on the wire list's page an Excel file of the columns its page prints,
-/// in Dutch for a Dutch project, and a CSV in English; a file that exists is replaced only when asked; a list page's
+/// in Dutch for a Dutch project, and a CSV with English headings; a file that exists is replaced only when asked; a list page's
 /// menu offers it.
 #[test]
 fn export_list_writes_the_list_on_show() {

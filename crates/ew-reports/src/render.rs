@@ -22,7 +22,7 @@ use ew_derive::{
     folio_label,
 };
 use ew_ids::Id;
-use ew_mltext::{LangTag, MlText, NaturalKey, natural_key};
+use ew_mltext::{LangTag, NaturalKey, natural_key};
 use ew_schema::{Device, OrderUnit, Unit};
 use ew_units::Dec3;
 
@@ -41,8 +41,8 @@ pub enum TagForm {
 /// The context of one rendering.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct RenderOptions {
-    /// The output language; `None` prints neutral text and the decimal separator of the project's formatting
-    /// settings (the point when it sets none).
+    /// The output language; `None`: the words in the project's language ([`ew_derive::print_language`]) and the decimal
+    /// separator of its formatting settings (the point when it sets none), as a CSV and the window's tables have them.
     pub lang: Option<LangTag>,
     /// The form of tags.
     pub tag_form: TagForm,
@@ -84,12 +84,14 @@ pub(crate) fn render_for_pagination(q: &Q, cell: &Cell, opts: &RenderOptions) ->
 }
 
 fn render_with(q: &Q, cell: &Cell, opts: &RenderOptions, paginate: bool) -> String {
+    let lang = opts.lang.clone().or_else(|| ew_derive::print_language(q));
+    let words = |t: &ew_l10n::Text| crate::words::text(t, lang.as_ref());
     match cell {
-        Cell::Text(ml) => text(ml, opts.lang.as_ref()),
+        Cell::Text(ml) => ew_derive::text_in(ml, lang.as_ref()).to_owned(),
         Cell::Ident(s) | Cell::Address(s) => s.clone(),
-        Cell::Named(n) => n.print(q, opts.lang.as_ref(), &heading(q, opts)),
+        Cell::Named(n) => n.print(q, lang.as_ref(), &heading(q, opts)),
         Cell::Number(n) => n.to_string(),
-        Cell::Bool(b) => words(&if *b { text!("cell-yes") } else { text!("cell-no") }, opts),
+        Cell::Bool(b) => words(&if *b { text!("cell-yes") } else { text!("cell-no") }),
         Cell::Tag(id) => tag(q, *id, opts, &heading(q, opts)),
         Cell::Folio(p) => folio_with(q, *p, paginate),
         Cell::Folios(ps) => folios_with(q, ps, paginate),
@@ -104,7 +106,7 @@ fn render_with(q: &Q, cell: &Cell, opts: &RenderOptions, paginate: bool) -> Stri
                 _ => decimal(*v, comma),
             };
             if is_piece(unit) {
-                return format!("{n} {}", words(&text!("cell-piece"), opts));
+                return format!("{n} {}", words(&text!("cell-piece")));
             }
             match unit_symbol(unit) {
                 "" => n,
@@ -119,32 +121,18 @@ fn render_with(q: &Q, cell: &Cell, opts: &RenderOptions, paginate: bool) -> Stri
         }
         Cell::Tbd => match &opts.tbd {
             Some(own) => own.clone(),
-            None => words(&text!("cell-tbd"), opts),
+            None => words(&text!("cell-tbd")),
         },
-        Cell::Missing(reason) => words(
-            &match reason {
-                MissingReason::Length => text!("cell-length-missing"),
-                MissingReason::Part => text!("cell-part-missing"),
-                MissingReason::CrossSection => text!("cell-cross-section-missing"),
-                MissingReason::Colour => text!("cell-colour-missing"),
-                MissingReason::Manufacturer => text!("cell-manufacturer-missing"),
-            },
-            opts,
-        ),
+        Cell::Missing(reason) => words(&match reason {
+            MissingReason::Length => text!("cell-length-missing"),
+            MissingReason::Part => text!("cell-part-missing"),
+            MissingReason::CrossSection => text!("cell-cross-section-missing"),
+            MissingReason::Colour => text!("cell-colour-missing"),
+            MissingReason::Manufacturer => text!("cell-manufacturer-missing"),
+        }),
         Cell::Stale(v, _) => format!("≈ {}", render_with(q, v, opts, paginate)),
         Cell::Empty => String::new(),
     }
-}
-
-/// The program's own word of a cell in the output language (English without one).
-fn words(t: &ew_l10n::Text, opts: &RenderOptions) -> String {
-    crate::words::text(t, opts.lang.as_ref())
-}
-
-/// The text in `lang` (`ew_derive::text_in`: the neutral text, else that language, else its language, else the first
-/// language's text, else "").
-fn text(ml: &MlText, lang: Option<&LangTag>) -> String {
-    ew_derive::text_in(ml, lang).to_owned()
 }
 
 /// The structure that the reader has before him where a list names a device ([`ew_derive::list_tag`]): the page's, the

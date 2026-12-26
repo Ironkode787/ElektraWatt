@@ -579,7 +579,7 @@ fn the_printed_air_lists_cut_no_text_and_print_at_one_size() {
     assert!(offered.contains("air_min") && !offered.contains("tubes"));
     assert_eq!(
         ew_reports::csv::row_texts(&q, &set, head)[0],
-        "Compressed air · 6 bar · 19.6 Nl/min · from +CAB-201X1:1"
+        "Compressed air · 6 bar · 19,6 Nl/min · vanaf +CAB-201X1:1"
     );
 }
 

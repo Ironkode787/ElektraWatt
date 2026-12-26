@@ -16,7 +16,7 @@
 use std::fmt::{self, Write as _};
 use std::ops::Range;
 
-use ew_derive::PageRef;
+use ew_derive::{PageRef, Q};
 use ew_ids::{Id, Uuid};
 use ew_l10n::Text;
 use ew_mltext::MlText;
@@ -239,7 +239,7 @@ impl ColumnDef {
 
     /// The text a row of one's own (`AddedRow::cells`) holds for this column: under its key, else under its former keys,
     /// those present joined by a space in the order the column names them; `None` when it holds none.
-    pub fn stored_text(&self, cells: &std::collections::BTreeMap<String, MlText>) -> Option<MlText> {
+    pub fn stored_text(&self, q: &Q, cells: &std::collections::BTreeMap<String, MlText>) -> Option<MlText> {
         if let Some(t) = cells.get(&self.key).filter(|t| !t.is_empty()) {
             return Some(t.clone());
         }
@@ -247,7 +247,7 @@ impl ColumnDef {
             .former
             .iter()
             .filter_map(|k| cells.get(*k))
-            .map(|t| ew_derive::text_in(t, None).trim())
+            .map(|t| ew_derive::printed_text(q, t).trim())
             .filter(|t| !t.is_empty())
             .collect();
         (!parts.is_empty()).then(|| MlText::neutral(&parts.join(" ")))

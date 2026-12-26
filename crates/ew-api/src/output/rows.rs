@@ -418,7 +418,7 @@ fn bom_set(q: &Q, block: &ReportBlock, mode: BomMode) -> RowSet {
     arranged(
         q,
         block,
-        with_added_rows(PartsSummary.rows_in_mode(q, mode), [block]),
+        with_added_rows(q, PartsSummary.rows_in_mode(q, mode), [block]),
     )
 }
 
@@ -504,7 +504,7 @@ pub(crate) fn file_rows(q: &Q, kind: &ReportKind) -> Option<RowSet> {
         return Some(rows);
     }
     let blocks = kind.name().map(|k| blocks_of_kind(q, k)).unwrap_or_default();
-    let rows = with_added_rows(rows, blocks.iter().map(|(_, b)| &**b));
+    let rows = with_added_rows(q, rows, blocks.iter().map(|(_, b)| &**b));
     let nowhere = |id: &AnyId| {
         (blocks.iter()).all(|(_, b)| b.manual.exclude.contains(id) && !b.manual.include.contains(id))
     };
@@ -848,7 +848,7 @@ pub fn row_output(
 /// The form of a list for people ([`list_output`]).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum ListFormat {
-    /// A CSV in a preset, in English.
+    /// A CSV in a preset, in the project's language under English headings.
     Csv(CsvOptions),
     /// An Excel file in the project's language, dated by this date.
     Xlsx(DateTime),

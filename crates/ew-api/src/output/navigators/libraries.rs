@@ -18,7 +18,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use ew_derive::Q;
+use ew_derive::{Q, printed_text};
 use ew_ids::{Id, Uuid};
 use ew_mltext::MlText;
 use ew_schema::{Device, FormDef, FormKind, Kind, LibCopy, LibDocument, LibRef, MacroDef, MacroKind, Sha256};
@@ -161,11 +161,6 @@ fn macro_kind(k: &MacroKind) -> (&'static str, crate::Text) {
         MacroKind::Symbol => ("symbol", text!("lib-macro-symbol")),
         MacroKind::Unknown(_) => ("other", text!("lib-macro-other")),
     }
-}
-
-/// A text in the neutral language, else its first.
-fn text(t: &MlText) -> String {
-    t.neutral_or_first().unwrap_or_default().to_owned()
 }
 
 /// The words of a library's index state.
@@ -344,7 +339,7 @@ pub(crate) fn copy_name(q: &Q, kind: Kind, copy: Uuid) -> Option<String> {
             .get(Id::from_uuid(copy))
             .map(|c| c.item.part_number.to_string()),
         Kind::Symbol => q.symbols().get(Id::from_uuid(copy)).and_then(|c| {
-            let name = text(&c.item.name);
+            let name = printed_text(q, &c.item.name).to_owned();
             if name.is_empty() {
                 key(c, |i| &i.meta)
             } else {
@@ -362,12 +357,12 @@ pub(crate) fn copy_name(q: &Q, kind: Kind, copy: Uuid) -> Option<String> {
         Kind::Manufacturer => q
             .manufacturers()
             .get(Id::from_uuid(copy))
-            .map(|c| text(&c.item.name)),
+            .map(|c| printed_text(q, &c.item.name).to_owned()),
         Kind::Macro => q
             .table::<LibCopy<MacroDef>>()
             .get(Id::from_uuid(copy))
             .and_then(|c| {
-                let name = text(&c.item.name);
+                let name = printed_text(q, &c.item.name).to_owned();
                 if name.is_empty() {
                     key(c, |i| &i.meta)
                 } else {
@@ -388,7 +383,7 @@ pub(crate) fn copy_name(q: &Q, kind: Kind, copy: Uuid) -> Option<String> {
 
 /// The devices of a macro's first variant as the detail lists them: `-<letter><counter>` and the function text, in
 /// fragment order.
-fn macro_devices(m: &MacroDef) -> Vec<String> {
+fn macro_devices(q: &Q, m: &MacroDef) -> Vec<String> {
     let Some(variant) = m.variants.first() else {
         return Vec::new();
     };
@@ -403,7 +398,7 @@ fn macro_devices(m: &MacroDef) -> Vec<String> {
             if let Some(c) = d.tag.counter {
                 tag.push_str(&c.to_string());
             }
-            let function = text(&d.function_text);
+            let function = printed_text(q, &d.function_text);
             if function.is_empty() {
                 tag
             } else {
@@ -484,10 +479,10 @@ pub struct MacroDetail {
 }
 
 impl MacroDetail {
-    fn of(c: &LibCopy<MacroDef>, library: crate::Text, reference: Option<LibRef>) -> MacroDetail {
+    fn of(q: &Q, c: &LibCopy<MacroDef>, library: crate::Text, reference: Option<LibRef>) -> MacroDetail {
         MacroDetail {
-            name: text(&c.item.name),
-            description: text(&c.item.description),
+            name: printed_text(q, &c.item.name).to_owned(),
+            description: printed_text(q, &c.item.description).to_owned(),
             kind: macro_kind(&c.item.kind).1,
             key: c
                 .item
@@ -499,7 +494,7 @@ impl MacroDetail {
             version: c.version.clone(),
             library,
             thumbnail: c.item.thumbnail,
-            devices: macro_devices(&c.item),
+            devices: macro_devices(q, &c.item),
             variables: macro_variables(&c.item),
             value_sets: c.item.value_sets.iter().map(|v| v.name.to_string()).collect(),
             variable_fields: c
@@ -582,6 +577,7 @@ impl Session {
                 .find(|d| matches!(d, LibDocument::Macro(c) if c.item_id.as_uuid() == item))?;
             let LibDocument::Macro(c) = doc else { return None };
             return Some(MacroDetail::of(
+                &self.query(),
                 &c,
                 crate::parts::library_words(&info),
                 Some(installed(library, item)),
@@ -601,6 +597,7 @@ impl Session {
                 {
                     let reference = installed(info.id, c.item_id.as_uuid());
                     return Some(MacroDetail::of(
+                        &self.query(),
                         &c,
                         crate::parts::library_words(&info),
                         Some(reference),
@@ -615,7 +612,7 @@ impl Session {
     fn held_macro(&self, copy: Uuid) -> Option<MacroDetail> {
         let q = self.query();
         let c = q.table::<LibCopy<MacroDef>>().get(Id::from_uuid(copy))?.clone();
-        Some(MacroDetail::of(&c, in_project(), None))
+        Some(MacroDetail::of(&q, &c, in_project(), None))
     }
 
     /// The sheet Properties shows of a library item a navigator row selected by its copy ID (`copy`), which is no record
@@ -918,6 +915,7 @@ impl Session {
                 listed.insert(c.id.as_uuid());
                 let segment = format!("macro:{}:{}", lib.id, c.item_id.as_uuid());
                 macro_row(
+                    q,
                     b,
                     tnode,
                     &segment,
@@ -940,7 +938,7 @@ impl Session {
         let gnode = project_group(b);
         for c in held {
             let segment = format!("held:{}", c.id.as_uuid());
-            macro_row(b, gnode, &segment, &c, in_project(), None, state(&c));
+            macro_row(q, b, gnode, &segment, &c, in_project(), None, state(&c));
         }
     }
 
@@ -1108,7 +1106,9 @@ fn project_group(b: &mut Builder) -> u32 {
 /// One macro row: its name, kind, version, library, device and variable counts; the facets `kind:macro`,
 /// `kind:<window|page|symbol|other>` and `tier:<name>`; for a macro the project holds, `state:<code>` (`current` for a
 /// current copy) and the state's badge ([`copy_state`]'s code, none when current).
+#[allow(clippy::too_many_arguments)]
 fn macro_row(
+    q: &Q,
     b: &mut Builder,
     parent: u32,
     segment: &str,
@@ -1117,14 +1117,14 @@ fn macro_row(
     tier: Option<Tier>,
     state: Option<&'static str>,
 ) {
-    let name = text(&c.item.name);
+    let name = printed_text(q, &c.item.name).to_owned();
     let (code, kind) = macro_kind(&c.item.kind);
     let cells = vec![
         plain(name.clone()),
         kind,
         plain(c.version.clone()),
         library,
-        plain(macro_devices(&c.item).len().to_string()),
+        plain(macro_devices(q, &c.item).len().to_string()),
         plain(c.item.variables.len().to_string()),
     ];
     let mut facets = vec![

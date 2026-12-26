@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use ew_derive::Q;
+use ew_derive::{Q, printed_text, short_tag};
 use ew_ids::{Id, Uuid};
 use ew_mltext::{NaturalKey, natural_key};
 use ew_schema::Device;
@@ -18,7 +18,6 @@ use super::{
     folios, group, plain, row_entity, row_segment, sorted,
 };
 use crate::{Session, Text};
-use ew_derive::short_tag;
 
 /// The fluid lines of the nets that carry `medium` (its zones, doc 11 §5.3), sorted.
 pub(super) fn medium_lines(q: &Q, medium: Id<ew_schema::Medium>) -> Vec<Uuid> {
@@ -92,7 +91,7 @@ pub(super) fn fluid_table(q: &Q, b: &mut Builder) {
     if let Some(set) = ew_reports::project_rows(q, &ew_schema::ReportKind::TubeList, None) {
         for (i, r) in set.rows.iter().enumerate() {
             if let (ew_reports::RowKind::Data, Some(record)) = (&r.kind, row_entity(&r.id, 0)) {
-                cells.insert(record, texts_in(q, &set, i));
+                cells.insert(record, texts_in(q, &set, i, b.export));
             }
         }
     }
@@ -256,9 +255,15 @@ pub(super) fn fluid_table(q: &Q, b: &mut Builder) {
 }
 
 /// The printed cells of row `i` of `set`, each in every language of the list texts (a port role, a line kind, a
-/// length source).
-fn texts_in(q: &Q, set: &ew_reports::RowSet, i: usize) -> Vec<Text> {
-    set.rows[i].cells.iter().map(|c| cell_words(q, c)).collect()
+/// length source); in an `export` a function text and a medium, the project's own texts, as its pages print them.
+fn texts_in(q: &Q, set: &ew_reports::RowSet, i: usize, export: bool) -> Vec<Text> {
+    let own = ["function", "medium"].map(|key| set.column(key).filter(|_| export));
+    (set.rows[i].cells.iter().enumerate())
+        .map(|(c, cell)| match cell {
+            ew_reports::Cell::Text(text) if own.contains(&Some(c)) => plain(printed_text(q, text)),
+            _ => cell_words(q, cell),
+        })
+        .collect()
 }
 
 /// The tube table (doc 11 §7, FR-FLU-011): the tube list's rows (`tube_list`), one per tube, its effective tube spec
@@ -277,7 +282,7 @@ pub(super) fn tubes_table(q: &Q, b: &mut Builder) {
         let Some(record) = row_entity(&r.id, 0) else {
             continue;
         };
-        let texts = texts_in(q, &set, i);
+        let texts = texts_in(q, &set, i, b.export);
         let label = cell_text(&set, &texts, "tag");
         let drawables = sorted(
             connection_drawable(q, &folios, Id::from_uuid(record))
@@ -328,7 +333,7 @@ pub(super) fn actuators_table(q: &Q, b: &mut Builder) {
         let Some(record) = row_entity(&r.id, 0) else {
             continue;
         };
-        let mut texts = texts_in(q, &set, i);
+        let mut texts = texts_in(q, &set, i, b.export);
         // The sensor part, where the printed list has the tubes: the part of the row's sensors, the first by position.
         let device = Id::from_uuid(record);
         let part = rows
@@ -448,7 +453,7 @@ pub(super) fn air_table(q: &Q, b: &mut Builder) {
         if r.kind == ew_reports::RowKind::GroupFooter {
             continue;
         }
-        let mut texts = texts_in(q, &set, i);
+        let mut texts = texts_in(q, &set, i, b.export);
         let segment = row_segment(&r.id);
         let name = match r.id.0.first() {
             Some(ew_reports::RowKey::Name(n)) => n.as_str(),
@@ -467,7 +472,11 @@ pub(super) fn air_table(q: &Q, b: &mut Builder) {
                         .map(|m| m.name.clone())
                 });
                 if let (Some(c), Some(name)) = (set.column("consumer"), medium) {
-                    texts[c] = cell_words(q, &ew_reports::Cell::Text(name));
+                    texts[c] = if b.export {
+                        plain(printed_text(q, &name))
+                    } else {
+                        cell_words(q, &ew_reports::Cell::Text(name))
+                    };
                 }
                 (
                     NavRole::Medium,
@@ -592,7 +601,7 @@ pub(super) fn media_table(q: &Q, b: &mut Builder) {
         let Some(record) = row_entity(&r.id, 0) else {
             continue;
         };
-        let texts = texts_in(q, &set, i);
+        let texts = texts_in(q, &set, i, b.export);
         let label = cell_text(&set, &texts, "medium");
         let n = b.push(
             None,

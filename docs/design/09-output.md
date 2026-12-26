@@ -263,7 +263,9 @@ Every report block and navigator table exports from its `RowSet` with exactly th
   project's language: its neutral text, else the string of that language (or of its language, `nl` for `nl-NL`), else
   English's, else the first language's in tag order. A text in many languages (a QElectroTech element's name: `ar`,
   `cs`, `de`, `en` …, a maker's description in two dozen) thus prints in English where the project names no language
-  or the text lacks it, not in the first of them. The window reads a part's description by the same rule: Parts' card
+  or the text lacks it, not in the first of them. Every page, list, table and file the program writes asks this rule in
+  the project's language, and a project that names none prints a text without a language as it is, else in English, else
+  in the first of its languages (`ew_derive::printed_text`). The window reads a part's description by the same rule: Parts' card
   in the project's language (with no project open, the window's), a description typed there written in that language
   and the others kept; a text of the window's words in the window's language.
 - **Language-independent pagination.** With the default fixed-height rows (§3.2), every language yields the same

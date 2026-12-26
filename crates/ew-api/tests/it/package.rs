@@ -68,7 +68,7 @@ fn one_of_kind<'a>(entries: &'a [Entry], kind: &str) -> &'a Entry {
 }
 
 /// The text of every page of the PDF `bytes`.
-fn pdf_texts(bytes: &[u8]) -> Vec<String> {
+pub(crate) fn pdf_texts(bytes: &[u8]) -> Vec<String> {
     let bytes: Arc<[u8]> = Arc::from(bytes);
     let pages = ew_scene::pdf_text::pdf_page_labels(Arc::clone(&bytes))
         .expect("a PDF")

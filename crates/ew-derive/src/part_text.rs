@@ -127,11 +127,11 @@ pub fn manufacturer_copy(q: &Q, m: &LibRef) -> Option<Arc<LibCopy<Manufacturer>>
 }
 
 /// The printed name of a manufacturer reference: the name of the embedded manufacturer copy it
-/// resolves to (its neutral text, else its first language); without a copy, the `key` member a file written before
+/// resolves to, as the project's pages print it; without a copy, the `key` member a file written before
 /// manufacturer copies keeps on the reference; else empty.
 pub fn manufacturer_name(q: &Q, m: &LibRef) -> String {
     if let Some(copy) = manufacturer_copy(q, m) {
-        return copy.item.name.neutral_or_first().unwrap_or_default().to_owned();
+        return crate::printed_text(q, &copy.item.name).to_owned();
     }
     m.extra
         .get("key")

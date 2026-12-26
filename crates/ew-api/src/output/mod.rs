@@ -33,7 +33,7 @@
 //! writer (`written`). The phases are one function for both ([`export_pages_with`] runs it without the job's controller), so the job's
 //! bytes are the synchronous export's on the same revision. No pool and no memo snapshot in the job.
 //!
-//! **Metadata** ([`pdf_options`], doc 09 §4.3). Title: the project description (neutral). Creator: `ElektraWatt
+//! **Metadata** ([`pdf_options`], doc 09 §4.3). Title: the project description, in the project's language. Creator: `ElektraWatt
 //! <version>`. Date (FR-OUT-026): the caller's (`SOURCE_DATE_EPOCH` in the CLI), else the model's edited date, else
 //! its created date, else 1980-01-01; never the wall clock. Document ID: krilla's hash of the text
 //! `ew-pdf/1 <project id> <derivation profile> <date> <pages>[ mono] ew <version> sha256:<digest>` (doc 09 §4.3
@@ -1169,7 +1169,7 @@ pub fn pdf_options(
     let selection = labels.map_or_else(|| "all".to_owned(), |l| l.join(","));
     let mono = if options.monochrome { " mono" } else { "" };
     PdfOptions {
-        title: Some(view::neutral(&q.project().master.description)),
+        title: Some(ew_derive::printed_text(q, &q.project().master.description).to_owned()),
         creator: Some(format!("ElektraWatt {}", env!("CARGO_PKG_VERSION"))),
         monochrome: options.monochrome,
         document_id: format!(

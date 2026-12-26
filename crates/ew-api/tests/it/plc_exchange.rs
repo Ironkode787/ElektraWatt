@@ -1741,8 +1741,9 @@ fn row_of<'a>(rows: &'a mut [Vec<String>], symbol: &str) -> &'a mut Vec<String> 
     rows.iter_mut().find(|r| r[0] == symbol).expect("the row")
 }
 
-/// Doc 10 §4.5: a comment of several languages is never replaced whole by one value. A table's
-/// comment without a language is a conflict that keeps the languages and cannot be taken; a table in a language
+/// Doc 10 §4.5: a comment of several languages is never replaced whole by one value. A table
+/// is in the project's language where none is asked for. In a project without a language an edited comment is a
+/// conflict that keeps the languages and cannot be taken; a table in a language
 /// gives its comment to that language only (its own form of it, `nl-NL` for `nl`), and a cell that prints another
 /// language's text for want of its own comes back as no change, also once that text changed in the project.
 #[test]
@@ -1760,6 +1761,24 @@ fn a_comment_in_one_language_never_replaces_the_others() {
         }),
     );
     let comment = |s: &Session| s.query().table::<Channel>().get(channel).unwrap().comment.clone();
+    let table = export(&mut s, PlcFormat::TiaXlsx);
+    assert_eq!(import(&s, &table).plan.changes, []);
+    let edited = edited_table(&table, |rows| {
+        let cell = &mut row_of(rows, FIRST)[4];
+        assert_eq!(cell, "Feed", "the project's language, English");
+        *cell = "Infeed".to_owned();
+    });
+    let applied = import(&s, &edited).apply;
+    bulk(&mut s, &applied);
+    assert_eq!(comment(&s).get(&"en-GB".parse().unwrap()), Some("Infeed"));
+    assert_eq!(comment(&s).get(&"nl-NL".parse().unwrap()), Some("Toevoer"));
+    s.undo(&Origin::Gui).expect("the import undone");
+
+    let none = AnyCommand {
+        name: "project.settings.set".into(),
+        params: json!({"member": "languages", "value": null}),
+    };
+    bulk(&mut s, &none);
     let table = export(&mut s, PlcFormat::TiaXlsx);
     let neutral = edited_table(&table, |rows| row_of(rows, FIRST)[4] = "Changed".to_owned());
     let back = import(&s, &neutral);

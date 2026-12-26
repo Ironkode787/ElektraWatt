@@ -7,8 +7,8 @@
 //! function over [`RowSet`]. The `ew` dialect is: UTF-8, LF line ends,
 //! a header line, a field quoted exactly when it contains `,`, `"`, LF or CR or begins or ends with a space,
 //! quotes doubled. The first column is `row`: `data` for a data row and `heading` for every other kind; the
-//! other columns are the block's columns, headed by their neutral labels and holding the printed cells (a gauge as
-//! given, `14 AWG`, where a page prints its area too) ([`crate::render::render`] in neutral language).
+//! other columns are the block's columns, headed by their English labels and holding the printed cells (a gauge as
+//! given, `14 AWG`, where a page prints its area too) in the project's language ([`crate::render::render`]).
 //!
 //! **The presets** ([`table_csv`] over a [`Table`]): `excel-nl` (`;`, a decimal comma in number cells,
 //! a UTF-8 byte-order mark, CR LF), `excel-en` (`,`, a decimal point, a byte-order mark, CR LF) and `rfc4180` (`,`,
@@ -35,7 +35,7 @@ pub fn csv_field(s: &str) -> String {
     }
 }
 
-/// The printed cells of row `i` of `set` (neutral language, no page); a gauge as given, as every export writes it
+/// The printed cells of row `i` of `set` (in the project's language, no page); a gauge as given, as every export writes it
 /// ([`QtyUnit::Gauge`]).
 pub fn row_texts(q: &Q, set: &RowSet, i: usize) -> Vec<String> {
     texts(q, set, i, &RenderOptions::default())

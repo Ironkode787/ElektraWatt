@@ -246,7 +246,7 @@ pub fn box_caption(q: &Q, b: &StructureBox) -> String {
     let mut out = b
         .caption
         .as_ref()
-        .map(|c| c.neutral_or_first().unwrap_or_default().to_owned())
+        .map(|c| crate::printed_text(q, c).to_owned())
         .unwrap_or_default();
     if let Some(e) = b.external {
         let ext = crate::xref::external_text(q, e);
@@ -282,7 +282,7 @@ pub fn symbol_bound_text(q: &Q, page: Id<Page>, rep: Id<Representation>, bind: &
         .device?;
     let d = q.devices().get(device)?;
     match bind {
-        "device.function_text" => Some(crate::text_in(&d.function_text, None).to_owned()),
+        "device.function_text" => Some(crate::printed_text(q, &d.function_text).to_owned()),
         "strip.tag" => {
             let strip = d.aspects.terminal.as_ref()?.strip;
             Some(q.get::<DisplayedTag>((strip, page)).as_ref().clone())

@@ -419,7 +419,7 @@ block… on it.
 ### Export list…
 
 In the Workshop group, and in the menu of a list's page. Writes the list on show as a file: an Excel file in the
-project's language, or, for a name that ends in `.csv`, a CSV in English for a program, the same file `ew export
+project's language, or, for a name that ends in `.csv`, a CSV with English headings for a program, the same file `ew export
 report --block` writes. Greyed while no list page is shown.
 
 ### Rework list…

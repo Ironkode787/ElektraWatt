@@ -252,9 +252,9 @@ without named by its address (`I0_1`):
 
 - The path is `SymbolPolicy.tag_table`. HMI flags are a configuration-project setting; their TIA defaults are
   unverified.
-- The comment is printed as pages and lists print a text (`MlText::text_in`): in the project's language, which the
-  window and the `ew` program give, or in `--lang`; a text without it prints in English, else in its first language. The PLCopen file's
-  documentation is the same. On re-import a cell as the export printed it changes nothing; an edited one is the
+- The comment is printed as pages and lists print a text (`MlText::text_in`, [09](09-output.md) §4.7): in the project's
+  language, or in the one `--lang` names; a text without it prints in English, else in its first language. The PLCopen
+  file's documentation is the same. On re-import a cell as the export printed it changes nothing; an edited one is the
   comment in the table's language, and the other languages are untouched.
 
 - **Import** matches by Name, then by Logical Address, and previews like §4.4 with the same snapshot. Tags without a

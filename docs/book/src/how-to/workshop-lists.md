@@ -131,7 +131,7 @@ the Output tab.
     **Export…** then asks for the file.
 17. To hand one list over as a file, open its page and choose **Output ▸ Workshop ▸ Export list…** (also in the
     menu of the list's page). It writes the columns the page prints, one row per wire, as an Excel file in the project's
-    language, or, for a file name that ends in `.csv`, a CSV in English for a program. A size or a length is a number
+    language, or, for a file name that ends in `.csv`, a CSV with English headings for a program. A size or a length is a number
     under a heading that carries its unit, such as "Length mm". The package holds every workshop list as such an Excel
     file
     ([Export the labels, the drilling drawings and the package](workshop-package.md)), and on the command line

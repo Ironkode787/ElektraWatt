@@ -63,25 +63,29 @@ impl Query for BlockRows {
         if is_toc(block) || !rows.is_derived() {
             return Arc::new(rows);
         }
-        Arc::new(arranged(q, block, with_added_rows(rows, [&**block])))
+        Arc::new(arranged(q, block, with_added_rows(q, rows, [&**block])))
     }
 }
 
-/// `rows` with the added rows of `blocks` after them (doc 09 §3.8), for a page and a file alike: each a data row of its texts by column key (a column
-/// it does not name empty), keyed `n:added/i:<k>` by its place in the list, linking nowhere. A text in a column of
+/// `rows` with the added rows of `blocks` after them (doc 09 §3.8), for a page and a file alike: each a data row of its
+/// texts by column key (a column it does not name empty), keyed `n:added/i:<k>` by its place in the list, linking nowhere. A text in a column of
 /// identifiers or addresses is one of them, a whole number in a column of numbers is that number, so that the block's
 /// sorting places the row among the model's rows; every other text is a text cell.
-pub fn with_added_rows<'b>(mut rows: RowSet, blocks: impl IntoIterator<Item = &'b ReportBlock>) -> RowSet {
+pub fn with_added_rows<'b>(
+    q: &Q,
+    mut rows: RowSet,
+    blocks: impl IntoIterator<Item = &'b ReportBlock>,
+) -> RowSet {
     let added = blocks.into_iter().flat_map(|b| &b.added_rows);
     for (k, added) in added.enumerate() {
         let cells = rows
             .columns
             .iter()
             .map(|c| {
-                let Some(text) = c.stored_text(&added.cells) else {
+                let Some(text) = c.stored_text(q, &added.cells) else {
                     return Cell::Empty;
                 };
-                let plain = ew_derive::text_in(&text, None).trim().to_owned();
+                let plain = ew_derive::printed_text(q, &text).trim().to_owned();
                 match c.ty {
                     CellType::Ident => Cell::Ident(plain),
                     CellType::Address => Cell::Address(plain),

@@ -105,7 +105,7 @@ pub(super) fn blocks_table(q: &Q, b: &mut Builder) {
                         text!(
                             "nav-section",
                             n.to_string(),
-                            crate::output::view::neutral(&s.title)
+                            ew_derive::printed_text(q, &s.title).to_owned()
                         ),
                     ),
                     _ => ("section:front".to_owned(), text!("nav-front-matter")),
@@ -167,10 +167,10 @@ pub(in crate::output) fn unprinted_kind(q: &Q, id: Id<ew_schema::ReportBlock>) -
     not_printed(&q.get::<PageOrder>(()).shown_entries(), id).then(|| kind_word(&block.source))
 }
 
-/// The title a report block's row of the Report blocks list reads: its stored title in its neutral text without the page
+/// The title a report block's row of the Report blocks list reads: its stored title as the pages print it, without the page
 /// placeholders (a legend's `{layout}` filled in); empty for a block without a title, which its kind's name stands for.
 fn listed_title(q: &Q, block: &ew_schema::ReportBlock) -> String {
-    display_title_of(q, block, &crate::output::view::neutral(&block.title))
+    display_title_of(q, block, ew_derive::printed_text(q, &block.title))
 }
 
 /// The name of `block` as its row of the Report blocks list reads it ([`listed_title`]), its kind's name in the language

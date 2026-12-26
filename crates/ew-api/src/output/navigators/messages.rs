@@ -29,7 +29,7 @@ impl Session {
         let mut b = Builder {
             nodes: Vec::new(),
             keys: std::collections::BTreeSet::new(),
-            point: false,
+            export: false,
         };
         let q = self.query();
         self.messages_table(

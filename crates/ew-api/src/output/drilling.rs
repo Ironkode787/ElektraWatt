@@ -382,10 +382,10 @@ impl Session {
             {
                 // The project as its title block names it: its reference, else its description.
                 let master = &q.project().master;
-                let project = master
-                    .project_ref
-                    .as_ref()
-                    .map_or_else(|| super::view::neutral(&master.description), ToString::to_string);
+                let project = master.project_ref.as_ref().map_or_else(
+                    || ew_derive::printed_text(&q, &master.description).to_owned(),
+                    ToString::to_string,
+                );
                 let revision = ew_derive::current_revision(&q)
                     .map(|r| r.label.to_string())
                     .unwrap_or_default();

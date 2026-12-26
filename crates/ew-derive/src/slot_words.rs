@@ -14,7 +14,7 @@ use ew_schema::{
 
 use crate::{
     DisplayedTag, FieldText, FunctionCps, PlcAddressText, Q, RepAnchorCell, XrefTextOf, main_part,
-    manufacturer_name, printed_text, text_in,
+    manufacturer_name, printed_text,
 };
 
 /// The words of text slot `i` of `def`, the symbol `rep` is drawn with on `page`; `None` where it has none. The page
@@ -76,7 +76,7 @@ pub fn slot_words(
             // valve's tracked target, else the valve's own. A mounted cylinder sensor without a text of its own prints
             // the automatic one ("Clamp 1 retracted").
             _ => {
-                let own = match (dev.map(|d| text_in(&d.function_text, None).to_owned()), device) {
+                let own = match (dev.map(|d| printed_text(q, &d.function_text).to_owned()), device) {
                     (Some(t), Some(d)) if t.is_empty() => {
                         Some(printed_text(q, &crate::auto_function_text(q, d)).to_owned())
                     }
@@ -223,7 +223,7 @@ fn terminal_label(q: &Q, dev: &Device, rep: &Representation) -> Option<(String, 
         .get(t.strip)
         .and_then(|s| s.aspects.strip.as_ref())
         .is_some_and(|s| s.label_mode == LabelMode::FunctionText);
-    let text = text_in(&dev.function_text, None);
+    let text = printed_text(q, &dev.function_text);
     Some(if by_text && !text.is_empty() {
         (text.to_owned(), true)
     } else {

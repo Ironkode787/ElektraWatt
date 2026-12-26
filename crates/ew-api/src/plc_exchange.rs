@@ -90,7 +90,7 @@ pub struct PlcOptions {
     /// The document date; `None`: the model's edited date.
     pub date: Option<Date>,
     /// The language of comments in a tag table and of the documentation in PLCopen XML, which print a text as pages and
-    /// lists do (`MlText::text_in`); the window gives the project's.
+    /// lists do (`MlText::text_in`); `None`: the project's ([`ew_derive::print_language`]).
     pub lang: Option<String>,
     /// An import's file is complete: what it does not hold was removed in the PLC software.
     pub complete: bool,
@@ -336,6 +336,13 @@ fn config_project(q: &Q, name: Option<&str>) -> Result<Id<PlcConfigProject>, Plc
     }
 }
 
+impl PlcOptions {
+    /// The language the comments are in: the one asked for, else the one the project's pages print in.
+    fn language(&self, q: &ew_derive::Q) -> Option<String> {
+        (self.lang.clone()).or_else(|| ew_derive::print_language(q).map(|l| l.to_string()))
+    }
+}
+
 impl Session {
     /// The configuration project `config` exported in `format` (doc 10 §4.3, §4.5, §4.6), with the command that
     /// records the export. `writer_version` is the program's version in the file's header.
@@ -372,6 +379,7 @@ impl Session {
         let scope = (!stations.is_empty()).then_some(stations.as_slice());
         let projection = ew_plc::exchange_image(&q, cfg, scope)
             .ok_or_else(|| PlcExchangeError::NoConfig(options.config.clone(), Vec::new()))?;
+        let lang = options.language(&q);
         let date = options.date.unwrap_or_else(|| model_date(&q));
         let name = projection.image.project.name.clone();
         let file_name = format!("{name}.{}", format.extension());
@@ -405,12 +413,12 @@ impl Session {
                 &ew_plc::plcopen::GvlOptions {
                     date: date.to_string(),
                     writer_version: env!("CARGO_PKG_VERSION").to_owned(),
-                    lang: options.lang.clone(),
+                    lang: lang.clone(),
                 },
             )
             .into_bytes(),
             PlcFormat::TiaXlsx => {
-                let rows = ew_plc::tia::tag_rows(&projection, options.lang.as_deref());
+                let rows = ew_plc::tia::tag_rows(&projection, lang.as_deref());
                 ew_reports::xlsx::plain_xlsx(
                     ew_plc::tia::SHEET,
                     &rows,
@@ -435,11 +443,7 @@ impl Session {
             version,
             file_sha256: sha256(&bytes),
             date,
-            comment_lang: if format == PlcFormat::TiaXlsx {
-                options.lang.clone()
-            } else {
-                None
-            },
+            comment_lang: lang.filter(|_| format == PlcFormat::TiaXlsx),
         });
         Ok(PlcExport {
             bytes,
@@ -485,7 +489,10 @@ impl Session {
                 .get(cfg)
                 .and_then(|c| c.ownership.clone()),
             date: options.date.unwrap_or_else(|| model_date(&q)),
-            options: options.clone(),
+            options: PlcOptions {
+                lang: options.language(&q),
+                ..options.clone()
+            },
         })
     }
 }
