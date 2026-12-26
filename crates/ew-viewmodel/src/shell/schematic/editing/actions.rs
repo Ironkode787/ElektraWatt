@@ -944,8 +944,24 @@ impl Area<State> {
                     || (entity_kind(&before, *e).is_none() && session.is_none_or(|s| s.can_be_picked(e.0)))
             })
             .collect();
-        if kept != self.tools.selection.items && self.tools.selection.apply(&SelectionChange::Replace(kept)) {
-            self.announce_selection();
+        if kept != self.tools.selection.items {
+            let decks = if self.tools.selection.decks.is_empty() {
+                std::collections::BTreeMap::new()
+            } else if let Some(session) = session {
+                let mut kept_decks =
+                    session.selected_decks(kept.iter().map(|e| e.0), &self.tools.selection.decks);
+                kept_decks.retain(|d, l| !l.is_empty() && self.tools.selection.decks.contains_key(d));
+                kept_decks
+            } else {
+                std::collections::BTreeMap::new()
+            };
+            if self
+                .tools
+                .selection
+                .apply_with_decks(&SelectionChange::Replace(kept), decks)
+            {
+                self.announce_selection();
+            }
         }
     }
 

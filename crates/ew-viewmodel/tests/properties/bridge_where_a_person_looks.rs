@@ -1009,3 +1009,50 @@ fn a_stale_level_does_not_survive_fewer_levels() {
     let tail: Vec<String> = rows(&s).into_iter().skip(6).map(|(_, b, _)| b).collect();
     assert_eq!(tail, ["BR1", "BR1", "BR1"]);
 }
+
+/// Deleting one symbol from a mixed selection of Terminal strips level-2 rows keeps the explicit level of the rows
+/// that stay in the selection: only their level-2 rows stay marked and Bridge terminals bridges level 2.
+#[test]
+fn a_table_row_keeps_its_level_when_a_sibling_leaves_the_selection() {
+    let tmp = Tmp::new("bridge-sibling-leaves");
+    let (mut s, symbols) = blocks(&tmp);
+    let l2_reps: Vec<String> = (symbols.iter())
+        .filter(|(_, l)| *l == 2)
+        .map(|(r, _)| r.clone())
+        .collect();
+    // Move blocks 2 and 3's level-2 symbols onto a new page, then return to page 1.
+    done(&mut s, "select.set", json!({"ids": [&l2_reps[1], &l2_reps[2]]}));
+    done(&mut s, "edit.move_to_page", json!({"page": "new"}));
+    done(&mut s, "preview.apply", json!({}));
+    done(&mut s, "pages.open", json!({"folio": "1"}));
+
+    done(&mut s, "navigator.show", json!({"kind": "strips"}));
+    done(&mut s, "navigator.table", json!({"kind": "strips", "on": true}));
+    let l2_rows: Vec<String> = rows(&s)
+        .into_iter()
+        .filter(|(k, ..)| k.ends_with(":2"))
+        .map(|(k, ..)| k)
+        .collect();
+    assert_eq!(l2_rows.len(), 3);
+    // Mark all three level-2 rows: block 1 is drawn on page 1, blocks 2 and 3 on page 2.
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "strips", "keys": l2_rows}),
+    );
+    // Delete on page 1 takes block 1's level-2 symbol and leaves blocks 2 and 3 in the selection.
+    done(&mut s, "edit.delete_selection", json!({}));
+    let expected: std::collections::BTreeSet<String> = l2_rows[1..].iter().cloned().collect();
+    assert_eq!(
+        s.nav(NavKind::Strips).expect("strips").marked(),
+        &expected,
+        "only the remaining level-2 rows stay marked"
+    );
+    done(&mut s, "strip.bridge", json!({}));
+    let bridges: Vec<String> = rows(&s).into_iter().map(|(_, b, _)| b).collect();
+    assert_eq!(
+        bridges,
+        ["", "", "", "BR1", "", "BR1"],
+        "Bridge terminals bridges level 2 of the remaining rows"
+    );
+}
