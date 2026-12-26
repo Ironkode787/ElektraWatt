@@ -338,8 +338,9 @@ pub use supply::{
 };
 pub use tag::{
     DeviceTag, DisplayedTag, FormatIssue, MainFunction, MainRep, MainRepRows, Naming, Tag, TagSource,
-    cable_connects, cable_core_page, format_issue, level_short_tag, list_names, list_tag, main_rep_with,
-    numbering_format, part_levels, rep_level, rule_product, short_names, short_tag, tag_against,
+    cable_connections, cable_connects, cable_core_page, format_issue, level_short_tag, list_names, list_tag,
+    main_rep_with, numbering_format, part_levels, rep_level, rule_product, short_names, short_tag,
+    tag_against,
 };
 pub use terminal_side::{StripSides, asked_side, field_side, strip_sides, told_side};
 // How a value of the domain is printed.

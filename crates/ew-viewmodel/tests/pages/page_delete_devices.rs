@@ -5,9 +5,11 @@
 //! by default.
 
 use crate::common::{Tmp, cursor, describe_line, done, grid_point, own_of, tables};
+use ew_viewmodel::ew_api::output::Uuid;
 use ew_viewmodel::navigator::RowKind;
 use ew_viewmodel::shell::{Mode, ShellModel};
 use serde_json::json;
+use std::collections::BTreeMap;
 
 /// A new project whose page 102 draws two breakers of a part of the person's own, which no other page draws.
 fn two_own_devices(tmp: &Tmp) -> ShellModel {
@@ -84,4 +86,74 @@ fn the_card_names_the_devices_drawn_nowhere_else_and_deletes_them_when_ticked() 
     done(&mut s, "edit.undo", json!({}));
     assert_eq!(held(&tmp, &mut s), before);
     s.shutdown();
+}
+
+/// The devices the writable sample holds, by ID with their tags, saved and read again.
+fn sample_devices(tmp: &Tmp, s: &mut ShellModel) -> BTreeMap<Uuid, String> {
+    done(s, "file.save", json!({}));
+    let (session, _) =
+        ew_api::Session::open_read_only(&tmp.sample_copy(), "test").expect("the saved project");
+    let q = session.query();
+    q.devices()
+        .iter()
+        .map(|(id, _)| (id.as_uuid(), session.device_tag(id.as_uuid()).unwrap_or_default()))
+        .collect()
+}
+
+/// Deletes the pages `folios` of the sample with the card's tick, after the card named `named` among the devices; then
+/// none of `named` is left in the project, and one undo brings the project's devices back.
+fn ticked_delete_takes(folios: &[&str], named: &[&str]) {
+    let tmp = Tmp::new("page-delete-sample");
+    let mut s = tmp.sample_in(Mode::Gui, true, "101");
+    let before = sample_devices(&tmp, &mut s);
+    done(&mut s, "navigator.show", json!({"kind": "pages"}));
+    for folio in folios {
+        let rows = s.page_rows();
+        let row = (s.navigator_rows().into_iter())
+            .find(|r| matches!(r.kind, RowKind::Page(i) if rows[i].folio == *folio))
+            .expect("the page's row");
+        done(&mut s, "pages.row", json!({"key": row.key}));
+        done(&mut s, "navigator.mark", json!({"kind": "pages"}));
+    }
+    done(&mut s, "navigator.delete", json!({"kind": "pages"}));
+    let line = describe_line(&s, "  only here").expect("the card names the devices");
+    let names: Vec<&str> = (line.split('"').nth(1).unwrap().split(", "))
+        .map(|n| n.split(" (").next().unwrap())
+        .collect();
+    for tag in named {
+        assert!(names.contains(tag), "{tag}: {line}");
+    }
+    // The pages hold devices that are mounted too: the card says so, as the tick takes their places with them.
+    assert!(line.contains(" (in the cabinet)"), "{line}");
+    done(&mut s, "navigator.delete", json!({"delete_devices": true}));
+    let removed = |a: &str| a.is_empty();
+    assert!(
+        !s.preview_pane().tags().iter().any(|(_, after)| removed(after)),
+        "a removed device is no change of a tag: {:?}",
+        s.preview_pane().tags()
+    );
+    done(&mut s, "preview.apply", json!({}));
+    let after = sample_devices(&tmp, &mut s);
+    for tag in named {
+        let id = before
+            .iter()
+            .find(|(_, t)| t == tag)
+            .expect("a device of the sample")
+            .0;
+        assert_eq!(after.get(id), None, "{tag} stays in the project");
+    }
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(sample_devices(&tmp, &mut s), before);
+    s.shutdown();
+}
+
+#[test]
+fn a_cable_on_no_other_page_is_named_and_goes_with_the_tick() {
+    // -103W1 has no symbol: it is drawn by the wires its cores are on.
+    ticked_delete_takes(&["103"], &["-103W1"]);
+}
+
+#[test]
+fn a_plc_whose_modules_all_go_is_named_and_goes_with_the_tick() {
+    ticked_delete_takes(&["104", "105"], &["-104A1", "-104A1-A1", "-104A1-A2"]);
 }

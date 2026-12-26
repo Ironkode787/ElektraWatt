@@ -186,6 +186,7 @@ notice-binding-none = unbound
 notice-drives-now = { $p0 } now drives { $p1 }
 notice-drives-several = the working-port lines of { $p0 } reach { $p1 }; link the driven device by hand
 notice-sensor-held = { $p0 } has { $p1 } at { $p2 } already
+notice-page-delete-stays = { $p0 } stays, because { $p1 } still needs it.
 notice-sensors-added = Added { $p0 }. Connect each to an input: Draw on an electrical page… to wire it, or Plug into an input… where it plugs into a terminal or a hub.
 notice-sensor-added-item = { $p0 } ({ $p1 })
 notice-sensor-unplugged = Unplugged { $p0 } from { $p1 } of { $p2 }

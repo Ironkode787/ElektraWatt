@@ -101,6 +101,7 @@ fn said(shell: &ShellModel) -> Vec<String> {
         for group in delete.columns().groups() {
             out.push(group.heading.clone());
             out.extend(group.tick.as_ref().map(|t| t.words.clone()));
+            out.extend(delete.stays.iter().map(strings::render));
         }
     }
     out

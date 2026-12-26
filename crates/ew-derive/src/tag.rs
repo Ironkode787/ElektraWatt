@@ -688,7 +688,7 @@ pub(crate) fn unknown_numbering_token(format: &str) -> Option<String> {
 
 /// The connections that the cable `cable` carries, each with its page: a core of one of its conductors, or a bus line
 /// that names it.
-fn cable_connections(q: &Q, cable: Id<Device>) -> Vec<(Id<Connection>, Option<Id<Page>>)> {
+pub fn cable_connections(q: &Q, cable: Id<Device>) -> Vec<(Id<Connection>, Option<Id<Page>>)> {
     let conductors: BTreeSet<Id<Conductor>> = q.idx().conductors_of_cable(cable).collect();
     (q.connections().iter())
         .filter(|(_, c)| match &c.kind {

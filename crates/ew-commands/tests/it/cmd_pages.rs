@@ -334,11 +334,18 @@ fn delete_page_with_devices_removes_the_unplaced_ones() {
 #[test]
 fn delete_devices_skips_a_strip_with_terminals() {
     let mut e = engine(mini_model());
-    // Page 102 places the terminal strip X1031, whose terminals still reference it: it is kept, unplaced.
-    bulk(&mut e, &delete(&[PAGE_102], true)).unwrap();
+    // Page 102 places the terminal strip X1031, whose terminals still reference it: it is kept, unplaced, and a
+    // notice says what needs it.
+    let r = bulk(&mut e, &delete(&[PAGE_102], true)).unwrap();
     assert!(!has(&e, PAGE_102));
     assert!(has::<Device>(&e, DEV_X1031));
     assert!(!has::<Device>(&e, DEV_102G1));
+    let said = notices(&r);
+    assert!(
+        said.iter()
+            .any(|n| n.contains("X1031") && n.contains("still needs it")),
+        "{said:?}"
+    );
 }
 
 #[test]

@@ -83,6 +83,7 @@ mod symbol_function;
 pub(crate) mod terminal;
 mod terminal_parts;
 mod typeface;
+mod undrawn;
 mod user_prop;
 pub(crate) mod valve_terminal;
 mod workshop;
@@ -120,6 +121,7 @@ pub use settings::{FluidRefusal, SETTABLE_SETTINGS, check_fluid};
 pub use supply::SETTABLE_SUPPLY;
 pub use terminal::numbers_there;
 pub use terminal_parts::no_room as parts_no_room;
+pub use undrawn::{LeftUndrawn, left_undrawn};
 pub use user_prop::user_prop_path;
 pub use workshop::{SETTABLE_WORKSHOP, WORKSHOP_PREFIX};
 

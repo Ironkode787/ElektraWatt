@@ -15,6 +15,7 @@
 //! page-content cache fetches the page tables once per (revision, folio) and a shape once per symbol copy per
 //! revision (NFR-PERF-20).
 
+use ew_commands::commands::{TargetRef, left_undrawn};
 use ew_derive::{PhysicalWiresOf, PotentialPartition, WireNumbers, cp_label};
 use ew_ids::{Id, Uuid};
 use ew_model::EndpointKey;
@@ -69,6 +70,17 @@ pub struct JunctionWire {
 }
 
 impl Session {
+    /// The devices that a delete of the records `targets` leaves without a drawing and can take with it, as
+    /// `page.delete` with `delete_devices` asks it (`ew_commands::commands::left_undrawn`). Empty for a delete the
+    /// project refuses, whose command says why.
+    pub fn left_undrawn(&self, targets: &[TargetRef]) -> Vec<Uuid> {
+        let keys: Vec<_> = targets.iter().map(|t| t.key()).collect();
+        left_undrawn(self.engine.model(), &keys).map_or_else(
+            |_| Vec::new(),
+            |left| left.goes.iter().map(|d| d.as_uuid()).collect(),
+        )
+    }
+
     /// The physical wires through `junction` (`physical_wires_of` of its potential, the wires whose path passes the
     /// junction, doc 06 §5.5), by printed wire number, then the ends' labels, the ID last: the printed number
     /// and the CP labels of both ends. Empty for an unknown

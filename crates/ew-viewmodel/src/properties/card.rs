@@ -132,14 +132,17 @@ impl WiresCard {
     }
 }
 
-/// What the card of a delete of pages offers beside the delete: the devices drawn on no other page, and the tick that
-/// deletes them too, off by default, as `page.delete` takes `delete_devices`. Apply commits the one `edit.delete`.
+/// What the card of a delete of pages offers beside the delete: the devices it leaves without a drawing on any
+/// schematic page, and the tick that deletes them too, off by default, as `page.delete` takes `delete_devices`. Apply
+/// commits the one `edit.delete`.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct PageDeleteCard {
     /// What Delete was asked for, without the devices.
     pub targets: Vec<TargetRef>,
-    /// The devices left without a symbol on any page, by ID and tag.
-    pub devices: Vec<(Uuid, String)>,
+    /// The devices the tick deletes, by ID and tag, `true` for one that also stands in a cabinet.
+    pub devices: Vec<(Uuid, String, bool)>,
+    /// A line for each device left without a drawing that the delete cannot take, naming what still needs it.
+    pub stays: Vec<ew_api::Text>,
     /// Whether the tick deletes them too.
     pub delete_devices: bool,
 }
@@ -147,23 +150,31 @@ pub struct PageDeleteCard {
 impl PageDeleteCard {
     /// The devices' tags, as the card names them.
     pub(crate) fn names(&self) -> String {
-        let tags: Vec<&str> = self.devices.iter().map(|(_, tag)| tag.as_str()).collect();
+        let tags: Vec<String> = (self.devices.iter())
+            .map(|(_, tag, in_cabinet)| match in_cabinet {
+                true => strings::format(key!("preview-card-in-cabinet"), &[tag.as_str()]),
+                false => tag.clone(),
+            })
+            .collect();
         tags.join(", ")
     }
 
     /// The devices and the tick that deletes them with their pages.
     pub fn columns(&self) -> CardColumns {
+        let row = |words: String| CardGroupRow {
+            id: None,
+            cells: vec![words],
+            note: None,
+            picked: false,
+            action: None,
+        };
+        let named = (!self.devices.is_empty()).then(|| self.names());
+        let stays = self.stays.iter().map(strings::render);
         CardColumns(vec![vec![CardGroup {
             heading: strings::text(key!("preview-card-only-here")).to_owned(),
-            count: Some(self.devices.len()),
-            rows: vec![CardGroupRow {
-                id: None,
-                cells: vec![self.names()],
-                note: None,
-                picked: false,
-                action: None,
-            }],
-            tick: Some(CardTick {
+            count: Some(self.devices.len() + self.stays.len()),
+            rows: named.into_iter().chain(stays).map(row).collect(),
+            tick: (!self.devices.is_empty()).then(|| CardTick {
                 words: strings::format_count(
                     crate::count_key!("preview-card-only-here-delete"),
                     self.devices.len(),

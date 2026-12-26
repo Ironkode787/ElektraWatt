@@ -616,13 +616,19 @@ fn card_and_toast_lines(model: &Whole, lines: &mut Vec<String>) {
                     line.push_str(" table");
                 }
                 lines.push(line);
-                // A delete of pages names the devices only they draw, and whether it takes them.
+                // A delete of pages names the devices it leaves without a drawing, whether it takes them, and those
+                // it cannot take.
                 if let Some(delete) = &card.page_delete {
-                    let ticked = if delete.delete_devices { "on" } else { "off" };
-                    lines.push(format!(
-                        "  only here \"{}\" delete {ticked}",
-                        user(&delete.names())
-                    ));
+                    if !delete.devices.is_empty() {
+                        let ticked = if delete.delete_devices { "on" } else { "off" };
+                        lines.push(format!(
+                            "  only here \"{}\" delete {ticked}",
+                            user(&delete.names())
+                        ));
+                    }
+                    for stays in &delete.stays {
+                        lines.push(format!("  stays \"{}\"", user(&strings::render(stays))));
+                    }
                 }
                 // The part card names its origin, the field diff, the devices, the BOM
                 // rows and a fork's note.

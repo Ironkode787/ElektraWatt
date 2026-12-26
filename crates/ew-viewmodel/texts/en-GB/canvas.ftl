@@ -477,7 +477,8 @@ preview-move-lead = { $p0 ->
        *[other] Moves { $p0 } symbols to page { $p1 }
     }
 preview-move-card-lead = Moves { $p0 } to the pages { $p1 }
-preview-card-only-here = Devices drawn nowhere else
+preview-card-only-here = Devices on no other schematic page
+preview-card-in-cabinet = { $p0 } (in the cabinet)
 preview-card-only-here-delete = { $p0 ->
         [one] Delete this device too
        *[other] Delete these devices too

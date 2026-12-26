@@ -170,31 +170,34 @@ impl Whole {
                 .collect(),
         ));
         let (mut unused, elsewhere) = self.undrawn_devices(&targets, &page.tables);
-        // G-PP finding 5: a device that loses its last representation with this delete goes with it in the same
-        // command (one undo step), unless it has another function or a terminal role; the run left a phantom `-?G1`
-        // with its part in the parts list.
         let reps: Vec<EntityRef> = selection_kinds(&drawn, &page.tables)
             .into_iter()
             .filter(|(_, k)| *k == EntityKind::Rep)
             .map(|(e, _)| e)
             .collect();
-        for d in self.devices_left_undrawn(&reps) {
-            if !unused.contains(&d) {
-                unused.push(d);
-            }
-        }
         // The wires drawn to the symbols' pins go with them, so no wire stays drawn on no page.
         let wires = wires_at(&page.tables, &reps, &drawn);
         let mut cmd = transform::delete_command(&drawn, &page);
+        let target = |kind, id| TargetRef {
+            kind,
+            id: Id::from_uuid(id),
+        };
         if !unused.is_empty() || !wires.is_empty() {
             let mut targets = cmd.map(|delete| delete.targets).unwrap_or_default();
-            let target = |kind, id| TargetRef {
-                kind,
-                id: Id::from_uuid(id),
-            };
             targets.extend(unused.iter().map(|e| target(KindName::Device, e.0)));
             targets.extend(wires.iter().map(|w| target(KindName::Connection, w.0)));
             cmd = Some(DeleteSelection { targets });
+        }
+        // G-PP finding 5: a device that loses its last representation with this delete goes with it in the same
+        // command (one undo step), unless it has another function or a terminal role; the run left a phantom `-?G1`
+        // with its part in the parts list.
+        if let Some(cmd) = &mut cmd {
+            for d in self.devices_left_undrawn(&reps, &cmd.targets) {
+                if !unused.contains(&d) {
+                    unused.push(d);
+                    cmd.targets.push(target(KindName::Device, d.0));
+                }
+            }
         }
         let Some(cmd) = cmd else {
             return Outcome::refused(if elsewhere {
@@ -247,14 +250,13 @@ impl Frame {
         out
     }
 
-    /// The devices that deleting the representations `reps` leaves without any representation, in ID order: every
-    /// function of the device is drawn only by `reps` or by nothing. A device is kept (its functions stay unplaced, as
-    /// before, and EW-CORE-047 reports it) when another representation draws one of its functions, when it has a
-    /// terminal or strip role, child devices, or a cable, assembly or PLC aspect, or when one of its functions
-    /// carries intent beyond the deleted drawing: a
+    /// The devices of the representations `reps` that the delete of `targets` takes with them, in ID order: those it
+    /// leaves without a drawing ([`ew_api::Session::left_undrawn`]). A device is kept (its functions stay unplaced, and
+    /// EW-CORE-047 reports it) when it has a terminal or strip role, child devices, or a cable, assembly or PLC aspect,
+    /// or when one of its functions carries intent beyond the deleted drawing: a
     /// potential definition or a bond at one of its CPs, or a connection that is page-less or drawn on a page other
     /// than the deleted representations' pages. Deleting the device would drop or cascade that intent unseen.
-    fn devices_left_undrawn(&self, reps: &[EntityRef]) -> Vec<EntityRef> {
+    fn devices_left_undrawn(&self, reps: &[EntityRef], targets: &[TargetRef]) -> Vec<EntityRef> {
         let Some(project) = &self.project else {
             return Vec::new();
         };
@@ -272,6 +274,7 @@ impl Frame {
             .iter()
             .filter_map(|f| q.functions().get(*f).and_then(|f| f.device))
             .collect();
+        let left = project.session.left_undrawn(targets);
         let pages: std::collections::BTreeSet<_> = deleted
             .iter()
             .filter_map(|r| q.reps().get(*r).map(|r| r.page))
@@ -315,10 +318,7 @@ impl Frame {
             }
             // A function no representation draws (a part's other contacts) is no other role (a relay
             // placed by one contact and deleted left `-?K2` with its four unplaced contacts).
-            let all_gone = idx
-                .functions_of_device(id)
-                .all(|f| idx.reps_of_function(f).all(|r| deleted.contains(&r)) && !carries_intent(f));
-            if all_gone {
+            if left.contains(&id.as_uuid()) && !idx.functions_of_device(id).any(carries_intent) {
                 out.push(EntityRef(id.as_uuid()));
             }
         }

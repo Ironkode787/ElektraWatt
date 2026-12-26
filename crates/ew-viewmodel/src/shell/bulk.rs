@@ -304,11 +304,9 @@ impl Frame {
                 (folio, new)
             })
             .collect();
-        let mut tags: Vec<(String, String)> = card
-            .preview
-            .derived
-            .tags
-            .iter()
+        // A device the card removes is no change of a tag: the list of records says it goes.
+        let mut tags: Vec<(String, String)> = (card.preview.derived.tags.iter())
+            .filter(|t| !t.after.is_empty())
             .map(|t| (t.before.clone(), t.after.clone()))
             .collect();
         tags.sort_by(|a, b| crate::shell::natural::natural_cmp(&a.0, &b.0).then_with(|| a.cmp(b)));
