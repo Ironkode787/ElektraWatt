@@ -14,7 +14,8 @@
 //! the v5 ID, which follows the minted function ID). A fluid port's hit is a fluid port and an electrical CP's an
 //! electrical CP, so on a fluid page autoconnect joins fluid ports with a fluid line; a contact's point (a
 //! switch, a push-button, a sensor) never takes a PLC output's pin, and a point that names a conductor (`N`, `PE`, `L1`,
-//! a supply's `+`) never takes a point of a potential named for another one, nor do a terminal's two sides join two
+//! `0V`, a supply's `+`) never takes a point of a potential of another one, by the potential's type, else by its name
+//! ([`role_compatible`](ew_api::output::role_compatible)), nor do a terminal's two sides join two
 //! potentials of different names (a sensor joined to an output, a neutral to a phase); a valve's working port
 //! never takes another valve's exhaust port as a hit, nor the other way round (EW-FL-012's conflict:
 //! two valves stacked had their exhausts joined to the working ports), and an in-line fitting's port (a flow
@@ -43,6 +44,7 @@
 //! splits W when the symbol lands on its stored route (FR-CON-008, doc 06 §5.3); a route-less W has no wire geometry
 //! and is not split.
 
+use ew_api::PotentialType;
 use ew_api::geometry::Dir;
 use ew_api::output::{PageTables, TableCp, TableRep, Uuid};
 use ew_dl::EntityRef;
@@ -308,7 +310,7 @@ fn may_join(cp: &GhostCp, q: &TableCp, tables: &PageTables, own: &[EntityRef]) -
         && !ew_api::output::ValvePort::conflict(q.valve_port, cp.valve_port)
         && !(cp.contact && q.plc_output)
         && !(cp.fitting && q.fitting)
-        && !other_conductor(&cp.designation, q.potential.as_ref())
+        && !other_conductor(&cp.designation, q, tables)
         && !cp.strip_tag.as_deref().is_some_and(|tag| {
             tables
                 .reps
@@ -420,35 +422,35 @@ pub fn on_off_sheet_segment(cps: &[GhostCp], tables: &PageTables) -> bool {
     })
 }
 
-/// The conductor a connection point's designation or a potential's name stands for (`L`, `L1`…`L3`, `N`, `PE`, a DC
-/// supply's plus or minus), `None` for any other word. `L` stands for any phase.
-fn conductor(word: &str) -> Option<&'static str> {
-    Some(match word.trim().to_ascii_uppercase().as_str() {
-        "L" => "L",
-        "L1" => "L1",
-        "L2" => "L2",
-        "L3" => "L3",
-        "N" => "N",
-        "PE" => "PE",
-        "+" | "L+" | "24V" | "+24V" => "+",
-        "-" | "M" | "0V" => "-",
-        _ => return None,
-    })
+/// The conductor a connection point's designation or a potential's name stands for: `+` and `-` are a DC supply's
+/// pins, every other word what [`conductor_of_name`](ew_api::output::conductor_of_name) reads in it.
+fn conductor(word: &str) -> Option<PotentialType> {
+    match word.trim() {
+        "+" => Some(PotentialType::LPlus),
+        "-" => Some(PotentialType::M),
+        word => ew_api::output::conductor_of_name(word).map(|(ptype, _)| ptype),
+    }
 }
 
-/// Whether a ghost CP designated `designation` would join the named potential `potential` of another conductor (a placement must
-/// not join a neutral pin to a phase because they stand near): both stand for a conductor
-/// ([`conductor`]) and not the same one; a phase `L` matches any phase. A potential named by its fallback is no
-/// conductor's.
-fn other_conductor(designation: &str, potential: Option<&ew_api::output::TablePotential>) -> bool {
-    let Some(p) = potential.filter(|p| !p.fallback) else {
-        return false;
+/// Whether a ghost CP designated `designation` would join the page's CP `q` of another conductor (a placement must not
+/// join a neutral pin to a phase because they stand near): the designation stands for a conductor ([`conductor`]), and
+/// the type of `q`'s potential, else its name, for one that does not go with it
+/// ([`role_compatible`](ew_api::output::role_compatible)). A fallback name is no conductor's. A point that nothing
+/// reaches has no potential yet: an interruption point's own name says what it will carry.
+fn other_conductor(designation: &str, q: &TableCp, tables: &PageTables) -> bool {
+    let there = match &q.potential {
+        Some(p) => p
+            .ptype
+            .clone()
+            .or_else(|| (!p.fallback).then(|| conductor(&p.name)).flatten()),
+        None => (tables.reps.iter().find(|r| r.id == q.rep))
+            .and_then(|r| r.ip.as_ref())
+            .and_then(|ip| conductor(&ip.name)),
     };
-    let phase = |c: &str| c.starts_with('L');
-    match (conductor(designation), conductor(&p.name)) {
-        (Some(a), Some(b)) => a != b && !(phase(a) && phase(b) && (a == "L" || b == "L")),
-        _ => false,
-    }
+    matches!(
+        (conductor(designation), there),
+        (Some(a), Some(b)) if !ew_api::output::role_compatible(&a, &b)
+    )
 }
 
 /// The splits of the ghost: pairs of ghost CPs on one segment of a connection facing its two ends. Only a wire with a
@@ -787,6 +789,13 @@ mod tests {
             Some(ew_api::output::TablePotential {
                 name: name.into(),
                 fallback,
+                ptype: None,
+            })
+        };
+        let typed = |name: &str, fallback: bool, ptype: PotentialType| {
+            named(name, fallback).map(|p| ew_api::output::TablePotential {
+                ptype: Some(ptype),
+                ..p
             })
         };
         let mut t = tables();
@@ -815,6 +824,15 @@ mod tests {
             ("L", named("L2", false), true),
             ("N", named("-X1:3", true), true),
             ("13", named("L1", false), true),
+            ("+", named("0VDC", false), false),
+            ("+", named("0V-2", false), false),
+            ("+", named("24V", false), true),
+            ("N", named("24VDC", false), false),
+            ("+", typed("1M", false, PotentialType::M), false),
+            // The type counts where the name is only the fallback, as behind a breaker.
+            ("N", typed("(F1:2)", true, PotentialType::L1), false),
+            // The type counts before the name.
+            ("-", typed("24V", false, PotentialType::M), true),
         ] {
             let mut t = tables();
             let mut target = cp(1, (0, 10 * G), Dir::Up, "-F1:1");

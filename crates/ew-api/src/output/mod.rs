@@ -145,8 +145,9 @@ pub use editing::{
     TableJunction, TablePotential, TableRep, TableStructureBox, TerminalLevel, address_copy,
     crossed_outlines, exchange_map, ip_direction_word, page_type_takes, pneumatic_piece_shape,
 };
-/// What a name says of a conductor (doc 08 §14.6 rule 7), which the form What comes in here fills its rows by.
-pub use ew_derive::conductor_of_name;
+/// What a name says of a conductor (doc 08 §14.6 rule 7), which the form What comes in here fills its rows by, and
+/// whether a potential of one type takes a point of another.
+pub use ew_derive::{conductor_of_name, role_compatible};
 /// The style a text without one prints with (`text.normal`): a free text's Style row names it.
 pub use ew_text::DEFAULT_STYLE_KEY;
 // A valve port's side of EW-FL-012, which the page tables and symbol shapes carry for autoconnect.

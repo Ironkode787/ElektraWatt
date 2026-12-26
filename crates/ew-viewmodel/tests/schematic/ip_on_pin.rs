@@ -636,7 +636,8 @@ fn after_a_connecting_drop_the_next_point_is_the_targets_source() {
         start.potential,
         Some(TablePotential {
             name: "FT950".to_owned(),
-            fallback: false
+            fallback: false,
+            ptype: None
         })
     );
     // The ghost stays where it was dropped: its CP on the pin and the new point's. Target was chosen, and a chosen

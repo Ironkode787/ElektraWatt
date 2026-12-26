@@ -17,7 +17,7 @@ use ew_ids::{Id, Uuid, v5};
 use ew_scene::route::{RouteEnd, connection_polyline};
 use ew_schema::{
     Connection, ConnectionKind, Device, Dir4, Endpoint, Function, FunctionKind, Junction, JunctionStyle,
-    JunctionWiring, Page, Representation, SymbolDef,
+    JunctionWiring, Page, PotentialType, Representation, SymbolDef,
 };
 use ew_units::{Pt2, Rect};
 
@@ -399,6 +399,8 @@ pub struct TablePotential {
     /// The name is the fallback `<tag>:<designation>` of a member CP (`NameSource::Fallback`), not one a definition,
     /// a source interruption point or the supply gives.
     pub fallback: bool,
+    /// Its type, by a definition, a pin or the flow (`final_type`); `None` where nothing says one.
+    pub ptype: Option<PotentialType>,
 }
 
 /// A connection point row of the page tables.
@@ -789,6 +791,7 @@ impl PageTables {
                 TablePotential {
                     name: name.text.clone(),
                     fallback: matches!(name.source, ew_derive::NameSource::Fallback(_)),
+                    ptype: ew_derive::final_type(q, p.id),
                 }
             });
             cps.push(TableCp {
