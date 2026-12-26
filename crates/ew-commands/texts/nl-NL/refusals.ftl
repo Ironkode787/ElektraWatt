@@ -638,7 +638,7 @@ refusal-edit-delete-holds = bevat { $p0 } plaatsingen
 refusal-edit-delete-carrier-holds = { $p0 } { $p1 }; gebruik Drager verwijderen… om ze te verwijderen of te verplaatsen.
 refusal-edit-delete-plate-holds = De plaat van { $p0 } { $p1 }; verwijder ze eerst.
 refusal-edit-delete-carries-enclosure = { $p0 } draagt een kast; verwijder eerst de kast.
-refusal-edit-delete-strip-drawn = { $p0 } wordt niet verwijderd: zijn klem { $p1 } staat getekend op { $p2 }. Verwijder of knip de klem daar eerst.
+refusal-edit-delete-strip-drawn = { $p0 } wordt niet verwijderd: zijn klem { $p1 } staat getekend op { $p2 }. Verwijder de klem daar eerst.
 refusal-edit-delete-project = het project kan niet worden verwijderd
 # edit.paste.
 refusal-paste-grid = de gekopieerde inhoud gebruikt een ander raster ({ $p0 }/{ $p1 } nm); plak op een pagina met dat raster (deze pagina heeft { $p2 })

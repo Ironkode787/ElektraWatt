@@ -641,7 +641,7 @@ refusal-edit-delete-holds = holds { $p0 } placements
 refusal-edit-delete-carrier-holds = { $p0 } { $p1 }; use Delete carrier… to remove or rehome them.
 refusal-edit-delete-plate-holds = The plate of { $p0 } { $p1 }; remove them first.
 refusal-edit-delete-carries-enclosure = { $p0 } carries an enclosure; delete the enclosure first.
-refusal-edit-delete-strip-drawn = { $p0 } is not deleted: its terminal { $p1 } is drawn on { $p2 }. Delete or cut the terminal there first.
+refusal-edit-delete-strip-drawn = { $p0 } is not deleted: its terminal { $p1 } is drawn on { $p2 }. Delete the terminal there first.
 refusal-edit-delete-project = the project cannot be deleted
 # edit.paste.
 refusal-paste-grid = the copied content uses another grid ({ $p0 }/{ $p1 } nm); paste on a page with that grid (this page has { $p2 })
