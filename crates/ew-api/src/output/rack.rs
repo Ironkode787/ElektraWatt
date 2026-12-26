@@ -2109,17 +2109,17 @@ impl Session {
         terminal_plug(&self.query(), Id::from_uuid(device))
     }
 
-    /// Where Go to shows a thing: the page and the representation of the first drawing (in representation-ID
-    /// order) of function `record`, or of the device `record`'s main function; `None` for one drawn nowhere.
+    /// Where Go to shows a thing: the page and the representation of the device `record`'s main representation
+    /// ([`ew_derive::MainRep`], as Find and Properties take it), or of the first drawing (in representation-ID order)
+    /// of function `record`; `None` for one drawn nowhere.
     pub fn first_drawing(&self, record: Uuid) -> Option<(Uuid, Uuid)> {
         let q = self.query();
         let device: Id<Device> = Id::from_uuid(record);
-        let function = if q.devices().contains(device) {
-            (*q.get::<ew_derive::MainFunction>(device))?
+        let rep = if q.devices().contains(device) {
+            (*q.get::<ew_derive::MainRep>(device))?
         } else {
-            Id::from_uuid(record)
+            q.idx().reps_of_function(Id::from_uuid(record)).min()?
         };
-        let rep = q.idx().reps_of_function(function).min()?;
         let page = q.reps().get(rep)?.page;
         Some((page.as_uuid(), rep.as_uuid()))
     }

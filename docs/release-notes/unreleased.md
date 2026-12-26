@@ -73,3 +73,7 @@ change here.
 - api-add: `navigator.delete` takes `delete_devices?:bool`, the tick on the card of a delete of pages.
 - behaviour-change: A wire ended with P says of its interruption point what the Interruption point tool says, such as where its partner is or which name it got instead. It also says an error that the wire brings, or that it found no route.
 - behaviour-change: A choice such as Named, which waits in the field for its value, is kept when you click elsewhere, as a typed text is, and a message says that it was not taken. It was lost without a word.
+- behaviour-change: Show on page also finds a device of which only a contact is drawn, and a strip whose terminals are drawn without a segment of its own. It said that the device was not drawn on a page.
+- behaviour-change: A symbol placed on a new page with its grid no longer gets the letter U where it has none. The program asks for a letter code, as on any page.
+- behaviour-change: Discard on the drawing of a symbol is offered while a text is still in one of its fields.
+- behaviour-change: Add hole here… and Place cable glands on a panel page that shows no enclosure say to start with an enclosure. They said to open a panel page.

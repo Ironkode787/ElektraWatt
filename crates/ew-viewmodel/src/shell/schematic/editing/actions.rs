@@ -231,9 +231,13 @@ impl Area<State> {
         // The canvas and the tool's context follow the new page now, so the placement's tool is not escaped by it.
         self.sync_views();
         self.sync_tool_context();
-        let letter = letter.unwrap_or_else(|| "U".to_owned());
+        // A symbol without a letter gives none: Place answers as it does on any page.
+        let mut pick = json!({"symbol": key});
+        if let Some(letter) = letter {
+            pick["letter"] = letter.into();
+        }
         for (action, params) in [
-            ("place.pick", json!({"symbol": key, "letter": letter})),
+            ("place.pick", pick),
             ("cursor.set", json!({"x_mm": 40, "y_mm": 40})),
             ("canvas.activate", json!({})),
         ] {

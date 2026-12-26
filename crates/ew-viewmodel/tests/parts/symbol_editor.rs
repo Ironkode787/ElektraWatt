@@ -593,6 +593,16 @@ fn the_drawing_state_says_unsaved_only_after_an_edit_and_saved_only_once_stored(
     );
     done(&mut shell, "parts.import", json!({"path":qet}));
     assert_eq!(words(&shell), "Not saved yet");
+    // A text still in one of the drawing's fields is a change Discard takes, as on a part's sheet.
+    let discard = ew_viewmodel::actions::find("parts.discard").expect("an action");
+    assert!(discard.enabled_now(&shell).is_err(), "as imported");
+    let field = ew_viewmodel::shell::typed::Field::DrawingText {
+        row: "name".into(),
+        of: String::new(),
+        own: false,
+    };
+    shell.type_text(field, "Contact", "Name");
+    assert!(discard.enabled_now(&shell).is_ok(), "the text still in its field");
     shell.shutdown();
 }
 
@@ -937,7 +947,45 @@ fn a_symbol_on_another_grid_is_placed_on_a_new_page_with_its_grid() {
     shell.shutdown();
 }
 
-/// A symbol file that cannot be read and a drawing that cannot be written are said in the window's words, never in the
+/// A symbol whose function has no letter code is not given one made up on the way to a new page: the placement answers
+/// as on any page, and the page made for it goes again.
+#[test]
+fn a_symbol_without_a_letter_on_another_grid_leaves_no_new_page() {
+    use ew_viewmodel::tools::PickerRow;
+    let tmp = Tmp::new("symbol-no-letter");
+    let mut shell = tmp.empty_shell(Mode::Headless);
+    done(
+        &mut shell,
+        "file.new",
+        json!({"dir":tmp.0.join("project.ew"),"template":"builtin"}),
+    );
+    drawn(&mut shell, "Offer block");
+    // A category the identifier set has no letter for, as a symbol file may give one.
+    let file = tmp.0.join("offer.json");
+    done(&mut shell, "symbol.export", json!({"file": file}));
+    let mut doc: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    doc["function"]["category"] = json!(["Unlisted", "Generic", "Generic"]);
+    std::fs::write(&file, doc.to_string()).unwrap();
+    done(&mut shell, "parts.import", json!({"path": file, "discard": true}));
+    saved_and_left(&mut shell);
+    done(&mut shell, "tool.place", json!({}));
+    let picker = shell.picker().unwrap();
+    let i = (picker.catalogue.symbols.iter())
+        .position(|s| s.name.starts_with("Offer block"))
+        .unwrap();
+    assert_eq!(picker.catalogue.symbols[i].letter, None);
+    let at = (picker.rows.iter()).position(|r| *r == PickerRow::Symbol(i)).unwrap();
+    done(&mut shell, "picker.row", json!({"to": at}));
+    let pages = shell.page_labels().len();
+    assert_eq!(
+        shell.dispatch("picker.new_page", &json!({})),
+        Outcome::refused(ew_viewmodel::key!("reason-letter-needed"))
+    );
+    assert_eq!(shell.page_labels().len(), pages);
+    shell.shutdown();
+}
+
+/// A symbol file that cannot be read and a drawing that cannot be written are saidin the window's words, never in the
 /// operating system's: a symbol file that is no JSON names its line and column in them.
 #[test]
 fn a_bad_symbol_file_and_a_failed_export_are_said_in_words() {

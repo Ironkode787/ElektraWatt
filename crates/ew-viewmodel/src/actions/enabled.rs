@@ -599,17 +599,6 @@ pub(super) fn plate_choosable(m: &Whole) -> Result<(), Text> {
     }
 }
 
-/// Add hole here…: a panel page is shown in a project that can be changed.
-pub(super) fn panel_page_shown(m: &Whole) -> Result<(), Text> {
-    has_pages(m)?;
-    writable(m)?;
-    if m.lens::<cabinet::State>().panel_tables().is_some() {
-        Ok(())
-    } else {
-        Err(key!("reason-no-panel-page").into())
-    }
-}
-
 /// Drilling…: a surface of the project has holes.
 pub(super) fn has_holes(m: &Whole) -> Result<(), Text> {
     has_pages(m)?;
@@ -1688,14 +1677,19 @@ pub(super) fn part_savable(m: &Whole) -> Result<(), Text> {
 }
 
 /// Whether the sheet has something to save or to discard: a new part, one that was changed, or a text still in one of
-/// its fields that give theirs when they are left (a pin's name, what it gives).
+/// its fields.
 fn sheet_changed(m: &Whole) -> Result<(), Text> {
     let open = open_sheet(m)?;
-    if open.changed || open.sheet.new || m.being_typed().is_some_and(|t| t.field.in_parts()) {
+    if open.changed || open.sheet.new || typed_in_parts(m) {
         Ok(())
     } else {
         Err(key!("reason-part-not-changed").into())
     }
+}
+
+/// Whether a text is still in a field of Parts that gives it when it is left (a pin's name, what it gives).
+fn typed_in_parts(m: &Whole) -> bool {
+    m.being_typed().is_some_and(|t| t.field.in_parts())
 }
 
 /// What Save saves (`file.save`: Ctrl+S, the app menu's Save, the quick-access button; doc 07 §5.4, doc 16 §4.1).
@@ -1735,6 +1729,9 @@ pub(crate) fn save_front(m: &Whole) -> SaveFront {
 
 /// Discard: the open part was changed since it was opened or saved; on the drawing, the symbol.
 pub(super) fn part_changed(m: &Whole) -> Result<(), Text> {
+    if typed_in_parts(m) {
+        return Ok(());
+    }
     if let Some(editor) = m.lens::<parts::State>().symbol_editor() {
         return if editor.dirty() {
             Ok(())

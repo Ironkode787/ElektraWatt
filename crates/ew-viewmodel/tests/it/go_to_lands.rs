@@ -4,7 +4,7 @@
 //! Go to lands on the thing (doc 16 §3.5, doc 10-window "Following a signal"): a channel row of the PLC panel opens
 //! its card's page with the view at the channel's pin, ringed, and the card selected.
 
-use crate::common::{Tmp, done, tables};
+use crate::common::{Tmp, click_at, done, grid_point, new_project, tables};
 use ew_viewmodel::ew_api::output::NavRole;
 use ew_viewmodel::navigators::NavKind;
 use ew_viewmodel::shell::Mode;
@@ -171,4 +171,41 @@ fn the_target_and_module_cells_go_to_what_they_name() {
         [module],
         "Enter on the Module cell lands on the card"
     );
+}
+
+/// Show on page finds what Find and Properties do: a relay of which only a contact is placed, and a strip whose
+/// terminals are drawn and no segment of its own.
+#[test]
+fn show_on_page_finds_a_device_whose_main_function_is_not_drawn() {
+    let tmp = Tmp::new("show-contact");
+    let mut s = new_project(&tmp);
+    done(&mut s, "view.zoom_actual", json!({}));
+    done(&mut s, "place.pick", json!({"part": "EW-GEN-RLY-1", "template": 1}));
+    let p = grid_point(&s, (40, 30));
+    click_at(&mut s, p);
+    let relay = (tables(&s).reps.iter())
+        .find_map(|r| r.device)
+        .expect("the contact's relay");
+    done(&mut s, "tool.select", json!({}));
+    done(
+        &mut s,
+        "page.new",
+        json!({"folio": "102", "type": "multi_line", "title": "Control"}),
+    );
+    done(&mut s, "nav.show", json!({"record": relay.to_string()}));
+    assert_eq!(s.current_folio(), Some("101"));
+
+    let tmp = Tmp::new("show-strip");
+    let mut s = tmp.sample_in(Mode::Headless, true, "101");
+    done(&mut s, "navigator.show", json!({"kind": "strips"}));
+    let strips: Vec<_> = (s.nav(NavKind::Strips).and_then(|n| n.table()).expect("the strips"))
+        .nodes
+        .iter()
+        .filter(|n| n.role == NavRole::Strip)
+        .filter_map(|n| n.records.first().copied())
+        .collect();
+    assert!(!strips.is_empty());
+    for strip in strips {
+        done(&mut s, "nav.show", json!({"record": strip.to_string()}));
+    }
 }
