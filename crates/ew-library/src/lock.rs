@@ -5,10 +5,13 @@
 //! (`ew_store::lock`, doc 05 §7.1, §7.4) under the library's file names ([`LIBRARY_LOCK`]), its outcomes as
 //! [`LibraryError`]s. Readers never take it.
 //!
-//! - **Acquire:** a live lock of another session is [`LibraryError::Locked`]; a stale one is [`LibraryError::Stale`],
-//!   and nothing is taken over without the user's confirmation.
-//! - **Stale** (the project lock's rule): older than `stale_after`, or, on Linux only, on this host with a process
-//!   that no longer runs; a lock of another session of this process is live.
+//! - **Acquire:** a live lock of another session ([`Standing::Here`] or [`Standing::Elsewhere`]) is
+//!   [`LibraryError::Locked`]; a lock whose holder on this host is gone ([`Standing::Dead`]) is replaced
+//!   automatically; a [`Standing::Unsure`] lock is [`LibraryError::Stale`] and requires confirmation.
+//! - **Standing** (the project lock's rule): on this host, process liveness and start time decide (via
+//!   `ew-sysprobe` on Windows and Linux, never age); on another host or without a readable record, `stale_after`
+//!   separates [`Standing::Elsewhere`] from [`Standing::Unsure`]. A lock of another session of this process is
+//!   [`Standing::Here`].
 //! - **Take over** ([`take_over`], called only after the user confirmed): the stale lock is renamed aside to
 //!   `library.lock.stale-<stale session>` and our own lock created; when another session's takeover moved the stale
 //!   lock first, ours is an ordinary [`acquire`], so of two concurrent takeovers exactly one ends holding the lock.

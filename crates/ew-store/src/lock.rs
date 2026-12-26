@@ -154,8 +154,8 @@ fn env(names: &[&str]) -> Option<String> {
         .map(|v| v.trim().to_owned())
 }
 
-/// The process's start time: the first time this function is called (a process-wide approximation; the
-/// OS start time needs platform APIs the store does not use yet).
+/// The process's start time: the first time this function is called (always at or after the OS creation time;
+/// [`Lock::standing`] compares the probed OS start time against this timestamp with a one-minute skew).
 fn process_started() -> SystemTime {
     static STARTED: OnceLock<SystemTime> = OnceLock::new();
     // The lock record's `pid_started`: not project data (the project files never carry a time, NFR-REL-07).

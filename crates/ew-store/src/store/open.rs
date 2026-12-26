@@ -220,10 +220,9 @@ impl Store {
 
     /// A read-only open's first step. Read-only openers never roll forward. Only an intent above the manifest's
     /// generation is a save in progress (an older one is a leftover the next editing open deletes). Behind a live
-    /// writer they wait for its save to finish; behind a crashed one (a stale lock, or none) waiting is pointless.
-    /// Either way, an intent still there after the wait is read in memory: the intent's generation, file by file from
-    /// the target or its temp, and nothing is written. (On Windows a crashed writer's lock stays non-stale for
-    /// `lock.stale_after`: the process probe cannot tell.)
+    /// or unsure writer they wait for its save to finish; behind a dead same-host holder (`Standing::Dead`) or no
+    /// lock, waiting is pointless (`writer_gone`). Either way, an intent still there after the wait is read in
+    /// memory: the intent's generation, file by file from the target or its temp, and nothing is written.
     pub(super) fn wait_for_a_save(&mut self, o: &mut Opening) -> Result<(), OpenError> {
         let current = |store: &Store| {
             store
