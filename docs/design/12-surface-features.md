@@ -83,7 +83,8 @@ diameters a gland seals are not this table's: they are each gland part's data ([
   set) and Measured from (§10.1 step 7), each one `project.settings.set` (`workshop.fixing`,
   `workshop.rail_fixing.pitch`, …, `workshop.min_web`, `workshop.datum`) and one undo step. A fixing set back to its
   defaults is stored as none, so a project reads as it did until he changes one. A value that cannot be is refused in
-  words: a web or a pitch of nothing or less ("0 mm is no web between holes"), a pitch longer than the project's longest
+  words: a web of nothing or less ("0 mm is no web between holes"), a pitch below 1 mm ("0.5 mm is no distance
+  between fixing holes: give at least 1 mm"), a pitch longer than the project's longest
   rail or straight run of duct (its holes would stand at the ends only), a distance from the ends below nothing.
 - **A changed fixing moves the holes of every rail or duct of its kind**, and a duct that comes to meet another, or no
   longer does, moves the holes of the pieces it cuts. A hole he moved or left out is a choice by
