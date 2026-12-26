@@ -303,14 +303,17 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
    V·√3, within 5 %. Both are accepted since people type either, so a 400 V coil from L1 (400 V) to N is not reported.
 6. AC against DC stays a mismatch where both name one. The sentence speaks of a coil, not of a valve (S12).
 7. **One naming.** Two functions of `ew-derive` hold every word of it (R15): `conductor_of_name` reads a name, capitals
-   aside, by its part before a dash (`L1-EXT` is `L1`, and `24V-2` is `24V`); `name_of_conductor` makes the name of a
-   type and a voltage. Every name the second makes, the first reads as the type it was made of.
+   and spaces aside, by its part before a dash (`L1-EXT` is `L1`, and `24V-2` is `24V`); `name_of_conductor` makes the
+   name of a type and a voltage. Every name the second makes, the first reads as the type it was made of. A voltage is a
+   conductor's where nothing or digits follow the V and no minus stands before it (`24V1` and `0V1` are read, `-24V` and
+   `24V/102S2:14` are not). An earth's word before a conductor's name (`PE-0VDC`, `PE-N`) names what runs between the
+   two and says nothing.
 
    | Type | The name made, with a voltage | without one | Names read as it |
    |---|---|---|---|
-   | L+ | `<n>V`: `24V`, `12V` | `L+` | `L+`, `<n>V`, `<n>VDC` |
+   | L+ | `<n>V`: `24V`, `12V` | `L+` | `L+`, `<n>V`, `+<n>V`, `<n>VDC` |
    | L | `<n>VAC`: `24VAC`, `230VAC` | `L` | `L`, `<n>VAC` |
-   | M | `0V` | `0V` | `M`, `0V`, `0VDC` |
+   | M | `0V` | `0V` | `M`, `0V`, `0VDC`, a 0 V not said to be AC |
    | L− | `L-` | `L-` | `L-` |
    | L1, L2, L3, N, PE, PEN, FE | the type's word | the same | the type's word |
    | signal, none | no name | no name | every other name |

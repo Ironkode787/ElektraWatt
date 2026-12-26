@@ -56,28 +56,64 @@ pub(crate) fn output_voltage(q: &Q, device: Id<Device>) -> Option<Dec3> {
 /// A voltage in V, and its AC or DC where that is said.
 type Stated = (Dec3, Option<AcDc>);
 
-/// The number `word` begins with and what follows it: the one reader of a voltage in a name. `None` where it begins with
-/// none.
-fn number_in(word: &str) -> Option<(Dec3, &str)> {
-    let end = word
+/// The voltage `word` states: its number in V, AC or DC where it says one (a sign says DC), and what is left after them.
+/// The one reader of a voltage in a name. `None` where it states none.
+fn voltage_in(word: &str) -> Option<(Dec3, Option<AcDc>, &str)> {
+    let word = word.trim();
+    let bare = word.strip_prefix(['+', '-', '\u{2212}']);
+    let number = bare.unwrap_or(word).trim_start();
+    let end = number
         .find(|c: char| !c.is_ascii_digit() && c != '.' && c != ',')
-        .unwrap_or(word.len());
-    let (digits, rest) = word.split_at(end);
-    Some((digits.replace(',', ".").parse().ok()?, rest))
+        .unwrap_or(number.len());
+    let (digits, unit) = number.split_at(end);
+    let value: Dec3 = digits.replace(',', ".").parse().ok()?;
+    let after = unit.trim_start().strip_prefix(['V', 'v'])?.trim_start();
+    let end = after.find(|c: char| !c.is_alphabetic()).unwrap_or(after.len());
+    let (current, rest) = after.split_at(end);
+    let current = match current.to_uppercase().as_str() {
+        "" => bare.map(|_| AcDc::Dc),
+        "DC" => Some(AcDc::Dc),
+        "AC" => Some(AcDc::Ac),
+        // Another unit or word (`24VA`).
+        _ => return None,
+    };
+    Some((value, current, rest))
 }
 
-/// The conductor `name` says (doc 08 §14.6 rule 7), capitals aside, by its part before a dash (`L1-EXT` is `L1`, `24V-2`
-/// is `24V`): its type, and the voltage the word itself states with its current. `None` for any other name.
+/// The conductor `name` says (doc 08 §14.6 rule 7), capitals and spaces aside, by its part before a dash (`L1-EXT` is
+/// `L1`, `24V-2` is `24V`): its type, and the voltage the word itself states with its current. `None` for any other name,
+/// and for an earth's word before a conductor's name (`PE-0VDC`, `PE-N`), which names what runs between the two.
 pub fn conductor_of_name(name: &str) -> Option<(PotentialType, Option<(Dec3, AcDc)>)> {
+    let upper: String = (name.to_uppercase().replace('\u{2212}', "-").chars())
+        .filter(|c| !c.is_whitespace())
+        .collect();
+    let (head, tail) = head_and_tail(&upper);
+    let said = conductor_of_word(head)?;
+    if is_earth(&said.0) && conductor_of_word(head_and_tail(tail).0).is_some() {
+        return None;
+    }
+    Some(said)
+}
+
+/// The word a conductor's name begins with and what follows its dash. The minus of `L-` is a dash itself: `L-`, and
+/// `L--2` with a tail.
+fn head_and_tail(name: &str) -> (&str, &str) {
+    if name == "L-" {
+        return (name, "");
+    }
+    if let Some(tail) = name.strip_prefix("L--") {
+        return ("L-", tail);
+    }
+    match name.split_once('-') {
+        Some((head, tail)) if !head.is_empty() && !tail.is_empty() => (head, tail),
+        _ => (name, ""),
+    }
+}
+
+/// [`conductor_of_name`] of one word, in capitals.
+fn conductor_of_word(word: &str) -> Option<(PotentialType, Option<(Dec3, AcDc)>)> {
     use PotentialType::{Fe, L, L1, L2, L3, LMinus, LPlus, M, N, Pe, Pen};
-    let upper = name.trim().to_uppercase().replace('\u{2212}', "-");
-    let head = match upper.find('-') {
-        // The minus is a dash itself: `L-`, and `L--2` with a tail.
-        Some(1) if upper == "L-" || upper.starts_with("L--") => "L-",
-        Some(i) if i > 0 && i + 1 < upper.len() => &upper[..i],
-        _ => upper.as_str(),
-    };
-    let ptype = match head {
+    let ptype = match word {
         "L1" => L1,
         "L2" => L2,
         "L3" => L3,
@@ -88,13 +124,18 @@ pub fn conductor_of_name(name: &str) -> Option<(PotentialType, Option<(Dec3, AcD
         "FE" => Fe,
         "L+" => LPlus,
         "L-" => LMinus,
-        "M" | "0V" | "0VDC" => M,
-        other => {
-            let (value, unit) = number_in(other).filter(|(v, _)| *v > Dec3::ZERO)?;
-            return match unit {
-                "V" | "VDC" => Some((LPlus, Some((value, AcDc::Dc)))),
-                "VAC" => Some((L, Some((value, AcDc::Ac)))),
-                _ => None,
+        "M" => M,
+        // A voltage, with nothing or its count behind it; a negative one fits no type.
+        _ => {
+            let (value, current, rest) = voltage_in(word)?;
+            if word.starts_with('-') || !rest.bytes().all(|b| b.is_ascii_digit()) {
+                return None;
+            }
+            return match (value == Dec3::ZERO, current) {
+                (true, Some(AcDc::Ac)) => None,
+                (true, _) => Some((M, None)),
+                (false, Some(AcDc::Ac)) => Some((L, Some((value, AcDc::Ac)))),
+                (false, _) => Some((LPlus, Some((value, AcDc::Dc)))),
             };
         }
     };
@@ -129,18 +170,7 @@ pub fn name_of_conductor(ptype: &PotentialType, voltage: Option<Dec3>) -> Option
 /// `-12 V DC`, `24V'`. A sign says DC. `None` for a name without a voltage and for a 0 V, which is the return of its
 /// circuit.
 fn stated_voltage(name: &str) -> Option<Stated> {
-    let name = name.trim();
-    let bare = name.strip_prefix(['+', '-', '\u{2212}']);
-    let (value, unit) = number_in(bare.unwrap_or(name).trim_start())?;
-    let after = unit.trim_start().strip_prefix(['V', 'v'])?.trim_start();
-    let word: String = after.chars().take_while(|c| c.is_alphabetic()).collect();
-    let current = match word.to_uppercase().as_str() {
-        "" => bare.map(|_| AcDc::Dc),
-        "DC" => Some(AcDc::Dc),
-        "AC" => Some(AcDc::Ac),
-        // Another unit or word (`24VA`).
-        _ => return None,
-    };
+    let (value, current, _) = voltage_in(name)?;
     (value > Dec3::ZERO).then_some((value, current))
 }
 
@@ -593,40 +623,85 @@ fn place(q: &Q, device: Id<Device>, functions: &BTreeSet<Id<Function>>) -> Place
 mod tests {
     use super::*;
 
+    /// Doc 08 §14.6 rule 7, the one table of what a name says: the voltage a pin so named states, and the conductor a
+    /// potential so named is. Then the table read back (R15): each name the program makes is read as the type and the
+    /// voltage it was made of, with a tail too.
     #[test]
-    fn a_name_states_its_voltage() {
-        let v = |n: i64| Dec3(n * 1000);
-        for (name, stated) in [
-            ("+12V", Some((v(12), Some(AcDc::Dc)))),
-            ("-12 V", Some((v(12), Some(AcDc::Dc)))),
-            ("+24V1", Some((v(24), Some(AcDc::Dc)))),
-            ("24V'", Some((v(24), None))),
-            ("24 V DC", Some((v(24), Some(AcDc::Dc)))),
-            ("230VAC", Some((v(230), Some(AcDc::Ac)))),
-            ("3,3V", Some((Dec3(3300), None))),
-            // The return of its circuit, and names that state no voltage.
-            ("0V", None),
-            ("+", None),
-            ("+1", None),
-            ("L+", None),
-            ("24", None),
-            ("24VA", None),
-            ("V1", None),
-            ("", None),
-        ] {
-            assert_eq!(stated_voltage(name), stated, "{name}");
-        }
-    }
-
-    /// Doc 08 §14.6 rule 7, the table read both ways (R15): each name the program makes is read as the type and the
-    /// voltage it was made of, with a tail too; and what else is read as a conductor, and what is not.
-    #[test]
-    fn a_conductor_s_name_is_made_and_read_by_one_table() {
+    fn what_a_name_says_of_a_pin_and_of_a_conductor() {
         use PotentialType::{Fe, L, L1, L2, L3, LMinus, LPlus, M, N, Pe, Pen, Signal, Undefined};
         let v = |n: i64| Dec3(n * 1000);
-        let dc = |n: i64| Some((v(n), AcDc::Dc));
+        let pin = |n: i64| Some((v(n), None));
+        let pin_dc = |n: i64| Some((v(n), Some(AcDc::Dc)));
+        let pin_ac = |n: i64| Some((v(n), Some(AcDc::Ac)));
+        let of = |ptype: PotentialType| Some((ptype, None));
+        let dc = |n: i64| Some((LPlus, Some((v(n), AcDc::Dc))));
+        let ac = |n: i64| Some((L, Some((v(n), AcDc::Ac))));
+        for (name, as_pin, as_conductor) in [
+            ("L1", None, of(L1)),
+            ("l1-ext", None, of(L1)),
+            ("N", None, of(N)),
+            ("L-1", None, of(L)),
+            ("L-EXT", None, of(L)),
+            ("L+", None, of(LPlus)),
+            ("L-", None, of(LMinus)),
+            ("L\u{2212}", None, of(LMinus)),
+            ("L--2", None, of(LMinus)),
+            ("M", None, of(M)),
+            ("0V", None, of(M)),
+            ("0VDC", None, of(M)),
+            ("0VDC-6", None, of(M)),
+            ("0V-2", None, of(M)),
+            ("0 V", None, of(M)),
+            ("0V1", None, of(M)),
+            ("0VAC", None, None),
+            ("24V", pin(24), dc(24)),
+            ("24VDC", pin_dc(24), dc(24)),
+            ("+24V", pin_dc(24), dc(24)),
+            ("24 V", pin(24), dc(24)),
+            ("24 V DC", pin_dc(24), dc(24)),
+            ("24V1", pin(24), dc(24)),
+            ("+24V2", pin_dc(24), dc(24)),
+            ("+12V", pin_dc(12), dc(12)),
+            ("3,3V", Some((Dec3(3300), None)), Some((LPlus, Some((Dec3(3300), AcDc::Dc))))),
+            ("230VAC", pin_ac(230), ac(230)),
+            // A pin states a voltage here, and no type of a conductor fits.
+            ("24V'", pin(24), None),
+            ("24V~", pin(24), None),
+            ("-24V", pin_dc(24), None),
+            ("-12 V", pin_dc(12), None),
+            ("24V/102S2:14", pin(24), None),
+            ("PE", None, of(Pe)),
+            ("PE-1", None, of(Pe)),
+            ("PE-1.1", None, of(Pe)),
+            ("PE-2", None, of(Pe)),
+            ("PE-0VDC", None, None),
+            ("PE-N", None, None),
+            ("PEN", None, of(Pen)),
+            ("FE", None, of(Fe)),
+            ("FE-2", None, of(Fe)),
+            ("+", None, None),
+            ("-", None, None),
+            ("+1", None, None),
+            ("1L1", None, None),
+            ("1L+", None, None),
+            ("1M", None, None),
+            ("STO1", None, None),
+            ("M1", None, None),
+            ("V", None, None),
+            ("V1", None, None),
+            ("24", None, None),
+            ("24X", None, None),
+            ("24VA", None, None),
+            ("L1.2", None, None),
+            ("1", None, None),
+            ("Feed", None, None),
+            ("", None, None),
+        ] {
+            assert_eq!(stated_voltage(name), as_pin, "{name} as a pin");
+            assert_eq!(conductor_of_name(name), as_conductor, "{name} as a conductor");
+        }
         for (ptype, voltage, made, states) in [
-            (LPlus, Some(v(24)), "24V", dc(24)),
+            (LPlus, Some(v(24)), "24V", Some((v(24), AcDc::Dc))),
             (LPlus, Some(Dec3(3300)), "3.3V", Some((Dec3(3300), AcDc::Dc))),
             (LPlus, None, "L+", None),
             (L, Some(v(230)), "230VAC", Some((v(230), AcDc::Ac))),
@@ -650,18 +725,5 @@ mod tests {
         }
         assert_eq!(name_of_conductor(&Signal, Some(v(24))), None);
         assert_eq!(name_of_conductor(&Undefined, None), None);
-        for (name, ptype, states) in [
-            ("l1-ext", L1, None),
-            ("L-EXT", L, None),
-            ("M", M, None),
-            ("0VDC-6", M, None),
-            ("24VDC", LPlus, dc(24)),
-            ("L\u{2212}", LMinus, None),
-        ] {
-            assert_eq!(conductor_of_name(name), Some((ptype, states)), "{name}");
-        }
-        for name in ["Feed", "1", "", "V", "24X", "L1.2", "+12V", "0VAC", "-"] {
-            assert_eq!(conductor_of_name(name), None, "{name}");
-        }
     }
 }
