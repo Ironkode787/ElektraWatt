@@ -620,7 +620,7 @@ pub struct LayoutCommit {
 /// Select's part of [`Follows`] for a move or a turn of representations.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct MovedReps {
-    /// The representations it moved, by their ID texts.
+    /// The representations it moved, then the texts, graphics and boxes, by their ID texts.
     pub reps: Vec<String>,
     /// A move: where the first one's device sits now is said when it was dropped into a box.
     pub seat: bool,

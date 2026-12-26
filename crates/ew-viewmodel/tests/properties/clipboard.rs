@@ -849,6 +849,11 @@ fn a_pasted_symbol_and_text_are_both_selected_and_move_together() {
             .all(|(id, bounds)| *id != pasted.0 || *bounds != pasted.1),
         "the text moves"
     );
+    let mut still: Vec<String> = shell.selection().items.iter().map(|e| e.0.to_string()).collect();
+    let mut both = selected;
+    still.sort();
+    both.sort();
+    assert_eq!(still, both, "both stay selected for a second move");
     shell.shutdown();
 }
 

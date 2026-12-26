@@ -1895,20 +1895,22 @@ impl Tool for SelectTool {
 
     fn follows(&self, cmd: &dyn super::DynCommand) -> super::Follows {
         let name = cmd.name();
-        // After a move or a transform, the selection is the moved representations (one selection change, no
-        // command); a move into a valve terminal's box says where the device sits now.
+        // After a move or a transform, the selection is what moved, texts, graphics and boxes too (one selection
+        // change, no command); a move into a valve terminal's box says where the device sits now.
         let moved = matches!(name, MoveReps::NAME | TransformReps::NAME).then(|| {
             let any = AnyCommand::of(cmd).ok();
-            let reps = match any
+            let reps: Vec<String> = match any
                 .as_ref()
                 .map(|a| (a.parse::<MoveReps>(), a.parse::<TransformReps>()))
             {
-                Some((Ok(Some(m)), _)) => m.reps,
-                Some((_, Ok(Some(t)))) => t.reps,
+                Some((Ok(Some(m)), _)) => (m.reps.iter().map(ToString::to_string))
+                    .chain(m.items.iter().map(ToString::to_string))
+                    .collect(),
+                Some((_, Ok(Some(t)))) => t.reps.iter().map(ToString::to_string).collect(),
                 _ => Vec::new(),
             };
             super::MovedReps {
-                reps: reps.iter().map(ToString::to_string).collect(),
+                reps,
                 seat: name == MoveReps::NAME,
                 turn: name == TransformReps::NAME,
             }
