@@ -57,13 +57,7 @@ fn a_moved_strip_says_its_tag_follows_the_page_and_keep_freezes_the_old_one() {
     let p = middle(&s);
     done(&mut s, "canvas.pointer", at(p, json!({})));
     done(&mut s, "canvas.dwell", json!({"ms": 100}));
-    let labels: Vec<String> = s.tool_overlay().labels().map(str::to_owned).collect();
-    assert!(
-        labels
-            .iter()
-            .any(|l| l.contains(" becomes ") && l.contains("a tag follows the page its device is drawn on")),
-        "the ghost says it before the click: {labels:?}"
-    );
+    assert_eq!(s.tool_overlay().labels().collect::<Vec<_>>(), ["Move 2 symbols"]);
     common::click(&mut s, p, json!({}));
     let toast = s.toast().cloned().expect("the paste's toast");
     assert_eq!(toast.actions(), ["undo", "keep_tag"]);

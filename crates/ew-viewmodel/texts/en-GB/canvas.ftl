@@ -361,7 +361,6 @@ marker-recovered = { $p0 ->
        *[other] Recovered { $p0 } changes from the journal
     }
 label-paste-outside = some of it outside the drawing area
-label-paste-retag = { $p0 } becomes { $p1 }: a tag follows the page its device is drawn on
 label-paste-goes-on = goes on as { $p0 } · { $p1 }: new strip
 label-paste-new-strip = new strip · { $p1 }: goes on as { $p0 }
 label-paste = Paste { $p0 }

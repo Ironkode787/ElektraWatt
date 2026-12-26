@@ -320,8 +320,9 @@ pub enum Ghost {
         at_nm: Option<(i64, i64)>,
         /// The connections the copy dropped.
         dropped: usize,
-        /// What the block holds and leaves out, in words ("Paste 3 symbols and 4 wires; …").
-        words: String,
+        /// What the block holds and leaves out, in words ("Paste 3 symbols and 4 wires; …"); `None` for a cut's move,
+        /// whose label at the pointer says what moves.
+        words: Option<String>,
     },
     /// A symbol exchange.
     Exchange {

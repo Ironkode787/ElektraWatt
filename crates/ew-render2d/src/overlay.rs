@@ -277,8 +277,8 @@ pub enum ToolMark {
         /// The rectangle.
         r: Rect,
     },
-    /// What a cut holds until it is pasted (doc 06 §3.6): the selection's outline, its band and white casing (doc 16a
-    /// §7.1), in [`ToolToken::Muted`].
+    /// What a cut holds until it is pasted (doc 06 §3.6): a dashed outline where a selected one's stands (doc 16a §7.1),
+    /// in [`ToolToken::Muted`].
     Waiting {
         /// The rectangle of what waits, outset as a selected one.
         r: Rect,
@@ -683,10 +683,7 @@ pub fn build(input: &OverlayInput<'_>) -> Overlay {
                 ToolToken::Selection
             }
             ToolMark::Waiting { r } => {
-                let mut o = Overlay::default();
-                selection(outline_rect(&input.transform, input.ppp, *r), s, &pane, &mut o);
-                sel.casing.append(&mut o.casing);
-                px = o.selected;
+                dashed(outline_rect(&input.transform, input.ppp, *r), s, &pane, &mut px);
                 ToolToken::Muted
             }
             ToolMark::Line { a, b, dash, token } => {
@@ -1303,6 +1300,12 @@ mod tests {
         let top: Vec<&PxRect> = o.hover.iter().filter(|d| d.y1 - d.y0 == 1).collect();
         assert!(top.windows(2).any(|w| w[1].x0 - w[0].x0 == 2 * HOVER_DASH_PX));
         assert_eq!(o.selected.len(), 4);
+        // What a cut holds is outlined as the hover is, in a muted tone.
+        let tool = [ToolMark::Waiting { r }];
+        i.tool = &tool;
+        let cut = build(&i).tool;
+        assert_eq!(cut.iter().map(|(r, _)| *r).collect::<Vec<_>>(), o.hover);
+        assert!(cut.iter().all(|(_, token)| *token == ToolToken::Muted));
         // Composited into an image, the selection band is selection-blue and the paper stays white elsewhere.
         let mut img = RgbaImage {
             width: 1200,

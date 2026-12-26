@@ -55,8 +55,7 @@ pub struct PasteTool {
     at: Option<((i64, i64), (i64, i64))>,
     /// The tags the last accepted preview predicts (the derived diff's new tags), for the label.
     tags: Vec<String>,
-    /// What the last accepted preview says the paste does besides (`Outcome::notices`: the wires it removes with the
-    /// devices it brings back), for the label.
+    /// What the last accepted preview says the paste does besides (`Outcome::notices`), for the label.
     notices: Vec<String>,
     /// What the last accepted preview puts on the page (symbols, wires, other items), for the label; before one, the
     /// fragment's own counts.
@@ -270,19 +269,14 @@ impl PasteTool {
     }
 
     /// The label: what the block holds, the dropped connections, the predicted tags and the preview's notices; a cut's
-    /// move reads "Move <what>" and the tags that follow the page.
+    /// move reads "Move <what>" and nothing more.
     /// What the block holds and what it leaves out, in a person's words ("paste 21 records, 5 connections
     /// dropped"): "Paste 3 symbols and 4 wires; 2 wires left out: their other end was not copied". Symbols are the
     /// representations, wires the connections, other items the texts, graphics and boxes; the records behind them
     /// (devices, functions, junctions) are not counted.
     fn label(&self) -> String {
         if let Some((cut, _)) = &self.cut {
-            let words = strings::format(key!("label-paste-move"), &[&cut.words()]);
-            return std::iter::once(&words)
-                .chain(&self.notices)
-                .map(String::as_str)
-                .collect::<Vec<_>>()
-                .join("; ");
+            return strings::format(key!("label-paste-move"), &[&cut.words()]);
         }
         let what = counts_words(self.put_down.unwrap_or_else(|| self.fragment.counts()));
         let mut text = strings::format(key!("label-paste"), &[&what]);
@@ -463,7 +457,7 @@ impl Tool for PasteTool {
             records: self.fragment.records,
             at_nm: self.at.map(|(_, page)| page),
             dropped: self.dropped,
-            words: self.label(),
+            words: self.cut.is_none().then(|| self.label()),
         })
     }
 

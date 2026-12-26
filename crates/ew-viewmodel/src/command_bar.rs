@@ -1500,7 +1500,10 @@ pub fn hud(model: &Whole) -> HudModel {
             );
             format!("{readout} \u{b7} {state}")
         }
-        Some(Ghost::Paste { words, .. }) => format!("{words} \u{b7} {}", hint()),
+        Some(Ghost::Paste { words, .. }) => {
+            let parts: Vec<String> = words.into_iter().chain([hint()]).collect();
+            parts.join(" \u{b7} ")
+        }
         // The marks a click joins to pins, each with its pin, before the keys ("L connects to -Q1:1 · Click …").
         Some(Ghost::Supply { joins, .. }) => joins
             .iter()

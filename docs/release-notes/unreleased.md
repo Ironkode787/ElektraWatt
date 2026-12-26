@@ -35,7 +35,7 @@ change here.
 - behaviour-change: A device with a variant of its part shows the variant's number also in the station view, its positions table and the titles made from them, in Find and in messages and findings. These showed the part's own number.
 - behaviour-change: The Part cell of a valve terminal's positions table takes a variant's number, and so does a paste. The part's own number typed on a valve with a variant takes the variant off, and Enter on the number shown changes nothing.
 - behaviour-change: The Parts panel offers Replace in this project… on the row of a variant's number too.
-- behaviour-change: Ctrl+X removes nothing. What was cut stays on its page with a grey outline until you paste it, and Esc ends the cut. Delete removes.
+- behaviour-change: Ctrl+X removes nothing. What was cut stays on its page with a dashed grey outline until you paste it, and Esc ends the cut. Delete removes.
 - behaviour-change: A paste of a cut moves what was cut. Typed tags, the place in the cabinet, bonds, parts, a PLC card's slot and cable cores stay, texts and drawings go along, and on another page the wires to what stayed become interruption points, listed in a preview first.
 - behaviour-change: A cut pasted a second time, or after one of its symbols was moved or deleted, is a copy. Into another project it is a copy too, the originals stay, and a message says so.
 - behaviour-change: A cut pasted onto a page with another connection grid, on which a symbol would not stand, is refused. A copy is fitted to the grid as before.
