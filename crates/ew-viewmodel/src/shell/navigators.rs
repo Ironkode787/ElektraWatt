@@ -538,13 +538,6 @@ impl Whole {
 }
 
 impl Frame {
-    /// The FnDef key of a function, asked of the session (the Devices navigator's function row names the
-    /// function in words, so its label no longer is the key).
-    pub(super) fn function_fndef_key(&self, function: &str) -> Option<String> {
-        let id = function.trim().parse::<ew_api::output::Uuid>().ok()?;
-        self.project.as_ref()?.session.function_fndef_key(id)
-    }
-
     /// The keys of navigator `kind`'s rows on show, in display order.
     pub(super) fn vis_keys(&self, kind: NavKind) -> Vec<String> {
         match kind {

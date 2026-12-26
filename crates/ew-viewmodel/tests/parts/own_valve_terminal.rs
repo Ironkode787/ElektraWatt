@@ -325,6 +325,28 @@ fn the_picker_names_a_valve_terminals_positions_and_inputs_without_arrange() {
     s.shutdown();
 }
 
+/// The valve OWN-VLV with a symbol of one's own, drawn on the 4 mm grid, saved: that symbol's key.
+fn own_valve(s: &mut ShellModel) -> String {
+    done(s, "parts.new", json!({"start": "terminal_valve"}));
+    set(s, "manufacturer", "Example");
+    set(s, "part_number", "OWN-VLV");
+    done(s, "parts.draw", json!({"piece": 0, "from": "change"}));
+    let his = s.symbol_editor().expect("its drawing").draft.key.clone();
+    save(s);
+    save(s);
+    done(s, "parts.back", json!({}));
+    his
+}
+
+/// Puts the valve `number` on position `position` of `terminal` as its cell's Fill does.
+fn fill(s: &mut ShellModel, terminal: Uuid, position: u32, number: &str) {
+    let cell =
+        json!({"terminal": terminal.to_string(), "module": terminal.to_string(), "position": position});
+    done(s, "fluid.cell_fill", cell);
+    done(s, "picker.filter", json!({"text": number}));
+    done(s, "picker.choose", json!({}));
+}
+
 /// A valve of one's own with a symbol of one's own beside the starter's valve of the same function: each is drawn in its
 /// cell with its own part's symbol, whichever symbols the project holds. On a page of another grid than his symbol's
 /// the valve stands on its position undrawn, and the outcome says why.
@@ -339,21 +361,7 @@ fn a_valve_is_drawn_in_its_cell_with_its_own_parts_symbol() {
         "command.run",
         json!({"cmd": "page.create", "params": page}),
     );
-    done(&mut s, "parts.new", json!({"start": "terminal_valve"}));
-    set(&mut s, "manufacturer", "Example");
-    set(&mut s, "part_number", "OWN-VLV");
-    done(&mut s, "parts.draw", json!({"piece": 0, "from": "change"}));
-    let his = s.symbol_editor().expect("its drawing").draft.key.clone();
-    save(&mut s);
-    save(&mut s);
-    done(&mut s, "parts.back", json!({}));
-    let fill = |s: &mut ShellModel, terminal: Uuid, position: u32, number: &str| {
-        let cell =
-            json!({"terminal": terminal.to_string(), "module": terminal.to_string(), "position": position});
-        done(s, "fluid.cell_fill", cell);
-        done(s, "picker.filter", json!({"text": number}));
-        done(s, "picker.choose", json!({}));
-    };
+    let his = own_valve(&mut s);
     let valves = |s: &ShellModel| -> Vec<String> {
         (tables(s).reps.iter())
             .map(|r| r.symbol_key.clone())
@@ -374,5 +382,52 @@ fn a_valve_is_drawn_in_its_cell_with_its_own_parts_symbol() {
         "{}",
         toast(&s)
     );
+    s.shutdown();
+}
+
+/// A valve that its cell does not draw, his symbol standing on another grid than the page, is placed with that symbol,
+/// as a copy on the page's grid: from Devices, as the outcome of filling the cell says, and on the pointer after Add
+/// valve at position 2.
+#[test]
+fn a_valve_its_cell_does_not_draw_is_placed_with_its_own_symbol() {
+    let tmp = Tmp::new("own-valve-placed");
+    let mut s = project(&tmp);
+    let his = own_valve(&mut s);
+    let terminal = place(&mut s, "EW-GEN-VTM-1");
+    let drawn = |s: &ShellModel| -> Vec<String> {
+        (tables(s).reps.iter().map(|r| r.symbol_key.clone()))
+            .filter(|k| k.contains("valve") && !k.contains("supply"))
+            .collect()
+    };
+    let click = |s: &mut ShellModel, k: (i64, i64)| {
+        let at = grid_point(s, k);
+        cursor(s, at);
+        done(s, "canvas.activate", json!({}));
+        done(s, "ui.dismiss", json!({}));
+    };
+    fill(&mut s, terminal, 1, "OWN-VLV");
+    let valve = s.world_for_tests().expect("a project").model.clone();
+    let lines = ew_commands::rows::model_lines(&valve).expect("every record has a JSON form");
+    let copy = held(&s, "OWN-VLV")["id"].clone();
+    let valve = (lines.into_iter())
+        .filter_map(|(_, line)| serde_json::from_str::<Value>(&line).ok())
+        .find(|v| v["parts"][0]["part"]["copy"] == copy)
+        .expect("the valve on position 1");
+    done(&mut s, "place.pick", json!({"function": valve["id"]}));
+    click(&mut s, (20, 40));
+    assert!(
+        matches!(&drawn(&s)[..], [k] if k.starts_with(&his)),
+        "from Devices: {:?}",
+        drawn(&s)
+    );
+    add_valve(&mut s, terminal, 2);
+    click(&mut s, (50, 40));
+    assert!(
+        drawn(&s).len() == 2 && drawn(&s).iter().all(|k| k.starts_with(&his)),
+        "Add valve: {:?}",
+        drawn(&s)
+    );
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(drawn(&s).len(), 1, "one undo step");
     s.shutdown();
 }

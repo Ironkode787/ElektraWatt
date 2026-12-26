@@ -22,6 +22,7 @@ use ew_schema::{
 
 use crate::Session;
 use crate::output::join::fndef_copy;
+use crate::output::navigators::followed_entry;
 use crate::symbols::Ident;
 
 /// What can be placed on a page: symbols and parts.
@@ -341,8 +342,10 @@ pub struct CatalogueTemplateFn {
     pub kind_text: crate::Text,
     /// Whether the entry is the part's main function.
     pub main: bool,
-    /// The key of the first allowed symbol row that draws the entry's FnDef; `None` when no row does.
+    /// The key of the symbol row that draws the entry ([`ew_derive::placed_symbol`]); `None` when no row does.
     pub symbol: Option<String>,
+    /// Whether that is the symbol the entry itself names.
+    pub own_symbol: bool,
     /// Whether the entry's FnDef is a black box.
     pub black_box: bool,
     /// The CPs a function placed from the entry gets, in CP index order: each function CP index and the designation
@@ -640,6 +643,25 @@ fn kind_group(part: &Part) -> Option<&'static str> {
     })
 }
 
+/// The row of `rows` that draws a function of FnDef copy `def`, following template entry `entry`, on `page`
+/// ([`ew_derive::placed_symbol`]). Where none stands on the page's grid, one of another, which Place puts there as a
+/// copy on the page's.
+fn drawn_row<'a>(
+    rows: &'a [SymbolRow],
+    entry: Option<&ew_schema::TemplateFn>,
+    def: Id<FnDef>,
+    page: &Page,
+) -> Option<&'a SymbolRow> {
+    let on = |grid| {
+        let allowed = (rows.iter())
+            .filter(|(r, f, _)| *f == def && r.allowed)
+            .map(|(_, _, s)| &**s);
+        let symbol = ew_derive::placed_symbol(entry, def, None, grid, allowed)?;
+        rows.iter().find(|(_, _, s)| s.id == symbol.id)
+    };
+    on(Some(page.grid)).or_else(|| on(None))
+}
+
 /// The catalogue row of part `part` with copy ID `copy` (the manufacturer left empty); a part without a function
 /// template is a row without functions (a held copy is placed with a symbol the user chooses; a library part is not
 /// offered, [`Session::place_catalogue`]). `library` names a library part the project does not hold: its template
@@ -681,27 +703,19 @@ fn catalogue_part(
                     .as_ref()
                     .is_some_and(|d| d.item.contact_kind == ContactKind::BlackBox);
             // A box its maker arranged draws the part as that box, whatever symbol its FnDef has (his own copy of the
-            // supply); any other piece the symbol the one rule gives. Where none stands on the page's grid, one of
-            // another, which Place puts there as a copy on the page's.
+            // supply); any other piece the symbol the one rule gives.
             let arranged = is_black_box && t.main && part.box_.is_some();
-            let drawn_on = |grid| {
-                let allowed = rows
-                    .iter()
-                    .filter(|(r, f, _)| !arranged && sockets.is_none() && *f == def_id && r.allowed)
-                    .map(|(_, _, s)| &**s);
-                let symbol = ew_derive::placed_symbol(Some(t), def_id, None, grid, allowed)?;
-                (rows.iter())
-                    .find(|(_, _, s)| s.id == symbol.id)
-                    .map(|(r, _, _)| r)
-            };
-            let symbol = drawn_on(Some(page.grid))
-                .or_else(|| drawn_on(None))
+            let drawn = (!arranged && sockets.is_none())
+                .then(|| drawn_row(rows, Some(t), def_id, page))
+                .flatten();
+            let own_symbol =
+                drawn.is_some_and(|(_, _, s)| ew_derive::piece_symbol_copy(t) == Some(s.id.as_uuid()));
+            let symbol = drawn
                 .or_else(|| {
                     rows.iter()
                         .find(|(r, _, _)| is_black_box && r.black_box && r.allowed)
-                        .map(|(r, _, _)| r)
                 })
-                .map(|r| r.key.clone());
+                .map(|(r, _, _)| r.key.clone());
             // The CPs a function placed from the entry gets: the rule `function_cps` derives.
             let pattern: Vec<u16> = part.cp_pattern.iter().map(|c| c.idx).collect();
             let made = t.function_cps(&pattern, def.as_ref().map(|d| &d.item));
@@ -758,6 +772,7 @@ fn catalogue_part(
                 kind_text,
                 main: t.main,
                 symbol,
+                own_symbol,
                 black_box: def
                     .as_ref()
                     .is_some_and(|d| d.item.contact_kind == ContactKind::BlackBox),
@@ -1059,102 +1074,7 @@ impl Session {
         let (_, page_id) = drawn_page(&q, folio)?;
         let page = q.pages().get(page_id)?.clone();
         let set = IdentifierSet::by_key(&q.profile().identifier_set);
-        let mut rows: Vec<SymbolRow> = Vec::new();
-        let mut embedded_keys: BTreeSet<String> = BTreeSet::new();
-        // SM25b m3: the published library symbols, by copy ID, so that an embedded one on another grid is listed too.
-        let published: BTreeSet<Uuid> = self
-            .libraries()
-            .libraries()
-            .iter()
-            .flat_map(|l| self.libraries().documents(l.id, ew_schema::Kind::Symbol))
-            .filter_map(|d| match d {
-                LibDocument::Symbol(s) => Some(s.id.as_uuid()),
-                _ => None,
-            })
-            .filter(|id| {
-                !starter_docs()
-                    .iter()
-                    .any(|(_, _, d)| matches!(d, LibDocument::Symbol(s) if s.id.as_uuid() == *id))
-            })
-            .collect();
-        // So is one that a part of the project names, whose library this machine may not have.
-        let named: BTreeSet<Uuid> = (q.parts().iter())
-            .flat_map(|(_, c)| {
-                c.item
-                    .function_template
-                    .iter()
-                    .filter_map(ew_derive::piece_symbol_copy)
-            })
-            .collect();
-        for (id, copy) in q.symbols().iter() {
-            let key = key_or_id(copy.item.meta.key.as_ref(), id.as_uuid());
-            embedded_keys.insert(key.clone());
-            let other_grid = copy.item.grid != page.grid;
-            if other_grid && !published.contains(&id.as_uuid()) && !named.contains(&id.as_uuid()) {
-                continue;
-            }
-            let mut row = symbol_row(&q, set, &page, key, Some(id.as_uuid()), &copy.item);
-            if other_grid {
-                row.grid_mismatch = Some([
-                    (copy.item.grid.num(), copy.item.grid.den()),
-                    (page.grid.num(), page.grid.den()),
-                ]);
-            }
-            rows.push((row, fndef_copy(&copy.item.fndef), copy.clone()));
-        }
-        for (key, kind, doc) in starter_docs() {
-            let (StarterKind::Symbol, LibDocument::Symbol(copy)) = (kind, doc) else {
-                continue;
-            };
-            if embedded_keys.contains(*key) || copy.item.grid != page.grid || q.symbols().contains(copy.id) {
-                continue;
-            }
-            let row = symbol_row(&q, set, &page, (*key).to_owned(), None, &copy.item);
-            rows.push((row, fndef_copy(&copy.item.fndef), Arc::new(copy.clone())));
-        }
-        // Authored/imported library masters are offered independently of project copies.
-        for library in self.libraries().libraries() {
-            for doc in self.libraries().documents(library.id, ew_schema::Kind::Symbol) {
-                let LibDocument::Symbol(copy) = doc else { continue };
-                if q.symbols().contains(copy.id)
-                    || starter_docs()
-                        .iter()
-                        .any(|(_, _, d)| matches!(d, LibDocument::Symbol(s) if s.id == copy.id))
-                {
-                    continue;
-                }
-                let address = format!("library:{}:{}", copy.library_id, copy.item_id);
-                let mut row = symbol_row(&q, set, &page, address, None, &copy.item);
-                // A published symbol of another grid is listed with both grids; Place puts its copy drawn on the page's
-                // grid there. Whether the page's type takes it stays `allowed`.
-                if copy.item.grid != page.grid {
-                    row.grid_mismatch = Some([
-                        (copy.item.grid.num(), copy.item.grid.den()),
-                        (page.grid.num(), page.grid.den()),
-                    ]);
-                }
-                let Ok(LibDocument::Fndef(def)) = self.libraries().resolve(&copy.item.fndef) else {
-                    continue;
-                };
-                row.fndef_key = key_or_id(def.item.meta.key.as_ref(), def.id.as_uuid());
-                row.letter = letter_of(set, Some(&def));
-                row.terminal = ew_rds::category_flags(def.item.category.0.as_str()).terminal;
-                row.category = def.item.category.0.as_str().to_owned();
-                // A library master already has its authored outline and pins; do not redraw it as a box.
-                row.black_box = false;
-                row.name = format!("{} · {}", row.name, library.name);
-                if let Some(key) = &copy.item.meta.key {
-                    row.words.push(key.to_string());
-                }
-                row.words.push(library.name.clone());
-                rows.push((row, fndef_copy(&copy.item.fndef), Arc::new(copy)));
-            }
-        }
-        rows.sort_by(|(a, _, _), (b, _, _)| {
-            a.key
-                .cmp(&b.key)
-                .then_with(|| b.copy.is_some().cmp(&a.copy.is_some()))
-        });
+        let rows = self.symbol_rows(&q, set, &page);
         // One order for the chooser, (maker, part number, copy), within the embedded copies and
         // within the libraries' parts the project does not hold, the embedded ones first.
         // An embedded part's maker is named from its own maker field as the Parts row names it
@@ -1231,6 +1151,126 @@ impl Session {
             plc_without_functions: without_functions,
             strips: strips_of(&q, page_id),
         })
+    }
+
+    /// The symbol row, by its key, that draws function `function` on the page labelled `folio`: the symbol of the
+    /// piece of its device's part that it follows, as placing the part takes it, else the symbol of its FnDef; for a
+    /// black-box function that no symbol draws (a multipin terminal's plug) the black-box frame.
+    pub fn function_symbol(&self, folio: &str, function: Uuid) -> Option<String> {
+        let q = self.query();
+        let f = q.functions().get(Id::from_uuid(function))?.clone();
+        let (_, page) = drawn_page(&q, folio)?;
+        let page = q.pages().get(page)?.clone();
+        let rows = self.symbol_rows(&q, IdentifierSet::by_key(&q.profile().identifier_set), &page);
+        let entry = followed_entry(&q, &f);
+        let black_box = f.kind == ew_schema::FunctionKind::BlackBox;
+        drawn_row(&rows, entry.as_ref(), f.def, &page)
+            .or_else(|| {
+                rows.iter()
+                    .find(|(r, _, _)| black_box && r.black_box && r.allowed)
+            })
+            .map(|(r, _, _)| r.key.clone())
+    }
+
+    /// The symbol rows of the place catalogue for `page` ([`Self::place_catalogue`]), by key.
+    fn symbol_rows(&self, q: &Q, set: Option<&IdentifierSet>, page: &Page) -> Vec<SymbolRow> {
+        let mut rows: Vec<SymbolRow> = Vec::new();
+        let mut embedded_keys: BTreeSet<String> = BTreeSet::new();
+        // SM25b m3: the published library symbols, by copy ID, so that an embedded one on another grid is listed too.
+        let published: BTreeSet<Uuid> = self
+            .libraries()
+            .libraries()
+            .iter()
+            .flat_map(|l| self.libraries().documents(l.id, ew_schema::Kind::Symbol))
+            .filter_map(|d| match d {
+                LibDocument::Symbol(s) => Some(s.id.as_uuid()),
+                _ => None,
+            })
+            .filter(|id| {
+                !starter_docs()
+                    .iter()
+                    .any(|(_, _, d)| matches!(d, LibDocument::Symbol(s) if s.id.as_uuid() == *id))
+            })
+            .collect();
+        // So is one that a part of the project names, whose library this machine may not have.
+        let named: BTreeSet<Uuid> = (q.parts().iter())
+            .flat_map(|(_, c)| {
+                c.item
+                    .function_template
+                    .iter()
+                    .filter_map(ew_derive::piece_symbol_copy)
+            })
+            .collect();
+        for (id, copy) in q.symbols().iter() {
+            let key = key_or_id(copy.item.meta.key.as_ref(), id.as_uuid());
+            embedded_keys.insert(key.clone());
+            let other_grid = copy.item.grid != page.grid;
+            if other_grid && !published.contains(&id.as_uuid()) && !named.contains(&id.as_uuid()) {
+                continue;
+            }
+            let mut row = symbol_row(q, set, page, key, Some(id.as_uuid()), &copy.item);
+            if other_grid {
+                row.grid_mismatch = Some([
+                    (copy.item.grid.num(), copy.item.grid.den()),
+                    (page.grid.num(), page.grid.den()),
+                ]);
+            }
+            rows.push((row, fndef_copy(&copy.item.fndef), copy.clone()));
+        }
+        for (key, kind, doc) in starter_docs() {
+            let (StarterKind::Symbol, LibDocument::Symbol(copy)) = (kind, doc) else {
+                continue;
+            };
+            if embedded_keys.contains(*key) || copy.item.grid != page.grid || q.symbols().contains(copy.id) {
+                continue;
+            }
+            let row = symbol_row(q, set, page, (*key).to_owned(), None, &copy.item);
+            rows.push((row, fndef_copy(&copy.item.fndef), Arc::new(copy.clone())));
+        }
+        // Authored/imported library masters are offered independently of project copies.
+        for library in self.libraries().libraries() {
+            for doc in self.libraries().documents(library.id, ew_schema::Kind::Symbol) {
+                let LibDocument::Symbol(copy) = doc else { continue };
+                if q.symbols().contains(copy.id)
+                    || starter_docs()
+                        .iter()
+                        .any(|(_, _, d)| matches!(d, LibDocument::Symbol(s) if s.id == copy.id))
+                {
+                    continue;
+                }
+                let address = format!("library:{}:{}", copy.library_id, copy.item_id);
+                let mut row = symbol_row(q, set, page, address, None, &copy.item);
+                // A published symbol of another grid is listed with both grids; Place puts its copy drawn on the page's
+                // grid there. Whether the page's type takes it stays `allowed`.
+                if copy.item.grid != page.grid {
+                    row.grid_mismatch = Some([
+                        (copy.item.grid.num(), copy.item.grid.den()),
+                        (page.grid.num(), page.grid.den()),
+                    ]);
+                }
+                let Ok(LibDocument::Fndef(def)) = self.libraries().resolve(&copy.item.fndef) else {
+                    continue;
+                };
+                row.fndef_key = key_or_id(def.item.meta.key.as_ref(), def.id.as_uuid());
+                row.letter = letter_of(set, Some(&def));
+                row.terminal = ew_rds::category_flags(def.item.category.0.as_str()).terminal;
+                row.category = def.item.category.0.as_str().to_owned();
+                // A library master already has its authored outline and pins; do not redraw it as a box.
+                row.black_box = false;
+                row.name = format!("{} · {}", row.name, library.name);
+                if let Some(key) = &copy.item.meta.key {
+                    row.words.push(key.to_string());
+                }
+                row.words.push(library.name.clone());
+                rows.push((row, fndef_copy(&copy.item.fndef), Arc::new(copy)));
+            }
+        }
+        rows.sort_by(|(a, _, _), (b, _, _)| {
+            a.key
+                .cmp(&b.key)
+                .then_with(|| b.copy.is_some().cmp(&a.copy.is_some()))
+        });
+        rows
     }
 }
 

@@ -1656,7 +1656,7 @@ fn make_my_own_bus_symbol_and_use_the_program_s_again() {
 fn a_new_part_drawn_with_a_symbol_is_placed_with_that_symbol() {
     let tmp = Tmp::new("journey-drawn-with");
     let mut s = project(&tmp);
-    let key = own_coil(&mut s, "Coil, own");
+    let key = own_symbol(&mut s, "Coil, own", "ew.fn.coil");
     let address = s.settings().symbols_recent.first().cloned().expect("saved");
     done(&mut s, "parts.new", json!({"symbol": address}));
     for (field, value) in [("manufacturer", "Example"), ("part_number", "RLY-OWN")] {
@@ -1670,15 +1670,102 @@ fn a_new_part_drawn_with_a_symbol_is_placed_with_that_symbol() {
     assert_eq!(placed(&s), [key]);
 }
 
-/// A coil symbol of his own, `name`, drawn from the page and saved: its key. It keeps the coil's pins.
-fn own_coil(s: &mut ShellModel, name: &str) -> String {
-    done(s, "parts.new_symbol", json!({}));
-    for (field, value) in [("symbol.name", name), ("symbol.what", "ew.fn.coil")] {
-        done(s, "parts.field", json!({"field": field, "value": value}));
-    }
+/// A symbol of his own, `name`, of function `what` with two pins, drawn in Parts and saved: its key.
+fn own_symbol(s: &mut ShellModel, name: &str, what: &str) -> String {
+    crate::common::new_drawing(s, name);
+    done(s, "parts.field", json!({"field": "symbol.what", "value": what}));
     draw_contact(s);
     let key = s.symbol_editor().unwrap().draft.key.clone();
     done(s, "parts.save", json!({}));
-    done(s, "ui.dismiss", json!({}));
     key
+}
+
+/// A contactor of his own whose contact he drew: Add contact of the placed coil's menu draws his contact.
+#[test]
+fn add_contact_draws_the_contact_he_drew_for_his_contactor() {
+    use ew_viewmodel::command_bar::{MenuSpot, canvas_menu};
+    let tmp = Tmp::new("journey-add-contact");
+    let mut s = project(&tmp);
+    own_contactor(&mut s, "MY-CON-8");
+    done(&mut s, "parts.draw", json!({"piece": 1, "from": "change"}));
+    let contact = s
+        .symbol_editor()
+        .expect("the contact's drawing")
+        .draft
+        .key
+        .clone();
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    done(&mut s, "tool.place", json!({}));
+    done(&mut s, "place.pick", json!({"part": "MY-CON-8"}));
+    click(&mut s, (10, 10));
+    done(&mut s, "tool.select", json!({}));
+    let coil = tables(&s).reps[0].id.to_string();
+    crate::common::select_ids(&mut s, &[coil]);
+    let menu = canvas_menu(&s, MenuSpot::Object, None);
+    let add = menu
+        .iter()
+        .find(|i| i.label.starts_with("Add contact"))
+        .expect("Add contact");
+    assert!(add.enabled, "{:?}", add.reason);
+    done(&mut s, add.id, add.params.clone());
+    click(&mut s, (30, 10));
+    assert!(
+        placed(&s).contains(&contact),
+        "his contact {contact}: {:?}",
+        placed(&s)
+    );
+}
+
+/// A terminal part with a symbol of his own is laid with that symbol by Terminal…, a protective-earth one alone and as
+/// the PE of a row too, on a page of the symbol's grid and, as a copy, on one of another.
+#[test]
+fn a_terminal_part_is_laid_with_its_own_symbol() {
+    let tmp = Tmp::new("journey-own-terminal");
+    let mut s = project(&tmp);
+    let [trm, pe] = [
+        ("Terminal, own", "ew.fn.terminal", "OWN-TRM"),
+        ("Earth, own", "ew.fn.terminal-pe", "OWN-PE"),
+    ]
+    .map(|(name, what, number)| {
+        let key = own_symbol(&mut s, name, what);
+        let address = s.settings().symbols_recent.first().cloned().expect("saved");
+        done(&mut s, "parts.new", json!({"symbol": address}));
+        for (field, value) in [("manufacturer", "Example"), ("part_number", number)] {
+            done(&mut s, "parts.field", json!({"field": field, "value": value}));
+        }
+        done(&mut s, "parts.save", json!({}));
+        done(&mut s, "parts.back", json!({}));
+        key
+    });
+    done(
+        &mut s,
+        "page.new",
+        json!({"folio": "102", "type": "multi_line", "title": "Other grid"}),
+    );
+    let lay = |s: &mut ShellModel, k: (i64, i64)| {
+        let at = crate::common::sheet(s, grid_point(s, k));
+        crate::common::click(s, at, json!({"alt": true}));
+        done(s, "ui.dismiss", json!({}));
+    };
+    for folio in ["101", "102"] {
+        done(&mut s, "page.goto", json!({"folio": folio}));
+        done(&mut s, "view.zoom_actual", json!({}));
+        done(
+            &mut s,
+            "tool.place_terminal",
+            json!({"strip": "new", "from": "1", "part": "OWN-PE"}),
+        );
+        lay(&mut s, (10, 10));
+        done(
+            &mut s,
+            "tool.place_terminal",
+            json!({"from": "L1, PE", "part": "OWN-TRM"}),
+        );
+        lay(&mut s, (20, 10));
+        let laid = placed(&s);
+        let of = |own: &str| laid.iter().filter(|k| k.starts_with(own)).count();
+        assert_eq!((laid.len(), of(&trm), of(&pe)), (3, 1, 2), "{folio}: {laid:?}");
+    }
 }

@@ -490,43 +490,19 @@ impl Area<State> {
                 }
             }
             (_, Ok(Some(function))) => {
-                // An unplaced terminal row names its terminal device, which places the device's main
-                // function.
-                let main = Uuid::parse_str(function)
-                    .ok()
-                    .and_then(|u| self.project.as_ref()?.session.main_function(u))
-                    .map(|(f, key)| (f.to_string(), key));
-                let function = main.as_ref().map_or(function, |(f, _)| f.as_str());
-                // Without `symbol`, the drop of an unplaced function row takes the first
-                // catalogue symbol that draws the function's FnDef (the Devices navigator's function row names it).
-                let symbol = symbol.or_else(|| {
-                    let fndef = match &main {
-                        Some((_, key)) => key.clone(),
-                        None => self.function_fndef_key(function)?,
-                    };
-                    cat.symbols
-                        .iter()
-                        .find(|s| s.fndef_key == fndef && s.allowed && !s.black_box)
-                        // A black-box function (a station's supply pins) is drawn by the black-box frame.
-                        .or_else(|| {
-                            cat.symbols
-                                .iter()
-                                .find(|s| s.fndef_key == fndef && s.allowed && s.black_box)
-                        })
-                        // A black-box function on another FnDef (a multipin terminal's plug) by the frame too.
-                        .or_else(|| {
-                            let black_box = self.project.as_ref().is_some_and(|p| {
-                                function.parse().is_ok_and(|f| p.session.is_black_box_function(f))
-                            });
-                            cat.symbols.iter().find(|s| black_box && s.allowed && s.black_box)
-                        })
-                        .map(|s| s.key.clone())
+                // An unplaced terminal row names its terminal device, which places the device's main function.
+                let session = self.project_session();
+                let id = function.trim().parse::<Uuid>().ok().map(|id| {
+                    let main = session.and_then(|s| s.main_function(id));
+                    main.map_or(id, |(f, _)| f)
                 });
+                // Without `symbol`, the one that draws the function's piece.
+                let symbol = symbol.or_else(|| session?.function_symbol(self.current_folio()?, id?));
                 let i = match named(symbol.as_deref()) {
                     Ok(i) => i,
                     Err(e) => return e,
                 };
-                Pick::Function(function.to_owned(), i)
+                Pick::Function(id.map_or_else(|| function.to_owned(), |f| f.to_string()), i)
             }
             _ => match named(symbol.as_deref()) {
                 Ok(i) => Pick::Symbol(i),

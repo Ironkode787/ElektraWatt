@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The symbol a piece of a part is drawn with (doc 07 §2.5, §5.6): the piece's own symbol (`TemplateFn.symbol`), else
-//! the starter library's, else the first there is. Placing a part, its picture and its words in Parts, a part that
-//! takes another's place, the cells of a valve terminal and Drive a cylinder all ask [`placed_symbol`].
+//! the starter library's, else the first there is. Placing a part or one of its functions, its picture and its words
+//! in Parts, a part that takes another's place, the cells of a valve terminal and Drive a cylinder all ask
+//! [`placed_symbol`].
 
 use ew_ids::{Id, Uuid};
 use ew_schema::{FnDef, LibCopy, RepType, SymbolDef, TemplateFn};

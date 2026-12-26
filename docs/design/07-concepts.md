@@ -497,9 +497,9 @@ A cable part carries what the features read: its cores, each with its own cross-
   reference to a symbol). One function answers which symbol draws a piece, `ew_derive::placed_symbol`: its own, where
   that draws the piece's function as the kind of symbol the page takes, whatever grid it stands on; else, and when it
   names none, the starter's of that function on the page's grid, whatever else the project or a library holds; else,
-  for a function the starter has no symbol for, the first on that grid by its key. Placing a part, its picture and its
-  words in Parts, Parts drawn with it, a part that takes another's place, a valve terminal's cells and Drive a cylinder
-  ask it. A symbol of another grid is placed as a copy on the page's grid by the picker's rule (§5.12); a command makes
+  for a function the starter has no symbol for, the first on that grid by its key. Placing a part or one of
+  its functions from Devices (`Session::function_symbol`), Terminal…, its picture and its words in Parts, Parts drawn
+  with it, a part that takes another's place, a valve terminal's cells and Drive a cylinder ask it. A symbol of another grid is placed as a copy on the page's grid by the picker's rule (§5.12); a command makes
   no copy, so there the device keeps the drawing it has and the outcome says so. A device already drawn keeps its
   symbol. So "this part draws like that" is said on the part, for the part; the embed closure of a part includes the
   symbols its pieces name.

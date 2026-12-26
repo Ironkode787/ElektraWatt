@@ -435,3 +435,41 @@ fn a_cylinder_turned_by_its_tag_leaves_its_marks_to_their_derived_places() {
     assert_eq!(marks(&s), by_symbol);
     s.shutdown();
 }
+
+/// A sensor part with a mark of his own, drawn on another grid than the page: its mark is not drawn beside the
+/// cylinder, and placed from Devices it is his, as a copy on the page's grid.
+#[test]
+fn a_sensor_s_own_mark_is_the_one_placed_from_devices() {
+    let tmp = Tmp::new("sensors-own-mark");
+    let mut s = sample(&tmp, Mode::Gui);
+    crate::common::own_open(&mut s, "EW-GEN-CYS-1", "OWN-CYS");
+    done(&mut s, "parts.draw", json!({"piece": 0, "from": "change"}));
+    let his = s.symbol_editor().expect("its drawing").draft.key.clone();
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    done(&mut s, "props.show", json!({ "on": true }));
+    select(&mut s, "-201M1");
+    done(&mut s, "fluid.add_sensors", json!({}));
+    let part = (form(&s).fields.iter())
+        .find(|f| f.name == "part")
+        .and_then(|f| f.options.iter().find(|(_, w)| w.starts_with("OWN-CYS")))
+        .map(|(v, _)| v.clone())
+        .expect("his sensor is offered");
+    s.set_form_field("part", &part);
+    s.set_form_field("extended", "false");
+    assert_eq!(s.submit_form(), Outcome::Done);
+    let (_, sensor) = sensors(&s).remove(0);
+    assert_eq!(reps_of(&s, &sensor), 0, "{}", toast(&s));
+    done(&mut s, "place.pick", json!({ "function": sensor }));
+    place_somewhere(&mut s);
+    let marks: Vec<String> = (tables(&s).reps.iter())
+        .filter(|r| r.device.is_some_and(|d| d.to_string() == sensor))
+        .map(|r| r.symbol_key.clone())
+        .collect();
+    assert!(
+        matches!(&marks[..], [k] if k.starts_with(&his)),
+        "{his}: {marks:?}"
+    );
+    s.shutdown();
+}

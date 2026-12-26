@@ -110,7 +110,7 @@ emptying a position deletes the valve with its symbols. The symbol in a cell is 
 ([07](07-concepts.md) §2.5), so a valve of a person's own has his symbol and never lends it to another part. It is drawn
 only when the project embeds it for the page's grid (`cell_symbol`): the window sends it with every command that fills a
 position or draws the box (`Session::cell_copies`). A valve whose own symbol stands on another grid is not drawn in its
-cell, a notice says so, and it is placed the ordinary way. A valve drawn on another page stays there; its cell prints its tag and the place of its
+cell, a notice says so, and placed from Devices it is his symbol as a copy on the page's grid. A valve drawn on another page stays there; its cell prints its tag and the place of its
 symbol (`(202-B3)`), a jump to it. A project made before: `valve_terminal.draw_valves {terminal, copies?}` (Draw its
 valves in the terminal: the terminal's menu, its station view's To do, and the quick fix of EW-CORE-047 for a valve of
 a terminal drawn as its positions) draws what is missing and moves valves an earlier build seated lower;

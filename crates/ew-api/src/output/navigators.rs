@@ -73,7 +73,7 @@ pub(crate) use fluid::AIR_WHY;
 use fluid::{actuators_table, air_table, fluid_table, media_table, tubes_table};
 pub(in crate::output) use function_kind::followed_entry;
 pub(crate) use function_kind::{
-    fndef_name, function_kind_or_key, function_kind_printed, function_kind_short, function_kind_text,
+    function_kind_or_key, function_kind_printed, function_kind_short, function_kind_text,
     function_kind_words, kind_text, part_function_text,
 };
 pub use highlight::HighlightTarget;

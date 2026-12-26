@@ -11,7 +11,9 @@
 use std::sync::Arc;
 
 use ew_api::commands::{CreateDevice, JoinDevice, KindName, SetFields};
-use ew_api::output::{CatalogueSymbol, Id, PageTables, PlaceCatalogue, PlacedBy, Uuid};
+use ew_api::output::{
+    CataloguePart, CatalogueSymbol, CatalogueTemplateFn, Id, PageTables, PlaceCatalogue, PlacedBy, Uuid,
+};
 use ew_dl::EntityRef;
 use serde_json::{Map, Value, json};
 
@@ -60,15 +62,22 @@ fn terminal_kinds(cat: &PlaceCatalogue) -> Vec<&CatalogueSymbol> {
     kinds
 }
 
-/// The function definition of the main function of the catalogue's part `i` (its first where none is marked); `None`
-/// without a template.
+/// The main function of the part `part` (its first where none is marked); `None` without a template.
+fn main_piece(part: &CataloguePart) -> Option<&CatalogueTemplateFn> {
+    (part.functions.iter().find(|f| f.main)).or(part.functions.first())
+}
+
+/// The function definition of the main function of the catalogue's part `i`; `None` without a template.
 fn part_fndef(cat: &PlaceCatalogue, i: usize) -> Option<&str> {
-    let functions = &cat.parts.get(i)?.functions;
-    functions
-        .iter()
-        .find(|f| f.main)
-        .or(functions.first())
-        .map(|f| f.fndef_key.as_str())
+    main_piece(cat.parts.get(i)?).map(|f| f.fndef_key.as_str())
+}
+
+/// The symbol that lays a terminal of part `part` in Terminal…: the one its main function names for itself, before
+/// the kind chosen; `None` where it names none.
+fn own_symbol(cat: &PlaceCatalogue, part: Uuid) -> Option<usize> {
+    let part = cat.parts.iter().find(|r| r.copy == part)?;
+    let key = main_piece(part).filter(|f| f.own_symbol)?.symbol.as_ref()?;
+    cat.symbols.iter().position(|s| s.key == *key)
 }
 
 /// The catalogue's parts of terminal kind `kind`, by their indices: a part is of a kind when its main function is the
@@ -631,7 +640,10 @@ impl Area<State> {
         self.tools.picker = None;
         // Every terminal of the row carries the part, in the step that places it.
         let pick = match part.filter(|c| cat.parts.iter().any(|r| r.copy == c.copy())) {
-            Some(part) => Pick::PartSymbol(part, symbol),
+            Some(part) => {
+                let symbol = own_symbol(&cat, part.copy()).unwrap_or(symbol);
+                Pick::PartSymbol(part, symbol)
+            }
             None => Pick::Symbol(symbol),
         };
         let strip = params["strip"].as_str().and_then(|s| s.parse().ok());
@@ -654,7 +666,9 @@ impl Area<State> {
             return Outcome::Done;
         };
         let part = self.terminal_part_proposal(cat, strip, row, 1);
-        let (row, copies) = match self.row_embedded(row.clone(), part.as_ref().map(PartChoice::copy)) {
+        let copy = part.as_ref().map(PartChoice::copy);
+        let row = (copy.and_then(|p| own_symbol(cat, p))).map_or(row, |i| &cat.symbols[i]);
+        let (row, copies) = match self.row_embedded(row.clone(), copy) {
             Ok(r) => r,
             Err(out) => return out,
         };
