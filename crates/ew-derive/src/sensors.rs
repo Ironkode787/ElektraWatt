@@ -481,8 +481,9 @@ impl Query for DrivenBy {
 
 /// The free inputs of the project in the order offered (doc 10 §3.3 items 3 and 4): those of `first` (the station
 /// that holds the valve driving the sensor's actuator), then the other stations' by tag; within a station by address,
-/// else by module order and channel number. A free input is a channel of kind `di`, or `multi_function` in mode `di`,
-/// without a stored state Reserved or Deactivated, without a target, and whose pin of its own module no wire reaches.
+/// else by module order and channel number. A free input is a channel on a fitted module of kind `di`, or
+/// `multi_function` in mode `di`, without a stored state Reserved or Deactivated, without a target, and whose pin of
+/// its own module no wire reaches.
 pub fn free_inputs(q: &Q, first: Option<Id<Device>>) -> Vec<FreeInput> {
     let mut list: Vec<(String, Id<Device>)> = stations(q).into_iter().map(|s| (short_tag(q, s), s)).collect();
     list.sort_by(|a, b| {
@@ -501,7 +502,7 @@ pub fn free_inputs(q: &Q, first: Option<Id<Device>>) -> Vec<FreeInput> {
         let Some(cfg) = cfg else { continue };
         let mut found: Vec<(Option<ew_plcaddr::PlcAddress>, usize, FreeInput)> = Vec::new();
         for (order, m) in q.get::<ModuleOrder>(cfg).iter().enumerate() {
-            if station_of(q, m.module) != Some(station) {
+            if station_of(q, m.module) != Some(station) || !crate::is_fitted(q, m.module) {
                 continue;
             }
             let targets = q.get::<ChannelTargets>(m.module);

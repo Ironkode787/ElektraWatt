@@ -256,6 +256,29 @@ fn states_follow_the_target_device_else_the_part_default() {
 }
 
 #[test]
+fn free_inputs_skips_a_module_that_is_not_fitted() {
+    let mut fx = fixture();
+    for n in 0..8u16 {
+        fx.record(channel(M3, n))["kind"] = json!("di");
+    }
+    let fitted = fx.build();
+    assert_eq!(ew_derive::free_inputs(&Q::new(&fitted), None).len(), 8);
+
+    for holder in [M3, STATION] {
+        let mut nf = fixture();
+        for n in 0..8u16 {
+            nf.record(channel(M3, n))["kind"] = json!("di");
+        }
+        nf.record(holder)["state"] = json!("not_fitted");
+        let m = nf.build();
+        assert!(
+            ew_derive::free_inputs(&Q::new(&m), None).is_empty(),
+            "holder {holder:#x} set not_fitted still offered free inputs"
+        );
+    }
+}
+
+#[test]
 fn texts_track_the_driven_process_tag_and_keep_the_manual_function_text() {
     let m = fixture().build();
     let q = Q::new(&m);
