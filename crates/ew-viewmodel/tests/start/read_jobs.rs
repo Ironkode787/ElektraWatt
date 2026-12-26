@@ -237,6 +237,8 @@ fn a_plc_file_has_its_comments_in_the_projects_language_and_comes_back_without_a
             "plc.export",
             json!({"format": "plcopen", "path": gvl.to_string_lossy()}),
         );
+        let toast = &s.notifications().entries().next().expect("the toast").text;
+        assert!(toast.ends_with("with Import from PLC."), "{toast}");
         let text = std::fs::read_to_string(&gvl).expect("the list");
         assert!(text.contains(&format!(">{printed} · ")), "{source}: {text}");
 

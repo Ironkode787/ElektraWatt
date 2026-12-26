@@ -624,7 +624,7 @@ impl Area<State> {
                 &[&name, &stations, &modules, &channels, &tags],
             );
             for w in &export.warnings {
-                text = format!("{text} {}.", strings::render(w));
+                text = format!("{text} {}", strings::sentence(&strings::render(w)));
             }
             // Open and Show in folder, as every export that writes a file offers them.
             let folder = path
