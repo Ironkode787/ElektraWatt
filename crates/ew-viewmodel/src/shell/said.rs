@@ -10,8 +10,8 @@
 use super::Outcome;
 use crate::shell::Frame;
 use crate::shell::whole::Whole;
-use crate::strings::Key;
 use crate::strings;
+use crate::strings::Key;
 
 /// A banner: the sentence it shows, and its key, which is no sentence in a language and by which a line of a session
 /// record names it (doc 16 §3.11): the key of its text (of its first sentence, where notes follow it:

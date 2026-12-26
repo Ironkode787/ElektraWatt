@@ -1471,9 +1471,7 @@ impl MoveReps {
             Some(page) => Some(tx.require::<Page>(page)?),
             None => None,
         };
-        let stays = |m: &MovedItem| {
-            matches!(m, MovedItem::Item(i) if Some(i.page) != self.page && Self::goes_with_another(tx, i))
-        };
+        let stays = |m: &MovedItem| matches!(m, MovedItem::Item(i) if Some(i.page) != self.page && Self::goes_with_another(tx, i));
         if self.page.is_some() && self.reps.is_empty() && items.iter().all(stays) {
             return tx.reject(text!("refusal-rep-move-follows"));
         }

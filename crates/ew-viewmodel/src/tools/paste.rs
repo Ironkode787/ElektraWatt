@@ -36,8 +36,8 @@ use serde_json::json;
 
 use super::move_keys::release_command;
 use super::{
-    Anchor, Button, CanvasEvent, DynCommand, Ghost, HostStep, Overlay, OverlayItem, PREVIEW_DWELL_MS, PreviewInfo,
-    Tool, ToolCx, ToolKey, ToolOutput, rect_of,
+    Anchor, Button, CanvasEvent, DynCommand, Ghost, HostStep, Overlay, OverlayItem, PREVIEW_DWELL_MS,
+    PreviewInfo, Tool, ToolCx, ToolKey, ToolOutput, rect_of,
 };
 use crate::clipboard::Cut;
 use crate::key;
@@ -102,7 +102,7 @@ impl PasteTool {
     pub fn moving(mut fragment: ParsedFragment, cut: Arc<Cut>, keep: Option<KeepAsIps>) -> PasteTool {
         fragment.anchor = cut.anchor;
         fragment.ghost.clone_from(&cut.ghost);
-        fragment.free = cut.free.iter().copied().collect();
+        fragment.free = cut.free.to_vec();
         let mut tool = PasteTool::new(Arc::new(fragment), 0);
         tool.cut = Some((cut, keep));
         tool

@@ -110,9 +110,7 @@ pub fn marks_of(
             }),
     );
     // What a cut holds, outlined until its paste moves it (doc 06 §3.6).
-    out.extend(
-        (shell.cut_rects(group).into_iter()).map(|r| ToolMark::Waiting { r }),
-    );
+    out.extend((shell.cut_rects(group).into_iter()).map(|r| ToolMark::Waiting { r }));
     out.extend(cabinet_marks(shell, group, hovered));
     // The Drive card's column in the ghost token, its frame dashed without an actuator, its part outside the drawing
     // area hatched (doc 11 §7.1 rule 15); what it would cross is the conflict overlay's.

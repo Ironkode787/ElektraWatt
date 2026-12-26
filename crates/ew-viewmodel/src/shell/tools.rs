@@ -305,7 +305,9 @@ impl Frame {
             .map(|r| EntityRef(r.id))
             .collect();
         let line = |e: &EntityRef| page.tables.connections.iter().any(|t| t.id == e.0);
-        outlined(page, |e| (selection.contains(*e) || by_tag.contains(e)) && !line(e))
+        outlined(page, |e| {
+            (selection.contains(*e) || by_tag.contains(e)) && !line(e)
+        })
     }
 
     /// The rectangles of what the standing cut holds on group `group`'s page, outlined until its paste moves it (doc 06
@@ -975,9 +977,7 @@ impl Whole {
                 self.notify(parts.join(" "), true);
             }
             // A placement says them in its result line.
-            _ if done && follows.placed.is_none() => {
-                self.say_retagged(cmd, &follows, &retag)
-            }
+            _ if done && follows.placed.is_none() => self.say_retagged(cmd, &follows, &retag),
             _ => {}
         }
         // A refused interruption point keeps its ghost where it was and says why.

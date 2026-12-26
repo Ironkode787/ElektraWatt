@@ -50,11 +50,19 @@ fn a_cut_and_paste_keeps_a_typed_tag_and_the_place_in_the_cabinet() {
     let tmp = Tmp::new("cut-move-tag-place");
     let mut s = tmp.sample_in(Mode::Headless, true, "102");
     let (device, rep) = device_and_symbol(&mut s, "tag:-102F1");
-    done(&mut s, "props.set", json!({"row": "device/tag.frozen", "value": "F77"}));
+    done(
+        &mut s,
+        "props.set",
+        json!({"row": "device/tag.frozen", "value": "F77"}),
+    );
     cut(&mut s, &[rep]);
     paste_on(&mut s, "101");
     let now = saved(&mut s, &tmp.sample_copy());
-    assert_eq!(now.device_tag(device).as_deref(), Some("F77"), "the same device, its typed tag");
+    assert_eq!(
+        now.device_tag(device).as_deref(),
+        Some("F77"),
+        "the same device, its typed tag"
+    );
     done(&mut s, "pages.open", json!({"folio": "902"}));
     let placed = s.panel_tables().expect("the panel page");
     assert!(
@@ -91,21 +99,13 @@ fn a_cut_and_paste_keeps_a_declared_bond() {
             (Some(a), Some(b)) if mine.contains(&b) && !mine.contains(&a) => Some(a),
             _ => None,
         })
-        .filter_map(|f| t.reps.iter().find(|r| r.functions.contains(&f) && r.device.is_none()))
-        .map(|r| r.id)
-        .next()
-        .or_else(|| {
-            (t.connections.iter())
-                .filter_map(|c| match (at(&c.a), at(&c.b)) {
-                    (Some(a), Some(b)) if mine.contains(&a) && !mine.contains(&b) => Some(b),
-                    (Some(a), Some(b)) if mine.contains(&b) && !mine.contains(&a) => Some(a),
-                    _ => None,
-                })
-                .filter_map(|f| t.reps.iter().find(|r| r.functions.contains(&f)))
-                .map(|r| r.id)
-                .last()
+        .find_map(|f| {
+            t.reps
+                .iter()
+                .find(|r| r.functions.contains(&f) && r.device.is_none())
         })
-        .expect("the earth mark");
+        .expect("the earth mark")
+        .id;
     let before: Vec<_> = {
         let now = saved(&mut s, &tmp.sample_copy());
         now.query().bonds().iter().map(|(_, b)| b.id).collect()
@@ -148,7 +148,11 @@ fn a_cut_and_paste_keeps_a_card_s_slot() {
     let slot_of = |s: &mut ShellModel, device: ew_api::output::Uuid| {
         done(s, "plc.rack_editor", json!({"station": "tag:-1A1"}));
         let rows = s.shown_rack().expect("the rack").rows;
-        let slot = rows.iter().find(|r| r.module == Some(device)).expect("the card").slot;
+        let slot = rows
+            .iter()
+            .find(|r| r.module == Some(device))
+            .expect("the card")
+            .slot;
         done(s, "pages.open", json!({"folio": "102"}));
         slot
     };
@@ -159,7 +163,11 @@ fn a_cut_and_paste_keeps_a_card_s_slot() {
     let at = common::grid_point(&s, (30, 10));
     common::click_at(&mut s, at);
     assert_eq!(
-        tables(&s).reps.iter().filter(|r| r.device == Some(middle)).count(),
+        tables(&s)
+            .reps
+            .iter()
+            .filter(|r| r.device == Some(middle))
+            .count(),
         1,
         "the same card"
     );
@@ -259,12 +267,20 @@ fn a_paste_on_the_page_cut_from_moves_the_symbol_and_its_wires_follow() {
     paste_at(&mut s, 210.0, 120.0);
     let after = drawn(&s);
     assert_ne!(after.0, before.0, "the symbol moved");
-    let ids = |v: &[String]| v.iter().map(|w| w.split(' ').next().unwrap().to_owned()).collect::<Vec<_>>();
+    let ids = |v: &[String]| {
+        v.iter()
+            .map(|w| w.split(' ').next().unwrap().to_owned())
+            .collect::<Vec<_>>()
+    };
     assert_eq!(ids(&after.0), ids(&before.0), "the same symbols");
     assert_eq!(after.1, before.1, "every wire still joins what it joined");
     assert!(s.cut_rects(0).is_empty());
     assert_eq!(devices(&saved(&mut s, &tmp.sample_copy())), before_devices);
-    assert!(toast(&s).starts_with("Moved 1 symbol to page 102."), "{}", toast(&s));
+    assert!(
+        toast(&s).starts_with("Moved 1 symbol to page 102."),
+        "{}",
+        toast(&s)
+    );
     done(&mut s, "edit.undo", json!({}));
     assert_eq!(drawn(&s), before, "one step");
     s.shutdown();
@@ -294,9 +310,10 @@ fn a_paste_on_another_page_shows_the_card_and_keeps_the_terminal_and_its_bridges
     done(&mut s, "pages.open", json!({"folio": "102"}));
     let state = |p: &ew_api::Session| {
         let q = p.query();
-        let terminal = q.devices().get(ew_api::output::Id::from_uuid(device)).map(|d| {
-            format!("{:?}", d.aspects.terminal)
-        });
+        let terminal = q
+            .devices()
+            .get(ew_api::output::Id::from_uuid(device))
+            .map(|d| format!("{:?}", d.aspects.terminal));
         let bridges: Vec<String> = (q.connections().iter())
             .filter(|(_, c)| format!("{:?}", c.kind).starts_with("Bridge"))
             .map(|(id, c)| format!("{id:?} {:?} {:?}", c.a, c.b))
@@ -320,10 +337,16 @@ fn a_paste_on_another_page_shows_the_card_and_keeps_the_terminal_and_its_bridges
     );
     done(&mut s, "ui.dismiss", json!({}));
     done(&mut s, "edit.paste_in_place", json!({}));
-    assert!(s.property_grid().card().is_some(), "the card says the pairs first");
+    assert!(
+        s.property_grid().card().is_some(),
+        "the card says the pairs first"
+    );
     done(&mut s, "preview.apply", json!({}));
     assert!(toast(&s).starts_with("Moved 1 terminal of "), "{}", toast(&s));
-    assert!(s.preview_state().is_none(), "the ghost's preview went with the ghost");
+    assert!(
+        s.preview_state().is_none(),
+        "the ghost's preview went with the ghost"
+    );
     assert!(tables(&s).reps.iter().any(|r| r.id == rep), "the same symbol");
     assert!(points(&s) > 0, "a pair's end here");
     assert_eq!(state(&saved(&mut s, &tmp.sample_copy())), before);
@@ -366,7 +389,7 @@ fn a_part_of_a_device_moves_with_the_text_and_the_cable_mark_cut_with_it() {
             "outline": [corner(50, 40), corner(70, 40), corner(70, 60), corner(50, 60)]
         }}),
     );
-    let boxed = (tables(&s).structure_boxes.iter()).next().expect("the box").id;
+    let boxed = tables(&s).structure_boxes.first().expect("the box").id;
     let cores = |s: &ShellModel| tables(s).connections.iter().filter(|c| c.kind == "core").count();
     let had = cores(&s);
     let mut all = ids.clone();
@@ -435,8 +458,15 @@ fn a_paste_is_the_move_only_while_what_was_cut_stands_where_it_was() {
     assert!(s.cut_rects(0).is_empty(), "the outline went");
     done(&mut s, "pages.open", json!({"folio": "110"}));
     done(&mut s, "edit.paste_in_place", json!({}));
-    assert!(toast(&s).is_empty() || !toast(&s).starts_with("Moved"), "{}", toast(&s));
-    assert!(tables(&s).reps.iter().all(|r| r.device != Some(device)), "a new device");
+    assert!(
+        toast(&s).is_empty() || !toast(&s).starts_with("Moved"),
+        "{}",
+        toast(&s)
+    );
+    assert!(
+        tables(&s).reps.iter().all(|r| r.device != Some(device)),
+        "a new device"
+    );
     assert_eq!(count(&s), 1);
     s.shutdown();
 }
@@ -484,7 +514,11 @@ fn a_cut_pasted_into_another_project_is_a_copy() {
         toast(&s)
     );
     let dir = tmp.sample_copy();
-    done(&mut s, "file.open", json!({"dir": dir.to_string_lossy(), "discard": true}));
+    done(
+        &mut s,
+        "file.open",
+        json!({"dir": dir.to_string_lossy(), "discard": true}),
+    );
     done(&mut s, "pages.open", json!({"folio": "102"}));
     assert_eq!(drawn(&s), before, "the originals stay");
     s.shutdown();
@@ -509,7 +543,10 @@ fn a_move_onto_a_grid_the_symbol_does_not_fit_is_refused_in_words() {
     done(&mut s, "canvas.dwell", json!({"ms": 100}));
     match s.dispatch("canvas.press", &at) {
         Outcome::Failed { message } => {
-            assert!(message.contains("would not stand on the grid of page 150"), "{message}");
+            assert!(
+                message.contains("would not stand on the grid of page 150"),
+                "{message}"
+            );
         }
         other => panic!("{other:?}"),
     }
@@ -566,7 +603,11 @@ fn a_copy_pasted_after_its_original_was_deleted_makes_a_new_device() {
     assert!(pasted, "a symbol of a new device");
     assert!(tables(&s).reps.iter().all(|r| r.device != Some(device)));
     let p = saved(&mut s, &tmp.sample_copy());
-    let kept = p.query().devices().get(ew_api::output::Id::from_uuid(device)).is_some();
+    let kept = p
+        .query()
+        .devices()
+        .get(ew_api::output::Id::from_uuid(device))
+        .is_some();
     assert!(kept, "the deleted terminal stays in its strip");
     s.shutdown();
 }

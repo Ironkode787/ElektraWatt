@@ -68,7 +68,8 @@ impl Frame {
     pub(super) fn standing_cut(&self) -> Option<Arc<Cut>> {
         let cut = self.clip.cut()?;
         let project = self.project.as_ref()?;
-        cut.stands(&project.dir, &project.session).then(|| Arc::clone(cut))
+        cut.stands(&project.dir, &project.session)
+            .then(|| Arc::clone(cut))
     }
 
     /// Whether the cut the clipboard holds was made in another project than the open one, where its things stay.
@@ -244,7 +245,10 @@ impl Whole {
             }
             stood.push((e.0, project.session.standing(e.0)?.1));
         }
-        let min = (rects.iter().map(|r| r[0]).min()?, rects.iter().map(|r| r[1]).min()?);
+        let min = (
+            rects.iter().map(|r| r[0]).min()?,
+            rects.iter().map(|r| r[1]).min()?,
+        );
         let anchor = page.snapper.snap_grid(page.snapper.page_to_sheet(min)).page_nm;
         Some(Cut {
             project: project.dir.clone(),

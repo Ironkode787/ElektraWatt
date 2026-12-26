@@ -156,7 +156,10 @@ impl Frame {
             return None;
         };
         // The section made for the new page is among the command's notices, which the card shows.
-        let rows = warned.into_iter().map(crate::preview::PreviewNotice::line).collect();
+        let rows = warned
+            .into_iter()
+            .map(crate::preview::PreviewNotice::line)
+            .collect();
         let origin = CardOrigin::Bulk {
             rows,
             lead,
@@ -253,8 +256,7 @@ impl Whole {
             PageMove::ToPage(&to_page)
         };
         // With `always` the card opens (or the preview refuses), so `None` does not come back.
-        self.move_card(page_move, crowded, true)
-            .unwrap_or(Outcome::Done)
+        self.move_card(page_move, crowded, true).unwrap_or(Outcome::Done)
     }
 }
 

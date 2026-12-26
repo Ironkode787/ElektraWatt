@@ -238,7 +238,10 @@ mod tests {
     #[test]
     fn what_a_copy_leaves_behind_reads_in_both_languages() {
         let left = [("bond".to_owned(), 1), ("bridge".to_owned(), 2)];
-        assert_eq!(not_copied_words(&left).as_deref(), Some("Not copied: 1 bond, 2 bridges."));
+        assert_eq!(
+            not_copied_words(&left).as_deref(),
+            Some("Not copied: 1 bond, 2 bridges.")
+        );
         assert!(crate::strings::set_locale("nl"));
         assert_eq!(
             not_copied_words(&left).as_deref(),
