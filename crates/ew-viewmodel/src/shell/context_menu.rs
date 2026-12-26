@@ -1150,7 +1150,7 @@ impl Whole {
                 let ren_label = strings::text(key!("action-field-rename")).to_owned();
                 out.extend(self.aimed(
                     "navigator.rename",
-                    json!({ "kind": "structure", "key": node.key }),
+                    json!({ "kind": "structure", "row": node.key }),
                     ren_label,
                 ));
                 let parent = self.project_session().and_then(|s| {

@@ -79,3 +79,5 @@ change here.
 - behaviour-change: Add hole here… and Place cable glands on a panel page that shows no enclosure say to start with an enclosure. They said to open a panel page.
 - behaviour-change: A paste, a duplicate and a placement select all they put on the page, texts, graphics and structure boxes too, so one drag moves them together. Insert macro selects what it put down.
 - behaviour-change: Cut and Duplicate are greyed for a page chosen in the page list, as Delete is. They were offered and then refused.
+- behaviour-change: Rename in the menu of a structure node or a report block opens the name of that row, also where several rows are marked.
+- behaviour-change: The Delete key on a location or function that is in use asks what becomes of what uses it, as Delete in its menu does. It said that the node could not be removed.

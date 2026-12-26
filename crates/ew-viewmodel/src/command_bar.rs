@@ -1318,7 +1318,7 @@ pub fn navigator_row_menu(
             }
             out.extend(item(
                 "navigator.rename",
-                serde_json::json!({ "kind": "blocks", "key": node.key }),
+                serde_json::json!({ "kind": "blocks", "row": node.key }),
                 key!("action-field-rename"),
             ));
             out.extend(item(

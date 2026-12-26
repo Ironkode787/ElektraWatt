@@ -130,6 +130,10 @@ fn wizard_reports_divider_and_context_menus() {
     ] {
         assert!(menu.iter().any(|i| i.id == id), "missing {id} in {menu:?}");
     }
+    // Rename opens the row it is chosen on, not the cursor's row.
+    let rename = menu.iter().find(|i| i.id == "navigator.rename").expect("Rename");
+    done(&mut s, "navigator.rename", rename.params.clone());
+    assert_eq!(s.nav_rename().map(|r| r.key.clone()), Some(bk.clone()));
 
     // Cables navigator row menu offers cable.delete, which deletes the cable and keeps its wires.
     done(&mut s, "navigator.show", json!({ "kind": "cables" }));

@@ -511,8 +511,14 @@ fn structure_unified_attach_merge_delete_and_page_form() {
         );
     }
 
-    // 4. structure.delete on used +PANEL1 opens impact dialog when resolution is omitted, then reassigns to +CAB.
-    done(&mut shell, "structure.delete", json!({ "node": "+PANEL1" }));
+    // 4. Delete in the tree on used +PANEL1 (the key and the search's `navigator.delete`) asks what becomes of what
+    // uses it, as Delete in its menu does; then the node is deleted and that is reassigned to +CAB.
+    let used = (shell.shown_rows(NavKind::Structure).into_iter())
+        .find(|r| r.role == "structure_node" && r.label.starts_with("+PANEL1"))
+        .expect("the row of +PANEL1")
+        .key;
+    done(&mut shell, "navigator.row", json!({ "kind": "structure", "key": used }));
+    done(&mut shell, "navigator.delete", json!({ "kind": "structure" }));
     assert!(
         matches!(shell.dialog(), Some(Dialog::Form(f)) if f.action == "structure.delete"),
         "expected delete dialog"
@@ -631,6 +637,14 @@ fn every_structure_row_offers_its_own_context_menu() {
     }
     assert_eq!(node[0].1["kind"], "location", "{node:?}");
     assert!(node[0].1["parent"].is_string(), "{node:?}");
+    // Rename opens the row it is chosen on, not the cursor's row.
+    let table = shell.nav(NavKind::Structure).and_then(|n| n.table()).unwrap();
+    let chosen = (table.nodes.iter())
+        .find(|n| has(n, NavRole::StructureNode, "aspect:location/") && n.label.starts_with("+PANEL1"))
+        .map(|n| n.key.clone());
+    let rename = node.iter().find(|(id, _)| id == "navigator.rename").expect("Rename");
+    done(&mut shell, "navigator.rename", rename.1.clone());
+    assert_eq!(shell.nav_rename().map(|r| r.key.clone()), chosen);
 
     // A section attached to +PANEL1: Edit section and Remove from the node.
     let section = structure_menu(&shell, |n| {

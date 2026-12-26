@@ -188,7 +188,8 @@ What a copy of pages and a macro do with these values is [06](06-copy-select-und
 assignments. `structure.move_node`, `structure.merge_nodes`, and `structure.delete_node` manage hierarchy
 re-parenting/reordering, reference rewiring with alias preservation, and deletion modes (`fail_if_used`, `reassign_to`,
 `clear_references`), enforcing the 1:1 `LayoutSpace.location` invariant so a location bound to a panel layout must be
-reassigned rather than cleared.
+reassigned rather than cleared. In the window, Delete on one node of the structure tree (its menu, the Delete key, the
+search) opens the same form, which asks what becomes of what uses the node.
 
 ### 5.1 Project settings: record shapes
 

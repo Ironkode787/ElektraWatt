@@ -464,6 +464,14 @@ impl Whole {
             or_return!(page_delete_targets(&rows))
         } else {
             let (table, rows) = or_return!(self.acted_rows(kind));
+            // One structure node goes as its menu's Delete takes it: what uses it is asked about.
+            if let [i] = rows[..]
+                && table.nodes[i].role == NavRole::StructureNode
+                && let Some(node) = table.nodes[i].records.first()
+            {
+                let params = Map::from_iter([("node".to_owned(), Value::String(node.to_string()))]);
+                return run_handler!(self, "structure.delete", &params);
+            }
             let mut targets = Vec::new();
             for i in rows {
                 let node = &table.nodes[i];
