@@ -442,7 +442,7 @@ preview-move-lead = { $p0 ->
        *[other] Verplaatst { $p0 } symbolen naar pagina { $p1 }
     }
 preview-move-card-lead = Verplaatst { $p0 } naar de pagina's { $p1 }
-preview-card-only-here = Apparaten op geen andere schemapagina
+preview-card-only-here = Apparaten die op geen andere schemapagina staan
 preview-card-in-cabinet = { $p0 } (in de kast)
 preview-card-only-here-delete = { $p0 ->
         [one] Dit apparaat ook verwijderen
