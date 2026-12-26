@@ -177,7 +177,7 @@ fn a_reader_that_panics_says_so_in_the_banner() {
     assert_eq!(
         banner.as_deref(),
         Some(
-            "The importer stopped on an internal error while reading synthetic-psu-7z.edz; nothing was imported."
+            "The importer stopped on an internal error while reading synthetic-psu-7z.edz. Nothing was imported."
         )
     );
     s.shutdown();

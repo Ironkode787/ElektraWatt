@@ -93,7 +93,7 @@ fn an_export_is_recorded_and_its_file_comes_back() {
     let o = import(&["--accept".as_ref(), choices.as_os_str()]);
     assert_eq!(o.status.code(), Some(2));
     assert!(
-        stderr(&o).contains("is no change and no parked object of this import"),
+        stderr(&o).contains("is not a change or a parked object of this import"),
         "{}",
         stderr(&o)
     );

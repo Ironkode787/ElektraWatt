@@ -251,6 +251,19 @@ impl PartialEq for Text {
 
 impl Eq for Text {}
 
+/// Sentences and clauses listed in one line: a part that ends with a full stop is followed by a space, another one by a
+/// semicolon, so that no ".;" is written. A caller whose own sentence ends the list drops the last stop.
+pub fn listed<S: AsRef<str>>(parts: &[S]) -> String {
+    let mut line = String::new();
+    for (i, part) in parts.iter().enumerate() {
+        if i > 0 {
+            line.push_str(if line.ends_with('.') { " " } else { "; " });
+        }
+        line.push_str(part.as_ref());
+    }
+    line
+}
+
 impl TextArg {
     /// The argument in English, as [`Text::english`] says it.
     pub fn english(&self) -> String {
@@ -543,5 +556,14 @@ mod tests {
         assert_eq!(t.english(), "page Valve");
         assert_eq!(in_language(&m, "nl-NL"), "Valve");
         assert_eq!(in_language(&m, "de-DE"), "Ventil, deutsch");
+    }
+
+    /// A sentence keeps its stop and takes no semicolon; a clause without one takes it.
+    #[test]
+    fn a_list_writes_no_semicolon_after_a_full_stop() {
+        assert_eq!(
+            listed(&["One is set.", "two is set", "three"]),
+            "One is set. two is set; three"
+        );
     }
 }

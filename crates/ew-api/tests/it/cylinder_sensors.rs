@@ -798,8 +798,8 @@ fn a_sensor_plugs_into_the_input_module_of_the_terminal_that_drives_it() {
     assert_eq!(
         found,
         [format!(
-            "{held} (extended on -201M1) reaches no input: plug it into an input, or draw it on an electrical page and \
-             wire it"
+            "{held} (extended on -201M1) is not connected to an input. Plug it into an input, or draw it on an electrical page and \
+             wire it."
         )]
     );
     s.undo(&ew_api::Origin::Gui).expect("undo the deletion");
@@ -874,8 +874,8 @@ fn a_sensor_without_an_input_is_found_and_fixed() {
     assert_eq!(
         ew_checks::render(&findings[0], "en-GB"),
         format!(
-            "{sensor_tag} (extended on -201M1) reaches no input: plug it into an input, or draw it on an electrical page \
-             and wire it"
+            "{sensor_tag} (extended on -201M1) is not connected to an input. Plug it into an input, or draw it on an electrical page \
+             and wire it."
         )
     );
     let fix = findings[0].fix.clone().expect("the plug fix");
@@ -1778,9 +1778,9 @@ fn a_mark_on_a_symbol_is_named_and_dragged_clear_stays() {
     let found = on_symbols(&s);
     assert!(
         found.iter().any(|t| t.starts_with("The mark of sensor ")
-            && t.contains(&format!("{name} lies on "))
+            && t.contains(&format!("{name} overlaps "))
             && t.contains(&m2)
-            && t.ends_with("Drag the mark to a free place; it stays where it is put.")),
+            && t.ends_with("Drag the mark to a free place.")),
         "{found:?}"
     );
     run(

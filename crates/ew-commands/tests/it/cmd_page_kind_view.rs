@@ -78,7 +78,7 @@ fn fx() -> (Engine, AnyKey) {
         .unwrap()
         .outcome
         .primary
-        .expect("the view");
+        .expect("its view");
     for (page, text) in [
         (PAGE_902, "Front"),
         (PAGE_902, "Mounting plate"),

@@ -519,7 +519,7 @@ impl Area<State> {
         };
         let out = self.run_commit(&cmd);
         // The command's notices: each sensor and the input it left ("Unplugged -201B2 from I4.1 of -201K1").
-        let said = self.tools.commit_notices.join("; ");
+        let said = ew_l10n::listed(&self.tools.commit_notices);
         if out == Outcome::Done && !said.is_empty() {
             self.notify(said, true);
         }

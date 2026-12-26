@@ -60,7 +60,7 @@ fn a_text_too_small_to_read_opens_text_styles_where_it_is_mended() {
         .unwrap_or_else(|| panic!("{found:?}"));
     assert_eq!(
         label,
-        "Device tag prints 0.94 mm high, too small to read on paper (1.20 mm at least). Make it larger in Text styles."
+        "Device tag is 0.94 mm high, too small to read on paper. Make it at least 1.20 mm in Text styles."
     );
     done(
         &mut shell,

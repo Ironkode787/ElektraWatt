@@ -1012,7 +1012,7 @@ fn a_blanking_plate_is_found_from_the_cell_and_the_check() {
     assert!(
         messages
             .iter()
-            .all(|m| m.ends_with("(right-click the position: Blanking plate)")),
+            .all(|m| m.ends_with("right-click the position and choose Blanking plate.")),
         "{messages:?}"
     );
     let nodes = d

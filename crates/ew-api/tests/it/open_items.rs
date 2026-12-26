@@ -105,7 +105,7 @@ fn no_part(tag: &str) -> Vec<String> {
         "Device without part",
         tag,
         &format!(
-            "{tag} has no part, so the parts list cannot order it. Choose one in its Properties (Part)."
+            "{tag} has no part, so it cannot be ordered from the parts list. Choose one in Properties (Part)."
         ),
         "EW-CORE-041",
         "warning",
@@ -117,7 +117,7 @@ fn unplaced(tag: &str) -> Vec<String> {
     row([
         "Unplaced device",
         tag,
-        &format!("{tag} is not placed in the layout of +CAB; place it on a rail or on the mounting plate"),
+        &format!("{tag} is not placed in the layout of +CAB. Place it on a rail or on the mounting plate."),
         "EW-LAY-001",
         "error",
         "",
@@ -182,7 +182,7 @@ fn the_sample_lists_its_open_items() {
         row([
             "TBD value",
             "+CAB-201K1:DP",
-            "+CAB-201K1:DP: the station address is TBD; enter it before release",
+            "+CAB-201K1:DP: the station address is TBD. Enter it before release.",
             "EW-BUS-001",
             "error",
             "",
@@ -192,7 +192,7 @@ fn the_sample_lists_its_open_items() {
         row([
             "Missing length",
             "-101W1",
-            "-101W1 has no length yet: type it in its Properties, or route the cable in the layout",
+            "-101W1 has no length yet. Enter it in Properties, or route the cable in the layout.",
             "EW-CORE-033",
             "error",
             "",
@@ -455,8 +455,7 @@ fn the_open_items_block_paginates_inside_the_page_order() {
             &row([
                 "TBD value",
                 "TBD Power supply 24 V",
-                "placeholder part “Power supply 24 V” (part number TBD) is used by +CAB-101G1; choose the part \
-                 before release",
+                "placeholder part “Power supply 24 V” (part number TBD) is used by +CAB-101G1. Choose the part before release.",
                 "EW-CORE-043",
                 "error",
                 "",
@@ -464,7 +463,7 @@ fn the_open_items_block_paginates_inside_the_page_order() {
             &row([
                 "Unplaced device",
                 "+CAB-101G1",
-                "+CAB-101G1 with its part TBD is not placed in the layout of +CAB; place it in the cabinet layout",
+                "+CAB-101G1 with part TBD is not placed in the layout of +CAB. Place it in the cabinet layout.",
                 "EW-LAY-001",
                 "warning",
                 "",

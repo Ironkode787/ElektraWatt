@@ -138,7 +138,7 @@ fn the_revision_dialogs_open_fill_validate_and_cancel_headless() {
     assert_eq!(
         dialog_text(&mut s),
         "dialog \"Release revision V1.0?\"\n  label \"The release is blocked by 1 finding of the release gate:\"\n  \
-         item \"revision V1.0: checker not set; the checker approves the revision\"\n  button \"Close\""
+         item \"revision V1.0: no checker is set. The checker must approve the revision.\"\n  button \"Close\""
     );
     done(&mut s, "revision.release", json!({ "cancel": true }));
     assert!(s.dialog().is_none());
@@ -924,8 +924,8 @@ fn the_revision_dialogs_list_the_findings_in_dutch() {
     done(&mut s, "revision.release", json!({}));
     let release = s.revision_list().to_vec();
     let first = [
-        "-101W1 heeft nog geen lengte: typ die in de eigenschappen, of routeer de kabel in de layout",
-        "-103W1 heeft nog geen lengte: typ die in de eigenschappen, of routeer de kabel in de layout",
+        "-101W1 heeft nog geen lengte. Vul die in bij de eigenschappen, of routeer de kabel in de layout.",
+        "-103W1 heeft nog geen lengte. Vul die in bij de eigenschappen, of routeer de kabel in de layout.",
     ];
     assert_eq!(
         (&approve[..2], &release[..2]),

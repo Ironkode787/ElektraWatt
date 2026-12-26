@@ -140,7 +140,7 @@ impl Scan {
 /// # Errors
 ///
 /// [`ImportError::LimitExceeded`] naming the limit the scan exceeded: `"XML depth"`, `"XML attributes per
-/// element"`, `"XML attribute count"`, `"XML attribute work"`, `"XML node count"`, `"XML text node"` or
+/// element"`, `"XML attribute count"`, `"XML attribute comparisons"`, `"XML node count"`, `"XML text node"` or
 /// `"XML markup characters"`.
 pub fn prescan(xml: &str, limits: &Limits) -> Result<u32, ImportError> {
     let s = scan(xml, limits);

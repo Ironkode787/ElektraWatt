@@ -50,8 +50,7 @@ fn core021_reports_a_folio_outside_its_section() {
         texts(&f),
         [(
             "folio 250".to_owned(),
-            "folio 250 lies outside the folio range 100–199 of section 1; renumber the page or move it to the \
-             section whose range holds 250"
+            "folio 250 is outside the folio range 100–199 of section 1. Renumber the page or move it to the section whose range contains 250."
                 .to_owned()
         )]
     );
@@ -72,7 +71,7 @@ fn core022_reports_a_folio_printed_twice() {
     assert_eq!(f[0].discriminator, "folio");
     assert_eq!(targets(&f[0]), [(Kind::Page, uid(PA)), (Kind::Page, uid(PB))]);
     assert!(
-        f[0].message().starts_with("folio 101 is printed by 2 pages"),
+        f[0].message().starts_with("2 pages have folio 101"),
         "{}",
         f[0].message()
     );
@@ -261,8 +260,7 @@ fn core027_reports_a_list_that_grows_past_its_sections_range() {
         texts(&f),
         [(
             "folio 198".to_owned(),
-            "the list on page 198 prints 200, 201 outside the page range 100–199 of section 1; widen the section's \
-             range or start the list on an earlier page"
+            "the list on page 198 has 200, 201 outside the page range 100–199 of section 1. Widen the range of the section or start the list on an earlier page."
                 .to_owned()
         )]
     );
@@ -305,16 +303,14 @@ fn core028_reports_the_empty_cells_of_a_title_page_only() {
         texts(&f),
         [(
             "folio 101".to_owned(),
-            "title page 101 prints empty cells: Drawing number, Name on the drawings, End user. Fill them in with \
-             Title block fields…"
+            "title page 101 has empty cells: Drawing number, Name on the drawings, End user. Fill them in with Title block fields…"
                 .to_owned()
         )]
     );
     assert_eq!(
         dutch(&m, "EW-CORE-028"),
         [
-            "titelpagina 101 drukt lege cellen af: Tekeningnummer, Naam op de tekeningen, Eindgebruiker. Vul ze in met \
-          Titelblokvelden…"
+            "titelpagina 101 heeft lege cellen: Tekeningnummer, Naam op de tekeningen, Eindgebruiker. Vul ze in met Titelblokvelden…"
         ]
     );
     assert_eq!(f[0].severity, Severity::Info);
@@ -340,7 +336,7 @@ fn small_text(name: &str) -> (String, String) {
     (
         name.to_owned(),
         format!(
-            "{name} prints 0.94 mm high, too small to read on paper (1.20 mm at least). Make it larger in Text styles."
+            "{name} is 0.94 mm high, too small to read on paper. Make it at least 1.20 mm in Text styles."
         ),
     )
 }
@@ -411,8 +407,7 @@ fn core061_writes_the_decimal_separator_the_project_sets() {
     assert_eq!(message(Some("point"), "en-GB"), small_text("Pin designation").1);
     assert_eq!(
         message(Some("comma"), "en-GB"),
-        "Pin designation prints 0,94 mm high, too small to read on paper (1,20 mm at least). Make it larger in Text \
-         styles."
+        "Pin designation is 0,94 mm high, too small to read on paper. Make it at least 1,20 mm in Text styles."
     );
     let dutch = message(None, "nl-NL");
     assert!(dutch.contains("0,94 mm") && dutch.contains("1,20 mm"), "{dutch}");
@@ -487,11 +482,7 @@ fn core061_reads_the_project_text_styles() {
     let f = findings_of(&fx.build(), "EW-CORE-061");
     assert_eq!(f.len(), 1, "{f:#?}");
     assert_eq!(f[0].subject_english(), "Device tag");
-    assert!(
-        f[0].message().contains("prints 1.07 mm high"),
-        "{}",
-        f[0].message()
-    );
+    assert!(f[0].message().contains("is 1.07 mm high"), "{}", f[0].message());
     // An out-of-range size in a file is ignored: the built-in 5 px row applies.
     let tiny = json!({"text_styles": {"cp.small": {"size": 100}, "marker": {"size": 100}}});
     let f = findings_of(&marker_fx(tiny).build(), "EW-CORE-061");
@@ -603,7 +594,7 @@ fn core008_reports_a_channel_of_a_device_that_is_no_module() {
     assert_eq!(f[0].subject_english(), "-?A1:0");
     assert_eq!(
         f[0].message(),
-        "channel -?A1:0 belongs to -?A1, which is not a PLC module; delete the channel or make -?A1 a module again"
+        "channel -?A1:0 belongs to -?A1, which is not a PLC module. Delete the channel or make -?A1 a module again."
     );
     assert_eq!(f[0].targets.len(), 2);
     assert!(release_findings_of(&channel_fx(true).build(), "EW-CORE-008").is_empty());
@@ -660,8 +651,7 @@ fn rds001_reports_a_designation_that_does_not_parse() {
     assert_eq!(f[0].discriminator, "parse");
     assert_eq!(targets(&f[0]), [(Kind::Device, uid(0x101))]);
     assert!(
-        f[0].message()
-            .contains("does not parse as an IEC 81346 designation"),
+        f[0].message().contains("is not a valid IEC 81346 designation"),
         "{}",
         f[0].message()
     );
@@ -713,8 +703,7 @@ fn rds003_reports_a_letter_against_the_function_category() {
     assert_eq!(f[0].discriminator, "letter");
     assert!(
         f[0].message().contains(
-            "the letter T does not fit what the device is; the identifier set \
-             EN81346-2:2009 suggests B"
+            "the letter T does not match the kind of device. The identifier set EN81346-2:2009 suggests B"
         ),
         "{}",
         f[0].message()
@@ -945,7 +934,7 @@ fn term004_reports_an_invalid_bridge_group() {
     assert_eq!(targets(&f[0]), [(Kind::Connection, uid(0x2100))]);
     assert!(
         f[0].message()
-            .starts_with("bridge group 1 of -1X1 is invalid: it and bridge group 2 reach over each other"),
+            .starts_with("bridge group 1 of -1X1 is invalid: it overlaps bridge group 2"),
         "{}",
         f[0].message()
     );

@@ -172,15 +172,13 @@ fn ew_fl_018_warns_a_load_above_the_projects_share() {
     assert_eq!(
         messages(&fx, "EW-FL-018"),
         [
-            "-1M1 moves 400 N, 83 % of its 483 N advancing at 6 bar, above the project's 70 %: choose a larger piston or a \
-          higher pressure"
+            "-1M1 moves 400 N. This is 83 % of its 483 N when advancing at 6 bar, above the project limit of 70 %. Choose a larger piston or a higher pressure."
         ]
     );
     assert_eq!(
         dutch(&fx.build(), "EW-FL-018"),
         [
-            "-1M1 beweegt 400 N, 83 % van zijn 483 N bij uitschuiven bij 6 bar, boven de 70 % van het project: kies een \
-          grotere zuiger of een hogere druk"
+            "-1M1 beweegt 400 N. Dat is 83 % van de 483 N bij uitschuiven op 6 bar, boven de projectgrens van 70 %. Kies een grotere zuiger of een hogere druk."
         ]
     );
     let mut fx = plant();
@@ -197,15 +195,13 @@ fn ew_fl_019_names_the_unit_that_passes_more_than_its_flow() {
     assert_eq!(
         messages(&fx, "EW-FL-019"),
         [
-            "-1A1 passes ≈ 360.7 Nl/min, leakage 10 % included, above its nominal flow of 300 l/min: choose a unit with \
-          a larger nominal flow, or lower the cycles"
+            "-1A1 passes ≈ 360.7 Nl/min including 10 % leakage, above its nominal flow of 300 l/min. Choose a unit with a larger nominal flow, or lower the cycles."
         ]
     );
     assert_eq!(
         dutch(&fx.build(), "EW-FL-019"),
         [
-            "-1A1 laat ≈ 360,7 Nl/min door, lektoeslag 10 % inbegrepen, boven zijn nominaal debiet van 300 l/min: kies \
-          een eenheid met een groter nominaal debiet, of verlaag de cycli"
+            "-1A1 laat ≈ 360,7 Nl/min door inclusief 10 % lektoeslag, meer dan het nominale debiet van 300 l/min. Kies een eenheid met een groter nominaal debiet, of verlaag de cycli."
         ]
     );
 }
@@ -218,15 +214,13 @@ fn ew_fl_020_tells_a_valve_flow_below_the_speeds_need() {
     assert_eq!(
         messages(&fx, "EW-FL-020"),
         [
-            "-1M2 needs 647 Nl/min to move at 500 mm/s at 6 bar; its valve -1Q2 gives 400 l/min: a valve with a larger \
-          flow, or a lower speed"
+            "-1M2 needs 647 Nl/min to move at 500 mm/s at 6 bar, but valve -1Q2 has a nominal flow of 400 l/min. Choose a valve with a larger flow, or a lower speed."
         ]
     );
     assert_eq!(
         dutch(&fx.build(), "EW-FL-020"),
         [
-            "-1M2 heeft 647 Nl/min nodig om met 500 mm/s te bewegen bij 6 bar; zijn ventiel -1Q2 geeft 400 l/min: een \
-          ventiel met een groter debiet, of een lagere snelheid"
+            "-1M2 heeft 647 Nl/min nodig om met 500 mm/s te bewegen bij 6 bar, maar ventiel -1Q2 heeft een nominaal debiet van 400 l/min. Kies een ventiel met een groter debiet, of een lagere snelheid."
         ]
     );
     let mut fx = plant();

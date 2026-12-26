@@ -135,14 +135,12 @@ fn a_breaker_no_supply_reaches_is_reported_until_a_mark_does() {
     assert_eq!(targets(&f[0]), vec![dev_key(0x2_1001)]);
     assert_eq!(
         f[0].message(),
-        "No supply reaches -1K4097. Its rating sizes no wire and the voltage there is not judged. Say what comes in \
-         with Supply comes in here… at the terminals that feed it."
+        "No supply is connected to -1K4097. Its rating is not used to size the wires, and the voltage there is not checked. Define the supply with Supply comes in here… at the terminals that feed it."
     );
     assert_eq!(
         dutch(&m, "EW-POT-023"),
         [
-            "Geen voeding bereikt -1K4097. De nominale stroom ervan bepaalt geen draaddoorsnede en de spanning daar wordt niet \
-          beoordeeld. Geef op wat er binnenkomt met Voeding komt hier binnen… op de klemmen die het voeden."
+            "Er is geen voeding aangesloten op -1K4097. De nominale stroom ervan wordt niet gebruikt voor de draaddoorsnede, en de spanning daar wordt niet gecontroleerd. Leg de voeding vast met Voeding komt hier binnen… op de klemmen die het voeden."
         ]
     );
     assert!(findings_of(&breaker(true).build(), "EW-POT-023").is_empty());
@@ -178,19 +176,20 @@ fn a_fed_breaker_without_a_rated_current_is_named_with_the_wires_behind_it() {
         )
     };
     let (en, nl) = named(&breaker(true).build());
-    assert!(en.starts_with("-1K4097 has no rated current: wire "), "{en}");
     assert!(
-        en.ends_with(
-            "behind it is not sized by it. Choose a part for -1K4097 that states its Rated current."
-        ),
+        en.starts_with("-1K4097 has no rated current, so the size of wire "),
         "{en}"
     );
     assert!(
-        nl.starts_with("-1K4097 heeft geen nominale stroom: de doorsnede van draad "),
+        en.ends_with("behind it cannot be checked. Choose a part for -1K4097 that has a Rated current."),
+        "{en}"
+    );
+    assert!(
+        nl.starts_with("-1K4097 heeft geen nominale stroom. De doorsnede van draad "),
         "{nl}"
     );
     assert!(
-        nl.ends_with("Kies voor -1K4097 een artikel dat zijn Nominale stroom vermeldt."),
+        nl.ends_with("Kies voor -1K4097 een artikel met een Nominale stroom."),
         "{nl}"
     );
 
@@ -199,7 +198,7 @@ fn a_fed_breaker_without_a_rated_current_is_named_with_the_wires_behind_it() {
     fx.rec_mut(&us(0x2_1001))["parts"] = json!([{"part": {"copy": us(0x673)}, "qty": "1"}]);
     let (en, nl) = named(&fx.build());
     assert!(
-        en.ends_with("Type the Rated current of -1K4097 at its part in Parts, or in its Properties."),
+        en.ends_with("Enter the Rated current of -1K4097 in its Properties or in Parts."),
         "{en}"
     );
     assert!(
@@ -736,9 +735,8 @@ fn a_supply_without_a_voltage_is_named_and_a_return_is_not() {
     assert_eq!(targets(&f[0])[0].1, common::uid(0x3001));
     let text = f[0].message();
     assert!(
-        text.starts_with(
-            "L1, L2, L3 and 1 more have no voltage, so the check does not judge the project for Coil voltage (EW-FL-009)"
-        ) && text.ends_with("Type it at Voltage in the potential's Properties."),
+        text.starts_with("L1, L2, L3 and 1 more have no voltage, so Coil voltage (EW-FL-009)")
+            && text.ends_with("Enter it under Voltage in the potential's Properties."),
         "{text}"
     );
     assert!(dutch(&m, "EW-CORE-086")[0].starts_with("L1, L2, L3 en nog 1 hebben geen spanning, dus"));

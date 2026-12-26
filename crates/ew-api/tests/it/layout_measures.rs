@@ -460,8 +460,7 @@ fn a_wire_through_a_connection_point_fires_ew_core_067() {
     assert_eq!(
         findings(&s, "EW-CORE-067"),
         [(
-            "Wire -103K1:A2 → -103K3:A2 crosses -103K2:A1 without joining it, so on paper it looks connected. Route it \
-             again so that it passes beside."
+            "Wire -103K1:A2 → -103K3:A2 crosses -103K2:A1 without being connected to it, but looks connected on paper. Route it again so that it runs around the point."
                 .to_owned(),
             "Draad -103K1:A2 → -103K3:A2 kruist -103K2:A1 zonder ermee verbonden te zijn, dus op papier lijkt hij \
              aangesloten. Routeer hem opnieuw zodat hij ernaast loopt."
@@ -907,8 +906,8 @@ fn a_four_way_junction_fires_ew_core_072() {
     assert_eq!(
         findings(&s, "EW-CORE-072"),
         [(
-            "The junction at D9 joins four wires: draw two T junctions instead.".to_owned(),
-            "De aftakking in D9 verbindt vier draden: teken in plaats daarvan twee T-aftakkingen.".to_owned(),
+            "The junction at D9 connects four wires. Draw two T junctions instead.".to_owned(),
+            "De aftakking in D9 verbindt vier draden. Teken in plaats daarvan twee T-aftakkingen.".to_owned(),
             Warning
         )]
     );
@@ -930,9 +929,9 @@ fn a_four_way_junction_off_a_frame_grid_is_named_by_its_folio() {
         ),
         (
             "folio 7",
-            "A junction on folio 7 joins four wires: draw two T junctions instead.",
-            "A junction on folio 7 joins four wires: draw two T junctions instead.".to_owned(),
-            "Een aftakking op folio 7 verbindt vier draden: teken in plaats daarvan twee T-aftakkingen."
+            "A junction on folio 7 connects four wires. Draw two T junctions instead.",
+            "A junction on folio 7 connects four wires. Draw two T junctions instead.".to_owned(),
+            "Een aftakking op folio 7 verbindt vier draden. Teken in plaats daarvan twee T-aftakkingen."
                 .to_owned()
         )
     );
@@ -948,8 +947,8 @@ fn an_unrouted_wire_fires_ew_core_073_at_its_severities_and_takes_a_waiver() {
     assert_eq!(
         findings(&s, "EW-CORE-073"),
         [(
-            "Wire -103K1:A2 → -103K2:A1 has no route: it is drawn as a dashed line.".to_owned(),
-            "Draad -103K1:A2 → -103K2:A1 heeft geen route: hij is als gestreepte lijn getekend.".to_owned(),
+            "Wire -103K1:A2 → -103K2:A1 has no route and is drawn as a dashed line.".to_owned(),
+            "Draad -103K1:A2 → -103K2:A1 heeft geen route en is als gestreepte lijn getekend.".to_owned(),
             Info
         )]
     );

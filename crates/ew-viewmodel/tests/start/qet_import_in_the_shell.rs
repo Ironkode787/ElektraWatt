@@ -364,7 +364,7 @@ fn a_panicking_import_shows_t1_and_the_window_goes_on() {
     let dir = tmp.0.join("imported.ew");
     let mut shell = tmp.shell();
     shell.set_job_panic_for_tests(Some("import"));
-    let t1 = "The importer stopped on an internal error while reading example.qet; nothing was imported.";
+    let t1 = "The importer stopped on an internal error while reading example.qet. Nothing was imported.";
     match run(
         &mut shell,
         "file.import_qet",

@@ -277,13 +277,15 @@ fn what_closes_something_and_has_no_part_is_named() {
     close(&mut s, f, 1, Some("plug"));
     assert_eq!(
         findings(&s, "EW-FL-027"),
-        ["-201K1-Q3: the plug in port 2 has no part and is on no parts list; Propose fittings… gives it one"]
+        [
+            "-201K1-Q3: the plug in port 2 has no part and is not on a parts list. Use Propose fittings… to choose a part."
+        ]
     );
     close(&mut s, f, 3, Some("plug"));
     assert_eq!(
         findings(&s, "EW-FL-027"),
         [
-            "-201K1-Q3: the plugs in ports 2 and 4 have no part and are on no parts list; Propose fittings… gives them one"
+            "-201K1-Q3: the plugs in ports 2 and 4 have no part and are not on a parts list. Use Propose fittings… to choose their parts."
         ]
     );
     let closes = s.close_ports(&[(f, 1), (f, 3)]);
@@ -304,7 +306,7 @@ fn what_closes_something_and_has_no_part_is_named() {
     assert_eq!(said.len(), without + 1, "{said:?}");
     assert!(
         said.iter()
-            .any(|t| t.contains("-201K1-Q4 has no part, so the parts list cannot order it")),
+            .any(|t| t.contains("-201K1-Q4 has no part, so it cannot be ordered from the parts list")),
         "{said:?}"
     );
 }
@@ -400,7 +402,7 @@ fn a_sensor_on_a_cylinder_drawn_without_a_magnet_is_named() {
             assert_eq!(said.len(), 1, "{said:?}");
             assert!(
                 said[0].ends_with(
-                    ", which is drawn without a magnetic piston: a magnetic sensor does not switch there."
+                    ", which is drawn without a magnetic piston. A magnetic sensor does not switch there."
                 ),
                 "{said:?}"
             );
@@ -450,8 +452,8 @@ fn a_sensor_wired_out_of_the_project_says_where_it_leaves() {
     assert_eq!(
         said,
         [format!(
-            "{tag} (retracted on -201M1) is wired to -X1041:4 and from there to no input in this project: right \
-             where another control reads it, else wire those terminals to an input"
+            "{tag} (retracted on -201M1) is wired to -X1041:4, but from there it is not connected to an input in this project. \
+             Wire those terminals to an input, unless another control reads the sensor."
         )]
     );
     let check = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
@@ -497,7 +499,7 @@ fn a_sensor_wired_out_of_the_project_says_where_it_leaves() {
     };
     cut(&mut s, true);
     let said = findings(&s, "EW-FL-017");
-    assert!(said[0].contains("is wired to -X1041:3,4,5 and"), "{said:?}");
+    assert!(said[0].contains("is wired to -X1041:3,4,5, but"), "{said:?}");
     cut(&mut s, false);
     let check = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
     let found = check
@@ -512,7 +514,7 @@ fn a_sensor_wired_out_of_the_project_says_where_it_leaves() {
         found.message()
     );
     assert!(
-        found.message().contains("reaches no input"),
+        found.message().contains("is not connected to an input"),
         "{:?}",
         found.message()
     );

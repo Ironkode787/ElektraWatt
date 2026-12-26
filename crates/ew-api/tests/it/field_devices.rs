@@ -595,7 +595,7 @@ fn a_terminal_turned_the_wrong_way_is_found_and_fixed() {
     assert_eq!(
         said(&s),
         [
-            "-X1021:6 and :7 are turned the wrong way: their wires to +FLD-102Q1 and +FLD-102E1 lie on the cabinet's side"
+            "-X1021:6 and :7 are turned the wrong way. Their wires to +FLD-102Q1 and +FLD-102E1 are on the cabinet side."
         ]
     );
     assert_eq!(fix(&mut s, RULE), "fields.set");
@@ -612,7 +612,7 @@ fn a_terminal_turned_the_wrong_way_is_found_and_fixed() {
     assert_eq!(
         said(&s),
         [format!(
-            "-X1041:3 is turned the wrong way: its wire to +FLD{WIRED} lies on the cabinet's side"
+            "-X1041:3 is turned the wrong way. Its wire to +FLD{WIRED} is on the cabinet side."
         )]
     );
     // The sensor on its cylinder in the cabinet's own location: its wire goes to the machine all the same.
@@ -635,8 +635,7 @@ fn an_unplaced_device_without_a_mount_kind_is_told_of_its_location() {
     };
     assert!(
         said.ends_with(
-            "is not placed in the layout of +CAB: place it there; where it stands outside the cabinet, give it the \
-             location it stands in, or give the cabinet a location of its own, best below +CAB"
+            "is not placed in the layout of +CAB. Place it there. If it is outside the cabinet, assign the correct location to it, or give the cabinet its own location, preferably below +CAB."
         ),
         "{said}"
     );
@@ -651,7 +650,7 @@ fn an_unplaced_device_without_a_mount_kind_is_told_of_its_location() {
         panic!("one finding")
     };
     assert!(
-        said.ends_with("place it on a rail or on the mounting plate"),
+        said.ends_with("Place it on a rail or on the mounting plate."),
         "{said}"
     );
 }
@@ -789,7 +788,7 @@ fn a_file_with_a_sensor_mounted_on_itself_opens_and_the_check_names_the_mount() 
     assert_eq!(ew_derive::mount_of(&s.query(), sensor), None);
     round_is_named_and_mended(
         s,
-        "-201B1 is mounted on itself, so the mount counts for nothing: remove it",
+        "-201B1 is mounted on itself, so the mounting has no effect. Remove it.",
     );
 }
 
@@ -818,7 +817,7 @@ fn a_file_with_a_cylinder_mounted_on_its_sensor_opens_and_the_check_names_the_mo
     drop(q);
     round_is_named_and_mended(
         s,
-        "-201M1 is mounted on -201B1, which takes its place from -201M1, so the mount counts for nothing: remove it",
+        "-201M1 is mounted on -201B1, which itself depends on -201M1, so the mounting has no effect. Remove it.",
     );
 }
 
@@ -834,7 +833,7 @@ fn a_file_with_a_cylinder_under_its_own_sensor_opens_and_the_check_names_the_mou
     whole_project_reads(&s);
     round_is_named_and_mended(
         s,
-        "-201B1 is mounted on -201M1, which takes its place from -201B1, so the mount counts for nothing: remove it",
+        "-201B1 is mounted on -201M1, which itself depends on -201B1, so the mounting has no effect. Remove it.",
     );
 }
 
@@ -856,7 +855,7 @@ fn a_box_among_the_field_s_motors_is_told_to_take_a_location_of_its_own() {
     assert_eq!(before.len(), 2, "{before:?}");
     for m in &before {
         assert!(
-            m.ends_with("give the cabinet a location of its own, best below +FLD"),
+            m.ends_with("give the cabinet its own location, preferably below +FLD."),
             "{m}"
         );
     }

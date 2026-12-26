@@ -680,8 +680,8 @@ mod tests {
         assert_eq!(
             words(&ImportError::unsupported(RefuseSay::DxfNoUnit)),
             (
-                "unsupported input: the drawing names no unit; choose one".to_owned(),
-                "niet-ondersteunde invoer: de tekening noemt geen eenheid; kies er een".to_owned()
+                "unsupported input: the drawing has no unit. Choose one.".to_owned(),
+                "niet-ondersteunde invoer: de tekening heeft geen eenheid. Kies er een.".to_owned()
             )
         );
         let said = ImportError::Said {
@@ -728,7 +728,7 @@ mod tests {
         );
         assert_eq!(
             nl(entry(Some("a-kind-of-a-newer-version"), None)),
-            "Een bevinding van een nieuwere versie van ElektraWatt die deze versie niet kan verwoorden."
+            "Deze bevinding komt uit een nieuwere versie van ElektraWatt en kan in deze versie niet worden weergegeven."
         );
         assert!(stored(&entry(None, None)).is_none());
     }
@@ -748,7 +748,7 @@ mod tests {
         );
         assert_eq!(
             crate::messages::text(&slanted, "nl-NL"),
-            "draad zonder route gelaten: een segment loopt niet horizontaal of verticaal"
+            "draad heeft geen route: een segment loopt niet horizontaal of verticaal"
         );
         let own = said("qet-element-unsupported", "name", "slanted");
         assert_eq!(
@@ -801,7 +801,8 @@ mod tests {
             (
                 Some("Conflict in een titelblokwaarde per folio".to_owned()),
                 Some(
-                    "Maak de revisies die de folio's noemen en laat de waarden per pagina vallen.".to_owned()
+                    "Maak de revisies aan waarnaar de folio's verwijzen en verwijder de waarden per pagina."
+                        .to_owned()
                 )
             )
         );
@@ -810,7 +811,7 @@ mod tests {
             (
                 Some("Klemmenstrookdelen samengevoegd tot één klemmenstrook".to_owned()),
                 Some(
-                    "Niets te doen, of splits de klemmenstrook als de delen aparte klemmenstroken zijn."
+                    "Er is geen actie nodig. Splits de klemmenstrook als de delen aparte klemmenstroken zijn."
                         .to_owned()
                 )
             )

@@ -551,8 +551,8 @@ fn an_edit_that_sets_a_pin_on_another_parts_pin_says_so() {
     let up = |reps: &[Uuid], n: i64| json!({"reps": reps.iter().map(ToString::to_string).collect::<Vec<_>>(), "steps": [0, n]});
     let want = |a: &str, b: &str| {
         vec![[
-            format!("{a} stands on {b}, and the page shows no wire between them."),
-            format!("{a} staat op {b}, en de pagina toont geen draad ertussen."),
+            format!("{a} is on {b}, but the page has no wire between them."),
+            format!("{a} staat op {b}, maar op de pagina is er geen draad tussen."),
         ]]
     };
     let met = said(&mut s, "rep.move", up(&[lower], -6));
@@ -565,7 +565,7 @@ fn an_edit_that_sets_a_pin_on_another_parts_pin_says_so() {
         .filter(|f| f.rule == "EW-CORE-077")
         .map(|f| f.message().clone())
         .collect();
-    let told = " Move one of them three grid steps off and draw the wire.";
+    let told = " Move one of them three grid steps away and draw the wire.";
     assert_eq!(found, [format!("{}{told}", met[0][0])]);
     assert_eq!(
         said(&mut s, "rep.move", up(&[upper, lower], 2)),

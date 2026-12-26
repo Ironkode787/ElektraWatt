@@ -97,15 +97,14 @@ fn nl_nl_words_the_rule_system_s_findings() {
     );
     assert_eq!(
         render(&scope, "nl-NL"),
-        "regel EW-POT-006 kon niet worden beoordeeld voor het project: hij stopte met een interne fout, dus zijn \
-         bevindingen daar ontbreken; meld het defect"
+        "regel EW-POT-006 kon door een interne fout niet worden beoordeeld voor het project, en de bevindingen daar ontbreken. Meld het defect."
     );
     let edit = built(
         "EW-CORE-083",
         "",
         &[("form", "prevent".into()), ("rule", "EW-POT-006".into())],
     );
-    assert!(render(&edit, "nl-NL").starts_with("regel EW-POT-006 kon de bewerking niet toetsen"));
+    assert!(render(&edit, "nl-NL").starts_with("regel EW-POT-006 kon de wijziging niet controleren"));
 }
 
 /// Every word a rule prints where a record has no name of its own (the en-GB messages `word-…`) has its text in
@@ -142,8 +141,7 @@ fn every_word_is_in_every_language_and_nl_nl_words_names_and_decimals() {
     );
     assert_eq!(
         render(&unplaced, "nl-NL"),
-        "een apparaat zonder aanduiding is niet geplaatst in de layout van een locatie; plaats het op een rail of op de \
-         montageplaat"
+        "een apparaat zonder aanduiding is niet geplaatst in de layout van een locatie. Plaats het op een rail of op de montageplaat."
     );
     // A connection's junction end, and an end on another page, in Dutch.
     let unrouted = built(
@@ -162,8 +160,7 @@ fn every_word_is_in_every_language_and_nl_nl_words_names_and_decimals() {
     );
     assert_eq!(
         render(&unrouted, "nl-NL"),
-        "Draad de aftakking in C11 → een aansluitpunt van een andere pagina heeft geen route: hij is als gestreepte \
-         lijn getekend."
+        "Draad de aftakking in C11 → een aansluitpunt op een andere pagina heeft geen route en is als gestreepte lijn getekend."
     );
     let pe = built(
         "EW-POT-006",
@@ -260,10 +257,8 @@ fn en_gb_renders_the_message_byte_for_byte_and_nl_nl_renders_dutch() {
         (
             "no",
             "yes",
-            "-K1:13 has no wire, and the mark 24V stands right beside it without joining it. Join the two with the \
-             quick fix, or draw a wire to it.",
-            "-K1:13 heeft geen draad, en de markering 24V staat er vlak naast zonder ermee te verbinden. Verbind de \
-             twee met de snelle oplossing, of teken er een draad naartoe.",
+            "-K1:13 has no wire, and the mark 24V is right next to it but is not connected. Connect the two with the quick fix, or draw a wire to it.",
+            "-K1:13 heeft geen draad, en de markering 24V staat er vlak naast maar is niet verbonden. Verbind de twee met de snelle oplossing, of teken er een draad naartoe.",
         ),
     ] {
         let f = ew_checks::Finding::new(rule, [], "13", "-K1:13")
@@ -368,17 +363,15 @@ fn nl_nl_words_ew_term_002_s_prevent_finding() {
             "free",
             "21",
             "",
-            "designation 4 is taken on -X1 (2 terminals); use 21",
-            "aanduiding 4 is al bezet op -X1 (2 klemmen); gebruik 21",
+            "designation 4 is already used on -X1 (2 terminals). Use 21.",
+            "aanduiding 4 is al bezet op -X1 (2 klemmen). Gebruik 21.",
         ),
         (
             "both",
             "21",
             "7",
-            "designation 4 is taken on -X1 (2 terminals); use 21 or swap 7 \u{2194} 4 in one transaction \
-             (terminal.designate)",
-            "aanduiding 4 is al bezet op -X1 (2 klemmen); gebruik 21 of verwissel 7 \u{2194} 4 in één transactie \
-             (terminal.designate)",
+            "designation 4 is already used on -X1 (2 terminals). Use 21 or swap 7 ↔ 4.",
+            "aanduiding 4 is al bezet op -X1 (2 klemmen). Gebruik 21 of verwissel 7 ↔ 4.",
         ),
     ] {
         let f = built(
@@ -411,8 +404,8 @@ fn nl_nl_words_ew_term_002_s_untagged_strip() {
         ),
         (
             "taken",
-            "designation 4 is taken on the strip (2 terminals); use 21",
-            "aanduiding 4 is al bezet op de klemmenstrook (2 klemmen); gebruik 21",
+            "designation 4 is already used on the strip (2 terminals). Use 21.",
+            "aanduiding 4 is al bezet op de klemmenstrook (2 klemmen). Gebruik 21.",
         ),
     ] {
         let fallback = if form == "used" { "strip" } else { "the strip" };
@@ -441,18 +434,18 @@ fn nl_nl_words_ew_bus_001_s_untagged_ports() {
     for (args, en, nl) in [
         (
             &[("form", "tbd"), ("end", "connector"), ("port", "")][..],
-            "a connector: the station address is TBD; enter it before release",
-            "een connector: het stationsadres is TBD; vul het in vóór de vrijgave",
+            "a connector: the station address is TBD. Enter it before release.",
+            "een connector: het stationsadres is TBD. Vul het in vóór de vrijgave.",
         ),
         (
             &[("form", "tbd"), ("end", "device"), ("port", "DP")][..],
-            "a device:DP: the station address is TBD; enter it before release",
-            "een apparaat:DP: het stationsadres is TBD; vul het in vóór de vrijgave",
+            "a device:DP: the station address is TBD. Enter it before release.",
+            "een apparaat:DP: het stationsadres is TBD. Vul het in vóór de vrijgave.",
         ),
         (
             &[("form", "tbd"), ("end", "named"), ("port", "-3X1")][..],
-            "-3X1: the station address is TBD; enter it before release",
-            "-3X1: het stationsadres is TBD; vul het in vóór de vrijgave",
+            "-3X1: the station address is TBD. Enter it before release.",
+            "-3X1: het stationsadres is TBD. Vul het in vóór de vrijgave.",
         ),
         (
             &[
@@ -464,8 +457,8 @@ fn nl_nl_words_ew_bus_001_s_untagged_ports() {
                 ("address", "3"),
                 ("net", "DP1"),
             ][..],
-            "-3X1, -3X2: station address 3 is used more than once in logical net DP1; give each port its own address",
-            "-3X1, -3X2: stationsadres 3 komt meer dan eens voor in logisch net DP1; geef elke poort een eigen adres",
+            "-3X1, -3X2: station address 3 is used more than once in logical net DP1. Give each port its own address.",
+            "-3X1, -3X2: stationsadres 3 komt meer dan eens voor in logisch net DP1. Geef elke poort een eigen adres.",
         ),
         (
             &[
@@ -477,10 +470,8 @@ fn nl_nl_words_ew_bus_001_s_untagged_ports() {
                 ("address", "3"),
                 ("net", "DP1"),
             ][..],
-            "-3X1 and a port without a tag: station address 3 is used more than once in logical net DP1; give each \
-             port its own address",
-            "-3X1 en een poort zonder kenmerk: stationsadres 3 komt meer dan eens voor in logisch net DP1; geef elke \
-             poort een eigen adres",
+            "-3X1 and a port without a tag: station address 3 is used more than once in logical net DP1. Give each port its own address.",
+            "-3X1 en een poort zonder kenmerk: stationsadres 3 komt meer dan eens voor in logisch net DP1. Geef elke poort een eigen adres.",
         ),
         (
             &[
@@ -492,10 +483,8 @@ fn nl_nl_words_ew_bus_001_s_untagged_ports() {
                 ("address", "3"),
                 ("net", "DP1"),
             ][..],
-            "2 ports without a tag: station address 3 is used more than once in logical net DP1; give each port its \
-             own address",
-            "2 poorten zonder kenmerk: stationsadres 3 komt meer dan eens voor in logisch net DP1; geef elke poort een \
-             eigen adres",
+            "2 ports without a tag: station address 3 is used more than once in logical net DP1. Give each port its own address.",
+            "2 poorten zonder kenmerk: stationsadres 3 komt meer dan eens voor in logisch net DP1. Geef elke poort een eigen adres.",
         ),
     ] {
         let form = args[0].1;
@@ -523,7 +512,7 @@ fn nl_nl_words_the_uniqueness_rules_the_bus_ends_and_the_conflicts() {
     );
     assert_eq!(
         render(&number, "nl-NL"),
-        "Draadnummer 101.3 staat op 2 draden die niet één geleider zijn"
+        "Draadnummer 101.3 staat op 2 draden die niet dezelfde geleider zijn"
     );
     // EW-CORE-013 words the group by the uniqueness rule's pattern.
     let merge = built(
@@ -548,40 +537,39 @@ fn nl_nl_words_the_uniqueness_rules_the_bus_ends_and_the_conflicts() {
     );
     assert_eq!(
         render(&merge, "nl-NL"),
-        "Draadnummer 101.3 staat op 2 draden die niet één geleider zijn na samenvoegen; het oudste record behoudt \
-         het, en het andere moet wijzigen"
+        "Draadnummer 101.3 staat op 2 draden die niet dezelfde geleider zijn na samenvoegen. Het oudste record behoudt het, en het andere moet wijzigen."
     );
     // EW-BUS-004: every kind of segment end.
     for (end, port, en, nl) in [
         (
             "ip",
             "DP",
-            "end DP: no terminating element at this segment end; terminate the segment here",
-            "einde DP: geen afsluitend element aan dit segmenteinde; sluit het segment hier af",
+            "end DP: there is no terminating element at this end of the segment. Terminate the segment here.",
+            "einde DP: er is geen afsluitend element aan dit segmenteinde. Sluit het segment hier af.",
         ),
         (
             "connector",
             "",
-            "a connector: no terminating element at this segment end; terminate the segment here",
-            "een connector: geen afsluitend element aan dit segmenteinde; sluit het segment hier af",
+            "a connector: there is no terminating element at this end of the segment. Terminate the segment here.",
+            "een connector: er is geen afsluitend element aan dit segmenteinde. Sluit het segment hier af.",
         ),
         (
             "device",
             "DP",
-            "a device:DP: no terminating element at this segment end; terminate the segment here",
-            "een apparaat:DP: geen afsluitend element aan dit segmenteinde; sluit het segment hier af",
+            "a device:DP: there is no terminating element at this end of the segment. Terminate the segment here.",
+            "een apparaat:DP: er is geen afsluitend element aan dit segmenteinde. Sluit het segment hier af.",
         ),
         (
             "segment",
             "",
-            "a segment end: no terminating element at this segment end; terminate the segment here",
-            "een segmenteinde: geen afsluitend element aan dit segmenteinde; sluit het segment hier af",
+            "a segment end: there is no terminating element at this end of the segment. Terminate the segment here.",
+            "een segmenteinde: er is geen afsluitend element aan dit segmenteinde. Sluit het segment hier af.",
         ),
         (
             "named",
             "-3X1",
-            "-3X1: no terminating element at this segment end; terminate the segment here",
-            "-3X1: geen afsluitend element aan dit segmenteinde; sluit het segment hier af",
+            "-3X1: there is no terminating element at this end of the segment. Terminate the segment here.",
+            "-3X1: er is geen afsluitend element aan dit segmenteinde. Sluit het segment hier af.",
         ),
     ] {
         let f = built(
@@ -601,63 +589,38 @@ fn nl_nl_words_the_uniqueness_rules_the_bus_ends_and_the_conflicts() {
     let conflicts = [
         (
             "conflict-type\t24VDC-1 at -X1:1\tL1\tL1 at -X2:1\tL+\t3",
-            "24VDC-1 at -X1:1 (L1) is wired to L1 at -X2:1 (L+) on page 3: a wire joins two different \
-             potentials. If one of them is typed wrongly, correct its type; otherwise the wire goes to the wrong place: \
-             move it or take it away.",
-            "24VDC-1 at -X1:1 (L1) is verbonden met L1 at -X2:1 (L+) op pagina 3: een draad verbindt twee \
-             verschillende potentialen. Is een van beide verkeerd getypeerd, verbeter dan het type; anders zit de draad \
-             op de verkeerde plaats: verplaats hem of haal hem weg.",
+            "24VDC-1 at -X1:1 (L1) is wired to L1 at -X2:1 (L+) on page 3, but these are different potentials. If one of them has the wrong type, correct the type. Otherwise, move or remove the wire.",
+            "24VDC-1 at -X1:1 (L1) is verbonden met L1 at -X2:1 (L+) op pagina 3, maar dit zijn verschillende potentialen. Heeft een van beide het verkeerde type, corrigeer dan het type. Verplaats of verwijder anders de draad.",
         ),
         (
             "conflict-voltage\t24VDC-1 at -X1:1\t230 V\t24VDC-2\t24.5 V\t",
-            "24VDC-1 at -X1:1 (230 V) is wired to 24VDC-2 (24.5 V): one conductor cannot carry two voltages. If one \
-             voltage is typed wrongly, correct it; otherwise the wire goes to the wrong place: move it or take it away.",
-            "24VDC-1 at -X1:1 (230 V) is verbonden met 24VDC-2 (24,5 V): één geleider kan geen twee spanningen voeren. \
-             Is een spanning verkeerd ingevuld, verbeter die dan; anders zit de draad op de verkeerde plaats: verplaats \
-             hem of haal hem weg.",
+            "24VDC-1 at -X1:1 (230 V) is wired to 24VDC-2 (24.5 V), but one conductor cannot carry two voltages. If one of the voltages is wrong, correct it. Otherwise, move or remove the wire.",
+            "24VDC-1 at -X1:1 (230 V) is verbonden met 24VDC-2 (24,5 V), maar één geleider kan geen twee spanningen voeren. Is een van de spanningen verkeerd, corrigeer die dan. Verplaats of verwijder anders de draad.",
         ),
         (
             "conflict-environment\tL at -X1:1\tAC\t24VDC-1 at -X2:1\tDC, floating\t1",
-            "L at -X1:1 (AC) is wired to 24VDC-1 at -X2:1 (DC, floating) on page 1: one conductor cannot be both. If \
-             one setting is wrong, correct it; otherwise the wire goes to the wrong place: move it or take it away.",
-            "L at -X1:1 (AC) is verbonden met 24VDC-1 at -X2:1 (DC, zwevend) op pagina 1: één geleider kan niet \
-             allebei zijn. Is een instelling verkeerd, verbeter die dan; anders zit de draad op de verkeerde plaats: \
-             verplaats hem of haal hem weg.",
+            "L at -X1:1 (AC) is wired to 24VDC-1 at -X2:1 (DC, floating) on page 1, but one conductor cannot be both. If one of the settings is wrong, correct it. Otherwise, move or remove the wire.",
+            "L at -X1:1 (AC) is verbonden met 24VDC-1 at -X2:1 (DC, zwevend) op pagina 1, maar één geleider kan niet allebei zijn. Is een van de instellingen verkeerd, corrigeer die dan. Verplaats of verwijder anders de draad.",
         ),
         (
             "conflict-class\tL at -X1:1\tmains\tS at -X2:1\tcontrol\t1",
-            "L at -X1:1 (mains) is wired to S at -X2:1 (control) on page 1: one conductor cannot be \
-             in two circuit classes. If one class is wrong, correct it; otherwise the wire goes to the wrong place: move \
-             it or take it away.",
-            "L at -X1:1 (net) is verbonden met S at -X2:1 (sturing) op pagina 1: één geleider kan \
-             niet in twee stroomkringklassen zitten. Is een klasse verkeerd, verbeter die dan; anders zit de draad op de \
-             verkeerde plaats: verplaats hem of haal hem weg.",
+            "L at -X1:1 (mains) is wired to S at -X2:1 (control) on page 1, but one conductor cannot be in two circuit classes. If one of the classes is wrong, correct it. Otherwise, move or remove the wire.",
+            "L at -X1:1 (net) is verbonden met S at -X2:1 (sturing) op pagina 1, maar één geleider kan niet in twee stroomkringklassen zitten. Is een van de klassen verkeerd, corrigeer die dan. Verplaats of verwijder anders de draad.",
         ),
         (
             "conflict-role\t-K1:A1\tPE\t24VDC at -X1:1\tL+\t2",
-            "-K1:A1 (PE) is wired to 24VDC at -X1:1 (L+) on page 2: a wire joins two different \
-             potentials. If the pin is wired to the wrong conductor, move its wire; if 24VDC at -X1:1 is typed wrongly, \
-             correct its type.",
-            "-K1:A1 (PE) is verbonden met 24VDC at -X1:1 (L+) op pagina 2: een draad verbindt \
-             twee verschillende potentialen. Zit de pen op de verkeerde geleider, verplaats dan zijn draad; is 24VDC at \
-             -X1:1 verkeerd getypeerd, verbeter dan het type.",
+            "-K1:A1 (PE) is wired to 24VDC at -X1:1 (L+) on page 2, but these are different potentials. If the pin is wired to the wrong conductor, move the wire. If 24VDC at -X1:1 has the wrong type, correct the type.",
+            "-K1:A1 (PE) is verbonden met 24VDC at -X1:1 (L+) op pagina 2, maar dit zijn verschillende potentialen. Zit de pen op de verkeerde geleider, verplaats dan de draad. Heeft 24VDC at -X1:1 het verkeerde type, corrigeer dan het type.",
         ),
         (
             "conflict-roles\t-G1:+\tL+\t-X1:N\tN\t3",
-            "-G1:+ (L+) is wired to -X1:N (N) on page 3: a wire joins two different potentials, so one of \
-             the two pins is wired to the wrong conductor. Move that wire to the right one, or take it away.",
-            "-G1:+ (L+) is verbonden met -X1:N (N) op pagina 3: een draad verbindt twee verschillende \
-             potentialen, dus een van beide pennen zit op de verkeerde geleider. Verplaats die draad naar de juiste, of \
-             haal hem weg.",
+            "-G1:+ (L+) is wired to -X1:N (N) on page 3, but these are different potentials. One of the two pins is wired to the wrong conductor. Move that wire to the right conductor, or remove it.",
+            "-G1:+ (L+) is verbonden met -X1:N (N) op pagina 3, maar dit zijn verschillende potentialen. Een van beide pennen zit op de verkeerde geleider. Verplaats die draad naar de juiste geleider, of verwijder hem.",
         ),
         (
             "conflict-earth\t-G1:−\t0 V (M)\t-X1:PE\tPE\t3",
-            "-G1:− (0 V) is joined to the protective earth -X1:PE on page 3, but not by a wire drawn from the 0 V \
-             straight to an earth point. Select the wire that joins them and choose Draw ▸ Connect ▸ Bond, or take \
-             that wire away.",
-            "-G1:− (0 V) is verbonden met de beschermingsaarde -X1:PE op pagina 3, maar niet met een draad die \
-             van de 0 V recht naar een aardpunt loopt. Selecteer de draad die ze verbindt en kies Tekenen ▸ Verbinden \
-             ▸ Potentiaalverbinding, of haal die draad weg.",
+            "-G1:− (0 V) is connected to the protective earth -X1:PE on page 3, but not by a wire drawn directly from the 0 V to an earth point. Select the wire that connects them and choose Draw ▸ Connect ▸ Bond, or remove that wire.",
+            "-G1:− (0 V) is verbonden met de beschermingsaarde -X1:PE op pagina 3, maar niet met een draad die rechtstreeks van de 0 V naar een aardpunt loopt. Selecteer de draad die ze verbindt en kies Tekenen ▸ Verbinden ▸ Potentiaalverbinding, of verwijder die draad.",
         ),
     ];
     let kind = |k: &str| -> TextArg {

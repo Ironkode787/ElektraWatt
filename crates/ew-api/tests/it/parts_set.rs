@@ -857,7 +857,7 @@ fn a_left_out_cell_is_worded_in_both_languages() {
         set.rows[0].left_out_said("nl-NL"),
     );
     assert_eq!(en.len(), 1, "{en:?}");
-    for (words, why) in [(&en[0], "no such field"), (&nl[0], "zo'n veld niet")] {
+    for (words, why) in [(&en[0], "not have this field"), (&nl[0], "dit veld niet")] {
         assert!(
             words.contains("“Cores”") && words.contains("“7”") && words.contains(why),
             "{words}"
@@ -1054,10 +1054,10 @@ fn a_map_naming_a_field_no_column_fills_is_refused_when_it_is_made() {
     }
     assert!(
         said(&read_only, "en-GB")
-            .ends_with("is not typed into a part's sheet as one value, so no column can fill it")
+            .ends_with("is not a single value in the data of a part and cannot be mapped to a column")
     );
     assert!(said(&read_only, "nl-NL").ends_with(
-        "wordt niet als één waarde in het blad van een artikel getypt, dus geen kolom kan het vullen"
+        "is geen enkelvoudige waarde in de gegevens van een artikel en kan niet aan een kolom worden gekoppeld"
     ));
     // The same map read from its file, saved before such a field was refused: the file is read, without that field's
     // column, and what is left out comes back to be said.

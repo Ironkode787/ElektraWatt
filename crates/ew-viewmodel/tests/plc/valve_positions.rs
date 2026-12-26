@@ -97,7 +97,7 @@ fn saved_device(
 
 /// The copy of valve part `number` as the view's catalogue lists it.
 fn catalogue_part(s: &ShellModel, number: &str) -> Uuid {
-    let shown = s.station_shown().expect("the view");
+    let shown = s.station_shown().expect("its view");
     shown
         .catalogue
         .iter()
@@ -175,7 +175,7 @@ fn a_range_is_filled_in_one_previewed_step() {
     );
     select(&mut s, terminal, 3, true);
     assert_eq!(bar(&s), range, "the bar holds the range's commands alone");
-    let tab = s.station_tab().expect("the view");
+    let tab = s.station_tab().expect("its view");
     assert_eq!(
         (tab.cursor, tab.to),
         (

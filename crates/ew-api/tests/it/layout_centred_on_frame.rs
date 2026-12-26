@@ -73,10 +73,10 @@ fn a_new_layout_stands_in_the_middle_of_a_frame_with_an_offset() {
         params: json!({"page": row.id.to_string(), "surface": plate.to_string(), "datum_at": [x, y],
             "scale": {"one_to": 5}}),
     })
-    .expect("the view");
+    .expect("its view");
     // The sample's 600 × 800 mm enclosure runs (-40, -40)–(560, 760) mm in the plate's frame; drawn by the page's
     // projection its middle is the drawing area's.
-    let projection = s.panel_tables(&row.folio).expect("the view").projection;
+    let projection = s.panel_tables(&row.folio).expect("its view").projection;
     let enclosure = projection
         .rect(Rect::from_points(
             Pt2::new(Nm(-40 * MM), Nm(-40 * MM)),

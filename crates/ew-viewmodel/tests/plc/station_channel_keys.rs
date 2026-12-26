@@ -30,7 +30,7 @@ fn f2_opens_the_channel_cell_the_keyboard_cursor_stands_on() {
     done(&mut s, "plc.rack_select", json!({"slot": 1}));
     let channels: Vec<String> = s
         .station_shown()
-        .expect("the view")
+        .expect("its view")
         .channels
         .iter()
         .map(|c| c.channel.to_string())

@@ -195,7 +195,7 @@ fn fl6_a_full_module_refuses_a_valve_and_the_sample_has_no_occupancy_defect() {
         .expect_err("refused");
     assert_eq!(
         refusal.to_string(),
-        "EW-FL-013: -201K1: position 5 is outside its 4 valve positions; every position is taken"
+        "EW-FL-013: -201K1: position 5 is outside its 4 valve positions, and all positions are occupied"
     );
     let report = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
     let count = |rule: &str| report.findings.iter().filter(|f| f.rule == rule).count();
@@ -387,7 +387,7 @@ fn fl10_the_first_working_line_links_the_valve() {
         .collect();
     assert_eq!(
         t18,
-        ["-201K1-Q1 drives -201M2, but its working-port lines reach -201M1"]
+        ["-201K1-Q1 drives -201M2, but its working lines go to -201M1"]
     );
 }
 

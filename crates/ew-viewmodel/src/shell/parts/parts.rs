@@ -109,8 +109,13 @@ pub fn project_stays(shown: &ImportSet) -> Vec<String> {
         .collect();
     (shown.stays.iter())
         .flat_map(|(number, lines)| lines.iter().map(move |l| (number, strings::render(l))))
-        .filter(|(_, line)| !rows.iter().any(|r| r.contains(line.as_str())))
-        .map(|(number, line)| strings::format(key!("parts-set-project-stays"), &[number, &line]))
+        .filter(|(_, line)| !rows.iter().any(|r| r.contains(strings::without_stop(line))))
+        .map(|(number, line)| {
+            strings::format(
+                key!("parts-set-project-stays"),
+                &[number, strings::without_stop(&line)],
+            )
+        })
         .collect()
 }
 
@@ -125,7 +130,11 @@ pub fn row_sentence(row: &ew_api::parts_set::SetRow) -> Option<String> {
     let notes = (!notes.is_empty()).then(|| {
         strings::format(
             key!("parts-set-notes-line"),
-            &[&line, &row.number, &notes.join("; ")],
+            &[
+                &line,
+                &row.number,
+                strings::without_stop(&ew_l10n::listed(&notes)),
+            ],
         )
     });
     let base = match (base, notes) {
@@ -157,7 +166,7 @@ fn row_left_out_sentence(row: &ew_api::parts_set::SetRow, line: &str) -> Option<
     (!said.is_empty()).then(|| {
         strings::format(
             key!("parts-set-left-out-line"),
-            &[line, &row.number, &said.join("; ")],
+            &[line, &row.number, strings::without_stop(&ew_l10n::listed(&said))],
         )
     })
 }
@@ -713,7 +722,7 @@ impl Area<State> {
         (!left_out.is_empty()).then(|| {
             strings::format(
                 key!("toast-parts-map-left-out"),
-                &[&map.source, &left_out.join("; ")],
+                &[&map.source, strings::without_stop(&ew_l10n::listed(&left_out))],
             )
         })
     }

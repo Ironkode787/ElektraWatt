@@ -63,12 +63,12 @@ fn core031_reports_foreign_and_undeclared_company_colours() {
         [
             (
                 "-W1/1".to_owned(),
-                "core -W1/1 has the colour BR: \"BR\" is not an IEC 60757 code or a company code of the colour profile"
+                "the colour BR of core -W1/1 is not valid. \"BR\" is not an IEC 60757 code or a company code of the colour profile."
                     .to_owned()
             ),
             (
                 "-W1/2".to_owned(),
-                "core -W1/2 has the colour DBU: \"DBU\" is not an IEC 60757 code or a company code of the colour profile"
+                "the colour DBU of core -W1/2 is not valid. \"DBU\" is not an IEC 60757 code or a company code of the colour profile."
                     .to_owned()
             ),
         ]
@@ -283,19 +283,19 @@ fn core034_names_the_field_wires_of_a_pair_across_pages_once() {
     assert_eq!(f[0].subject_english(), "-1X1 → +FLD-2B1");
     let said = f[0].message();
     assert!(
-        said.starts_with("the wires from -1X1 to +FLD-2B1 are in no cable: "),
+        said.starts_with("the wires from -1X1 to +FLD-2B1 are not in a cable: "),
         "{said}"
     );
     assert!(
-        said.contains(" and ") && said.ends_with("; make them the cores of one"),
+        said.contains(" and ") && said.ends_with(". Make them cores of a cable."),
         "{said}"
     );
     let nl = &dutch(&m, "EW-CORE-034")[0];
     assert!(
-        nl.starts_with("de draden van -1X1 naar +FLD-2B1 zitten in geen kabel: "),
+        nl.starts_with("de draden van -1X1 naar +FLD-2B1 zitten niet in een kabel: "),
         "{nl}"
     );
-    assert!(nl.ends_with("; maak er de aders van een kabel van"), "{nl}");
+    assert!(nl.ends_with(". Maak er aders van een kabel van."), "{nl}");
     assert_eq!(f[0].severity, Severity::Warning);
     assert_eq!(f[0].page, Some(uid(P1).cast()));
     let mut about: Vec<_> = [STRIP + 1, STRIP + 2, STRIP + 3, SENSOR]
@@ -332,9 +332,9 @@ fn core034_leaves_cores_and_the_wires_of_one_cabinet_alone() {
     assert_eq!(f.len(), 1, "{f:#?}");
     assert!(
         f[0].message()
-            .starts_with("the wire from -1X1 to +FLD-1B1 is in no cable: ")
+            .starts_with("the wire from -1X1 to +FLD-1B1 is not in a cable: ")
     );
-    assert!(f[0].message().ends_with("; make it a core of one"));
+    assert!(f[0].message().ends_with(". Make it a core of a cable."));
     assert_eq!(fixed_wires(&f[0]), [us(0x2002)]);
     for place in [json!({"location": us(CAB)}), json!({})] {
         let mut fx = field_fx(&[(P1, none()), (P1, none())]);
@@ -467,7 +467,8 @@ fn core037_reports_a_shield_connected_at_neither_end() {
         texts(&f),
         [(
             "-1W1/SH".to_owned(),
-            "shield -1W1/SH is connected at neither end; connect it at one end or both".to_owned()
+            "shield -1W1/SH is not connected at either end. Connect it at one end or at both ends."
+                .to_owned()
         )]
     );
     assert!(
@@ -511,11 +512,9 @@ fn core041_reports_a_device_without_part() {
     let mut want = [(Kind::Device, uid(0x21001)), (Kind::Device, uid(0x6000))];
     want.sort();
     assert_eq!(reported, want);
-    assert!(
-        f[0].message().ends_with(
-            "has no part, so the parts list cannot order it. Choose one in its Properties (Part)."
-        )
-    );
+    assert!(f[0].message().ends_with(
+        "has no part, so it cannot be ordered from the parts list. Choose one in Properties (Part)."
+    ));
 }
 
 /// EW-CORE-041 on a cable from a strip in a cabinet to one outside it, of one core and of two: no device's lead, so it is asked for its part in the
@@ -546,16 +545,14 @@ fn core041_asks_a_cable_between_two_strips_for_its_part_alone() {
         let on_cable = f.iter().find(|f| targets(f) == [(Kind::Device, uid(0x6000))]);
         let on_cable = on_cable.expect("the cable is asked for its part");
         assert!(
-            on_cable
-                .message()
-                .ends_with("cannot order it. Choose one in its Properties (Part)."),
+            on_cable.message().ends_with(". Choose one in Properties (Part)."),
             "{cores}: {}",
             on_cable.message()
         );
         assert!(on_cable.fix.is_none(), "{cores}: {:?}", on_cable.fix);
         let nl = ew_checks::render(on_cable, "nl-NL");
         assert!(
-            nl.ends_with("niet bestellen. Kies er een in zijn eigenschappen (Artikel)."),
+            nl.ends_with("besteld. Kies er een in de eigenschappen (Artikel)."),
             "{nl}"
         );
     }
@@ -607,7 +604,9 @@ fn core042_reports_incomplete_part_data() {
     assert_eq!(f[0].discriminator, "part-data");
     assert!(
         f[0].message().starts_with("part P-2 of ")
-            && f[0].message().ends_with(" has no description, no manufacturer"),
+            && f[0]
+                .message()
+                .ends_with(" has no description and no manufacturer"),
         "{}",
         f[0].message()
     );
@@ -650,7 +649,7 @@ fn core043_reports_each_placeholder_part_once() {
     assert_eq!(f[0].subject_english(), "TBD Wiring duct");
     assert_eq!(
         f[0].message(),
-        "placeholder part “Wiring duct” (part number TBD) is used by -1K1, -1K2; choose the part before release"
+        "placeholder part “Wiring duct” (part number TBD) is used by -1K1, -1K2. Choose the part before release."
     );
     assert_eq!(
         targets(&f[0]),
@@ -677,7 +676,7 @@ fn core043_reports_each_placeholder_part_once() {
     let one = findings_of(&fx.build(), "EW-CORE-043");
     assert_eq!(one.len(), 1, "{one:#?}");
     assert!(
-        one[0].message().contains("is used by -1K1;"),
+        one[0].message().contains("is used by -1K1."),
         "{}",
         one[0].message()
     );
@@ -821,8 +820,9 @@ fn core045_reports_contacts_beyond_the_part() {
     assert_eq!(f[0].code, "102045");
     assert_eq!(f[0].severity, Severity::Error);
     assert!(
-        f[0].message()
-            .ends_with("uses 2 NO, 0 NC, 0 changeover contacts; its parts have 1 NO, 1 NC, 0 changeover"),
+        f[0].message().ends_with(
+            "uses 2 NO, 0 NC and 0 changeover contacts. Its parts have 1 NO, 1 NC and 0 changeover."
+        ),
         "{}",
         f[0].message()
     );
@@ -848,7 +848,7 @@ fn core045_an_added_part_made_in_parts_gives_its_templates_contacts() {
         f.len() == 1
             && f[0]
                 .message()
-                .ends_with("its parts have 3 NO, 1 NC, 0 changeover"),
+                .ends_with("Its parts have 3 NO, 1 NC and 0 changeover."),
         "{f:#?}"
     );
 }
@@ -873,8 +873,9 @@ fn core045_a_change_over_contact_serves_one_no_or_nc_function() {
     let f = findings_of(&contacts(&["co"], &["no", "no"]), "EW-CORE-045");
     assert_eq!(f.len(), 1, "{f:#?}");
     assert!(
-        f[0].message()
-            .ends_with("uses 2 NO, 0 NC, 0 changeover contacts; its parts have 0 NO, 0 NC, 1 changeover"),
+        f[0].message().ends_with(
+            "uses 2 NO, 0 NC and 0 changeover contacts. Its parts have 0 NO, 0 NC and 1 changeover."
+        ),
         "{}",
         f[0].message()
     );
@@ -982,12 +983,12 @@ fn core008_reports_frame_defaults_naming_a_missing_form() {
     assert_eq!(f[0].subject_english(), "folio 1");
     assert!(
         f[0].message()
-            .contains("the frame for page type multi_line names form copy"),
+            .contains("the frame for page type multi_line uses form copy"),
         "{}",
         f[0].message()
     );
     assert!(
-        f[0].message().contains("the default frame names form copy"),
+        f[0].message().contains("the default frame uses form copy"),
         "{}",
         f[0].message()
     );

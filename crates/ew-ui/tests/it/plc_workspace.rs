@@ -509,7 +509,7 @@ fn modules_are_added_in_the_station_view() {
     assert!(h.state().shell().dialog().is_none(), "the view is no dialog");
     take(&mut h, "EW-GEN-DO-1");
     take(&mut h, "EW-GEN-DO-1");
-    let view = h.state().shell().rack_view(id).expect("the view");
+    let view = h.state().shell().rack_view(id).expect("its view");
     let modules: Vec<(u32, &str, &str, &str)> = view
         .rows
         .iter()
@@ -639,7 +639,7 @@ fn the_valve_terminal_shows_its_positions() {
             "position {position}"
         );
     }
-    let shown = h.state().shell().station_shown().expect("the view");
+    let shown = h.state().shell().station_shown().expect("its view");
     assert!(
         shown.todo.iter().all(|t| !t.error),
         "no finding of the slot rule: {:?}",

@@ -881,14 +881,14 @@ fn a_box_filled_past_its_page_is_found_and_its_drawing_continued() {
     let en = ew_checks::render(&f[0], "en-GB");
     assert!(
         en.starts_with(&format!(
-            "positions 1–8 of {name} leave the drawing area of 201: "
-        )) && en.ends_with(" fit there"),
+            "positions 1–8 of {name} extend beyond the drawing area of 201. Only "
+        )) && en.ends_with(" fit there."),
         "{en}"
     );
     let nl = ew_checks::render(&f[0], "nl-NL");
     assert!(
         nl.starts_with(&format!(
-            "posities 1–8 van {name} vallen buiten het tekenvlak van 201: er passen er "
+            "posities 1–8 van {name} vallen buiten het tekenvlak van 201. Er passen er "
         )),
         "{nl}"
     );
@@ -963,7 +963,7 @@ fn an_older_box_drawn_as_its_positions_past_its_page_is_found_and_continued() {
             .map(|f| ew_checks::render(f, "en-GB"))
             .collect::<Vec<_>>(),
         [format!(
-            "positions 1–32 of {name} leave the drawing area of 201: 8 fit there"
+            "positions 1–32 of {name} extend beyond the drawing area of 201. Only 8 fit there."
         )]
     );
     let fix = f[0].fix.clone().expect("Continue the drawing");
@@ -1005,12 +1005,12 @@ fn a_terminal_whose_section_is_full_is_found_without_a_fix() {
     assert_eq!(f.len(), 1, "{f:#?}");
     let en = ew_checks::render(&f[0], "en-GB");
     assert!(
-        en.ends_with("fit there; the section has no free page number after 201"),
+        en.ends_with("fit there; the section has no free page number after 201."),
         "{en}"
     );
     assert!(en.starts_with(&format!("positions 1–8 of {name}")), "{en}");
     assert!(
-        ew_checks::render(&f[0], "nl-NL").ends_with("; de sectie heeft na 201 geen vrij paginanummer"),
+        ew_checks::render(&f[0], "nl-NL").ends_with("; de sectie heeft na 201 geen vrij paginanummer."),
         "{f:#?}"
     );
     assert!(f[0].fix.is_none());
@@ -1073,13 +1073,13 @@ fn parts_out_of_order_or_on_one_page_are_found_in_words() {
             .map(|f| ew_checks::render(f, "en-GB"))
             .collect::<Vec<_>>(),
         [format!(
-            "{name} is drawn in one part, which begins at position 2 ({page}): a valve terminal's first part begins at position 1"
+            "{name} is drawn in one part that begins at position 2 ({page}). The first part of a valve terminal must begin at position 1."
         )]
     );
     assert_eq!(
         ew_checks::render(&f[0], "nl-NL"),
         format!(
-            "{name} is getekend in één deel, dat op positie 2 begint ({page}): het eerste deel van een ventieleiland begint op positie 1"
+            "{name} is getekend in één deel dat op positie 2 begint ({page}). Het eerste deel van een ventieleiland moet op positie 1 beginnen."
         )
     );
     let mut mended = edited(None, 2);
@@ -1089,7 +1089,7 @@ fn parts_out_of_order_or_on_one_page_are_found_in_words() {
     let f = found(&edited(Some(1), 2), true);
     assert_eq!(
         ew_checks::render(&f[0], "en-GB"),
-        format!("{name} is drawn in parts that do not each begin after the one before ({page})")
+        format!("{name} is drawn in parts that are not in the order of their positions ({page})")
     );
     let f = found(&edited(Some(3), 1), true);
     assert_eq!(
@@ -1097,7 +1097,7 @@ fn parts_out_of_order_or_on_one_page_are_found_in_words() {
             .map(|f| ew_checks::render(f, "en-GB"))
             .collect::<Vec<_>>(),
         [format!(
-            "{name} has two parts on {page}: each part stands on a fluid page of its own"
+            "{name} has two parts on {page}. Each part needs its own fluid page."
         )]
     );
 }
@@ -1362,7 +1362,7 @@ fn the_station_view_names_the_parts_and_where_each_position_is_drawn() {
 /// Rule 12's entries, each one `valve_terminal.draw_parts` laid out by the one flow of the parts, or rule 8's sentence:
 /// Move to the part before takes 5–6 onto 201, Move to the next part 11–12 onto 203; a whole part moved on leaves
 /// 5–16 to 203, where they do not fit; Start a part here at 7 flows the rest over 203 and a new page; Join the drawing
-/// does not fit on 201; Move part to page offers the one fluid page that holds no part, and the page the part leaves
+/// does not fit on 201; Move part to page offers the one fluid page that does not contain a part, and the page the part leaves
 /// goes with it.
 #[test]
 fn each_entry_of_the_station_view_draws_the_parts_or_says_why_not() {
@@ -1709,9 +1709,9 @@ fn a_wider_valve_filled_into_a_full_part_is_found_and_its_drawing_continued() {
     let en = ew_checks::render(&f[0], "en-GB");
     let fit: usize = en
         .strip_prefix(&format!(
-            "positions 1–8 of {name} leave the drawing area of 201: "
+            "positions 1–8 of {name} extend beyond the drawing area of 201. Only "
         ))
-        .and_then(|rest| rest.strip_suffix(" fit there"))
+        .and_then(|rest| rest.strip_suffix(" fit there."))
         .and_then(|n| n.parse().ok())
         .unwrap_or_else(|| panic!("{en}"));
     assert!(fit < 8, "{en}");
@@ -1829,9 +1829,9 @@ fn a_wider_valve_chosen_on_a_full_part_is_found_and_its_drawing_continued() {
     let en = ew_checks::render(&f[0], "en-GB");
     let fit: usize = en
         .strip_prefix(&format!(
-            "positions 1–8 of {name} leave the drawing area of 201: "
+            "positions 1–8 of {name} extend beyond the drawing area of 201. Only "
         ))
-        .and_then(|rest| rest.strip_suffix(" fit there"))
+        .and_then(|rest| rest.strip_suffix(" fit there."))
         .and_then(|n| n.parse().ok())
         .unwrap_or_else(|| panic!("{en}"));
     assert!(fit < 8, "{en}");

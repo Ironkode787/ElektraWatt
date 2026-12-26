@@ -131,7 +131,7 @@ fn check_project_counts_the_contacts_the_sheet_shows() {
     let too_many = found(&mut s, &tmp);
     assert_eq!(too_many.len(), ways.len(), "{too_many:#?}");
     for m in too_many {
-        assert!(m.ends_with("its parts have 5 NO, 1 NC, 0 changeover"), "{m}");
+        assert!(m.ends_with("Its parts have 5 NO, 1 NC and 0 changeover."), "{m}");
     }
     s.shutdown();
 }
@@ -145,7 +145,7 @@ fn a_contact_taken_off_the_sheet_is_no_more_the_parts() {
     draw(&mut s, &tag, DRAWN_NO, 4, (10, 20));
     let said = found(&mut s, &tmp);
     assert!(
-        said.len() == 1 && said[0].ends_with("its parts have 3 NO, 0 NC, 0 changeover"),
+        said.len() == 1 && said[0].ends_with("Its parts have 3 NO, 0 NC and 0 changeover."),
         "{said:#?}"
     );
     s.shutdown();

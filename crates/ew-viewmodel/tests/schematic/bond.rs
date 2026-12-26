@@ -246,10 +246,10 @@ fn the_bond_hint_names_the_menu_path_in_the_registrys_words() {
             .join(" \u{25b8} ")
     };
     let en = include_str!("../../../ew-checks/texts/en-GB/rules.ftl");
-    assert!(en.contains(&format!(" and choose {}, or take that wire away.\n", path())));
+    assert!(en.contains(&format!(" and choose {}, or remove that wire.\n", path())));
     assert!(ew_viewmodel::strings::set_locale("nl"));
     let nl = include_str!("../../../ew-checks/texts/nl-NL/rules.ftl");
-    assert!(nl.contains(&format!(" en kies {}, of haal die draad weg.\n", path())));
+    assert!(nl.contains(&format!(" en kies {}, of verwijder die draad.\n", path())));
     assert!(ew_viewmodel::strings::set_locale("en"));
 }
 

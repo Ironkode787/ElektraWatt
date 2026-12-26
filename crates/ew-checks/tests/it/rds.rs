@@ -41,7 +41,7 @@ fn rds004_cases() {
                     "case {c}"
                 );
                 assert!(
-                    f[0].message().ends_with("is printed by 2 devices"),
+                    f[0].message().ends_with("is used by 2 devices"),
                     "case {c}: {}",
                     f[0].message()
                 );

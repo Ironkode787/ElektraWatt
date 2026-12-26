@@ -74,7 +74,7 @@ fn ew_rel_runs_in_the_gate_only() {
         [(
             "EW-REL-001",
             "checker".to_owned(),
-            "revision V1.0: checker not set; the checker approves the revision".to_owned()
+            "revision V1.0: no checker is set. The checker must approve the revision.".to_owned()
         )]
     );
 }
@@ -91,7 +91,7 @@ fn ew_rel_001_author_hint_names_the_check_menu() {
         [(
             "EW-REL-001",
             "author".to_owned(),
-            "revision V1.0: author not set; set it with Check ▸ Revision ▸ Set author".to_owned()
+            "revision V1.0: no author is set. Set the author with Check ▸ Revision ▸ Set author.".to_owned()
         )]
     );
 }
@@ -156,7 +156,7 @@ fn four_eyes_cases() {
         [(
             "EW-REL-001",
             "stale".to_owned(),
-            "revision V1.0: the sign-off does not match the saved content (edited after approval); approve it again"
+            "revision V1.0: the content was edited after the sign-off. Approve the revision again."
                 .to_owned()
         )]
     );
@@ -225,8 +225,7 @@ fn label_order_cases() {
             (
                 // The later revision by its label, never by its ID.
                 "order".to_owned(),
-                "revision V2.0: the open revision's label does not follow V3.0; revision labels increase, the open \
-                 revision last"
+                "revision V2.0: the label of the open revision does not come after V3.0. Revision labels must increase, and the open revision comes last."
                     .to_owned()
             ),
         ]

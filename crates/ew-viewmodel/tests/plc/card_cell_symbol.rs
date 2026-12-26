@@ -36,7 +36,7 @@ fn a_channel_nothing_is_wired_to_prints_its_symbol_name_in_its_cell() {
     // A channel of the controller's first card that nothing is wired to.
     let spare = s
         .station_shown()
-        .expect("the view")
+        .expect("its view")
         .channels
         .iter()
         .find(|c| c.device.is_none() && c.function_text.is_empty())

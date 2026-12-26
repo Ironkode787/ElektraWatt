@@ -837,7 +837,7 @@ fn the_pot_011_detail_shows_its_title_and_message_whole_at_the_floor_and_at_1920
             message.starts_with("0V: it is unclear which wire feeds the junction at ")
                 && message.contains(" on folio 10")
                 && message.contains(" (wires ")
-                && message.ends_with("); draw one wire into it from the supply side")
+                && message.ends_with("). Draw one wire to it from the supply side.")
                 && message.matches("0V").count() == 1,
             "{w}×{hgt}: {message}"
         );

@@ -151,12 +151,13 @@ fn the_gate_on_the_sample_is_the_release_run_plus_author_and_checker_not_set() {
             (
                 "EW-REL-001",
                 "author".to_owned(),
-                "revision V1.0: author not set; set it with Check ▸ Revision ▸ Set author".to_owned()
+                "revision V1.0: no author is set. Set the author with Check ▸ Revision ▸ Set author."
+                    .to_owned()
             ),
             (
                 "EW-REL-001",
                 "checker".to_owned(),
-                "revision V1.0: checker not set; the checker approves the revision".to_owned()
+                "revision V1.0: no checker is set. The checker must approve the revision.".to_owned()
             )
         ]
     );
@@ -430,7 +431,7 @@ fn approve_the_saved_revision_bound_to_its_content() {
         [(
             "EW-REL-001",
             "stale".to_owned(),
-            "revision V1.0: the sign-off does not match the saved content (edited after approval); approve it again"
+            "revision V1.0: the content was edited after the sign-off. Approve the revision again."
                 .to_owned()
         )]
     );

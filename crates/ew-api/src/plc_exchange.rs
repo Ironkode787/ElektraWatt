@@ -142,11 +142,12 @@ impl PlcExchangeError {
             PlcExchangeError::NoStation(tag) => text!("plc-no-station", tag.as_str()),
             PlcExchangeError::InvalidSymbols(findings) => text!(
                 "plc-invalid-symbols",
-                findings
-                    .iter()
-                    .map(|f| ew_checks::messages::render(f, lang))
-                    .collect::<Vec<_>>()
-                    .join("; ")
+                ew_l10n::listed(
+                    &findings
+                        .iter()
+                        .map(|f| ew_checks::messages::render(f, lang))
+                        .collect::<Vec<_>>()
+                )
             ),
             PlcExchangeError::Refused(e) => unreadable(ew_checks::rules::imp::refusal_text(e)),
             PlcExchangeError::TagTable(T::Empty) => unreadable(text!("plc-tag-table-empty")),

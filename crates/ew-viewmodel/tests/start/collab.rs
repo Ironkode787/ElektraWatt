@@ -425,12 +425,12 @@ fn export_and_open_ewz_and_the_upgrade_dialog() {
     };
     assert_eq!(
         said(&mut s),
-        "parent-entry.ewz could not be extracted: the archive entry name leads out of the archive (“..”): “../ject.jsonl”. No files were written."
+        "parent-entry.ewz could not be extracted: the archive entry name points outside the archive (“..”): “../ject.jsonl”. No files were written."
     );
     done(&mut s, "view.language", json!({"value": "nl"}));
     assert_eq!(
         said(&mut s),
-        "parent-entry.ewz kon niet worden uitgepakt: de naam van het archiefonderdeel leidt uit het archief (“..”): “../ject.jsonl”. Er zijn geen bestanden geschreven."
+        "parent-entry.ewz kon niet worden uitgepakt: de naam van het archiefonderdeel verwijst naar een plaats buiten het archief (“..”): “../ject.jsonl”. Er zijn geen bestanden geschreven."
     );
     done(&mut s, "view.language", json!({"value": "en"}));
     assert!(!tmp.0.join("parent-entry.ew").exists(), "No files were written");
@@ -658,8 +658,7 @@ fn messages_of(s: &mut ShellModel, rule: &str) -> Vec<String> {
 #[test]
 fn the_messages_pane_lists_ew_core_013_after_a_merge() {
     let expected = vec![
-        "+CAB-102S1: “+CAB-102S1” is printed by 2 devices after a merge; the oldest record keeps it, \
-         and the other must change"
+        "+CAB-102S1: “+CAB-102S1” is used by 2 devices after a merge. The oldest record keeps it, and the other must change."
             .to_owned(),
     ];
     let tmp = Tmp::new("xw8");

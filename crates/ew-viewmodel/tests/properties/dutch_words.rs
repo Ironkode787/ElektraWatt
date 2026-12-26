@@ -505,7 +505,8 @@ fn the_messages_rows_and_the_chip_read_in_dutch() {
     assert!(!rows.is_empty());
     assert_eq!(rows, expected);
     // One row as the Dutch reader sees it.
-    let cable = "-101W1 heeft nog geen lengte: typ die in de eigenschappen, of routeer de kabel in de layout";
+    let cable =
+        "-101W1 heeft nog geen lengte. Vul die in bij de eigenschappen, of routeer de kabel in de layout.";
     assert_eq!(rows.iter().filter(|r| r.ends_with(cable)).count(), 1, "{rows:?}");
     // The detail of that row names the rule by its nl-NL title.
     let key = t

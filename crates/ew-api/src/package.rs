@@ -344,7 +344,7 @@ impl PackageError {
             PackageError::Refused(errors) => {
                 let head = in_print_language(&counted(key!("package-refused"), errors.len()), tag.as_ref());
                 let messages: Vec<String> = errors.iter().map(|f| checks::render(f, lang)).collect();
-                format!("{head}: {}", messages.join("; "))
+                format!("{head}: {}", ew_l10n::listed(&messages))
             }
             PackageError::Member { why, .. } => in_print_language(why, tag.as_ref()),
             PackageError::Cancelled => "cancelled".to_owned(),

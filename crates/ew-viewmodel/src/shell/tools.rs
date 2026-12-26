@@ -998,7 +998,7 @@ impl Whole {
             self.say_wire_errors(&known);
             // What drawing it did besides: the plug of the closed port it was drawn to (doc 11 §8.4 rule 11).
             if !self.tools.commit_notices.is_empty() {
-                let said = strings::sentence(&self.tools.commit_notices.join("; "));
+                let said = strings::sentence(&ew_l10n::listed(&self.tools.commit_notices));
                 let undo = self.undo_offer();
                 self.notes
                     .push(Note::new("drawn", said).toned(NoteTone::Info).offering([undo]));
@@ -1162,7 +1162,9 @@ impl Whole {
         let notices = (follows.paste && !self.tools.commit_notices.is_empty()).then(|| {
             strings::format(
                 key!("toast-paste-notices"),
-                &[&self.tools.commit_notices.join("; ")],
+                &[strings::without_stop(&ew_l10n::listed(
+                    &self.tools.commit_notices,
+                ))],
             )
         });
         // A paste of a cut made in another project is a copy: its things stay where they were cut.
@@ -2722,8 +2724,7 @@ mod ft779 {
     /// their English for the CLI.
     #[test]
     fn a_prevented_edit_and_a_history_block_read_in_a_dutch_window() {
-        let finding = "interruption point 0V: 2 source points and no star source; set all but one to target, or flag \
-                       one as the star source";
+        let finding = "interruption point 0V: there are 2 source points and no star source. Set all but one to target, or flag one as the star source.";
         let meta = ew_api::checks::rule("EW-CORE-052").expect("registered").meta();
         let prevented = CmdError::Prevented {
             rule: "EW-CORE-052".into(),
@@ -2767,8 +2768,7 @@ mod ft779 {
         assert_eq!(en[2], "Nothing to undo");
         assert_eq!(
             nl[0],
-            "onderbrekingspunt 0V: 2 bronpunten en geen sterbron; maak ze op één na tot doel, of markeer \
-             er één als sterbron"
+            "onderbrekingspunt 0V: er zijn 2 bronpunten en geen sterbron. Maak ze op één na tot doel, of markeer er één als sterbron."
         );
         assert_eq!(nl[2], "Niets om ongedaan te maken");
     }

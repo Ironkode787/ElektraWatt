@@ -231,7 +231,7 @@ fn a_gauge_wire_cut_from_a_part_of_another_size_is_mfg022_in_its_own_unit() {
         let found = found(&s);
         assert_eq!(found.len(), 1, "{text}: {found:?}");
         assert!(
-            found[0].ends_with(&format!("whose size is not the wire's {text}")),
+            found[0].ends_with(&format!("whose size does not match the {text} of the wire")),
             "{}",
             found[0]
         );

@@ -256,7 +256,7 @@ fn a_save_that_takes_a_wired_pin_keeps_the_project_s_piece_and_says_so() {
         panic!("Save's question");
     };
     let said = ew_viewmodel::shell::parts::dialogs::save_part_lines(card).join(" ");
-    let stays = |t: &str| t.contains("stays as it is in this project") && t.contains("at pin L+");
+    let stays = |t: &str| t.contains("stays unchanged in this project") && t.contains("at pin L+");
     assert!(stays(&said) && said.contains("A1 has wire"), "{said}");
     assert_eq!((s.revision(), files(&tmp.0.join("data"))), before, "nothing yet");
     done(&mut s, "parts.save", json!({"confirm": true}));

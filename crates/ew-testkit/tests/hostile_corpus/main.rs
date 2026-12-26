@@ -192,7 +192,7 @@ fn dxf_drawings() {
         ..Default::default()
     };
     // The one finding of a drawing that is read without trouble but names no unit.
-    const UNIT_CHOSEN: &str = "imported; report: EW-IMP-251 Warning The drawing names no unit; it was read in millimetres as chosen.";
+    const UNIT_CHOSEN: &str = "imported; report: EW-IMP-251 Warning The drawing has no unit. It was read in millimetres, as chosen.";
     class(
         "dxf",
         &[
@@ -261,7 +261,7 @@ fn eplan_symbol_inputs() {
             ),
             (
                 "entry-parent.edz",
-                "malformed input: the archive entry name leads out of the archive (“..”): “../x.xml”",
+                "malformed input: the archive entry name points outside the archive (“..”): “../x.xml”",
             ),
             ("external-entity.xml", DECLARED),
             (
@@ -346,7 +346,7 @@ fn xlsx_parts_tables() {
         &[
             (
                 "billion-laughs.xlsx",
-                "malformed input: not a readable XLSX workbook: a part declares a DOCTYPE, and DTDs are refused",
+                "malformed input: not a readable XLSX workbook: a part contains a DOCTYPE, and DTDs are not accepted",
             ),
             (
                 "entry-absolute.xlsx",
@@ -359,12 +359,11 @@ fn xlsx_parts_tables() {
             ),
             (
                 "entry-parent.xlsx",
-                "malformed input: not a readable XLSX workbook: the archive entry name leads out of the archive \
-                 (“..”): “../../x”",
+                "malformed input: not a readable XLSX workbook: the archive entry name points outside the archive (“..”): “../../x”",
             ),
             (
                 "external-entity.xlsx",
-                "malformed input: not a readable XLSX workbook: a part declares a DOCTYPE, and DTDs are refused",
+                "malformed input: not a readable XLSX workbook: a part contains a DOCTYPE, and DTDs are not accepted",
             ),
             (
                 "ratio-over-200.xlsx",
@@ -372,7 +371,7 @@ fn xlsx_parts_tables() {
             ),
             (
                 "zip-bomb.xlsx",
-                "input exceeds the unpacked size of _rels/.rels limit of 4\u{a0}KiB",
+                "input exceeds the limit for unpacked size of _rels/.rels: 4\u{a0}KiB",
             ),
         ],
         |name, bytes| {

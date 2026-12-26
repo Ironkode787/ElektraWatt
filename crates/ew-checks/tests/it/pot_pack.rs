@@ -345,9 +345,7 @@ fn pot008_pe_cases() {
                     assert_eq!(f[0].discriminator, "island", "case {c}");
                     assert_eq!(
                         f[0].message(),
-                        "The protective earth at -1K4097:1 on page 1 reaches neither the incoming PE nor an earth \
-                         symbol of +A. Connect it to the PE rail or to an earth symbol, or put its PE terminal on a \
-                         bonded rail.",
+                        "The protective earth at -1K4097:1 on page 1 is not connected to the incoming PE or to an earth symbol of +A. Connect it to the PE rail or to an earth symbol, or put its PE terminal on a bonded rail.",
                         "case {c}"
                     );
                     assert!(
@@ -796,8 +794,7 @@ fn pot016_cases() {
                     assert_eq!(f[0].targets, vec![target(Kind::Connection, 0x2001)], "case {c}");
                     assert_eq!(
                         f[0].message(),
-                        "Wire -1W1/1 has its cross-section 1 mm² set by hand, which it gets anyway. Remove that \
-                         setting.",
+                        "Wire -1W1/1 has its cross-section 1 mm² set manually, but this is already the default value. Remove the manual setting.",
                         "case {c}"
                     );
                 },
@@ -837,8 +834,7 @@ fn pot017_cases() {
                     assert_eq!(f[0].subject_english(), "P2", "case {c}");
                     assert_eq!(
                         f[0].message(),
-                        "P2 has more than one name: P2, P10 are wired together. Give them one name, or take away \
-                         the wire that joins them.",
+                        "P2 has more than one name because P2, P10 are wired together. Give them one name, or remove the wire that connects them.",
                         "case {c}"
                     );
                     assert_eq!(f[0].targets.len(), 2, "case {c}");
@@ -933,8 +929,7 @@ fn pot021_cases() {
                     assert!(
                         f[0].message().starts_with("-1K4098:2 is on ")
                             && f[0].message().ends_with(
-                                "which reaches no supply: the load is fed but not returned; connect it to the \
-                                 return conductor (0 V, N)"
+                                "which is not connected to a supply, so the load has no return. Connect the pin to the return conductor (0 V, N)."
                             ),
                         "case {c}: {}",
                         f[0].message()

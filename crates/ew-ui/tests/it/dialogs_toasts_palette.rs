@@ -825,7 +825,7 @@ fn the_package_dialog_shows_a_finding_whole() {
         h.run_ok();
     }
     h.run_ok();
-    let finding = (h.get_all_by_label_contains("which holds 1 line of 4 characters"))
+    let finding = (h.get_all_by_label_contains("which has 1 line of 4 characters"))
         .find(|n| n.accesskit_node().role() == egui::Role::Label)
         .expect("the finding's words")
         .rect();

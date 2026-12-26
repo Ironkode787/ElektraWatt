@@ -178,8 +178,7 @@ fn ew_plc_001_reports_overlaps_and_word_alignment() {
     );
     assert_eq!(
         f[0].message(),
-        "addresses overlap in configuration project PLC1: -1U2:3 (Q0.3), -1U3:0 (Q0.3); change addresses until \
-         none overlap"
+        "addresses overlap in configuration project PLC1: -1U2:3 (Q0.3), -1U3:0 (Q0.3). Change the addresses so that they do not overlap."
     );
     assert_eq!(f[0].targets.len(), 2);
     assert!(f[0].targets.iter().all(|t| t.kind == Kind::Channel));
@@ -192,8 +191,7 @@ fn ew_plc_001_reports_overlaps_and_word_alignment() {
     assert_eq!(align[0].severity, ew_checks::Severity::Warning);
     assert_eq!(
         align[0].message(),
-        "-1U3:0: the address QW1 does not start at a multiple of 2 bytes, the profile's word alignment (an unverified \
-         convention)"
+        "-1U3:0: the address QW1 does not start at a multiple of 2 bytes, which is the word alignment of the profile"
     );
     // QW1 covers Q1.0 … Q2.7: one group of -1U3:0 and the seven other channels of -1U3 (once, not seven pairs).
     let overlap: Vec<&ew_checks::Finding> = f.iter().filter(|f| f.discriminator == "overlap").collect();
@@ -210,8 +208,7 @@ fn ew_plc_001_reports_a_group_of_three_once() {
     assert_eq!(f[0].subject_english(), "-1U2:3");
     assert_eq!(
         f[0].message(),
-        "addresses overlap in configuration project PLC1: -1U2:3 (Q0.3), -1U3:0 (Q0.3), -1U3:1 (Q0.3); change \
-         addresses until none overlap"
+        "addresses overlap in configuration project PLC1: -1U2:3 (Q0.3), -1U3:0 (Q0.3), -1U3:1 (Q0.3). Change the addresses so that they do not overlap."
     );
 }
 
@@ -231,8 +228,7 @@ fn ew_plc_001_reports_a_chained_group_once() {
     assert_eq!(overlap[0].subject_english(), "-1U3:0");
     assert_eq!(
         overlap[0].message(),
-        "addresses overlap in configuration project PLC1: -1U3:0 (IW0), -1U3:1 (I0.0), -1U3:2 (I1.7); change \
-         addresses until none overlap"
+        "addresses overlap in configuration project PLC1: -1U3:0 (IW0), -1U3:1 (I0.0), -1U3:2 (I1.7). Change the addresses so that they do not overlap."
     );
 }
 
@@ -395,12 +391,12 @@ fn ew_plc_001_names_five_channels_and_counts_the_rest() {
     assert_eq!(f.message().matches("(Q0.3)").count(), 5, "{}", f.message());
     assert!(
         f.message()
-            .ends_with("; and 4 more channels; change addresses until none overlap"),
+            .ends_with(", and 4 more channels. Change the addresses so that they do not overlap."),
         "{}",
         f.message()
     );
     let nl = ew_checks::messages::render(f, "nl-NL");
-    assert!(nl.contains("; en nog 4 kanalen; "), "{nl}");
+    assert!(nl.contains(", en nog 4 kanalen. "), "{nl}");
     assert_eq!(nl.matches("(Q0.3)").count(), 5, "{nl}");
 }
 
@@ -476,11 +472,11 @@ fn ew_plc_003_reports_a_bit_beyond_the_unit() {
     );
     assert_eq!(
         f[0].message(),
-        "-1U2: the output start names bit 8, outside the 8 bits of a unit"
+        "-1U2: the output start uses bit 8, but a unit has only 8 bits"
     );
     assert_eq!(
         f[1].message(),
-        "-1U3:2: the manual address names bit 9, outside the 8 bits of a unit"
+        "-1U3:2: the manual address uses bit 9, but a unit has only 8 bits"
     );
 }
 
@@ -495,8 +491,7 @@ fn ew_plc_007_reports_a_duplicate_symbol_once() {
     assert_eq!(subjects(&f), [("symbol".to_owned(), "Pump_On".to_owned())]);
     assert_eq!(
         f[0].message(),
-        "the symbol Pump_On is used by 2 channels of configuration project PLC1: -1U2:3, -1U3:4; give each channel its \
-         own symbol"
+        "the symbol Pump_On is used by 2 channels of configuration project PLC1: -1U2:3, -1U3:4. Give each channel its own symbol."
     );
     assert_eq!(f[0].targets.len(), 2);
 }
@@ -510,7 +505,7 @@ fn ew_plc_008_reports_a_used_channel_without_an_address() {
     assert_eq!(subjects(&f), [("address".to_owned(), "-1U2:0".to_owned())]);
     assert_eq!(
         f[0].message(),
-        "-1U2:0 is used but has no address: it is excluded from addressing; give it an address"
+        "-1U2:0 is used but has no address: it is excluded from addressing. Enter an address."
     );
     // a spare channel without an address is no finding
     let mut fx = fixture();
@@ -536,8 +531,7 @@ fn ew_plc_012_reports_a_binding_against_the_map_and_a_manual_deviation() {
     );
     assert_eq!(
         f[0].message(),
-        "-1U2:1 (Q0.1) drives solenoid 14 of -1Q1, which the position map of part 533361 assigns to -1U2:0 (Q0.0); \
-         rebind it to the map's channel, or correct the part's PLC section"
+        "-1U2:1 (Q0.1) drives solenoid 14 of -1Q1, but the position map of part 533361 assigns it to -1U2:0 (Q0.0). Bind the solenoid to that channel, or correct the PLC section of the part."
     );
     let mut kinds: Vec<Kind> = f[0].targets.iter().map(|t| t.kind).collect();
     kinds.sort();
@@ -559,8 +553,7 @@ fn ew_plc_012_reports_a_binding_against_the_map_and_a_manual_deviation() {
     assert_eq!(subjects(&f), [("manual".to_owned(), "-1U3:6".to_owned())]);
     assert_eq!(
         f[0].message(),
-        "-1U3:6: the manual address Q1.7 differs from the computed address Q1.6; set the address to auto, or keep the \
-         deviation deliberately"
+        "-1U3:6: the manual address Q1.7 differs from the calculated address Q1.6. Set the address to auto, or keep the manual address."
     );
     // a manual address equal to the derived one is no deviation
     fx.rec_mut(&ch(M2, 6))["address"] = json!({"manual": {"area": "q", "byte": 1, "bit": 6}});
@@ -601,11 +594,11 @@ fn ew_plc_015_reports_tbd_values_and_supersedes_ew_core_044() {
     );
     assert_eq!(
         f[0].message(),
-        "-1U2:5: the channel address is TBD; enter it before release"
+        "-1U2:5: the channel address is TBD. Enter it before release."
     );
     assert_eq!(
         f[1].message(),
-        "-1U3: the output start address is TBD; enter it before release"
+        "-1U3: the output start address is TBD. Enter it before release."
     );
     assert!(f.iter().all(|f| f.severity == ew_checks::Severity::Info));
     assert!(
@@ -666,6 +659,6 @@ fn ew_core_008_reports_a_duplicate_channel_number() {
     );
     assert_eq!(
         f[0].message(),
-        "-1U3 holds a second channel numbered 2; the module keeps one channel per number, so this one prints nowhere"
+        "-1U3 has a second channel numbered 2. A module has one channel per number, so this one is not printed."
     );
 }

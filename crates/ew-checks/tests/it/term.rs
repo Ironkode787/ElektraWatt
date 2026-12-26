@@ -160,8 +160,12 @@ fn term002_prevent_cases() {
             |c, v| {
                 assert_eq!(v.len(), 1, "case {c}: {v:#?}");
                 assert_eq!(v[0].rule, "EW-TERM-002", "case {c}");
-                assert!(v[0].message().contains("taken"), "case {c}: {}", v[0].message());
-                assert!(v[0].message().contains("use 3"), "case {c}: {}", v[0].message());
+                assert!(
+                    v[0].message().contains("already used"),
+                    "case {c}: {}",
+                    v[0].message()
+                );
+                assert!(v[0].message().contains("Use 3"), "case {c}: {}", v[0].message());
                 assert!(v[0].message().contains("swap 3"), "case {c}: {}", v[0].message());
                 // The prevent finding carries its pattern's arguments: nl-NL words it, never falls back.
                 assert_eq!(
@@ -172,8 +176,7 @@ fn term002_prevent_cases() {
                 assert_eq!(
                     ew_checks::messages::format(&v[0], "nl-NL").as_deref(),
                     Some(
-                        "aanduiding 2 is al bezet op -?X1 (2 klemmen); gebruik 3 of verwissel 3 \u{2194} 2 in één \
-                         transactie (terminal.designate)"
+                        "aanduiding 2 is al bezet op -?X1 (2 klemmen). Gebruik 3 of verwissel 3 \u{2194} 2."
                     ),
                     "case {c}"
                 );
@@ -274,7 +277,7 @@ fn term005_cases() {
                 // Worded by the pattern from the terminal, in English as in Dutch.
                 assert!(
                     f[0].message().ends_with(
-                        "is bonded to the rail but has no PE connection point; the terminal joins no location's PE node"
+                        "is bonded to the rail but has no PE connection point. The terminal is not connected to the PE of any location."
                     ),
                     "case {c}: {}",
                     f[0].message()
@@ -467,8 +470,9 @@ fn term006_fx(terminal_at: [i64; 2], wires: &[(u128, Ep, Ep, Vec<[i64; 2]>)]) ->
 fn term006_reports(wire: u128, number: &'static str) -> impl Fn(&str, &[ew_checks::Finding]) + 'static {
     move |c: &str, f: &[ew_checks::Finding]| {
         assert_eq!(f.len(), 1, "case {c}: {f:#?}");
-        let message =
-            format!("-1X1:5 lies on wire {number} without joining it; connect it to the wire or move it");
+        let message = format!(
+            "-1X1:5 is on wire {number} but is not connected to it. Connect it to the wire or move it."
+        );
         assert_eq!(
             (
                 f[0].code,

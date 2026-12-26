@@ -459,7 +459,7 @@ impl Area<State> {
 
     /// The sentence `text` of what an action did with what its command said beside it (a fitting taken off).
     fn with_notices(&self, text: String) -> String {
-        match self.tools.commit_notices.join("; ") {
+        match ew_l10n::listed(&self.tools.commit_notices) {
             said if said.is_empty() => text,
             said => format!("{text} {}", strings::sentence(&said)),
         }

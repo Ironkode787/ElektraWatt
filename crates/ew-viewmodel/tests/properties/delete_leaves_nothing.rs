@@ -170,8 +170,7 @@ fn not_connected(s: &mut ShellModel) -> Vec<String> {
 }
 
 /// The finding of the cable -104W1 with none of its cores on a wire: without a page, its tag is -W1.
-const CONNECTS_NOTHING: &str = "-W1 connects nothing: no wire is on its cores, and the lists still count it. Put wires \
-                                on its cores, or delete it.";
+const CONNECTS_NOTHING: &str = "-W1 has no wires on its cores, but is still counted in the lists. Put wires on the cores, or delete the cable.";
 
 /// The sample's position switch -104B1 deleted: its two wires are all -104W1 connects, so the toast names the cable
 /// beside Undo and offers to remove it, the check names it while it is there, and Undo or the removal ends that.
@@ -228,7 +227,7 @@ fn a_cable_is_named_when_its_last_core_is_deleted() {
     );
     done(&mut s, "edit.delete_selection", json!({}));
     assert!(
-        !common::toast(&s).contains("connects nothing"),
+        !common::toast(&s).contains("has no wires"),
         "{}",
         common::toast(&s)
     );

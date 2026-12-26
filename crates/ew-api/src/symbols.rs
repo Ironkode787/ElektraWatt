@@ -1681,7 +1681,7 @@ mod tests {
         let e = front_door("x.edz", &[1], || panic!("decoder fault")).unwrap_err();
         assert_eq!(
             e.to_string(),
-            "The importer stopped on an internal error while reading x.edz; nothing was imported."
+            "The importer stopped on an internal error while reading x.edz. Nothing was imported."
         );
         let e = front_door("x.edz", &[17 * 1024 * 1024], || Ok(Vec::new())).unwrap_err();
         assert!(

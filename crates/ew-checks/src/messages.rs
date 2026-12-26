@@ -9,7 +9,7 @@
 //! its text:
 //!
 //! ```ftl
-//! rule-ew-core-037 = shield { $core } is connected at neither end; connect it at one end or both
+//! rule-ew-core-037 = shield { $core } is not connected at either end. Connect it at one end or at both ends.
 //!     .title = Shield not connected
 //!     .hint = Connect the shield to an earthing point, or mark it as not connected on purpose.
 //! ```

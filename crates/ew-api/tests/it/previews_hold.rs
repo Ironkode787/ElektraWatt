@@ -2845,7 +2845,7 @@ fn a_part_of_his_own_drawn_otherwise_says_what_follows() {
                         plan.asks_first()
                             && plan.stays.iter().any(|l| ew_api::catalogue()
                                 .text_for(l, None)
-                                .contains("take that off first")),
+                                .contains("Remove that first")),
                         "{case}: {:?}",
                         plan.stays
                     );

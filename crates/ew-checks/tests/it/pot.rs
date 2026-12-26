@@ -266,9 +266,8 @@ fn pot001_member_role_conflict_does_not_depend_on_the_id_order() {
         assert_eq!(
             f[0].message(),
             format!(
-                "{other_tag} (L+) is wired to {pe_tag} (PE) on page 1: a wire joins two \
-                 different potentials, so one of the two pins is wired to the wrong conductor. Move that wire to the \
-                 right one, or take it away."
+                "{other_tag} (L+) is wired to {pe_tag} (PE) on page 1, but these are different potentials. One of the two \
+                 pins is wired to the wrong conductor. Move that wire to the right conductor, or remove it."
             ),
             "pe_first {pe_first}"
         );
@@ -387,8 +386,7 @@ fn pot001_flow_reports_a_pass_through_between_different_types() {
     );
     assert_eq!(
         f[0].message(),
-        "-1K4099 carries L+ through to N: a contact or a fuse passes one potential on, it cannot change \
-         it into another. Correct the side that is wrong, or put a power supply or a transformer between them."
+        "-1K4099 connects L+ to N, but a contact or a fuse cannot change the potential. Correct the side that is wrong, or put a power supply or a transformer between them."
     );
     // The same type on both sides is no conflict.
     let mut fx = Fx::base();
@@ -496,8 +494,8 @@ fn pot011_cases() {
                     assert_eq!(
                         f[0].message(),
                         format!(
-                            "{p}: it is unclear which wire feeds the junction on folio 1 (wires -1K4097:1–-1K4098:1); draw one wire \
-                             into it from the supply side"
+                            "{p}: it is unclear which wire feeds the junction on folio 1 (wires -1K4097:1–-1K4098:1). Draw one wire \
+                             to it from the supply side."
                         ),
                         "case {c}"
                     );
@@ -510,8 +508,8 @@ fn pot011_cases() {
                     assert_eq!(
                         nl,
                         format!(
-                            "{p}: het is niet duidelijk welke draad de aftakking op folio 1 voedt (draden -1K4097:1–-1K4098:1); teken \
-                             één draad ernaartoe vanaf de voedingszijde"
+                            "{p}: het is niet duidelijk welke draad de aftakking op folio 1 voedt (draden -1K4097:1–-1K4098:1). Teken \
+                             één draad ernaartoe vanaf de voedingszijde."
                         ),
                         "case {c}"
                     );
@@ -683,7 +681,8 @@ fn pot008_location_cases() {
                         f[0].message()
                     );
                     assert!(
-                        f[0].message().contains("2 own locations"),
+                        f[0].message()
+                            .contains("2 locations. The terminal is not connected to"),
                         "case {c}: {}",
                         f[0].message()
                     );
@@ -917,9 +916,7 @@ fn pot001_offers_the_0v_pe_bond_on_the_wire_at_the_pe_side() {
         assert_eq!(f.len(), 1, "{f:#?}");
         assert_eq!(
             f[0].message(),
-            "-1K4097:- (0 V) is joined to the protective earth -2K4099:PE on page 2, but not by a wire drawn from \
-             the 0 V straight to an earth point. Select the wire that joins them and choose Draw ▸ Connect ▸ Bond, or \
-             take that wire away."
+            "-1K4097:- (0 V) is connected to the protective earth -2K4099:PE on page 2, but not by a wire drawn directly from the 0 V to an earth point. Select the wire that connects them and choose Draw ▸ Connect ▸ Bond, or remove that wire."
         );
         let fix = f[0].fix.as_ref().expect("the bond fix");
         assert_eq!(fix.label.english(), "Declare 0 V–PE bond (PELV)");
@@ -980,16 +977,12 @@ fn pot001_without_a_carrier_has_no_fix_and_names_draw_connect_bond() {
     // The menu path as the menus give it (Draw ▸ Connect ▸ Bond).
     assert_eq!(
         f[0].message(),
-        "-1K4097:- (0 V) is joined to the protective earth -2K4099:PE on page 2, but not by a wire drawn from the \
-         0 V straight to an earth point. Select the wire that joins them and choose Draw ▸ Connect ▸ Bond, or take \
-         that wire away."
+        "-1K4097:- (0 V) is connected to the protective earth -2K4099:PE on page 2, but not by a wire drawn directly from the 0 V to an earth point. Select the wire that connects them and choose Draw ▸ Connect ▸ Bond, or remove that wire."
     );
     // The Dutch sentence names the Dutch menu path.
     assert_eq!(
         ew_checks::messages::render(&f[0], "nl-NL"),
-        "-1K4097:- (0 V) is verbonden met de beschermingsaarde -2K4099:PE op pagina 2, maar niet met een draad \
-         die van de 0 V recht naar een aardpunt loopt. Selecteer de draad die ze verbindt en kies Tekenen ▸ \
-         Verbinden ▸ Potentiaalverbinding, of haal die draad weg."
+        "-1K4097:- (0 V) is verbonden met de beschermingsaarde -2K4099:PE op pagina 2, maar niet met een draad die rechtstreeks van de 0 V naar een aardpunt loopt. Selecteer de draad die ze verbindt en kies Tekenen ▸ Verbinden ▸ Potentiaalverbinding, of verwijder die draad."
     );
 }
 
@@ -1030,7 +1023,7 @@ fn pe_members_against_m(n: u128) -> ew_checks::Finding {
 /// arguments. Three member CPs or fewer are all named, with no count.
 #[test]
 fn pot001_names_three_member_cps_and_counts_the_rest() {
-    let joined = "is joined to the protective earth ";
+    let joined = "is connected to the protective earth ";
     let f = pe_members_against_m(3);
     assert_eq!(f.message().matches(joined).count(), 3, "{}", f.message());
     assert!(!f.message().contains("more"), "{}", f.message());
@@ -1182,7 +1175,8 @@ fn a_0v_on_functional_earth_is_told_where_the_bond_belongs() {
     let f = findings_of(&m, "EW-POT-002");
     assert_eq!(f.len(), 1, "{f:#?}");
     assert!(
-        f[0].message().contains("goes to functional earth (FE) only")
+        f[0].message()
+            .contains("is only connected to functional earth (FE)")
             && f[0]
                 .message()
                 .contains("protective earth symbol (PE) or to the PE rail"),
@@ -1219,13 +1213,14 @@ fn the_rail_terminal_findings_are_worded_by_their_patterns() {
     let (en, nl) = words("EW-POT-008");
     assert!(
         en.ends_with(
-            "is bonded to the rail but has no location, and the project has 2 own locations; the terminal joins no \
-             location's PE node"
+            "is bonded to the rail but has no location, while the project has 2 locations. The terminal is not connected to the PE of any location."
         ),
         "{en}"
     );
     assert!(
-        nl.contains("heeft geen locatie, en het project heeft 2 eigen locaties"),
+        nl.contains(
+            "heeft geen locatie, terwijl het project 2 locaties heeft. De klem is niet verbonden met"
+        ),
         "{nl}"
     );
     let (en, nl) = words("EW-TERM-005");

@@ -247,7 +247,7 @@ fn the_samples_cylinders_read_force_and_air_once_a_medium_reaches_them_and_their
     assert_eq!(
         load_warnings(&s),
         [
-            "-201M2 moves 400 N, 83 % of its 483 N advancing at 6 bar, above the project's 70 %: choose a larger piston or a higher pressure"
+            "-201M2 moves 400 N. This is 83 % of its 483 N when advancing at 6 bar, above the project limit of 70 %. Choose a larger piston or a higher pressure."
         ]
     );
 
@@ -462,7 +462,7 @@ fn a_valve_flow_below_the_speeds_need_is_told_on_a_terminals_valve_and_on_a_stan
         // Taken off the terminal the valve's tag no longer starts with the terminal's.
         let told = flow_findings(s);
         assert!(
-            told.len() == 1 && told[0].contains("Q1 gives 400"),
+            told.len() == 1 && told[0].contains("Q1 has a nominal flow of 400"),
             "{what}: {told:?}"
         );
         assert_eq!(

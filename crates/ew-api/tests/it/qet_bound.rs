@@ -376,11 +376,11 @@ fn a_wrong_row_refuses_the_map_in_words() {
     };
     let (en, nl) = (e.said_by_default(), e.said("nl-NL"));
     assert!(
-        en.contains("symbol-map.csv, line 2: coil.elmt has 2 terminals; the row names 1 connection points"),
+        en.contains("symbol-map.csv, line 2: coil.elmt has 2 terminals. The row has 1 connection points."),
         "{en}"
     );
     assert!(
-        nl.contains("symbol-map.csv, regel 2: coil.elmt heeft 2 aansluitingen; de rij noemt 1 aansluitpunt"),
+        nl.contains("symbol-map.csv, regel 2: coil.elmt heeft 2 aansluitingen. De rij heeft 1 aansluitpunt."),
         "{nl}"
     );
 }

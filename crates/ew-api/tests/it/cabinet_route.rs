@@ -575,7 +575,7 @@ fn ew_mfg_001_counts_the_cabinets_wires_without_a_length() {
     assert_eq!(f.len(), 1, "{f:#?}");
     assert!(
         f[0].message()
-            .contains(" wires of +CAB have no length: Route gives them one, or type it"),
+            .contains(" wires of +CAB have no length. Use Route, or enter the lengths."),
         "{}",
         f[0].message()
     );
@@ -614,7 +614,7 @@ fn ew_lay_011_is_one_finding_per_cause_whatever_its_wires() {
     assert_eq!(f.len(), 1, "{f:#?}");
     assert!(
         f[0].message()
-            .contains(" wires at +CAB-X1031 no longer hold: it moved. Route gives them new ones."),
+            .contains(" wires at +CAB-X1031 are out of date because the device was moved. Use Route to route them again."),
         "{}",
         f[0].message()
     );
@@ -711,7 +711,7 @@ fn ew_lay_008_reports_a_duct_over_the_fill_limit() {
         f[0].message().starts_with("Duct 1 (40×60) is ")
             && f[0]
                 .message()
-                .ends_with("; the limit is 1 %: widen it or add a duct"),
+                .ends_with("above the limit of 1 %. Use a wider duct or add another one."),
         "{}",
         f[0].message()
     );
@@ -761,7 +761,8 @@ fn ew_lay_007_reports_a_duct_inside_a_parts_free_room() {
     let f = findings(&s, "EW-LAY-007");
     assert_eq!(f.len(), 1, "{f:#?}");
     assert!(
-        f[0].message().ends_with("-101G1 keeps 100 mm free below it (its part's clearance); duct 1 is 75 mm from it, 25 mm too close"),
+        f[0].message()
+            .ends_with("-101G1 needs 100 mm free below it. duct 1 is 75 mm from it, 25 mm too close."),
         "{}",
         f[0].message()
     );
@@ -863,17 +864,17 @@ fn ew_lay_006_reports_what_the_closed_door_meets() {
         .map(|f| f.message())
         .collect();
     assert!(
-        reach
-            .iter()
-            .any(|m| m.ends_with("-101G1 reaches 117.5 mm from the plate; the closed door is 100 mm away")),
+        reach.iter().any(
+            |m| m.ends_with("-101G1 extends 117.5 mm from the plate, but the closed door is 100 mm away")
+        ),
         "{reach:#?}"
     );
     assert!(
         f.iter().any(|f| f.discriminator == "door_meet"
             && f.message()
-                .contains(" in the door meet when the door is closed: they take ")
+                .contains(" in the door touch when the door is closed. They need ")
             && f.message()
-                .ends_with(" of the 100 mm between the plate and the door")),
+                .ends_with(" but there is 100 mm between the plate and the door.")),
         "{f:#?}"
     );
     assert_eq!(
@@ -885,7 +886,7 @@ fn ew_lay_006_reports_what_the_closed_door_meets() {
             .iter()
             .any(|f| f.discriminator == "door_reach"
                 && f.message()
-                    .ends_with("-101G1 reaches 117,5 mm from the plate; the closed door is 100 mm away")),
+                    .ends_with("-101G1 extends 117,5 mm from the plate, but the closed door is 100 mm away")),
         "a project's decimal comma"
     );
 }

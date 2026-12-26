@@ -561,20 +561,22 @@ fn an_eplan_archive_names_the_entry_it_refuses() {
     };
     let [en, nl] = words(&patched(&["aa/x.xml"], "aa/x.xml", "../x.xml"));
     assert!(
-        en.ends_with("the archive entry name leads out of the archive (“..”): “../x.xml”"),
+        en.ends_with("the archive entry name points outside the archive (“..”): “../x.xml”"),
         "{en}"
     );
     assert!(
-        nl.ends_with("de naam van het archiefonderdeel leidt uit het archief (“..”): “../x.xml”"),
+        nl.ends_with(
+            "de naam van het archiefonderdeel verwijst naar een plaats buiten het archief (“..”): “../x.xml”"
+        ),
         "{nl}"
     );
     let [en, nl] = words(&patched(&["parts.xml", "partz.xml"], "partz.xml", "Parts.xml"));
     assert!(
-        en.ends_with("the archive holds the entry “Parts.xml” twice"),
+        en.ends_with("the archive contains the entry “Parts.xml” twice"),
         "{en}"
     );
     assert!(
-        nl.ends_with("het archief bevat het archiefonderdeel “Parts.xml” twee keer"),
+        nl.ends_with("het onderdeel “Parts.xml” staat twee keer in het archief"),
         "{nl}"
     );
 }

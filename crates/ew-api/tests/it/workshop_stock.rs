@@ -301,7 +301,7 @@ fn a_wire_without_a_part_is_said_with_the_mend_that_helps() {
     assert_eq!(
         f.message(),
         format!(
-            "The workshop stock has no wire of 2.5 mm² WH, so the wire, cut and order lists name no part for {wires} \
+            "The workshop stock has no wire of 2.5 mm² WH, so the wire, cut and order lists show no part for {wires} \
              wires."
         )
     );

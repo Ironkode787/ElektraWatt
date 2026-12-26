@@ -594,8 +594,8 @@ mod tests {
             );
             assert_eq!(
                 f.message(),
-                "rule EW-TERM-099 could not be evaluated for -?X1: it stopped with an internal error, so its findings \
-                 there are missing; report the defect"
+                "rule EW-TERM-099 could not be evaluated for -?X1 because of an internal error, and its findings there \
+                 are missing. Report the defect."
             );
             assert!(!rule("EW-CORE-083").expect("registered").meta().waivable());
         }

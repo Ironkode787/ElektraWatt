@@ -35,7 +35,7 @@ fn core085_reports_a_variant_the_part_does_not_hold() {
     assert_eq!((f[0].code, f[0].discriminator.as_str()), ("105085", "RD"));
     assert!(
         f[0].message()
-            .ends_with(" names the variant RD, which P-1 does not hold"),
+            .ends_with(" uses variant RD, which P-1 does not have"),
         "{}",
         f[0].message()
     );

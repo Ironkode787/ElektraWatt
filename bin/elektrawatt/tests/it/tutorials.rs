@@ -454,7 +454,7 @@ fn tutorial_2_a_terminal_strip_and_a_cable_runs_as_its_page_says() {
     let [connected, describe] = <[String; 2]>::try_from(describes(&transcript)).unwrap();
     assert_eq!(
         lines_of(&connected, &["toast"]),
-        ["toast \"Cable -1W1 made from 2 wires.\" undo"]
+        ["toast \"Created cable -1W1 from 2 wires.\" undo"]
     );
     assert_eq!(
         lines_of(
@@ -610,7 +610,7 @@ fn tutorial_6_importing_a_qelectrotech_project_runs_as_its_page_says() {
         lines_of(
             &preview,
             &[
-                "label \"Create project makes",
+                "label \"Choose Create project",
                 "label \"The file was",
                 "group \"",
                 "kind \""
@@ -865,7 +865,7 @@ fn tutorial_a_bus_network_runs_as_its_page_says() {
             "row \"-2K2\" \"X1\" \"drive1 192.168.0.3\" \"\" \"logical net\" \"PROFINET\" \"device\" \"PROFINET\" \"PROFINET\" cursor \"Address\"",
             "row \"-2K2\" \"X1\" \"drive1 192.168.0.3\" \"\" \"physical net\" \"PROFINET\" \"device\" \"PROFINET\" \"PROFINET\"",
             // The line to the drive was drawn before its address was typed: a notice said what was still to be given.
-            "toast \"Still required: -2K2:X1: the station address is TBD; enter it before release.\"",
+            "toast \"Still required: -2K2:X1: the station address is TBD. Enter it before release.\"",
             // The lines to the drive have no cable yet, which a toast offers to choose.
             "toast \"Bus line drawn. It has no cable yet.\" choose_cable",
             "toast \"Check: 0 errors, 0 warnings, 5 infos.\" show_messages",

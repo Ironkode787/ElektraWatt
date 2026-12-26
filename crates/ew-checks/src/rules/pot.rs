@@ -2423,12 +2423,12 @@ mod tests {
         assert_eq!(f[0].targets.len(), 2);
         assert_eq!(
             f[0].message(),
-            "Wire number 101.2 is printed on 2 wires that are not one conductor"
+            "Wire number 101.2 is printed on 2 wires that are not the same conductor"
         );
         // The finding's own arguments word it in Dutch.
         assert_eq!(
             crate::messages::render(&f[0], "nl-NL"),
-            "Draadnummer 101.2 staat op 2 draden die niet één geleider zijn"
+            "Draadnummer 101.2 staat op 2 draden die niet dezelfde geleider zijn"
         );
         assert!(duplicate_numbers([("1.1".to_owned(), w(1)), ("1.1".to_owned(), w(1))]).is_empty());
     }

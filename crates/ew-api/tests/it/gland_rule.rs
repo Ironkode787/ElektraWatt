@@ -185,7 +185,7 @@ fn a_chosen_gland_that_does_not_clamp_its_cable_is_named_with_both_sizes() {
         panic!("one finding: {found:#?}")
     };
     assert_eq!(one.severity, Severity::Warning);
-    for part in ["EW-GEN-GLD-M16", "-101W1", "4.5 to 10 mm", "11 mm across"] {
+    for part in ["EW-GEN-GLD-M16", "-101W1", "4.5 to 10 mm", "diameter of 11 mm"] {
         assert!(one.message().contains(part), "{part}: {}", one.message());
     }
     assert_eq!(one.fix.as_ref().expect("Choose gland…").command, "props.edit");

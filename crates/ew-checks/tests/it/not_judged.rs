@@ -45,9 +45,8 @@ fn a_page_without_a_location_names_the_devices_that_take_theirs_from_it() {
     let text = page.message();
     assert!(
         text.starts_with(
-            "Page 1 has no location, so the devices drawn on it have none either: -1K1, -1K2. They are in no cabinet's \
-             layout, and the check does not judge them for "
-        ) && text.ends_with(". Give the page a location in its Properties."),
+            "Page 1 has no location, so the devices drawn on it have none either: -1K1, -1K2. They are not in a cabinet layout, and "
+        ) && text.ends_with(". Enter a location in the page's Properties."),
         "{text}"
     );
     for rule in ["Unplaced device (EW-LAY-001)", "PE island (EW-POT-008)"] {
@@ -65,18 +64,16 @@ fn a_page_without_a_location_names_the_devices_that_take_theirs_from_it() {
     let text = device.message();
     assert!(
         text.starts_with(
-            "-2K4 has no location: it is in no cabinet's layout, and the check does not judge it for Unplaced device \
-             (EW-LAY-001)"
-        ) && text.ends_with(". Give it one in its Properties, or with Location… in the Devices list."),
+            "-2K4 has no location. It is not in a cabinet layout, and Unplaced device (EW-LAY-001)"
+        ) && text.ends_with(". Enter a location in Properties, or use Location… in the Devices list."),
         "{text}"
     );
     let text = &dutch(&m, RULE)[0];
     assert!(
         text.starts_with(
-            "-2K4 heeft geen locatie: het staat in de layout van geen enkele kast, en de controle beoordeelt het niet \
-             op Niet geplaatst apparaat (EW-LAY-001)"
+            "-2K4 heeft geen locatie. Het staat niet in een kastlayout, en de controle op Niet geplaatst apparaat (EW-LAY-001)"
         ) && text.contains("PE-eiland (EW-POT-008)")
-            && text.ends_with(". Geef het er een in zijn Eigenschappen, of met Locatie… in de lijst Apparaten."),
+            && text.ends_with(". Vul een locatie in bij Eigenschappen, of gebruik Locatie… in de lijst Apparaten."),
         "{text}"
     );
 }

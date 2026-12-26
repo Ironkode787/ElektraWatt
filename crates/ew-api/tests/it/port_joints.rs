@@ -170,7 +170,7 @@ fn a_part_that_says_it_at_last_puts_every_use_right() {
     let before = all(&s);
     for (words, fix) in &asked {
         assert!(
-            words.contains(", away from the cylinder: Turn it round to screw it into port "),
+            words.contains(", away from the cylinder. Use Turn it round to screw it into port "),
             "{words}"
         );
         let fix = fix.clone().expect("a fix");
@@ -193,7 +193,7 @@ fn a_part_that_says_it_at_last_puts_every_use_right() {
     assert_eq!((asked.len(), joints(&s)), (4, 0), "{asked:?}");
     for (words, fix) in &asked {
         assert!(
-            words.ends_with(" is drawn at it: Screw it in, or give that end a fitting for it."),
+            words.ends_with(" is drawn at it. Use Screw it in, or choose a fitting for that end."),
             "{words}"
         );
         let fix = fix.clone().expect("a fix");
@@ -296,14 +296,14 @@ fn fittings_set_before_the_part_said_it_hide_nothing_and_go_with_the_command() {
     };
     let (wrong, round) = (
         of(" does not go on port 2 of "),
-        of(", away from the cylinder: Turn it round"),
+        of(", away from the cylinder. Use Turn it round"),
     );
     assert_eq!((said.len(), wrong.len(), round.len()), (4, 2, 2), "{said:?}");
     assert!(
         wrong[0].0.starts_with("Fitting EW-GEN-FIT-6 does not go on port 2 of -")
             && wrong[0].0.ends_with(
-                ": the fitting has an external thread and the port has an external thread. Take it off; Propose \
-                 fittings… then offers one with an internal thread."
+                ": the fitting has an external thread and the port has an external thread. Remove the fitting and use Propose \
+                 fittings… to choose one with an internal thread."
             ),
         "{wrong:?}"
     );
@@ -334,7 +334,7 @@ fn fittings_set_before_the_part_said_it_hide_nothing_and_go_with_the_command() {
         panic!("the stretch with a tube part: {said:?}");
     };
     assert!(
-        words.contains(" is drawn at it: Screw it in, or give that end a fitting"),
+        words.contains(" is drawn at it. Use Screw it in, or choose a fitting for that end."),
         "{words}"
     );
     let said = run(&mut s, &fix.command, fix.params.clone());

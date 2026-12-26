@@ -196,14 +196,14 @@ fn ew_fl_012_reports_a_real_port_conflict_only() {
     assert_eq!(
         messages(&fx, "EW-FL-012"),
         [
-            "-1Q1:1 and -1Q1:4 are ports of one valve and are joined",
-            "working port -1Q1:2 is joined to -1Q2:3 with no valve between them",
+            "-1Q1:1 and -1Q1:4 are ports of the same valve and are connected to each other",
+            "working port -1Q1:2 is connected to -1Q2:3 without a valve in between",
         ]
     );
     assert_eq!(
         dutch(&fx.build(), "EW-FL-012"),
         [
-            "-1Q1:1 en -1Q1:4 zijn poorten van één ventiel en zijn verbonden",
+            "-1Q1:1 en -1Q1:4 zijn poorten van hetzelfde ventiel en zijn met elkaar verbonden",
             "werkpoort -1Q1:2 is verbonden met -1Q2:3 zonder ventiel ertussen",
         ]
     );
@@ -241,7 +241,7 @@ fn ew_fl_012_reports_a_real_port_conflict_only() {
     line(&mut fx, 0x4007, at(V2, 3), at(PLATE, 2));
     assert_eq!(
         messages(&fx, "EW-FL-012"),
-        ["working port -1Q2:4 is joined to -1U2:5 with no valve between them"]
+        ["working port -1Q2:4 is connected to -1U2:5 without a valve in between"]
     );
 }
 
@@ -285,7 +285,9 @@ fn ew_fl_005_reports_two_media_and_a_defined_outlet_replaces_the_regulated_one()
     medium_def(&mut fx, 0x5002, at(REG, 0), AIR_4);
     assert_eq!(
         messages(&fx, "EW-FL-005"),
-        ["the fluid net at -1AS1:1 carries air 4 bar and air 6 bar directly; keep one medium per net"]
+        [
+            "the fluid net at -1AS1:1 has more than one medium: air 4 bar and air 6 bar. Keep one medium per net."
+        ]
     );
     // The supply's own medium behind it too, set to 2.5 bar: the pressure has the decimal mark of the language read, and
     // the project's where it sets one.
@@ -340,8 +342,8 @@ fn ew_fl_006_reports_a_tube_rated_too_low_or_of_another_size() {
     assert_eq!(
         messages(&circuit(AIR, 8_000_000), "EW-FL-006"),
         [
-            "tube -1AS1:1 → -1M1:A is 6 mm outside, but port -1M1:A takes 8 mm",
-            "tube -1AS1:1 → -1M1:A is rated 4 bar, below the 6 bar its net carries",
+            "tube -1AS1:1 → -1M1:A has an outside diameter of 6 mm, but port -1M1:A is for 8 mm",
+            "tube -1AS1:1 → -1M1:A is rated for 4 bar, below the 6 bar in its net",
         ]
     );
     assert_eq!(
@@ -394,7 +396,7 @@ fn ew_fl_006_reads_a_valve_module_s_port_for_the_valve_s_position() {
     let circuit = |position: u16| valve_on_module(&json!({}), &module, position);
     assert_eq!(
         messages(&circuit(1), "EW-FL-006"),
-        ["tube -1Q1:2 → -1M1:A is 6 mm outside, but port -1Q1:2 takes 8 mm"]
+        ["tube -1Q1:2 → -1M1:A has an outside diameter of 6 mm, but port -1Q1:2 is for 8 mm"]
     );
     assert_eq!(messages(&circuit(2), "EW-FL-006"), Vec::<String>::new());
 }
@@ -412,7 +414,7 @@ fn ew_fl_006_reads_a_terminal_s_row_without_position_at_any_other_position() {
     });
     assert_eq!(
         messages(&valve_on_module(&json!({}), &module, 7), "EW-FL-006"),
-        ["tube -1Q1:2 → -1M1:A is 6 mm outside, but port -1Q1:2 takes 8 mm"]
+        ["tube -1Q1:2 → -1M1:A has an outside diameter of 6 mm, but port -1Q1:2 is for 8 mm"]
     );
     assert_eq!(
         messages(&valve_on_module(&json!({}), &module, 1), "EW-FL-006"),
@@ -439,7 +441,7 @@ fn ew_fl_029_names_a_port_two_parts_give_and_ew_fl_030_a_thread_without_a_fittin
     assert_eq!(
         messages(&fx, "EW-FL-029"),
         [
-            "-1Q1: its own part says port thread G1/8 for port 2, the part of -?U1 says a push-in port of 6 mm; the lists take what that part says"
+            "-1Q1: its own part has port thread G1/8 for port 2, but the part of -?U1 has a push-in port of 6 mm. The lists use the data of the valve terminal."
         ]
     );
     let at_valve = |fx: &Fx| -> Vec<String> {
@@ -455,7 +457,7 @@ fn ew_fl_029_names_a_port_two_parts_give_and_ew_fl_030_a_thread_without_a_fittin
     let said = messages(&valve_on_module(&external, &threaded, 1), "EW-FL-029");
     assert_eq!(said.len(), 1, "one size, another kind: {said:?}");
     assert!(
-        said[0].contains("says external thread G1/8 for port 2"),
+        said[0].contains("has external thread G1/8 for port 2"),
         "{said:?}"
     );
     let alone = |own: &Value| at_valve(&valve_on_module(own, &json!({}), 1));
@@ -492,8 +494,7 @@ fn ew_fl_030_names_a_port_whose_part_says_nothing_of_it() {
         let open = messages(&valve_on_module(own, &json!({}), 1), "EW-FL-030").into_iter();
         open.filter(|m| m.starts_with("-1Q1: ")).collect()
     };
-    let words = "-1Q1: its part gives port 2 no thread and no push-in size, so the tube there gets no fitting and no \
-                 parts list has one; fill them in for the port in Parts";
+    let words = "-1Q1: the part has no thread and no push-in size for port 2, so the tube there gets no fitting and the fitting is not on a parts list. Enter one of the two for the port in Parts.";
     assert_eq!(found(&json!({})), [words], "the part has no row for the port");
     assert_eq!(
         found(&json!({"ports": [{"designation": "2"}]})),
@@ -531,11 +532,11 @@ fn ew_fl_006_compares_a_fitting_with_its_port_and_its_tube() {
     };
     assert_eq!(
         messages(&circuit("M5", 6_000_000), "EW-FL-006"),
-        ["tube -1AS1:1 → -1M1:A: fitting FIT-1 at -1M1:A is for M5, the port is G1/8"]
+        ["tube -1AS1:1 → -1M1:A: fitting FIT-1 at -1M1:A is for M5, but the port is G1/8"]
     );
     assert_eq!(
         messages(&circuit("G1/8", 4_000_000), "EW-FL-006"),
-        ["tube -1AS1:1 → -1M1:A: fitting FIT-1 at -1M1:A takes a tube of 4 mm, the tube is 6 mm"]
+        ["tube -1AS1:1 → -1M1:A: fitting FIT-1 at -1M1:A is for a tube of 4 mm, but the tube is 6 mm"]
     );
     assert_eq!(
         messages(&circuit("g1/8", 6_000_000), "EW-FL-006"),
@@ -571,13 +572,11 @@ fn ew_fl_006_asks_whether_the_part_of_a_tee_takes_its_tubes() {
     let wrong = circuit(of(8_000_000), t6());
     assert_eq!(
         messages(&wrong, "EW-FL-006"),
-        ["the tee of tubes 201.3, 201.4 and 201.5: TEE-1 is no fitting for tubes of 8, 8 and 8 mm"]
+        ["the tee of tubes 201.3, 201.4 and 201.5: TEE-1 does not fit tubes of 8, 8 and 8 mm"]
     );
     assert_eq!(
         dutch(&wrong.build(), "EW-FL-006"),
-        [
-            "het T-stuk van slangen 201.3, 201.4 en 201.5: TEE-1 is geen koppeling voor slangen van 8, 8 en 8 mm"
-        ]
+        ["het T-stuk van slangen 201.3, 201.4 en 201.5: TEE-1 past niet op slangen van 8, 8 en 8 mm"]
     );
     let found = findings_of(&wrong.build(), "EW-FL-006");
     assert_eq!(found[0].targets.len(), 1);
@@ -616,7 +615,7 @@ fn ew_fl_006_compares_a_stem_with_the_push_in_that_holds_it() {
     let holds = |od: i64| json!({"designation": "A", "connection": "push_in", "push_in_od": od});
     assert_eq!(
         circuit(holds(8_000_000), stem(6_000_000)),
-        ["tube -1AS1:1 → -1M1:A: fitting FIT-1 at -1M1:A has a stem of 6 mm, the port takes 8 mm"]
+        ["tube -1AS1:1 → -1M1:A: fitting FIT-1 at -1M1:A has a stem of 6 mm, but the port is for 8 mm"]
     );
     assert_eq!(circuit(holds(8_000_000), stem(8_000_000)), Vec::<String>::new());
     // A union, for tubes alone, holds a stem as a push-in port does.
@@ -624,7 +623,7 @@ fn ew_fl_006_compares_a_stem_with_the_push_in_that_holds_it() {
     let has_stem = || json!({"designation": "A", "connection": "stem", "push_in_od": 8_000_000});
     assert_eq!(
         circuit(has_stem(), union(6_000_000)),
-        ["tube -1AS1:1 → -1M1:A: fitting FIT-1 at -1M1:A takes 6 mm, the stem of the port is 8 mm"]
+        ["tube -1AS1:1 → -1M1:A: fitting FIT-1 at -1M1:A is for 6 mm, but the stem of the port is 8 mm"]
     );
     assert_eq!(
         circuit(
@@ -718,8 +717,7 @@ fn ew_fl_007_reports_a_tube_without_its_specification() {
     assert_eq!(
         messages(&circuit(json!({"fluid": {}})), "EW-FL-007"),
         [
-            "tube -1AS1:1 → -1M1:A has no tube specification; give the medium or the project a default tube, or set it \
-             on the line"
+            "tube -1AS1:1 → -1M1:A has no tube specification. Set a default tube for the medium or the project, or set the specification on the line."
         ]
     );
     assert_eq!(
@@ -728,8 +726,7 @@ fn ew_fl_007_reports_a_tube_without_its_specification() {
             "EW-FL-007"
         ),
         [
-            "tube -1AS1:1 → -1M1:A is 6×4 mm but has no material; give the default tube of its medium or of the \
-             project a material, or set it on the tube"
+            "tube -1AS1:1 → -1M1:A is 6×4 mm but has no material. Set a material for the tube, or for the default tube of the medium or the project."
         ]
     );
     assert_eq!(
@@ -772,8 +769,7 @@ fn ew_fl_010_reports_a_gallery_or_a_port_1_that_nothing_feeds() {
     assert_eq!(
         messages(&terminal(), "EW-FL-010"),
         [
-            "-?U1: no compressed air reaches its valves, because nothing feeds the valve terminal's supply. Draw the \
-             supply line to its supply port, or use Define medium at port there."
+            "-?U1: the valves have no compressed air because the supply of the valve terminal is not connected. Draw the supply line to the supply port, or use Define medium at port there."
         ]
     );
     let mut fx = terminal();
@@ -788,7 +784,7 @@ fn ew_fl_010_reports_a_gallery_or_a_port_1_that_nothing_feeds() {
     assert_eq!(
         messages(&fx, "EW-FL-010"),
         [
-            "-1Q1: no compressed air reaches port 1. Draw the supply line to it, or use Define medium at port there."
+            "-1Q1: port 1 has no compressed air. Draw the supply line to the port, or use Define medium at port there."
         ]
     );
     medium_def(&mut fx, 0x5001, at(V1, 0), AIR);
@@ -837,7 +833,7 @@ fn ew_fl_016_reports_a_tube_by_estimate_or_without_its_length() {
             .map(|f| (f.message(), f.severity))
             .collect::<Vec<_>>(),
         [(
-            "tube -1AS1:1 → -1M1:A is 3 m by estimate: type the length it is cut to".to_owned(),
+            "tube -1AS1:1 → -1M1:A has an estimated length of 3 m. Enter the length it is cut to.".to_owned(),
             ew_checks::Severity::Info
         )]
     );
@@ -860,14 +856,13 @@ fn ew_fl_016_reports_a_tube_by_estimate_or_without_its_length() {
     assert_eq!(
         messages(&circuit(true, false, false), "EW-FL-016"),
         [
-            "tube -1AS1:1 → -1M1:A has no length: type it in the Tube table, or give its two locations an estimate \
-             in Fluid settings…"
+            "tube -1AS1:1 → -1M1:A has no length. Enter it in the Tube table, or enter an estimate for its two locations in Fluid settings…"
         ]
     );
     assert_eq!(
         messages(&circuit(false, true, false), "EW-FL-016"),
         [
-            "tube -1AS1:1 → -1M1:A has no length: type it in the Tube table; -1M1:A has no location for an estimate"
+            "tube -1AS1:1 → -1M1:A has no length, and -1M1:A has no location for an estimate. Enter the length in the Tube table."
         ]
     );
     assert_eq!(

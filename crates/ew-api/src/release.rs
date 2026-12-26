@@ -200,7 +200,7 @@ pub fn role_name(role: &PartyRole) -> String {
     serde_json::to_value(role)
         .ok()
         .and_then(|v| v.as_str().map(str::to_owned))
-        .unwrap_or_else(|| "a role of a newer format".to_owned())
+        .unwrap_or_else(|| "a role from a newer format".to_owned())
 }
 
 /// Where the project's revision stands: the one reading of the current revision and its state that the status bar's

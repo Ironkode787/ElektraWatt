@@ -867,10 +867,7 @@ fn a_terminal_takes_the_modules_its_part_names_beside_its_head() {
     add_module(&mut s, t, None).expect("the second");
     let e = add_module(&mut s, t, None).expect_err("a third is one too many");
     assert!(
-        e.contains(&format!(
-            "{} has 3 modules, more than the 2 its part allows",
-            tag(&s, t)
-        )),
+        e.contains(&format!("{} has 3 modules, but its part allows", tag(&s, t))),
         "{e}"
     );
 }

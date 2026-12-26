@@ -74,8 +74,8 @@ fn a_qet_project_says_what_it_left_out_in_both_languages() {
         .iter()
         .find(|(c, _)| c == "EW-IMP-122")
         .expect("the element without a label");
-    assert!(en122.starts_with("1 element without label: "), "{en122}");
-    assert!(nl122.starts_with("1 element zonder label: "), "{nl122}");
+    assert!(en122.starts_with("1 element without label. "), "{en122}");
+    assert!(nl122.starts_with("1 element zonder label. "), "{nl122}");
     for (_, words) in own.iter().chain(&nl) {
         assert!(
             !words.starts_with("qet-") && !words.contains("{$"),
@@ -111,8 +111,8 @@ fn an_eplan_report_says_what_it_left_out_in_both_languages() {
     reads(
         entries,
         "EW-IMP-002",
-        "the level “x” of “-X1:2” is no number: taken as 1",
-        "de etage “x” van “-X1:2” is geen getal: als 1 genomen",
+        "the level “x” of “-X1:2” is not a number. Level 1 is used.",
+        "de etage “x” van “-X1:2” is geen getal. Etage 1 wordt gebruikt.",
     );
     let input = ImportInput::new("terminals.csv", b"Terminal strip;Terminal\n-X1;PEN\n".to_vec()).unwrap();
     let batch = eplan::report_batch(&input, &map, "terminals-en").unwrap();
@@ -176,8 +176,8 @@ fn a_dxf_drawing_says_which_unit_it_was_read_in_in_both_languages() {
     reads(
         &converted.entries,
         "EW-IMP-251",
-        "The drawing names no unit; it was read in millimetres as chosen.",
-        "De tekening noemt geen eenheid; ze is gelezen in millimeter, zoals gekozen.",
+        "The drawing has no unit. It was read in millimetres, as chosen.",
+        "De tekening heeft geen eenheid. Die is gelezen in millimeter, zoals gekozen.",
     );
     // A converted DWG names its file, as the file is called.
     let dwg = ew_api::dxf::dwg_converted("plan.dwg");
@@ -251,7 +251,7 @@ fn a_set_of_tables_says_which_rows_it_dropped_in_both_languages() {
         &batch.report.entries,
         "EW-IMP-002",
         "row dropped: parent chain is a cycle (devices)",
-        "rij overgeslagen: de keten van bovenliggende items loopt rond (apparaten)",
+        "rij overgeslagen: de bovenliggende items verwijzen in een kring naar elkaar (apparaten)",
     );
 }
 
@@ -301,8 +301,8 @@ fn the_files_each_importer_refuses_are_refused_in_both_languages() {
     let e = ew_caex::read_aml(b"<html/>", &ew_api::import::Limits::default()).unwrap_err();
     refused(
         &e,
-        "unsupported input: the root element is “html”, not `CAEXFile`: this is no AutomationML file",
-        "niet-ondersteunde invoer: het hoofdelement is “html”, niet `CAEXFile`: dit is geen AutomationML-bestand",
+        "unsupported input: the root element is “html”, not `CAEXFile`. This is not an AutomationML file.",
+        "niet-ondersteunde invoer: het hoofdelement is “html”, niet `CAEXFile`. Dit is geen AutomationML-bestand.",
     );
     // An AutomationML file the XML reader refuses: its words, framed as the reader's (review pass 1).
     let e = ew_caex::read_aml(
@@ -314,8 +314,14 @@ fn the_files_each_importer_refuses_are_refused_in_both_languages() {
         ew_api::import::refusal_said(&e, "en-GB"),
         ew_api::import::refusal_said(&e, "nl-NL"),
     );
-    assert!(en.starts_with("malformed input: the XML reader says: "), "{en}");
-    assert!(nl.starts_with("onjuiste invoer: de XML-lezer meldt: "), "{nl}");
+    assert!(
+        en.starts_with("malformed input: the XML cannot be read: "),
+        "{en}"
+    );
+    assert!(
+        nl.starts_with("onjuiste invoer: de XML kan niet worden gelezen: "),
+        "{nl}"
+    );
     // A workbook that is none, and a limit, whose word is the program's.
     let broken = ImportInput::new("list.xlsx", b"PK\x03\x04 not a workbook".to_vec()).unwrap();
     let e = ew_api::catalog::table_columns(&broken, None, &ew_api::catalog::table_limits()).unwrap_err();
@@ -345,7 +351,7 @@ fn the_files_each_importer_refuses_are_refused_in_both_languages() {
     };
     assert_eq!(
         said(not_his(), "en-GB"),
-        "row rejected: “P-1” is not his to change"
+        "row rejected: “P-1” is not one of your own parts"
     );
     assert_eq!(
         said(not_his(), "nl-NL"),
@@ -375,8 +381,8 @@ fn an_eplan_report_without_a_column_the_map_needs_is_refused_in_both_languages()
     assert_eq!(e.say().kind, "refused-report-column-missing");
     refused(
         &e,
-        "malformed input: the map's column “Terminal” (Designation) is not in the table",
-        "onjuiste invoer: de kolom “Terminal” (Aanduiding) van de koppeling staat niet in de tabel",
+        "malformed input: the mapped column “Terminal” (Designation) is not in the table",
+        "onjuiste invoer: de gekoppelde kolom “Terminal” (Aanduiding) staat niet in de tabel",
     );
     // A column the map names that stands twice is refused, as the parts import refuses it; another one may.
     let table = |text: &str| {
@@ -404,11 +410,11 @@ fn a_stopped_importer_and_a_broken_contract_are_worded_in_both_languages() {
     };
     assert_eq!(
         stopped.said("en-GB"),
-        "The importer stopped on an internal error while reading plan.qet; nothing was imported."
+        "The importer stopped on an internal error while reading plan.qet. Nothing was imported."
     );
     assert_eq!(
         stopped.said("nl-NL"),
-        "De importfunctie is gestopt door een interne fout bij het lezen van plan.qet; er is niets geïmporteerd."
+        "De importfunctie is gestopt door een interne fout bij het lezen van plan.qet. Er is niets geïmporteerd."
     );
     let broken = Refusal::Contract {
         file: "plan.qet".to_owned(),
@@ -416,11 +422,11 @@ fn a_stopped_importer_and_a_broken_contract_are_worded_in_both_languages() {
     };
     assert_eq!(
         broken.said("en-GB"),
-        "The import of plan.qet was refused because the records are out of order; nothing was imported."
+        "The import of plan.qet was stopped because the records are out of order. Nothing was imported."
     );
     assert_eq!(
         broken.said("nl-NL"),
-        "De import van plan.qet is geweigerd omdat de records in de verkeerde volgorde staan; er is niets geïmporteerd."
+        "De import van plan.qet is gestopt omdat de records in de verkeerde volgorde staan. Er is niets geïmporteerd."
     );
 }
 
@@ -456,8 +462,8 @@ fn a_refusal_inside_a_finding_is_stored_as_kind_and_arguments_and_reads_in_both_
     reads(
         entries,
         &entry.code.to_string(),
-        "element definition refused: root element <definition> is not an element definition <definition type=\"element\">",
-        "elementdefinitie geweigerd: het hoofdelement <definition> is geen elementdefinitie <definition type=\"element\">",
+        "element definition not imported: root element <definition> is not an element definition <definition type=\"element\">",
+        "elementdefinitie niet geïmporteerd: het hoofdelement <definition> is geen elementdefinitie <definition type=\"element\">",
     );
 
     // An element of a collection that is no definition is listed with the refusal that explains it.
@@ -539,23 +545,23 @@ fn every_way_a_refusal_reaches_a_person_words_it_in_dutch() {
         (
             "a stopped importer",
             Box::new(CatalogError::Refused(Refusal::Panicked { file: "x.csv".to_owned() })),
-            "The importer stopped on an internal error while reading x.csv; nothing was imported.".into(),
-            "De importfunctie is gestopt door een interne fout bij het lezen van x.csv; er is niets geïmporteerd."
+            "The importer stopped on an internal error while reading x.csv. Nothing was imported.".into(),
+            "De importfunctie is gestopt door een interne fout bij het lezen van x.csv. Er is niets geïmporteerd."
                 .into(),
         ),
         // The stop of every importer in its one set of words (review pass 2).
         (
             "a stopped exchange file",
             Box::new(PlcExchangeError::Panicked("tags.xlsx".to_owned())),
-            "The importer stopped on an internal error while reading tags.xlsx; nothing was imported.".into(),
-            "De importfunctie is gestopt door een interne fout bij het lezen van tags.xlsx; er is niets geïmporteerd."
+            "The importer stopped on an internal error while reading tags.xlsx. Nothing was imported.".into(),
+            "De importfunctie is gestopt door een interne fout bij het lezen van tags.xlsx. Er is niets geïmporteerd."
                 .into(),
         ),
         (
             "a stopped round trip",
             Box::new(TableImportError::Panicked("x.csv".to_owned())),
-            "The importer stopped on an internal error while reading x.csv; nothing was imported.".into(),
-            "De importfunctie is gestopt door een interne fout bij het lezen van x.csv; er is niets geïmporteerd."
+            "The importer stopped on an internal error while reading x.csv. Nothing was imported.".into(),
+            "De importfunctie is gestopt door een interne fout bij het lezen van x.csv. Er is niets geïmporteerd."
                 .into(),
         ),
         (
@@ -611,11 +617,11 @@ fn a_member_of_a_map_reads_in_an_import_sentence_as_the_mapping_names_it() {
     ] {
         assert_eq!(
             said(member, "en-GB"),
-            format!("the map's column “EAN” ({en}) is not in the table")
+            format!("the mapped column “EAN” ({en}) is not in the table")
         );
         assert_eq!(
             said(member, "nl-NL"),
-            format!("de kolom “EAN” ({nl}) van de koppeling staat niet in de tabel")
+            format!("de gekoppelde kolom “EAN” ({nl}) staat niet in de tabel")
         );
     }
 }
@@ -651,7 +657,7 @@ fn the_program_s_own_errors_read_in_dutch_with_no_english_in_them() {
             colour_why: ColourWhy::Count,
         }
         .into()),
-        "rij overgeslagen: kolom “colour”: “BKBNRD” is geen kleurcode: een kleur heeft een of twee codes"
+        "rij overgeslagen: kolom “colour”: “BKBNRD”: een kleur heeft een of twee codes"
     );
     assert_eq!(
         nl(TablesSay::RectReversed {
@@ -665,7 +671,7 @@ fn the_program_s_own_errors_read_in_dutch_with_no_english_in_them() {
             image_why: ImageWhy::TooManyPixels,
         }
         .into()),
-        "afbeelding overgeslagen: de afbeelding heeft meer pixels dan een tekening kan tonen; verklein hem in het bronbestand en voeg hem opnieuw toe"
+        "afbeelding overgeslagen: de afbeelding heeft meer pixels dan in een tekening kunnen worden getoond. Verklein de afbeelding in het bronbestand en voeg die opnieuw toe."
     );
     assert_eq!(
         nl(RefuseSay::QetMapCpsCount {
@@ -675,7 +681,7 @@ fn the_program_s_own_errors_read_in_dutch_with_no_english_in_them() {
             count: 1u32.into(),
         }
         .into()),
-        "symbol-map.csv, regel 2: coil.elmt heeft 2 aansluitingen; de rij noemt 1 aansluitpunt"
+        "symbol-map.csv, regel 2: coil.elmt heeft 2 aansluitingen. De rij heeft 1 aansluitpunt."
     );
 }
 
@@ -693,11 +699,11 @@ fn a_source_key_a_refused_drawing_and_a_parts_error_read_in_dutch() {
     assert!(matches!(e, CatalogError::SourceKey(_)));
     assert_eq!(
         e.said("nl-NL"),
-        "“a b/c” is geen bronsleutel (1 tot 64 van a-z, 0-9, `-`, `_`, `.`; niet beginnend met `.`)"
+        "“a b/c” is geen bronsleutel (1 tot 64 tekens: a-z, 0-9, `-`, `_`, `.`, maar geen `.` als eerste teken)"
     );
     assert_eq!(
         e.said("en-GB"),
-        "“a b/c” is not a source key (1 to 64 of a-z, 0-9, `-`, `_`, `.`; not starting with `.`)"
+        "“a b/c” is not a source key (1 to 64 characters: a-z, 0-9, `-`, `_`, `.`, but not `.` as the first character)"
     );
     assert_eq!(
         DxfError::Cache.said("nl-NL"),
@@ -954,8 +960,8 @@ fn a_tab_in_a_catalogue_cell_is_refused_with_its_reason_in_both_languages() {
             "rij geweigerd: het artikelnummer “T\t3” is geen identificatie: de identificatie bevat een stuurteken",
         ),
         (
-            "row rejected: column “In”: the number of “99999999999999999999 A” does not read: it is out of range",
-            "rij geweigerd: kolom “In”: het getal van “99999999999999999999 A” is niet te lezen: het ligt buiten het bereik",
+            "row rejected: column “In”: the number in “99999999999999999999 A” is not valid: it is out of range",
+            "rij geweigerd: kolom “In”: het getal in “99999999999999999999 A” is ongeldig: het ligt buiten het bereik",
         ),
     ] {
         assert!(en.iter().any(|w| w == en_words), "{en_words} in {en:#?}");

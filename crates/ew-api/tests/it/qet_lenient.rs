@@ -669,7 +669,7 @@ fn unlabelled_elements_are_reported_with_their_own_code() {
     assert_eq!(
         entries(&imported, "EW-IMP-122"),
         [
-            "1 element without label: its device tag carries the element's prefix letter, else that of what it is (“A” where nothing tells it), and is numbered on import; the page prints no tag for it, as QET prints none"
+            "1 element without label. The device tag gets the prefix letter of the element or else of its kind (“A” if unknown) and is numbered on import. The tag is not printed on the page, as in QET."
         ],
         "{}",
         all_entries(&imported)
@@ -698,7 +698,7 @@ fn unlabelled_elements_are_reported_with_their_own_code() {
     assert_eq!(
         entries(&imported, "EW-IMP-122"),
         [
-            "2 elements without label: device tags carry the element's prefix letter, else that of what it is (“A” where nothing tells it), and are numbered on import; the page prints no tag for them, as QET prints none"
+            "2 elements without label. The device tags get the prefix letter of the element or else of its kind (“A” if unknown) and are numbered on import. The tags are not printed on the page, as in QET."
         ],
         "{}",
         all_entries(&imported)

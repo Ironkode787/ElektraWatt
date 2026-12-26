@@ -626,7 +626,7 @@ fn a_cable_wired_as_a_lead_is_asked_for_its_part_or_its_tick() {
     let (words, fix) = of(&s, cable);
     assert!(
         words[0].ends_with(
-            "Choose one in its Properties (Part), or, if the cable comes with +FLD-201B1, tick Pre-assembled."
+            "Choose one in Properties (Part). If the cable comes with +FLD-201B1, tick Pre-assembled instead."
         ),
         "{words:?}"
     );
@@ -842,7 +842,7 @@ fn the_loose_wires_of_a_sensor_are_named_until_they_are_its_lead() {
     let all = said(&s);
     assert_eq!(all.len(), 2, "{all:?}");
     for t in SENSORS {
-        let start = format!("the wires from -X1041 to +FLD{t} are in no cable: ");
+        let start = format!("the wires from -X1041 to +FLD{t} are not in a cable: ");
         assert!(all.iter().any(|x| x.starts_with(&start)), "{all:?}");
     }
     let report = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
@@ -1042,7 +1042,7 @@ fn a_ticked_cable_from_the_reel_is_named_with_its_part() {
     };
     assign(&mut s, reel);
     let all = said(&s);
-    let start = format!("{name} is ticked Pre-assembled, but its part OWN-REEL is sold by the metre: ");
+    let start = format!("{name} is set to Pre-assembled, but part OWN-REEL is sold by the metre. ");
     assert!(all.len() == 1 && all[0].starts_with(&start), "{all:?}");
     let report = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
     let fix = (report.findings.iter())
@@ -1059,7 +1059,7 @@ fn a_ticked_cable_from_the_reel_is_named_with_its_part() {
     assert_eq!(said(&s), Vec::<String>::new());
     set(&mut s, cable, "cable.length", json!("from_part"));
     assert!(
-        said(&s)[0].contains("takes its length from its part"),
+        said(&s)[0].contains("has the fixed length of its part"),
         "{:?}",
         said(&s)
     );

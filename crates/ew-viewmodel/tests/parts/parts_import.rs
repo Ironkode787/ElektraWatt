@@ -670,7 +670,7 @@ fn an_older_saved_map_naming_a_field_no_column_fills_is_read_without_it() {
         .to_owned();
     assert!(
         toast.starts_with("The column mapping saved for example-parts leaves out a column: ")
-            && toast.ends_with(", so no column can fill it.")
+            && toast.ends_with(" and cannot be mapped to a column.")
             && !toast.contains("mech.rail_offset"),
         "{toast}"
     );

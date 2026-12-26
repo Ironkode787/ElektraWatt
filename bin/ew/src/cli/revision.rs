@@ -840,7 +840,7 @@ mod tests {
         assert!(
             shown
                 .lines()
-                .any(|l| l.starts_with("error EW-REL-001 ") && l.contains("checker not set")),
+                .any(|l| l.starts_with("error EW-REL-001 ") && l.contains("no checker is set")),
             "{shown}"
         );
         assert!(shown.lines().any(|l| l.starts_with("error EW-POT-")), "{shown}");

@@ -144,7 +144,7 @@ fn the_pins_a_card_part_gains_wait_for_draw_the_rest() {
         station: Some(station),
         ..StationTab::default()
     };
-    let todo = format!("{:?}", s.station_shown_of(&tab).expect("the view").todo);
+    let todo = format!("{:?}", s.station_shown_of(&tab).expect("its view").todo);
     assert!(todo.contains("plc.card_rest"), "{todo}");
     let all = schematic(&s);
     done(&mut s, "plc.card_rest", json!({"card": card.to_string()}));
@@ -184,8 +184,7 @@ fn a_pin_a_card_part_loses_leaves_its_share_only() {
     assert_eq!(out, Outcome::Done);
     let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
     assert!(
-        toast.contains("(1, 2, 3 \u{2026} 32) stays as it is in this project")
-            && toast.contains("channel 24"),
+        toast.contains("(1, 2, 3 … 32) stays unchanged in this project") && toast.contains("channel 24"),
         "{toast}"
     );
     done(&mut s, "parts.back", json!({"discard": true}));
@@ -387,7 +386,7 @@ fn the_rest_of_a_card_drawn_in_part_goes_after_its_last_page() {
         station: Some(station),
         ..StationTab::default()
     };
-    let todo = format!("{:?}", s.station_shown_of(&tab).expect("the view").todo);
+    let todo = format!("{:?}", s.station_shown_of(&tab).expect("its view").todo);
     assert!(
         todo.contains("Some channels of ") && todo.contains("plc.card_rest"),
         "its line under To do offers the rest: {todo}"
@@ -401,7 +400,7 @@ fn the_rest_of_a_card_drawn_in_part_goes_after_its_last_page() {
     let at = |f: &str| order.iter().position(|x| x == f);
     assert!(at(&made[0].0) > at(last), "after the card's last page: {order:?}");
     assert!(made[0].1.starts_with("PLC 32 DI "), "{made:?}");
-    let todo = format!("{:?}", s.station_shown_of(&tab).expect("the view").todo);
+    let todo = format!("{:?}", s.station_shown_of(&tab).expect("its view").todo);
     assert!(!todo.contains("Some channels of "), "nothing waits: {todo}");
     done(&mut s, "edit.undo", Value::Null);
     assert_eq!(schematic(&s), pages, "one undo takes the page back");
@@ -740,7 +739,7 @@ fn a_share_deleted_on_its_page_leaves_the_page() {
         station: Some(station),
         ..StationTab::default()
     };
-    let todo = format!("{:?}", s.station_shown_of(&tab).expect("the view").todo);
+    let todo = format!("{:?}", s.station_shown_of(&tab).expect("its view").todo);
     assert!(
         todo.contains("plc.card_rest"),
         "its channels wait for Draw the rest: {todo}"

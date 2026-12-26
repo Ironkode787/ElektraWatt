@@ -173,14 +173,14 @@ fn import_outline_reports_what_it_took_as_chosen() {
     assert_eq!(
         report(&s),
         Some(vec![
-            "The drawing names no unit; it was read in millimetres as chosen.".to_owned()
+            "The drawing has no unit. It was read in millimetres, as chosen.".to_owned()
         ])
     );
     done(&mut s, "view.language", json!({"value": "nl"}));
     assert_eq!(
         report(&s),
         Some(vec![
-            "De tekening noemt geen eenheid; ze is gelezen in millimeter, zoals gekozen.".to_owned()
+            "De tekening heeft geen eenheid. Die is gelezen in millimeter, zoals gekozen.".to_owned()
         ])
     );
     done(

@@ -386,7 +386,7 @@ pub fn import_part_outline(
             ew_schema::LibDocument::Part(p) if p.item.part_number.as_str() == part_number => Some(p),
             _ => None,
         })
-        .ok_or_else(|| format!("The library holds no part {part_number}."))?;
+        .ok_or_else(|| format!("The library does not contain a part {part_number}."))?;
     let mut part = doc.clone();
     part.version = ew_schema::next_patch(&doc.version)
         .ok_or_else(|| format!("The part {part_number} has no version that can be raised."))?;

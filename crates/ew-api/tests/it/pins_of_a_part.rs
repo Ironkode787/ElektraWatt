@@ -488,7 +488,7 @@ fn a_point_called_as_the_part_prints_it_is_that_pin() {
             .map(|f| f.message().to_string())
             .collect();
         let says = said.map(|[drawn, printed]| {
-            format!("-K1 is drawn with {drawn}, and the lists print the pins of its part there: {printed}.")
+            format!("-K1 is drawn with {drawn}, but the lists show the pins of its part: {printed}.")
         });
         let right = match &says {
             Some(says) => told && finding.len() == 1 && finding[0].starts_with(says.as_str()),

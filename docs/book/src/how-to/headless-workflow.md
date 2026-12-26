@@ -46,8 +46,8 @@ first argument.
 
 ```console
 $ ew check fixtures/sample/sample.ew
-info EW-FL-004 120004 +CAB-201K1-Q3: -201K1: position 3 holds a spare valve, -201K1-Q3
-info EW-FL-004 120004 +CAB-201K1-Q4: -201K1: position 4 holds a spare valve, -201K1-Q4
+info EW-FL-004 120004 +CAB-201K1-Q3: -201K1: position 3 has spare valve -201K1-Q3
+info EW-FL-004 120004 +CAB-201K1-Q4: -201K1: position 4 has spare valve -201K1-Q4
 0 errors, 0 warnings, 2 infos, 0 waived
 pre-delivery: 0 errors, 0 warnings, 2 infos, 0 waived
 ```

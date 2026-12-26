@@ -272,7 +272,7 @@ fn a_mark_dropped_on_a_pin_joins_it_and_one_left_beside_it_is_told_and_joined_by
         })
         .expect("the pin's message");
     assert!(
-        row.cells[2].contains("and the mark +24V stands right beside it without joining it"),
+        row.cells[2].contains("and the mark +24V is right next to it but is not connected"),
         "{:?}",
         row.cells
     );

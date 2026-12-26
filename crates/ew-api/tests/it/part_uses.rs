@@ -354,7 +354,7 @@ fn a_removed_block_takes_its_placement_and_a_part_added_after_waits() {
         assert_eq!(lay001.len(), 1, "{lay001:?}");
         assert!(
             lay001[0].starts_with(&format!(
-                "+CAB-102F1 with its part EW-GEN-MCB-1 (added part {m}) is not placed"
+                "+CAB-{m}02F1 with part EW-GEN-MCB-1 (added part 1) is not placed"
             )),
             "{lay001:?}"
         );
@@ -465,8 +465,7 @@ fn a_placement_naming_a_use_the_device_lacks_realises_nothing() {
     };
     assert_eq!(
         found.message(),
-        "the placement of +CAB-102F1 realises part EW-GEN-MCB-4 (added part 7), which the device no longer uses or another \
-         of its placements realises; place the device with one of its parts, or give it the part back"
+        "the placement of +CAB-102F1 uses part EW-GEN-MCB-4 (added part 7), which the device no longer has or which is already placed. Place the device with one of its parts, or assign the part to it again."
     );
     // Its Realised part row names the use as EW-LAY-003 does.
     let sheet = blocks.s.property_sheet(&[leftover.as_uuid()]);
@@ -963,7 +962,7 @@ fn a_part_added_after_the_part_is_cleared_stands_beside_the_device_place() {
             .collect();
         assert_eq!(lay001.len(), 1, "{lay001:?}");
         assert!(
-            lay001[0].starts_with(&format!("+CAB-102F1 with its part {number} is not placed")),
+            lay001[0].starts_with(&format!("+CAB-102F1 with part {number} is not placed")),
             "{lay001:?}"
         );
 
@@ -1175,7 +1174,7 @@ fn the_two_blocks_read_apart_and_the_realised_part_chooses_one() {
             .map(ew_checks::Finding::message)
             .collect();
         for n in [n1, n2] {
-            let named = format!("+CAB-102F1 with its part {number} (added part {n}) is not placed");
+            let named = format!("+CAB-102F1 with part {number} (added part {n}) is not placed");
             assert!(
                 lay001.iter().any(|m| m.starts_with(&named)),
                 "{named}: {lay001:?}"

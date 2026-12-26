@@ -42,7 +42,7 @@ fn core033_cases() {
                 );
                 assert!(
                     f[0].message().ends_with(
-                        "has no length yet: type it in its Properties, or route the cable in the layout"
+                        "has no length yet. Enter it in Properties, or route the cable in the layout."
                     ),
                     "case {c}: {}",
                     f[0].message()
@@ -92,7 +92,7 @@ fn core047_reports_a_device_whose_functions_are_not_drawn() {
     );
     assert!(
         f[0].message()
-            .ends_with("is not drawn on any page, so its tag shows ? where the page number belongs. Draw it on a page, or delete it if it is not needed."),
+            .ends_with("is not drawn on any page. Its tag shows ? instead of the page number. Draw it on a page, or delete it if it is not needed."),
         "{}",
         f[0].message()
     );
@@ -127,13 +127,12 @@ fn core047_reports_a_cable_that_connects_nothing() {
     assert_eq!(targets(&f[0]), [(Kind::Device, uid(0x6000))]);
     assert!(
         f[0].message().ends_with(
-            "W1 connects nothing: no wire is on its cores, and the lists still count it. Put wires on its cores, or \
-             delete it."
+            "W1 has no wires on its cores, but is still counted in the lists. Put wires on the cores, or delete the cable."
         ),
         "{}",
         f[0].message()
     );
-    assert!(dutch(&loose, "EW-CORE-047")[0].contains("W1 verbindt niets: op zijn aders zit geen draad"));
+    assert!(dutch(&loose, "EW-CORE-047")[0].contains("W1 heeft geen draden op de aders"));
     let release = release_findings_of(&loose, "EW-CORE-047");
     assert_eq!(
         release.iter().map(|f| f.severity).collect::<Vec<_>>(),
@@ -210,7 +209,7 @@ fn core051_cases() {
                     // Where it stands and what it lacks: a source its targets.
                     assert!(
                         f[0].message().contains(
-                            "is a source without a target: place a target where the potential arrives"
+                            "is a source without a target. Place a target where the potential arrives"
                         ),
                         "case {c}: {}",
                         f[0].message()
@@ -303,15 +302,13 @@ fn core052_cases() {
                     // The remedy in words, no ID tie-break.
                     assert_eq!(
                         f[0].message(),
-                        "interruption point X: 2 source points and no star source; set all but one to target, or \
-                         flag one as the star source",
+                        "interruption point X: there are 2 source points and no star source. Set all but one to target, or flag one as the star source.",
                         "case {c}"
                     );
                     // The finding's own arguments word it in Dutch.
                     assert_eq!(
                         ew_checks::messages::render(&f[0], "nl-NL"),
-                        "onderbrekingspunt X: 2 bronpunten en geen sterbron; maak ze op één na tot doel, of markeer \
-                         er één als sterbron",
+                        "onderbrekingspunt X: er zijn 2 bronpunten en geen sterbron. Maak ze op één na tot doel, of markeer er één als sterbron.",
                         "case {c}"
                     );
                 },
@@ -321,12 +318,12 @@ fn core052_cases() {
                 assert_eq!(f[0].discriminator, "star-source", "case {c}");
                 assert_eq!(
                     f[0].message(),
-                    "interruption point X: 2 points are flagged as star source; keep the flag on one of them",
+                    "interruption point X: 2 points are flagged as star source. Keep the flag on one of them.",
                     "case {c}"
                 );
                 assert_eq!(
                     ew_checks::messages::render(&f[0], "nl-NL"),
-                    "onderbrekingspunt X: 2 punten zijn als sterbron gemarkeerd; laat de markering op één ervan staan",
+                    "onderbrekingspunt X: 2 punten zijn als sterbron gemarkeerd. Laat de markering op één ervan staan.",
                     "case {c}"
                 );
             }),

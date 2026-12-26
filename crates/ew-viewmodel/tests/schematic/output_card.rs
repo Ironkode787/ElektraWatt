@@ -64,7 +64,9 @@ fn an_output_card_says_what_its_outputs_give() {
     let voltage: Vec<&String> = said.iter().filter(|m| m.contains("no voltage")).collect();
     assert_eq!(voltage.len(), 1, "{said:?}");
     assert!(
-        voltage[0].ends_with("Set what the output gives in Parts, at the card's pins."),
+        voltage[0].ends_with(
+            "cannot be checked for the project. Enter the output voltage in Parts, at the pins of the card."
+        ),
         "{}",
         voltage[0]
     );

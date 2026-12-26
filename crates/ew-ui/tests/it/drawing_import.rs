@@ -98,13 +98,13 @@ fn an_imported_outline_counts_its_line_and_opens_its_import_report() {
             "en",
             "imported from a DXF drawing, 1 line",
             "Import report (1)",
-            "The drawing names no unit; it was read in millimetres as chosen.",
+            "The drawing has no unit. It was read in millimetres, as chosen.",
         ),
         (
             "nl",
             "geïmporteerd uit een DXF-tekening, 1 lijn",
             "Importrapport (1)",
-            "De tekening noemt geen eenheid; ze is gelezen in millimeter, zoals gekozen.",
+            "De tekening heeft geen eenheid. Die is gelezen in millimeter, zoals gekozen.",
         ),
     ] {
         let mut h = support::harness(&tmp, Scripted::default(), None);

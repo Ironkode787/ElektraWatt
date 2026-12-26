@@ -174,15 +174,15 @@ fn ew_fl_001_lists_the_open_working_ports() {
         [
             (
                 Severity::Warning,
-                "-1Q1: working ports 2 and 4 are open; connect, plug or blank them".to_owned()
+                "-1Q1: working ports 2 and 4 are open. Connect, plug or blank them.".to_owned()
             ),
             (
                 Severity::Warning,
-                "-1Q2: working port 4 is open; connect, plug or blank it".to_owned()
+                "-1Q2: working port 4 is open. Connect, plug or blank it.".to_owned()
             ),
             (
                 Severity::Warning,
-                "-1Q4: working port 2 is open; connect, plug or blank it".to_owned()
+                "-1Q4: working port 2 is open. Connect, plug or blank it.".to_owned()
             ),
         ]
     );
@@ -190,15 +190,15 @@ fn ew_fl_001_lists_the_open_working_ports() {
     assert_eq!(
         dutch(&fx.build(), "EW-FL-001"),
         [
-            "-1Q1: werkpoorten 2 en 4 zijn open; sluit ze aan, zet er een blindstop op of blind ze af",
-            "-1Q2: werkpoort 4 is open; sluit hem aan, zet er een blindstop op of blind hem af",
-            "-1Q4: werkpoort 2 is open; sluit hem aan, zet er een blindstop op of blind hem af",
+            "-1Q1: werkpoorten 2 en 4 zijn open. Sluit ze aan, zet er een blindstop op of blind ze af.",
+            "-1Q2: werkpoort 4 is open. Sluit hem aan, zet er een blindstop op of blind hem af.",
+            "-1Q4: werkpoort 2 is open. Sluit hem aan, zet er een blindstop op of blind hem af.",
         ]
     );
     assert_eq!(
         ew_checks::messages::hint("EW-FL-001", "nl-NL").as_deref(),
         Some(
-            "Teken de werkleiding, of sluit de poort af: met een blindstop, met een geluiddemper of afgeblind."
+            "Teken de werkleiding, of sluit de poort af met een blindstop, een geluiddemper of een afblinding."
         )
     );
 }
@@ -228,11 +228,11 @@ fn ew_fl_002_reports_excess_and_unbound_coils() {
             ),
             (
                 Severity::Error,
-                "-1Q4: channel 6 of -1U3 drives a coil that the part does not declare".to_owned()
+                "-1Q4: channel 6 of -1U3 is bound to a coil that the part does not have".to_owned()
             ),
             (
                 Severity::Warning,
-                "-1Q4: no PLC output drives solenoid 14; bind one to it".to_owned()
+                "-1Q4: solenoid 14 is not bound to a PLC output. Bind one to it.".to_owned()
             ),
         ]
     );
@@ -255,13 +255,10 @@ fn ew_fl_004_lists_spare_valves_and_blanking_plates() {
     assert_eq!(
         messages(&fx, "EW-FL-004"),
         [
+            (Severity::Info, "-1U3: position 2 has spare valve -1Q2".to_owned()),
             (
                 Severity::Info,
-                "-1U3: position 2 holds a spare valve, -1Q2".to_owned()
-            ),
-            (
-                Severity::Info,
-                "-1U3: position 3 is closed by a blanking plate, -?Q3".to_owned()
+                "-1U3: position 3 is closed with blanking plate -?Q3".to_owned()
             ),
         ]
     );
@@ -269,8 +266,8 @@ fn ew_fl_004_lists_spare_valves_and_blanking_plates() {
     assert_eq!(
         dutch(&fx.build(), "EW-FL-004"),
         [
-            "-1U3: positie 2 bevat een reserveventiel, -1Q2",
-            "-1U3: positie 3 is afgesloten met een blindplaat, -?Q3",
+            "-1U3: positie 2 bevat reserveventiel -1Q2",
+            "-1U3: positie 3 is afgesloten met blindplaat -?Q3",
         ]
     );
     assert_eq!(
@@ -281,7 +278,7 @@ fn ew_fl_004_lists_spare_valves_and_blanking_plates() {
         (
             Some("Posities in reserve"),
             Some(
-                "Houd het reserveventiel of de blindplaat bewust, of plaats een gebruikt ventiel op de positie."
+                "Laat het reserveventiel of de blindplaat staan, of plaats een ventiel dat in gebruik is op de positie."
             )
         )
     );
@@ -302,7 +299,7 @@ fn ew_fl_011_reports_a_drives_link_against_the_lines() {
         messages(&fx, "EW-FL-011"),
         [(
             Severity::Warning,
-            "-1Q1 drives -1M1, but its working-port lines reach -1M2".to_owned()
+            "-1Q1 drives -1M1, but its working lines go to -1M2".to_owned()
         )]
     );
     // the line to the linked cylinder: none
@@ -333,11 +330,11 @@ fn ew_fl_013_reports_the_occupancy_defects() {
             ),
             (
                 Severity::Warning,
-                "-1U3: position 2 is empty; fit a valve, or a blanking plate (right-click the position: Blanking plate)".to_owned()
+                "-1U3: position 2 is empty. Fit a valve, or right-click the position and choose Blanking plate.".to_owned()
             ),
             (
                 Severity::Warning,
-                "-1U3: position 4 is empty; fit a valve, or a blanking plate (right-click the position: Blanking plate)".to_owned()
+                "-1U3: position 4 is empty. Fit a valve, or right-click the position and choose Blanking plate.".to_owned()
             ),
             (
                 Severity::Error,
@@ -345,19 +342,19 @@ fn ew_fl_013_reports_the_occupancy_defects() {
             ),
             (
                 Severity::Warning,
-                "-1U4: position 1 is empty; fit a valve, or a blanking plate (right-click the position: Blanking plate)".to_owned()
+                "-1U4: position 1 is empty. Fit a valve, or right-click the position and choose Blanking plate.".to_owned()
             ),
             (
                 Severity::Warning,
-                "-1U4: position 2 is empty; fit a valve, or a blanking plate (right-click the position: Blanking plate)".to_owned()
+                "-1U4: position 2 is empty. Fit a valve, or right-click the position and choose Blanking plate.".to_owned()
             ),
             (
                 Severity::Warning,
-                "-1U4: position 3 is empty; fit a valve, or a blanking plate (right-click the position: Blanking plate)".to_owned()
+                "-1U4: position 3 is empty. Fit a valve, or right-click the position and choose Blanking plate.".to_owned()
             ),
             (
                 Severity::Warning,
-                "-1U4: position 4 is empty; fit a valve, or a blanking plate (right-click the position: Blanking plate)".to_owned()
+                "-1U4: position 4 is empty. Fit a valve, or right-click the position and choose Blanking plate.".to_owned()
             ),
         ]
     );
@@ -367,13 +364,13 @@ fn ew_fl_013_reports_the_occupancy_defects() {
         [
             "-1U1: positie 1 bevat zowel -1U3 als -1U4",
             "-1U3: positie 1 bevat zowel -1Q1 als -1Q2",
-            "-1U3: positie 2 is leeg; plaats een ventiel, of een blindplaat (rechtsklik op de positie: Blindplaat)",
-            "-1U3: positie 4 is leeg; plaats een ventiel, of een blindplaat (rechtsklik op de positie: Blindplaat)",
+            "-1U3: positie 2 is leeg. Plaats een ventiel, of klik met rechts op de positie en kies Blindplaat.",
+            "-1U3: positie 4 is leeg. Plaats een ventiel, of klik met rechts op de positie en kies Blindplaat.",
             "-1U3: positie 5 ligt buiten de 4 ventielposities",
-            "-1U4: positie 1 is leeg; plaats een ventiel, of een blindplaat (rechtsklik op de positie: Blindplaat)",
-            "-1U4: positie 2 is leeg; plaats een ventiel, of een blindplaat (rechtsklik op de positie: Blindplaat)",
-            "-1U4: positie 3 is leeg; plaats een ventiel, of een blindplaat (rechtsklik op de positie: Blindplaat)",
-            "-1U4: positie 4 is leeg; plaats een ventiel, of een blindplaat (rechtsklik op de positie: Blindplaat)",
+            "-1U4: positie 1 is leeg. Plaats een ventiel, of klik met rechts op de positie en kies Blindplaat.",
+            "-1U4: positie 2 is leeg. Plaats een ventiel, of klik met rechts op de positie en kies Blindplaat.",
+            "-1U4: positie 3 is leeg. Plaats een ventiel, of klik met rechts op de positie en kies Blindplaat.",
+            "-1U4: positie 4 is leeg. Plaats een ventiel, of klik met rechts op de positie en kies Blindplaat.",
         ]
     );
 }
@@ -397,14 +394,14 @@ fn ew_fl_013_prevents_a_valve_outside_or_at_a_held_position() {
     };
     assert_eq!(
         messages(&moved),
-        ["-1U3: position 6 is outside its 4 valve positions; free positions: 2, 3, 4"]
+        ["-1U3: position 6 is outside its 4 valve positions. Free positions: 2, 3, 4."]
     );
     let nl = ew_checks::prevent(&Q::new(&before), &Q::new(&moved.build()), &touched);
     assert_eq!(
         nl.iter()
             .map(|f| ew_checks::messages::render(f, "nl-NL"))
             .collect::<Vec<_>>(),
-        ["-1U3: positie 6 ligt buiten de 4 ventielposities; vrije posities: 2, 3, 4"]
+        ["-1U3: positie 6 ligt buiten de 4 ventielposities. Vrije posities: 2, 3, 4."]
     );
     let mut held = fx.clone();
     valve(&mut held, V2, 2, 1, None);

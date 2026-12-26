@@ -207,7 +207,7 @@ fn the_station_view_changes_the_parts() {
         "plc.rack_select",
         json!({"module": t.to_string(), "position": k, "to": true}),
     );
-    let shown = s.station_shown().expect("the view");
+    let shown = s.station_shown().expect("its view");
     let v53 = (shown.catalogue.iter())
         .find(|p| p.number == "EW-GEN-VLV-53")
         .map(|p| p.copy)
@@ -316,7 +316,7 @@ fn two_parts_on_one_page_are_listed_shown_and_mended() {
     let (key, message) = rows[0].clone();
     assert!(
         message.ends_with(&format!(
-            " has two parts on {second}: each part stands on a fluid page of its own"
+            " has two parts on {second}. Each part needs its own fluid page."
         )),
         "{message}"
     );

@@ -682,7 +682,7 @@ fn a_release_package_with_an_open_error_is_refused_naming_it() {
     match s.package_job(&ask()) {
         Err(e @ PackageError::Refused(_)) => {
             let english = e.to_string();
-            assert!(english.contains("no longer hold"), "{english}");
+            assert!(english.contains("are out of"), "{english}");
             assert!(
                 english.contains("stop a release package") || english.contains("stops a release package")
             );
@@ -691,7 +691,7 @@ fn a_release_package_with_an_open_error_is_refused_naming_it() {
                 dutch.contains("houd") && dutch.contains("vrijgavepakket tegen: "),
                 "{dutch}"
             );
-            assert!(!dutch.contains("no longer hold"), "{dutch}");
+            assert!(!dutch.contains("are out of"), "{dutch}");
         }
         other => panic!("refused: {other:?}"),
     }

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The CSV exports of a project without their blocks (FR-REP-005): a project that holds no parts summary or cable
+//! The CSV exports of a project without their blocks (FR-REP-005): a project that does not contain a parts summary or cable
 //! overview block has no block rows to export. The assembly mode of the parts list and the break marks of an assembly's
 //! overview are `ew-derive`'s `bom.rs` and `fixture_tables.rs`.
 

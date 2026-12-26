@@ -16,7 +16,7 @@ fn slot_one(s: &ShellModel) -> (Option<String>, Option<String>, Vec<String>) {
     let row = view.rows.iter().find(|r| r.slot == 1).expect("slot 1");
     let symbols = s
         .station_shown()
-        .expect("the view")
+        .expect("its view")
         .channels
         .iter()
         .map(|c| c.symbol.clone())
@@ -121,7 +121,7 @@ fn move_to_page_puts_a_drawn_card_on_another_page_as_the_same_card() {
     let tmp = Tmp::new("card-move-page");
     let mut s = new_project(&tmp);
     let station = card_on_120(&mut s);
-    let channel = s.station_shown().expect("the view").channels[0]
+    let channel = s.station_shown().expect("its view").channels[0]
         .channel
         .to_string();
     done(

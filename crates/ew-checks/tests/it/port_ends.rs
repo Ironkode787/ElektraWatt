@@ -173,15 +173,13 @@ fn a_joint_that_fits_and_parts_that_say_nothing_have_no_finding() {
     assert_eq!(
         messages(&fx, "EW-FL-032"),
         [
-            "OWN-FCV-7 (-1R1) is counted as a part in the line, with a tube and a fitting at both ports. If it screws into \
-          the cylinder, choose External thread for that port in Parts; if not, Internal thread."
+            "OWN-FCV-7 (-1R1) is counted as a part in the line, with a tube and a fitting at both ports. If it screws into the cylinder, choose External thread for that port in Parts. Otherwise, choose Internal thread."
         ]
     );
     assert_eq!(
         dutch(&fx.build(), "EW-FL-032"),
         [
-            "OWN-FCV-7 (-1R1) telt als een onderdeel in de leiding, met een slang en een koppeling aan beide poorten. Gaat \
-          het in de cilinder, kies dan in Artikelen Buitendraad voor die poort; zo niet, Binnendraad."
+            "OWN-FCV-7 (-1R1) telt als een onderdeel in de leiding, met een slang en een koppeling aan beide poorten. Wordt het in de cilinder geschroefd, kies dan in Artikelen Buitendraad voor die poort. Kies anders Binnendraad."
         ]
     );
     let f = &findings_of(&fx.build(), "EW-FL-032")[0];
@@ -204,11 +202,11 @@ fn a_joint_that_does_not_fit_is_said_once() {
     let fx = circuit(&p, 1);
     assert_eq!(
         messages(&fx, "EW-FL-031"),
-        ["Port 2 of -1R1 (G1/8) does not fit port A of -1M1 (G1/4): the threads differ."]
+        ["Port 2 of -1R1 (G1/8) does not fit port A of -1M1 (G1/4). The threads are different."]
     );
     assert_eq!(
         dutch(&fx.build(), "EW-FL-031"),
-        ["Poort 2 van -1R1 (G1/8) past niet in poort A van -1M1 (G1/4): de schroefdraad verschilt."]
+        ["Poort 2 van -1R1 (G1/8) past niet in poort A van -1M1 (G1/4). De schroefdraad verschilt."]
     );
     // The case of a thread is no difference.
     p.cylinder = port("A", None, json!({"thread": "g1/8"}));
@@ -217,7 +215,7 @@ fn a_joint_that_does_not_fit_is_said_once() {
     assert_eq!(
         messages(&circuit(&p, 1), "EW-FL-031"),
         [
-            "Port 2 of -1R1 has an external thread and port A of -1M1 is a push-in for a tube: it does not screw in."
+            "Port 2 of -1R1 has an external thread, but port A of -1M1 is a push-in for a tube. They do not fit together."
         ]
     );
     // A size that is not given says nothing.
@@ -230,14 +228,13 @@ fn a_joint_that_does_not_fit_is_said_once() {
     assert_eq!(
         messages(&fx, "EW-FL-031"),
         [
-            "-1R1 is screwed into port 4 of -1Q1, away from the cylinder: Turn it round to screw it into port A of -1M1."
+            "-1R1 is screwed into port 4 of -1Q1, away from the cylinder. Use Turn it round to screw it into port A of -1M1."
         ]
     );
     assert_eq!(
         dutch(&fx.build(), "EW-FL-031"),
         [
-            "-1R1 is in poort 4 van -1Q1 geschroefd, weg van de cilinder: kies Omdraaien om het in poort A van -1M1 te \
-          schroeven."
+            "-1R1 is in poort 4 van -1Q1 geschroefd, weg van de cilinder. Kies Omdraaien om het in poort A van -1M1 te schroeven."
         ]
     );
 }
@@ -269,15 +266,13 @@ fn an_end_that_goes_in_and_meets_no_port_is_said() {
     assert_eq!(
         messages(&fx, "EW-FL-031"),
         [
-            "Port 2 of -1R1 screws into a port and stands at port 4 of -1Q1, away from the cylinder: Turn it round to screw \
-          it into port A of -1M1."
+            "Port 2 of -1R1 must be screwed into a port, but is at port 4 of -1Q1, away from the cylinder. Use Turn it round to screw it into port A of -1M1."
         ]
     );
     assert_eq!(
         dutch(&fx.build(), "EW-FL-031"),
         [
-            "Poort 2 van -1R1 gaat in een poort en zit aan poort 4 van -1Q1, weg van de cilinder: kies Omdraaien om het in \
-          poort A van -1M1 te schroeven."
+            "Poort 2 van -1R1 moet in een poort worden geschroefd, maar zit aan poort 4 van -1Q1, weg van de cilinder. Kies Omdraaien om het in poort A van -1M1 te schroeven."
         ]
     );
     let own = || json!({"frozen": "201.12"});
@@ -285,14 +280,13 @@ fn an_end_that_goes_in_and_meets_no_port_is_said() {
     assert_eq!(
         messages(&fx, "EW-FL-031"),
         [
-            "Port 2 of -1R1 screws into a port and tube 201.12 is drawn at it: Screw it in, or give that end a fitting for it."
+            "Port 2 of -1R1 screws into a port, but tube 201.12 is drawn at it. Use Screw it in, or choose a fitting for that end."
         ]
     );
     assert_eq!(
         dutch(&fx.build(), "EW-FL-031"),
         [
-            "Poort 2 van -1R1 gaat in een poort en slang 201.12 is erop getekend: kies Inschroeven of geef dat einde een \
-          koppeling die erop past."
+            "Poort 2 van -1R1 gaat in een poort, maar slang 201.12 is erop getekend. Kies Inschroeven, of kies voor dat einde een koppeling die erop past."
         ]
     );
     let fix = findings_of(&fx.build(), "EW-FL-031")[0]
@@ -310,15 +304,13 @@ fn an_end_that_goes_in_and_meets_no_port_is_said() {
     assert_eq!(
         messages(&fx, "EW-FL-031"),
         [
-            "Fitting OWN-FIT does not go on port 2 of -1R1: the fitting has an external thread and the port has an external \
-          thread. Take it off; Propose fittings… then offers one with an internal thread.",
+            "Fitting OWN-FIT does not go on port 2 of -1R1: the fitting has an external thread and the port has an external thread. Remove the fitting and use Propose fittings… to choose one with an internal thread.",
             &tube[0],
         ]
     );
     assert_eq!(
         dutch(&fx.build(), "EW-FL-031")[0],
-        "Koppeling OWN-FIT past niet op poort 2 van -1R1: de koppeling heeft een buitendraad en de poort heeft een \
-         buitendraad. Haal de koppeling weg; Koppelingen voorstellen… biedt er dan een met een binnendraad aan."
+        "Koppeling OWN-FIT past niet op poort 2 van -1R1: de koppeling heeft een buitendraad en de poort heeft een buitendraad. Verwijder de koppeling en kies met Koppelingen voorstellen… een koppeling met een binnendraad."
     );
     let off = findings_of(&fx.build(), "EW-FL-031");
     let off = (off.iter().filter_map(|f| f.fix.clone())).find(|f| f.command == "fields.set");
@@ -333,10 +325,10 @@ fn an_end_that_goes_in_and_meets_no_port_is_said() {
     fx.records.retain(|r| !drawn(r));
     assert_eq!(
         messages(&fx, "EW-FL-031"),
-        ["Port 1 of -1P1 screws into a port and is connected to nothing."]
+        ["Port 1 of -1P1 must be screwed into a port, but is not connected."]
     );
     assert_eq!(
         dutch(&fx.build(), "EW-FL-031"),
-        ["Poort 1 van -1P1 gaat in een poort en is nergens op aangesloten."]
+        ["Poort 1 van -1P1 gaat in een poort, maar is nergens op aangesloten."]
     );
 }

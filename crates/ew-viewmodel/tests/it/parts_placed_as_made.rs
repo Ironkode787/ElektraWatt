@@ -1045,7 +1045,7 @@ fn a_copy_that_stays_whole_for_a_pin_in_use_says_so_in_what_was_read() {
     assert_eq!(shown.copies, Some((1, 0)), "nothing is left to update");
     let said = ew_viewmodel::shell::parts::project_stays(shown);
     assert_eq!(said.len(), 1, "{said:?}");
-    for word in ["RL-2", "(23, 24)", "stays as it is in this project", "at pin 23"] {
+    for word in ["RL-2", "(23, 24)", "stays unchanged in this project", "at pin 23"] {
         assert!(said[0].contains(word), "{word}: {said:?}");
     }
 }
@@ -1441,7 +1441,7 @@ fn a_line_at_a_pin_that_is_not_there_is_named_and_can_be_deleted() {
         panic!("{:?}", named(&dir));
     };
     assert!(
-        said.starts_with("a line ends at -1K1, at a pin it does not have"),
+        said.starts_with("a line is not drawn because it ends at a pin that -1K1 does not have"),
         "{said}"
     );
     let (session, _) = ew_api::Session::open_read_only(&dir, "test").expect("the project");

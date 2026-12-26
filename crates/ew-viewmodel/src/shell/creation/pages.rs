@@ -251,7 +251,10 @@ impl Whole {
             if !notices.is_empty() {
                 let folio = self.current_folio().unwrap_or_default().to_owned();
                 self.notify_with(
-                    strings::format(key!("toast-page-new-section"), &[&folio, &notices.join("; ")]),
+                    strings::format(
+                        key!("toast-page-new-section"),
+                        &[&folio, strings::without_stop(&ew_l10n::listed(&notices))],
+                    ),
                     "section",
                     true,
                 );

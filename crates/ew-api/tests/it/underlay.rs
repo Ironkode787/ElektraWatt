@@ -182,12 +182,11 @@ fn a_pdf_page_underlay_covers_the_sheet_as_a_raster_and_a_file_that_is_no_pdf_is
     // The window renders the keyed text in its language: a file that is no PDF reads in Dutch as well.
     let words = |lang| ew_api::checks::messages::text(&e.text(), lang);
     assert!(
-        words("en-GB").ends_with("the file is no PDF that can be read (damaged or encrypted)"),
+        words("en-GB").ends_with("the file is not a readable PDF (damaged or encrypted)"),
         "{e}"
     );
     assert!(
-        words("nl-NL")
-            .ends_with("het bestand is geen PDF die gelezen kan worden (beschadigd of versleuteld)"),
+        words("nl-NL").ends_with("het bestand is geen leesbare PDF (beschadigd of versleuteld)"),
         "{e}"
     );
     let e = s

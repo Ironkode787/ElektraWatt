@@ -436,7 +436,7 @@ fn a_report_import_says_what_it_leaves_out_and_reads_what_the_map_names() {
         "{text:?}"
     );
     assert!(
-        text.iter().any(|m| m.contains("“x”") && m.contains("taken as 1")),
+        text.iter().any(|m| m.contains("“x”") && m.contains("Level 1")),
         "{text:?}"
     );
     let parts: Vec<_> = batch
@@ -1018,7 +1018,7 @@ fn a_re_import_repairs_the_black_boxes_an_earlier_import_left() {
         .expect("its row");
     let said: Vec<String> = row.laid.iter().map(ew_api::import::said_by_default).collect();
     assert!(
-        (said.iter()).any(|l| l.contains("Pin BU goes, with what was typed on it (gives)")),
+        (said.iter()).any(|l| l.contains("Pin BU is removed, with the data entered for it (gives)")),
         "the pin that went with what it gives: {said:?}"
     );
     // The function a person chose stays on the wires.
@@ -1229,10 +1229,7 @@ fn a_wire_the_chosen_piece_has_no_point_for_waits_on() {
     let said: Vec<String> = (read(&mut reg).entries.iter())
         .map(|e| ew_api::import::said(&e.say, "en-GB"))
         .collect();
-    assert!(
-        said.iter().any(|l| l.contains("The file's pin WH stays out")),
-        "{said:?}"
-    );
+    assert!(said.iter().any(|l| l.contains("Pin WH from the")), "{said:?}");
 }
 
 /// An imported cylinder whose pins are the maker's 1 and 2 (doc 07 §5.14.1 rule 1): its table Ports has one row per
@@ -1348,9 +1345,9 @@ fn a_note_of_one_coil_or_one_model_says_it_in_the_singular() {
     };
     let models = |count: usize| Say::from(EplanSay::EdzModelsIgnored { count: count.into() });
     let said = ew_api::import::said;
-    assert!(said(&valve(1, 1), "en-GB").contains("has 1 coil and 1 pilot port,"));
-    assert!(said(&valve(2, 0), "en-GB").contains("has 2 coils and 0 pilot ports,"));
-    assert!(said(&valve(1, 1), "nl-NL").contains("heeft 1 spoel en 1 stuurpoort,"));
+    assert!(said(&valve(1, 1), "en-GB").contains("has 1 coil and 1 pilot port."));
+    assert!(said(&valve(2, 0), "en-GB").contains("has 2 coils and 0 pilot ports."));
+    assert!(said(&valve(1, 1), "nl-NL").contains("heeft 1 spoel en 1 stuurpoort."));
     assert!(said(&models(1), "en-GB").starts_with("1 3D model file (.e3d) is ignored"));
     assert!(said(&models(2), "en-GB").starts_with("2 3D model files (.e3d) are ignored"));
     assert!(said(&models(1), "nl-NL").starts_with("1 3D-modelbestand (.e3d) genegeerd"));

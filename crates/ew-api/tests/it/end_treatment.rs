@@ -82,7 +82,8 @@ fn two_wires_of_one_size_on_one_clamp_share_a_twin_ferrule() {
     let over = over_capacity(&s);
     assert!(
         over.iter()
-            .any(|m| m.starts_with("-X1031:PE") && m.contains("takes 1 conductor; 2 land on it. ")),
+            .any(|m| m.starts_with("-X1031:PE")
+                && m.contains("accepts 1 conductor, but 2 are connected to it. ")),
         "{over:?}"
     );
 }
@@ -223,7 +224,7 @@ fn an_end_set_by_hand_prints_as_set_and_a_misfit_is_reported() {
     assert!(
         found[0]
             .0
-            .ends_with("set by hand does not fit: a twin ferrule with no second wire"),
+            .ends_with("does not fit: a twin ferrule without a second wire"),
         "{found:?}"
     );
     let (command, params) = found[0].1.clone().expect("Reset to the rule");
@@ -440,7 +441,7 @@ fn each_end_is_marked_with_its_far_end() {
     .expect("both-ends marking");
     let found = fits(&s);
     assert!(
-        found.iter().any(|m| m.contains(" characters on a line of 12")),
+        found.iter().any(|m| m.contains(" characters, but a line has 12")),
         "{found:?}"
     );
     run(

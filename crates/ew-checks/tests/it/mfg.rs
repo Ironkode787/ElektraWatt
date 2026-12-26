@@ -83,7 +83,7 @@ fn mfg008_reports_a_fine_stranded_wire_into_an_idc_clamp() {
                 assert!(f.iter().all(|x| x.targets[0].kind == Kind::Connection), "{f:#?}");
                 assert!(
                     f[0].message()
-                        .contains("fine-stranded wire into an insulation-displacement clamp"),
+                        .contains("fine-stranded wire cannot be used in an insulation-displacement clamp"),
                     "{}",
                     f[0].message()
                 );
@@ -110,8 +110,7 @@ fn pot010_reports_more_conductors_than_the_clamp_takes() {
                     assert_eq!(f[0].targets, vec![target(Kind::Function, BOX)]);
                     assert!(
                         f[0].message().ends_with(
-                            "takes 1 conductor; 2 land on it. Land one on another clamp, or give two of one size a \
-                             twin ferrule."
+                            "accepts 1 conductor, but 2 are connected to it. Move one to another clamp, or use a twin ferrule for two of the same size."
                         ),
                         "{}",
                         f[0].message()
@@ -150,10 +149,10 @@ fn pot010_reports_more_conductors_than_the_clamp_takes() {
                 |c, f| {
                     assert_eq!(f.len(), 1, "case {c}: {f:#?}");
                     assert!(
-                        f[0].message().contains("takes 0.5–1.5 mm²; ")
-                            && f[0]
-                                .message()
-                                .ends_with("of 2.5 mm² lands on it. Land it on a clamp made for its size."),
+                        f[0].message().contains("accepts 0.5–1.5 mm², but ")
+                            && f[0].message().ends_with(
+                                "of 2.5 mm² is connected to it. Connect the wire to a clamp for its size."
+                            ),
                         "{}",
                         f[0].message()
                     );
@@ -180,8 +179,9 @@ fn pot010_reports_more_conductors_than_the_clamp_takes() {
                 |c, f| {
                     assert_eq!(f.len(), 1, "case {c}: {f:#?}");
                     assert!(
-                        f[0].message()
-                            .ends_with("of AWG4/0 lands on it. Land it on a clamp made for its size."),
+                        f[0].message().ends_with(
+                            "of AWG4/0 is connected to it. Connect the wire to a clamp for its size."
+                        ),
                         "{}",
                         f[0].message()
                     );
@@ -416,8 +416,7 @@ fn mfg024_names_the_strip_labels_their_marker_is_too_short_for() {
     assert_eq!(f.targets.len(), 1, "-X1 fits: {f:#?}");
     assert_eq!(
         f.message(),
-        "-?X1031 does not fit OWN-terminal, which holds 1 line of 4 characters: it needs 6. The stock has no marker \
-         for strips, so the terminals' marker prints them"
+        "-?X1031 does not fit OWN-terminal, which has 1 line of 4 characters: it needs 6. The stock has no marker for strips, so the terminal marker is used."
     );
     assert_eq!(f.fix.as_ref().expect("a way").command, "parts.stock");
     assert!(mfg024(&strips_on(&[("terminal", 1, 4), ("strip", 1, 12)])).is_empty());
@@ -426,7 +425,7 @@ fn mfg024_names_the_strip_labels_their_marker_is_too_short_for() {
     assert!(
         own[0]
             .message()
-            .ends_with("OWN-strip, which holds 1 line of 5 characters: it needs 6"),
+            .ends_with("OWN-strip, which has 1 line of 5 characters: it needs 6"),
         "{}",
         own[0].message()
     );
@@ -460,7 +459,7 @@ fn mfg024_names_each_text_once() {
     assert_eq!(found[0].targets.len(), 2, "both terminals");
     assert_eq!(
         found[0].message(),
-        "L1234 does not fit OWN-terminal, which holds 1 line of 4 characters: it needs 5"
+        "L1234 does not fit OWN-terminal, which has 1 line of 4 characters: it needs 5"
     );
 }
 

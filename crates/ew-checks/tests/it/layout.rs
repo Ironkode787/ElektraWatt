@@ -243,8 +243,8 @@ fn messages(m: &ew_model::Model, rule: &str) -> Vec<String> {
     out
 }
 
-const F55_UNPLACED: &str = "+J-E-2416-F55 is not placed in the layout of +J-E-2416; place it on a rail or on the \
-                            mounting plate";
+const F55_UNPLACED: &str = "+J-E-2416-F55 is not placed in the layout of +J-E-2416. Place it on a rail or on the \
+                            mounting plate.";
 
 // ---------------------------------------------------------------------------------------------------------
 // LC-1, LC-7: EW-LAY-001 and its release severity
@@ -338,7 +338,7 @@ fn the_unplaced_device_is_reported_and_placing_it_clears_it() {
     assert_eq!(
         dutch(&m, "EW-LAY-001"),
         [
-            "+J-E-2416-F55 is niet geplaatst in de layout van +J-E-2416; plaats het op een rail of op de montageplaat"
+            "+J-E-2416-F55 is niet geplaatst in de layout van +J-E-2416. Plaats het op een rail of op de montageplaat."
         ]
     );
     // the rest of the plate is clean: no part, location, overlap, carrier or order finding
@@ -395,8 +395,7 @@ fn removing_the_other_part_changes_nothing_removing_the_placed_one_is_reported()
     assert_eq!(found.len(), 1, "{found:#?}");
     assert_eq!(
         found[0].message(),
-        "the placement of +J-E-2416-U201 realises part 195740, which the device no longer uses or another of its \
-         placements realises; place the device with one of its parts, or give it the part back"
+        "the placement of +J-E-2416-U201 uses part 195740, which the device no longer has or which is already placed. Place the device with one of its parts, or assign the part to it again."
     );
     assert!(
         found[0].page.is_none(),
@@ -407,8 +406,7 @@ fn removing_the_other_part_changes_nothing_removing_the_placed_one_is_reported()
     assert_eq!(
         dutch(&m, "EW-LAY-003"),
         [
-            "de plaatsing van +J-E-2416-U201 gebruikt artikel 195740, dat het apparaat niet meer heeft of dat een \
-          andere plaatsing van het apparaat al gebruikt; plaats het apparaat met een van zijn artikelen, of geef het het artikel terug"
+            "de plaatsing van +J-E-2416-U201 gebruikt artikel 195740, dat het apparaat niet meer heeft of dat al geplaatst is. Plaats het apparaat met een van zijn artikelen, of wijs het artikel opnieuw toe."
         ]
     );
 }
@@ -444,8 +442,7 @@ fn a_device_of_another_location_placed_on_the_plate() {
     assert_eq!(
         messages(&m, "EW-LAY-004"),
         [
-            "+J-E-206-S1 is in +J-E-206 but is placed in the layout of +J-E-2416; move it to the layout of its \
-          location, or correct its location"
+            "+J-E-206-S1 is in +J-E-206 but is placed in the layout of +J-E-2416. Move it to the layout of its location, or correct the location."
         ]
     );
     others_silent(&m, &["EW-LAY-001", "EW-LAY-004"]);
@@ -463,11 +460,11 @@ fn the_wider_part_overlaps_its_neighbour() {
     let m = fx.build();
     assert_eq!(
         messages(&m, "EW-LAY-006"),
-        ["+J-E-2416-F102 overlaps +J-E-2416-F103; move one of them"]
+        ["+J-E-2416-F102 overlaps +J-E-2416-F103. Move one of them."]
     );
     assert_eq!(
         dutch(&m, "EW-LAY-006"),
-        ["+J-E-2416-F102 overlapt +J-E-2416-F103; verplaats een van beide"]
+        ["+J-E-2416-F102 overlapt +J-E-2416-F103. Verplaats een van beide."]
     );
     others_silent(&m, &["EW-LAY-001", "EW-LAY-006"]);
 }
@@ -485,8 +482,7 @@ fn an_overlap_of_a_part_without_a_size_names_the_size() {
     assert_eq!(
         messages(&m, "EW-LAY-006"),
         [
-            "the size of +J-E-2416-K1 is not known, and the stand-in for it overlaps +J-E-2416-A1; give its part a \
-          width and a height"
+            "the size of +J-E-2416-K1 is not known, and its placeholder overlaps +J-E-2416-A1. Enter a width and a height for the part."
         ]
     );
 }
@@ -510,9 +506,8 @@ fn a_placement_over_a_duct_and_a_rail_across_a_duct() {
     assert_eq!(
         messages(&m, "EW-LAY-006"),
         [
-            "+J-E-2416-E1 overlaps the duct at (40.0, 600.0)–(610.0, 600.0) mm; move the device or the duct",
-            "the rail at (0.0, 100.0)–(300.0, 100.0) mm overlaps the duct at (20.0, 860.0)–(20.0, 0.0) mm; move the \
-             rail or the duct",
+            "+J-E-2416-E1 overlaps the duct at (40.0, 600.0)–(610.0, 600.0) mm. Move the device or the duct.",
+            "the rail at (0.0, 100.0)–(300.0, 100.0) mm overlaps the duct at (20.0, 860.0)–(20.0, 0.0) mm. Move the rail or the duct.",
         ]
     );
     others_silent(&m, &["EW-LAY-001", "EW-LAY-006"]);
@@ -528,11 +523,11 @@ fn two_placements_of_one_device_overlap() {
     let m = fx.build();
     assert_eq!(
         messages(&m, "EW-LAY-006"),
-        ["two placements of +J-E-2416-K1 overlap; move one of them"]
+        ["two placements of +J-E-2416-K1 overlap. Move one of them."]
     );
     assert_eq!(
         dutch(&m, "EW-LAY-006"),
-        ["twee plaatsingen van +J-E-2416-K1 overlappen; verplaats een van beide"]
+        ["twee plaatsingen van +J-E-2416-K1 overlappen. Verplaats een van beide."]
     );
 }
 
@@ -582,11 +577,11 @@ fn five_thousand_footprints_at_one_spot_give_64_overlaps_and_one_summary() {
     assert_eq!(summary.len(), 1);
     assert_eq!(
         summary[0].message(),
-        "more footprints overlap on the mounting plate of +J-E-2416-UC1; the first 64 overlaps are listed"
+        "more footprints overlap on the mounting plate of +J-E-2416-UC1. Only the first 64 overlaps are listed."
     );
     assert_eq!(
         ew_checks::messages::render(summary[0], "nl-NL"),
-        "meer voetafdrukken overlappen op de montageplaat van +J-E-2416-UC1; de eerste 64 overlappingen staan vermeld"
+        "meer voetafdrukken overlappen op de montageplaat van +J-E-2416-UC1. Alleen de eerste 64 overlappingen staan vermeld."
     );
     // the other 64 are pairs of two placements (their whole texts render from their arguments: `assert_worded`)
     let pairs = found
@@ -646,21 +641,16 @@ fn profile_pose_footprint_strip_and_enclosure_limit() {
     assert_eq!(
         messages(&m, "EW-LAY-010"),
         [
-            "+J-E-2416-E2 lies outside the usable area of the mounting plate; move it inside",
-            "+J-E-2416-K1 (part A9F78116) does not fit the rail at (40.0, 100.0)–(300.0, 100.0) mm (TS 32); place it \
-             on a rail it fits",
-            "+J-E-2416-K2 is placed at 600.0 mm on the rail at (40.0, 740.0)–(610.0, 740.0) mm, outside its 0.0 to \
-             570.0 mm; move it onto the rail",
-            "+J-E-2416-X1031 occupies 550.0 to 574.8 mm on the rail at (40.0, 480.0)–(610.0, 480.0) mm, beyond its \
-             0.0 to 570.0 mm; shorten it or move it",
-            "the layout of +J-E-2416 has a second enclosure, +J-E-2416-UC2; a layout space has one enclosure; remove \
-             it",
+            "+J-E-2416-E2 is outside the usable area of the mounting plate. Move it inside.",
+            "+J-E-2416-K1 (part A9F78116) does not fit the rail at (40.0, 100.0)–(300.0, 100.0) mm (TS 32). Place it on a rail it fits.",
+            "+J-E-2416-K2 is placed at 600.0 mm on the rail at (40.0, 740.0)–(610.0, 740.0) mm, outside its range of 0.0 to 570.0 mm. Move it onto the rail.",
+            "+J-E-2416-X1031 occupies 550.0 to 574.8 mm on the rail at (40.0, 480.0)–(610.0, 480.0) mm, beyond its range of 0.0 to 570.0 mm. Shorten it or move it.",
+            "the layout of +J-E-2416 has a second enclosure, +J-E-2416-UC2, but a layout space can have only one. Remove it.",
         ]
     );
     assert_eq!(
         dutch(&m, "EW-LAY-010")[3],
-        "+J-E-2416-X1031 beslaat 550,0 tot 574,8 mm op de rail bij (40.0, 480.0)–(610.0, 480.0) mm, voorbij 0,0 tot \
-         570,0 mm; maak het korter of verplaats het"
+        "+J-E-2416-X1031 beslaat 550,0 tot 574,8 mm op de rail bij (40.0, 480.0)–(610.0, 480.0) mm, buiten het bereik van 0,0 tot 570,0 mm. Maak het korter of verplaats het."
     );
 }
 
@@ -717,18 +707,13 @@ fn the_geometry_cases_the_layout_queries_leave_to_the_rule() {
     assert_eq!(
         messages(&m, "EW-LAY-010"),
         [
-            "+J-E-2416-E1 is placed off the plane of the mounting plate; place it on the plate",
-            "+J-E-2416-K1 is placed on the duct at (40.0, 600.0)–(610.0, 600.0) mm, which carries no devices; place \
-             it on a rail",
-            "+J-E-2416-K2 is placed beside the axis of the rail at (40.0, 480.0)–(610.0, 480.0) mm; move it onto the \
-             rail",
-            "+J-E-2416-K3 is turned on the rail at (40.0, 480.0)–(610.0, 480.0) mm by an angle other than 0° or \
-             180°; turn it back",
-            "+J-E-2416-K4 (part A9F78116) does not mount on the plate itself; place it on a rail",
-            "the duct at (100.0, 890.0)–(300.0, 890.0) mm lies outside the usable area of the mounting plate; move it \
-             inside",
-            "the path of the rail at (100.0, 400.0)–(200.0, 420.0) mm is not two points on one horizontal or \
-             vertical line; edit its path",
+            "+J-E-2416-E1 is not placed in the plane of the mounting plate. Place it on the plate.",
+            "+J-E-2416-K1 is placed on the duct at (40.0, 600.0)–(610.0, 600.0) mm, where no devices can be mounted. Place it on a rail.",
+            "+J-E-2416-K2 is placed beside the axis of the rail at (40.0, 480.0)–(610.0, 480.0) mm. Move it onto the rail.",
+            "+J-E-2416-K3 is turned on the rail at (40.0, 480.0)–(610.0, 480.0) mm by an angle other than 0° or 180°. Turn it back.",
+            "+J-E-2416-K4 (part A9F78116) cannot be mounted directly on the plate. Place it on a rail.",
+            "the duct at (100.0, 890.0)–(300.0, 890.0) mm is outside the usable area of the mounting plate. Move it inside.",
+            "the path of the rail at (100.0, 400.0)–(200.0, 420.0) mm is not a single horizontal or vertical line. Edit the path.",
         ]
     );
 }
@@ -745,8 +730,8 @@ fn limits_a_second_space_and_a_second_plate() {
     assert_eq!(
         messages(&m, "EW-LAY-010"),
         [
-            "+J-E-2416 has a second layout space; a location has one layout space; remove it",
-            "the enclosure +J-E-2416-UC1 has a second mounting plate; an enclosure has one mounting plate; remove it",
+            "+J-E-2416 has a second layout space, but a location can have only one. Remove it.",
+            "the enclosure +J-E-2416-UC1 has a second mounting plate, but an enclosure can have only one. Remove it.",
         ]
     );
     let targets: Vec<_> = findings_of(&m, "EW-LAY-010")
@@ -769,8 +754,7 @@ fn swapping_two_modules_and_a_device_between_members() {
     assert_eq!(
         messages(&m, "EW-LAY-016"),
         [
-            "the members of +J-E-2416-U201 on the rail at (40.0, 200.0)–(610.0, 200.0) mm are out of order: \
-          +J-E-2416-U203 belongs before +J-E-2416-U204; place the parent first, then the members by position"
+            "the members of +J-E-2416-U201 on the rail at (40.0, 200.0)–(610.0, 200.0) mm are out of order. +J-E-2416-U203 belongs before +J-E-2416-U204. Place the parent first, then the members by position."
         ]
     );
     others_silent(&m, &["EW-LAY-001", "EW-LAY-016"]);
@@ -783,15 +767,13 @@ fn swapping_two_modules_and_a_device_between_members() {
     assert_eq!(
         messages(&m, "EW-LAY-016"),
         [
-            "+J-E-2416-F55 is placed between members of +J-E-2416-U201 on the rail at (40.0, 200.0)–(610.0, 200.0) mm; \
-          keep the members together"
+            "+J-E-2416-F55 is placed between members of +J-E-2416-U201 on the rail at (40.0, 200.0)–(610.0, 200.0) mm. Keep the members together."
         ]
     );
     assert_eq!(
         dutch(&m, "EW-LAY-016"),
         [
-            "+J-E-2416-F55 staat tussen leden van +J-E-2416-U201 op de rail bij (40.0, 200.0)–(610.0, 200.0) mm; houd \
-          de leden bij elkaar"
+            "+J-E-2416-F55 staat tussen leden van +J-E-2416-U201 op de rail bij (40.0, 200.0)–(610.0, 200.0) mm. Houd de leden bij elkaar."
         ]
     );
     others_silent(&m, &["EW-LAY-016"]);
@@ -838,15 +820,15 @@ fn a_bracket_overlapping_a_strip_in_its_run_and_a_placement() {
     assert_eq!(
         messages(&m, "EW-LAY-010"),
         [
-            "The end bracket before +J-E-2416-X1031 overlaps +J-E-2416-K9 on rail 2; move +J-E-2416-X1031 along rail 2 or to another rail, then Route.",
-            "The end bracket before +J-E-2416-X1032 overlaps +J-E-2416-X1031 on rail 2; move +J-E-2416-X1032 along rail 2 or to another rail, then Route.",
+            "The end bracket before +J-E-2416-X1031 overlaps +J-E-2416-K9 on rail 2. Move +J-E-2416-X1031 along rail 2 or to another rail, then use Route.",
+            "The end bracket before +J-E-2416-X1032 overlaps +J-E-2416-X1031 on rail 2. Move +J-E-2416-X1032 along rail 2 or to another rail, then use Route.",
         ]
     );
     assert_eq!(
         dutch(&m, "EW-LAY-010"),
         [
-            "De eindsteun vóór +J-E-2416-X1031 overlapt +J-E-2416-K9 op rail 2; verschuif +J-E-2416-X1031 langs rail 2 of zet hem op een andere rail, en kies daarna Routeren.",
-            "De eindsteun vóór +J-E-2416-X1032 overlapt +J-E-2416-X1031 op rail 2; verschuif +J-E-2416-X1032 langs rail 2 of zet hem op een andere rail, en kies daarna Routeren.",
+            "De eindsteun vóór +J-E-2416-X1031 overlapt +J-E-2416-K9 op rail 2. Verschuif +J-E-2416-X1031 langs rail 2 of naar een andere rail, en kies daarna Routeren.",
+            "De eindsteun vóór +J-E-2416-X1032 overlapt +J-E-2416-X1031 op rail 2. Verschuif +J-E-2416-X1032 langs rail 2 of naar een andere rail, en kies daarna Routeren.",
         ]
     );
     // Each targets its strip and its placement; the bracket's side and start tell the two apart.
@@ -884,14 +866,14 @@ fn a_bracket_overlapping_another_bracket_and_brackets_past_the_rail_ends() {
     assert_eq!(
         messages(&m, "EW-LAY-010"),
         [
-            "The end bracket after +J-E-2416-X1031 overlaps the end bracket before +J-E-2416-X1032 on rail 2; move +J-E-2416-X1031 along rail 2 or to another rail, then Route.",
-            "The end bracket after +J-E-2416-X1032 overlaps +J-E-2416-K9 on rail 2; move +J-E-2416-X1032 along rail 2 or to another rail, then Route.",
-            "The end bracket before +J-E-2416-X1032 overlaps +J-E-2416-K9 on rail 2; move +J-E-2416-X1032 along rail 2 or to another rail, then Route.",
+            "The end bracket after +J-E-2416-X1031 overlaps the end bracket before +J-E-2416-X1032 on rail 2. Move +J-E-2416-X1031 along rail 2 or to another rail, then use Route.",
+            "The end bracket after +J-E-2416-X1032 overlaps +J-E-2416-K9 on rail 2. Move +J-E-2416-X1032 along rail 2 or to another rail, then use Route.",
+            "The end bracket before +J-E-2416-X1032 overlaps +J-E-2416-K9 on rail 2. Move +J-E-2416-X1032 along rail 2 or to another rail, then use Route.",
         ]
     );
     assert_eq!(
         dutch(&m, "EW-LAY-010")[0],
-        "De eindsteun na +J-E-2416-X1031 overlapt de eindsteun vóór +J-E-2416-X1032 op rail 2; verschuif +J-E-2416-X1031 langs rail 2 of zet hem op een andere rail, en kies daarna Routeren."
+        "De eindsteun na +J-E-2416-X1031 overlapt de eindsteun vóór +J-E-2416-X1032 op rail 2. Verschuif +J-E-2416-X1031 langs rail 2 of naar een andere rail, en kies daarna Routeren."
     );
 
     // -X1031 at s = 4 mm and -X1032 ending at R2's end (570 mm, no overflow of its own): the bracket before -X1031
@@ -900,15 +882,15 @@ fn a_bracket_overlapping_another_bracket_and_brackets_past_the_rail_ends() {
     assert_eq!(
         messages(&m, "EW-LAY-010"),
         [
-            "The end bracket after +J-E-2416-X1032 passes the end of rail 2 by 10 mm; move +J-E-2416-X1032 along rail 2 or to another rail, then Route.",
-            "The end bracket before +J-E-2416-X1031 passes the start of rail 2 by 6 mm; move +J-E-2416-X1031 along rail 2 or to another rail, then Route.",
+            "The end bracket after +J-E-2416-X1032 extends past the end of rail 2 by 10 mm. Move +J-E-2416-X1032 along rail 2 or to another rail, then use Route.",
+            "The end bracket before +J-E-2416-X1031 extends past the start of rail 2 by 6 mm. Move +J-E-2416-X1031 along rail 2 or to another rail, then use Route.",
         ]
     );
     assert_eq!(
         dutch(&m, "EW-LAY-010"),
         [
-            "De eindsteun na +J-E-2416-X1032 steekt 10 mm voorbij het einde van rail 2; verschuif +J-E-2416-X1032 langs rail 2 of zet hem op een andere rail, en kies daarna Routeren.",
-            "De eindsteun vóór +J-E-2416-X1031 steekt 6 mm voorbij het begin van rail 2; verschuif +J-E-2416-X1031 langs rail 2 of zet hem op een andere rail, en kies daarna Routeren.",
+            "De eindsteun na +J-E-2416-X1032 steekt 10 mm voorbij het einde van rail 2. Verschuif +J-E-2416-X1032 langs rail 2 of naar een andere rail, en kies daarna Routeren.",
+            "De eindsteun vóór +J-E-2416-X1031 steekt 6 mm voorbij het begin van rail 2. Verschuif +J-E-2416-X1031 langs rail 2 of naar een andere rail, en kies daarna Routeren.",
         ]
     );
 }
@@ -941,7 +923,7 @@ fn a_wider_bracket_of_the_following_strip_that_does_not_fit_is_said() {
     assert_eq!(
         messages(&wider(87.2), "EW-LAY-010"),
         [
-            "The end bracket before +J-E-2416-X1032 overlaps +J-E-2416-X1031 on rail 2; move +J-E-2416-X1032 along rail 2 or to another rail, then Route."
+            "The end bracket before +J-E-2416-X1032 overlaps +J-E-2416-X1031 on rail 2. Move +J-E-2416-X1032 along rail 2 or to another rail, then use Route."
         ]
     );
     assert_eq!(messages(&wider(97.2), "EW-LAY-010"), Vec::<String>::new());
@@ -995,16 +977,15 @@ fn the_run_start_bracket_of_no_width_reads_before_off_the_rail_start() {
         [
             (
                 "bracket_outside:after:-13800000".to_owned(),
-                "The end bracket after +J-E-2416-X1040 passes the start of rail 2 by 13.8 mm; move +J-E-2416-X1040 along rail 2 or to another rail, then Route.".to_owned()
+                "The end bracket after +J-E-2416-X1040 extends past the start of rail 2 by 13.8 mm. Move +J-E-2416-X1040 along rail 2 or to another rail, then use Route.".to_owned()
             ),
             (
                 "bracket_outside:before:-20000000".to_owned(),
-                "The end bracket before +J-E-2416-X1040 passes the start of rail 2 by 20 mm; move +J-E-2416-X1040 along rail 2 or to another rail, then Route.".to_owned()
+                "The end bracket before +J-E-2416-X1040 extends past the start of rail 2 by 20 mm. Move +J-E-2416-X1040 along rail 2 or to another rail, then use Route.".to_owned()
             ),
             (
                 "off_rail".to_owned(),
-                "+J-E-2416-X1040 is placed at -20.0 mm on the rail at (40.0, 480.0)–(610.0, 480.0) mm, outside its \
-                 0.0 to 570.0 mm; move it onto the rail"
+                "+J-E-2416-X1040 is placed at -20.0 mm on the rail at (40.0, 480.0)–(610.0, 480.0) mm, outside its range of 0.0 to 570.0 mm. Move it onto the rail."
                     .to_owned()
             ),
         ]
@@ -1030,16 +1011,15 @@ fn brackets_of_no_width_never_share_a_fingerprint_and_overlap_nothing() {
         [
             (
                 "bracket_outside:after:600000000".to_owned(),
-                "The end bracket after +J-E-2416-X1040 passes the end of rail 2 by 30 mm; move +J-E-2416-X1040 along rail 2 or to another rail, then Route.".to_owned()
+                "The end bracket after +J-E-2416-X1040 extends past the end of rail 2 by 30 mm. Move +J-E-2416-X1040 along rail 2 or to another rail, then use Route.".to_owned()
             ),
             (
                 "bracket_outside:before:600000000".to_owned(),
-                "The end bracket before +J-E-2416-X1040 passes the end of rail 2 by 30 mm; move +J-E-2416-X1040 along rail 2 or to another rail, then Route.".to_owned()
+                "The end bracket before +J-E-2416-X1040 extends past the end of rail 2 by 30 mm. Move +J-E-2416-X1040 along rail 2 or to another rail, then use Route.".to_owned()
             ),
             (
                 "off_rail".to_owned(),
-                "+J-E-2416-X1040 is placed at 600.0 mm on the rail at (40.0, 480.0)–(610.0, 480.0) mm, outside its \
-                 0.0 to 570.0 mm; move it onto the rail"
+                "+J-E-2416-X1040 is placed at 600.0 mm on the rail at (40.0, 480.0)–(610.0, 480.0) mm, outside its range of 0.0 to 570.0 mm. Move it onto the rail."
                     .to_owned()
             ),
         ]
@@ -1083,8 +1063,7 @@ fn a_rail_of_stacked_strips_gives_one_finding_per_bracket_and_its_bom_line() {
         .map(|i| {
             let (this, other) = (2000 + i, 2001 + i);
             format!(
-                "The end bracket before +J-E-2416-X{this} overlaps the end bracket before +J-E-2416-X{other} on \
-                 rail 2; move +J-E-2416-X{this} along rail 2 or to another rail, then Route."
+                "The end bracket before +J-E-2416-X{this} overlaps the end bracket before +J-E-2416-X{other} on rail 2. Move +J-E-2416-X{this} along rail 2 or to another rail, then use Route."
             )
         })
         .collect();
@@ -1165,8 +1144,7 @@ fn a_strips_own_end_cover_counts_in_its_width_on_the_rail() {
     assert_eq!(
         messages(&m, "EW-LAY-010"),
         [
-            "+J-E-2416-X1031 occupies 551.4 to 574.0 mm on the rail at (40.0, 480.0)–(610.0, 480.0) mm, beyond its \
-          0.0 to 570.0 mm; shorten it or move it"
+            "+J-E-2416-X1031 occupies 551.4 to 574.0 mm on the rail at (40.0, 480.0)–(610.0, 480.0) mm, beyond its range of 0.0 to 570.0 mm. Shorten it or move it."
         ]
     );
 }
@@ -1200,11 +1178,11 @@ fn holes_too_close_to_each_other_or_the_edge_or_off_the_sheet_are_reported() {
         "{found:#?}"
     );
     assert!(
-        found.iter().any(|f| f.contains(" lies 0.8 mm from the edge of ")),
+        found.iter().any(|f| f.contains(" is 0.8 mm from the edge of ")),
         "{found:#?}"
     );
     assert!(
-        found.iter().any(|f| f.ends_with("; move it onto the sheet")),
+        found.iter().any(|f| f.ends_with(". Move it onto the sheet.")),
         "{found:#?}"
     );
 }

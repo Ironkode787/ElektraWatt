@@ -187,7 +187,7 @@ fn a_valve_terminals_positions_are_filled_like_slots() {
         rack.rows
     );
     click(&mut h, "Empty position 1");
-    let shown = h.state().shell().station_shown().expect("the view");
+    let shown = h.state().shell().station_shown().expect("its view");
     let card = shown
         .catalogue
         .iter()
@@ -362,7 +362,7 @@ fn what_is_wrong_is_said_at_the_place_with_its_fix() {
     );
     assert!(matches!(refused, Outcome::Failed { .. }), "{refused:?}");
     settle(&mut h);
-    let tab = h.state().shell().station_tab().cloned().expect("the view");
+    let tab = h.state().shell().station_tab().cloned().expect("its view");
     let (place, why) = tab
         .error
         .and_then(|(at, e)| Some((at, e.words()?)))
@@ -382,7 +382,7 @@ fn what_is_wrong_is_said_at_the_place_with_its_fix() {
     take(&mut h, "EW-GEN-DI-1");
     dispatch(&mut h, "plc.rack_select", json!({"slot": 3}));
     settle(&mut h);
-    let shown = h.state().shell().station_shown().expect("the view");
+    let shown = h.state().shell().station_shown().expect("its view");
     let own = shown
         .catalogue
         .iter()
@@ -552,7 +552,7 @@ fn a_tag_is_changed_in_the_station_view() {
         h.state().shell().property_grid().card().is_none(),
         "no Apply waits"
     );
-    let tab = h.state().shell().station_tab().cloned().expect("the view");
+    let tab = h.state().shell().station_tab().cloned().expect("its view");
     assert_eq!((tab.note, tab.error), (None, None), "no line under the rack");
     assert!(
         modules(&h, id).iter().all(|m| m.tag.starts_with(&typed)),
@@ -606,7 +606,7 @@ fn a_cards_channels_are_named_in_the_station_view() {
         h.state()
             .shell()
             .station_shown()
-            .expect("the view")
+            .expect("its view")
             .channels
             .clone()
     };
@@ -807,7 +807,7 @@ fn a_refused_channel_text_keeps_its_field_and_the_lists_in_place() {
         .state()
         .shell()
         .station_shown()
-        .expect("the view")
+        .expect("its view")
         .channels
         .clone();
     let wired = channels
@@ -881,7 +881,7 @@ fn enter_closes_a_channel_cell_opened_by_a_double_click() {
     let (mut h, id) = rack_with(&tmp, &["EW-GEN-DI-1"]);
     let card = modules(&h, id)[0].tag.clone();
     click(&mut h, &format!("Slot 1, {card}"));
-    let first = h.state().shell().station_shown().expect("the view").channels[0].clone();
+    let first = h.state().shell().station_shown().expect("its view").channels[0].clone();
     let name = format!("Symbol name of {}", first.address);
     let pos = at(&h, &name);
     h.input_mut().events.push(egui::Event::PointerMoved(pos));
@@ -900,9 +900,9 @@ fn enter_closes_a_channel_cell_opened_by_a_double_click() {
     settle(&mut h);
     h.key_press(egui::Key::Enter);
     settle(&mut h);
-    let tab = h.state().shell().station_tab().cloned().expect("the view");
+    let tab = h.state().shell().station_tab().cloned().expect("its view");
     assert_eq!(tab.channel, None, "Enter closes the field");
-    let shown = h.state().shell().station_shown().expect("the view").channels[0].clone();
+    let shown = h.state().shell().station_shown().expect("its view").channels[0].clone();
     assert_eq!(shown.symbol, "Guard closed");
     h.get_by_label("Guard closed");
     let t = ew_ui::theme::current(&h.ctx);

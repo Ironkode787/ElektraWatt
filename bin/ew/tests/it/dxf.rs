@@ -121,7 +121,7 @@ fn a_drawing_becomes_a_graphic_page_twice_and_a_missing_unit_is_refused_in_words
     assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
     assert!(
         stdout(&out)
-            .contains("EW-IMP-251 warning: The drawing names no unit; it was read in millimetres as chosen.")
+            .contains("EW-IMP-251 warning: The drawing has no unit. It was read in millimetres, as chosen.")
     );
 }
 
@@ -282,7 +282,7 @@ fn a_drawing_becomes_a_parts_front_outline() {
         &"3209510",
     ]));
     assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
-    let said = "EW-IMP-251 warning: The drawing names no unit; it was read in millimetres as chosen.\nThe outline of bare.dxf is";
+    let said = "EW-IMP-251 warning: The drawing has no unit. It was read in millimetres, as chosen.\nThe outline of bare.dxf is";
     assert!(stdout(&out).contains(said), "{}", stdout(&out));
     let out = t.ew_process(&args([
         &"import",
@@ -296,7 +296,7 @@ fn a_drawing_becomes_a_parts_front_outline() {
         &"nope",
     ]));
     assert_eq!(out.status.code(), Some(2));
-    assert_eq!(stderr(&out), "error: The library holds no part nope.\n");
+    assert_eq!(stderr(&out), "error: The library does not contain a part nope.\n");
     let broken = t.path("broken.dxf");
     std::fs::write(&broken, "0\nSECTION\n2\nENTITIES\n0\n").unwrap();
     let out = t.ew_process(&args([

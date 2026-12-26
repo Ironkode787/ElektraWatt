@@ -273,7 +273,7 @@ fn a_set_pressure_without_effect_is_named() {
     let found = findings(&s, "EW-FL-026");
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(
-        found[0].contains("is set to 8 bar") && found[0].contains("only 6 bar reaches it"),
+        found[0].contains("is set to 8 bar") && found[0].contains("the inlet pressure is only 6 bar"),
         "{found:?}"
     );
     let behind: Vec<String> = ports(&s, device(&s, "-201M2"))
@@ -291,7 +291,8 @@ fn a_set_pressure_without_effect_is_named() {
     let found = findings(&s, "EW-FL-026");
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(
-        found[0].contains("is set to 2.5 bar, but behind it stands the medium Clamping air, 3 bar"),
+        found[0]
+            .contains("is set to 2.5 bar, but the pressure of medium Clamping air, 3 bar is used behind it"),
         "{found:?}"
     );
 }
@@ -352,7 +353,7 @@ fn an_air_supply_without_a_medium_is_named() {
     run(&mut s, "fluid.medium.define", port);
     let found = findings(&s, "EW-FL-023");
     assert_eq!(found.len(), 1, "{found:?}");
-    assert!(found[0].starts_with("-201X1 gives no medium"), "{found:?}");
+    assert!(found[0].starts_with("-201X1 has no medium"), "{found:?}");
 }
 
 /// The media its Properties print for each port of a device, by the port's designation.

@@ -269,7 +269,7 @@ impl Area<State> {
         let out = self.run_commit(cmd);
         // What the change did besides (a bus symbol drawn in the new sizes, its bus lines following): a toast with Undo.
         if out == Outcome::Done && !self.tools.commit_notices.is_empty() {
-            let said = self.tools.commit_notices.join("; ");
+            let said = ew_l10n::listed(&self.tools.commit_notices);
             self.notify(strings::sentence_start(&said).into_owned(), true);
         }
         let note = match &out {

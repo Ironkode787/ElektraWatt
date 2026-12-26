@@ -475,7 +475,7 @@ mod tests {
         .unwrap_err();
         assert_eq!(
             import_error(&e),
-            "The importer stopped on an internal error while reading parts.csv; nothing was imported."
+            "The importer stopped on an internal error while reading parts.csv. Nothing was imported."
         );
     }
 

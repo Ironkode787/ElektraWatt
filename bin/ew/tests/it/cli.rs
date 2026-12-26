@@ -717,8 +717,8 @@ fn apply_puts_a_valve_without_a_cell_symbol_undrawn() {
     assert_eq!(notices(&preview), notices(&o));
     assert!(
         stderr(&o).contains(
-            " is not drawn in its cell: the project holds no symbol for it. Draw its valves in the valve terminal \
-             draws it"
+            " is not drawn in its cell because the project has no symbol for it, so use Draw its valves in the valve terminal \
+             to draw it"
         ),
         "{}",
         stderr(&o)

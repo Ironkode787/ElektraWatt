@@ -1179,7 +1179,10 @@ impl Area<State> {
         } else {
             strings::format(
                 key!("toast-joined-dropped"),
-                &[strings::without_stop(&text), &notices.join("; ")],
+                &[
+                    strings::without_stop(&text),
+                    strings::without_stop(&ew_l10n::listed(notices)),
+                ],
             )
         })
     }

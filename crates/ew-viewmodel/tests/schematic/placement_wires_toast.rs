@@ -257,8 +257,8 @@ fn a_pin_dropped_on_a_free_pin_steps_back_and_is_joined_or_says_it_is_not() {
     let last = toasts(&s);
     assert!(
         last.iter().any(|(t, _)| t
-            .starts_with("-101K3:14 stands on -101K5:13, and the page shows no wire between them.")
-            || t.starts_with("-101K5:13 stands on -101K3:14, and the page shows no wire between them.")),
+            .starts_with("-101K3:14 is on -101K5:13, but the page has no wire between them.")
+            || t.starts_with("-101K5:13 is on -101K3:14, but the page has no wire between them.")),
         "{last:?}"
     );
     s.shutdown();
@@ -326,7 +326,7 @@ fn a_row_of_terminals_dropped_on_the_poles_of_a_breaker_gets_every_line_or_names
             let named = pole.is_some_and(|p| {
                 let (a, b) = (format!(":{name}"), format!("-101F1:{p}"));
                 said.split(". ").any(|s| {
-                    s.contains(&a) && s.contains(&b) && s.contains("the page shows no wire between them")
+                    s.contains(&a) && s.contains(&b) && s.contains("the page has no wire between them")
                 })
             });
             assert_eq!(named, alt && pole.is_some(), "{case}, {name}: {said}");

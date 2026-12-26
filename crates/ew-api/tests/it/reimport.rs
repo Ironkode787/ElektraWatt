@@ -282,14 +282,15 @@ fn a_change_on_both_sides_and_a_removal_are_kept_and_listed() {
             .collect()
     };
     assert!(
-        messages("EW-IMP-011")
-            .contains(&"-K1 was changed both in r.qet and here; this project's version is kept.".to_owned()),
+        messages("EW-IMP-011").contains(
+            &"-K1 was changed both in r.qet and here. The version in this project is kept.".to_owned()
+        ),
         "{:?}",
         messages("EW-IMP-011")
     );
     assert!(
         messages("EW-IMP-010").contains(
-            &"-K2 was removed in r.qet; it is kept here. Delete it if it is no longer needed.".to_owned()
+            &"-K2 was removed in r.qet but is kept here. Delete it if it is no longer needed.".to_owned()
         ),
         "{:?}",
         messages("EW-IMP-010")

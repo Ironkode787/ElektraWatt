@@ -17,10 +17,10 @@ symbol wired to the supply's PE terminal. One conductor is missing on purpose: t
 
 1. Choose **File ▸ Import…**, pick `lamp-circuit.qet`, and name the new project's
    folder `lamp-circuit.ew`.
-   The import's card says what it will make: "Create project makes a new project in the folder lamp-circuit.ew, with
-   1 page, 4 devices and 3 connections." Its verdict follows: "The file was imported. 8 points are worth a look, and
-   none stops you from working." Under **Worth a look** and **For your information** it lists the kinds of findings,
-   each with its count. Nothing is written yet.
+   The import's card says what it will make: "Choose Create project to create a new project in the folder
+   lamp-circuit.ew, with 1 page, 4 devices and 3 connections." Its verdict follows: "The file was imported. Check 8
+   points. You can continue working in the meantime." Under **Worth a look** and **For your information** it lists the
+   kinds of findings, each with its count. Nothing is written yet.
 2. Choose **Create project**.
    EW creates the project and opens it. The folio looks as it did in QElectroTech: the frame and the title block,
    the labels S1 and G1, and the three conductors where QElectroTech drew them. The Messages pane shows the

@@ -758,7 +758,7 @@ fn an_edit_after_an_export_is_drift() {
         .date;
     assert!(
         found[0].message().starts_with(&format!(
-            "configuration project PLC1 changed since the AML export of {date}: 1 object(s)"
+            "configuration project PLC1 changed since the AML export of {date}. 1 object(s)"
         )),
         "{}",
         found[0].message()
@@ -798,13 +798,13 @@ fn drift_after_an_undated_export_names_no_date() {
     assert!(
         found[0]
             .message()
-            .starts_with("configuration project PLC1 changed since the AML export: 1 object(s)"),
+            .starts_with("configuration project PLC1 changed since the AML export. 1 object(s)"),
         "{}",
         found[0].message()
     );
     let nl = ew_api::checks::render(&found[0], "nl-NL");
     assert!(
-        nl.starts_with("configuratieproject PLC1 is gewijzigd sinds de AML-export: 1 object"),
+        nl.starts_with("configuratieproject PLC1 is gewijzigd sinds de AML-export. 1 object"),
         "{nl}"
     );
 }
@@ -916,7 +916,7 @@ fn an_instrument_list_reserves_spare_channels() {
         .collect();
     assert_eq!(tags, ["CV-L-01".to_owned(), "CV-V-48".to_owned()].into());
     assert!(
-        open[0].message().contains("has no channel: no spare"),
+        open[0].message().contains("has no channel because no spare"),
         "{}",
         open[0].message()
     );
@@ -968,7 +968,7 @@ fn an_instrument_list_is_read_by_dutch_column_names_and_the_more_exact_one() {
 fn a_file_that_is_no_exchange_file_is_refused() {
     let s = exchange();
     for (bytes, want) in [
-        (&b"<html/>"[..], "no AutomationML file"),
+        (&b"<html/>"[..], "not an AutomationML file"),
         (b"<!DOCTYPE x><CAEXFile SchemaVersion=\"2.15\"/>", "DOCTYPE"),
         (b"PK\x03\x04 not a workbook", "the file cannot be read"),
     ] {

@@ -550,8 +550,11 @@ impl Whole {
             {
                 // A copy of pages says what its command said of the copies, as its card did.
                 if pages_copied && !self.tools.commit_notices.is_empty() {
-                    let said = self.tools.commit_notices.join("; ");
-                    text = format!("{text} {}", strings::format(key!("toast-copy-notices"), &[&said]));
+                    let said = ew_l10n::listed(&self.tools.commit_notices);
+                    text = format!(
+                        "{text} {}",
+                        strings::format(key!("toast-copy-notices"), &[strings::without_stop(&said)])
+                    );
                 }
                 let closed = (self.project_session()).map(|s| s.closed_words(&closes));
                 for words in closed.unwrap_or_default() {

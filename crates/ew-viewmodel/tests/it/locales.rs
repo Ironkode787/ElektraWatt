@@ -1132,7 +1132,7 @@ fn the_messages_detail_follows_the_ui_language() {
     assert_eq!(
         detail(&mut shell, &pot.key),
         format!(
-            "{cable} heeft nog geen lengte: typ die in de eigenschappen, of routeer de kabel in de layout"
+            "{cable} heeft nog geen lengte. Vul die in bij de eigenschappen, of routeer de kabel in de layout."
         )
     );
     assert!(cable.ends_with("-101W1"), "{cable}");
@@ -1193,14 +1193,14 @@ fn the_quick_fix_label_follows_the_ui_language() {
     };
     assert_eq!(fix(&mut shell).as_deref(), Some("Drop override"));
     done(&mut shell, "view.language", json!({"value": "nl"}));
-    assert_eq!(fix(&mut shell).as_deref(), Some("overschrijving verwijderen"));
+    assert_eq!(fix(&mut shell).as_deref(), Some("Overschrijving verwijderen"));
     let row = table(&shell)
         .nodes
         .iter()
         .find(|n| n.key == fixed.key)
         .cloned()
         .unwrap();
-    assert_eq!(row.cells[5], "overschrijving verwijderen");
+    assert_eq!(row.cells[5], "Overschrijving verwijderen");
     done(&mut shell, "view.language", json!({"value": "en"}));
     assert_eq!(fix(&mut shell).as_deref(), Some("Drop override"));
     shell.shutdown();

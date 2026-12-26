@@ -248,7 +248,7 @@ fn an_importer_that_panics_is_refused_with_t1() {
     );
     assert_eq!(
         r.unwrap_err().said_by_default(),
-        "The importer stopped on an internal error while reading plant.qet; nothing was imported."
+        "The importer stopped on an internal error while reading plant.qet. Nothing was imported."
     );
     assert_eq!(session.world().rev, before);
 }
@@ -289,9 +289,9 @@ fn the_contract_refuses_each_breach_with_its_reason() {
         (vec![good[1].clone(), good[0].clone()], ContractBreach::OutOfOrder),
     ];
     let texts = [
-        "two records share one identity",
-        "a record's identity does not follow from its source key",
-        "a record names another import",
+        "two records have the same identity",
+        "the identity of a record does not match its source key",
+        "a record refers to another import",
         "the records are out of order",
     ];
     for ((records, breach), reason) in cases.into_iter().zip(texts) {
@@ -301,7 +301,7 @@ fn the_contract_refuses_each_breach_with_its_reason() {
             front_door("plant.qet", &[1], &Limits::default(), Some(&lineage), || Ok(b)).unwrap_err();
         assert_eq!(
             refused.said_by_default(),
-            format!("The import of plant.qet was refused because {reason}; nothing was imported.")
+            format!("The import of plant.qet was stopped because {reason}. Nothing was imported.")
         );
     }
 }

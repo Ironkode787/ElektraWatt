@@ -173,7 +173,7 @@ fn a_new_duplicate_is_prevented_with_the_rule_and_a_remedy() {
         Err(CmdError::Prevented { rule, text, keys }) => {
             let finding = ew_api::checks::messages::text(&text, "en-GB");
             assert_eq!(rule, "EW-TERM-002");
-            assert!(finding.contains("taken"), "{finding}");
+            assert!(finding.contains("already used"), "{finding}");
             assert!(finding.contains("swap 3"), "{finding}");
             assert_eq!(keys.len(), 2);
         }
@@ -449,8 +449,7 @@ fn a_pe_branch_deleted_leaves_one_pe_island() {
     assert_eq!(islands.len(), 1, "{islands:#?}");
     assert_eq!(
         islands[0].message(),
-        "The protective earth at -101G1:PE on page 101 reaches neither the incoming PE nor an earth symbol of +CAB. \
-         Connect it to the PE rail or to an earth symbol, or put its PE terminal on a bonded rail."
+        "The protective earth at -101G1:PE on page 101 is not connected to the incoming PE or to an earth symbol of +CAB. Connect it to the PE rail or to an earth symbol, or put its PE terminal on a bonded rail."
     );
 }
 
@@ -574,7 +573,7 @@ fn a_tbd_channel_address_is_an_open_item() {
     assert_eq!(open[0].severity, checks::Severity::Error);
     assert_eq!(open[0].discriminator, "address");
     assert!(
-        open[0].message().contains("is TBD; enter it before release"),
+        open[0].message().contains("is TBD. Enter it before release"),
         "{}",
         open[0].message()
     );

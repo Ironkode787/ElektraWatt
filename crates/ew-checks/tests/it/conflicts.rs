@@ -66,15 +66,15 @@ fn ew_core_011_reports_each_conflict_in_words_as_a_release_error() {
         e("folio 102", "folio 102: ours and theirs differ in title.en"),
         e(
             "the file of folio 102",
-            "the file of folio 102: the merge could not read theirs; its lines are held in a conflict record",
+            "the file of folio 102: the merge could not read theirs. Its lines are in a conflict record.",
         ),
         e(
             "the layout file of +J-E-2416",
-            "the layout file of +J-E-2416: the merge could not read theirs; its lines are held in a conflict record",
+            "the layout file of +J-E-2416: the merge could not read theirs. Its lines are in a conflict record.",
         ),
         e(
             "devices/0a.jsonl",
-            "devices/0a.jsonl: the merge could not read theirs; its lines are held in a conflict record",
+            "devices/0a.jsonl: the merge could not read theirs. Its lines are in a conflict record.",
         ),
     ];
     found.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
