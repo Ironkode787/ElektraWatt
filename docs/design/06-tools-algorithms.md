@@ -107,8 +107,8 @@ stateDiagram-v2
   junction, §3.5), the CP of an interruption point. An end on empty canvas is not allowed: every connection has two
   endpoints (structural invariant). `P` while routing places an IP at the current point and ends the wire there;
   wire and IP are one `connection.draw` transaction. It then says what the IP tool's click on a free point says of the
-  point (the name it got instead, its partner or that it has none), and what a drawn wire says, which takes its place: an
-  error it brings, or that it found no route.
+  point (the name it got instead, its partner or that it has none), after what a drawn wire says, in one toast: an error
+  it brings, or that it found no route. That the point has no partner yet is not said as an error of the wire.
 - **Discipline.** The tool offers only endpoints of a compatible discipline: electrical CPs on multi-line pages,
   fluid ports on fluid pages, bus ports on topology pages (structural invariant on `Connection.kind`).
 - **Keyboard wiring** (FR-UI-015): arrow keys move the grid cursor, `]` and `[` jump to the next and previous CP,

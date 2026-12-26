@@ -102,20 +102,27 @@ fn a_wire_ended_in_a_name_in_use_says_its_partner_or_its_other_name() {
         said.starts_with("N1 at ") && said.contains(" continues from "),
         "{said}"
     );
-    // P took the typed name: the next end takes the last one, finds it in use and says so. Its point is a target without
-    // a source, which the wire says as any wire says an error it brings.
+    // P took the typed name: the next end takes the last one, finds it in use and says so. That its point has no source
+    // yet is no error of the wire, as it is none of the tool's click.
     route_down_from(&mut s, "-X1021:3/b", 4);
     done(&mut s, "tool.ip", json!({}));
     let said = toast(&s);
     assert!(
-        said.starts_with("The wire makes an error: ") && said.contains("N1-1"),
+        said.starts_with("N1 is taken, so this point is N1-1.") && said.contains(" has no source yet"),
         "{said}"
     );
-    let log: Vec<&str> = s.notifications().entries().map(|n| n.text.as_str()).collect();
+    assert!(!said.contains("The wire makes an error"), "{said}");
+    // An error that the wire does bring (24 V on 0V) stands in one toast with where the point's partner is.
+    done(&mut s, "tool.ip", json!({}));
+    done(&mut s, "ip.name", json!({"text": "0V"}));
+    route_down_from(&mut s, "-X1021:4/b", 4);
+    done(&mut s, "tool.ip", json!({}));
+    let said = toast(&s);
     assert!(
-        log.iter()
-            .any(|t| t.starts_with("N1 is taken, so this point is N1-1.")),
-        "{log:?}"
+        said.starts_with("The wire makes an error: ")
+            && said.contains(" 0V at ")
+            && said.contains(" continues from "),
+        "{said}"
     );
 }
 

@@ -986,17 +986,16 @@ impl Whole {
             let retagged = self.retagged_words(cmd.name(), &retag);
             self.note_placement(any, placed, connects, into, far, retagged);
         }
-        if let Some(ip) = follows.ip.clone() {
-            self.note_ip(done, ip, any.as_ref());
-        }
-        // A wire without a route is said in a toast; an error it brings, said next, takes the toast's place, as either
-        // takes that of the interruption point it ended in.
+        // A wire without a route is said in a toast; an error it brings, said next, takes the toast's place. What became
+        // of the interruption point it ended in joins either.
         if done && follows.unrouted {
             let text = strings::format_count(crate::count_key!("toast-wires-unrouted"), 1);
             self.notify(text, true);
         }
         if done && follows.wire_errors {
-            self.say_wire_errors(&errors_before);
+            let mut known = errors_before;
+            known.extend(self.unpaired_end(any.as_ref()).map(|f| (f, String::new(), false)));
+            self.say_wire_errors(&known);
             // What drawing it did besides: the plug of the closed port it was drawn to (doc 11 §8.4 rule 11).
             if !self.tools.commit_notices.is_empty() {
                 let said = strings::sentence(&self.tools.commit_notices.join("; "));
@@ -1004,6 +1003,9 @@ impl Whole {
                 self.notes
                     .push(Note::new("drawn", said).toned(NoteTone::Info).offering([undo]));
             }
+        }
+        if let Some(ip) = follows.ip.clone() {
+            self.note_ip(done, ip, any.as_ref());
         }
         self.tools.tool.on_commit(done);
         if !keep_ghost {
@@ -1277,9 +1279,24 @@ impl Whole {
             });
             let text: Vec<String> = ip.taken.into_iter().chain(placed).chain(ip.beside).collect();
             if !text.is_empty() {
-                self.notify(text.join(" "), true);
+                let undo = self.undo_offer();
+                self.notes.push(Note::of("edit", text).offering([undo]).joining());
             }
         }
+    }
+
+    /// The fingerprint of the finding that the interruption point a wire ended in has no partner (EW-CORE-051): the
+    /// point's own sentence says it ([`Self::note_ip`]), so it is no error of the wire. `None` for an undirected point,
+    /// of which no sentence speaks.
+    fn unpaired_end(&self, any: Option<&AnyCommand>) -> Option<String> {
+        let ip = any?.parse::<DrawToIp>().ok()??.ip;
+        if ip.direction == IpDirection::Undirected {
+            return None;
+        }
+        let tables = self.project_session()?.page_tables(self.current_folio()?)?;
+        let rep = (tables.reps.iter()).find(|r| r.ip.is_some() && r.pos == (ip.pos.x.0, ip.pos.y.0))?;
+        let point = Id::from_uuid(*rep.functions.first()?);
+        Some(ew_api::checks::Fingerprint::of("EW-CORE-051", &[point], "unpaired").to_string())
     }
 }
 
