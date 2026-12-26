@@ -28,15 +28,18 @@ work that needs judgment across the code, it does itself.
    rebases the accepted branches as one stack and runs the whole workspace on the build machine once; a branch
    that fails that run leaves the stack. No lane and no reviewer runs the whole workspace. The lane's report is
    a claim: read the diff.
-5. **Review.** Every branch gets one independent `reviewer`. For a change a person sees, the reviewer also runs
-   the built program and looks at the screens; for any other change it reads.
-   - A major goes back to the author. Its mend goes back to the same reviewer, pass after pass, until no major
-     is left.
+5. **Review.** Every branch gets one independent `reviewer`, and no further review on top of it. For a change a
+   person sees, the reviewer also runs the built program and looks at the screens in English at 1920×1080; the
+   second size and Dutch are looked at once per stack. For any other change it reads.
+   - A major goes back to the author, and its mend to the same reviewer. A major still refused at the second
+     pass becomes a backlog row and a known limit, and the branch merges without the refused part.
    - The reviewer fixes its own minor findings. The fix of a minor is not reviewed again.
-   - Where the code answers a major's question in more than one place, and always after a second failed pass,
-     a designer first writes one page: the question, the one function that answers it, and a table of cases with
-     the neighbouring shapes. The author builds that, and the same reviewer judges it.
-6. **Merge** onto the working branch by fast-forward, only when the reviewer has no major left. A mend comes with
+   - Where the code answers a major's question in more than one place, a designer first writes one page: the
+     question, the one function that answers it, and a table of cases with the neighbouring shapes. The author
+     builds that, and the same reviewer judges it.
+   - A candidate's list is closed once its review round is sorted: what is found later becomes a row of the
+     next release and a known limit in the notes.
+6. **Merge** onto the working branch by fast-forward, only when no major is left in what merges. A mend comes with
    a test for each other kind of the same thing (every kind of part, every form or path that makes it), not for
    the reported case alone. A built design is compared with the pictures that were chosen. Then the worktree
    goes back to the tip, detached, and the branch and the worktree's `target` are deleted.
@@ -52,8 +55,9 @@ work that needs judgment across the code, it does itself.
 | `checker` | Judging what users see, on offscreen renders |
 
 Pass the model and the effort on every call. Haiku and Sonnet for lookups, surveys and mechanical edits; Opus for
-design, reviews, persona runs and builds where a mistake is costly. A Sonnet builder runs at xhigh. A survey's
-report is a lead, not a finding: check its numbers before you build on them.
+design, persona runs and builds where a mistake is costly. A Sonnet builder runs at xhigh. A first review goes to a
+Gemini agent (skill `gemini-lane`) and Claude builds. A survey's report is a lead, not a finding: check its numbers
+before you build on them.
 
 ## What users see
 
@@ -78,9 +82,8 @@ report is a lead, not a finding: check its numbers before you build on them.
 - When a lane returns, look at the usage and at when the other lanes last wrote: a lane whose tool call hangs
   sends no notice. No watch runs in the background and no timer is set.
 - Keep 150 GB free on the PC.
-- A Rust name is looked up with the `LSP` tool or with `cargo xtask where` and `cargo xtask outline`, not with
-  grep. An `LSP` call that fails or gives no answer is not repeated. Each session runs its own language server
-  (about 6.5 GB), so close a session that is done.
-- The worktrees are fixed, and they lie outside the repository's folder, because the language server needs both.
+- A Rust name is looked up with `cargo xtask where` and `cargo xtask outline`, not with grep. No agent has the
+  language server.
+- The worktrees are fixed, and they lie outside the repository's folder.
 - The private notes folder beside the repository holds briefs, reports and archives. Nothing from it enters the
   repository.

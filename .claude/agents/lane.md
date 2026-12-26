@@ -2,7 +2,7 @@
 name: lane
 description: Builder. Implements one brief in its own git worktree: code, tests or documents. Pass the model on every call. Not for review (reviewer), window checks (checker) or read-only lookups (scout).
 model: opus
-tools: Read, Edit, Write, Grep, Glob, Bash, LSP
+tools: Read, Edit, Write, Grep, Glob, Bash
 experimental:
   cacheTtl: 1h
 ---
@@ -20,14 +20,9 @@ rules hold here.
 
 ## Looking things up
 
-- **A Rust name** (a function, a type, a trait, a method, a constant): the `LSP` tool, with a file of your own
-  worktree and the name's line and character (both 1-based). `goToDefinition` where it is defined, `findReferences`
-  who uses it, `hover` its signature and doc, `documentSymbol` what a file holds with its lines,
-  `workspaceSymbol` a name anywhere, `goToImplementation` a trait's implementations. Never grep for `fn <name>`,
-  `struct <name>` or a name's uses.
-- **Its first answer** in a session may take a minute and reads "not found" until then: ask again, do not fall
-  back to grep. What a derive or another procedural macro generates is not resolved; `workspaceSymbol` also
-  answers for other worktrees, so read the path.
+- **A Rust name** (a function, a type, a trait, a method, a constant): `cargo xtask where <name>` gives its
+  place, `cargo xtask outline <file>` a file's items with their lines. Never grep for `fn <name>` or
+  `struct <name>`; a name's uses are a grep for the plain name.
 - **Without the tool** (it is not in your list): `cargo xtask where <name>` and `cargo xtask outline <file>`.
 - **Grep** is for text that is not a Rust name: a text key, a sentence, a line of an expected file. One folder, the
   whole word, capped output.
