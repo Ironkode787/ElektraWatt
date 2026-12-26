@@ -215,13 +215,16 @@ fn a_bridge_on_the_second_deck_is_named_by_that_deck() {
         finding.message()
     );
     // The rework list's row of the strip, and the bridge's row of `ew sql`.
-    let rework = (session.rework(&ew_viewmodel::ew_api::ReworkBase::File(archive))).expect("the archive opens");
+    let rework =
+        (session.rework(&ew_viewmodel::ew_api::ReworkBase::File(archive))).expect("the archive opens");
     let rework = session.rework_csv(&rework);
     assert!(rework.contains("fit the bridge 2, 6"), "{rework}");
     let sql = session.sql_projection(None).expect("the projection builds");
-    let set = (sql.reader(ew_viewmodel::ew_api::sql::Profile::EW_SQL).expect("a reader"))
-        .query("SELECT from_tag, to_tag FROM api_v1_wire WHERE kind = 'bridge'")
-        .expect("the bridges");
+    let set = (sql
+        .reader(ew_viewmodel::ew_api::sql::Profile::EW_SQL)
+        .expect("a reader"))
+    .query("SELECT from_tag, to_tag FROM api_v1_wire WHERE kind = 'bridge'")
+    .expect("the bridges");
     let ends: Vec<Vec<String>> = (set.rows.iter())
         .map(|r| r.iter().map(|c| c.text()).collect())
         .collect();
