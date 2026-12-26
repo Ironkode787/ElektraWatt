@@ -671,6 +671,27 @@ pub struct TerminalGroup {
     pub extra: Extra,
 }
 
+/// The number of a strip's next terminal (doc 08 §6.3), `used` being every name its terminals and their levels hold:
+/// one above the highest whole number among them (a name that is no number counts for none, a gap is not filled), as
+/// wide as the widest zero-padded one (`01`, `02` goes on as `03`); `1` without a number. A caller that numbers several
+/// puts each answer among `used` and asks again.
+pub fn next_terminal_number<'a>(used: impl IntoIterator<Item = &'a str>) -> String {
+    let (mut highest, mut width) = (0u64, 0);
+    for d in used.into_iter().filter(|d| d.bytes().all(|b| b.is_ascii_digit())) {
+        // An empty name, or a number too large to count, is none.
+        let Ok(number) = d.parse::<u64>() else {
+            continue;
+        };
+        highest = highest.max(number);
+        if d.len() > 1 && d.starts_with('0') {
+            width = width.max(d.len());
+        }
+    }
+    // Filled by hand: a name may be longer than the widest field `format!` takes.
+    let next = highest.saturating_add(1).to_string();
+    format!("{}{next}", "0".repeat(width.saturating_sub(next.len())))
+}
+
 /// The `Terminal` aspect (doc 03 §11): a terminal is a device.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 pub struct Terminal {
@@ -1052,3 +1073,25 @@ open_enum!(
     IpDirection,
     ClosureKind,
 );
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_strips_next_number_is_one_above_the_highest_as_wide_as_its_zeros() {
+        let largest = u64::MAX.to_string();
+        let cases: [(&[&str], &str); 7] = [
+            (&["1", "2", "20"], "21"),
+            (&["1", "2", "4"], "5"),
+            (&["01", "02"], "03"),
+            (&["08", "09"], "10"),
+            (&["PE"], "1"),
+            (&[], "1"),
+            (&[&largest], &largest),
+        ];
+        for (used, next) in cases {
+            assert_eq!(next_terminal_number(used.iter().copied()), next, "{used:?}");
+        }
+    }
+}

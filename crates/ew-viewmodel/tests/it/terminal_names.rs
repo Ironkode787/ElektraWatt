@@ -71,6 +71,26 @@ fn a_row_takes_a_first_name_that_counts_on_or_every_name() {
     assert!(why.contains("L1, L2, L3, N, PE"), "{why}");
 }
 
+/// A first number typed below the strip's highest counts on from there, past the highest: 3 on a strip of 1, 2 and 20
+/// lays 3, 4 and 5. A row without a first name takes the strip's next number.
+#[test]
+fn a_typed_first_number_counts_on_below_the_strips_highest() {
+    let tmp = Tmp::new("terminal-names-gap");
+    let mut s = tmp.empty_shell(Mode::Headless);
+    common::make_project(&mut s, &tmp.0.join("new.ew"), &[]);
+    let rows = [
+        json!({"strip": "new", "from": "1, 2, 20"}),
+        json!({"count": "3", "from": "3"}),
+        json!({}),
+    ];
+    for (row, form) in (0..).zip(rows) {
+        done(&mut s, "tool.place_terminal", form);
+        let p = point(&s, (20, 10 + 20 * row));
+        common::click(&mut s, p, json!({"alt": true}));
+    }
+    assert_eq!(designations(&s), ["1", "2", "20", "3", "4", "5", "21"]);
+}
+
 /// A terminal hung on the pointer after PE has no name: the click asked for one and gave no place to type it.
 #[test]
 fn a_click_with_a_terminal_without_a_name_opens_the_form_that_takes_it() {

@@ -29,7 +29,7 @@ use std::collections::BTreeMap;
 
 use ew_ids::Id;
 use ew_l10n::{List, Text, TextArg};
-use ew_schema::{Device, Function, Kind, LevelSpec, LibCopy, Part, PartUse};
+use ew_schema::{Device, Function, Kind, LevelSpec, LibCopy, Part, PartUse, next_terminal_number};
 
 use crate::commands::library_update::attached;
 use crate::error::CmdError;
@@ -43,21 +43,11 @@ pub const LEVEL_NOTICE: &str = "notice-levels-";
 #[derive(Clone, Copy, Debug, Default)]
 pub struct TerminalLevels;
 
-/// The next whole number above those `used` (a designation of digits only; another name counts for none): 1 for none.
-pub fn next_number<'a>(used: impl IntoIterator<Item = &'a str>) -> u64 {
-    (used.into_iter())
-        .filter(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()))
-        .filter_map(|d| d.parse::<u64>().ok())
-        .max()
-        .unwrap_or(0)
-        .saturating_add(1)
-}
-
 /// A block's levels numbered on (doc 08 §6.3): the one rule by which `terminal.insert` numbers a new block and a
 /// terminal whose part has more levels takes them. The levels `listed` stay as they are; each level from 2 to `levels`
-/// it does not list takes the next whole number above every number `used` (the strip's terminals' and their levels'
-/// designations, the block's own among them) and those taken before it; level 1 is listed with them, without a number
-/// of its own. `listed` as it is where nothing is missing.
+/// it does not list takes the strip's next number ([`next_terminal_number`]) above `used` (the strip's terminals' and
+/// their levels' designations, the block's own among them) and those taken before it; level 1 is listed with them,
+/// without a number of its own. `listed` as it is where nothing is missing.
 pub fn number_levels<'a>(
     used: impl IntoIterator<Item = &'a str>,
     listed: &[LevelSpec],
@@ -70,19 +60,20 @@ pub fn number_levels<'a>(
     if missing.is_empty() {
         return out;
     }
-    let level = |level: u8, designation: Option<u64>| LevelSpec {
+    let level = |level: u8, designation: Option<&str>| LevelSpec {
         level,
         role: Default::default(),
-        designation: designation.and_then(|d| d.to_string().parse().ok()),
+        designation: designation.and_then(|d| d.parse().ok()),
         extra: Default::default(),
     };
     if !out.iter().any(|s| s.level == 1) {
         out.push(level(1, None));
     }
-    let mut next = next_number(used);
+    let mut used: Vec<String> = used.into_iter().map(str::to_owned).collect();
     for l in missing {
-        out.push(level(l, Some(next)));
-        next = next.saturating_add(1);
+        let next = next_terminal_number(used.iter().map(String::as_str));
+        out.push(level(l, Some(&next)));
+        used.push(next);
     }
     out.sort_by_key(|s| s.level);
     out

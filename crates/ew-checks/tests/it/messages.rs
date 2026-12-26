@@ -365,25 +365,11 @@ fn ew_core_076_asks_to_move_what_can_be_moved() {
 fn nl_nl_words_ew_term_002_s_prevent_finding() {
     for (remedy, free, old, en, nl) in [
         (
-            "none",
-            "",
-            "",
-            "designation 4 is taken on -X1 (2 terminals)",
-            "aanduiding 4 is al bezet op -X1 (2 klemmen)",
-        ),
-        (
             "free",
             "21",
             "",
             "designation 4 is taken on -X1 (2 terminals); use 21",
             "aanduiding 4 is al bezet op -X1 (2 klemmen); gebruik 21",
-        ),
-        (
-            "swap",
-            "",
-            "7",
-            "designation 4 is taken on -X1 (2 terminals); swap 7 \u{2194} 4 in one transaction (terminal.designate)",
-            "aanduiding 4 is al bezet op -X1 (2 klemmen); verwissel 7 \u{2194} 4 in één transactie (terminal.designate)",
         ),
         (
             "both",
@@ -425,8 +411,8 @@ fn nl_nl_words_ew_term_002_s_untagged_strip() {
         ),
         (
             "taken",
-            "designation 4 is taken on the strip (2 terminals)",
-            "aanduiding 4 is al bezet op de klemmenstrook (2 klemmen)",
+            "designation 4 is taken on the strip (2 terminals); use 21",
+            "aanduiding 4 is al bezet op de klemmenstrook (2 klemmen); gebruik 21",
         ),
     ] {
         let fallback = if form == "used" { "strip" } else { "the strip" };
@@ -439,8 +425,8 @@ fn nl_nl_words_ew_term_002_s_untagged_strip() {
                 ("count", "2".into()),
                 ("strip", fallback.into()),
                 ("end", "untagged".into()),
-                ("remedy", "none".into()),
-                ("free", "".into()),
+                ("remedy", "free".into()),
+                ("free", "21".into()),
                 ("old", "".into()),
             ],
         );

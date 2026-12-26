@@ -17,7 +17,7 @@ use ew_library::starter::StarterKind;
 use ew_rds::IdentifierSet;
 use ew_schema::{
     ConnectionKind, ContactKind, Device, FnDef, IpDirection, LibCopy, LibDocument, LibRef, LineKind, Page,
-    PageType, Part, PartKind, RepType, SymbolDef,
+    PageType, Part, PartKind, RepType, SymbolDef, next_terminal_number,
 };
 
 use crate::Session;
@@ -74,9 +74,10 @@ pub struct CatalogueStrip {
     pub id: Uuid,
     /// The strip's tag as the page prints it (`-X1031`, `1X1`; `displayed_tag`).
     pub tag: String,
-    /// The next free decimal designation: one more than the largest decimal designation of its terminals, `1`
-    /// without one.
+    /// The strip's next number ([`ew_schema::next_terminal_number`]).
     pub next_designation: String,
+    /// Every name the strip's terminals and their levels hold.
+    pub designations: BTreeSet<String>,
     /// The sequence number `terminal.add` would give the next terminal: one more than the largest, `1` without one.
     pub next_seq: u32,
 }
@@ -1273,29 +1274,17 @@ impl Session {
     }
 }
 
-/// Every terminal strip of the project with its tag as `page` prints it and the next designation (free of every
-/// terminal's number and every level's of a block) and sequence number, by tag, ties by ID.
+/// Every terminal strip of the project with its tag as `page` prints it, the names in use, the next number and the
+/// next sequence number, by tag, ties by ID.
 fn strips_of(q: &Q, page: Id<Page>) -> Vec<CatalogueStrip> {
-    // The decimal designations in use (the next one is the lowest number free, so a gap an Undo
-    // left is filled), the width of the widest zero-padded spelling (so `01` is followed by `02`) and the largest
-    // sequence number of each strip's terminals.
-    let mut used: BTreeMap<Id<Device>, (BTreeSet<u64>, usize, u32)> = BTreeMap::new();
+    // The names in use (a block's levels' own are the strip's too, doc 08 §6.3) and the largest sequence number of
+    // each strip's terminals.
+    let mut used: BTreeMap<Id<Device>, (BTreeSet<String>, u32)> = BTreeMap::new();
     for (_, d) in q.devices().iter() {
         if let Some(t) = &d.aspects.terminal {
             let e = used.entry(t.strip).or_default();
-            // A block's levels' own numbers are the strip's too (doc 08 §6.3): the next terminal does not take one.
-            for designation in t.designations().map(|d| d.as_str()) {
-                if !designation.is_empty()
-                    && designation.bytes().all(|b| b.is_ascii_digit())
-                    && let Ok(n) = designation.parse::<u64>()
-                {
-                    e.0.insert(n);
-                    if designation.len() > 1 && designation.starts_with('0') {
-                        e.1 = e.1.max(designation.len());
-                    }
-                }
-            }
-            e.2 = e.2.max(t.seq);
+            e.0.extend(t.designations().map(|d| d.as_str().to_owned()));
+            e.1 = e.1.max(t.seq);
         }
     }
     let mut out: Vec<CatalogueStrip> = q
@@ -1303,19 +1292,15 @@ fn strips_of(q: &Q, page: Id<Page>) -> Vec<CatalogueStrip> {
         .iter()
         .filter(|(_, d)| d.aspects.strip.is_some())
         .map(|(id, _)| {
-            let (taken, width, seq) = used.get(&id).map_or((None, 0, 0), |(t, w, s)| (Some(t), *w, *s));
-            // The lowest number from 1 not in use: at most one step more than the strip has numbers.
-            let mut next: u64 = 1;
-            while next < u64::MAX && taken.is_some_and(|t| t.contains(&next)) {
-                next += 1;
-            }
+            let (designations, seq) = used.remove(&id).unwrap_or_default();
             // The tag as the page prints it; a strip the page shows nothing of yet prints its short tag.
             let shown = q.get::<DisplayedTag>((id, page)).as_ref().clone();
             let tag = if shown.is_empty() { short_tag(q, id) } else { shown };
             CatalogueStrip {
                 id: id.as_uuid(),
                 tag,
-                next_designation: format!("{next:0width$}"),
+                next_designation: next_terminal_number(designations.iter().map(String::as_str)),
+                designations,
                 next_seq: seq.saturating_add(1),
             }
         })

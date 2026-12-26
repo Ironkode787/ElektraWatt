@@ -1603,10 +1603,8 @@ rule-ew-term-002 = { $form ->
             [untagged] the strip
            *[named] { $strip }
         } ({ $count } terminals){ $remedy ->
-            [free] ; use { $free }
-            [swap] ; swap { $old } ↔ { $designation } in one transaction (terminal.designate)
             [both] ; use { $free } or swap { $old } ↔ { $designation } in one transaction (terminal.designate)
-           *[none] {""}
+           *[free] ; use { $free }
         }
        *[used] designation { $designation } is used by { $count } terminals of { $end ->
             [untagged] the strip

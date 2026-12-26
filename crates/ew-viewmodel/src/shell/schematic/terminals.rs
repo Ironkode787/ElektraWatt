@@ -1074,7 +1074,7 @@ impl Area<State> {
     /// revision, so a dispatch that changes nothing reads nothing), because a new strip prints its tag only once its
     /// first terminal numbers it.
     pub(super) fn refresh_strip_tag(&mut self) {
-        // After an Undo or a Redo the designation is the catalogue's again (the lowest free).
+        // After an Undo or a Redo the designation is the catalogue's again (the strip's next number).
         let reread = std::mem::take(&mut self.tools.reread_designation);
         let strip = self
             .with_tool(|t, _| {
@@ -1088,29 +1088,21 @@ impl Area<State> {
             .flatten();
         let Some(strip) = strip else { return };
         let Some(cat) = self.catalogue() else { return };
-        let Some((tag, next)) = cat
-            .strips
-            .iter()
-            .find(|st| st.id.to_string() == strip)
-            .map(|st| (st.tag.clone(), st.next_designation.clone()))
-        else {
+        let Some(st) = cat.strips.iter().find(|st| st.id.to_string() == strip) else {
             return;
         };
         let _ = self.with_tool(|t, _| {
             if let Some(p) = t.as_any_mut().and_then(|a| a.downcast_mut::<PlaceTool>()) {
-                p.set_strip_tag(tag);
-                // Every number below the strip's lowest free one is in use, so a counter that a commit stepped onto
-                // one (after it filled a gap: 3 placed between 1, 2 and 4 counts on to 4) takes the lowest free
-                // instead. A counter above it counts on, and a designation the user gave is left alone.
+                p.set_strip_tag(st.tag.clone());
+                // A counter that a commit stepped onto a number the strip holds (3 typed beside 1, 2 and 4 counts on
+                // to 4) takes the strip's next one instead. A designation the user gave is left alone.
                 let counted = p.take_counted();
-                let taken = || match (p.target(), next.parse::<u64>()) {
-                    (PlaceTarget::Terminal { designation, .. }, Ok(free)) => designation
-                        .parse::<u64>()
-                        .is_ok_and(|d| designation.bytes().all(|b| b.is_ascii_digit()) && d < free),
-                    _ => false,
+                let taken = || {
+                    matches!(p.target(), PlaceTarget::Terminal { designation, .. }
+                        if designation.bytes().all(|b| b.is_ascii_digit()) && st.designations.contains(designation))
                 };
                 if reread || (counted && taken()) {
-                    p.set_designation(next);
+                    p.set_designation(st.next_designation.clone());
                 }
             }
         });

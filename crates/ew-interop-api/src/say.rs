@@ -1452,7 +1452,7 @@ says! {
         TerminalsInferredStrip { count, folio } = "qet-terminals-inferred-strip",
         /// A strip is drawn in several segments with one designation.
         StripSegments { count } = "qet-strip-segments",
-        /// Terminals of a strip without a usable designation are numbered by sequence.
+        /// Terminals of a strip without a usable designation are numbered after its others.
         TerminalsNumberedBySequence { count } = "qet-terminals-numbered-by-sequence",
         /// A table with its own query is not imported.
         TableOwnQuery = "qet-table-own-query",

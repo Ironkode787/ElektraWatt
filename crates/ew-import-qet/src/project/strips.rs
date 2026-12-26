@@ -29,8 +29,8 @@
 //! designation }`) with its main function and representation; `seq` counts the strip's terminals in line
 //! order (folio, line, position along the line). The designation is the label suffix after `:`, else the
 //! first `UserText` dynamic text (where the reference set writes "1+", "PE"), else a label that is not a
-//! strip designation, else the sequence number (EW-IMP-008: an empty designation cannot be stored, so
-//! EW-TERM-001 cannot report it).
+//! strip designation, else the next number after those of the strip's other terminals (EW-IMP-008: an empty
+//! designation cannot be stored, so EW-TERM-001 cannot report it).
 //!
 //! QET 0.100+ `<terminal_strips>` data (strips, bridges) is not read yet: the importer reports the member
 //! as not imported (EW-IMP-004), so bridges stored there are dropped.
@@ -39,7 +39,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ew_interop_api::{Code, QetSay, Severity};
 use ew_mltext::{Ident, MlText};
-use ew_schema::{DeviceAspects, DeviceKind, FnRole, FrozenTag, Side, Strip, TagScheme, TagSpec, Terminal};
+use ew_schema::{
+    DeviceAspects, DeviceKind, FnRole, FrozenTag, Side, Strip, TagScheme, TagSpec, Terminal,
+    next_terminal_number,
+};
 use serde_json::Value;
 
 use super::elements::{Elem, FnSpec, Mx, infer_tag, split_structure, user_text};
@@ -105,6 +108,11 @@ fn add<'e, 'a>(
         info.label = label;
     }
     info.members.push(m);
+}
+
+/// The number of a terminal the symbol map binds: the text its row names (doc 14 §4.17).
+fn bound_number<'e>(e: &'e Elem<'_>) -> Option<&'e str> {
+    e.binding.and_then(|b| e.text_of(&b.number))
 }
 
 /// Maps the terminal elements `terminals` (in document order).
@@ -287,38 +295,39 @@ pub(crate) fn map(mx: &mut Mx<'_, '_>, terminals: &[&Elem<'_>]) {
                 },
             );
         }
+        // Each terminal's designation, or the text that is none, read for the whole strip first: a terminal without
+        // one is numbered after those that have one (doc 08 §6.3).
+        let read: Vec<Result<Ident, &str>> = (info.members.iter())
+            .map(|m| {
+                let label = m.e.el.info_nonempty("label");
+                let found = bound_number(m.e)
+                    .or(m.designation)
+                    .or_else(|| user_text(m.e.el))
+                    .or(label.filter(|l| !is_strip_label(l) && !l.contains(':')));
+                let raw = found.unwrap_or("");
+                Ident::from_input(raw).map_err(|_| raw)
+            })
+            .collect();
+        let mut used: Vec<String> = (read.iter().flatten()).map(|d| d.as_str().to_owned()).collect();
         let mut seq: u32 = 0;
         let mut numbered = 0u32;
-        for m in &info.members {
+        for (m, read) in info.members.iter().zip(read) {
             let e = m.e;
             seq += 1;
             let mut textra = BTreeMap::new();
-            let label = e.el.info_nonempty("label");
-            // A terminal the symbol map binds takes its number from the text its row names (doc 14 §4.17).
-            let number = e.binding.and_then(|b| e.text_of(&b.number));
-            let found = number
-                .or(m.designation)
-                .or_else(|| user_text(e.el))
-                .or(label.filter(|l| !is_strip_label(l) && !l.contains(':')));
-            let designation = match found.map(|d| (d, Ident::from_input(d))) {
-                Some((_, Ok(d))) => d,
-                Some((raw, Err(_))) => {
-                    textra.insert("qet.designation".to_owned(), Value::String(raw.to_owned()));
-                    numbered += 1;
-                    seq_ident(seq)
-                }
-                None => {
-                    textra.insert("qet.designation".to_owned(), Value::String(String::new()));
-                    numbered += 1;
-                    seq_ident(seq)
-                }
-            };
+            let designation = read.unwrap_or_else(|raw| {
+                textra.insert("qet.designation".to_owned(), Value::String(raw.to_owned()));
+                numbered += 1;
+                let next = next_terminal_number(used.iter().map(String::as_str));
+                used.push(next.clone());
+                Ident::from_input(&next).unwrap_or_else(|_| unreachable!("a decimal is an identifier"))
+            });
             let Some(def) = e.def() else {
                 mx.drop_element(e, ew_interop_api::DropReason::TerminalBuiltinFndef);
                 continue;
             };
             // Its number text prints the terminal's number from now on, as the terminal's tag.
-            if number.is_some_and(|n| n.trim() == designation.as_str()) {
+            if bound_number(e).is_some_and(|n| n.trim() == designation.as_str()) {
                 mx.live.insert(e.ek.clone());
             }
             let dkey = format!("qet:el:{}", e.ek);
@@ -376,10 +385,6 @@ fn fallback_tag(folio: &str) -> TagSpec {
 
 fn x_letter() -> Ident {
     Ident::from_input("X").unwrap_or_else(|_| unreachable!("a letter is an identifier"))
-}
-
-fn seq_ident(seq: u32) -> Ident {
-    Ident::from_input(&seq.to_string()).unwrap_or_else(|_| unreachable!("a decimal is an identifier"))
 }
 
 #[cfg(test)]

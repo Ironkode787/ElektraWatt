@@ -15,7 +15,7 @@ use ew_mltext::CaseSensitivity;
 use ew_model::EndpointKey;
 use ew_schema::{
     Connection, ConnectionKind, Device, DeviceState, Endpoint, Function, Kind, Side, StructureNode, TagCase,
-    Terminal,
+    Terminal, next_terminal_number,
 };
 use ew_units::Pt2;
 
@@ -299,7 +299,7 @@ impl Rule for DuplicateDesignation {
                 }
                 reported.insert((term.strip, key.clone()));
                 let strip_tag = full_tag(after, term.strip, text!("word-the-strip"));
-                let free = next_free_number(groups.values().map(|(d, _)| d.as_str()));
+                let free = next_terminal_number(groups.values().map(|(d, _)| d.as_str()));
                 // A swap is proposed for the terminal's own designation, not a level's.
                 let mut swap = None;
                 if n == 0
@@ -311,12 +311,7 @@ impl Rule for DuplicateDesignation {
                     swap = Some(old_text);
                 }
                 // The arguments of the rule's pattern, so that each language words the prevent finding too.
-                let remedy = match (&free, &swap) {
-                    (Some(_), Some(_)) => "both",
-                    (Some(_), None) => "free",
-                    (None, Some(_)) => "swap",
-                    (None, None) => "none",
-                };
+                let remedy = if swap.is_some() { "both" } else { "free" };
                 out.push(
                     Finding::new(
                         &DUPLICATE_DESIGNATION,
@@ -330,7 +325,7 @@ impl Rule for DuplicateDesignation {
                     .arg("strip", strip_tag)
                     .arg("end", strip_end(after, term.strip))
                     .arg("remedy", remedy)
-                    .arg("free", free.map(|f| f.to_string()).unwrap_or_default())
+                    .arg("free", free)
                     .arg("old", swap.unwrap_or_default()),
                 );
             }
@@ -1109,31 +1104,9 @@ fn wire_number(q: &Q, id: Id<Connection>) -> Option<String> {
     q.get::<WireNumbers>(()).number(wire).map(|n| n.label.clone())
 }
 
-/// One more than the largest designation that is a plain decimal number, or 1 when there is none.
-fn next_free_number<'a>(designations: impl Iterator<Item = &'a str>) -> Option<u64> {
-    let max = designations
-        .filter(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()))
-        .filter_map(|d| d.parse::<u64>().ok())
-        .max();
-    match max {
-        Some(m) => m.checked_add(1),
-        None => Some(1),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn next_free_number_follows_the_largest_number() {
-        assert_eq!(
-            next_free_number(["1", "2", "20", "PE", "3a"].into_iter()),
-            Some(21)
-        );
-        assert_eq!(next_free_number(["PE", "N"].into_iter()), Some(1));
-        assert_eq!(next_free_number(std::iter::empty()), Some(1));
-    }
 
     /// A line's search finds exactly the segments holding a coordinate, ends included, with a long segment
     /// over short ones, nested and touching segments and empty lines; every coordinate from before the first start to

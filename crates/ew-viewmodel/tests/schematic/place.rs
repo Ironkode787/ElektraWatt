@@ -759,11 +759,10 @@ fn a_refused_commit_keeps_the_designation_and_a_non_decimal_one_asks_again() {
     assert_eq!(tables(&s).reps.len(), count + 1);
 }
 
-/// The counter fills a gap and then skips the designations in use. -X1021's lowest free designation is 9
-/// (the sample's script numbers it 1 to 8); with 10 placed first, the tool proposes 9, and after placing it proposes
-/// 11, not 10 (which the command refuses).
+/// The counter skips the designations in use. -X1021 holds 1 to 8 (the sample's script) and, placed first, 10; after
+/// a typed 9 the tool proposes 11, not 10 (which the command refuses).
 #[test]
-fn the_terminal_counter_skips_a_designation_in_use_after_filling_a_gap() {
+fn the_terminal_counter_skips_a_designation_in_use() {
     let tmp = Tmp::new("gap");
     let mut s = shell(&tmp, "102");
     let first = sheet(&s, grid_point(&s, (70, 40)));
@@ -778,7 +777,7 @@ fn the_terminal_counter_skips_a_designation_in_use_after_filling_a_gap() {
     done(
         &mut s,
         "place.pick",
-        json!({"symbol": "ew.iec.terminal@qet10", "strip": "-X1021"}),
+        json!({"symbol": "ew.iec.terminal@qet10", "strip": "-X1021", "designation": "9"}),
     );
     assert!(describe_line(&s, "canvas ghost place").contains("strip \"-X1021:9\""));
     let count = tables(&s).reps.len();

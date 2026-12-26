@@ -1563,10 +1563,8 @@ rule-ew-term-002 = { $form ->
             [untagged] de klemmenstrook
            *[named] { $strip }
         } ({ $count } klemmen){ $remedy ->
-            [free] ; gebruik { $free }
-            [swap] ; verwissel { $old } ↔ { $designation } in één transactie (terminal.designate)
             [both] ; gebruik { $free } of verwissel { $old } ↔ { $designation } in één transactie (terminal.designate)
-           *[none] {""}
+           *[free] ; gebruik { $free }
         }
        *[used] aanduiding { $designation } wordt gebruikt door { $count } klemmen van { $end ->
             [untagged] de klemmenstrook

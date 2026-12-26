@@ -1472,9 +1472,9 @@ fn insert(
         .collect();
     let mut terminals: Vec<Value> = Vec::new();
     for _ in 0..count {
-        // A typed designation is the one block's own; else the next number above every number in use.
+        // A typed designation is the one block's own; else the strip's next number.
         let d = designation.map_or_else(
-            || ew_commands::normalise::next_number(used.iter().map(String::as_str)).to_string(),
+            || ew_schema::next_terminal_number(used.iter().map(String::as_str)),
             str::to_owned,
         );
         used.push(d.clone());

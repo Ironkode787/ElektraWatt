@@ -87,8 +87,8 @@ A chapter of [Interoperability: import, export and migration](14-interop.md), wh
   two strips), the fallback by its folio, never by a line number, so its key (§2.3) is stable under re-import
   (FR-IMP-040). One designation drawn in several lines or folios is one strip (EW-IMP-109). A terminal's designation
   is its label suffix, else its first `UserText` dynamic text (where the reference set writes "1+" and "PE"), else a
-  label that is not a strip designation, else its sequence number with EW-IMP-008, because an empty designation
-  cannot be stored (`Ident` is never empty). The 0.100+ `<terminal_strips>`
+  label that is not a strip designation, else the strip's next number after all those (doc 08 §6.3) with EW-IMP-008,
+  because an empty designation cannot be stored (`Ident` is never empty). The 0.100+ `<terminal_strips>`
   data and its bridges are not read (EW-IMP-004).
 - **Segments.** Several drawn segments or header elements with one strip identity become one strip with several
   segment representations (D-42), reported as EW-IMP-109 with a "split" quick fix.

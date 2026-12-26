@@ -103,8 +103,11 @@ A chapter of [Connections, terminals and cables](08-connections-terminals-cables
     browser, the picker or Terminal…, each terminal of such a part is laid as a block of that many symbols side by side,
     joined as above; one click lays one block and the Place tool stays for the next. Terminal…'s Levels follows the
     part chosen: its levels are the one choice (a part is no other number of levels), and without a part it offers 1
-    or 2. A strip's next number is free of every terminal's and every level's number, so the next block numbers on
-    after the last one's levels (4, 5, 6 after 1, 2, 3).
+    or 2. A strip's next number is one above the highest whole number its terminals and their levels hold (a name
+    that is no number counts for none, a gap is not filled), as wide as the widest zero-padded one: 1, 2, 20 goes on
+    with 21 and 01, 02 with 03. One function, `next_terminal_number`, gives it to the Place tool, the Terminal strips
+    table, a move, a level, the advice of EW-TERM-002 and the QElectroTech import, so the next block numbers on after
+    the last one's levels (4, 5, 6 after 1, 2, 3).
   - *A terminal whose part changes its levels* (2026-12-15). One function, `number_levels`, numbers a block's further
     levels, as an insert in the Terminal strips table numbers them: the first level keeps the terminal's number, each
     further level the strip's next number, above every whole number in use (a name that is not a number counts for

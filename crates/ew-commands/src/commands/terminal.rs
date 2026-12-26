@@ -11,7 +11,7 @@ use ew_mltext::{Ident, MlText};
 use ew_schema::{
     Cable, ColourSpec, Conductor, Connection, ConnectionKind, Csa, Device, DeviceAspects, DeviceKind, Extra,
     FnDef, FnRole, FrozenTag, Function, FunctionKind, Kind, LevelSpec, LibCopy, Part, PartUse, Strip,
-    StructureAssignment, TagSpec, Terminal,
+    StructureAssignment, TagSpec, Terminal, next_terminal_number,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -23,7 +23,7 @@ use crate::commands::device::CreateDevice;
 use crate::commands::layout::push_after_growth;
 use crate::error::CmdError;
 use crate::meta::CommandMeta;
-use crate::normalise::{next_number, used_on_strip};
+use crate::normalise::used_on_strip;
 use crate::proxy::{IdentS, MlTextS, UuidS};
 use crate::tx::TxBuilder;
 use ew_l10n::Text;
@@ -835,7 +835,7 @@ pub(crate) fn move_to_strip(
                 return tx.reject(text!(
                     "refusal-terminal-strip-number-used",
                     crate::words::device(tx, holder),
-                    next_number(used).to_string()
+                    next_terminal_number(used)
                 ));
             }
         }
@@ -890,7 +890,7 @@ pub fn numbers_there(used: &[String], coming: &mut [Terminal], all: bool) {
     }
     let on = all && taken;
     let own: Vec<String> = coming.iter().flat_map(&names).filter(|_| !on).collect();
-    let mut next = next_number(used.iter().chain(&own).map(String::as_str));
+    let mut counted: Vec<String> = used.iter().chain(&own).cloned().collect();
     for t in coming {
         // Two names alike within one terminal stay alike.
         let mut now: BTreeMap<String, Ident> = BTreeMap::new();
@@ -902,10 +902,11 @@ pub fn numbers_there(used: &[String], coming: &mut [Terminal], all: bool) {
             }
             let mut n = d.clone();
             if (on && whole(d.as_str())) || held.contains(d.as_str()) {
-                if let Ok(number) = next.to_string().parse() {
+                let next = next_terminal_number(counted.iter().map(String::as_str));
+                if let Ok(number) = next.parse() {
                     n = number;
                 }
-                next = next.saturating_add(1);
+                counted.push(next);
             }
             held.insert(n.as_str().to_owned());
             now.insert(d.as_str().to_owned(), n.clone());

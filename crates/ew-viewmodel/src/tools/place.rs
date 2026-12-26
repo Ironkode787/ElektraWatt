@@ -1280,8 +1280,8 @@ impl PlaceTool {
         }
     }
 
-    /// Whether a commit counted the designation on since the last call: the host then reads the strip's lowest free
-    /// designation once, never over a designation the user gave.
+    /// Whether a commit counted the designation on since the last call: the host then reads once whether the strip
+    /// holds that number, never over a designation the user gave.
     pub fn take_counted(&mut self) -> bool {
         std::mem::take(&mut self.counted)
     }

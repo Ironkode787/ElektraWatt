@@ -16,6 +16,9 @@ from this file on both branches. From then on a fix to a candidate writes its li
 change here.
 
 - text-change: While a rubber band is drawn the hint line says what it takes: to the right only what lies wholly inside, to the left all it touches.
+- behaviour-change: A new terminal gets the number one above the highest on its strip, also from Place, Terminal… and Add terminal, which offered the lowest free number. A strip 1, 2, 20 goes on with 21. Type a number to fill a gap.
+- behaviour-change: A strip numbered 01, 02 goes on with 03 everywhere, also in the Terminal strips table, in a block of levels, on a move to another strip and in the number a finding proposes.
+- behaviour-change: A terminal without a label in a QElectroTech project is numbered after the labelled terminals of its strip. It took its place in the drawing as its number, which another terminal could have already.
 - behaviour-change: The pointer holds a regulator, an air supply, a silencer and every other symbol without a pin's line through its insertion point by its middle; it hung right of and under the pointer.
 - behaviour-change: The symbol on the pointer shows the number of each of its pins.
 - behaviour-change: A wire that taps a line is wired before the rest of that line, so the wire list follows the order in which the taps stand on it, not the order in which they were drawn; Junction sequence… still changes it, and a junction drawn before keeps its order.
