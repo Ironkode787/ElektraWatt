@@ -24,14 +24,14 @@ The items on file for 0.1.0 stand ([its dossier](../0.1.0/README.md) §1).
 | Candidate | Cut from | Checklist | State |
 |---|---|---|---|
 | `v0.5.0-rc.1` | `release/0.5`, the commit the tag names | [`checklist-rc.1.md`](checklist-rc.1.md) | Cut on 2026-12-25; its release build passed (verify, the guide, Windows x86_64, Linux x86_64, the sums, the draft prerelease) |
-| `v0.5.0-rc.2` | `release/0.5`, the commit the tag names | [`checklist-rc.2.md`](checklist-rc.2.md) | Being prepared |
+| `v0.5.0-rc.2` | `release/0.5`, the commit the tag names | [`checklist-rc.2.md`](checklist-rc.2.md) | Cut on 2026-12-26 |
 
 The second candidate carries the mends that six new persona rounds and the reviews of the first candidate asked for.
 Its list of mends was closed, and what was known and not mended is recorded in the release notes' known limitations.
 
-Before the first cut the whole check with the deep run passed on the PC and the whole check on the build machine, and
-the release compile passed on both. The first checklist has the numbers, a red deep run before them, and what was not
-run.
+Before each cut the whole check with the deep run passed on the PC and the whole check on the build machine, and
+the release compile passed on both. Each checklist has the numbers and what was not run; the first also has a red
+deep run before them.
 
 ## 3. What the candidate leaves open
 
