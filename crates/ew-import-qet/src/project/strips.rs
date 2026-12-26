@@ -309,11 +309,9 @@ pub(crate) fn map(mx: &mut Mx<'_, '_>, terminals: &[&Elem<'_>]) {
             })
             .collect();
         let mut used: Vec<String> = (read.iter().flatten()).map(|d| d.as_str().to_owned()).collect();
-        let mut seq: u32 = 0;
         let mut numbered = 0u32;
-        for (m, read) in info.members.iter().zip(read) {
+        for (seq, (m, read)) in (1u32..).zip(info.members.iter().zip(read)) {
             let e = m.e;
-            seq += 1;
             let mut textra = BTreeMap::new();
             let designation = read.unwrap_or_else(|raw| {
                 textra.insert("qet.designation".to_owned(), Value::String(raw.to_owned()));
