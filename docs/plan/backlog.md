@@ -7,7 +7,7 @@ and the work breakdown's Appendix B).
 ## What a person meets, and the placer
 
 Rows from the owner's tests, the first production job and the persona runs on 0.3.0 and 0.3.5. Each sub-heading
-holds rows that share a cause or the files they touch. What the owner's own use of 0.4.5 finds is
+holds rows that share a cause or the files they touch. What the owner's own use of 0.5.0 finds is
 added here.
 
 ### What a person at the window meets

@@ -8,7 +8,7 @@ SPDX-License-Identifier: CC-BY-4.0
 The record of the seventh release: its candidates, each candidate's checklist and the go. It is kept at an early
 alpha's size. The procedure is [the release procedure](../../README.md); the release notes are
 [`docs/release-notes/0.5.0.md`](../../../release-notes/0.5.0.md); what the release holds and how each part was
-shown is the log of [`docs/plan/m5.md`](../../../plan/m5.md). People are named by their role only.
+shown is the log of [`docs/plan/m5.md`](https://github.com/Ironkode787/ElektraWatt/blob/a475d4dac132018858b0c149b10dc7cf20360a51/docs/plan/m5.md). People are named by their role only.
 
 0.5.0 is the release of M5, fluid power: the pneumatics of a machine designed, not only drawn (parts by kind, valve
 terminals of a chosen size and over several pages, a cylinder driven in one step, sensors tied to their inputs, air
