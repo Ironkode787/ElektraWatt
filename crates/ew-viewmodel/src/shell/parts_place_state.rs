@@ -409,7 +409,7 @@ impl Says {
 
     /// The refusal of a typed text, by its message's words.
     fn error(text: &ew_api::Text) -> Says {
-        let words = strings::render(text);
+        let words = strings::sentence_start(&strings::render(text)).into_owned();
         Says {
             kind: SaysKind::Error,
             line: words.clone(),

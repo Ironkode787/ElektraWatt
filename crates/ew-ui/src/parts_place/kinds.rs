@@ -330,7 +330,7 @@ pub(super) fn plc_section(ui: &mut Ui, d: &ew_viewmodel::ew_api::PartSheet, even
         .max(ui.text_style_height(&egui::TextStyle::Body));
     let words = |m: &str| {
         d.message(&format!("plc.{m}"))
-            .map(|msg| strings::render(&msg.text))
+            .map(|msg| strings::sentence_start(&strings::render(&msg.text)).into_owned())
     };
     let steady = |ui: &mut Ui, of: &[&str], note_text: &str| {
         let shown = of.iter().find_map(|m| words(m));

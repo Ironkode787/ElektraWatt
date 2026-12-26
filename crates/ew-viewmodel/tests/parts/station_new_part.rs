@@ -144,12 +144,24 @@ fn a_tab_in_a_plc_card_pin_pattern_is_refused_and_never_panics() {
         "parts.field",
         json!({"field": "plc.pin_of", "value": "X2\t{n+1}"}),
     );
-    let msg = s
-        .parts_place()
-        .and_then(|p| p.sheet.as_ref())
-        .and_then(|e| e.sheet.message("plc.pin_of"))
-        .map(|m| m.text.english());
-    assert!(msg.is_some(), "tab in pin pattern has a field message");
+    let says = |s: &ShellModel| {
+        s.parts_place()
+            .and_then(|p| p.sheet.as_ref())
+            .and_then(|e| ew_viewmodel::shell::parts_place_state::Says::refused(&e.sheet, "plc.pin_of"))
+            .map(|s| s.whole)
+    };
+    assert_eq!(
+        says(&s).as_deref(),
+        Some("Identifier contains a control character"),
+        "tab in pin pattern has a capitalised field refusal"
+    );
+    done(&mut s, "view.language", json!({"value": "nl"}));
+    assert_eq!(
+        says(&s).as_deref(),
+        Some("De identificatie bevat een stuurteken"),
+        "tab in pin pattern has a capitalised Dutch field refusal"
+    );
+    done(&mut s, "view.language", json!({"value": "en"}));
     assert!(
         matches!(
             s.dispatch("parts.save", &json!({})),
