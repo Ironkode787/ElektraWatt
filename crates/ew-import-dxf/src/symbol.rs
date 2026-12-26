@@ -431,8 +431,8 @@ pub struct FrontOutline {
 }
 
 /// The part front outline of a DXF drawing (FR-IMP-035): every line, polyline, arc, circle, ellipse and spline of the
-/// model space as a polyline, curves flattened within 0.01 mm. Texts, fills and points are not outline. `file` names the
-/// source in the report.
+/// model space as a polyline, curves flattened within 0.01 mm, and the boundary of a filled area as a closed one. Texts and
+/// points are not outline. `file` names the source in the report.
 ///
 /// # Errors
 ///
@@ -458,6 +458,7 @@ pub fn outline(
         .iter()
         .filter_map(|s| match &s.geo {
             Geo::Poly { pts, closed } => Some((pts.clone(), *closed)),
+            Geo::Fill { pts } => Some((pts.clone(), true)),
             Geo::Arc { c, r, start, sweep } => Some((
                 crate::geom::arc_points(*c, *r, *start, *sweep, TOLERANCE_NM / scale),
                 false,

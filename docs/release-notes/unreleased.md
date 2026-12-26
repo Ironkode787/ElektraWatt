@@ -221,3 +221,4 @@ change here.
 - behaviour-change: The DXF export says which pages have shapes that a DXF cannot clip or make transparent, which it draws whole and opaque (`ew export dxf` says how many pages), and no longer draws what is wholly transparent.
 - behaviour-change: A symbol made from a DXF block names what the import left out of it: lines on a layer that is off or frozen, types it does not read. A block with nothing else opens too; it was left out without a word.
 - behaviour-change: Import outline… has an Import report on the part's front that says what the import left out of the drawing; `ew import dxf --as outline` prints it.
+- behaviour-change: Import outline… takes the boundary of a filled area as a line of the outline; a filled front with a hole gave the hole alone.

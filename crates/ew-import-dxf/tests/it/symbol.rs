@@ -168,3 +168,27 @@ fn the_outline_is_in_the_part_frame_from_the_lower_left_corner_and_says_what_it_
     let codes: Vec<String> = front.entries.iter().map(|e| e.code.to_string()).collect();
     assert_eq!(codes, ["EW-IMP-251", "EW-IMP-004", "EW-IMP-253"]);
 }
+
+/// A filled area is outline by its boundary: a solid hatch with a hole gives both loops, its outer one first and the
+/// extents' corner, and a `SOLID` its own.
+#[test]
+fn a_filled_area_gives_its_boundary_to_the_outline() {
+    let mut d = Dxf::new("AC1015", Some(4));
+    d.section("ENTITIES");
+    d.ps(&[(0, "HATCH"), (8, "0"), (2, "SOLID"), (70, "1"), (91, "2")]);
+    for (path, lo, hi) in [("3", "0", "20"), ("2", "5", "15")] {
+        d.ps(&[(92, path), (72, "0"), (73, "1"), (93, "4")]);
+        d.ps(&[(10, lo), (20, lo), (10, hi), (20, lo)]);
+        d.ps(&[(10, hi), (20, hi), (10, lo), (20, hi), (97, "0")]);
+    }
+    d.ps(&[(75, "0"), (76, "1"), (98, "0")]);
+    d.ps(&[(0, "SOLID"), (8, "0"), (10, "30"), (20, "0")]);
+    d.ps(&[(11, "40"), (21, "0"), (12, "30"), (22, "10")]);
+    d.end();
+    let front = outline(&d.ascii(), &Limits::default(), None, "v.dxf").unwrap();
+    let mm = |x: i64, y: i64| Pt2::new(Nm(x * 1_000_000), Nm(y * 1_000_000));
+    let square = |lo, hi| vec![mm(lo, lo), mm(hi, lo), mm(hi, hi), mm(lo, hi), mm(lo, lo)];
+    let triangle = vec![mm(30, 0), mm(40, 0), mm(30, 10), mm(30, 0)];
+    assert_eq!(front.lines, [square(0, 20), square(5, 15), triangle]);
+    assert!(front.entries.is_empty(), "{:?}", front.entries);
+}
