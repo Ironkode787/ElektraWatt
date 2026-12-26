@@ -83,9 +83,9 @@ impl BridgeGroup {
 
 /// The levels (decks, doc 08 §6.3) that the selected records `ids` name of each device, with any explicit row levels
 /// `decks` (from rows of the Terminal strips table, drawn or not): a symbol names the level it draws, and a row level
-/// names that level of its block. Empty for a block selected whole, by itself, by its function or by a symbol of no
-/// level without an explicit row level: it is on every level. The one answer to which bridges of a block a selection
-/// means.
+/// names that level of its block while the block still carries that level. Empty for a block selected whole, by itself,
+/// by its function or by a symbol of no level without a live explicit row level: it is on every level. The one answer
+/// to which bridges of a block a selection means.
 pub fn selected_decks(
     q: &Q,
     ids: impl IntoIterator<Item = Uuid>,
@@ -104,8 +104,19 @@ pub fn selected_decks(
         };
         if let Some(device) = device {
             let entry = named.entry(device).or_default();
-            if let Some(explicit) = decks.get(&device.as_uuid()).filter(|l| !l.is_empty()) {
-                entry.extend(explicit.iter().copied().map(Some));
+            let live: Vec<u8> = decks
+                .get(&device.as_uuid())
+                .map(|explicit| {
+                    let present = device_levels(q, device);
+                    explicit
+                        .iter()
+                        .copied()
+                        .filter(|l| present.contains(l))
+                        .collect()
+                })
+                .unwrap_or_default();
+            if !live.is_empty() {
+                entry.extend(live.into_iter().map(Some));
             } else {
                 entry.insert(rep.and_then(|rep| crate::rep_level(q, rep)));
             }
@@ -116,6 +127,17 @@ pub fn selected_decks(
         false => named.into_iter().flatten().collect(),
     };
     named.into_iter().map(|(d, n)| (d, levels(n))).collect()
+}
+
+/// The levels (decks, doc 08 §6.3) that `device`'s functions carry on their connection points (1 for a CP without one).
+fn device_levels(q: &Q, device: Id<Device>) -> BTreeSet<u8> {
+    let mut out = BTreeSet::new();
+    for f in q.idx().functions_of_device(device) {
+        for cp in q.get::<crate::FunctionCps>(f).iter() {
+            out.insert(cp.level.unwrap_or(1));
+        }
+    }
+    out
 }
 
 /// [`BridgeGroup::designations`] of a bridge that is not made yet: over the terminals `at`, each at a level. `None` where

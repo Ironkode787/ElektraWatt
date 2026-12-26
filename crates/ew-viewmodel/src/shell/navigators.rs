@@ -1324,18 +1324,22 @@ impl Frame {
             nodes.sort_unstable();
             nodes.dedup();
             // A strip terminal row selected by its level (not drawn, or restored by Undo) marks only the rows of those
-            // levels, not every level of the block.
-            if table.kind == NavKind::Strips && !self.tools.selection.decks.is_empty() {
+            // levels that the block still carries, not every level of the block.
+            if table.kind == NavKind::Strips
+                && !self.tools.selection.decks.is_empty()
+                && let Some(project) = &self.project
+            {
+                let live = project
+                    .session
+                    .selected_decks(items.iter().copied(), &self.tools.selection.decks);
                 nodes.retain(|i| {
                     let Some((terminal, level)) =
                         crate::navigators::table::row_deck(&table.nodes[*i as usize].key)
                     else {
                         return true;
                     };
-                    self.tools
-                        .selection
-                        .decks
-                        .get(&terminal)
+                    live.get(&terminal)
+                        .filter(|levels| !levels.is_empty())
                         .is_none_or(|levels| levels.contains(&level))
                 });
             }

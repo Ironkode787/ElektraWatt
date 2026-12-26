@@ -938,3 +938,74 @@ fn an_undrawn_level_row_acts_on_its_level() {
     done(&mut s, "strip.unbridge", json!({}));
     assert_eq!(head_cells(&s), [""; 6]);
 }
+
+/// Changing a block's part from two levels to one while its level-2 row is selected drops the stale level 2:
+/// Properties names the level-1 bridge and Bridge terminals bridges the one-level blocks instead of refusing.
+#[test]
+fn a_stale_level_does_not_survive_fewer_levels() {
+    let tmp = Tmp::new("bridge-fewer-levels");
+    let (mut s, _) = blocks(&tmp);
+    done(&mut s, "navigator.show", json!({"kind": "strips"}));
+    done(&mut s, "navigator.table", json!({"kind": "strips", "on": true}));
+    done(&mut s, "props.show", json!({"on": true}));
+    for _ in 0..3 {
+        done(&mut s, "strip.insert", json!({"end": true}));
+    }
+    let undrawn = rows(&s);
+    let undrawn_l1: Vec<String> = (undrawn[6..].iter())
+        .filter(|(k, ..)| !k.ends_with(":2"))
+        .map(|(k, ..)| k.clone())
+        .collect();
+    let undrawn_l2: Vec<String> = (undrawn[6..].iter())
+        .filter(|(k, ..)| k.ends_with(":2"))
+        .map(|(k, ..)| k.clone())
+        .collect();
+    let prop_bridge = |s: &ShellModel| -> String {
+        let sheet = s.property_grid().sheet().expect("the sheet");
+        let r = (sheet.sections.iter().flat_map(|x| &x.rows))
+            .find(|r| r.key == "device/derived.bridge")
+            .expect("the Bridge row");
+        match &r.value {
+            ew_viewmodel::ew_api::output::RowValue::One { text, .. } => text.clone(),
+            ew_viewmodel::ew_api::output::RowValue::Absent => String::new(),
+            other => panic!("{other:?}"),
+        }
+    };
+
+    // Bridge level 1, select level 2 of the first undrawn block, then replace its part with a one-level terminal.
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "strips", "keys": undrawn_l1}),
+    );
+    done(&mut s, "strip.bridge", json!({}));
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "strips", "keys": [&undrawn_l2[0]]}),
+    );
+    assert_eq!(prop_bridge(&s), "");
+    done(&mut s, "part.choose", json!({}));
+    pick(&mut s, "EW-GEN-TRM-1");
+    assert_eq!(
+        prop_bridge(&s),
+        "BR1",
+        "Properties shows the remaining level-1 bridge once level 2 is gone"
+    );
+    done(&mut s, "strip.unbridge", json!({}));
+
+    // Undo back to unbridged two-level blocks, mark all three level-2 rows, change their part to one level, and bridge.
+    done(&mut s, "edit.undo", json!({}));
+    done(&mut s, "edit.undo", json!({}));
+    done(&mut s, "edit.undo", json!({}));
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "strips", "keys": undrawn_l2}),
+    );
+    done(&mut s, "part.choose", json!({}));
+    pick(&mut s, "EW-GEN-TRM-1");
+    done(&mut s, "strip.bridge", json!({}));
+    let tail: Vec<String> = rows(&s).into_iter().skip(6).map(|(_, b, _)| b).collect();
+    assert_eq!(tail, ["BR1", "BR1", "BR1"]);
+}
