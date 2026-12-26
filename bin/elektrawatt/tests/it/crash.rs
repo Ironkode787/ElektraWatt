@@ -129,11 +129,10 @@ fn a_forced_panic_writes_the_crash_log_and_the_next_start_offers_recovery() {
     assert_eq!(&lines[8 + frames..], ["Ended: this panic ended the session"]);
     assert!(text.ends_with("\n\nEnded: this panic ended the session\n"));
 
-    // The next start: the pending offer with S1, S3 and one S5 row, then Recover and the journal recovery.
+    // The next start: the pending offer with S1, S3 and one S5 row, then Recover replays the journal directly.
     let next = [
         ("ui.describe", json!({})),
         ("startup.recover", json!({ "project": 1 })),
-        ("journal.recover", json!({})),
         ("ui.describe", json!({})),
         (
             "file.export_pdf",
@@ -176,9 +175,8 @@ fn a_forced_panic_writes_the_crash_log_and_the_next_start_offers_recovery() {
         ]
     );
     assert_eq!(lines[1]["outcome"], "done", "{:?}", lines[1]);
-    assert_eq!(lines[2]["outcome"], "done", "{:?}", lines[2]);
     // The journal replays to the model after the edit: the page the crashed run made is back.
-    let after = lines[3]["describe"].as_str().unwrap();
+    let after = lines[2]["describe"].as_str().unwrap();
     assert!(after.contains("page \"996\""), "{after}");
     assert!(!after.contains("startup \""), "{after}");
     // The panic unwound past the shutdown, and the journal replays to the model after the edit: equal

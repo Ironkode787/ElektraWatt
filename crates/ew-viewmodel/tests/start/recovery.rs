@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use common::{SAMPLE, Tmp, copy_dir, done, refused};
-use ew_api::{CmdLog, Recovery, Session, SessionOptions, StoreOptions};
+use ew_api::{Clock as _, CmdLog, Recovery, Session, SessionOptions, StoreOptions, SystemClock};
 use ew_viewmodel::shell::{AccessMode, ConfirmAnswer, Dialog, Mode, Outcome, ShellConfig, ShellModel};
 use serde_json::json;
 
@@ -46,6 +46,14 @@ fn set_title(s: &mut ShellModel, title: &str) {
     );
 }
 
+/// Writes a lock left by a killed process on this computer (PID 0, which no system gives a program).
+fn plant_dead_lock(dir: &Path) {
+    let mut id = StoreOptions::new("0.0.0-test").identity;
+    id.pid = 0;
+    let rec = id.record(SystemClock.now());
+    std::fs::write(dir.join(".~ew.lock"), rec.to_text()).unwrap();
+}
+
 /// A saved one-page project, then a session that edits its title and ends dirty without a clean close.
 fn crashed(tmp: &Tmp) -> PathBuf {
     let dir = project(tmp);
@@ -62,12 +70,13 @@ fn crashed(tmp: &Tmp) -> PathBuf {
     assert_eq!(s.access(), Some(AccessMode::Edit));
     set_title(&mut s, "Unsaved");
     assert!(s.is_dirty());
-    // The end of a run with unsaved work: the journal stays (crash-recovery semantics).
+    // The end of a killed run with unsaved work: the journal and the dead process's lock stay.
     s.shutdown();
+    plant_dead_lock(&dir);
     dir
 }
 
-/// Every file below `dirs` with its bytes (the project and the journals).
+/// Every file below `dirs` with its bytes (the project and the journals), leaving lock files out.
 fn files(dirs: &[PathBuf]) -> BTreeMap<PathBuf, Vec<u8>> {
     fn walk(dir: &Path, out: &mut BTreeMap<PathBuf, Vec<u8>>) {
         let Ok(entries) = std::fs::read_dir(dir) else {
@@ -78,6 +87,10 @@ fn files(dirs: &[PathBuf]) -> BTreeMap<PathBuf, Vec<u8>> {
             if p.is_dir() {
                 walk(&p, out);
             } else {
+                let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+                if name == ".~ew.lock" || name.starts_with(".~ew.lock.stale-") {
+                    continue;
+                }
                 out.insert(p.clone(), std::fs::read(&p).unwrap_or_default());
             }
         }
@@ -122,8 +135,8 @@ fn a_leftover_journal_opens_read_only_with_the_dialog_and_nothing_is_written_bef
     let d = s.describe();
     assert!(
         d.contains(
-            "dialog \"Recover unsaved changes?\"\n  label \"small.ew has unsaved changes from a session that ended \
-             unexpectedly.\"\n  recovery transactions 1 base matches\n  button \"Recover\"\n  button \"Open \
+            "dialog \"Recover unsaved changes?\"\n  label \"ElektraWatt stopped before the last changes to \
+             small.ew were saved.\"\n  recovery transactions 1 base matches\n  button \"Recover\"\n  button \"Open \
              read-only\"\n  button \"Discard…\""
         ),
         "{d}"
@@ -187,15 +200,13 @@ fn open_read_only_keeps_the_journal_and_the_read_only_access() {
     done(&mut s, "journal.keep", json!({}));
     assert_eq!(s.dialog(), None);
     assert!(s.can_discard_journal(), "read-only for the journal, as built");
-    assert!(
-        s.banner()
-            .unwrap_or_default()
-            .contains("unsaved changes from a session that ended"),
-        "the banner stays"
+    assert_eq!(
+        s.banner(),
+        Some(
+            "This project has changes that were never saved, so it opened read-only. Open it again and choose \
+             Recover to get them back."
+        )
     );
-    let banner = s.banner().unwrap_or_default();
-    assert!(!banner.contains("later version"), "{banner}");
-    assert!(banner.contains("Recover in the recovery dialog"), "{banner}");
     assert_eq!(
         refused(&mut s, "journal.recover", json!({})),
         "reason-no-recovery"
@@ -440,7 +451,10 @@ fn a_lock_held_by_a_live_session_opens_read_only_and_refuses_edits() {
     ));
     assert_eq!(
         second.banner(),
-        Some("This project is open read-only: another session holds the project.")
+        Some(
+            "This project is already open on this computer, so it opened read-only here. Close it there and open it \
+             here again to edit it."
+        )
     );
     assert_eq!(second.dialog(), None);
     assert_eq!(
@@ -453,4 +467,147 @@ fn a_lock_held_by_a_live_session_opens_read_only_and_refuses_edits() {
     );
     second.shutdown();
     holder.shutdown();
+}
+
+/// A lock left by a killed program without unsaved work opens for editing, with no dialog and no banner.
+#[test]
+fn a_lock_left_by_a_killed_program_without_unsaved_work_opens_for_editing() {
+    let tmp = Tmp::new("lock-dead-clean");
+    let dir = project(&tmp);
+    let mut s = shell(&tmp, Mode::Headless);
+    crate::common::make_project(&mut s, &dir, &[]);
+    done(
+        &mut s,
+        "page.new",
+        json!({"folio": "101", "type": "multi_line", "title": "Saved"}),
+    );
+    done(&mut s, "file.save", json!({}));
+    done(&mut s, "file.close", json!({}));
+    s.shutdown();
+    plant_dead_lock(&dir);
+
+    let mut again = shell(&tmp, Mode::Headless);
+    open(&mut again, &dir);
+    assert_eq!(again.access(), Some(AccessMode::Edit));
+    assert_eq!(again.dialog(), None);
+    assert_eq!(again.banner(), None);
+    again.shutdown();
+}
+
+/// An unsure lock from another computer (older than an hour) opens read-only behind the "Edit this project here?"
+/// dialog; Open read-only (Escape) keeps it read-only with the banner, and Edit here takes it over for editing.
+#[test]
+fn an_unsure_lock_from_another_host_asks_edit_here_and_each_button_works() {
+    let tmp = Tmp::new("lock-unsure");
+    let dir = project(&tmp);
+    let mut s = shell(&tmp, Mode::Headless);
+    crate::common::make_project(&mut s, &dir, &[]);
+    done(
+        &mut s,
+        "page.new",
+        json!({"folio": "101", "type": "multi_line", "title": "Saved"}),
+    );
+    done(&mut s, "file.save", json!({}));
+    done(&mut s, "file.close", json!({}));
+    s.shutdown();
+
+    // Plant a lock from another computer whose last heartbeat was 2 hours ago.
+    let mut id = StoreOptions::new("0.0.0-test").identity;
+    id.user = "colleague".into();
+    id.host = "other-workstation".into();
+    let two_hours_ago = SystemClock.now() - std::time::Duration::from_secs(2 * 3600);
+    let lock_path = dir.join(".~ew.lock");
+    std::fs::write(&lock_path, id.record(two_hours_ago).to_text()).unwrap();
+    std::fs::File::options()
+        .write(true)
+        .open(&lock_path)
+        .unwrap()
+        .set_modified(two_hours_ago)
+        .unwrap();
+
+    let mut s = shell(&tmp, Mode::Headless);
+    open(&mut s, &dir);
+    assert!(matches!(
+        s.access(),
+        Some(AccessMode::ReadOnly { reason_key }) if reason_key == key!("readonly-locked")
+    ));
+    assert_eq!(
+        s.banner(),
+        Some(
+            "This project may be open somewhere else, so it opened read-only. Open it again to edit it here."
+        )
+    );
+    assert!(matches!(
+        s.dialog(),
+        Some(Dialog::Start(StartDialog::EditHere { .. }))
+    ));
+    let d = s.describe();
+    assert!(
+        d.contains(
+            "dialog \"Edit this project here?\"\n  label \"small.ew may still be open somewhere else. If you edit \
+             it here, it can no longer be saved there.\"\n  button \"Open read-only\"\n  button \"Edit here\""
+        ),
+        "{d}"
+    );
+    assert!(
+        !d.contains("colleague") && !d.contains("other-workstation") && !d.contains("Last in use"),
+        "the describe text holds no user, host or time: {d}"
+    );
+
+    // Open read-only (Escape) closes the dialog and keeps read-only with the banner.
+    done(&mut s, "ui.dismiss", json!({}));
+    assert_eq!(s.dialog(), None);
+    assert!(matches!(
+        s.access(),
+        Some(AccessMode::ReadOnly { reason_key }) if reason_key == key!("readonly-locked")
+    ));
+    assert_eq!(
+        s.banner(),
+        Some(
+            "This project may be open somewhere else, so it opened read-only. Open it again to edit it here."
+        )
+    );
+
+    // Reopen and press Edit here (`file.open` with `take_over: true`): opens for editing, no dialog, no banner.
+    done(&mut s, "file.close", json!({}));
+    open(&mut s, &dir);
+    assert!(matches!(
+        s.dialog(),
+        Some(Dialog::Start(StartDialog::EditHere { .. }))
+    ));
+    done(
+        &mut s,
+        "file.open",
+        json!({ "dir": dir.to_string_lossy(), "take_over": true }),
+    );
+    assert_eq!(s.dialog(), None);
+    assert_eq!(s.access(), Some(AccessMode::Edit));
+    assert_eq!(s.banner(), None);
+    s.shutdown();
+}
+
+/// If another program takes the project while the recovery dialog is open, Recover says the project is now open
+/// somewhere else instead of blaming the journal, and keeps the journal.
+#[test]
+fn recover_when_taken_meanwhile_names_in_use_and_keeps_the_journal() {
+    let tmp = Tmp::new("lock-recover-in-use");
+    let dir = crashed(&tmp);
+    let mut s = shell(&tmp, Mode::Headless);
+    open(&mut s, &dir);
+    assert!(matches!(s.dialog(), Some(Dialog::Recovery { .. })));
+    // Another live session opens the project while the recovery dialog is up.
+    let mut holder_opts = StoreOptions::new("0.0.0-test");
+    holder_opts.state_dir = None;
+    let (holder, report) = Session::open(&dir, holder_opts, SessionOptions::default(), Recovery::Keep).unwrap();
+    assert_eq!(report.access, ew_api::Access::Edit);
+
+    let state = [tmp.0.join("config").join("state")];
+    done(&mut s, "journal.recover", json!({}));
+    assert_eq!(
+        dialog_line(&s),
+        "  recovery transactions 1 base matches failed \"the project is now open somewhere else\""
+    );
+    assert!(!files(&state).is_empty(), "the leftover journal stays");
+    s.shutdown();
+    holder.close();
 }

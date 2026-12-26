@@ -8,8 +8,9 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crate::common::{SAMPLE, Tmp, copy_dir, done};
+use ew_api::{Clock as _, StoreOptions, SystemClock};
 use ew_viewmodel::shell::start::startup::{CRASH_DIR, ENDED_LINE, StartupOffer};
-use ew_viewmodel::shell::{Dialog, Mode, Outcome, ShellConfig, ShellModel};
+use ew_viewmodel::shell::{AccessMode, Dialog, Mode, Outcome, ShellConfig, ShellModel};
 use serde_json::json;
 
 fn config(tmp: &Tmp) -> ShellConfig {
@@ -20,7 +21,7 @@ fn crashes(tmp: &Tmp) -> PathBuf {
     tmp.0.join("config").join("state").join(CRASH_DIR)
 }
 
-/// A copy of the sample with one unsaved page, left by a session that ended without its shutdown.
+/// A copy of the sample with one unsaved page and a dead lock left behind by a killed session.
 fn crashed_project(tmp: &Tmp) -> PathBuf {
     let dir = tmp.0.join("g.ew");
     copy_dir(Path::new(SAMPLE), &dir);
@@ -31,8 +32,11 @@ fn crashed_project(tmp: &Tmp) -> PathBuf {
         "command.run",
         json!({"cmd": "page.create", "params": {"number": 996}}),
     );
-    // Dropped without `shutdown`: the journal stays.
+    // Dropped without `shutdown`: the journal stays, and we leave a dead lock behind as a kill would.
     drop(shell);
+    let mut id = StoreOptions::new("0.0.0-test").identity;
+    id.pid = 0;
+    std::fs::write(dir.join(".~ew.lock"), id.record(SystemClock.now()).to_text()).unwrap();
     dir
 }
 
@@ -134,13 +138,14 @@ fn a_crash_with_unsaved_work_is_offered_and_recovered() {
     done(&mut shell, "ui.describe", json!({}));
     done(&mut shell, "startup.recover", json!({ "project": 1 }));
     assert!(shell.startup_offer().is_none());
-    assert!(matches!(shell.dialog(), Some(Dialog::Recovery { .. })));
+    assert_eq!(shell.dialog(), None);
+    assert_eq!(shell.access(), Some(AccessMode::Edit));
+    assert!(shell.is_dirty());
     assert_eq!(names(&folder), ["20261104T101500Z-42.offered.log"]);
     assert!(!log.exists());
-    done(&mut shell, "journal.recover", json!({}));
     assert!(
         shell.page_labels().iter().any(|l| l == "996"),
-        "the journal replays"
+        "Recover alone replays the journal"
     );
     shell.shutdown();
 }

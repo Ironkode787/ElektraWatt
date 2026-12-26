@@ -27,7 +27,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         )),
     ),
     with_params(
-        "dir?:path, read_only?:bool, discard?:bool",
+        "dir?:path, read_only?:bool, take_over?:bool, discard?:bool",
         leaves_project(act(
             "file.open",
             Command,

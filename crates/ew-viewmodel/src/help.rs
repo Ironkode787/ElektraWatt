@@ -1259,6 +1259,13 @@ mod tests {
             Dialog::GotoPage { text: text() },
             Dialog::Notices,
             Dialog::Start(crate::shell::start::dialogs::StartDialog::ConfirmJournalDiscard),
+            Dialog::Start(crate::shell::start::dialogs::StartDialog::EditHere {
+                dir: text(),
+                name: text(),
+                user: None,
+                host: None,
+                last_seen_ms: None,
+            }),
             Dialog::Start(crate::shell::start::dialogs::StartDialog::Templates(Box::new(
                 crate::shell::TemplatesDialog {
                     rows: Vec::new(),

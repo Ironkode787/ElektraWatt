@@ -36,7 +36,8 @@ fn a_read_only_refusal_words_each_reason() {
         ),
         (
             R::LockLost(None),
-            "error: p: the project opens read-only: the lock was taken over; nothing was written",
+            "error: p: the project opens read-only: the project was opened for editing somewhere else; nothing was \
+             written",
         ),
     ] {
         assert_eq!(super::read_only_refusal(dir, &reason), text);

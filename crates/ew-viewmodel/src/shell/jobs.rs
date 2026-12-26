@@ -1289,7 +1289,7 @@ impl Whole {
         self.dialog = None;
         // The read-only session holds no lock and owns no journal.
         self.close_project(&leave);
-        let opened = self.open_for_editing_with(&dir, Recovery::Apply);
+        let opened = self.open_for_editing_with(&dir, Recovery::Apply, false);
         let (session, report) = match opened {
             Ok(o) => o,
             Err(e) => {
@@ -1301,7 +1301,12 @@ impl Whole {
         if !replayed {
             // Its own (empty) journal goes, the leftover stays.
             session.close();
-            let reason = if base_matches {
+            let reason = if matches!(
+                report.access,
+                ew_api::Access::ReadOnly(ew_api::ReadOnlyReason::LockedBy(_))
+            ) {
+                key!("recovery-failed-in-use")
+            } else if base_matches {
                 key!("recovery-failed-replay")
             } else {
                 key!("recovery-failed-moved")

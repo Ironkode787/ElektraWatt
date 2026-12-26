@@ -139,7 +139,11 @@ banner-gpu-lost = The GPU canvas stopped ({ $p0 }); the canvas draws on the CPU 
 banner-gpu-no-software-adapter = --no-gpu: no software adapter was found, so the window uses { $p0 }; the canvas draws on the CPU.
 
 # Banners and messages.
-banner-recovery = This project has unsaved changes from a session that ended unexpectedly. It is open read-only. File, Discard unsaved changes of the earlier session deletes them and opens the project for editing; to recover them, reopen the project and choose Recover in the recovery dialog.
+banner-recovery = This project has changes that were never saved, so it opened read-only. Open it again and choose Recover to get them back.
+banner-locked-here = This project is already open on this computer, so it opened read-only here. Close it there and open it here again to edit it.
+banner-locked-elsewhere = { $p0 } has this project open on { $p1 }, so it opened read-only here. Open it again once it is closed there.
+banner-locked-in-use = This project is in use, so it opened read-only. Open it again later to edit it.
+banner-locked-unsure = This project may be open somewhere else, so it opened read-only. Open it again to edit it here.
 banner-read-only = This project is open read-only: { $p0 }.
 # A read-only project whose damaged library copy a device uses.
 banner-damaged-copy = This project is open read-only: the device { $p0 } uses the library copy of part { $p1 } from { $p2 }, which is damaged. Update the copy from its library first.
@@ -408,7 +412,7 @@ job-failed = failed: { $p0 }
 notifications-title = Notifications
 notifications-empty = No notifications
 recovery-title = Recover unsaved changes?
-recovery-text = { $p0 } has unsaved changes from a session that ended unexpectedly.
+recovery-text = ElektraWatt stopped before the last changes to { $p0 } were saved.
 recovery-count = Unsaved changes: { $p0 }
 recovery-last-change = Last change: { $p0 }
 recovery-last-change-utc = { $p0 } UTC
@@ -429,7 +433,13 @@ recovery-moved = The project changed on disk since.
 recovery-discard = Discard…
 recovery-failed-moved = the project changed on disk in the same places; recovery needs the merge panel
 recovery-failed-replay = the journal could not be replayed
+recovery-failed-in-use = the project is now open somewhere else
 recovery-failed = Recover failed: { $p0 }
+edit-here-title = Edit this project here?
+edit-here-text = { $p0 } may still be open somewhere else. If you edit it here, it can no longer be saved there.
+edit-here-button = Edit here
+edit-here-last-seen = Last in use on { $p0 } by { $p1 }, { $p2 }
+edit-here-last-seen-no-record = Last in use { $p0 }
 toast-dismiss = Dismiss
 toast-name = Notification
 announce-copied = Copied { $p0 }

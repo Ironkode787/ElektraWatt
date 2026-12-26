@@ -660,10 +660,9 @@ fn recover_and_apply_refuse_a_held_lock_with_the_same_text() {
     let holder_record = info.record.as_ref().unwrap();
     assert_eq!(holder_record.user, "ops\u{202E}fdp.exe");
     let expected = format!(
-        "error: {}: the project opens read-only: another session holds the project (ops\\u{{202e}}fdp.exe on {}, since \
-         {}); nothing was written\n",
+        "error: {}: the project opens read-only: it is open on this computer (ops\\u{{202e}}fdp.exe, since {}); \
+         close it there first; nothing was written\n",
         project.display(),
-        holder_record.host,
         holder_record.started_at
     );
     let words = expected.split_once("read-only: ").unwrap().1;
@@ -689,4 +688,76 @@ fn recover_and_apply_refuse_a_held_lock_with_the_same_text() {
     assert!(tree(&project) == before, "nothing is written");
     assert!(journal_files(&t) == journals, "the journal stays");
     holder.close();
+
+    // Unsure lock (another host, 2 hours old): exit 2 naming ElektraWatt and Edit here.
+    let mut unsure_id = ew_api::StoreOptions::new("test").identity;
+    unsure_id.user = "colleague".to_owned();
+    unsure_id.host = "other-workstation".to_owned();
+    let two_hours_ago = ew_api::Clock::now(&ew_api::SystemClock) - std::time::Duration::from_secs(2 * 3600);
+    let unsure_rec = unsure_id.record(two_hours_ago);
+    let lock_path = project.join(".~ew.lock");
+    std::fs::write(&lock_path, unsure_rec.to_text()).unwrap();
+    std::fs::File::options()
+        .write(true)
+        .open(&lock_path)
+        .unwrap()
+        .set_modified(two_hours_ago)
+        .unwrap();
+    let before_unsure = tree(&project);
+    let expected_unsure = format!(
+        "error: {}: the project opens read-only: it may still be open on other-workstation (colleague, since {}); \
+         open it in ElektraWatt, choose Edit here and close it again; nothing was written\n",
+        project.display(),
+        unsure_rec.started_at
+    );
+    for args in [
+        vec!["recover".as_ref(), project.as_os_str()],
+        vec!["apply".as_ref(), project.as_os_str(), log.as_os_str()],
+    ] {
+        let o = t.ew(&args);
+        assert_eq!(
+            (o.status.code(), stdout(&o), stderr(&o)),
+            (Some(2), String::new(), expected_unsure.clone()),
+            "{args:?}"
+        );
+    }
+    assert!(tree(&project) == before_unsure, "nothing is written");
+    assert!(journal_files(&t) == journals, "the journal stays");
+}
+
+/// A dead lock on this computer is replaced automatically by `ew`: with a leftover journal, `apply` is refused
+/// naming `ew recover` and `recover --replay` succeeds (exit 0); without a journal, `apply` succeeds (exit 0).
+#[test]
+fn dead_lock_is_replaced_by_ew_apply_and_recover() {
+    let t = Tmp::new("ew-cli-dead-lock");
+    let project = sample_copy(&t);
+    crashed_session(&t, &project, &[new_page(7777)]);
+    let plant_dead = |dir: &std::path::Path| {
+        let mut id = ew_api::StoreOptions::new("test").identity;
+        id.pid = 0;
+        let rec = id.record(ew_api::Clock::now(&ew_api::SystemClock));
+        std::fs::write(dir.join(".~ew.lock"), rec.to_text()).unwrap();
+    };
+    plant_dead(&project);
+
+    let log = renumber_log(&t);
+    // Dead lock + leftover journal: `apply` gets past the lock and refuses because of the journal.
+    let o = t.ew(&["apply".as_ref(), project.as_os_str(), log.as_os_str()]);
+    assert_eq!(o.status.code(), Some(2), "{}", stderr(&o));
+    assert!(
+        stderr(&o).contains("ew recover"),
+        "must name ew recover: {}",
+        stderr(&o)
+    );
+
+    // Dead lock + leftover journal: `recover --replay` gets past the lock and replays cleanly.
+    plant_dead(&project);
+    let o = t.ew(&["recover".as_ref(), project.as_os_str(), "--replay".as_ref()]);
+    assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
+    assert!(journal_files(&t).is_empty(), "journal consumed after replay");
+
+    // Dead lock alone (no journal): `apply` replaces the lock and exits 0.
+    plant_dead(&project);
+    let o = t.ew(&["apply".as_ref(), project.as_os_str(), log.as_os_str()]);
+    assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
 }

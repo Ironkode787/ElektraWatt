@@ -22,6 +22,19 @@ pub enum StartDialog {
     /// Discard the journal of an earlier session that ended with unsaved changes: the
     /// changes in it are lost.
     ConfirmJournalDiscard,
+    /// An unsure lock: ask whether to take the project over for editing here, or keep it read-only.
+    EditHere {
+        /// The project directory (never printed).
+        dir: String,
+        /// The project folder's name.
+        name: String,
+        /// The last holder's OS user, if recorded.
+        user: Option<String>,
+        /// The last holder's host, if recorded.
+        host: Option<String>,
+        /// The lock file's last modification time in epoch ms, if available.
+        last_seen_ms: Option<u64>,
+    },
     /// New project (`file.new` in the window): the name, the folder, what the project starts from and whether its
     /// pages come along; Create or Cancel.
     NewProject(Box<NewProjectDialog>),
@@ -116,7 +129,7 @@ impl StartDialog {
     /// The help topic of the dialog (`help::dialog_topic`).
     pub(crate) fn help_topic(&self) -> &'static str {
         match self {
-            StartDialog::ConfirmJournalDiscard => "recovery",
+            StartDialog::ConfirmJournalDiscard | StartDialog::EditHere { .. } => "recovery",
             StartDialog::NewProject(_) => "new-project",
             StartDialog::Templates(_) => "templates",
             StartDialog::ExternalChange { .. } => "dialog-external-change",
@@ -138,6 +151,7 @@ impl Area<State> {
             StartDialog::NewProject(d) => new_project_spec(d),
             StartDialog::Templates(d) => templates_spec(d),
             StartDialog::ConfirmJournalDiscard => journal_discard_spec(),
+            StartDialog::EditHere { dir, name, .. } => edit_here_spec(dir, name),
             // Apply (the choices, Enter), All mine, All theirs, Decide later (Escape); the list of
             // fields with base, mine and theirs is the dialog's.
             StartDialog::ExternalChange { rows } => external_change_spec(rows.len(), &collision_count(rows)),
@@ -190,7 +204,8 @@ impl Area<State> {
                 }
             }
             // The paragraphs; the collision dialog's rows with base, mine, theirs and the side chosen.
-            StartDialog::ConfirmUpgrade { .. }
+            StartDialog::EditHere { .. }
+            | StartDialog::ConfirmUpgrade { .. }
             | StartDialog::OpenEwz { .. }
             | StartDialog::ImportDrawing { .. }
             | StartDialog::ConfirmGitSetup { .. } => {
@@ -313,6 +328,22 @@ fn journal_discard_spec() -> DialogSpec {
                 key!("dialog-cancel"),
                 DialogAnswer::Confirm(ConfirmAnswer::Cancel),
             ),
+        )
+    }
+}
+
+/// An unsure lock on `name` at `dir`: Open read-only leads (and is Escape), Edit here opens with `take_over`.
+fn edit_here_spec(dir: &str, name: &str) -> DialogSpec {
+    DialogSpec {
+        secondary: vec![DialogButton::new(
+            key!("edit-here-button"),
+            DialogAnswer::Action("file.open", json!({ "dir": dir, "take_over": true })),
+        )],
+        asks: true,
+        ..small(
+            strings::text(key!("edit-here-title")).to_owned(),
+            vec![strings::format(key!("edit-here-text"), &[name])],
+            DialogButton::new(key!("action-journal-keep"), DialogAnswer::Dismiss),
         )
     }
 }

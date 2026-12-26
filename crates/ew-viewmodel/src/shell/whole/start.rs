@@ -74,8 +74,10 @@ impl Whole {
         &self,
         dir: &Path,
         recovery: Recovery,
+        take_over: bool,
     ) -> Result<(Session, OpenReport), OpenError> {
-        self.lens::<start::State>().open_for_editing_with(dir, recovery)
+        self.lens::<start::State>()
+            .open_for_editing_with(dir, recovery, take_over)
     }
     /// start's `editing_template`.
     pub fn editing_template(&self) -> Option<String> {

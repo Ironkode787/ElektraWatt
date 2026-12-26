@@ -142,7 +142,8 @@ impl DialogSpec {
         let runs =
             |b: &DialogButton| !b.stays && matches!(b.answer, DialogAnswer::Action(a, _) if a == action);
         self.danger.as_ref().is_some_and(runs)
-            || (!self.primary.cancels() && std::iter::once(&self.primary).chain(&self.secondary).any(runs))
+            || ((!self.primary.cancels() || self.asks)
+                && std::iter::once(&self.primary).chain(&self.secondary).any(runs))
     }
 }
 

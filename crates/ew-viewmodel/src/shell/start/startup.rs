@@ -343,7 +343,20 @@ impl Area<State> {
             return Outcome::Failed { message };
         }
         self.close_startup();
-        self.dispatch("file.open", &json!({ "dir": path.to_string_lossy() }))
+        let out = self.dispatch("file.open", &json!({ "dir": path.to_string_lossy() }));
+        if out == Outcome::Done
+            && matches!(
+                self.dialog,
+                Some(crate::shell::Dialog::Recovery {
+                    base_matches: true,
+                    failed: None,
+                    ..
+                })
+            )
+        {
+            return self.dispatch("journal.recover", &json!({}));
+        }
+        out
     }
 
     /// `startup.open_log_folder`: the window opens the folder of the crash logs; the offer stays. The headless mode

@@ -751,6 +751,8 @@ struct Opened {
     banner: Option<said::Banner>,
     /// The leftover journal that made it read-only: (transactions, base matches, last change in epoch ms).
     recovery: Option<(usize, bool, u64)>,
+    /// An unsure lock that asks "Edit this project here?": (user, host, last seen in epoch ms).
+    edit_here: Option<(Option<String>, Option<String>, Option<u64>)>,
 }
 
 struct Project {

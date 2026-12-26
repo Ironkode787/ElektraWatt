@@ -252,14 +252,26 @@ pub(super) fn read_only_words(reason: &ew_api::ReadOnlyReason) -> String {
     use ew_api::ReadOnlyReason as R;
     match reason {
         R::Requested => "it was opened read-only on request".to_owned(),
-        R::LockedBy(info) => match &info.record {
-            Some(r) => format!(
-                "another session holds the project ({} on {}, since {})",
+        R::LockedBy(info) => match (&info.record, info.standing) {
+            (Some(r), ew_api::Standing::Here) => format!(
+                "it is open on this computer ({}, since {}); close it there first",
+                printable(&r.user),
+                printable(&r.started_at),
+            ),
+            (Some(r), ew_api::Standing::Elsewhere) => format!(
+                "{} has it open on {}, since {}; close it there first",
                 printable(&r.user),
                 printable(&r.host),
-                printable(&r.started_at)
+                printable(&r.started_at),
             ),
-            None => "another session holds the project".to_owned(),
+            (Some(r), ew_api::Standing::Unsure | ew_api::Standing::Dead) => format!(
+                "it may still be open on {} ({}, since {}); open it in ElektraWatt, choose Edit here and close \
+                 it again",
+                printable(&r.host),
+                printable(&r.user),
+                printable(&r.started_at),
+            ),
+            (None, _) => "it is in use; try again later".to_owned(),
         },
         R::NotWritable(message) => format!("the project folder cannot be written ({})", printable(message)),
         R::Integrity => "it has integrity findings; `ew check` lists them".to_owned(),

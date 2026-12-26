@@ -1081,7 +1081,7 @@ impl Area<State> {
         self.close_project(&leave);
         let name = dir_name(&dir);
         let opened = self
-            .open_for_editing_with(&dir, Recovery::Discard)
+            .open_for_editing_with(&dir, Recovery::Discard, false)
             .and_then(|(session, mut report)| {
                 // The report still names the journal that the open just deleted.
                 report.recovery = None;
@@ -1140,6 +1140,22 @@ fn read_only_key(reason: &ReadOnlyReason) -> Key<'static> {
     }
 }
 
+/// The banner for a held lock, worded by its standing (doc 05 §7.3).
+fn locked_banner(info: &ew_api::LockInfo) -> Banner {
+    match info.standing {
+        ew_api::Standing::Here => Banner::of(key!("banner-locked-here"), &[]),
+        ew_api::Standing::Elsewhere => match &info.record {
+            Some(r) if !r.user.is_empty() && !r.host.is_empty() => {
+                Banner::of(key!("banner-locked-elsewhere"), &[&r.user, &r.host])
+            }
+            _ => Banner::of(key!("banner-locked-in-use"), &[]),
+        },
+        ew_api::Standing::Unsure | ew_api::Standing::Dead => {
+            Banner::of(key!("banner-locked-unsure"), &[])
+        }
+    }
+}
+
 /// The reason key of a save error (its `Display` carries file system paths that a transcript must not):
 /// `ew_api::save_error_text`'s.
 fn save_error_key(e: &SaveError) -> Key<'static> {
@@ -1154,7 +1170,7 @@ impl Area<State> {
             Ok(Some(dir)) => PathBuf::from(dir),
             Ok(None) => return self.need_path("file.open", Prompt::OpenFolder, "dir", p),
         };
-        self.open_dir(&leave, &dir, flag(p, "read_only"))
+        self.open_dir_with(&leave, &dir, flag(p, "read_only"), flag(p, "take_over"))
     }
 
     pub(crate) fn act_open_recent(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -1174,6 +1190,10 @@ impl Area<State> {
 
     /// Closes the open project (if any) and opens `dir`: a failure leaves the start page with a banner.
     pub(in crate::shell) fn open_dir(&mut self, leave: &Leave, dir: &Path, read_only: bool) -> Outcome {
+        self.open_dir_with(leave, dir, read_only, false)
+    }
+
+    fn open_dir_with(&mut self, leave: &Leave, dir: &Path, read_only: bool, take_over: bool) -> Outcome {
         self.close_project(leave);
         let name = dir_name(dir);
         let path_text = dir.to_string_lossy().into_owned();
@@ -1181,7 +1201,7 @@ impl Area<State> {
         let opened = if read_only {
             Session::open_read_only(dir, &version)
         } else {
-            self.open_for_editing(dir)
+            self.open_for_editing_with(dir, Recovery::Keep, take_over)
         };
         let opened = opened.and_then(|(session, report)| self.settle_open(dir, session, report, read_only));
         let Opened {
@@ -1190,6 +1210,7 @@ impl Area<State> {
             access,
             banner,
             recovery,
+            edit_here,
         } = match opened {
             Ok(o) => o,
             Err(e) => {
@@ -1221,14 +1242,27 @@ impl Area<State> {
         }
         self.epochs += 1;
         let epoch = self.epochs;
-        // The read-only project of a leftover journal comes with the recovery dialog.
-        let recovery = recovery.map(|(transactions, base_matches, last_change_ms)| Dialog::Recovery {
-            name: name.clone(),
-            transactions,
-            base_matches,
-            last_change_ms,
-            failed: None,
-        });
+        // The read-only project of a leftover journal comes with the recovery dialog; an unsure lock asks
+        // "Edit this project here?".
+        let dialog = recovery
+            .map(|(transactions, base_matches, last_change_ms)| Dialog::Recovery {
+                name: name.clone(),
+                transactions,
+                base_matches,
+                last_change_ms,
+                failed: None,
+            })
+            .or_else(|| {
+                edit_here.map(|(user, host, last_seen_ms)| {
+                    Dialog::Start(StartDialog::EditHere {
+                        dir: path_text.clone(),
+                        name: name.clone(),
+                        user,
+                        host,
+                        last_seen_ms,
+                    })
+                })
+            });
         self.put_project(
             leave,
             Project {
@@ -1242,7 +1276,7 @@ impl Area<State> {
                 sections: Vec::new(),
             },
         );
-        if let Some(dialog) = recovery {
+        if let Some(dialog) = dialog {
             let _ = self.open_dialog(dialog);
         }
         // A project the start-up offer lists is no longer offered once it is open.
@@ -1282,10 +1316,6 @@ impl Area<State> {
             .iter()
             .map(Banner::notice)
             .collect()
-    }
-
-    fn open_for_editing(&self, dir: &Path) -> Result<(Session, OpenReport), OpenError> {
-        self.open_for_editing_with(dir, Recovery::Keep)
     }
 
     /// The store options of this shell: the application version and the journal directory.
@@ -1362,10 +1392,12 @@ impl Area<State> {
         &self,
         dir: &Path,
         recovery: Recovery,
+        take_over: bool,
     ) -> Result<(Session, OpenReport), OpenError> {
         let mut store = self.store_options();
         // A half-synced cloud folder is read again before a missing file makes it read-only.
         store.cloud_synced = self.cloud_of(dir).is_some();
+        store.take_over = take_over;
         Session::open(dir, store, self.session_options(), recovery)
     }
 
@@ -1391,6 +1423,7 @@ impl Area<State> {
                 },
                 banner: Some(Banner::of(key!("banner-recovery"), &[])),
                 recovery,
+                edit_here: None,
             });
         }
         Ok(match &report.access {
@@ -1400,6 +1433,7 @@ impl Area<State> {
                 access: AccessMode::Edit,
                 banner: None,
                 recovery: None,
+                edit_here: None,
             },
             Access::ReadOnly(reason) => {
                 let key = read_only_key(reason);
@@ -1408,17 +1442,40 @@ impl Area<State> {
                     .then(|| session.damaged_copy())
                     .flatten();
                 let banner = (!read_only).then(|| {
-                    damaged
-                        .as_ref()
-                        .map(damaged_banner)
-                        .unwrap_or_else(|| Banner::of(key!("banner-read-only"), &[strings::text(key)]))
+                    if let ReadOnlyReason::LockedBy(info) = reason {
+                        locked_banner(info)
+                    } else {
+                        damaged
+                            .as_ref()
+                            .map(damaged_banner)
+                            .unwrap_or_else(|| Banner::of(key!("banner-read-only"), &[strings::text(key)]))
+                    }
                 });
+                let edit_here = match reason {
+                    ReadOnlyReason::LockedBy(info)
+                        if !read_only && info.standing == ew_api::Standing::Unsure =>
+                    {
+                        Some((
+                            info.record
+                                .as_ref()
+                                .map(|r| r.user.clone())
+                                .filter(|s| !s.is_empty()),
+                            info.record
+                                .as_ref()
+                                .map(|r| r.host.clone())
+                                .filter(|s| !s.is_empty()),
+                            info.modified.map(ew_api::clock::epoch_ms),
+                        ))
+                    }
+                    _ => None,
+                };
                 Opened {
                     session,
                     report,
                     access: AccessMode::ReadOnly { reason_key: key },
                     banner,
                     recovery: None,
+                    edit_here,
                 }
             }
         })

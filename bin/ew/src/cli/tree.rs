@@ -1818,8 +1818,9 @@ pub(crate) enum LibImportCli {
     /// (its key or ID) under the library's lock, with the parts' import date `--as-of` (YYYY-MM-DD); new
     /// manufacturers are written with the parts. A second import of a changed list updates the parts in place (same
     /// item IDs); a part whose content changed under its published version refuses the whole file unless `--bump`
-    /// writes it as the next patch version. A library locked by a live session is refused; a stale lock is taken
-    /// over only with `--take-over`.
+    /// writes it as the next patch version. A library locked by a live session is refused; a lock left by a
+    /// crashed program on this computer is replaced automatically, and an unsure lock is taken over only with
+    /// `--take-over`.
     Parts(LibImportPartsCli),
     /// Convert a QElectroTech element collection into a writable library.
     ///
@@ -1829,7 +1830,8 @@ pub(crate) enum LibImportCli {
     /// `foreign_terms`: QET's terms allow the elements in diagrams but not in a pack, so an item of this library never
     /// goes into one. The `ELEMENTS.LICENSE` of the directory, when it has one, is named in every item's sources with
     /// its SHA-256. A file that cannot be converted is listed and the others go on; a second run writes nothing new.
-    /// A stale library lock is taken over only with `--take-over`.
+    /// A lock left by a crashed program on this computer is replaced automatically; an unsure library lock is
+    /// taken over only with `--take-over`.
     #[command(name = "qet-elements")]
     QetElements(LibImportQetCli),
 }

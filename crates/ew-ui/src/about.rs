@@ -309,6 +309,23 @@ pub fn show(
                         }
                     });
             }
+            Dialog::Start(StartDialog::EditHere {
+                user,
+                host,
+                last_seen_ms,
+                ..
+            }) => {
+                if let Some(ms) = last_seen_ms {
+                    let ago = strings::elapsed_text(*ms, dialog_now_ms(ui.ctx()));
+                    let line = match (host.as_deref(), user.as_deref()) {
+                        (Some(h), Some(u)) if !h.is_empty() && !u.is_empty() => {
+                            strings::format(key!("edit-here-last-seen"), &[h, u, &ago])
+                        }
+                        _ => strings::format(key!("edit-here-last-seen-no-record"), &[&ago]),
+                    };
+                    ui.label(line);
+                }
+            }
             Dialog::Start(StartDialog::ConfirmUpgrade { .. })
             | Dialog::Start(StartDialog::OpenEwz { .. })
             | Dialog::Start(StartDialog::ImportDrawing { .. })
