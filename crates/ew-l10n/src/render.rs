@@ -580,6 +580,7 @@ mod tests {
             language.text(&list, OnError::Miss).as_deref(),
             Some("It is set. it is used; it stays")
         );
+        assert_eq!(list.english(), "It is set. it is used; it stays");
     }
 
     /// A reader's tag takes its own language, else the first of its primary language, else en-GB.

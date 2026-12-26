@@ -283,13 +283,17 @@ impl TextArg {
             TextArg::Ml(m) => f.write_str(&in_language(m, "en-GB")),
             TextArg::List(list) => {
                 let n = list.items.len();
+                let mut ends_with_stop = false;
                 for (i, item) in list.items.iter().enumerate() {
-                    match i {
-                        0 => {}
-                        i if i + 1 == n => list.last.write_english(f)?,
-                        _ => list.between.write_english(f)?,
+                    if i > 0 {
+                        let join = if i + 1 == n { &list.last } else { &list.between }.english();
+                        // As [`listed`]: an item that is a sentence takes no semicolon after its full stop.
+                        let after = join.strip_prefix(';').filter(|_| ends_with_stop);
+                        f.write_str(after.unwrap_or(&join))?;
                     }
-                    item.write_english(f)?;
+                    let words = item.english();
+                    f.write_str(&words)?;
+                    ends_with_stop = words.ends_with('.');
                 }
                 Ok(())
             }
