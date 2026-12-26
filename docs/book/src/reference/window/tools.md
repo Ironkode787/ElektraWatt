@@ -83,8 +83,8 @@ Asks which strip (one of the project's, or a new strip with the tag it will take
 (empty: the strip's next free number), and the Spacing between the terminals in grid steps, each shown with its
 length ("2 grid steps · 8.0 mm"; the project's next row takes the spacing chosen last). The Part list holds No part and the terminal parts of the project and the
 installed libraries. It proposes the part of the strip's last terminal of that kind, in its variant (a blue one), and for a new strip the starter
-part of the kind (EW-GEN-TRM-1 for a feed-through terminal, EW-GEN-TRM-2 for a protective-earth terminal); another strip
-or kind proposes again, and a part you choose sets the kind it is drawn as. Place then floats the first terminal; one
+part of the kind (EW-GEN-TRM-1 for a feed-through terminal, EW-GEN-TRM-2 for a protective-earth terminal); another kind
+proposes again, and a part you choose sets the kind it is drawn as. Place then floats the first terminal; one
 click lays the whole row, each terminal the Spacing right of the one before and each with the part, and the tool
 ends; one Undo takes the row back. Draw ▸ Place ▸ Terminal….
 
