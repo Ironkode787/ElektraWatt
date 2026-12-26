@@ -47,5 +47,8 @@ change here.
 - behaviour-change: A cable takes the cores of its part also after Update library and after Save in Parts, and the message names the cable and what changed. A colour or size set by hand gives way where the part changed that core. Save and Update library are refused where the changed part would no longer take the cable's wires. A project made earlier keeps its cores until the part changes.
 - behaviour-change: A bus line's Cable form that gives a cable another part says which cores changed.
 - behaviour-change: Replace in the station view keeps the parts added to a card. It dropped them.
+- behaviour-change: A cable takes the cores of its part also after Update library and after Save in Parts, and a message names the cable and what changed, the first cable and the count of the others where there are several. A colour or size set by hand gives way where the part changed that core. Save and Update library are refused where the changed part would no longer take the cable's wires. A project made earlier keeps its cores until the part changes.
+- behaviour-change: The Cable form and a bus line's Cable form that give a cable another part say which cores changed.
+- behaviour-change: Replace in the station view keeps the parts added to a card. It dropped them. It keeps the card's variant where the new part has it, and says where it has not.
 - behaviour-change: A PEN takes the green-yellow core of a cable, as a PE does. The Cable form greys a cable part that has no green-yellow core for it.
 - behaviour-change: Where two makers have a cable part of one number, the cable lists name the maker before the number. A number typed without its maker is refused with the makers' names. New cable type… comes back with the part just saved.
