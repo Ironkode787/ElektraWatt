@@ -317,8 +317,10 @@ pub(super) fn run_export_nav_table(a: &TableCli, io: &mut Io<'_>) -> i32 {
     };
     let table = match session
         .navigator_table_key(&a.navigator, a.strip.as_deref())
-        .and_then(|key| session.table_export(&key))
-    {
+        .and_then(|key| match &row_format {
+            RowFormat::Csv(options) => session.table_export_csv(&key, options.preset),
+            RowFormat::Xlsx => session.table_export(&key),
+        }) {
         Ok(t) => t,
         Err(e) => {
             io.error(e);

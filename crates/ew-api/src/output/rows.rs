@@ -318,6 +318,8 @@ struct Chosen {
 /// with a block is [`RowsError::KindAndBlock`]; an unregistered name [`RowsError::UnknownKind`]; `terminal_diagram`
 /// [`RowsError::KindOneStrip`].
 pub fn row_export(q: &Q, what: &RowExport, block: Option<&str>) -> Result<RowsCsv, RowsError> {
+    let marked = q.in_mark(Preset::Ew.decimal_comma());
+    let q = marked.as_ref().unwrap_or(q);
     let chosen = choose(q, what, block)?;
     let (csv, rows) = ew_csv(q, &chosen.body);
     let strips = match &chosen.body {
@@ -806,6 +808,12 @@ pub fn row_output(
     block: Option<&str>,
     format: &RowsFormat,
 ) -> Result<RowsFile, RowsError> {
+    // A CSV's mark is its preset's; an Excel file's the project's, as its page.
+    let marked = match format {
+        RowsFormat::Csv(options) => q.in_mark(options.preset.decimal_comma()),
+        RowsFormat::Xlsx(_) => None,
+    };
+    let q = marked.as_ref().unwrap_or(q);
     let chosen = choose(q, what, block)?;
     let strips = match &chosen.body {
         Body::Whole(_) => Vec::new(),
@@ -869,6 +877,11 @@ pub fn list_output(
     block: Option<&str>,
     format: &ListFormat,
 ) -> Result<RowsFile, RowsError> {
+    let marked = match format {
+        ListFormat::Csv(options) => q.in_mark(options.preset.decimal_comma()),
+        ListFormat::Xlsx(_) => None,
+    };
+    let q = marked.as_ref().unwrap_or(q);
     let chosen = choose(q, what, block)?;
     let kind = ReportKind::from_name(&chosen.kind);
     let lang = match format {

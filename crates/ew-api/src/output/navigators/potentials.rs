@@ -320,6 +320,7 @@ mod tests {
             nodes: Vec::new(),
             keys: std::collections::BTreeSet::new(),
             export: true,
+            point_lengths: true,
         };
         potentials_table(&q, &mut b);
         let l3_nodes: Vec<_> = b

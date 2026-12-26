@@ -30,6 +30,7 @@ impl Session {
             nodes: Vec::new(),
             keys: std::collections::BTreeSet::new(),
             export: false,
+            point_lengths: false,
         };
         let q = self.query();
         self.messages_table(

@@ -115,3 +115,5 @@ change here.
 - behaviour-change: A new symbol drawn while the Pin tool is chosen proposes a number in Designation, which stayed empty, and a connection point placed without one is numbered one above the highest pin, not by its place among the points.
 - behaviour-change: A size typed with its unit, such as `35 mm`, is written with one unit at a part's front drawing. It read `35 mm mm`.
 - behaviour-change: The search in Parts narrows the rows of an imported set, also a refused row by its number or description. It did nothing there.
+- behaviour-change: A table of the window, and what Ctrl+C copies from it, writes the project's decimal mark. A Dutch project that sets no separator showed `1.5` where its pages print `1,5`.
+- behaviour-change: A CSV's decimal mark goes with its preset. `ew` (also the files in a release's archive and the rework list), `excel-en` and `rfc4180` have a point in every project, `excel-nl` a comma. `ew export` of a comma project mixed both in one file.

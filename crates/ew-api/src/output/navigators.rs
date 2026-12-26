@@ -610,6 +610,8 @@ struct Builder {
     /// ([`Session::navigator_table`]): a measured number with a point whatever the project sets, and a text of the
     /// project's as its pages print it; else both as the window shows them.
     export: bool,
+    /// Whether that table's lengths have a point: all but the table of a CSV whose mark is a comma.
+    point_lengths: bool,
 }
 
 impl Builder {
@@ -722,17 +724,17 @@ impl Session {
     /// merge evidence (the manifest's `merged`, a git merge or rebase in progress, `--after-merge`): a
     /// change of that evidence without a new revision shows at the next revision.
     ///
-    /// Its words are English, the project's texts in the language its pages print, and its measured numbers are written
-    /// with a point whatever the project sets: the command line prints it and the round-trip export writes it and reads
-    /// it back.
+    /// Its words are English and the project's texts in the language its pages print: the command line prints it and
+    /// the round-trip export writes it and reads it back. Its lengths have a point, its other numbers the project's
+    /// mark; the table of a CSV is derived in its preset's ([`Session::table_export_csv`]).
     pub fn navigator_table(&self, kind: NavKind) -> NavTable {
-        self.texts_of(kind, true).render(crate::Text::english)
+        self.texts_of(kind, true, None).render(crate::Text::english)
     }
 
     /// [`Session::navigator_table`] before its words are rendered: every heading, label and cell a [`crate::Text`],
     /// which the window renders in its language ([`NavTable::render`]); a measured number as the project prints it.
     pub fn navigator_texts(&self, kind: NavKind) -> NavTable<crate::Text> {
-        self.texts_of(kind, false)
+        self.texts_of(kind, false, None)
     }
 
     /// The Project structure navigator table with optional secondary IEC 81346 aspects shown even when empty.
@@ -742,21 +744,25 @@ impl Session {
             nodes: Vec::new(),
             keys: BTreeSet::new(),
             export: false,
+            point_lengths: false,
         };
         let q = self.query();
         structure_table(&q, &mut b, show_all_aspects);
         b.finish(NavKind::Structure, rev)
     }
 
-    /// The table of `kind` in texts, those of an export when `export` ([`Builder::export`]).
-    fn texts_of(&self, kind: NavKind, export: bool) -> NavTable<crate::Text> {
+    /// The table of `kind` in texts, those of an export when `export` ([`Builder::export`]), with the decimal mark
+    /// `comma` of the CSV it is written to (`None`: the project's).
+    pub(super) fn texts_of(&self, kind: NavKind, export: bool, comma: Option<bool>) -> NavTable<crate::Text> {
         let rev = self.world().rev.0;
         let mut b = Builder {
             nodes: Vec::new(),
             keys: BTreeSet::new(),
             export,
+            point_lengths: export && comma != Some(true),
         };
         let q = self.query();
+        let q = comma.and_then(|comma| q.in_mark(comma)).unwrap_or(q);
         match kind {
             NavKind::Pages => self.pages_table(&mut b),
             NavKind::Devices => devices_table(&q, &mut b),
@@ -1099,6 +1105,7 @@ mod tests {
             nodes: Vec::new(),
             keys: BTreeSet::new(),
             export: false,
+            point_lengths: false,
         };
         let push = |b: &mut Builder, parent, segment: &str| {
             let label = crate::Text::bare(crate::TextArg::Plain(segment.into()));

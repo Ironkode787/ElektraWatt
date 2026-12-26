@@ -22,7 +22,7 @@ use crate::output::layout_edit::mm_text;
 /// cables whose glands wait to be placed and are known (`cable_glands`), each by its cable's tag with its gland's number
 /// and "gland M20" as its Mount.
 pub(super) fn unplaced_table(q: &Q, b: &mut Builder) {
-    let point = b.export;
+    let point = b.point_lengths;
     let mm = |nm: i128| {
         if point {
             ew_derive::mm_exact(nm)

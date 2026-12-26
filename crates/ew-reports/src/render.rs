@@ -41,15 +41,16 @@ pub enum TagForm {
 /// The context of one rendering.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct RenderOptions {
-    /// The output language; `None`: the words in the project's language ([`ew_derive::print_language`]) and the decimal
-    /// separator of its formatting settings (the point when it sets none), as a CSV and the window's tables have them.
+    /// The output language; `None`: the project's ([`ew_derive::print_language`]), its words and its decimal mark, as
+    /// its pages have them.
     pub lang: Option<LangTag>,
     /// The form of tags.
     pub tag_form: TagForm,
     /// The page being drawn, for the displayed form of tags (the structure of that page is omitted).
     pub page: Option<PageRef>,
     /// Whether a table of the window is filled, which has no page: its tags then leave out what a list of the
-    /// whole project prints in its heading ([`ew_derive::project_heading`]). A CSV, which prints it, sets neither.
+    /// whole project prints in its heading ([`ew_derive::project_heading`]), and its numbers take the project's mark,
+    /// not its words' language's. A CSV, which prints the heading, sets neither.
     pub window: bool,
 }
 
@@ -94,7 +95,12 @@ fn render_with(q: &Q, cell: &Cell, opts: &RenderOptions, paginate: bool) -> Stri
         Cell::Folios(ps) => folios_with(q, ps, paginate),
         Cell::CellRef(p, c) => format!("{}-{c}", folio_with(q, *p, paginate)),
         Cell::Qty(v, unit) => {
-            let comma = writes_comma(q, opts.lang.as_ref());
+            // A table of the window writes the project's mark whatever its words' language; a list printed in a
+            // language that language's ([`writes_comma`]).
+            let comma = match opts.window {
+                true => writes_comma(q, ew_derive::print_language(q).as_ref()),
+                false => writes_comma(q, lang.as_ref()),
+            };
             if let QtyUnit::Gauge(gauge) = unit {
                 return ew_derive::text::gauge_text(gauge, *v, &|d| decimal(d, comma));
             }

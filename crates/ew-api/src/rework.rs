@@ -46,6 +46,8 @@ pub struct ReworkRelease {
 pub struct Rework {
     /// The rows (`ew_reports::kinds::rework_rows`).
     pub set: RowSet,
+    /// [`Rework::set`] with a point where the project or the release writes a comma: the CSV's rows.
+    program: Option<RowSet>,
     /// The pieces of work of each action, in the order of the rows: its rows, of Slide the rails; an action without a
     /// row is left out.
     pub counts: Vec<(ReworkAction, usize)>,
@@ -264,8 +266,14 @@ impl Session {
                 _ => counts.push((item.action, 1)),
             }
         }
+        let point = (then.in_mark(false), now.in_mark(false));
+        let program = (point.0.is_some() || point.1.is_some()).then(|| {
+            let (then, now) = (point.0.as_ref().unwrap_or(&then), point.1.as_ref().unwrap_or(&now));
+            ew_reports::kinds::rework_rows(then, now, &items)
+        });
         Ok(Rework {
             set: ew_reports::kinds::rework_rows(&then, &now, &items),
+            program,
             counts,
             rows: items.len(),
             not_listed: ew_derive::text::rework_not_listed(&then, &now),
@@ -330,7 +338,9 @@ impl Session {
 
     /// The rework list's rows as CSV in the `ew` dialect: a header line, then every row's printed cells.
     pub fn rework_csv(&self, rework: &Rework) -> String {
-        ew_reports::csv::rows_csv(&self.query(), &rework.set)
+        let q = self.query();
+        let q = q.in_mark(ew_reports::csv::Preset::Ew.decimal_comma()).unwrap_or(q);
+        ew_reports::csv::rows_csv(&q, rework.program.as_ref().unwrap_or(&rework.set))
     }
 
     /// The rework list as a plain XLSX workbook of one sheet `rework`: its headings, then its printed rows, in the

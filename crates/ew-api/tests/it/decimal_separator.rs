@@ -8,7 +8,11 @@
 use crate::common;
 
 use ew_api::Session;
-use ew_api::output::PageTableOf;
+use ew_api::output::NavKind;
+use ew_api::output::{
+    CsvOptions, ListFormat, PageTableOf, Preset, RowExport, RowsFormat, RowsOutput, list_output,
+    row_output,
+};
 use ew_derive::PageOrder;
 use ew_schema::DecimalSeparator;
 
@@ -90,4 +94,83 @@ fn the_hole_table_heading_takes_the_decimal_sign() {
     }
     let cells = table_cells(&common::session_of(project, records, lib));
     assert!(cells.iter().any(|c| c.contains("600,5 × 800 mm")), "{cells:#?}");
+}
+
+/// Every list of the sample as a CSV in `preset`: the parts list, the cables, the wires, the terminal diagrams and each
+/// report block's rows, by both writers of a list.
+fn csv_files(s: &Session, preset: Preset) -> Vec<String> {
+    let q = s.query();
+    let mut what: Vec<(RowExport, Option<String>)> = vec![
+        (RowExport::Bom(ew_api::BomMode::Component), None),
+        (RowExport::Cables, None),
+        (RowExport::Wires, None),
+        (RowExport::Terminals { strip: None }, None),
+    ];
+    what.extend(q.report_blocks().ids().map(|b| (RowExport::Report, Some(b.to_string()))));
+    let options = CsvOptions::preset(preset);
+    what.iter()
+        .flat_map(|(what, block)| {
+            let block = block.as_deref();
+            [
+                row_output(&q, what, block, &RowsFormat::Csv(options.clone())).map(|f| f.output),
+                list_output(&q, what, block, &ListFormat::Csv(options.clone())).map(|f| f.output),
+            ]
+        })
+        .filter_map(|output| match output {
+            Ok(RowsOutput::Csv(text)) => Some(text),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A CSV's decimal mark is its preset's in any project: a program's file (`ew`, `rfc4180`) and `excel-en` have a
+/// point, `excel-nl` a comma between its semicolons.
+#[test]
+fn a_csv_takes_its_decimal_mark_from_its_preset() {
+    let session = |separator| {
+        let (mut project, records, lib) = common::sample_records();
+        project.settings.formatting.decimal_separator = Some(separator);
+        common::session_of(project, records, lib)
+    };
+    let (point, comma) = (session(DecimalSeparator::Point), session(DecimalSeparator::Comma));
+    for preset in Preset::ALL {
+        let files = csv_files(&comma, preset);
+        assert_eq!(files, csv_files(&point, preset), "{preset:?}");
+        // A cross-section alone in its field (a part number holds a point in every file).
+        let marked = |size: &str| files.iter().any(|f| f.contains(size));
+        let (mark, other) = if preset == Preset::ExcelNl {
+            (";0,75;", ";0.75;")
+        } else {
+            (",0.75,", ",\"0,75\",")
+        };
+        assert!(marked(mark), "{preset:?}: no {mark}");
+        assert!(!marked(other), "{preset:?}: {other}");
+    }
+}
+
+/// Every cell of navigator `kind`'s table as the window renders it, in English.
+fn window_cells(s: &Session, kind: NavKind) -> Vec<String> {
+    let table = s.navigator_texts(kind).render(ew_api::Text::english);
+    table.nodes.iter().flat_map(|n| n.cells.iter().cloned()).collect()
+}
+
+/// The tables of the window, which Ctrl+C copies, write a project's numbers as its pages do: a Dutch project that sets
+/// no separator writes a comma, though the window is English; the table a file is made of keeps the point.
+#[test]
+fn a_table_of_the_window_takes_the_project_s_decimal_mark() {
+    let (project, records, lib) = common::sample_records();
+    let mut s = common::session_of(project, records, lib);
+    let english = window_cells(&s, NavKind::Connections);
+    assert!(english.iter().any(|c| c == "0.75"), "{english:?}");
+    common::run_cmd(
+        &mut s,
+        "project.settings.set",
+        serde_json::json!({"member": "languages", "value": {"source": "nl-NL"}}),
+    );
+    let dutch = window_cells(&s, NavKind::Connections);
+    assert!(dutch.iter().any(|c| c == "0,75"), "{dutch:?}");
+    assert!(!dutch.iter().any(|c| c == "0.75"), "{dutch:?}");
+    let file = s.table_export_csv("nav:connections", Preset::ExcelEn).unwrap();
+    let mut cells = file.rows.iter().flat_map(|r| &r.cells);
+    assert!(cells.any(|c| c.text() == "0.75"), "an English spreadsheet's file has a point");
 }

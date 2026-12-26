@@ -11,6 +11,7 @@ use std::sync::Arc;
 use ew_ids::Id;
 use ew_model::{EndpointKey, Entity, IndexName, IxKey, Model, Rev, RevIndex, RowId, Table};
 use ew_schema::{
+    DecimalSeparator,
     Bond, Conductor, Connection, Device, ExternalRef, FnDef, FormDef, Function, Junction, Kind, LibCopy,
     Manufacturer, Page, PageItem, Part, PlcProfileDef, PotentialDef, Project, Record, ReportBlock,
     Representation, Section, StructureBox, StructureNode, SymbolDef,
@@ -76,6 +77,8 @@ pub struct Q {
     parts_declared: RefCell<Vec<PartsFrame>>,
     /// The cold reference of oracle mode ([`Q::cold_twin`]), made at the first check and kept for the request.
     cold_twin: OnceCell<Box<Q>>,
+    /// The project row with the decimal mark of the file being derived ([`Q::in_mark`]), read in the model's place.
+    marked: Option<Arc<Project>>,
 }
 
 /// Prints nothing a query could use to tell snapshots apart: no revision, no cache state.
@@ -179,6 +182,7 @@ impl Q {
             memo: None,
             parts_declared: RefCell::new(Vec::new()),
             cold_twin: OnceCell::new(),
+            marked: None,
         }
     }
 
@@ -199,11 +203,33 @@ impl Q {
     /// `Q`, so every check of the request reads the cold values of the snapshot computed once (each from nothing,
     /// none from a memo), not its whole dependency tree again per check.
     pub(crate) fn cold_twin(&self) -> &Q {
-        self.cold_twin.get_or_init(|| {
-            let mut q = Q::new(&self.model);
-            q.report_pages = crate::pages::ProviderSlot(self.report_pages.0.clone());
-            Box::new(q)
-        })
+        self.cold_twin.get_or_init(|| Box::new(self.cold()))
+    }
+
+    /// A cold context over the same snapshot, with the same report engine and decimal mark.
+    fn cold(&self) -> Q {
+        let mut q = Q::new(&self.model);
+        q.report_pages = crate::pages::ProviderSlot(self.report_pages.0.clone());
+        q.marked = self.marked.clone();
+        q
+    }
+
+    /// A cold context over the same snapshot whose project writes a decimal comma (`comma`) or a point, whatever it
+    /// sets: what a file is derived under, whose mark is its reader's and not the project's (doc 16 §12). `None` where
+    /// the project writes that mark already, so the caller goes on with this one.
+    pub fn in_mark(&self, comma: bool) -> Option<Q> {
+        if crate::text::writes_comma(self, crate::pages::print_language(self).as_ref()) == comma {
+            return None;
+        }
+        let mut project = Project::clone(self.project());
+        project.settings.formatting.decimal_separator = Some(if comma {
+            DecimalSeparator::Comma
+        } else {
+            DecimalSeparator::Point
+        });
+        let mut q = self.cold();
+        q.marked = Some(Arc::new(project));
+        Some(q)
     }
 
     /// The memo store, when this `Q` memoises and its snapshot is the store's current one.
@@ -459,7 +485,7 @@ impl Q {
     /// The project row.
     pub fn project(&self) -> &Arc<Project> {
         self.read(DepKey::Project, self.model.project_row().changed_at());
-        self.model.project()
+        self.marked.as_ref().unwrap_or_else(|| self.model.project())
     }
 
     /// The reference of the held asset with this hash (format, intrinsic size): the company logo of the earlier

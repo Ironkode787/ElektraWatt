@@ -1312,7 +1312,9 @@ impl Session {
     /// The archive's frozen report rows (FR-REV-011): `reports/<report-block id>.csv` of every report block of the
     /// current snapshot. [`OpenedArchive::derived_reports`] calls it on the archived `project/`.
     fn archived_reports(&self) -> BTreeMap<String, Vec<u8>> {
+        // The `ew` dialect has a point.
         let q = self.query();
+        let q = q.in_mark(ew_reports::csv::Preset::Ew.decimal_comma()).unwrap_or(q);
         q.report_blocks()
             .ids()
             .map(|block| {

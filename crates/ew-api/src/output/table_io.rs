@@ -479,15 +479,34 @@ impl Session {
     ///
     /// [`TableError`] for a key that names no table, `sql`, or report rows that do not derive.
     pub fn table_export(&self, key: &str) -> Result<Table, TableError> {
-        self.current_table(key, None).map(|c| c.table)
+        self.current_table(key, None, None).map(|c| c.table)
+    }
+
+    /// [`Session::table_export`] as a CSV in `preset` holds it: derived in the preset's decimal mark
+    /// ([`Preset::decimal_comma`]), whatever the project sets.
+    ///
+    /// # Errors
+    ///
+    /// As [`Session::table_export`].
+    pub fn table_export_csv(&self, key: &str, preset: Preset) -> Result<Table, TableError> {
+        self.current_table(key, None, Some(preset.decimal_comma()))
+            .map(|c| c.table)
     }
 
     /// The table of `key` as [`Session::table_export`] gives it, a report table in the language `lang` (an Excel file's,
-    /// whose headings are in the project's language too; a CSV's: `None`).
-    fn current_table(&self, key: &str, lang: Option<&ew_mltext::LangTag>) -> Result<Current, TableError> {
+    /// whose headings are in the project's language too; a CSV's: `None`), with the decimal mark `comma` (a CSV's; a
+    /// workbook's: `None`, the project's).
+    fn current_table(
+        &self,
+        key: &str,
+        lang: Option<&ew_mltext::LangTag>,
+        comma: Option<bool>,
+    ) -> Result<Current, TableError> {
         let (kind, strip) = match parse_key(key)? {
             TableKey::Report => {
-                let table = super::rows::report_table(&self.query(), key, lang)?;
+                let q = self.query();
+                let q = comma.and_then(|comma| q.in_mark(comma)).unwrap_or(q);
+                let table = super::rows::report_table(&q, key, lang)?;
                 return Ok(Current {
                     table,
                     nav: None,
@@ -497,7 +516,7 @@ impl Session {
             TableKey::Nav(kind) => (kind, None),
             TableKey::NavStrip(strip) => (NavKind::Strips, Some(strip)),
         };
-        let nav = self.navigator_table(kind);
+        let nav = self.texts_of(kind, true, comma).render(crate::Text::english);
         let strip_node = match strip {
             None => None,
             Some(id) => Some(
@@ -629,14 +648,14 @@ impl Session {
             SourceFormat::Xlsx => ew_derive::print_language(&self.query()),
             SourceFormat::Csv => None,
         };
-        let current = self
-            .current_table(&key, lang.as_ref())
-            .map_err(TableImportError::Table)?;
         let preset = match (format, options.preset) {
             (SourceFormat::Xlsx, _) => None,
             (SourceFormat::Csv, Some(p)) => Some(p),
             (SourceFormat::Csv, None) => Some(csv_preset(bytes)),
         };
+        let current = self
+            .current_table(&key, lang.as_ref(), preset.map(Preset::decimal_comma))
+            .map_err(TableImportError::Table)?;
         let merge = Merge {
             session: self,
             current: &current,
@@ -914,7 +933,7 @@ impl Merge<'_> {
     }
 
     /// The file's text of a cell in `column` as the table writes it: a CSV's guard apostrophe dropped (not in
-    /// `rfc4180`), an `excel-nl` decimal comma read as a point in a number column.
+    /// `rfc4180`), an `excel-nl` decimal comma read as a point in a number column where the cell is a number alone.
     fn text(&self, raw: &str, column: &TableColumn) -> String {
         let Some(preset) = self.preset else {
             return raw.to_owned();
@@ -927,7 +946,10 @@ impl Merge<'_> {
             t = rest.to_owned();
         }
         if preset == Preset::ExcelNl && matches!(column.cell, CellType::Number | CellType::Qty) {
-            t = t.replace(',', ".");
+            let point = t.replace(',', ".");
+            if point.trim().parse::<f64>().is_ok() {
+                t = point;
+            }
         }
         t
     }

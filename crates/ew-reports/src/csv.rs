@@ -136,6 +136,17 @@ impl Preset {
         }
     }
 
+    /// The preset of a file for a spreadsheet in a place that writes a decimal comma (`comma`), else a point.
+    pub fn spreadsheet(comma: bool) -> Preset {
+        if comma { Preset::ExcelNl } else { Preset::ExcelEn }
+    }
+
+    /// Whether the numbers of the preset's file have a decimal comma: its mark goes with its delimiter, so a
+    /// spreadsheet reads both (`excel-nl`); every other file has a point, for a program or an English spreadsheet.
+    pub fn decimal_comma(self) -> bool {
+        self == Preset::ExcelNl
+    }
+
     /// Whether the preset guards text cells against formula injection.
     fn guards(self) -> bool {
         matches!(self, Preset::ExcelNl | Preset::ExcelEn)
