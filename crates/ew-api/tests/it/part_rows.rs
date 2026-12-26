@@ -227,16 +227,27 @@ fn an_accessory_two_makers_number_alike_is_named_with_its_maker() {
         said("nl-NL"),
         "Meer fabrikanten hebben het nummer ft 4: Acme, Borealis. Schrijf de fabrikant voor het nummer: Acme ft 4."
     );
-    for (number, typed, item) in [
-        ("OWN-TRM-A", "Acme FT 4", acme),
-        ("OWN-TRM-B", "borealis ft 4", borealis),
+    for (number, typed, shown, item) in [
+        ("OWN-TRM-A", "Acme FT 4", "Acme FT 4", acme),
+        ("OWN-TRM-B", "borealis ft 4", "Borealis FT 4", borealis),
     ] {
         own_part(&mut s, number, Some(typed));
-        let q = s.query();
-        let (_, part) = (q.parts().iter())
-            .find(|(_, c)| c.item.part_number.as_str() == number)
-            .expect("the terminal's part");
-        assert_eq!(part.item.accessories[0].part.item.as_uuid(), item, "{typed}");
+        {
+            let q = s.query();
+            let (_, part) = (q.parts().iter())
+                .find(|(_, c)| c.item.part_number.as_str() == number)
+                .expect("the terminal's part");
+            assert_eq!(part.item.accessories[0].part.item.as_uuid(), item, "{typed}");
+        }
+        // Reopening the part keeps the maker beside the shared number and reads back without ambiguity.
+        let mut reopened = s.part_draft(copy_of(&s, number)).expect("reopened");
+        let cell = reopened.table("accessories").expect("accessories").rows[0][0].clone();
+        assert_eq!(cell, shown, "{number}");
+        s.set_draft_field(&mut reopened, "accessories[0].part", &cell)
+            .expect("the reopened cell reads back");
+        s.set_draft_field(&mut reopened, "accessories[0].qty", "2")
+            .expect("a second piece");
+        s.part_edit_command(&reopened).expect("the reopened part saves");
     }
 }
 

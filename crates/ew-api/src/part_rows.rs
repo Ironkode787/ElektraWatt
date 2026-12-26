@@ -1041,15 +1041,26 @@ impl Session {
         Some((self.value_text(&self.query(), path, &ty, v), ty))
     }
 
-    /// The part number of the part `r` names: the held copy's, else the library's.
+    /// The part name shown for the part `r` names: its number, with the maker before it when several makers have that
+    /// number ([`Session::makers_of`]), so reopening the sheet names the same part that [`Session::part_by_number`]
+    /// reads back.
     fn ref_number(&self, q: &Q, r: &LibRef) -> Option<String> {
         let id: Id<Part> = ew_ids::v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
-        if let Some(c) = q.parts().get(id) {
-            return Some(c.item.part_number.as_str().to_owned());
-        }
-        match self.libraries().resolve(r) {
-            Ok(LibDocument::Part(c)) => Some(c.item.part_number.as_str().to_owned()),
-            _ => None,
+        let part = match q.parts().get(id) {
+            Some(c) => (**c).clone(),
+            None => match self.libraries().resolve(r) {
+                Ok(LibDocument::Part(c)) => c,
+                _ => return None,
+            },
+        };
+        let number = part.item.part_number.as_str();
+        if self.makers_of(&self.parts_of_number(q, number)).len() > 1 {
+            Some(format!(
+                "{} {number}",
+                self.library_manufacturer(&part.item.manufacturer)
+            ))
+        } else {
+            Some(number.to_owned())
         }
     }
 
