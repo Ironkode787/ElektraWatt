@@ -192,3 +192,4 @@ change here.
 - A part of the project with a symbol of its own is placed with that symbol on a page of another grid also where the library of the symbol is not installed.
 - behaviour-change: Switching the window's language refreshes the symbol names in Place and Terminal… at once; they kept the earlier language until the page or the project changed.
 - behaviour-change: Saving a project on a new day keeps what Redo holds and adds no undo step of its own when everything was undone. The first save of a day emptied Redo.
+- behaviour-change: A tab or other control character pasted into a PLC card's pin pattern in Parts is refused in words at the field. It stopped the program.

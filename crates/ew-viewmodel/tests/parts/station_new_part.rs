@@ -117,3 +117,78 @@ fn the_head_made_is_the_part_saved_not_another_of_its_number() {
     assert_eq!(same, 2, "both makers' parts are offered");
     assert!(!other.contains(&head), "the head is the part saved last");
 }
+
+/// A tab character pasted into a PLC card's pin pattern (or any other field of the PLC form) never stops the
+/// program: an invalid pin pattern is refused in words at `plc.pin_of`, and correcting it lets the part save.
+#[test]
+fn a_tab_in_a_plc_card_pin_pattern_is_refused_and_never_panics() {
+    let tmp = Tmp::new("plc-pin-pattern-tab");
+    let mut s = new_project(&tmp);
+    done(&mut s, "parts.new", json!({"start": "cpu"}));
+    for (field, value) in [
+        ("plc.role", "module"),
+        ("plc.kind", "di"),
+        ("plc.count", "8"),
+    ] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    // Pasting a tab into the pin pattern is refused in words on the field and at Save rather than panicking.
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "manufacturer", "value": "Example"}),
+    );
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "part_number", "value": "DI8-OWN-1"}),
+    );
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "plc.pin_of", "value": "X2\t{n+1}"}),
+    );
+    let msg = s
+        .parts_place()
+        .and_then(|p| p.sheet.as_ref())
+        .and_then(|e| e.sheet.message("plc.pin_of"))
+        .map(|m| m.text.english());
+    assert!(msg.is_some(), "tab in pin pattern has a field message");
+    assert!(
+        matches!(
+            s.dispatch("parts.save", &json!({})),
+            ew_viewmodel::shell::Outcome::Failed { .. }
+        ),
+        "saving with a tab in the pin pattern is refused"
+    );
+    // Correcting the pin pattern clears the message and lets the part save.
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "plc.pin_of", "value": "X2:{n+1}"}),
+    );
+    assert!(
+        s.parts_place()
+            .and_then(|p| p.sheet.as_ref())
+            .and_then(|e| e.sheet.message("plc.pin_of"))
+            .is_none(),
+        "valid pin pattern clears the message"
+    );
+    done(&mut s, "parts.save", json!({}));
+    assert!(s.dialog().is_none(), "DI8-OWN-1 is saved");
+
+    // Every field of the PLC form survives a pasted tab without panicking.
+    done(&mut s, "parts.new", json!({"start": "cpu"}));
+    for (field, value) in [
+        ("plc.role", "module"),
+        ("plc.kind", "di"),
+        ("plc.count", "4"),
+    ] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    for member in ew_viewmodel::ew_api::PLC_MEMBERS {
+        let field = format!("plc.{member}");
+        let _ = s.dispatch("parts.field", &json!({"field": field, "value": "X2\t{n+1}"}));
+    }
+    s.shutdown();
+}

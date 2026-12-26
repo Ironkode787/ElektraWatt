@@ -366,11 +366,17 @@ pub(crate) fn check_plc(rows: &PlcRows) -> Vec<DraftMessage> {
                         );
                         break;
                     }
-                    Some(p) if seen.contains(&p) => {
-                        say("pin_of", words(key!("error-part-plc-pin-twice"), &[&p]));
-                        break;
+                    Some(p) => {
+                        if let Err(e) = Ident::from_input(&p) {
+                            say("pin_of", crate::ident_error_text(&e));
+                            break;
+                        }
+                        if seen.contains(&p) {
+                            say("pin_of", words(key!("error-part-plc-pin-twice"), &[&p]));
+                            break;
+                        }
+                        seen.push(p);
                     }
-                    Some(p) => seen.push(p),
                 }
             }
         }
