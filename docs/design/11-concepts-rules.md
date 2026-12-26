@@ -277,7 +277,7 @@ koppeling."). On a read-only project the action is greyed with the window's read
    the values stay with the tube (N-FL-7, §4.2):
    - a line that goes leaves them to the lines that stay. The typed length stays where the tube still runs between its
      two ends (the tube drawn whole again). Where a line is deleted with its end, whichever half it is, the length is
-     taken off: a shorter tube is not the length that was typed. A half cut and pasted back brings it back, once: a
+     taken off: a shorter tube is not the length that was typed. A
      copy of a part of a tube carries the length typed for the whole;
    - tubes that become one (two points that become a pair, a line drawn on from an interruption point, a tee whose
      branch goes) have the sum of the typed lengths where each part had one. Where a part had none (a half that was

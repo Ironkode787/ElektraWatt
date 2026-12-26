@@ -13,7 +13,9 @@ display list), and keep 3:1 on the white sheet.
 
 Selection: a 2s-px `canvas.selection` outline around the representation's bounds with a 1s-px white casing on both sides of it
 (the mockup draws it so and wins), so it reads over black lines. Hover: a 1s-px dashed accent
-outline (4s on, 4s off). A selected object under the pointer shows the selection only.
+outline (4s on, 4s off). A selected object under the pointer shows the selection only. What a cut holds until it is
+pasted (06 §3.6) has the selection's outline in the muted ink of the open connection point (`canvas.open_cp`); what of
+it is selected shows the selection.
 
 The window and the offscreen snapshot paint one list of marks (`ew_render2d::overlay::marks`). A symbol's selection has no corner handles: a symbol is
 not resized by its corners, and a square that cannot be dragged promises what the page does not do (the mockup's

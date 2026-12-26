@@ -297,25 +297,21 @@ installed library's symbol by its key as well as by its address, before its firs
     past the moved symbols stays whole on its page.
   - **Refused**, in words and with nothing written: a wire whose old path has no free grid point left.
   A wire with no line on the page left, one end being a connection point that no symbol of the page draws, is cut
-  nowhere: it goes with its drawn end. Page-less connections (bridges) stay as they are. **Cut and paste** is a move of the devices and follows §3.6: the
-  devices the cut left unplaced come back as themselves, and the wires the cut took to outside the selection are not
-  pasted.
+  nowhere: it goes with its drawn end. Page-less connections (bridges) stay as they are. **Cut and paste** is this
+  move (§3.6): a cut removes nothing, and its paste onto another page shows the same card.
 - **Structure follows the page** unless the device has an explicit slot; moving the only representation of a device
   to a page of another location asks whether to keep the old location as an explicit slot (FR-PRJ-019).
 - **Deleting a representation** leaves its function unplaced; deleting a device follows the delete policies and
   previews every function, representation and connection removed (FR-DEV-030). Deleting a page lists its IPs and
   devices left unplaced (FR-PAG-025).
-- **Delete on a page takes the wires drawn to the deleted symbols**: Delete (`edit.delete_selection`, and Cut through it) also deletes, in the same step, every
+- **Delete on a page takes the wires drawn to the deleted symbols**: Delete (`edit.delete_selection`) also deletes, in the same step, every
   connection on the page that ends at a connection point the deleted symbols draw, so no connection stays whose end's
   symbol went; the toast counts them. A terminal it leaves drawn by no symbol stays in its strip and the lists (a
   terminal is never deleted with its symbol, below); the toast says how many, with Remove them from the project (Remove it from the project for one) beside
   Undo, one `edit.delete` of those terminals and of a strip it leaves with no terminal and no segment. A cable it leaves
   connecting nothing is named and offered the same way ([08](08-numbering-terminals-cables.md) §7.8). The Devices
-  tree's menu of a device or a strip has Delete (`navigator.delete`). Cut's toast says what it took instead ("Cut 12
-  terminals. 14 wires that ended at them are removed with them; a paste keeps the wires between the cut items only."),
-  with Undo and no Remove (its paste brings the terminals back).
-- **Delete removes an orphaned device.** Deleting a device's last representation (Delete, and Cut through the same
-  path) deletes the device in the same `edit.delete` step, so one undo restores the device, its part use and the
+  tree's menu of a device or a strip has Delete (`navigator.delete`). Cut removes nothing (§3.6).
+- **Delete removes an orphaned device.** Deleting a device's last representation deletes the device in the same `edit.delete` step, so one undo restores the device, its part use and the
   representation. "Last" means every representation of every function of the device is among the deleted ones,
   panel-front and contact-image representations included (a function no representation draws, such as a part's other
   contacts, keeps nothing), so a device that keeps a panel-front representation is kept and EW-CORE-047 reports it.
