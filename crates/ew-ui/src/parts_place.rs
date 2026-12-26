@@ -2222,7 +2222,7 @@ fn front_section(ui: &mut Ui, e: &OpenSheet, editable: bool, events: &mut Vec<Ev
             let words = if d.outline.is_empty() {
                 strings::text(key!("part-front-outline-none")).to_owned()
             } else {
-                strings::format(key!("part-front-outline-lines"), &[&d.outline.len().to_string()])
+                strings::format_count(count_key!("part-front-outline-lines"), d.outline.len())
             };
             ui.label(RichText::new(words).color(t.text_secondary.color32()));
             if editable {

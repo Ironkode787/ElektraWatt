@@ -79,3 +79,45 @@ fn a_dxf_becomes_a_page_and_then_an_underlay_through_the_import_dialog() {
         .collect();
     assert_eq!(underlays, ["plan.dxf"]);
 }
+
+/// Import outline… of a part's front in the window, in English and in Dutch: one line is counted as one, and the Import
+/// report under it, closed until opened, says what the import took as chosen.
+#[test]
+fn an_imported_outline_counts_its_line_and_opens_its_import_report() {
+    let tmp = Tmp::new();
+    let dxf = tmp.0.join("plan.dxf");
+    std::fs::write(&dxf, PLAN).unwrap();
+    for (language, line, report, said) in [
+        (
+            "en",
+            "imported from a DXF drawing, 1 line",
+            "Import report (1)",
+            "The drawing names no unit; it was read in millimetres as chosen.",
+        ),
+        (
+            "nl",
+            "geïmporteerd uit een DXF-tekening, 1 lijn",
+            "Importrapport (1)",
+            "De tekening noemt geen eenheid; ze is gelezen in millimeter, zoals gekozen.",
+        ),
+    ] {
+        let mut h = support::harness(&tmp, Scripted::default(), None);
+        settle(&mut h);
+        let dir = tmp.0.join(format!("{language}.ew"));
+        support::dispatch(&mut h, "file.new", json!({"dir": dir, "template": "builtin"}));
+        support::dispatch(&mut h, "view.language", json!({"value": language}));
+        support::dispatch(&mut h, "parts.open", json!({}));
+        support::dispatch(&mut h, "parts.new", json!({"start": "door"}));
+        support::dispatch(&mut h, "parts.outline", json!({"path": dxf}));
+        settle(&mut h);
+        h.get_by_label(line);
+        assert!(
+            h.query_by_label(said).is_none(),
+            "{language}: closed until opened"
+        );
+        h.get_by_label(report).click();
+        settle(&mut h);
+        h.get_by_label(said);
+        h.state_mut().shell_mut().shutdown();
+    }
+}
