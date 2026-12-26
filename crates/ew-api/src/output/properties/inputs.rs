@@ -103,26 +103,26 @@ impl Session {
         if kind == "device"
             && let Some(member) = row_path.strip_prefix("duty.")
         {
+            let v = ew_commands::commands::duty_value(member, &serde_json::Value::String(text.to_owned()))
+                .map_err(InputError::Invalid)?;
+            // Asked only of a number in the member's own unit: another one ("1,500 kN") is refused above.
             asked(text, comma)?;
-            return ew_commands::commands::duty_value(member, &serde_json::Value::String(text.to_owned()))
-                .map(|v| ParsedInput {
-                    value: v.map_or(Value::Null, |v| Value::String(v.to_string())),
-                    notes: Vec::new(),
-                })
-                .map_err(InputError::Invalid);
+            return Ok(ParsedInput {
+                value: v.map_or(Value::Null, |v| Value::String(v.to_string())),
+                notes: Vec::new(),
+            });
         }
         // A medium's pressure typed as the Medium table prints it, its unit after the number ("6 bar").
         if (kind, row_path) == ("medium", "p_nom") {
-            asked(text, comma)?;
             let typed = text.trim();
             let number = typed.strip_suffix("bar").unwrap_or(typed);
-            return match ew_units::Dec3::parse_lenient(number) {
-                Ok(p) => Ok(ParsedInput {
-                    value: Value::String(p.to_string()),
-                    notes: Vec::new(),
-                }),
-                Err(_) => Err(InputError::Invalid(text!("refusal-input-pressure", typed))),
-            };
+            let p = ew_units::Dec3::parse_lenient(number)
+                .map_err(|_| InputError::Invalid(text!("refusal-input-pressure", typed)))?;
+            asked(text, comma)?;
+            return Ok(ParsedInput {
+                value: Value::String(p.to_string()),
+                notes: Vec::new(),
+            });
         }
         // A bus port's address typed as its row shows it.
         if (kind, row_path) == ("function", "bus_port.address")

@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use ew_api::output::{NavKind, NavNode, NavTable, PropertySheet, RowValue, page_layer};
+use ew_api::output::{InputError, NavKind, NavNode, NavTable, PropertySheet, RowValue, page_layer};
 use ew_api::{AnyCommand, Origin, Session};
 use ew_derive::PageOrder;
 use ew_dl::{Item, ItemKind, Layer};
@@ -58,6 +58,31 @@ fn a_load_with_the_other_mark_before_three_digits_is_not_guessed() {
     let read = s.parse_field_input("device", "duty.load", "1.500");
     let why = read.expect_err("1.500 reads two ways").why("1.500").english();
     assert!(why.contains("1500") && why.contains("1,5"), "{why}");
+}
+
+/// A Load or a pressure typed in another unit is refused as it is without the thousands: no reading of `1.500 kN` in
+/// newtons is offered. In its own unit the readings carry it, and so do a length's.
+#[test]
+fn the_readings_offered_are_in_the_unit_typed() {
+    let mut s = common::sample();
+    let comma = json!({"member": "languages", "value": {"source": "en-GB", "decimal_separator": "comma"}});
+    run(&mut s, "project.settings.set", comma);
+    let read = |kind: &str, path: &str, typed: &str| s.parse_field_input(kind, path, typed).expect_err(typed);
+    for (kind, path, typed) in [
+        ("device", "duty.load", "1.500 kN"),
+        ("medium", "p_nom", "1.500 MPa"),
+    ] {
+        assert!(matches!(read(kind, path, typed), InputError::Invalid(_)), "{typed}");
+    }
+    for (kind, path, typed) in [
+        ("device", "duty.load", "1.500 N"),
+        ("medium", "p_nom", "1.500 bar"),
+        ("device", "cable.length", "1.500 m"),
+    ] {
+        let unit = typed.split_once(' ').expect("a unit").1;
+        let why = read(kind, path, typed).why(typed).english();
+        assert!(why.contains(&format!("1500 {unit} or 1,5 {unit}")), "{why}");
+    }
 }
 
 /// The sample before its machine took its air: its medium deleted, its cylinders' cycles and loads cleared.

@@ -258,10 +258,14 @@ fn one_reading(
     let refused = |_| invalid(text!("refusal-input-decimal", typed));
     let decimal = Dec3::parse_lenient(&format!("{sign}{int}.{frac}")).map_err(refused)?;
     let thousands = Dec3::parse_lenient(&format!("{sign}{int}{frac}")).map_err(refused)?;
-    // Written with their mark, as they would type it.
-    let shown = |d: Dec3| match comma {
-        Some(true) => dec3_text(d).replace('.', ","),
-        _ => dec3_text(d),
+    // Written with their mark and the unit they typed, as they would type it (`1500 m`, never a bare `1500`).
+    let unit = typed.trim().strip_prefix(number).unwrap_or_default();
+    let shown = |d: Dec3| {
+        let number = dec3_text(d);
+        match comma {
+            Some(true) => number.replace('.', ",") + unit,
+            _ => number + unit,
+        }
     };
     Err(InputError::Ambiguous {
         words: comma.map(|_| {
