@@ -167,3 +167,33 @@ fn an_emptied_voltage_takes_ac_or_dc_with_it_however_the_cell_was_emptied() {
     assert_eq!(definitions(&tmp, &mut s), empty, "the name stays");
     s.shutdown();
 }
+
+#[test]
+fn deleting_a_potential_row_removes_every_definition_in_one_undo_step() {
+    let tmp = Tmp::new("potential-delete-all-defs");
+    let mut s = named(&tmp, 2);
+    both(&tmp, &mut s, json!(["CTRL", null, null, null]));
+    let (row, _) = cell(&s, "CTRL", "Potential");
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "potentials", "keys": [row]}),
+    );
+    done(&mut s, "navigator.delete", json!({"kind": "potentials"}));
+    assert!(s.property_grid().card().is_some(), "preview card opens");
+    done(&mut s, "preview.apply", json!({}));
+    assert!(
+        definitions(&tmp, &mut s).is_empty(),
+        "every definition of CTRL is gone"
+    );
+    let n = s.nav(NavKind::Potentials).expect("the Potentials list");
+    let t = n.table().expect("its table");
+    assert!(
+        !t.nodes.iter().any(|n| n.parent.is_none() && n.label == "CTRL"),
+        "the CTRL row is gone"
+    );
+    // One Undo step brings every definition back.
+    done(&mut s, "edit.undo", json!({}));
+    both(&tmp, &mut s, json!(["CTRL", null, null, null]));
+    s.shutdown();
+}

@@ -80,8 +80,26 @@ fn rename_route(kind: NavKind, node: Option<&NavNode>) -> Option<RenameRoute> {
     }
 }
 
-/// The record a row stands for when it is deleted, as `edit.delete`'s target; `None` for a row that stands for none.
-fn delete_target(node: &NavNode) -> Option<TargetRef> {
+/// The records a row stands for when it is deleted, as `edit.delete`'s targets; empty for a row that stands for none.
+/// A defined potential's row stands for every definition the potential has (`Session::potential_definitions`).
+fn delete_targets(session: Option<&ew_api::Session>, node: &NavNode) -> Vec<TargetRef> {
+    if node.role == NavRole::Potential {
+        let defined = node.kinds.first().is_some_and(|k| k == "potential_def");
+        let Some(&id) = node.records.first().filter(|_| defined) else {
+            return Vec::new();
+        };
+        let defs = match session {
+            Some(s) => s.potential_definitions(id),
+            None => vec![id],
+        };
+        return defs
+            .into_iter()
+            .map(|d| TargetRef {
+                kind: KindName::PotentialDef,
+                id: Id::from_uuid(d),
+            })
+            .collect();
+    }
     let (kind, record) = match node.role {
         NavRole::Page => (KindName::Page, node.records.first()),
         NavRole::Device
@@ -94,19 +112,18 @@ fn delete_target(node: &NavNode) -> Option<TargetRef> {
         NavRole::Representation => (KindName::Representation, node.records.first()),
         NavRole::Connection => (KindName::Connection, node.records.first()),
         NavRole::Conductor => (KindName::Conductor, node.records.get(1)),
-        NavRole::Potential => {
-            let defined = node.kinds.first().is_some_and(|k| k == "potential_def");
-            (KindName::PotentialDef, node.records.first().filter(|_| defined))
-        }
         NavRole::Medium => (KindName::Medium, node.records.first()),
         NavRole::StructureNode => (KindName::StructureNode, node.records.first()),
         NavRole::ReportBlock => (KindName::ReportBlock, node.records.first()),
-        _ => return None,
+        _ => return Vec::new(),
     };
-    record.map(|r| TargetRef {
-        kind,
-        id: Id::from_uuid(*r),
-    })
+    record
+        .map(|r| TargetRef {
+            kind,
+            id: Id::from_uuid(*r),
+        })
+        .into_iter()
+        .collect()
 }
 
 /// What Delete removes for the Pages rows `rows`, each once: a drawn page itself, a generated page its report block (a
@@ -484,7 +501,7 @@ impl Whole {
                     .flatten();
                 let found = match page {
                     Some(row) => or_return!(page_delete_targets(&[row])),
-                    None => delete_target(node).into_iter().collect(),
+                    None => delete_targets(self.project_session(), node),
                 };
                 if found.is_empty() {
                     return Outcome::refused(key!("reason-nav-not-deletable"));

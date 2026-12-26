@@ -88,3 +88,4 @@ change here.
 - behaviour-change: Cut and Duplicate are greyed for a page chosen in the page list. They were offered and then refused. Copy pages… in the menu of the page copies it.
 - behaviour-change: Rename in the menu of a structure node or a report block opens the name of that row, also where several rows are marked.
 - behaviour-change: The Delete key on a location or function opens the form that Delete in its menu opens, which asks what becomes of what uses it. It refused one that is in use, and showed a preview for one that nothing uses.
+- behaviour-change: Deleting a potential's row in the Potentials list removes every definition of that potential in one undo step. Before, only one of its definitions was removed.
