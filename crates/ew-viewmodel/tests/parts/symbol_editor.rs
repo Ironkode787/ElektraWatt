@@ -2087,6 +2087,13 @@ fn a_refused_symbol_file_names_the_file() {
          0\nLINE\n8\n0\n10\n0\n20\n0\n11\n10\n21\n0\n0\nENDSEC\n0\nEOF\n",
     )
     .unwrap();
+    done(
+        &mut shell,
+        "file.new",
+        json!({ "dir": tmp.0.join("p"), "template": "builtin" }),
+    );
+    done(&mut shell, "parts.open", json!({}));
+    done(&mut shell, "parts.find", json!({ "shelf": "symbols" }));
     let said = failed(
         &mut shell,
         "parts.import",
