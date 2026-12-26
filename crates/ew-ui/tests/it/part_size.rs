@@ -161,3 +161,55 @@ fn a_size_typed_with_its_unit_is_drawn_with_one_unit() {
     assert!(drawn.iter().any(|t| t == "35 mm"), "{drawn:?}");
     assert!(drawn.iter().any(|t| t == "90 mm"), "{drawn:?}");
 }
+
+/// In a window that writes a comma, a saved part's numbers show with a comma, in its fields, its technical values and
+/// its tables; the draft keeps the point a parts file reads, and what is typed since stays as typed.
+#[test]
+fn a_saved_part_s_numbers_show_the_window_s_decimal_mark() {
+    let tmp = Tmp::new();
+    let mut shell = ShellModel::new(Mode::Gui, tmp.config());
+    let dir = tmp.0.join("proj.ew");
+    let params = json!({"dir": dir.to_string_lossy(), "template": "builtin"});
+    assert_eq!(shell.dispatch("file.new", &params), Outcome::Done);
+    let mut h = crate::support::harness_with(shell, crate::support::Scripted::default(), None);
+    h.set_size(egui::Vec2::new(1920.0, 3000.0));
+    crate::support::dispatch(&mut h, "view.language", json!({"value": "nl"}));
+    crate::support::dispatch(&mut h, "parts.open", json!({}));
+    crate::support::dispatch(&mut h, "parts.new", json!({"start": "device"}));
+    crate::support::dispatch(&mut h, "parts.row", json!({"table": "mech.holes"}));
+    for (field, value) in [
+        ("manufacturer", "Acme"),
+        ("part_number", "RL-22"),
+        ("description", "Relay"),
+        ("mech.width", "6,2"),
+        ("tech:rated_current", "0,5 A"),
+        ("mech.holes[0].x", "12,5"),
+        ("mech.holes[0].y", "8"),
+        ("mech.holes[0].hole.kind", "round"),
+        ("mech.holes[0].hole.size", "4,5"),
+    ] {
+        crate::support::dispatch(&mut h, "parts.field", json!({"field": field, "value": value}));
+    }
+    crate::support::dispatch(&mut h, "parts.save", json!({}));
+    crate::support::settle(&mut h);
+    let held = |h: &egui_kittest::Harness<'_, ew_ui::app::App>| {
+        let open = h.state().shell().parts_place().and_then(|p| p.sheet.as_ref());
+        let e = open.expect("the saved part stays open");
+        (e.changed, e.sheet.text("mech.width").to_owned())
+    };
+    assert_eq!(held(&h), (false, "6.2".to_owned()));
+    let drawn = |h: &egui_kittest::Harness<'_, ew_ui::app::App>| -> Vec<String> {
+        crate::support::texts(h)
+            .iter()
+            .map(|t| t.galley.text().to_owned())
+            .collect()
+    };
+    let shown = drawn(&h);
+    for number in ["6,2", "0,5", "12,5", "\u{d8} 4,5"] {
+        assert!(shown.iter().any(|t| t == number), "{number}: {shown:?}");
+    }
+    crate::support::dispatch(&mut h, "parts.field", json!({"field": "mech.depth", "value": "7.5"}));
+    crate::support::settle(&mut h);
+    let shown = drawn(&h);
+    assert!(shown.iter().any(|t| t == "7.5"), "{shown:?}");
+}

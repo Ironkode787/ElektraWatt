@@ -196,8 +196,9 @@ pub(super) fn connections_table(
         |ui: &mut Ui, rows: &[usize], (salt, below): ((u8, usize), bool), events: &mut Vec<Event>| {
             for (c, (member, ty)) in table.columns.iter().enumerate() {
                 let same = shared(rows, c);
-                let text = same.unwrap_or_default();
                 let first = rows[0];
+                let shown = same.map(|_| d.shown_cell(table, first, c, super::window_comma()));
+                let text = shown.as_deref().unwrap_or_default();
                 let field = format!("{}[{first}].{member}", table.path);
                 let pins: Vec<&str> = rows.iter().map(|i| key_text(*i)).collect();
                 let name = format!("{} {}", header(member), pins.join(", "));

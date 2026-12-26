@@ -108,7 +108,16 @@ fn groups(ui: &mut Ui, many: &ManySheet, editable: bool, mixed: &str, events: &m
             let text = shown(r.path)?;
             let mut row = r.clone();
             row.text = text.clone().unwrap_or_default();
+            row.text = first.shown_row(&row, super::window_comma()).into_owned();
             Some((row, text.is_none()))
+        })
+        .collect();
+    // The technical values they share, as the sheet shows them.
+    let tech: Vec<(&str, &str, Option<String>)> = (many.fields.iter())
+        .filter_map(|(f, text)| {
+            let k = f.strip_prefix("tech:")?;
+            let shown = |t: &str| first.shown_tech(k, t, super::window_comma()).into_owned();
+            Some((f.as_str(), k, text.as_deref().map(shown)))
         })
         .collect();
     for group in first.sections() {
@@ -130,12 +139,10 @@ fn groups(ui: &mut Ui, many: &ManySheet, editable: bool, mixed: &str, events: &m
                 }
             }
             Group::Technical => {
-                for (f, text) in &many.fields {
-                    if let Some(k) = f.strip_prefix("tech:") {
-                        let text = (text.as_deref().unwrap_or_default(), hint(text.is_none()));
-                        let says = ew_viewmodel::shell::parts_place_state::Says::refused(first, f);
-                        cells.push(super::tech_cell(k, text, editable, says));
-                    }
+                for (f, k, text) in &tech {
+                    let text = (text.as_deref().unwrap_or_default(), hint(text.is_none()));
+                    let says = ew_viewmodel::shell::parts_place_state::Says::refused(first, f);
+                    cells.push(super::tech_cell(k, text, editable, says));
                 }
             }
             _ => {

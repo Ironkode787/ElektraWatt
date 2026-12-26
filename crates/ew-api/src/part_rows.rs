@@ -9,6 +9,7 @@
 //! Technical data, the pins, the network ports, the PLC and the cable keep forms of their own. In the cabinet adds the
 //! front's imported outline and its preview.
 
+use std::borrow::Cow;
 use std::sync::OnceLock;
 
 use ew_derive::Q;
@@ -662,6 +663,31 @@ impl PartSheet {
             ..Default::default()
         };
         ew_scene::panel::part_front(&mech)
+    }
+
+    /// The text of the declared row `row` as a window that writes `comma` shows it ([`shown`]).
+    pub fn shown_row<'a>(&self, row: &'a DraftRow, comma: bool) -> Cow<'a, str> {
+        shown(Some(&row.ty), &row.text, comma && row.text == row.opened)
+    }
+
+    /// The text of cell `column` of row `row` of `table` as such a window shows it ([`shown`]).
+    pub fn shown_cell<'a>(&self, table: &'a DraftTable, row: usize, column: usize, comma: bool) -> Cow<'a, str> {
+        let text = table.rows.get(row).and_then(|r| r.get(column)).map_or("", String::as_str);
+        let opened = (table.origin.get(row).copied().flatten())
+            .and_then(|o| table.opened.get(o))
+            .and_then(|r| r.get(column));
+        // A hole's size is a text of numbers (`22.5 × 30`).
+        let ty = (table.columns.get(column))
+            .filter(|(member, _)| *member != HOLE_SIZE)
+            .map(|(_, ty)| ty);
+        shown(ty, text, comma && opened.is_some_and(|o| o == text))
+    }
+
+    /// The technical value `text` of `key` as such a window shows it ([`shown`]).
+    pub fn shown_tech<'a>(&self, key: &str, text: &'a str, comma: bool) -> Cow<'a, str> {
+        let stored = (self.original.tech_data.iter())
+            .any(|t| t.key.as_str() == key && crate::part_editor::tech_text(&t.value) == text);
+        shown(None, text, comma && stored)
     }
 
     /// The draft's declared row at `path`.
@@ -1519,6 +1545,24 @@ fn holds(path: &str, part: &Part, sheet: &PartSheet) -> bool {
 /// Whether the declared row or table `path` stands in the PLC section's group.
 fn of_plc(path: &str) -> bool {
     group_of(path) == Some(Group::Plc)
+}
+
+/// `text` with a comma where `comma` asks for it and it is a number's, of type `ty` (`None`: a technical value or a
+/// hole's size). The sheet asks for it for a stored value left as it was opened: the draft keeps the point, which a
+/// parts file reads and a list of lengths needs (a comma ends a size there), and a text typed since stays as typed, so
+/// that a `1.500` the sheet asks about is not shown as `1,500`.
+fn shown<'a>(ty: Option<&FieldType>, text: &'a str, comma: bool) -> Cow<'a, str> {
+    let number = ty.is_none_or(|t| {
+        matches!(
+            t.inner(),
+            FieldType::Nm | FieldType::Dec3 | FieldType::Quantity | FieldType::Csa
+        )
+    });
+    if comma && number {
+        Cow::Owned(ew_l10n::render::decimal_with_comma(text))
+    } else {
+        Cow::Borrowed(text)
+    }
 }
 
 /// Whether a row's text differs from the one it was opened with.

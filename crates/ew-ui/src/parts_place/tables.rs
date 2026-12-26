@@ -306,10 +306,11 @@ pub(super) fn declared_table(
                         let key_text = table.keys.get(i).map_or("", String::as_str);
                         ui.label(RichText::new(key_text).font(theme::font(&t.type_body_strong)));
                     }
-                    for (c, ((member, ty), text)) in table.columns.iter().zip(cells).enumerate() {
+                    for (c, ((member, ty), _)) in table.columns.iter().zip(cells).enumerate() {
                         if !shown[c] {
                             continue;
                         }
+                        let text = &*open.sheet.shown_cell(table, i, c, super::window_comma());
                         let field = format!("{}[{i}].{member}", table.path);
                         let name = format!("{} {}", header(member), i + 1);
                         if editable && !open.offers(&field).is_empty() {
@@ -347,7 +348,7 @@ pub(super) fn declared_table(
                                 }
                                 // A size that does not apply to what the port is: a dash, or what it holds.
                                 _ if ports && editable && text.is_empty() => "\u{2014}".to_owned(),
-                                _ => text.clone(),
+                                _ => text.to_owned(),
                             };
                             let colour = if editable {
                                 t.text_disabled

@@ -1911,7 +1911,12 @@ fn tech_rows(ui: &mut Ui, e: &OpenSheet, events: &mut Vec<Event>) -> bool {
     use crate::parts_sheet::{Cell, grid};
     let d = &e.sheet;
     let editable = e.editable();
-    let rows = d.tech_rows();
+    let rows: Vec<(String, String)> = (d.tech_rows().into_iter())
+        .map(|(k, v)| {
+            let v = d.shown_tech(&k, &v, window_comma()).into_owned();
+            (k, v)
+        })
+        .collect();
     let cells: Vec<Cell<'_>> = rows
         .iter()
         .map(|(k, v)| {
@@ -1920,6 +1925,11 @@ fn tech_rows(ui: &mut Ui, e: &OpenSheet, events: &mut Vec<Event>) -> bool {
         })
         .collect();
     grid(ui, cells, events)
+}
+
+/// Whether the window writes a decimal comma: a part is no project's, so its sheet's numbers go by the window's.
+fn window_comma() -> bool {
+    strings::LengthOf::Library.comma()
 }
 
 /// One technical value of a sheet as a cell of its grid (`tech:<key>`), its text or the greyed `hint` of several parts
@@ -2046,7 +2056,8 @@ fn keep_free(ui: &mut Ui, e: &OpenSheet, editable: bool, events: &mut Vec<Event>
                     ui.label(RichText::new(strings::text(word)).color(t.text_tertiary.color32()));
                     ui.add_space(t.space_2);
                     let name = ew_viewmodel::shell::parts_place_state::field_label(row.path);
-                    let mut text = row.text.clone();
+                    let shown = d.shown_row(row, window_comma());
+                    let mut text = shown.to_string();
                     if !editable {
                         let shown = if text.is_empty() {
                             "\u{2014}".to_owned()
@@ -2063,7 +2074,7 @@ fn keep_free(ui: &mut Ui, e: &OpenSheet, editable: bool, events: &mut Vec<Event>
                     let width = t.size_control * 1.5 + says.as_ref().map_or(0.0, |_| t.icon_sm + t.space_1);
                     let edit =
                         crate::parts_sheet::field_edit(ui, (row.path, &mut text), "", width, says.as_ref());
-                    edit.widget_info(|| named_edit(&row.text, &text, &name));
+                    edit.widget_info(|| named_edit(&shown, &text, &name));
                     ui.add_space(t.space_1);
                     ui.label(
                         RichText::new(ew_viewmodel::ew_api::unit_of(row.path).unwrap_or_default())
@@ -2071,7 +2082,7 @@ fn keep_free(ui: &mut Ui, e: &OpenSheet, editable: bool, events: &mut Vec<Event>
                     );
                     ui.add_space(t.space_4);
                     enter |= edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-                    if text != row.text {
+                    if text != shown {
                         events.push(Event::Action(
                             "parts.field",
                             json!({ "field": row.path, "value": text }),
@@ -2177,13 +2188,15 @@ fn row_cell<'a>(
             // The unit its number is given in, after the value.
             let unit = ew_viewmodel::ew_api::unit_of(field);
             let says = e.and_then(|e| e.field_says(field));
+            // Several parts' rows come in the sheet's mark already.
+            let shown = e.map_or_else(|| row.text.as_str().into(), |e| e.sheet.shown_row(row, window_comma()));
             Box::new(move |ui, ev| {
                 crate::parts_sheet::text_value(
                     ui,
                     crate::parts_sheet::Value {
                         field,
                         label: &label,
-                        text: &row.text,
+                        text: &shown,
                         unit,
                         help,
                         says,
