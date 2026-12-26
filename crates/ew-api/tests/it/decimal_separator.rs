@@ -325,7 +325,10 @@ fn a_tube_size_of_a_fluid_table_takes_the_project_s_decimal_mark_in_a_dutch_wind
         let sizes: Vec<&String> = (table.nodes.iter().flat_map(|n| &n.cells))
             .filter(|c| c.contains('\u{d7}'))
             .collect();
-        assert!(sizes.iter().any(|c| c.contains("8\u{d7}5.5")), "{kind:?}: {sizes:?}");
+        assert!(
+            sizes.iter().any(|c| c.contains("8\u{d7}5.5")),
+            "{kind:?}: {sizes:?}"
+        );
         assert!(!sizes.iter().any(|c| c.contains("5,5")), "{kind:?}: {sizes:?}");
     }
 }

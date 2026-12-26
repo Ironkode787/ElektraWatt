@@ -258,8 +258,13 @@ pub(super) fn fluid_table(q: &Q, b: &mut Builder) {
 /// length source); as its pages print them a tube's size, a number whose decimal mark is the project's, and in an
 /// `export` a function text and a medium, the project's own texts.
 fn texts_in(q: &Q, set: &ew_reports::RowSet, i: usize, export: bool) -> Vec<Text> {
-    let own = [("function", export), ("medium", export), ("size", true), ("default_tube", true)]
-        .map(|(key, as_printed)| set.column(key).filter(|_| as_printed));
+    let own = [
+        ("function", export),
+        ("medium", export),
+        ("size", true),
+        ("default_tube", true),
+    ]
+    .map(|(key, as_printed)| set.column(key).filter(|_| as_printed));
     (set.rows[i].cells.iter().enumerate())
         .map(|(c, cell)| match cell {
             ew_reports::Cell::Text(text) if own.contains(&Some(c)) => plain(printed_text(q, text)),
