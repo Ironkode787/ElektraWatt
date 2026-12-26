@@ -223,3 +223,21 @@ change here.
 - behaviour-change: Import outline… has an Import report on the part's front that says what the import left out of the drawing; `ew import dxf --as outline` prints it.
 - behaviour-change: A DXF or DWG imported as a page or as an underlay says how many findings the import has and opens Messages on them, as a QElectroTech file does; a line on a frozen layer was left out without a word.
 - behaviour-change: Import outline… takes the boundary of a filled area as a line of the outline; a filled front with a hole gave the hole alone.
+
+## Known limitations
+
+- **After the program is killed, a project opens read-only and unsaved work is not offered back.** Close the program, delete `.~ew.lock` in the project's folder, open the project again and choose Recover.
+- **Five smaller faults in undo and input.** The first save of a day empties Redo; a tab character in a PLC card's pin pattern stops the program; Edit frame's Join after "Undo to here" can stop the program; the message of an act that changed nothing offers an Undo that removes the step before it; and setting the connection grid to the page's own grid joins an earlier undo step. Save after any undo steps you need to keep, and avoid tabs in pin patterns.
+- **Cut and paste makes a new device.** Its typed tag, its place in the cabinet and its wires to items you did not cut are lost. Drag symbols on their page, or use Move to page… for another page.
+- **Copy leaves out potential bonds and undrawn bridges** without saying so. Recreate them after pasting and compare the terminal diagram.
+- **Deleting a page from the Pages list leaves its devices in the project** and in the parts list, and the card does not say so. Look in Devices for rows marked "not drawn" afterwards and delete those you no longer want.
+- **Renaming a potential defined on two joined pages in the Potentials table changes only one definition.** Edit it in Properties instead, which updates every definition.
+- **A symbol placed with its + facing a second 0 V wire such as `0V-2` is joined to it.** Check the wire afterwards, or place with Alt+Click so nothing joins automatically.
+- **A potential named `+24V`, `24 V`, `0 V` or `24V1` gets no type or voltage from its name.** Set Type and Voltage in its Properties.
+- **Type and Voltage stay empty in the Potentials table and overview** for a wire behind a breaker, switch or contact. Read them in the wire's Properties, which shows what the supply brings.
+- **A device set Not fitted leaves the parts list only,** and a strip or valve terminal set Not fitted keeps its terminals, modules and valves there. Strike the device in the other lists by hand, and set each child item Not fitted too.
+- **Updating or editing a cable part does not update the cores of cables already made with it.** Make the cable again, or edit its cores in Properties, when the part changes.
+- **A PEN wire in a cable can take the blue core while the green-yellow core stays free.** Choose the green-yellow core by hand in the Cable form; EW-POT-005 flags the blue one.
+- **When two makers share a cable part number, the Cable form picks the first one silently.** Check the chosen maker or keep cable part numbers distinct across makers.
+- **A project that prints a decimal comma still shows a decimal point in some places,** such as Properties, wire markers and grid labels. Set Decimal separator to a point in Project properties if all papers must agree.
+- **Ctrl+Z on a part's sheet with no field focused undoes the last drawing step** rather than what you typed on the sheet. Choose Redo to bring the step back.
