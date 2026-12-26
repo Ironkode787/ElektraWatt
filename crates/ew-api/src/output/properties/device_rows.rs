@@ -293,10 +293,14 @@ fn tech_values(q: &Q, device: Id<Device>) -> Vec<TechValue> {
         })
         .map(str::to_owned)
         .collect();
-    // What it is drawn as may give a voltage where its part does not say so.
+    // What it is drawn as may give a voltage or protect wires where its part does not say so.
     let output = "output_current".to_owned();
     if part.is_some() && !keys.contains(&output) && ew_derive::is_supply_device(q, device) {
         keys.push(output);
+    }
+    let rated = "rated_current".to_owned();
+    if part.is_some() && !keys.contains(&rated) && ew_derive::is_protective_device(q, device) {
+        keys.push(rated);
     }
     let of_part = part
         .as_ref()

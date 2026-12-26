@@ -291,7 +291,7 @@ pub use profile::{
 };
 pub use protection::{
     ProjectSupply, Protected, Protection, Protector, Raised, Reach, StatedSupply, Supply as WireSupply,
-    drawn_supply, protected, raised_ratings, takes_current,
+    drawn_supply, is_protective_device, protected, raised_ratings, takes_current,
 };
 pub use q::{Cycle, IdxView, Q, TableView};
 pub use query::{Changes, Policy, Query};

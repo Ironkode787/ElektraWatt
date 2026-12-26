@@ -206,6 +206,13 @@ pub fn takes_current(q: &Q, p: PotentialId) -> bool {
     matches!(row.class, CircuitClass::Mains | CircuitClass::Control)
 }
 
+/// Whether `device` has a protective function (`FunctionLinksOf::protection`).
+pub fn is_protective_device(q: &Q, device: Id<Device>) -> bool {
+    q.idx()
+        .functions_of_device(device)
+        .any(|f| q.get::<crate::FunctionLinksOf>(f).protection)
+}
+
 /// Whether a supply reaches the potential `p`, by itself or over a device whose inside is not known.
 pub(crate) fn is_fed(q: &Q, p: PotentialId) -> bool {
     let entry = q.get::<PotentialFlow>(p);
