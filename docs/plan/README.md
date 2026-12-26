@@ -1,6 +1,6 @@
 # The plan
 
-**Running:** M5, fluid power, since 2026-12-16 ([m5.md](m5.md)); its release is 0.5.0. The rows that 0.4.5
+**Running:** M5, fluid power, since 2026-12-16 ([m5.md](m5.md)); its release, 0.5.0, is out since 2026-12-26. The rows that 0.4.5
 left are in [the backlog](backlog.md). Beside it, since 2026-12-25: M5.5, hygiene, with no features ([m5.5.md](m5.5.md)); nothing of it is part
 of 0.5.0. **Done:**
 M4.5, fixes and hygiene, closed with the release of 0.4.5 on 2026-12-16 ([m4.5.md](https://github.com/Ironkode787/ElektraWatt/blob/992989e2fda6651b7c7280a17c89f0557702bcb8/docs/plan/m4.5.md),
