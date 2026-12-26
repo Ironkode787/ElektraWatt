@@ -203,11 +203,12 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
    point, shows **the potential** in Properties, defined or not. The canvas marks all its wires.
 2. Its key rows: **Name**, **Type**, **Voltage**, **Fed from**, **Protected by**. The first three are typed in place.
    A value from elsewhere (a pin's role, the flow, a part) is shown in italics with a chip that names its source.
-3. Typing in any of the three defines the potential at the point it was picked at, or changes the definition it has. No
-   one is told that a definition already exists. Several rows at once are typed only where all are defined. A value on
-   show that comes from elsewhere counts as typed when a person confirms it: chosen from the list, typed again, or taken
-   with Enter. A field left as it was by Tab or a click writes nothing, and a name the program made is taken only where
-   it is typed again. Where one of several rows has no definition the line under Type says so.
+3. Typing in any of the three defines the potential at the point it was picked at, or changes every definition it
+   has, on whatever page each stands. No one is told that a definition already exists. A definition picked by itself
+   stands for its potential, in every row of its sheet. Several rows at once are typed only where all are defined. A
+   value on show that comes from elsewhere counts as typed when a person confirms it: chosen from the list, typed again,
+   or taken with Enter. A field left as it was by Tab or a click writes nothing, and a name the program made is taken
+   only where it is typed again. Where one of several rows has no definition the line under Type says so.
    A terminal's potential is read at its wired clamp, on the level its symbol draws; a clamp without a wire shows what the
    clamp joined with it is on. Every place that names the potential at a clamp reads it so (R14): this row, the pin's
    tooltip, the page's description, and the name the Interruption tool and P in the Wire tool propose.
@@ -217,7 +218,9 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
    Where only a voltage is typed, the name is the printed one if a person gave it (a definition or an interruption
    point, steps 1, 2 and 2c); otherwise the field refuses (S6).
 5. The Type and Voltage cells of the Potentials table follow rules 2 to 4, by the same function. A refused cell says so
-   in the cell; no card opens above the table, so no row moves under the pointer.
+   in the cell; no card opens above the table, so no row moves under the pointer. A name, a cell and an imported table
+   file change every definition of the potential too, and an emptied Voltage takes its AC or DC with it however it was
+   emptied.
 6. Voltage shows an example under the field while it has the focus: S7 for L1, L2 and L3, else S8.
 7. Fed from reads: "+Supply / -X0"; "-101G1, output 24 V DC"; "L1 through -101F1"; or "nothing" with the chip "no
    supply" and the link Supply comes in here…. A potential that comes in more than once, or has more than one output,

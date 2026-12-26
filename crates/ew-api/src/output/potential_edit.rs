@@ -476,6 +476,18 @@ impl Session {
         self.potentials_command(&[potential], values)
     }
 
+    /// What an edit of the potential `potential` names changes: every definition it has, on whatever page it stands,
+    /// else `potential` itself (one nobody defined).
+    pub fn potential_definitions(&self, potential: Uuid) -> Vec<Uuid> {
+        let q = self.query();
+        let part = q.get::<PotentialPartition>(());
+        let own = potential_of_id(&q, potential).and_then(|id| part.get(id));
+        match own.map(|p| p.defs.as_slice()).unwrap_or_default() {
+            [] => vec![potential],
+            defs => defs.iter().map(|d| d.as_uuid()).collect(),
+        }
+    }
+
     /// [`Session::potential_command`] of several potentials: every one of them has a definition, or there is only one.
     pub(crate) fn potentials_command(
         &self,

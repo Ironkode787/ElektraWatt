@@ -1351,8 +1351,19 @@ impl Session {
                 .then(|| marked_cable(&q, Id::from_uuid(id)))
                 .flatten()
             {
-                Some(cable) => reach.entry(Kind::Device).or_default().insert(cable.as_uuid()),
-                None => reach.entry(kind).or_default().insert(id),
+                Some(cable) => {
+                    reach.entry(Kind::Device).or_default().insert(cable.as_uuid());
+                }
+                // A definition stands for its potential: what is typed changes every definition the potential has.
+                None if kind == Kind::PotentialDef => {
+                    reach
+                        .entry(kind)
+                        .or_default()
+                        .extend(self.potential_definitions(id));
+                }
+                None => {
+                    reach.entry(kind).or_default().insert(id);
+                }
             };
             let functions: Vec<Id<Function>> = match kind {
                 Kind::Representation => q

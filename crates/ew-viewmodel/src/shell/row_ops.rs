@@ -656,8 +656,9 @@ impl Whole {
                 };
             }
         };
-        if let Some(potential) = undefined {
-            let outcome = self.commit_potential(potential, &[("name".to_owned(), value)]);
+        // A potential's row stands for the potential, defined or not: the name goes to every definition it has.
+        if route_kind == "potential_def" {
+            let outcome = self.commit_potential(targets[0], &[("name".to_owned(), value)]);
             if outcome == Outcome::Done {
                 self.close_rename(kind, &key);
             }

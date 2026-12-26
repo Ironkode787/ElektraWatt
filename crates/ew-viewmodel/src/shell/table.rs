@@ -642,6 +642,10 @@ impl Whole {
             &gesture,
             &mut |k, t, m| self.member_base(k, t, m),
             &|at, values| self.project_session()?.define_potential(at, values),
+            &|def| match self.project_session() {
+                Some(session) => session.potential_definitions(def),
+                None => vec![def],
+            },
         );
         // The strip-editor cells compile through `Session::strip_edits`, into the same one command.
         let compiled = match self.strip_compiled(&gesture) {
@@ -1849,6 +1853,8 @@ impl Whole {
                 let value = match self.cell_route(&view, *i, col) {
                     Err(reason) => CellValue::Invalid(reason),
                     Ok((k, path)) if k == STRIP_ROUTE => self.strip_cell_value(&view, *i, &path, ""),
+                    // A potential's cell empties as typing nothing in it does: a voltage takes its AC or DC with it.
+                    Ok((k, _)) if k == "potential_def" => return self.text_cell(&view, *i, col, ""),
                     Ok((k, path)) => match cleared(route_type(&k, &path).as_ref()) {
                         Some(v) => CellValue::Valid(v),
                         None => CellValue::Invalid(strings::keyed(key!("table-not-clearable"), Vec::new())),

@@ -696,13 +696,18 @@ pub fn mark_conflicts(gesture: &mut Gesture) {
 /// The command that defines a potential at a point by the values typed on it (`Session::define_potential`).
 pub type Define<'a> = &'a dyn Fn(&DefineAt, &[(String, Value)]) -> Option<AnyCommand>;
 
+/// The definitions an edit of a potential definition changes (`Session::potential_definitions`).
+pub type Definitions<'a> = &'a dyn Fn(Uuid) -> Vec<Uuid>;
+
 /// Compiles the applicable cells of a gesture (after [`mark_conflicts`]) into one command; `base(kind, target,
 /// member)` reads a target's stored member for a composed leaf or a language object, `define` gives the command of the
-/// cells that define a potential. `None` when no cell applies.
+/// cells that define a potential, and `definitions` what a cell of a potential's definition sets. `None` when no cell
+/// applies.
 pub fn compile(
     gesture: &Gesture,
     base: &mut dyn FnMut(&str, Uuid, &str) -> MemberBase,
     define: Define<'_>,
+    definitions: Definitions<'_>,
 ) -> Option<Compiled> {
     let applicable = |c: &&GestureCell| {
         matches!(c.value, CellValue::Valid(_))
@@ -740,6 +745,11 @@ pub fn compile(
         if kind == STRIP_ROUTE {
             continue;
         }
+        // A potential's row stands for the potential: every definition it has is set.
+        let targets: Vec<Uuid> = match kind.as_str() {
+            "potential_def" => cell.targets.iter().flat_map(|t| definitions(*t)).collect(),
+            _ => cell.targets.clone(),
+        };
         for (path, v) in std::iter::once((path, v)).chain(cell.extra.iter().map(|(p, x)| (p, x))) {
             let member = route_member(kind, path).unwrap_or_else(|| path.clone());
             let mltext = route_type(kind, path).is_some_and(|t| matches!(t.inner(), FieldType::MlText));
@@ -750,7 +760,7 @@ pub fn compile(
                     .or_default()
                     .extend(cell.targets.iter().copied());
             }
-            for t in &cell.targets {
+            for t in &targets {
                 let key = (kind.clone(), member.clone(), *t);
                 let at = at_of.get(&key).copied();
                 let new = if leaf {

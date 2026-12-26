@@ -65,4 +65,7 @@ change here.
 - behaviour-change: A pin's Gives takes `24,0 V` and `.5 V`.
 - behaviour-change: A window that writes a decimal comma shows the numbers in the symbol editor's Properties with a comma.
 - behaviour-change: Delete on a page in the Pages list names on its card the devices drawn on no other page, with a tick that deletes them too. The tick starts off, and the devices then stay in the project as before.
+- behaviour-change: A potential changed in the Potentials list, with F2, in its table or by a table file is changed on every page it is defined on. So are its colour, size and circuit class typed in Properties. Only one of its definitions changed.
+- behaviour-change: Renaming a potential that is defined in two places, with one of its wires selected, renames it at once. A preview asked first.
+- behaviour-change: A voltage emptied with Delete in the Potentials table, or in a table file, loses its AC or DC too. It kept them.
 - api-add: `navigator.delete` takes `delete_devices?:bool`, the tick on the card of a delete of pages.

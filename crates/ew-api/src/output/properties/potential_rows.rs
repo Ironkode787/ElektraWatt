@@ -205,7 +205,8 @@ pub(super) fn potential_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<B
             kind: "potential_def",
             name: path,
             label: label.into(),
-            partner: Some((path, route.clone(), path == "name")),
+            // One potential renamed is one name changed, however many definitions it has.
+            partner: Some((path, route.clone(), path == "name" && potentials.len() > 1)),
             category,
             ty,
             value,

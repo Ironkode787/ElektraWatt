@@ -594,13 +594,18 @@ mod tests {
         None
     }
 
+    /// A potential of one definition.
+    fn alone(def: Uuid) -> Vec<Uuid> {
+        vec![def]
+    }
+
     #[test]
     fn one_value_on_every_target_is_one_fields_set() {
         let g = gesture(vec![
             cell(1, "state", "state", &[1], json!("spare")),
             cell(2, "state", "state", &[2], json!("spare")),
         ]);
-        let c = compile(&g, &mut no_base, &no_define).unwrap();
+        let c = compile(&g, &mut no_base, &no_define, &alone).unwrap();
         assert_eq!(c.command.name, "fields.set");
         assert_eq!(c.targets, 2);
         assert_eq!(c.command.params["path"], "state");
@@ -614,7 +619,7 @@ mod tests {
             cell(2, "state", "state", &[2], json!("used")),
             cell(3, "state", "state", &[3], json!("spare")),
         ]);
-        let c = compile(&g, &mut no_base, &no_define).unwrap();
+        let c = compile(&g, &mut no_base, &no_define, &alone).unwrap();
         assert_eq!(c.command.name, "fields.set_many");
         let edits = c.command.params["edits"].as_array().unwrap();
         assert_eq!(edits.len(), 2);
@@ -635,7 +640,7 @@ mod tests {
         assert_eq!(g.cells[1].reason().as_deref(), Some("same record as row 1"));
         assert_eq!(g.cells[2].conflict, None, "the same value is merged");
         assert_eq!(g.blocking(), 1);
-        let c = compile(&g, &mut no_base, &no_define).unwrap();
+        let c = compile(&g, &mut no_base, &no_define, &alone).unwrap();
         assert_eq!((c.command.name.as_str(), c.targets), ("fields.set", 1));
         // Dropping the conflicting cell clears it.
         g.cells[1].dropped = true;
@@ -656,7 +661,7 @@ mod tests {
             value: Some(json!({"colour": "RD", "keep": 1})),
             language: "en".to_owned(),
         };
-        let c = compile(&g, &mut base, &no_define).unwrap();
+        let c = compile(&g, &mut base, &no_define, &alone).unwrap();
         assert_eq!(c.command.name, "fields.set");
         assert_eq!(c.command.params["path"], "props");
         assert_eq!(
@@ -747,10 +752,15 @@ mod tests {
         };
         let compiled = |g: &Gesture| {
             let seen = std::cell::RefCell::new(None);
-            let command = compile(g, &mut no_base, &|at, values| {
-                *seen.borrow_mut() = Some((at.idx, values.to_vec()));
-                None
-            });
+            let command = compile(
+                g,
+                &mut no_base,
+                &|at, values| {
+                    *seen.borrow_mut() = Some((at.idx, values.to_vec()));
+                    None
+                },
+                &alone,
+            );
             assert!(command.is_none());
             seen.into_inner()
         };
@@ -816,7 +826,7 @@ mod tests {
         ]);
         mark_conflicts(&mut two);
         assert_eq!(two.blocking(), 2);
-        assert!(compile(&two, &mut no_base, &no_define).is_none());
+        assert!(compile(&two, &mut no_base, &no_define, &alone).is_none());
         two.cells[1].dropped = true;
         mark_conflicts(&mut two);
         assert_eq!(two.blocking(), 0, "dropping the other row clears the clash");
@@ -835,7 +845,7 @@ mod tests {
         let mut cleared = gesture(vec![define(1, "ptype", Value::Null)]);
         mark_conflicts(&mut cleared);
         assert_eq!(cleared.blocking(), 0, "a clear is not refused");
-        assert!(compile(&cleared, &mut no_base, &no_define).is_none());
+        assert!(compile(&cleared, &mut no_base, &no_define, &alone).is_none());
     }
 
     /// The G-PP triage's row 8: a defined row's Voltage with its current is two members of one record.
@@ -849,7 +859,7 @@ mod tests {
             value: Some(json!({"earthing": "pelv"})),
             language: "en".to_owned(),
         };
-        let out = compile(&g, &mut base, &no_define).unwrap();
+        let out = compile(&g, &mut base, &no_define, &alone).unwrap();
         assert_eq!(out.command.name, "fields.set_many");
         assert_eq!(
             out.command.params["edits"],
@@ -867,7 +877,7 @@ mod tests {
             cell(1, "terminal", "terminal.designation", &[1], json!("1")),
             cell(2, "terminal", "terminal.designation", &[2], json!("2")),
         ]);
-        assert!(compile(&g, &mut no_base, &no_define).unwrap().identifier);
+        assert!(compile(&g, &mut no_base, &no_define, &alone).unwrap().identifier);
         let one = gesture(vec![cell(
             1,
             "terminal",
@@ -875,7 +885,11 @@ mod tests {
             &[1],
             json!("1"),
         )]);
-        assert!(!compile(&one, &mut no_base, &no_define).unwrap().identifier);
+        assert!(
+            !compile(&one, &mut no_base, &no_define, &alone)
+                .unwrap()
+                .identifier
+        );
     }
 
     #[test]
@@ -1074,7 +1088,12 @@ mod tests {
                     language: "en".to_owned(),
                 }
             };
-            let a = compile(&fast, &mut |k, t, m| base(&mut calls_fast, k, t, m), &no_define);
+            let a = compile(
+                &fast,
+                &mut |k, t, m| base(&mut calls_fast, k, t, m),
+                &no_define,
+                &alone,
+            );
             let b = reference_compile(&slow, &mut |k, t, m| base(&mut calls_slow, k, t, m));
             assert_eq!(a, b, "compiled, seed {seed}");
             assert_eq!(a.unwrap().command.name, "fields.set_many");

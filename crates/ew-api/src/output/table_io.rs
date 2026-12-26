@@ -44,7 +44,7 @@ use super::navigators::{NavKind, NavNode, NavRole, NavTable, Uuid};
 use super::rows::{RowsError, sha256_hex};
 use super::table_edit::{
     CellText, CellValue, Gesture, GestureCell, GestureKind, MemberBase, cell_reason_key, compile,
-    compose_leaf, define_point, mark_conflicts, opened_language, potential_input, row_targets, strip_route,
+    compose_leaf, define_point, mark_conflicts, opened_language, row_targets, strip_route,
 };
 use crate::{AnyCommand, CmdError, Receipt, Session, Submit};
 
@@ -1111,12 +1111,22 @@ impl Merge<'_> {
             }
         }
         let ((kind, path), targets) = route;
-        let (input, extra) = potential_input(&kind, &path, &file);
-        let value = match self.session.read_field_text(&kind, &path, &input) {
-            Ok(parsed) => CellValue::Valid(parsed.value),
+        // A potential's cell reads as the window reads it: an emptied voltage takes its AC or DC with it.
+        let read = if kind == "potential_def" {
+            self.session.potential_values(&path, &file).map(|values| {
+                let mut values = values.into_iter();
+                let own = values.next().map_or(Value::Null, |(_, v)| v);
+                (own, values.collect())
+            })
+        } else {
+            let parsed = self.session.read_field_text(&kind, &path, &file);
+            parsed.map(|p| (p.value, Vec::new()))
+        };
+        let (value, extra) = match read {
+            Ok((value, extra)) => (CellValue::Valid(value), extra),
             Err(e) => {
                 line.outcome = CellOutcome::Refused;
-                line.reason = Some(e.why_in_column(&input));
+                line.reason = Some(e.why_in_column(&file));
                 import.cells.push(line);
                 return;
             }
@@ -1138,7 +1148,7 @@ impl Merge<'_> {
                 conflict: None,
                 dropped: false,
                 define: None,
-                extra: extra.into_iter().collect(),
+                extra,
                 define_clash: false,
                 define_unnamed: false,
             },
@@ -1173,6 +1183,7 @@ impl Merge<'_> {
             &gesture,
             &mut |k, t, m| self.session.member_base(k, t, m),
             &|_, _| None,
+            &|def| self.session.potential_definitions(def),
         );
         import.command = compiled.map(|c| {
             if c.command.name == SetFields::NAME {

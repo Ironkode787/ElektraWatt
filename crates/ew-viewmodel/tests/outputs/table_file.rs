@@ -1147,3 +1147,34 @@ fn every_table_on_show_writes_its_rows() {
     }
     s.shutdown();
 }
+
+/// A voltage emptied in the file takes the potential's AC or DC with it, as emptying the cell in the window does.
+#[test]
+fn a_voltage_emptied_in_the_file_takes_ac_or_dc_with_it() {
+    let tmp = Tmp::new("tw-volts");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "102");
+    done(&mut shell, "navigator.show", json!({"kind": "potentials"}));
+    done(&mut shell, "navigator.table", json!({"kind": "potentials"}));
+    let out = tmp.0.join("p.xlsx");
+    done(&mut shell, "navigator.export_table", json!({"path": text(&out)}));
+    let bytes = std::fs::read(&out).unwrap();
+    // The header is the sheet's first row.
+    let row = column_cells(&bytes, "Potential")
+        .iter()
+        .position(|c| c == "L1")
+        .unwrap()
+        + 2;
+    let file = tmp.0.join("q.xlsx");
+    std::fs::write(&file, edited(&bytes, "Voltage", &[(row, "")])).unwrap();
+    done(&mut shell, "navigator.import_table", json!({"path": text(&file)}));
+    done(&mut shell, "preview.apply", json!({}));
+    done(&mut shell, "file.save", json!({}));
+    let (session, _) = ew_api::Session::open_read_only(&tmp.sample_copy(), "test").unwrap();
+    let q = session.query();
+    let (_, l1) = q
+        .potential_defs()
+        .iter()
+        .find(|(_, d)| d.name.to_string() == "L1")
+        .expect("L1");
+    assert_eq!((l1.voltage, l1.env.ac_dc.clone()), (None, None));
+}
