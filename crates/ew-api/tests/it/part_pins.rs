@@ -641,6 +641,29 @@ fn a_refused_value_on_the_sheet_says_why() {
     assert!(!why.is_empty() && !why.contains("A\u{7}1"), "{why}");
 }
 
+/// A part's next pin is numbered one above the highest whole number its pins have, as a strip's next terminal is
+/// (doc 07 §5.4): at Add pin and on a terminal's new level. A gap is not filled and a name that is no number counts
+/// for none.
+#[test]
+fn a_parts_next_pin_is_numbered_after_its_highest() {
+    let tmp = ew_testdir::Tmp::new("part-pins-next");
+    let s = project(&tmp.0);
+    let mut d = sheet(&s, "device", "BOX");
+    assert_eq!(d.next_pin().1, "1");
+    for name in ["1", "2", "5", "PE"] {
+        d.add_pin(Some(name));
+    }
+    assert_eq!(d.next_pin().1, "6");
+    let mut t = sheet(&s, "terminal", "T-GAP");
+    // Clamps numbered apart, as a part copied from a maker's file has them.
+    t.levels[0].right = "5".to_owned();
+    set(&s, &mut t, "levels", "2");
+    assert_eq!(
+        (t.levels[1].left.as_str(), t.levels[1].right.as_str()),
+        ("6", "7")
+    );
+}
+
 /// A supply of one's own drawn as a box, with what each pin carries and gives set in Parts.
 fn own_supply(s: &Session, number: &str, pins: &[(&str, &str, &str)]) -> PartSheet {
     let mut d = sheet(s, "box", number);

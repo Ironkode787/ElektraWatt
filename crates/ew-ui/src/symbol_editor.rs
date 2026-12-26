@@ -195,8 +195,8 @@ fn bar_command(
 // Layout helpers stacked_pair and bar_divider live in crate::command_bar.
 
 /// The next free connection point designation for `editor`: the first unplaced pin of a starter
-/// function (skipping `skip`, e.g. the designation just placed on this frame), else one past the
-/// highest numeric designation.
+/// function (skipping `skip`, e.g. the designation just placed on this frame), else the number after the highest of the
+/// pins and `skip`, as a part's pins are numbered ([`ew_viewmodel::ew_api::next_terminal_number`]).
 pub(super) fn next_cp_designation(editor: &SymbolEditor, skip: Option<&str>) -> String {
     if editor.draft.function_ref.is_some() {
         let placed: std::collections::BTreeSet<u16> =
@@ -211,17 +211,8 @@ pub(super) fn next_cp_designation(editor: &SymbolEditor, skip: Option<&str>) -> 
             return next.designation.to_string();
         }
     }
-    let last = editor
-        .draft
-        .function
-        .cps
-        .iter()
-        .filter_map(|p| p.designation.as_str().parse::<u32>().ok())
-        .chain(skip.and_then(|s| s.trim().parse::<u32>().ok()))
-        .max();
-    last.unwrap_or(editor.draft.symbol.cps.len() as u32)
-        .saturating_add(1)
-        .to_string()
+    let used = (editor.draft.function.cps.iter()).map(|p| p.designation.as_str());
+    ew_viewmodel::ew_api::next_terminal_number(used.chain(skip.map(str::trim)))
 }
 
 impl EditorView {

@@ -653,19 +653,17 @@ impl PartSheet {
         self.box_ = Some(checked.layout(EDIT_STEP));
     }
 
-    /// Adds a pin named `name` (else the next number that no pin has) and returns its index. On a box with a layout
-    /// it stands on the bottom edge, after the others.
+    /// Adds a pin named `name` (else [`PartSheet::next_pin`]'s) and returns its index. On a box with a layout it
+    /// stands on the bottom edge, after the others.
     pub fn add_pin(&mut self, name: Option<&str>) -> u16 {
         self.add_pin_after(None, name)
     }
 
-    /// The pin [`PartSheet::add_pin`] adds next: its index, and its name where none is given.
+    /// The pin [`PartSheet::add_pin`] adds next: its index, and its name where none is given, the number after the
+    /// highest the pins have ([`ew_schema::next_terminal_number`]).
     pub fn next_pin(&self) -> (u16, String) {
         let idx = self.pins.iter().map(|p| p.idx + 1).max().unwrap_or(0);
-        let name = (1..)
-            .map(|n: u32| n.to_string())
-            .find(|n| !self.pins.iter().any(|p| p.name == *n))
-            .unwrap_or_default();
+        let name = ew_schema::next_terminal_number(self.pins.iter().map(|p| p.name.as_str()));
         (idx, name)
     }
 

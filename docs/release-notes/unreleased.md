@@ -107,3 +107,4 @@ change here.
 - behaviour-change: Delete in a table cell that holds no value of its own no longer says that it set the value. It changed nothing then and still changes nothing.
 - behaviour-change: `api_v1_bond.label` numbers the bonds as the potential overview does. With a drawn bond in the project, one number could name two bonds.
 - behaviour-change: New part and Keep in my parts refuse a second part of one maker whose number differs only in capitals, spaces, dashes, dots, slashes or underscores, as an import takes the two for one, and name the part that is there. Only capitals were set aside.
+- behaviour-change: A new pin of a part gets the number one above the highest of its pins, as a strip's next terminal does: a box with pins 1, 2 and 5 goes on with 6, not 3. The symbol editor proposes 1, not the count of its points plus one, where no pin has a number.

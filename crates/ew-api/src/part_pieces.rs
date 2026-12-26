@@ -826,14 +826,15 @@ impl PartSheet {
             .collect()
     }
 
-    /// A terminal of `n` levels (1 to [`MOST_LEVELS`]): a new level's clamps take the next free numbers.
+    /// A terminal of `n` levels (1 to [`MOST_LEVELS`]): a new level's clamps take the numbers after the highest the
+    /// other levels have ([`ew_schema::next_terminal_number`]).
     fn set_levels(&mut self, n: usize) {
         self.levels.truncate(n);
         while self.levels.len() < n {
-            let taken = self.named_pins();
-            let mut free = (1..).map(|k: u32| k.to_string()).filter(|k| !taken.contains(k));
-            let left = free.next().unwrap_or_default();
-            let right = free.next().unwrap_or_default();
+            let mut taken = self.named_pins();
+            let left = ew_schema::next_terminal_number(taken.iter().map(String::as_str));
+            taken.push(left.clone());
+            let right = ew_schema::next_terminal_number(taken.iter().map(String::as_str));
             self.levels.push(LevelRow { left, right });
         }
         self.pins_from_rows();

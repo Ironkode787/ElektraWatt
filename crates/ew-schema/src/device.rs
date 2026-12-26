@@ -674,7 +674,7 @@ pub struct TerminalGroup {
 /// The number of a strip's next terminal (doc 08 §6.3), `used` being every name its terminals and their levels hold:
 /// one above the highest whole number among them (a name that is no number counts for none, a gap is not filled), as
 /// wide as the widest zero-padded one (`01`, `02` goes on as `03`); `1` without a number. A caller that numbers several
-/// puts each answer among `used` and asks again.
+/// puts each answer among `used` and asks again. A part's and a symbol's next pin are numbered so too (doc 07 §5.4).
 pub fn next_terminal_number<'a>(used: impl IntoIterator<Item = &'a str>) -> String {
     let (mut highest, mut width) = (0u64, 0);
     for d in used.into_iter().filter(|d| d.bytes().all(|b| b.is_ascii_digit())) {

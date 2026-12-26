@@ -249,7 +249,7 @@ record. **A pin is named here, once,** where the part is drawn; Connection point
   The note under the grid says how the strip numbers a block's levels on and how a wire end prints a level and a
   clamp (`-X1:2/a`). A level's left clamp is `Side1` with clamp `"a"`, its right clamps `Side2` with `"b"`, a second
   right clamp `"c"` (a twin, doc 08 §6.2); a pin keeps the side and the clamp it has, and a new one takes the next free
-  letter. The pins' designations stay the program's (the next free numbers), stored as before and shown nowhere; a
+  letter. The pins' designations stay the program's (numbered on after the highest), stored as before and shown nowhere; a
   part made or imported with its own names keeps them, unshown. Connection points reads a level's row by its letters
   ("a – b · Level 2"), opened too. The template is made anew only where the levels change: a part made from another (Make my own,
   New part like this) keeps the other's functions, its rail foot and its shafts.
