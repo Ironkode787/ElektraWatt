@@ -10,8 +10,8 @@ use crate::common;
 
 use common::*;
 use ew_commands::commands::{
-    AssignModeParam, AssignPart, ConductorSpec, CreateCable, EditPartCopy, KeepPart, KindName, SetBusCable,
-    UpdateLibraryCopies,
+    AssignModeParam, AssignPart, ConductorSpec, CreateCable, DefinePotential, EditPartCopy, KeepPart,
+    KindName, SetBusCable, UpdateLibraryCopies,
 };
 use ew_commands::{CmdError, DynCommand, Engine, Receipt};
 use ew_format::library_copy_hash;
@@ -19,7 +19,8 @@ use ew_ids::Id;
 use ew_model::Model;
 use ew_model::fixture::*;
 use ew_schema::{
-    Cable, Conductor, Connection, ConnectionKind, Device, LibCopy, LibDocument, Part, Record, Sha256,
+    Cable, Conductor, Connection, ConnectionKind, Device, LibCopy, LibDocument, Part, PotentialType, Record,
+    Sha256,
 };
 use serde_json::{Value, json};
 
@@ -39,6 +40,9 @@ const AND_GREEN_YELLOW: u128 = 5;
 type Core = [&'static str; 3];
 
 const THREE: [Core; 3] = [["BN", "BN", "1.5"], ["BU", "BU", "1.5"], ["GNYE", "GNYE", "1.5"]];
+
+/// [`THREE`] with a black core where its green-yellow one was.
+const NO_GREEN_YELLOW: [Core; 3] = [["BN", "BN", "1.5"], ["BU", "BU", "1.5"], ["BK", "BK", "1.5"]];
 
 fn colour(code: &str) -> Value {
     if code == "GNYE" {
@@ -213,6 +217,8 @@ enum Before {
     ByHand,
     /// The part of one core added to it.
     Added,
+    /// Its wires' potential said to be protective earth.
+    Earthed,
 }
 
 /// A route: its name, the cable's part, the cores on its wires, what is done first, the command, what it leaves.
@@ -309,6 +315,30 @@ fn a_cables_cores_follow_its_own_part_by_every_route() {
             Before::Nothing,
             Box::new(|_| Box::new(edit(THIN, corrected(THIN, &[THREE[0]])))),
             Then::Refused(" cannot take CAB-1"),
+        ),
+        (
+            "part.edit_copy, the protective conductor taken out",
+            THIN,
+            ["BN", "GNYE"],
+            Before::Earthed,
+            Box::new(|_| Box::new(edit(THIN, corrected(THIN, &NO_GREEN_YELLOW)))),
+            Then::Refused("no green-yellow core left for PE or PEN"),
+        ),
+        (
+            "library.update, the protective conductor taken out",
+            THIN,
+            ["BN", "GNYE"],
+            Before::Earthed,
+            Box::new(|_| {
+                Box::new(UpdateLibraryCopies {
+                    copies: vec![doc(cable_part(LIB, THIN, &NO_GREEN_YELLOW))],
+                    cp_maps: Vec::new(),
+                    embed: Vec::new(),
+                    redraw: Vec::new(),
+                    keep: Vec::new(),
+                })
+            }),
+            Then::Refused("no green-yellow core left for PE or PEN"),
         ),
         (
             "library.update, another size",
@@ -408,6 +438,18 @@ fn a_cables_cores_follow_its_own_part_by_every_route() {
             Before::Added => {
                 let add = assign(cable, ONE_CORE, AssignModeParam::Append);
                 run(&mut e, &add).expect("a part added");
+            }
+            Before::Earthed => {
+                let earth = DefinePotential {
+                    at: cp_param(FN_102G1, 0),
+                    name: ident("PE"),
+                    ptype: Some(PotentialType::Pe),
+                    voltage: None,
+                    env: Default::default(),
+                    circuit_class: None,
+                    props: Default::default(),
+                };
+                run(&mut e, &earth).expect("protective earth");
             }
         }
         let before = cores(&e, cable);

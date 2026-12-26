@@ -9,11 +9,13 @@
 //!   part than in the base snapshot, or one whose cores changed. The same item under another library (Keep in my
 //!   parts) is the same part, and a change elsewhere in a part touches no core, so a size or colour set by hand stays.
 //!   A new cable (created, pasted, imported) keeps the cores it was made with.
-//! - **Cores.** Where the part's own cores changed, a core whose name left while a new name joined at the same place
-//!   keeps its wires under the new name. Then the cable takes the part's cores
-//!   ([`cores_from_part`], which refuses a part with too few for the cable's wires, naming the cable).
-//! - **Said.** One line per cable: the cores that take another size or colour, those under another name, the new ones
-//!   and those that go.
+//! - **Cores.** A part whose cores have no place for one of the cable's wires is refused, naming the cable
+//!   ([`wires_room`], the count the part dialog greys a part by), and asked of the cores the wires are on now.
+//!   Else, where the part's own cores changed, a core whose name left while a new name joined at the same place
+//!   keeps its wires under the new name, and the cable takes the part's cores ([`cores_from_part`]).
+//! - **Said.** One line per cable, against its cores before the step, whether the command wrote them or this does:
+//!   the cores that take another size or colour, those that get one or lose one, those under another name, the new
+//!   ones and those that go.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -22,7 +24,7 @@ use ew_l10n::{Text, TextArg};
 use ew_schema::{CableCore, Conductor, Device, Kind, LibCopy, Part};
 
 use crate::commands::assign::named_list;
-use crate::commands::terminal::cores_from_part;
+use crate::commands::terminal::{cores_from_part, wires_room};
 use crate::error::CmdError;
 use crate::normalise::Normaliser;
 use crate::tx::TxBuilder;
@@ -91,22 +93,24 @@ fn follow(tx: &mut TxBuilder<'_>, cable: Id<Device>) -> Result<bool, CmdError> {
         return Ok(false);
     }
     let held = conductors(tx, cable);
-    if let Some(old) = same {
+    if let Some(old) = same
+        && ew_derive::counts_cores(&part.item)
+    {
+        // Before a core is renamed by its place: a green-yellow core or a shield the part no longer has would else
+        // pass for the core that now stands there.
+        wires_room(tx, cable, &part)?;
         rename(tx, &held, &old.item.sections.cable_cores, cores)?;
     }
     cores_from_part(tx, cable, own)?;
-    if conductors(tx, cable) == held {
-        return Ok(false);
-    }
-    let base: BTreeMap<Id<Conductor>, Conductor> = {
-        let model = tx.base_model();
-        let table = model.table::<Conductor>();
-        (held.keys())
-            .filter_map(|c| Some((*c, (**table.get(c)?).clone())))
-            .collect()
-    };
+    let changed = conductors(tx, cable) != held;
+    // Against the cores before the step: a Cable form writes the part's cores itself.
+    let base: BTreeMap<Id<Conductor>, Conductor> = (ew_derive::Q::new(tx.base_model()).conductors())
+        .iter()
+        .filter(|(_, c)| c.cable == cable)
+        .map(|(_, c)| (c.id, Conductor::clone(c)))
+        .collect();
     tx.notice_named(move |tx| said(tx, cable, &base));
-    Ok(true)
+    Ok(changed)
 }
 
 /// A core of `held` whose name the part's cores `now` no longer have, where a name new to them stands at its place in
@@ -141,6 +145,8 @@ fn said(tx: &TxBuilder<'_>, cable: Id<Device>, base: &BTreeMap<Id<Conductor>, Co
         ]
     };
     let mut resized: BTreeMap<(String, String), Vec<String>> = BTreeMap::new();
+    let mut gets: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut loses: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut renamed: Vec<(String, String)> = Vec::new();
     let mut new: Vec<String> = Vec::new();
     for (id, c) in &now {
@@ -151,11 +157,25 @@ fn said(tx: &TxBuilder<'_>, cable: Id<Device>, base: &BTreeMap<Id<Conductor>, Co
         if old.core != c.core {
             renamed.push((c.core.to_string(), old.core.to_string()));
         }
-        let (was, is): (Vec<String>, Vec<String>) = (looks(old).into_iter().zip(looks(c)))
-            .filter_map(|(a, b)| a.zip(b).filter(|(a, b)| a != b))
-            .unzip();
+        let [mut was, mut is, mut got, mut lost] = [const { Vec::new() }; 4];
+        for of in looks(old).into_iter().zip(looks(c)) {
+            match of {
+                (Some(a), Some(b)) if a != b => {
+                    was.push(a);
+                    is.push(b);
+                }
+                (None, Some(b)) => got.push(b),
+                (Some(a), None) => lost.push(a),
+                _ => {}
+            }
+        }
         if !was.is_empty() {
             (resized.entry((was.join(" "), is.join(" "))).or_default()).push(c.core.to_string());
+        }
+        for (into, what) in [(&mut gets, got), (&mut loses, lost)] {
+            if !what.is_empty() {
+                into.entry(what.join(" ")).or_default().push(c.core.to_string());
+            }
         }
     }
     let gone: Vec<String> = (base.iter())
@@ -170,6 +190,24 @@ fn said(tx: &TxBuilder<'_>, cable: Id<Device>, base: &BTreeMap<Id<Conductor>, Co
             text!("notice-part-cores-changed-one", cores, was, is).into()
         } else {
             text!("notice-part-cores-changed", cores, was, is).into()
+        });
+    }
+    for (what, cores) in gets {
+        let one = cores.len() == 1;
+        let cores = named_list(cores);
+        clauses.push(if one {
+            text!("notice-part-cores-changed-gets-one", cores, what).into()
+        } else {
+            text!("notice-part-cores-changed-gets", cores, what).into()
+        });
+    }
+    for (what, cores) in loses {
+        let one = cores.len() == 1;
+        let cores = named_list(cores);
+        clauses.push(if one {
+            text!("notice-part-cores-changed-loses-one", cores, what).into()
+        } else {
+            text!("notice-part-cores-changed-loses", cores, what).into()
         });
     }
     if !renamed.is_empty() {

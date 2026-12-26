@@ -5,6 +5,7 @@
 //! `terminal.move`, `cable.create`, `cable.delete`, `conductor.add`.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use ew_ids::Id;
 use ew_mltext::{Ident, MlText};
@@ -1278,47 +1279,11 @@ pub(crate) fn cores_from_part(
     if copy.item.kind != ew_schema::PartKind::Cable || cores.is_empty() {
         return Ok(());
     }
-    let mut conductors: Vec<std::sync::Arc<Conductor>> = tx
-        .conductors_of_cable(cable)
-        .into_iter()
-        .filter_map(|c| tx.get::<Conductor>(c))
-        .collect();
-    conductors.sort_by(|a, b| a.core.natural_cmp(&b.core));
-    let mut wired_by_cond: BTreeMap<Id<Conductor>, Vec<Id<Connection>>> = BTreeMap::new();
-    for c in tx.iter::<Connection>() {
-        if let ConnectionKind::Core(k) = c.kind {
-            wired_by_cond.entry(k).or_default().push(c.id);
-        }
-    }
-    let (in_use, spare): (Vec<_>, Vec<_>) =
-        conductors.iter().partition(|c| wired_by_cond.contains_key(&c.id));
-    let entries: Vec<(&[Id<Connection>], Option<&str>)> = in_use
-        .iter()
-        .map(|c| (wired_by_cond[&c.id].as_slice(), Some(c.core.as_str())))
-        .collect();
-    let model = tx.planning_model()?;
-    let q = ew_derive::Q::new(model);
-    let needs = ew_derive::core_needs(&q, &entries);
-    let room = ew_derive::cable_room(cores, &needs);
-    if room.short == Some(ew_derive::CableShort::ShieldFree) {
-        // Which wire is the shield's is the person's to say, and the Cable form asks it.
-        return tx.reject(text!(
-            "refusal-cable-part-shield-free",
-            crate::words::device(tx, cable),
-            copy.item.part_number.as_str()
-        ));
-    }
-    if let Some(short) = room.short {
-        return tx.reject(text!(
-            "refusal-cable-part-misfit",
-            crate::words::device(tx, cable),
-            copy.item.part_number.as_str(),
-            short.text()
-        ));
-    }
+    let (conductors, wired, room) = wires_room(tx, cable, &copy)?;
+    let (in_use, spare): (Vec<_>, Vec<_>) = conductors.iter().partition(|c| wired.contains(&c.id));
     let mut taken = vec![false; cores.len()];
     let mut given: Vec<(Id<Conductor>, usize)> = Vec::new();
-    for (c, i) in in_use.iter().zip(&room.given) {
+    for (c, i) in in_use.iter().zip(&room) {
         if let Some(i) = *i {
             taken[i] = true;
             given.push((c.id, i));
@@ -1362,6 +1327,55 @@ pub(crate) fn cores_from_part(
         })?;
     }
     Ok(())
+}
+
+/// A cable's conductors in core order, those of them with wires, and the core of a part each of the wired takes.
+pub(crate) type WiresRoom = (Vec<Arc<Conductor>>, BTreeSet<Id<Conductor>>, Vec<Option<usize>>);
+
+/// How `cable`'s wires fit the cores of the part `copy`, by the cores they are on now: the count the part dialog and
+/// the Cable form grey a part by ([`ew_derive::core_needs`], [`ew_derive::cable_room`]). Rejected where a wire has
+/// no place in `copy`.
+pub(crate) fn wires_room(
+    tx: &mut TxBuilder<'_>,
+    cable: Id<Device>,
+    copy: &LibCopy<Part>,
+) -> Result<WiresRoom, CmdError> {
+    let mut conductors: Vec<Arc<Conductor>> = tx
+        .conductors_of_cable(cable)
+        .into_iter()
+        .filter_map(|c| tx.get::<Conductor>(c))
+        .collect();
+    conductors.sort_by(|a, b| a.core.natural_cmp(&b.core));
+    let mut wired_by_cond: BTreeMap<Id<Conductor>, Vec<Id<Connection>>> = BTreeMap::new();
+    for c in tx.iter::<Connection>() {
+        if let ConnectionKind::Core(k) = c.kind {
+            wired_by_cond.entry(k).or_default().push(c.id);
+        }
+    }
+    let entries: Vec<(&[Id<Connection>], Option<&str>)> = (conductors.iter())
+        .filter_map(|c| Some((wired_by_cond.get(&c.id)?.as_slice(), Some(c.core.as_str()))))
+        .collect();
+    let model = tx.planning_model()?;
+    let q = ew_derive::Q::new(model);
+    let needs = ew_derive::core_needs(&q, &entries);
+    let room = ew_derive::cable_room(&copy.item.sections.cable_cores, &needs);
+    if room.short == Some(ew_derive::CableShort::ShieldFree) {
+        // Which wire is the shield's is the person's to say, and the Cable form asks it.
+        return tx.reject(text!(
+            "refusal-cable-part-shield-free",
+            crate::words::device(tx, cable),
+            copy.item.part_number.as_str()
+        ));
+    }
+    if let Some(short) = room.short {
+        return tx.reject(text!(
+            "refusal-cable-part-misfit",
+            crate::words::device(tx, cable),
+            copy.item.part_number.as_str(),
+            short.text()
+        ));
+    }
+    Ok((conductors, wired_by_cond.into_keys().collect(), room.given))
 }
 
 /// Rejects a core that is used twice in `specs` or already in `existing`.
