@@ -754,12 +754,11 @@ fn cell_rect(
     }
 }
 
-/// The width a column starts at before its content widens it: `size.table_column`, except the strip editor's Pos
-/// column, a short number like a row gutter, which starts at `size.table_column.min` so that it does not
-/// push the Terminal column out of a narrow pane, and the Pages table's Folio, as short, and the PLC grid's
-/// Address, Channel and Slot, short texts too, so that Target and Symbol fit the default rail width, and every column
-/// of the Actuator table, whose opening set shows whole at 1920 × 1080 only so (doc 11 §5.7): a number column the
-/// width of its heading and its numbers, a text column what its texts need.
+/// The width a column starts at before its content widens it: `size.table_column`, except the strip editor's
+/// columns (so that empty columns do not push `Bridge` past the window's edge), the Pages table's Folio, the PLC
+/// grid's Address, Channel and Slot, short texts too, so that Target and Symbol fit the default rail width, and every
+/// column of the Actuator table, whose opening set shows whole at 1920 × 1080 only so (doc 11 §5.7): a number column
+/// the width of its heading and its numbers, a text column what its texts need.
 fn start_width(t: &Tokens, kind: NavKind, key: &str) -> f32 {
     let plc_short = kind.source() == NavKind::Plc && matches!(key, "address" | "channel" | "slot" | "rack");
     // The Unplaced devices table's short texts fit their content, so that Part gives way first.
@@ -772,6 +771,7 @@ fn start_width(t: &Tokens, kind: NavKind, key: &str) -> f32 {
         || unplaced_short
         || tube_short
         || kind == NavKind::Actuators
+        || kind == NavKind::Strips
     {
         t.size_table_column_min
     } else {
@@ -1503,5 +1503,19 @@ mod cap_tests {
         let t = tokens(Theme::Light, Density::Comfortable);
         assert_eq!(super::column_max(&t, 300.0), t.size_table_column_max);
         assert_eq!(super::column_max(&t, 1500.0), 1500.0);
+    }
+
+    /// Empty columns of the terminal strips table start at the column minimum instead of pushing Bridge off screen.
+    #[test]
+    fn terminal_strips_columns_start_at_minimum_width() {
+        let t = tokens(Theme::Light, Density::Comfortable);
+        assert_eq!(
+            super::start_width(&t, ew_viewmodel::navigators::NavKind::Strips, "bridge"),
+            t.size_table_column_min
+        );
+        assert_eq!(
+            super::start_width(&t, ew_viewmodel::navigators::NavKind::Strips, "group"),
+            t.size_table_column_min
+        );
     }
 }
