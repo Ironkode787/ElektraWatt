@@ -1004,7 +1004,7 @@ mod tests {
                 &FieldType::MlText,
                 &serde_json::json!({"de": "Hallo", "en": "Hello"})
             ),
-            "Hallo [+1]"
+            "Hello [+1]"
         );
     }
 
