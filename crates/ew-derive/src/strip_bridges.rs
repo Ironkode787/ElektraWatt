@@ -43,6 +43,12 @@ pub struct BridgeGroup {
 }
 
 impl BridgeGroup {
+    /// Whether the bridge joins the terminal `t` at the level `level`: each deck of a block has a bridge of its own
+    /// (doc 08 §6.3), so a terminal alone does not say which.
+    pub fn joins(&self, t: Id<Device>, level: u8) -> bool {
+        self.terminals.contains(&t) && self.levels.get(&t) == Some(&level)
+    }
+
     /// The number of the terminal `t` at the level the bridge is at on it: a block's upper deck by its own number.
     pub fn designation(&self, q: &Q, t: Id<Device>) -> String {
         designation_at(q, t, self.levels.get(&t).copied())
@@ -52,10 +58,7 @@ impl BridgeGroup {
     /// terminal (doc 08 §6.5, "1 and 3, over 2"): those it joins but the last, joined by ", "; the last it joins; those
     /// it passes, joined by ", ". A text puts the words between them.
     pub fn designations(&self, q: &Q) -> (String, String, String) {
-        let names = |v: &[Id<Device>]| v.iter().map(|t| self.designation(q, *t)).collect::<Vec<_>>();
-        let mut joined = names(&self.terminals);
-        let last = joined.pop().unwrap_or_default();
-        (joined.join(", "), last, names(&self.passed).join(", "))
+        designations(q, &self.terminals, &self.passed, &self.levels)
     }
 
     /// The potential the bridge joins: that of the points its connections end on.
@@ -70,6 +73,69 @@ impl BridgeGroup {
                 _ => None,
             })
     }
+}
+
+/// [`BridgeGroup::designations`] of a bridge that is not made yet: over the terminals `at`, each at a level. `None` where
+/// they are not terminals of one strip.
+pub fn bridge_over(q: &Q, at: &BTreeMap<Id<Device>, u8>) -> Option<(String, String, String)> {
+    let devices = q.devices();
+    let mut found: Vec<(u32, Id<Device>)> = Vec::new();
+    let mut strips: BTreeSet<Id<Device>> = BTreeSet::new();
+    for t in at.keys() {
+        let device = devices.get(*t)?;
+        let terminal = device.aspects.terminal.as_ref()?;
+        found.push((terminal.seq, *t));
+        strips.insert(terminal.strip);
+    }
+    let [strip] = strips.into_iter().collect::<Vec<_>>()[..] else {
+        return None;
+    };
+    found.sort_unstable();
+    let joined: Vec<Id<Device>> = found.into_iter().map(|(_, t)| t).collect();
+    let passed = passed_by(q, strip, &joined);
+    let mut levels = at.clone();
+    at_highest(&mut levels, &passed);
+    Some(designations(q, &joined, &passed, &levels))
+}
+
+/// The terminals of `strip` with a `seq` strictly between two of `joined` that are none of them, in `seq` order.
+fn passed_by(q: &Q, strip: Id<Device>, joined: &[Id<Device>]) -> Vec<Id<Device>> {
+    let devices = q.devices();
+    let seq_of = |d: Id<Device>| Some(devices.get(d)?.aspects.terminal.as_ref()?.seq);
+    let seqs: Vec<u32> = joined.iter().filter_map(|d| seq_of(*d)).collect();
+    let (Some(lo), Some(hi)) = (seqs.iter().min(), seqs.iter().max()) else {
+        return Vec::new();
+    };
+    let mut passed: Vec<(u32, Id<Device>)> = (q.idx().terminals_of_strip(strip))
+        .filter(|t| !joined.contains(t))
+        .filter_map(|t| Some((seq_of(t)?, t)))
+        .filter(|(s, _)| lo < s && s < hi)
+        .collect();
+    passed.sort_unstable();
+    passed.into_iter().map(|(_, t)| t).collect()
+}
+
+/// Puts the terminals `passed` on the highest of `levels`, those of the terminals a bridge joins.
+fn at_highest(levels: &mut BTreeMap<Id<Device>, u8>, passed: &[Id<Device>]) {
+    let level = levels.values().max().copied().unwrap_or(1);
+    levels.extend(passed.iter().map(|t| (*t, level)));
+}
+
+/// The numbers of the terminals `joined` but the last, of the last, and of those `passed`, each at its level.
+fn designations(
+    q: &Q,
+    joined: &[Id<Device>],
+    passed: &[Id<Device>],
+    levels: &BTreeMap<Id<Device>, u8>,
+) -> (String, String, String) {
+    let names = |v: &[Id<Device>]| -> Vec<String> {
+        (v.iter())
+            .map(|t| designation_at(q, *t, levels.get(t).copied()))
+            .collect()
+    };
+    let mut joined = names(joined);
+    let last = joined.pop().unwrap_or_default();
+    (joined.join(", "), last, names(passed).join(", "))
 }
 
 /// The number of the terminal `t` at `level` ([`ew_schema::Terminal::level_designation`]); empty for a device that is no
@@ -178,23 +244,8 @@ impl Query for StripBridges {
                     }
                 }
                 terminals.sort_by_key(|d| (seq_of(*d), *d));
-                let seqs: Vec<u32> = terminals.iter().filter_map(|d| seq_of(*d)).collect();
-                let passed = match (seqs.first(), seqs.last()) {
-                    (Some(lo), Some(hi)) => {
-                        let mut p: Vec<(u32, Id<Device>)> = q
-                            .idx()
-                            .terminals_of_strip(strip)
-                            .filter(|t| !terminals.contains(t))
-                            .filter_map(|t| Some((seq_of(t)?, t)))
-                            .filter(|(s, _)| lo < s && s < hi)
-                            .collect();
-                        p.sort_unstable();
-                        p.into_iter().map(|(_, t)| t).collect()
-                    }
-                    _ => Vec::new(),
-                };
-                let level = levels.values().max().copied().unwrap_or(1);
-                levels.extend(passed.iter().map(|t| (*t, level)));
+                let passed = passed_by(q, strip, &terminals);
+                at_highest(&mut levels, &passed);
                 let (_, first, _) = members.first()?;
                 let carrier = members
                     .iter()

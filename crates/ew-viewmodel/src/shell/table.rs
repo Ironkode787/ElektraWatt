@@ -34,8 +34,8 @@ use crate::navigators::paste::{parse_tsv, write_tsv};
 use crate::navigators::pattern::Template;
 use crate::navigators::table::{
     CellEdit, CellValue, Compiled, Gesture, GestureCell, GestureKind, MemberBase, STRIP_ROUTE, TableMode,
-    cell_text, compile, define_point, gesture_rows, mark_conflicts, pattern_texts, route_type, row_targets,
-    row_terminal, rows_word, strip_route, strip_targets,
+    cell_text, compile, define_point, gesture_rows, mark_conflicts, pattern_texts, route_type, row_deck,
+    row_targets, row_terminal, rows_word, strip_route, strip_targets,
 };
 use crate::navigators::table::{GestureCellText as _, TableGesture};
 use crate::properties::{Card, Decision, PendingEdit, policy};
@@ -138,7 +138,7 @@ fn strip_edit_of(path: &str, row: &str, targets: &[Uuid], text: &str) -> Option<
     }
     if path.starts_with("bridge_part:") {
         return Some(StripEdit::BridgePart {
-            terminals: vec![row_terminal(row)?],
+            terminals: vec![row_deck(row)?],
             part: text.to_owned(),
         });
     }
@@ -1886,9 +1886,8 @@ impl Whole {
                     .filter_map(|u| Some(q.parts().get(u.part.copy)?.item.part_number.to_string()))
                     .collect(),
                 bridges: (session.bridges().into_iter())
-                    .map(|b| b.terminals.into_iter().map(|(t, _)| t).collect::<Vec<_>>())
-                    .filter(|b| b.iter().any(|t| terminals.contains(t)))
-                    .map(|b| (session.terminals_in_words(&b), b))
+                    .filter(|b| b.terminals.iter().any(|(t, ..)| terminals.contains(t)))
+                    .map(|b| (b.words(), b.terminals.iter().map(|(t, l, _)| (*t, *l)).collect()))
                     .collect(),
             }
         };

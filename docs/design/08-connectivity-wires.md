@@ -140,14 +140,15 @@ groups and field side, a potential's environment (its earthing among them) and a
   and on one row the cell says how a bridge is made; a single terminal's menu shows Bridge terminals greyed with
   "Select two or more terminals of one strip". **The bridge's
   part** is the `overrides.wire_part` of its group's **carrier**; Bridge terminals' toast offers Choose bridge part…
-  (`part.choose {bridge}`, the part dialog of the Bridge part cell) while the group has none. No part is proposed: a
+  (`part.choose {bridge: <terminal>:<level>}`, the part dialog of the Bridge part cell) while the group has none. No part is proposed: a
   terminal's part names no bridge, and a bridge part's poles are in its description alone. The carrier is the group's first connection with a part, else its
   first connection, in (lower `seq` of its two terminal ends, connection ID) order. The memoised derived query
   `strip_bridges(strip)` (`StripBridges`) groups a strip's bridge connections by `BridgeSpec.group` (a connection
   belongs to the strip of its first terminal end, `a` then `b`) and gives per group its kind, terminals (in `seq`
   order), the level it is at on each of them (that of the CP a connection ends on), connections, carrier and part. The
   numbers and the potential every list, message and table names a bridge by are the group's own
-  (`BridgeGroup::designation`, `designations`, `potential`): on a block's upper deck that deck's number. `device_part_lines(strip)` appends one BOM line of quantity 1 per group
+  (`BridgeGroup::designation`, `designations`, `potential`): on a block's upper deck that deck's number. A place that
+  starts from a terminal asks for the group at a level of it (`BridgeGroup::joins`). `device_part_lines(strip)` appends one BOM line of quantity 1 per group
   with a part (`LineSource::Bridge`, after the strip's accessory lines, in group order), so the BOM counts a bridge
   part once per group by construction.
 - **Strip groups** label ranges of terminals. The terminal's own `function_text` holds its printed label ("1+").

@@ -309,23 +309,28 @@ fn consecutive<T: PartialEq>(order: &[T], group: impl Fn(&T) -> bool) -> bool {
     at.windows(2).all(|w| w[1] == w[0] + 1)
 }
 
+/// A terminal of a bridge with its number on the level the bridge is at.
+type Numbered = (Id<Device>, String);
+
 /// The first bridge group (by number) whose terminals are consecutive in `before` but not in `after` (CI-06):
-/// its number and its terminals' designations in `before` order. A group that was not consecutive already (a lenient
+/// its number and its terminals in `before` order, each with its number on the level the bridge is at. A group that was not consecutive already (a lenient
 /// import's) is EW-TERM-004's finding, not a refusal here.
 fn split_bridge_group(
     tx: &TxBuilder<'_>,
     strip: Id<Device>,
     before: &[Id<Device>],
     after: &[Option<Id<Device>>],
-) -> Option<(u16, Vec<String>)> {
+) -> Option<(u16, Vec<Numbered>)> {
     for (group, members) in bridge_groups(tx, strip) {
         let was = consecutive(before, |t| members.contains(t));
         let is = consecutive(after, |t| t.is_some_and(|t| members.contains(&t)));
         if was && !is {
-            let names = before
-                .iter()
+            let q = ew_derive::Q::new(tx.base_model());
+            let bridge = named_bridge(&q, strip, group);
+            let number = |t| (bridge.as_ref()).map_or_else(String::new, |(_, g)| g.designation(&q, t));
+            let names = (before.iter().copied())
                 .filter(|t| members.contains(t))
-                .map(|t| designation_of(tx, *t))
+                .map(|t| (t, number(t)))
                 .collect();
             return Some((group, names));
         }
@@ -333,16 +338,12 @@ fn split_bridge_group(
     None
 }
 
-/// A terminal's designation, `?` for a device that is not a terminal.
-fn designation_of(tx: &TxBuilder<'_>, t: Id<Device>) -> String {
-    tx.get::<Device>(t)
-        .and_then(|d| {
-            d.aspects
-                .terminal
-                .as_ref()
-                .map(|x| x.designation.as_str().to_owned())
-        })
-        .unwrap_or_else(|| "?".to_owned())
+/// The bridge of group `group` on `strip` as the project before the step has it, with its label (`BR1`): what a refusal
+/// names it and its terminals by.
+fn named_bridge(q: &ew_derive::Q, strip: Id<Device>, group: u16) -> Option<(String, ew_derive::BridgeGroup)> {
+    (ew_derive::bridge_groups(q).into_iter())
+        .find(|(_, s, g)| *s == strip && g.group == group)
+        .map(|(label, _, g)| (label, g))
 }
 
 /// The terminals of `strip` in its order (`seq`, ID).
@@ -392,11 +393,14 @@ fn make_room(
         let current: Vec<Id<Device>> = order.iter().map(|(_, id)| *id).collect();
         let mut after: Vec<Option<Id<Device>>> = current.iter().copied().map(Some).collect();
         after.insert(k, None);
-        if let Some((group, names)) = split_bridge_group(tx, strip, &current, &after) {
+        if let Some((group, members)) = split_bridge_group(tx, strip, &current, &after) {
+            // The place is inside the group, so the terminal there is one of its own.
+            let at = (members.iter().find(|(t, _)| *t == b)).map(|(_, n)| n.clone());
+            let names: Vec<String> = members.into_iter().map(|(_, n)| n).collect();
             let (first, last) = (names.first().cloned(), names.last().cloned());
             return tx.reject(text!(
                 "refusal-terminal-insert-splits-group",
-                designation_of(tx, b),
+                at.unwrap_or_default(),
                 group.to_string(),
                 names.join(", "),
                 first.unwrap_or_default(),
@@ -738,13 +742,12 @@ fn reorder(
     // allowed; one that splits a group is refused, naming the group and the way out.
     let before_ids: Vec<Id<Device>> = current.iter().map(|(_, id)| *id).collect();
     let after_ids: Vec<Option<Id<Device>>> = order.iter().copied().map(Some).collect();
-    if let Some((group, names)) = split_bridge_group(tx, strip, &before_ids, &after_ids) {
-        let moved_names: Vec<String> = before_ids
-            .iter()
-            .filter(|t| seen.contains(t))
-            .map(|t| designation_of(tx, *t))
-            .filter(|n| names.contains(n))
+    if let Some((group, members)) = split_bridge_group(tx, strip, &before_ids, &after_ids) {
+        let moved_names: Vec<String> = (members.iter())
+            .filter(|(t, _)| seen.contains(t))
+            .map(|(_, n)| n.clone())
             .collect();
+        let names: Vec<String> = members.into_iter().map(|(_, n)| n).collect();
         let remedy = if moved_names.is_empty() {
             text!(
                 "refusal-terminal-move-remedy-outside",
@@ -950,13 +953,13 @@ fn bridges_along(
             });
             if stays {
                 let q = ew_derive::Q::new(tx.base_model());
-                let bridge = (ew_derive::bridge_groups(&q).into_iter())
-                    .find(|(_, s, g)| *s == own && g.group == spec.group);
-                let (label, joined) = bridge.map_or_else(
+                let (label, joined) = named_bridge(&q, own, spec.group).map_or_else(
                     || (spec.group.to_string(), Vec::new()),
-                    |(label, _, g)| (label, g.terminals),
+                    |(label, g)| {
+                        let joined = g.terminals.iter().map(|t| g.designation(&q, *t).into());
+                        (label, joined.collect())
+                    },
                 );
-                let joined = joined.iter().map(|t| designation_of(tx, *t).into()).collect();
                 return tx.reject(text!(
                     "refusal-terminal-strip-bridge",
                     crate::words::device(tx, *t),

@@ -301,7 +301,7 @@ fn the_part_resolver_filters_by_kind_and_lists_every_match() {
     // TBD among the accessories: the plug-in bridge (on a bridged terminal's carrier).
     let cmd = s
         .strip_edit(&StripEdit::BridgePart {
-            terminals: vec![t1],
+            terminals: vec![(t1, 1)],
             part: "TBD".into(),
         })
         .expect("compiles");
@@ -314,7 +314,7 @@ fn the_part_resolver_filters_by_kind_and_lists_every_match() {
     // The long form parses back.
     let cmd = s
         .strip_edit(&StripEdit::BridgePart {
-            terminals: vec![t1],
+            terminals: vec![(t1, 1)],
             part: "TBD (TBD) · Plug-in bridge".into(),
         })
         .expect("the long form");
@@ -332,7 +332,7 @@ fn the_part_resolver_filters_by_kind_and_lists_every_match() {
     // Unknown and unfit texts.
     let err = s
         .strip_edit(&StripEdit::BridgePart {
-            terminals: vec![t1],
+            terminals: vec![(t1, 1)],
             part: "533356".into(),
         })
         .unwrap_err();
@@ -742,7 +742,7 @@ fn several_cells_compile_to_one_set_many() {
                 label: "Air".into(),
             },
             StripEdit::BridgePart {
-                terminals: vec![t1, t2, t11],
+                terminals: vec![(t1, 1), (t2, 1), (t11, 1)],
                 part: "TBD".into(),
             },
         ])
@@ -791,7 +791,7 @@ fn several_cells_compile_to_one_set_many() {
         .expect("an unbridged terminal");
     let err = s
         .strip_edit(&StripEdit::BridgePart {
-            terminals: vec![unbridged],
+            terminals: vec![(unbridged, 1)],
             part: "TBD".into(),
         })
         .unwrap_err();

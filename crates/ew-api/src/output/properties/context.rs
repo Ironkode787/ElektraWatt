@@ -23,6 +23,8 @@ pub(crate) struct SheetCx<'q> {
     library: Vec<crate::output::fields::PartCopyText>,
     /// The session whose libraries the rule of offered parts reads.
     session: &'q crate::Session,
+    /// The levels of a terminal block the selection names by a symbol, each with its terminal: the bridge a row means.
+    pub(super) decks: Vec<(Uuid, u8)>,
     /// The copies and the items a list of parts leaves out (`Session::not_offered`), worked out when a row first
     /// resolves a part: a sheet that resolves none opens no library.
     not_offered: std::cell::OnceCell<crate::parts::NotOffered>,
@@ -49,6 +51,7 @@ impl<'q> SheetCx<'q> {
             source: source_language(q),
             library: Vec::new(),
             session,
+            decks: Vec::new(),
             not_offered: std::cell::OnceCell::new(),
         }
     }

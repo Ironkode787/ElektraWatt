@@ -511,12 +511,12 @@ pub fn page_bridge_lines(page: &CanvasPage, bridges: &[ew_api::output::BridgeRow
             // A strip segment draws the strip's device; a terminal symbol draws the terminal's.
             page.tables.reps.iter().any(|r| {
                 r.device
-                    .is_some_and(|d| d == b.strip || b.terminals.iter().any(|(t, _)| *t == d))
+                    .is_some_and(|d| d == b.strip || b.terminals.iter().any(|(t, ..)| *t == d))
             })
         })
         .map(|b| {
             let mut line = format!("  bridge {}", page_quoted(&b.label));
-            for (_, name) in &b.terminals {
+            for (.., name) in &b.terminals {
                 line.push(' ');
                 line.push_str(&page_quoted(name));
             }

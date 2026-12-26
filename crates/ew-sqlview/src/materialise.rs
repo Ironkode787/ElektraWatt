@@ -713,7 +713,11 @@ pub(crate) fn terminals(s: &Source<'_>) -> Vec<Row> {
                 .iter()
                 .find(|l| l.is_own())
                 .and_then(|l| l.part_number(q));
-            let bridge = bridges.iter().find(|(_, _, b)| b.terminals.contains(&t));
+            // A block has a bridge on each level it is bridged at.
+            let bridged: Vec<&str> = (bridges.iter())
+                .filter(|(_, _, b)| b.terminals.contains(&t))
+                .map(|(label, _, _)| label.as_str())
+                .collect();
             let potential = terminal_potential(q, wires, t);
             let ptype = potential.and_then(|p| {
                 q.get::<PotentialAttrsOf>(p)
@@ -726,7 +730,7 @@ pub(crate) fn terminals(s: &Source<'_>) -> Vec<Row> {
                 DeviceState::Reserved => "reserved",
                 DeviceState::NotFitted => "not fitted",
                 DeviceState::Used | DeviceState::Unknown(_) => {
-                    if wired.contains(&t) || bridge.is_some() {
+                    if wired.contains(&t) || !bridged.is_empty() {
                         "used"
                     } else {
                         "unused"
@@ -764,7 +768,7 @@ pub(crate) fn terminals(s: &Source<'_>) -> Vec<Row> {
                 )
                 .set("potential_type", ptype)
                 .set("state", state)
-                .set("bridge", bridge.map(|(label, _, _)| label.clone()))
+                .set("bridge", non_empty(bridged.join(", ")))
                 .set("rail_bonded", term.rail_bonded)
                 .set("page_id", page)
                 .set("cell", cell);

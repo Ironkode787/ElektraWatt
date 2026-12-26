@@ -447,7 +447,12 @@ fn choosing_commits_one_command() {
         item: item(lib, "FX-BRG-1"),
     };
     let cmd = s
-        .part_pick_command(&PartTarget::BridgePart { terminals: vec![t1] }, &bridge)
+        .part_pick_command(
+            &PartTarget::BridgePart {
+                terminals: vec![(t1, 1)],
+            },
+            &bridge,
+        )
         .unwrap();
     assert_eq!(
         (cmd.name.as_str(), &cmd.params["path"]),
@@ -476,7 +481,12 @@ fn choosing_commits_one_command() {
         item: item(lib, "FX-MCB-1P"),
     };
     assert!(matches!(
-        s.part_pick_command(&PartTarget::BridgePart { terminals: vec![t1] }, &wrong),
+        s.part_pick_command(
+            &PartTarget::BridgePart {
+                terminals: vec![(t1, 1)]
+            },
+            &wrong
+        ),
         Err(ApiError::Strip(_))
     ));
 }

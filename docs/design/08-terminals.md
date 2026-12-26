@@ -259,6 +259,12 @@ are joined already, by BR1 (1 to 4)").
 the others stay joined, and the bridge passes that terminal from then on. A bridge left with one terminal goes, so
 selecting every terminal of a bridge removes it.
 
+**Which bridge of a block.** Each level of a block is bridged on its own (§6.3), so a terminal alone does not say which
+bridge is meant. A selected symbol, and a row of the Terminal strips table, is one level: its bridge is that level's in
+the menu, the messages, the Bridge row, Take out of the bridge and the choice of a part. A block selected whole is on
+every bridge it has ("BR1, BR2"), and Take out of the bridge takes it out of them all. A refused move of terminals and
+the message of a deleted one name each bridge by its own level's numbers.
+
 **What the check keeps** (EW-TERM-004, invariant CI-06 of §3.1). A bridge stays on one strip and between terminals; a
 group lies on one shaft; and two groups of one shaft do not reach over each other, because two combs do not fit one
 behind the other in one shaft: the spans from the first to the last terminal of each do not overlap. The finding names

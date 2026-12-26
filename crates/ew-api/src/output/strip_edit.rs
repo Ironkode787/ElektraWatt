@@ -9,7 +9,7 @@
 //!   unknown members; a part covering no terminal is dropped); the other groups stay verbatim; for a non-empty L, each
 //!   run of E consecutive in the strip's terminal order becomes a group L, merged with a directly adjacent part
 //!   labelled L that has no unknown members; the list is sorted by `from_seq` (stable). An empty L only removes.
-//! - **Bridge parts**: the part of the bridge group of each terminal is set on the group's carrier
+//! - **Bridge parts**: the part of the bridge group of each terminal at its level is set on the group's carrier
 //!   (`overrides.wire_part`), the part text resolved among the `accessory` parts; an empty text clears it.
 //! - **Accessories**: one `fields.set` of `strip.accessories` per strip, kept sorted by `after_seq` (stable);
 //!   an accessory's part text is resolved among the part kinds of its kind ([`accessory_part_kinds`]), and offered
@@ -78,8 +78,8 @@ pub enum StripEdit {
     },
     /// The part of the bridges of `terminals`; `""` clears it.
     BridgePart {
-        /// The terminal devices.
-        terminals: Vec<Uuid>,
+        /// The terminal devices, each with the level whose bridge is meant (1 for a terminal of one level).
+        terminals: Vec<(Uuid, u8)>,
         /// The part text.
         part: String,
     },
@@ -339,15 +339,17 @@ struct Work {
 }
 
 /// One bridge group as the page description lists it: its label `BR<n>` and its terminals in (`seq`, ID)
-/// order, each as its device and its printed name `<strip>:<designation>`.
+/// order, each as its device, the level the bridge is at on it and its printed name `<strip>:<designation>`.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct BridgeRow {
     /// `BR<n>`, numbered as the terminal diagrams and the strip editor number them.
     pub label: String,
     /// The strip device.
     pub strip: Uuid,
-    /// The terminals: (device, `-X1031:1`).
-    pub terminals: Vec<(Uuid, String)>,
+    /// The terminals: (device, level, `-X1031:1`).
+    pub terminals: Vec<(Uuid, u8, String)>,
+    /// The bridge connections of the group.
+    pub connections: Vec<Uuid>,
     /// Whether the group has its part (a bridge without one goes to the workshop as TBD).
     pub has_part: bool,
     /// The strip's tag (`-X1022`).
@@ -355,6 +357,22 @@ pub struct BridgeRow {
     /// The designations it joins but the last, the last, and those it passes (`BridgeGroup::designations`;
     /// the last empty for a bridge over neighbours).
     pub designations: (String, String, String),
+}
+
+impl BridgeRow {
+    /// Whether the bridge joins the terminal device `terminal` at `level` ([`ew_derive::BridgeGroup::joins`]).
+    pub fn joins(&self, terminal: Uuid, level: u8) -> bool {
+        self.terminals
+            .iter()
+            .any(|(t, l, _)| *t == terminal && *l == level)
+    }
+
+    /// The terminals it joins, the strip named once: `-X1021:1, 2, 3`.
+    pub fn words(&self) -> String {
+        let (head, last, _) = &self.designations;
+        let sep = if head.is_empty() { "" } else { ", " };
+        format!("{}:{head}{sep}{last}", self.strip_tag)
+    }
 }
 
 impl Session {
@@ -402,18 +420,33 @@ impl Session {
                 let terminals = g
                     .terminals
                     .iter()
-                    .map(|t| (t.as_uuid(), format!("{strip_tag}:{}", g.designation(&q, *t))))
+                    .map(|t| {
+                        let level = g.levels.get(t).copied().unwrap_or(1);
+                        (
+                            t.as_uuid(),
+                            level,
+                            format!("{strip_tag}:{}", g.designation(&q, *t)),
+                        )
+                    })
                     .collect();
                 BridgeRow {
                     label,
                     strip: strip.as_uuid(),
                     terminals,
+                    connections: g.connections.iter().map(|c| c.as_uuid()).collect(),
                     has_part: g.part.is_some(),
                     designations: g.designations(&q),
                     strip_tag,
                 }
             })
             .collect()
+    }
+
+    /// What a bridge over the terminals `at`, each at a level, would join and pass ([`BridgeRow::designations`]); `None`
+    /// where they are not terminals of one strip.
+    pub fn bridge_over(&self, at: &[(Uuid, u8)]) -> Option<(String, String, String)> {
+        let at = at.iter().map(|(t, level)| (Id::from_uuid(*t), *level)).collect();
+        ew_derive::bridge_over(&self.query(), &at)
     }
 
     /// The strips a terminal can go to, each with its tag, in natural tag order (Properties ▸ Terminal strip and Move
@@ -1228,12 +1261,12 @@ pub(crate) fn relabel(
     out
 }
 
-/// On the working copies: the part of the bridge group of every terminal, on its carrier.
+/// On the working copies: the part of the bridge group of every terminal at its level, on the group's carrier.
 fn bridge_part(
     q: &Q,
     cx: &dyn ParseCx,
     work: &mut Work,
-    terminals: &[Uuid],
+    terminals: &[(Uuid, u8)],
     part: &str,
 ) -> Result<(), StripEditError> {
     let value = if part.trim().is_empty() {
@@ -1242,9 +1275,9 @@ fn bridge_part(
         json!({ "copy": resolve(cx, part, BRIDGE_PART_KINDS)? })
     };
     let groups = ew_derive::bridge_groups(q);
-    for t in terminals {
+    for (t, level) in terminals {
         let id: Id<Device> = Id::from_uuid(*t);
-        let Some((_, _, g)) = groups.iter().find(|(_, _, g)| g.terminals.contains(&id)) else {
+        let Some((_, _, g)) = groups.iter().find(|(_, _, g)| g.joins(id, *level)) else {
             return Err(StripEditError::Refused(key!("table-no-bridge")));
         };
         let carrier = g.carrier.as_uuid();

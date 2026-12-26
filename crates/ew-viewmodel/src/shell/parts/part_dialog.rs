@@ -902,13 +902,12 @@ impl Area<State> {
                 accessory: None,
             });
         }
-        // A bridge by one of its terminals (a new bridge's toast): the part of its group, as its Bridge part cell gives.
+        // A bridge by one of its terminals and the level it is at (a new bridge's toast): the part of its group, as its
+        // Bridge part cell gives.
         if let Some(terminal) = or_return!(string_param(p, "bridge")) {
-            let group = terminal.parse::<Uuid>().ok().and_then(|t| {
-                self.project_session()?
-                    .bridges()
-                    .into_iter()
-                    .find(|g| g.terminals.iter().any(|(d, _)| *d == t))
+            let group = crate::navigators::table::deck(terminal).and_then(|(t, level)| {
+                let bridges = self.project_session()?.bridges();
+                bridges.into_iter().find(|g| g.joins(t, level))
             });
             let Some(group) = group else {
                 return failed(key!("error-bad-param"), &["bridge"]);
@@ -917,7 +916,7 @@ impl Area<State> {
             return self.open_part_chooser(Target {
                 text: strings::format(key!("part-choose-target-bridge"), &[&label]),
                 target: PartTarget::BridgePart {
-                    terminals: group.terminals.iter().map(|(d, _)| *d).collect(),
+                    terminals: group.terminals.iter().map(|(d, l, _)| (*d, *l)).collect(),
                 },
                 tag: None,
                 function: None,

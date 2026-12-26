@@ -33,8 +33,8 @@ pub enum PartTarget {
     },
     /// The bridge part of terminals (the strip editor's Bridge part cell).
     BridgePart {
-        /// The terminal devices.
-        terminals: Vec<Uuid>,
+        /// The terminal devices, each with the level whose bridge is meant (`StripEdit::BridgePart`).
+        terminals: Vec<(Uuid, u8)>,
     },
     /// The part of one accessory of a strip (the strip editor's accessory Part cell).
     AccessoryPart {

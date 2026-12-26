@@ -235,3 +235,288 @@ fn a_bridge_on_the_second_deck_is_named_by_that_deck() {
     let bridges: Vec<String> = rows(&s).into_iter().map(|(_, b, _)| b).collect();
     assert_eq!(bridges, ["", "BR1", "", "BR1 passes", "", "BR1"]);
 }
+
+/// A person's own bridge parts, one for each deck.
+const LOWER: &str = "MY-BRG-LOWER";
+const UPPER: &str = "MY-BRG-UPPER";
+
+/// Presses Choose bridge part… on the last toast and picks `part`.
+fn choose_offered(s: &mut ShellModel, part: &str) {
+    let toast = s.toast().cloned().expect("the bridge toast");
+    done(
+        s,
+        "notifications.run",
+        json!({"entry": toast.serial, "action": "choose_bridge_part"}),
+    );
+    pick(s, part);
+}
+
+/// Picks `part` in the open part dialog.
+fn pick(s: &mut ShellModel, part: &str) {
+    done(s, "part.pick", json!({"part": part}));
+    if s.property_grid().card().is_some() {
+        done(s, "preview.apply", json!({}));
+    }
+}
+
+/// The symbols of deck `level` of the first and the third block.
+fn deck(symbols: &[(String, u8)], level: u8) -> [String; 2] {
+    let at: Vec<&String> = (symbols.iter())
+        .filter(|(_, l)| *l == level)
+        .map(|(r, _)| r)
+        .collect();
+    [at[0].clone(), at[2].clone()]
+}
+
+/// The three blocks with a bridge on each deck over the second block, each with a part of his own, chosen from the toast
+/// of its bridge; and the Terminal strips table open.
+fn a_bridge_on_each_deck(tmp: &Tmp) -> (ShellModel, Vec<(String, u8)>) {
+    let (mut s, symbols) = blocks(tmp);
+    for number in [LOWER, UPPER] {
+        done(&mut s, "parts.new", json!({"start": "accessory"}));
+        for (field, value) in [("manufacturer", "Example"), ("part_number", number)] {
+            done(&mut s, "parts.field", json!({"field": field, "value": value}));
+        }
+        done(&mut s, "parts.save", json!({}));
+        done(&mut s, "parts.back", json!({}));
+    }
+    for (level, part) in [(1, LOWER), (2, UPPER)] {
+        done(&mut s, "select.set", json!({"ids": deck(&symbols, level)}));
+        done(&mut s, "strip.bridge", json!({}));
+        choose_offered(&mut s, part);
+    }
+    done(&mut s, "navigator.show", json!({"kind": "strips"}));
+    done(&mut s, "navigator.table", json!({"kind": "strips", "on": true}));
+    (s, symbols)
+}
+
+/// The Bridge and the Bridge part cell of every row of the Terminal strips table, a row per deck.
+fn bridged(s: &ShellModel) -> Vec<(String, String)> {
+    let t = s.nav(NavKind::Strips).and_then(|n| n.table()).expect("the table");
+    let col = |key: &str| t.columns.iter().position(|c| c.key == key).expect("the column");
+    (t.nodes.iter().filter(|n| n.key.contains("terminal:")))
+        .map(|n| {
+            (
+                n.cells[col("bridge")].clone(),
+                n.cells[col("bridge_part")].clone(),
+            )
+        })
+        .collect()
+}
+
+/// What [`bridged`] reads with the bridges `lower` and `upper` on the two decks, each its name and its part.
+fn both(lower: [&str; 2], upper: [&str; 2]) -> Vec<(String, String)> {
+    let row = |[name, part]: [&str; 2]| (name.to_owned(), part.to_owned());
+    let over = |[name, _]: [&str; 2]| {
+        let passes = (!name.is_empty()).then(|| format!("{name} passes"));
+        (passes.unwrap_or_default(), String::new())
+    };
+    vec![
+        row(lower),
+        row(upper),
+        over(lower),
+        over(upper),
+        row(lower),
+        row(upper),
+    ]
+}
+
+/// The part chosen for the bridge of the upper deck is that bridge's, from the toast, in the Bridge part cell and in the
+/// part dialog of that cell; the lower deck's bridge keeps its own, which it lost to the upper's (doc 08 §6.3). One undo
+/// takes each choice back.
+#[test]
+fn the_part_chosen_for_the_upper_decks_bridge_leaves_the_lower_decks() {
+    let tmp = Tmp::new("bridge-deck-part");
+    let (mut s, _) = a_bridge_on_each_deck(&tmp);
+    let as_made = both(["BR1", LOWER], ["BR2", UPPER]);
+    assert_eq!(bridged(&s), as_made, "from the toasts");
+    let upper = rows(&s)[1].0.clone();
+    done(
+        &mut s,
+        "table.set",
+        json!({"kind": "strips", "column": "bridge_part", "value": LOWER, "rows": [upper]}),
+    );
+    assert_eq!(bridged(&s), both(["BR1", LOWER], ["BR2", LOWER]), "in the cell");
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(bridged(&s), as_made, "one undo");
+    done(
+        &mut s,
+        "table.set",
+        json!({"kind": "strips", "column": "bridge_part", "value": "", "rows": [upper]}),
+    );
+    assert_eq!(bridged(&s), both(["BR1", LOWER], ["BR2", ""]), "cleared");
+    done(
+        &mut s,
+        "table.cell",
+        json!({"kind": "strips", "row": upper, "column": "bridge_part"}),
+    );
+    done(&mut s, "part.choose", json!({}));
+    let dialog = s.describe();
+    assert!(
+        dialog.contains("dialog \"A part for the bridge -1X1 BR2\""),
+        "{dialog}"
+    );
+    pick(&mut s, UPPER);
+    assert_eq!(bridged(&s), as_made, "from the dialog");
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(bridged(&s), both(["BR1", LOWER], ["BR2", ""]), "one undo");
+}
+
+/// Take out of the bridge on one deck leaves the other deck's bridge and its part, whichever deck it is; a block selected
+/// whole leaves both. One undo puts both bridges and their parts back.
+#[test]
+fn taking_one_deck_out_of_its_bridge_leaves_the_other_decks_bridge() {
+    let tmp = Tmp::new("bridge-deck-out");
+    let (mut s, symbols) = a_bridge_on_each_deck(&tmp);
+    let as_made = both(["BR1", LOWER], ["BR2", UPPER]);
+    // The one that is left is the strip's first bridge now.
+    let left = [both(["", ""], ["BR1", UPPER]), both(["BR1", LOWER], ["", ""])];
+    for (level, left) in [1, 2].into_iter().zip(left) {
+        done(&mut s, "select.set", json!({"ids": deck(&symbols, level)}));
+        done(&mut s, "strip.unbridge", json!({}));
+        assert_eq!(common::toast(&s), "Took 2 terminals out of their bridges.");
+        assert_eq!(bridged(&s), left, "deck {level} out");
+        done(&mut s, "edit.undo", json!({}));
+        assert_eq!(bridged(&s), as_made, "one undo");
+    }
+    done(&mut s, "select.set", json!({"refs": ["tag:-1X1:1"]}));
+    done(&mut s, "strip.unbridge", json!({}));
+    assert_eq!(bridged(&s), both(["", ""], ["", ""]), "the whole block out");
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(bridged(&s), as_made, "one undo");
+}
+
+/// A block deleted from its strip says of the bridge of each deck, by that deck's numbers, whether it is gone or what it
+/// still joins: the lower one joined the first and the third block, the upper one all three.
+#[test]
+fn a_deleted_block_says_what_is_left_of_each_decks_bridge() {
+    let tmp = Tmp::new("bridge-deck-delete");
+    let (mut s, symbols) = a_bridge_on_each_deck(&tmp);
+    let upper: Vec<&String> = (symbols.iter())
+        .filter(|(_, l)| *l == 2)
+        .map(|(r, _)| r)
+        .collect();
+    done(&mut s, "select.set", json!({"ids": upper}));
+    done(&mut s, "strip.bridge", json!({}));
+    let first = rows(&s)[0].0.clone();
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "strips", "keys": [first]}),
+    );
+    let (action, params) = s.shortcut_action("table.clear");
+    done(&mut s, action, params);
+    let said = common::toast(&s);
+    for words in [
+        "The bridge over -1X1:1, 5 is gone.",
+        "The bridge over -1X1:2, 4, 6 now joins -1X1:4, 6.",
+    ] {
+        assert!(said.contains(words), "{words}: {said}");
+    }
+}
+
+/// With a bridge on each deck, every place that names the bridge of a selected symbol names its deck's: the menu's label
+/// and the toast (2 and 6 over 4), the refusal to bridge it again and the Bridge row of Properties. A block taken whole
+/// is on both, as `ew sql` lists it.
+#[test]
+fn every_place_names_the_bridge_of_the_deck_selected() {
+    let tmp = Tmp::new("bridge-deck-names");
+    let (mut s, symbols) = blocks(&tmp);
+    let words = ["1 and 5", "2 and 6"].into_iter().zip(["3", "4"]);
+    for (level, (joined, over)) in [1, 2].into_iter().zip(words) {
+        done(&mut s, "select.set", json!({"ids": deck(&symbols, level)}));
+        let menu = canvas_menu(&s, MenuSpot::Object, None);
+        let label = menu
+            .iter()
+            .find(|i| i.id == "strip.bridge")
+            .map(|i| i.label.clone());
+        assert_eq!(label, Some(format!("Bridge terminals {joined} (passes {over})")));
+        done(&mut s, "strip.bridge", json!({}));
+        assert_eq!(
+            common::toast(&s),
+            format!("Bridged {joined} of -1X1; the bridge passes {over}.")
+        );
+    }
+    let ew_viewmodel::shell::Outcome::Refused { reason } = s.dispatch("strip.bridge", &json!({})) else {
+        panic!("bridged twice")
+    };
+    let again = reason.english();
+    assert!(
+        again.starts_with("Bridge BR2 joins -1X1:2 and -1X1:6 already"),
+        "{again}"
+    );
+    done(&mut s, "props.show", json!({"on": true}));
+    let row = |s: &ShellModel| {
+        let sheet = s.property_grid().sheet().expect("the sheet");
+        let mut rows = sheet.sections.iter().flat_map(|x| &x.rows);
+        let r = rows
+            .find(|r| r.key == "device/derived.bridge")
+            .expect("the Bridge row");
+        let ew_viewmodel::ew_api::output::RowValue::One { text, .. } = &r.value else {
+            panic!("{:?}", r.value)
+        };
+        (text.clone(), r.note.as_ref().map(ew_viewmodel::strings::render))
+    };
+    let named = |name: &str, note: &str| (name.to_owned(), Some(note.to_owned()));
+    assert_eq!(row(&s), named("BR2", "Joins 2 and 6, passes 4."));
+    done(&mut s, "select.set", json!({"ids": deck(&symbols, 1)}));
+    assert_eq!(row(&s), named("BR1", "Joins 1 and 5, passes 3."));
+    done(&mut s, "select.set", json!({"refs": ["tag:-1X1:1"]}));
+    assert_eq!(row(&s), ("BR1, BR2".to_owned(), None));
+    done(&mut s, "file.save", json!({}));
+    let (session, _) = Session::open_read_only(&tmp.0.join("new.ew"), "test").expect("the project");
+    let sql = session.sql_projection(None).expect("the projection builds");
+    let set = (sql
+        .reader(ew_viewmodel::ew_api::sql::Profile::EW_SQL)
+        .expect("a reader"))
+    .query("SELECT bridge FROM api_v1_terminal ORDER BY seq")
+    .expect("the terminals");
+    let bridge: Vec<String> = set.rows.iter().map(|r| r[0].text()).collect();
+    assert_eq!(bridge, ["BR1, BR2", "", "BR1, BR2"]);
+}
+
+/// A move that a bridge of the upper deck refuses names the terminals by that deck's numbers: one that would put a block
+/// inside the bridge, and one that would take a block of it to another strip.
+#[test]
+fn a_move_refused_for_the_upper_decks_bridge_says_its_numbers() {
+    let tmp = Tmp::new("bridge-deck-move");
+    let (mut s, symbols) = blocks(&tmp);
+    let two: Vec<&String> = (symbols.iter())
+        .filter(|(_, l)| *l == 2)
+        .map(|(r, _)| r)
+        .collect();
+    done(&mut s, "select.set", json!({"ids": two[..2]}));
+    done(&mut s, "strip.bridge", json!({}));
+    let block = |s: &ShellModel, n: usize| {
+        let t = tables(s);
+        let rep = t
+            .reps
+            .iter()
+            .find(|r| r.id.to_string() == *two[n])
+            .expect("the symbol");
+        rep.device.expect("its terminal").to_string()
+    };
+    let (first, second, third) = (block(&s, 0), block(&s, 1), block(&s, 2));
+    let mut refused = |params: serde_json::Value| {
+        failed(
+            &mut s,
+            "command.run",
+            json!({"cmd": "terminal.move", "params": params}),
+        )
+    };
+    let inside = refused(json!({"terminals": [third], "before": second}));
+    assert!(
+        inside.contains("(terminals 2, 4)") && inside.contains("before terminal 2 or after terminal 4"),
+        "{inside}"
+    );
+    let away = refused(json!({"terminals": [first]}));
+    assert!(
+        away.contains("(terminals 2, 4)") && away.contains("remove terminal 2 from the group"),
+        "{away}"
+    );
+    let other = refused(json!({"terminals": [first], "new_strip": true}));
+    assert!(
+        other.contains("BR1, which joins terminals 2 and 4 of -1X1"),
+        "{other}"
+    );
+}

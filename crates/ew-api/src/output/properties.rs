@@ -915,20 +915,33 @@ fn terminal_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid], built: &mut Vec<Buil
     built.splice(at..at, rows);
 }
 
-/// The Bridge row of terminals (doc 08 §6.5): the label of the bridge each is joined by (`BR3`), and under it, where
-/// they share one, what it joins and passes ("Joins 1 and 3, passes 2"), or that none is bridged. Bridge terminals and
+/// The Bridge row of terminals (doc 08 §6.5): the label of the bridge each is joined by (`BR3`; of a block its selected
+/// symbol's level, of a block taken whole every level's, `BR1, BR2`), and under it, where they share one, what it joins and passes ("Joins 1 and 3, passes 2"), or that none is bridged. Bridge terminals and
 /// Take out of the bridge are the row's menu (the window's).
 fn bridge_row(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid], depth: u8) -> Built {
     let groups = ew_derive::bridge_groups(q);
-    let of = |t: &Uuid| {
-        let t: Id<Device> = Id::from_uuid(*t);
-        groups.iter().find(|(_, _, g)| g.terminals.contains(&t))
+    let of = |t: &Uuid| -> Vec<&String> {
+        let id: Id<Device> = Id::from_uuid(*t);
+        let decks: Vec<u8> = (cx.decks.iter().filter(|(d, _)| d == t))
+            .map(|(_, l)| *l)
+            .collect();
+        let joins = |g: &ew_derive::BridgeGroup| match decks.as_slice() {
+            [] => g.terminals.contains(&id),
+            decks => decks.iter().any(|l| g.joins(id, *l)),
+        };
+        (groups.iter().filter(|(_, _, g)| joins(g)))
+            .map(|(label, _, _)| label)
+            .collect()
+    };
+    let named = |labels: Vec<&String>| {
+        let labels: Vec<&str> = labels.into_iter().map(String::as_str).collect();
+        (!labels.is_empty()).then(|| Value::String(labels.join(", ")))
     };
     let per: Vec<(Option<Value>, Provenance)> = targets
         .iter()
         .map(|t| {
             (
-                of(t).map(|(label, _, _)| Value::String(label.clone())),
+                named(of(t)),
                 Provenance::Derived {
                     via: text!("via-strip-bridges"),
                 },
@@ -948,10 +961,11 @@ fn bridge_row(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid], depth: u8) -> Built {
         actions: Vec::new(),
     });
     row.row.depth = depth;
-    let found: BTreeSet<Option<&String>> = targets.iter().map(|t| of(t).map(|(l, _, _)| l)).collect();
-    row.row.note = match found.into_iter().collect::<Vec<_>>().as_slice() {
-        [None] => Some(text!("props-bridge-none")),
-        [Some(label)] => groups.iter().find(|(l, _, _)| l == *label).map(|(_, _, g)| {
+    let found: BTreeSet<Vec<&String>> = targets.iter().map(of).collect();
+    let found: Vec<Vec<&String>> = found.into_iter().collect();
+    row.row.note = match found.iter().map(Vec::as_slice).collect::<Vec<_>>().as_slice() {
+        [[]] => Some(text!("props-bridge-none")),
+        [[label]] => groups.iter().find(|(l, _, _)| l == *label).map(|(_, _, g)| {
             let (head, last, passed) = g.designations(q);
             if passed.is_empty() {
                 text!("props-bridge-joins", head, last)
@@ -1264,7 +1278,14 @@ impl Session {
                 return picked_together(first, sheets.collect());
             }
         }
-        let cx = SheetCx::new(&q, self);
+        let mut cx = SheetCx::new(&q, self);
+        cx.decks = (ids.iter())
+            .filter_map(|id| {
+                let rep = q.reps().get(Id::from_uuid(*id))?;
+                let device = q.functions().get(*rep.functions.first()?)?.device?;
+                Some((device.as_uuid(), ew_derive::rep_level(&q, rep)?))
+            })
+            .collect();
         let source = cx.source.clone();
         let rev = self.world().rev.0;
         let languages = q

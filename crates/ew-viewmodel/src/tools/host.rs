@@ -328,8 +328,8 @@ pub struct RemovedTerminals {
     pub words: String,
     /// The number of each part they had.
     pub parts: Vec<String>,
-    /// Each bridge that joined one of them: the terminals it joined, by name and by ID.
-    pub bridges: Vec<(String, Vec<ew_api::output::Uuid>)>,
+    /// Each bridge that joined one of them: the terminals it joined, by name and by ID and level.
+    pub bridges: Vec<(String, Vec<(ew_api::output::Uuid, u8)>)>,
 }
 
 /// A commit's result line, said in the toast once the page tables show the result.

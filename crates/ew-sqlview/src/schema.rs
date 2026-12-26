@@ -484,7 +484,7 @@ pub const TERMINAL: View = View {
         ),
         t(
             "bridge",
-            "the label of the bridge the terminal belongs to (\"BR1\"); NULL without one",
+            "the label of the bridge the terminal belongs to (\"BR1\"; of a block bridged on more levels each, \"BR1, BR2\"); NULL without one",
         ),
         i("rail_bonded", "1 when the terminal is bonded to the rail"),
         t(

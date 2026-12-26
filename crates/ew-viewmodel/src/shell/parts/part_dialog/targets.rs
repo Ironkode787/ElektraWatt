@@ -5,7 +5,7 @@
 
 use super::{Target, parse_items};
 use crate::key;
-use crate::navigators::table::{accessory_index, derived_of, strip_route};
+use crate::navigators::table::{accessory_index, derived_of, row_deck, strip_route};
 use crate::shell::Frame;
 use crate::shell::parts::State;
 use crate::shell::parts::dialogs::PartsDialog;
@@ -13,7 +13,7 @@ use crate::shell::what_picker::purposes;
 use crate::shell::whole::Area;
 use crate::shell::{Dialog, Outcome, failed};
 use crate::strings;
-use ew_api::output::{NavKind, NavRole, Uuid, accessory_part_kinds};
+use ew_api::output::{NavKind, NavNode, NavRole, Uuid, accessory_part_kinds};
 use ew_api::{AssignMode, PartOffer, PartTarget};
 use serde_json::Value;
 
@@ -37,16 +37,17 @@ impl Area<State> {
             Some(p) if p.starts_with("accessory_part:") || p.starts_with("choice:") => Some("accessory_part"),
             _ => None,
         })?;
-        let mut terminals: Vec<Uuid> = nav
+        let mut rows: Vec<&NavNode> = nav
             .marked()
             .iter()
             .filter_map(|k| nav.node_of(k))
-            .filter(|(_, n)| n.role == NavRole::Terminal)
-            .filter_map(|(_, n)| n.records.first().copied())
+            .map(|(_, n)| n)
+            .filter(|n| n.role == NavRole::Terminal)
             .collect();
-        if terminals.is_empty() && cursor.role == NavRole::Terminal {
-            terminals.extend(cursor.records.first().copied());
+        if rows.is_empty() && cursor.role == NavRole::Terminal {
+            rows.push(cursor);
         }
+        let terminals: Vec<Uuid> = rows.iter().filter_map(|n| n.records.first().copied()).collect();
         let strip_label = cursor
             .parent
             .and_then(strip_node)
@@ -64,7 +65,9 @@ impl Area<State> {
                     .and_then(|i| cursor.cells.get(i).cloned())
                     .unwrap_or_default();
                 Some(Target {
-                    target: PartTarget::BridgePart { terminals },
+                    target: PartTarget::BridgePart {
+                        terminals: rows.iter().filter_map(|n| row_deck(&n.key)).collect(),
+                    },
                     text: strings::format(
                         key!("part-choose-target-bridge"),
                         &[&format!("{strip_label} {bridge}")],

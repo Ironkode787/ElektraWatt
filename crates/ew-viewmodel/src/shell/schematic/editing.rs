@@ -645,9 +645,8 @@ impl Area<State> {
         let now = session.bridges();
         for (was, members) in &r.bridges {
             let left: Vec<String> = (now.iter())
-                .map(|b| b.terminals.iter().map(|(t, _)| *t).collect::<Vec<_>>())
-                .filter(|b| b.iter().any(|t| members.contains(t)))
-                .map(|b| session.terminals_in_words(&b))
+                .filter(|b| members.iter().any(|(t, level)| b.joins(*t, *level)))
+                .map(ew_api::output::BridgeRow::words)
                 .collect();
             out.push(if left.is_empty() {
                 strings::format(key!("toast-terminals-removed-bridge"), &[was])
