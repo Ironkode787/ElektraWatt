@@ -1178,3 +1178,36 @@ fn a_voltage_emptied_in_the_file_takes_ac_or_dc_with_it() {
         .expect("L1");
     assert_eq!((l1.voltage, l1.env.ac_dc.clone()), (None, None));
 }
+
+/// A list and a table exported to CSV from the window open in a spreadsheet of the project's mark: in a comma project
+/// `;` stands between the fields and `,` in the numbers (`excel-nl`); a preset named takes its own.
+#[test]
+fn a_csv_from_the_window_takes_the_project_s_decimal_mark() {
+    let tmp = Tmp::new("export-mark");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "101");
+    let out = tmp.0.join("out");
+    std::fs::create_dir_all(&out).unwrap();
+    done(
+        &mut shell,
+        "command.run",
+        json!({"cmd": "project.settings.set",
+            "params": {"member": "languages", "value": {"source": "en-GB", "decimal_separator": "comma"}}}),
+    );
+    done(&mut shell, "lists.wires", json!({}));
+    done(&mut shell, "navigator.show", json!({"kind": "connections"}));
+    done(&mut shell, "navigator.table", json!({"kind": "connections", "on": true}));
+    let read = |file: &Path| std::fs::read_to_string(file).unwrap();
+    for (action, name) in [("lists.export", "wires.csv"), ("navigator.export_table", "table.csv")] {
+        let file = out.join(name);
+        done(&mut shell, action, json!({"path": text(&file)}));
+        let csv = read(&file);
+        assert!(csv.lines().next().is_some_and(|l| l.contains(';')), "{name}: {csv}");
+        // A cross-section alone in its field (a part number holds a point in every file).
+        assert!(csv.contains(";0,75;") && !csv.contains(";0.75;"), "{name}: {csv}");
+    }
+    let file = out.join("english.csv");
+    let named = json!({"path": text(&file), "preset": "excel-en"});
+    done(&mut shell, "navigator.export_table", named);
+    let csv = read(&file);
+    assert!(csv.contains(",0.75,") && !csv.contains(",\"0,75\","), "{csv}");
+}

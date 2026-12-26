@@ -159,15 +159,17 @@ impl Frame {
         Some((key, row_keys, columns))
     }
 
-    /// The table of navigator `kind`'s view, cut to its rows and columns on show.
-    fn restricted_table(&self, kind: NavKind) -> Result<Table, Outcome> {
+    /// The table of navigator `kind`'s view, cut to its rows and columns on show, as a CSV in `preset` holds it
+    /// (`None`: a workbook's).
+    fn restricted_table(&self, kind: NavKind, preset: Option<Preset>) -> Result<Table, Outcome> {
         let (Some((key, rows, columns)), Some(project)) = (self.shown_table(kind), &self.project) else {
             return Err(Outcome::refused(key!("reason-table-off")));
         };
-        let full = project
-            .session
-            .table_export(&key)
-            .map_err(|_| failed(key!("error-nav-no-export"), &[kind.word()]))?;
+        let full = match preset {
+            Some(preset) => project.session.table_export_csv(&key, preset),
+            None => project.session.table_export(&key),
+        }
+        .map_err(|_| failed(key!("error-nav-no-export"), &[kind.word()]))?;
         let picked: Vec<usize> = columns
             .iter()
             .filter_map(|k| full.columns.iter().position(|c| c.key == *k))
@@ -196,7 +198,8 @@ impl Frame {
 
     /// `navigator.export_table {path?, format?, preset?, replace?, wait?}`: the focused navigator's table on show as a
     /// job writing `path` (XLSX, or CSV with `format: csv` or a `.csv` name) through its hidden sibling. A CSV takes
-    /// the preset `excel-en` unless `preset` names another; `ew` writes no `id` column and is refused.
+    /// the spreadsheet preset of the project's decimal mark ([`Preset::spreadsheet`]) unless `preset` names another;
+    /// `ew` writes no `id` column and is refused.
     pub(crate) fn act_export_table(&mut self, p: &Map<String, Value>) -> Outcome {
         let kind = or_return!(self.file_table_kind());
         let path = match string_param(p, "path") {
@@ -243,16 +246,17 @@ impl Frame {
         if path.exists() && !replace {
             return Outcome::refused(key!("reason-file-exists"));
         }
-        let table = or_return!(self.restricted_table(kind));
+        let preset = csv.then(|| preset.unwrap_or_else(|| Preset::spreadsheet(project.session.decimal_comma())));
+        let table = or_return!(self.restricted_table(kind, preset));
         let Some(project) = &self.project else {
             return Outcome::Done;
         };
         let rev = project.session.world().rev.0;
         let epoch = project.epoch;
-        let file = if csv {
+        let file = if let Some(preset) = preset {
             TableFile::Csv {
                 table,
-                options: CsvOptions::preset(preset.unwrap_or(Preset::ExcelEn)),
+                options: CsvOptions::preset(preset),
             }
         } else {
             // No creation date, as `ew export table` without `SOURCE_DATE_EPOCH`; `_ew`'s `rev` is this revision.

@@ -265,7 +265,8 @@ impl Area<State> {
         }
         let csv = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("csv"));
         let format = if csv {
-            ListFormat::Csv(CsvOptions::preset(Preset::ExcelEn))
+            let preset = Preset::spreadsheet(project.session.decimal_comma());
+            ListFormat::Csv(CsvOptions::preset(preset))
         } else {
             ListFormat::Xlsx(project.session.workbook_meta(None).date)
         };

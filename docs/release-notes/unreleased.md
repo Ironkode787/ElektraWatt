@@ -117,3 +117,4 @@ change here.
 - behaviour-change: The search in Parts narrows the rows of an imported set, also a refused row by its number or description. It did nothing there.
 - behaviour-change: A table of the window, and what Ctrl+C copies from it, writes the project's decimal mark. A Dutch project that sets no separator showed `1.5` where its pages print `1,5`.
 - behaviour-change: A CSV's decimal mark goes with its preset. `ew` (also the files in a release's archive and the rework list), `excel-en` and `rfc4180` have a point in every project, `excel-nl` a comma. `ew export` of a comma project mixed both in one file.
+- behaviour-change: Export list… and Export table… write a CSV file in the project's decimal mark: a comma project's with `;` between the fields and `,` in the numbers, which a Dutch spreadsheet opens as columns and numbers.
