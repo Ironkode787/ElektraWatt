@@ -43,8 +43,8 @@ names, the release notes' link and the row Released) and the latest dossier name
 [the release procedure](../../README.md) §6. `SECURITY.md` names 0.5.x as the supported line already.
 
 Of the checklist, a review of the threat model (RC-01), SQLite's own list (RC-03) and the manual tests (RC-05) are not
-done. Of the milestone's acceptance test, one criterion of the intake is to be run again and the comparison of the air
-per double stroke is not made.
+done. Of the milestone's acceptance test, one criterion of the intake is not met as worded (the checklist of the
+second candidate says what is left, FT-3042 to FT-3044) and the comparison of the air per double stroke is not made.
 
 ## 4. The go
 
