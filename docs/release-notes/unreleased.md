@@ -16,9 +16,6 @@ from this file on both branches. From then on a fix to a candidate writes its li
 change here.
 
 - text-change: While a rubber band is drawn the hint line says what it takes: to the right only what lies wholly inside, to the left all it touches.
-- behaviour-change: A new terminal gets the number one above the highest on its strip, also from Place, Terminal… and Add terminal, which offered the lowest free number. A strip 1, 2, 20 goes on with 21. Type a number to fill a gap.
-- behaviour-change: A strip numbered 01, 02 goes on with 03 everywhere, also in the Terminal strips table, in a block of levels, on a move to another strip and in the number a finding proposes.
-- behaviour-change: A terminal without a label in a QElectroTech project is numbered after the labelled terminals of its strip. It took its place in the drawing as its number, which another terminal could have already.
 - behaviour-change: The pointer holds a regulator, an air supply, a silencer and every other symbol without a pin's line through its insertion point by its middle; it hung right of and under the pointer.
 - behaviour-change: The symbol on the pointer shows the number of each of its pins.
 - behaviour-change: A wire that taps a line is wired before the rest of that line, so the wire list follows the order in which the taps stand on it, not the order in which they were drawn; Junction sequence… still changes it, and a junction drawn before keeps its order.
@@ -205,3 +202,6 @@ change here.
 - behaviour-change: A supply plate with a position number stays the supply of its valve terminal. It moves with the terminal's box, and the terminal no longer draws a second supply over it. A plate of several pieces is drawn in the box by the piece with ports 1, 3 and 5, not by its first piece.
 - behaviour-change: A supply plate counts as the supply of a valve terminal only when it has a port for the supply or an exhaust. Without one the terminal draws its own supply end, and dropping such a plate on the terminal no longer adds it.
 - behaviour-change: A supply plate with a valve of its own, such as a shut-off valve with a coil, is the supply of its valve terminal. The box drew the supply end as missing, and the check said that no compressed air reaches the valves (EW-FL-010) with a tube at the plate.
+- behaviour-change: A new terminal gets the number one above the highest on its strip, also from Place, Terminal… and Add terminal, which offered the lowest free number. A strip 1, 2, 20 goes on with 21. Type a number to fill a gap.
+- behaviour-change: A strip numbered 01, 02 goes on with 03 everywhere, also in the Terminal strips table, in a block of levels, on a move to another strip and in the number a finding proposes.
+- behaviour-change: A terminal without a label in a QElectroTech project is numbered after the labelled terminals of its strip. It took its place in the drawing as its number, which another terminal could have already.
