@@ -240,7 +240,8 @@ fn the_cut_list_says_at_its_head_what_a_tubes_piece_holds() {
 /// with every length typed they do not.
 #[test]
 fn the_cut_list_says_at_its_head_that_a_tubes_length_is_an_estimate() {
-    const WORDS: &str = "is an estimate from the project for the two locations. Measure the tube before it is cut";
+    const WORDS: &str =
+        "is an estimate from the project for the two locations. Measure the tube before it is cut";
     let mut s = common::sample();
     let lines_typed: Vec<String> = {
         let q = s.query();

@@ -263,7 +263,10 @@ fn a_block_whose_rows_do_not_derive_draws_its_reason() {
     let q = s.query();
     let (texts, findings) = tables(&q, "101");
     assert!(findings.is_empty(), "{findings:?}");
-    assert_eq!(texts, ["Not computed: this list is not available in this version"]);
+    assert_eq!(
+        texts,
+        ["Not computed: this list is not available in this version"]
+    );
 }
 
 /// The tables layer of the page with the embedded legend does not depend on the record order.
