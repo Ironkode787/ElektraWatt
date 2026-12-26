@@ -1719,7 +1719,15 @@ impl Said for TablesError {
                     ew_l10n::render::size_words(lang, *limit)
                 )
             }
-            TablesError::Unreadable { file, error } => format!("{file}: {error}; nothing was imported"),
+            TablesError::Unreadable { file, error } => {
+                let head = format!("{file}: {error}");
+                let tail = if head.ends_with('.') {
+                    "Nothing was imported."
+                } else {
+                    "nothing was imported"
+                };
+                ew_l10n::listed(&[head.as_str(), tail])
+            }
             TablesError::Library(e) => format!("starter content: {e}"),
         }
     }
@@ -1848,7 +1856,13 @@ impl std::fmt::Display for CreateError {
             ),
             CreateError::Model(e) => write!(f, "the imported records do not make a project: {e}"),
             CreateError::Write { path, error } => {
-                write!(f, "{}: {error}; nothing was written", path.display())
+                let head = format!("{}: {error}", path.display());
+                let tail = if head.ends_with('.') {
+                    "Nothing was written."
+                } else {
+                    "nothing was written"
+                };
+                f.write_str(&ew_l10n::listed(&[head.as_str(), tail]))
             }
         }
     }

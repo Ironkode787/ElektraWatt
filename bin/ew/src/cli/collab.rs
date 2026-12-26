@@ -144,18 +144,21 @@ fn run_git_setup_with(a: &GitSetupArgs, cwd: &Path, ew: &str, terminal: bool, io
                     }
                     // The error names the path that failed.
                     Err(e) => {
-                        io.error(format_args!("{e}; nothing was changed"));
+                        io.error(super::io::with_outcome(&e, "nothing was changed"));
                         return 2;
                     }
                 }
                 if let Err(e) = probe_hook(&hooks, &hook) {
-                    io.error(format_args!("{e}; nothing was changed"));
+                    io.error(super::io::with_outcome(&e, "nothing was changed"));
                     return 2;
                 }
                 Some(hooks)
             }
             Err(e) => {
-                io.error(format_args!("the hooks directory: {e}; nothing was changed"));
+                io.error(super::io::with_outcome(
+                    format_args!("the hooks directory: {e}"),
+                    "nothing was changed",
+                ));
                 return 2;
             }
         }

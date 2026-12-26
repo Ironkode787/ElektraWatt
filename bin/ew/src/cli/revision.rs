@@ -179,7 +179,7 @@ pub(super) fn approve_revision(
     let gate = match session.release_gate(&label, items) {
         Ok(g) => g,
         Err(e) => {
-            io.error(format_args!("{e}; nothing was approved"));
+            io.error(super::io::with_outcome(&e, "nothing was approved"));
             return 1;
         }
     };
@@ -237,7 +237,7 @@ pub(super) fn approve_revision(
             let listing: String = list.iter().map(finding_line).collect();
             let _ = io.out.write_all(listing.as_bytes());
         }
-        io.error(format_args!("{e}; nothing was approved"));
+        io.error(super::io::with_outcome(&e, "nothing was approved"));
         return 1;
     }
     save_revision(session, &format!("approved revision {label} as {role}"), io)
@@ -298,7 +298,7 @@ pub(super) fn release_revision(
         }
         Ok(_) => {}
         Err(e) => {
-            io.error(format_args!("{e}; nothing was released"));
+            io.error(super::io::with_outcome(&e, "nothing was released"));
             return release_exit(&e);
         }
     }
@@ -314,7 +314,7 @@ pub(super) fn release_revision(
             return 1;
         }
         Err(e) => {
-            io.error(format_args!("{e}; nothing was released"));
+            io.error(super::io::with_outcome(&e, "nothing was released"));
             return release_exit(&e);
         }
     };
@@ -518,7 +518,7 @@ pub(super) fn withdraw_revision(
         "reason": reason,
     }));
     if let Err(e) = session.execute(&cmd) {
-        io.error(format_args!("{e}; nothing was withdrawn"));
+        io.error(super::io::with_outcome(&e, "nothing was withdrawn"));
         return 1;
     }
     save_revision(session, &format!("withdrew revision {label}"), io)

@@ -148,7 +148,10 @@ pub(super) fn run_route(a: &RouteArgs, io: &mut Io<'_>) -> i32 {
             && let Some(params) = plan.params.clone()
         {
             if let Err(e) = session.execute(&params) {
-                io.error(format_args!("folio {folio}: {e}; nothing was saved"));
+                io.error(super::io::with_outcome(
+                    format_args!("folio {folio}: {e}"),
+                    "nothing was saved",
+                ));
                 return 2;
             }
             changed = true;
@@ -157,7 +160,7 @@ pub(super) fn run_route(a: &RouteArgs, io: &mut Io<'_>) -> i32 {
     }
     let saved = changed && !a.dry_run;
     if saved && let Err(e) = session.save() {
-        io.error(format_args!("{e}; nothing was saved"));
+        io.error(super::io::with_outcome(&e, "nothing was saved"));
         return 2;
     }
     session.close();
@@ -185,7 +188,10 @@ fn route_cabinet(mut session: ew_api::Session, folio: &str, a: &RouteArgs, io: &
     let (card, preview) = match session.cabinet_route(folio, false) {
         Some(Ok(planned)) => planned,
         Some(Err(e)) => {
-            io.error(format_args!("folio {folio}: {e}; nothing was saved"));
+            io.error(super::io::with_outcome(
+                format_args!("folio {folio}: {e}"),
+                "nothing was saved",
+            ));
             return 2;
         }
         None => return 2,
@@ -256,11 +262,14 @@ fn route_cabinet(mut session: ew_api::Session, folio: &str, a: &RouteArgs, io: &
     let mut saved = false;
     if !a.dry_run && (!routed.is_empty() || card.gone > 0) {
         if let Err(e) = session.commit(preview) {
-            io.error(format_args!("folio {folio}: {e}; nothing was saved"));
+            io.error(super::io::with_outcome(
+                format_args!("folio {folio}: {e}"),
+                "nothing was saved",
+            ));
             return 2;
         }
         if let Err(e) = session.save() {
-            io.error(format_args!("{e}; nothing was saved"));
+            io.error(super::io::with_outcome(&e, "nothing was saved"));
             return 2;
         }
         saved = true;

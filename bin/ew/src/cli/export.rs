@@ -859,9 +859,9 @@ pub(super) fn run_extract(a: &ExtractArgs, io: &mut Io<'_>) -> i32 {
     let archive = match ew_api::ewz::read_file(&vfs, &a.file) {
         Ok(r) => r,
         Err(e) => {
-            io.error(format_args!(
-                "{}: the .ewz is refused: {e}; nothing was written",
-                a.file.display()
+            io.error(super::io::with_outcome(
+                format_args!("{}: the .ewz is refused: {e}", a.file.display()),
+                "nothing was written",
             ));
             return 2;
         }

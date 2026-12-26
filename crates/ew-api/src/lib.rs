@@ -389,7 +389,7 @@ pub use ew_ids::SystemSource;
 /// ([`SessionOptions::ids`]).
 pub use ew_ids::{EntropyError, UnixTime};
 /// A text by key: the window renders it in its language, the CLI prints its English.
-pub use ew_l10n::{Text, TextArg};
+pub use ew_l10n::{Text, TextArg, listed};
 
 /// The text files of the session, of `ew-commands` and of `ew-derive` (the words of the domain's kinds), whose texts
 /// reach a front end, as (language, the file's text): the window loads them beside its own.

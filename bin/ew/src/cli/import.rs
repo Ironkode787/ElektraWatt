@@ -1029,7 +1029,7 @@ pub(super) fn run_import_csv(a: &ImportCsvArgs, io: &mut Io<'_>) -> i32 {
                 (0, true)
             }
             Err(e @ CreateError::Model(_)) => {
-                io.error(format_args!("{e}; nothing was written"));
+                io.error(super::io::with_outcome(&e, "nothing was written"));
                 (1, false)
             }
             Err(e) => {

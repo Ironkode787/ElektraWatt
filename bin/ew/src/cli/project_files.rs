@@ -525,7 +525,10 @@ fn repair_refusal(dir: &Path, e: &RepairError) -> String {
             "{d}: the repair's save failed: {error}; the backup {} stays; run `ew fmt --repair` again",
             backup.path.display()
         )),
-        other => error_line(format_args!("{d}: {other}; nothing was written")),
+        other => error_line(super::io::with_outcome(
+            format_args!("{d}: {other}"),
+            "nothing was written",
+        )),
     }
 }
 
@@ -535,7 +538,7 @@ fn fmt_refusal(e: &FmtError) -> String {
         FmtError::Save(ew_api::SaveError::Incomplete { .. }) => error_line(format_args!(
             "{e}; the new generation is decided and completes at the next open"
         )),
-        _ => error_line(format_args!("{e}; nothing was written")),
+        _ => error_line(super::io::with_outcome(e, "nothing was written")),
     }
 }
 
@@ -997,15 +1000,16 @@ fn replay_refusal(e: &ew_api::RecoverError) -> (i32, String) {
         ),
         ew_api::RecoverError::Replay(ew_api::ReplayError::Invalid(why)) => (
             1,
-            error_line(format_args!(
-                "the journal does not replay: {}; the journal is kept and nothing was saved",
-                printable(why)
+            error_line(super::io::with_outcome(
+                format_args!("the journal does not replay: {}", printable(why)),
+                "the journal is kept and nothing was saved",
             )),
         ),
         ew_api::RecoverError::Io(e) => (
             2,
-            error_line(format_args!(
-                "the replay cannot be journalled: {e}; the journal is kept and nothing was saved"
+            error_line(super::io::with_outcome(
+                format_args!("the replay cannot be journalled: {e}"),
+                "the journal is kept and nothing was saved",
             )),
         ),
         ew_api::RecoverError::Nothing => (2, error_line("no journal to replay; nothing was saved")),

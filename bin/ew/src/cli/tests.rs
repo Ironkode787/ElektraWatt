@@ -55,6 +55,18 @@ fn printable_escapes_the_bidirectional_controls() {
     assert_eq!(super::printable("Jürgen \u{1b}"), "Jürgen \\u{1b}");
 }
 
+#[test]
+fn with_outcome_writes_a_sentence_after_a_full_stop() {
+    assert_eq!(
+        super::io::with_outcome("folio 101: Move it onto the grid.", "nothing was saved"),
+        "folio 101: Move it onto the grid. Nothing was saved."
+    );
+    assert_eq!(
+        super::io::with_outcome("permission denied", "nothing was saved"),
+        "permission denied; nothing was saved"
+    );
+}
+
 /// A batch's summary cell never ends early at a bar of the text, and two files that share a stem (any case) get two
 /// folders.
 #[test]

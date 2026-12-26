@@ -154,6 +154,21 @@ macro_rules! errln {
 
 pub(crate) use {err, errln, out, outln};
 
+/// Joins an error message and its outcome (`"nothing was saved"`) through [`ew_api::listed`], writing the outcome as a
+/// sentence of its own when `head` ends with a full stop.
+pub(crate) fn with_outcome(head: impl std::fmt::Display, outcome: &str) -> String {
+    let head = head.to_string();
+    let tail = if head.ends_with('.') {
+        let mut chars = outcome.chars();
+        chars.next().map_or_else(String::new, |c| {
+            format!("{}{}.", c.to_uppercase(), chars.as_str())
+        })
+    } else {
+        outcome.to_owned()
+    };
+    ew_api::listed(&[head.as_str(), tail.as_str()])
+}
+
 impl Io<'_> {
     /// Prints [`super::error_line`] on the standard error.
     pub(crate) fn error(&mut self, text: impl std::fmt::Display) {

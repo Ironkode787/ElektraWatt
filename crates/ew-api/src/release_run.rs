@@ -454,17 +454,17 @@ impl fmt::Display for ReleaseError {
                 "the git tag {tag} exists already; a release never moves a tag (delete it, or discard the incomplete \
                  release)"
             ),
-            ReleaseError::Git(e) => write!(f, "{e}; nothing was released"),
+            ReleaseError::Git(e) => f.write_str(&outcome_after(e, "nothing was released")),
             ReleaseError::Save(e) => write!(f, "the save failed: {e}"),
             ReleaseError::Generation(e) => write!(f, "the saved generation could not be read back: {e}"),
             ReleaseError::Output(e) => write!(f, "the PDF could not be written: {e}"),
             ReleaseError::Archive(e) => e.fmt(f),
             ReleaseError::Write(e) => e.fmt(f),
-            ReleaseError::Tag(e) => write!(f, "{e}; the archive of this run was removed"),
-            ReleaseError::Stamp(e) => write!(
-                f,
-                "the stamp was refused: {e}; the archive and tag of this run were removed"
-            ),
+            ReleaseError::Tag(e) => f.write_str(&outcome_after(e, "the archive of this run was removed")),
+            ReleaseError::Stamp(e) => f.write_str(&outcome_after(
+                format_args!("the stamp was refused: {e}"),
+                "the archive and tag of this run were removed",
+            )),
             ReleaseError::Unsettled(e) => write!(
                 f,
                 "the release is saved, but the session could not take its stamp ({e}); reopen the project"
@@ -1946,6 +1946,21 @@ impl Session {
     }
 }
 
+/// Joins a failure message and its outcome through [`ew_l10n::listed`], writing the outcome as a sentence of its own
+/// when `head` ends with a full stop.
+fn outcome_after(head: impl fmt::Display, outcome: &str) -> String {
+    let head = head.to_string();
+    let tail = if head.ends_with('.') {
+        let mut chars = outcome.chars();
+        chars.next().map_or_else(String::new, |c| {
+            format!("{}{}.", c.to_uppercase(), chars.as_str())
+        })
+    } else {
+        outcome.to_owned()
+    };
+    ew_l10n::listed(&[head.as_str(), tail.as_str()])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1966,6 +1981,30 @@ mod tests {
             checks::SHIPPED_PACK_VERSION.parse::<Ident>().is_ok(),
             "pack version {:?}",
             checks::SHIPPED_PACK_VERSION
+        );
+    }
+
+    #[test]
+    fn stamp_refusal_separates_the_outcome_sentence() {
+        let err = ReleaseError::Stamp(CmdError::rejected(
+            "revision.release",
+            text!("error-part-length", "abc"),
+        ));
+        let shown = err.to_string();
+        assert!(!shown.contains(".;"), "{shown}");
+        assert!(
+            shown.ends_with(". The archive and tag of this run were removed."),
+            "{shown}"
+        );
+        let clause = ReleaseError::Stamp(CmdError::rejected(
+            "revision.release",
+            text!("refusal-revision-release-direct"),
+        ));
+        assert!(
+            clause
+                .to_string()
+                .ends_with("; the archive and tag of this run were removed"),
+            "{clause}"
         );
     }
 }

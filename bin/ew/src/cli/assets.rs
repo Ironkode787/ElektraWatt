@@ -73,7 +73,7 @@ pub(super) fn run_assets_purge_with(
     let plan = match session.purge_preview() {
         Ok(plan) => plan,
         Err(e) => {
-            io.error(format_args!("{e}; nothing was removed"));
+            io.error(super::io::with_outcome(&e, "nothing was removed"));
             session.close();
             return refused(&e);
         }
