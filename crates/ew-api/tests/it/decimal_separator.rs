@@ -10,8 +10,8 @@ use crate::common;
 use ew_api::Session;
 use ew_api::output::{NavKind, RowValue};
 use ew_api::output::{
-    CsvOptions, ListFormat, PageTableOf, Preset, RowExport, RowsFormat, RowsOutput, list_output,
-    row_output,
+    CellOutcome, CsvOptions, ImportTableOptions, ListFormat, PageTableOf, Preset, RowExport, RowsFormat,
+    RowsOutput, list_output, row_output, table_csv,
 };
 use ew_derive::PageOrder;
 use ew_schema::DecimalSeparator;
@@ -259,4 +259,28 @@ fn the_pages_write_the_project_s_decimal_mark() {
         let with_comma = number.replace('.', ",");
         assert!(comma.iter().any(|t| says(t, &with_comma)), "{with_comma}");
     }
+}
+
+/// The Connections of a comma project go out through `excel-nl` with commas and read back unchanged, and a
+/// cross-section changed there with a comma is applied.
+#[test]
+fn the_connections_round_trip_through_excel_nl_in_a_comma_project() {
+    let (mut project, records, lib) = common::sample_records();
+    project.settings.formatting.decimal_separator = Some(DecimalSeparator::Comma);
+    let s = common::session_of(project, records, lib);
+    let key = s.navigator_table_key("connections", None).expect("the key");
+    let table = s.table_export_csv(&key, Preset::ExcelNl).expect("the table");
+    let csv = table_csv(&table, &CsvOptions::preset(Preset::ExcelNl));
+    assert!(csv.contains(";0,75;"), "{csv}");
+    let options = ImportTableOptions {
+        table: Some(key),
+        ..ImportTableOptions::default()
+    };
+    let same = s.table_import(csv.as_bytes(), &options).expect("the file reads back");
+    assert!(same.command.is_none(), "{:?}", same.cells);
+    let changed = csv.replacen(";0,75;", ";1,5;", 1);
+    let import = s.table_import(changed.as_bytes(), &options).expect("the file reads back");
+    let outcomes: Vec<_> = import.cells.iter().map(|c| c.outcome).collect();
+    assert_eq!(outcomes, [CellOutcome::Applied], "{:?}", import.cells);
+    assert!(import.command.is_some());
 }
