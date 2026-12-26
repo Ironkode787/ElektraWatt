@@ -307,9 +307,10 @@ installed library's symbol by its key as well as by its address, before its firs
   of Delete in the Pages list names them and offers **Delete these devices too**, off by default. One function says which
   those are, for that card, for `page.delete` with `delete_devices` and for Delete on a page (`left_undrawn`). A symbol
   of one of its functions draws a device, the wires its cores are on draw a cable too
-  ([08](08-numbering-terminals-cables.md) §7.8), and a PLC or a strip is drawn by what its modules and terminals are
-  drawn by. The card marks a device that stands in a cabinet, whose place goes with it, and says of a device that
-  another record still needs that it stays, and which record.
+  ([08](08-numbering-terminals-cables.md) §7.8), a strip is drawn by what its terminals are drawn by, and a PLC without a
+  symbol of its own by what its modules are drawn by. The card marks a device that stands in a cabinet, whose place goes
+  with it, and says of a device that another record still needs that it stays, and which record. So a PLC whose own
+  symbols go stays while one of its modules does.
 - **Delete on a page takes the wires drawn to the deleted symbols**: Delete (`edit.delete_selection`) also deletes, in the same step, every
   connection on the page that ends at a connection point the deleted symbols draw, so no connection stays whose end's
   symbol went; the toast counts them. A terminal it leaves drawn by no symbol stays in its strip and the lists (a

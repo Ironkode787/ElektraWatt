@@ -100,22 +100,27 @@ fn sample_devices(tmp: &Tmp, s: &mut ShellModel) -> BTreeMap<Uuid, String> {
         .collect()
 }
 
+/// The card of a delete of the pages `folios`, marked in the Pages list.
+fn delete_pages(s: &mut ShellModel, folios: &[&str]) {
+    done(s, "navigator.show", json!({"kind": "pages"}));
+    for folio in folios {
+        let rows = s.page_rows();
+        let row = (s.navigator_rows().into_iter())
+            .find(|r| matches!(r.kind, RowKind::Page(i) if rows[i].folio == *folio))
+            .expect("the page's row");
+        done(s, "pages.row", json!({"key": row.key}));
+        done(s, "navigator.mark", json!({"kind": "pages"}));
+    }
+    done(s, "navigator.delete", json!({"kind": "pages"}));
+}
+
 /// Deletes the pages `folios` of the sample with the card's tick, after the card named `named` among the devices; then
 /// none of `named` is left in the project, and one undo brings the project's devices back.
 fn ticked_delete_takes(folios: &[&str], named: &[&str]) {
     let tmp = Tmp::new("page-delete-sample");
     let mut s = tmp.sample_in(Mode::Gui, true, "101");
     let before = sample_devices(&tmp, &mut s);
-    done(&mut s, "navigator.show", json!({"kind": "pages"}));
-    for folio in folios {
-        let rows = s.page_rows();
-        let row = (s.navigator_rows().into_iter())
-            .find(|r| matches!(r.kind, RowKind::Page(i) if rows[i].folio == *folio))
-            .expect("the page's row");
-        done(&mut s, "pages.row", json!({"key": row.key}));
-        done(&mut s, "navigator.mark", json!({"kind": "pages"}));
-    }
-    done(&mut s, "navigator.delete", json!({"kind": "pages"}));
+    delete_pages(&mut s, folios);
     let line = describe_line(&s, "  only here").expect("the card names the devices");
     let names: Vec<&str> = (line.split('"').nth(1).unwrap().split(", "))
         .map(|n| n.split(" (").next().unwrap())
@@ -156,4 +161,23 @@ fn a_cable_on_no_other_page_is_named_and_goes_with_the_tick() {
 #[test]
 fn a_plc_whose_modules_all_go_is_named_and_goes_with_the_tick() {
     ticked_delete_takes(&["104", "105"], &["-104A1", "-104A1-A1", "-104A1-A2"]);
+}
+
+/// -201K1 loses its last symbol, and its module -201K1-K1 stays on 105.1: it cannot go, and the card says so.
+#[test]
+fn a_plc_whose_symbols_go_while_a_module_stays_is_said_to_stay() {
+    let tmp = Tmp::new("page-delete-stays");
+    let mut s = tmp.sample_in(Mode::Gui, true, "101");
+    delete_pages(&mut s, &["104", "105", "201"]);
+    let line = describe_line(&s, "  stays").expect("the card says what stays");
+    assert!(
+        line.contains("-201K1 stays, because ") && line.contains("-201K1-K1 "),
+        "{line}"
+    );
+    let named = describe_line(&s, "  only here").expect("the devices that can go");
+    assert!(
+        !named.contains("-201K1 ") && !named.contains("-201K1,"),
+        "{named}"
+    );
+    s.shutdown();
 }

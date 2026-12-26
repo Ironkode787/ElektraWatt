@@ -5,8 +5,8 @@
 //! `delete_devices`, for the card of a delete of pages and for Delete on a page.
 //!
 //! A symbol of one of its functions draws a device, and a cable is drawn by the wires its cores are on too
-//! (`cable_connects`, doc 08 §7.8). A PLC, a valve terminal or a strip is drawn by what its modules, children and
-//! terminals are drawn by.
+//! (`cable_connects`, doc 08 §7.8). A strip is drawn by what its terminals are drawn by, and a PLC or a valve terminal
+//! that has no symbol of its own by what its modules are drawn by.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -44,14 +44,17 @@ pub fn left_undrawn(model: &Model, keys: &[AnyKey]) -> Result<LeftUndrawn, Model
             *drawn.entry(id).or_default() |= !removed.contains(&(Kind::Connection, wire.cast()));
         }
     }
-    // What draws a module or a terminal draws its PLC or its strip.
+    // What draws a terminal draws its strip. What draws a module draws its PLC, unless that has a symbol of its own:
+    // it is not drawn once that goes, and the modules that stay still need it.
+    let own: BTreeSet<Id<Device>> = drawn.keys().copied().collect();
     let mut under: Vec<(Id<Device>, bool)> = drawn.iter().map(|(d, stays)| (*d, *stays)).collect();
     while let Some((id, stays)) = under.pop() {
         let Some(device) = q.devices().get(id) else {
             continue;
         };
         let strip = device.aspects.terminal.as_ref().map(|t| t.strip);
-        for over in [device.parent, strip].into_iter().flatten() {
+        let parent = device.parent.filter(|p| !own.contains(p));
+        for over in [parent, strip].into_iter().flatten() {
             // Walked on only where it says something new, so that a hostile parent cycle ends.
             if drawn.get(&over).is_none_or(|had| stays && !had) {
                 drawn.insert(over, stays);
