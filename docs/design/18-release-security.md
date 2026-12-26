@@ -373,8 +373,9 @@ flowchart LR
 - **Default.** Every crate carries `#![forbid(unsafe_code)]`.
 - **Allowlist** (target for 1.0; `unsafe-allowlist.toml` is not in the repository during the alpha): `ew-render2d`,
   `ew-render3d`, `ew-render-cpu` (if needed), the app shell's platform glue (print adapters over `windows`/`objc2`,
-  crash-handler installation), `ew-step-worker` and the planned `ew-sysprobe` (process liveness and start time for the
-  stale-lock rule and peak resident memory for the performance gate, over `windows-sys` and `libc`). The test-only
+  crash-handler installation), `ew-step-worker` and `ew-sysprobe` (process liveness and start time for the
+  lock rule over `windows-sys` on Windows and safe `/proc` on Linux; peak resident memory for the performance gate
+  and the macOS probe are not built yet). The test-only
   crates that never ship in release artefacts, such as `ew-testkit`, are allowlisted for the counting `GlobalAlloc`
   (§3.12) only (NFR-SEC-04); CI-R-09 asserts their absence from release graphs.
 - **Lint** (target). An xtask lint compares crate roots and `unsafe` occurrences against the allowlist. Every `unsafe`
@@ -382,7 +383,9 @@ flowchart LR
 - **Native code.** It is limited to bundled SQLite in process and OCCT out of process.
 
 Crate roots carry `#![forbid(unsafe_code)]` where they declare it. `ew-print` (`src/windows.rs`) uses
-`unsafe` for the Windows print adapters and the system's open call of a file or an address (`ShellExecuteW`), each
+`unsafe` for the Windows print adapters and the system's open call of a file or an address (`ShellExecuteW`),
+`ew-sysprobe` (`src/lib.rs`, Windows only; `#![cfg_attr(not(windows), forbid(unsafe_code))]`) uses `unsafe` for the
+Win32 process-query calls (`OpenProcess`, `GetExitCodeProcess`, `GetProcessTimes`, `CloseHandle`), each
 block with its `SAFETY:` comment, and `ew-testkit` holds the counting
 `GlobalAlloc` of the `hostile_corpus` test binary (`tests/hostile_corpus/alloc.rs`); the library keeps `forbid`. No lint
 checks that no other file uses `unsafe`.

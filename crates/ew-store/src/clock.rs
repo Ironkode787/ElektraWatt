@@ -86,7 +86,13 @@ pub fn rfc3339(t: SystemTime) -> String {
 /// Parses an RFC 3339 UTC timestamp in whole seconds (`2026-10-17T07:42:10Z`), as [`rfc3339`] writes it.
 pub fn parse_rfc3339(s: &str) -> Option<SystemTime> {
     let b = s.as_bytes();
-    if b.len() != 20 || b[4] != b'-' || b[7] != b'-' || b[10] != b'T' || b[13] != b':' || b[16] != b':' || b[19] != b'Z'
+    if b.len() != 20
+        || b[4] != b'-'
+        || b[7] != b'-'
+        || b[10] != b'T'
+        || b[13] != b':'
+        || b[16] != b':'
+        || b[19] != b'Z'
     {
         return None;
     }
@@ -105,7 +111,9 @@ pub fn parse_rfc3339(s: &str) -> Option<SystemTime> {
     let secs = days
         .checked_mul(86_400)?
         .checked_add(hour * 3_600 + min * 60 + sec)?;
-    u64::try_from(secs).ok().map(|s| UNIX_EPOCH + Duration::from_secs(s))
+    u64::try_from(secs)
+        .ok()
+        .map(|s| UNIX_EPOCH + Duration::from_secs(s))
 }
 
 /// The date `(year, month, day)` of the day `days` after 1970-01-01 (before it when negative), by the proleptic

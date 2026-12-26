@@ -139,11 +139,14 @@ fn the_second_of_two_projects_is_chosen_and_recovered() {
     settle(&mut h);
     h.key_press(Key::Enter);
     settle(&mut h);
-    assert!(h.state().shell().startup_offer().is_none());
-    match h.state().shell().dialog() {
-        Some(ew_viewmodel::shell::Dialog::Recovery { name, .. }) => assert_eq!(*name, second),
-        other => panic!("the recovery of {second}, not {other:?}"),
-    }
+    let shell = h.state().shell();
+    assert!(shell.startup_offer().is_none());
+    // Recover in the start-up offer replays directly without a second dialog.
+    assert_eq!(shell.dialog(), None);
+    assert_eq!(shell.access(), Some(ew_viewmodel::shell::AccessMode::Edit));
+    assert!(shell.is_dirty());
+    assert_eq!(shell.project_name(), Some(second.as_str()));
+    assert!(shell.page_labels().iter().any(|l| l == "996"));
     h.state_mut().shell_mut().shutdown();
 }
 

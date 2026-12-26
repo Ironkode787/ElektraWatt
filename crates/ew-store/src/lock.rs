@@ -31,7 +31,6 @@ use serde_json::Value;
 use crate::clock::{Clock, parse_rfc3339, rfc3339};
 use crate::vfs::{Vfs, join};
 use ew_format::{LOCK, STALE_LOCK_PREFIX};
-pub use ew_sysprobe::ProcessState;
 
 /// The heartbeat interval (doc 05 §7.2).
 pub const HEARTBEAT: Duration = Duration::from_secs(5 * 60);
@@ -214,6 +213,20 @@ impl Identity {
     }
 }
 
+/// What the OS says about a process on this host.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ProcessState {
+    /// Running; with its start time where the platform reports one.
+    Alive {
+        /// The start time, if known.
+        started: Option<SystemTime>,
+    },
+    /// Not running.
+    Dead,
+    /// The platform gives no answer.
+    Unknown,
+}
+
 /// Process liveness for the same-host standing rule (doc 05 §7.4).
 pub trait ProcessProbe: Send + Sync + fmt::Debug {
     /// The state of process `pid` on this host.
@@ -226,7 +239,11 @@ pub struct OsProbe;
 
 impl ProcessProbe for OsProbe {
     fn probe(&self, pid: u32) -> ProcessState {
-        ew_sysprobe::probe(pid)
+        match ew_sysprobe::probe(pid) {
+            ew_sysprobe::ProcessState::Alive { started } => ProcessState::Alive { started },
+            ew_sysprobe::ProcessState::Dead => ProcessState::Dead,
+            ew_sysprobe::ProcessState::Unknown => ProcessState::Unknown,
+        }
     }
 }
 
@@ -344,10 +361,18 @@ impl Lock<'_> {
     ) -> Standing {
         let old = modified.is_some_and(|m| now.duration_since(m).is_ok_and(|age| age > self.stale_after));
         let Some(record) = record else {
-            return if old { Standing::Unsure } else { Standing::Elsewhere };
+            return if old {
+                Standing::Unsure
+            } else {
+                Standing::Elsewhere
+            };
         };
         if record.host != self.me.host {
-            return if old { Standing::Unsure } else { Standing::Elsewhere };
+            return if old {
+                Standing::Unsure
+            } else {
+                Standing::Elsewhere
+            };
         }
         // Same host: this very process under another session is live only when the start time matches; a
         // different start time with our own PID is a leftover from before this process started.
@@ -362,9 +387,12 @@ impl Lock<'_> {
             ProcessState::Dead => Standing::Dead,
             ProcessState::Unknown => Standing::Unsure,
             ProcessState::Alive { started: None } => Standing::Here,
-            ProcessState::Alive { started: Some(started) } => {
-                let reused = parse_rfc3339(&record.pid_started)
-                    .is_some_and(|recorded| started.duration_since(recorded).is_ok_and(|d| d > PID_REUSE_SKEW));
+            ProcessState::Alive {
+                started: Some(started),
+            } => {
+                let reused = parse_rfc3339(&record.pid_started).is_some_and(|recorded| {
+                    started.duration_since(recorded).is_ok_and(|d| d > PID_REUSE_SKEW)
+                });
                 if reused { Standing::Dead } else { Standing::Here }
             }
         }

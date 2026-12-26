@@ -728,7 +728,7 @@ fn a_leftover_journal_is_discarded_from_the_banner() {
     assert!(h.state().shell().can_discard_journal());
     // The banner and the recovery dialog say it.
     assert!(
-        h.query_all_by_label_contains("unsaved changes from a session that ended")
+        h.query_all_by_label_contains("changes that were never saved")
             .next()
             .is_some()
     );

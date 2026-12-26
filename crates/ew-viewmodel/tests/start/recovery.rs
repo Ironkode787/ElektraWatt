@@ -598,7 +598,8 @@ fn recover_when_taken_meanwhile_names_in_use_and_keeps_the_journal() {
     // Another live session opens the project while the recovery dialog is up.
     let mut holder_opts = StoreOptions::new("0.0.0-test");
     holder_opts.state_dir = None;
-    let (holder, report) = Session::open(&dir, holder_opts, SessionOptions::default(), Recovery::Keep).unwrap();
+    let (holder, report) =
+        Session::open(&dir, holder_opts, SessionOptions::default(), Recovery::Keep).unwrap();
     assert_eq!(report.access, ew_api::Access::Edit);
 
     let state = [tmp.0.join("config").join("state")];

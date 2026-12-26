@@ -42,8 +42,8 @@ Libraries are `.ewlib` text directories in the project format at every tier
 tiers above except the project row, which is `ew-store`'s. The system tier is the compiled-in starter, the compiled-in
 generic starter parts `ew-starter-parts` (a `.ewlib` whose files are compiled in; a directory of the same ID replaces
 it) and `content/libraries/*.ewlib`; community, company (settings' paths) and user follow. Reading applies the project
-loader's limits, writing puts `library.json` last, and the library lock follows §7.4 (a stale lock is taken over only
-on explicit confirmation). The derived index is as described, one SQLite FTS5 file per user in the cache directory;
+loader's limits, writing puts `library.json` last, and the library lock follows §7.4 (a dead same-host lock is
+replaced automatically; an unsure lock is taken over only on explicit confirmation). The derived index is as described, one SQLite FTS5 file per user in the cache directory;
 writes to the system and community tiers are refused.
 
 ### 13.2 Embedding

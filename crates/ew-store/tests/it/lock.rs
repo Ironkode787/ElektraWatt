@@ -293,7 +293,9 @@ fn who_may_write() {
             opener_pid: 1002,
             opener_started: rec_start,
             age: 61 * MIN,
-            probe: ProcessState::Alive { started: Some(rec_start) },
+            probe: ProcessState::Alive {
+                started: Some(rec_start),
+            },
             standing: Standing::Here,
             edit_plain: false,
             edit_take_over: false,
@@ -404,7 +406,9 @@ fn who_may_write() {
             opener_pid: 1002,
             opener_started: rec_start,
             age: 61 * MIN,
-            probe: ProcessState::Alive { started: Some(rec_start) },
+            probe: ProcessState::Alive {
+                started: Some(rec_start),
+            },
             standing: Standing::Unsure,
             edit_plain: false,
             edit_take_over: true,
@@ -434,7 +438,9 @@ fn who_may_write() {
             opener_pid: 1002,
             opener_started: rec_start,
             age: 61 * MIN,
-            probe: ProcessState::Alive { started: Some(rec_start) },
+            probe: ProcessState::Alive {
+                started: Some(rec_start),
+            },
             standing: Standing::Unsure,
             edit_plain: false,
             edit_take_over: true,
@@ -533,7 +539,10 @@ fn two_takeovers_one_winner() {
     let mut c_opts = s.opts(1003, "<other host>", &[]);
     c_opts.take_over = true;
     let c = Store::open(&s.project, c_opts).unwrap();
-    assert!(matches!(c.report.access, Access::ReadOnly(ReadOnlyReason::LockedBy(_))));
+    assert!(matches!(
+        c.report.access,
+        Access::ReadOnly(ReadOnlyReason::LockedBy(_))
+    ));
     assert_eq!(s.lock_record(), a_record, "C did not take the lock");
     assert_eq!(std::fs::read(&target).unwrap(), b"winner");
 }

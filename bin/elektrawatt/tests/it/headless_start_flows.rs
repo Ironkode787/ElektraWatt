@@ -217,7 +217,7 @@ fn the_journal_of_an_earlier_session_is_discarded_by_a_script() {
         steps[0]["state"]["banner"]
             .as_str()
             .unwrap()
-            .contains("unsaved changes")
+            .contains("changes that were never saved")
     );
     assert_eq!(steps[1]["outcome"], "failed");
     let steps = run_ok(

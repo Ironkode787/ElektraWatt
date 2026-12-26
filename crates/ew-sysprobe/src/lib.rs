@@ -204,6 +204,10 @@ mod tests {
         let pid = child.id();
 
         let state = probe(pid);
+        #[allow(
+            clippy::disallowed_methods,
+            reason = "test verifies OS process creation time is not in the future relative to the host wall clock"
+        )]
         let after = SystemTime::now();
         match state {
             ProcessState::Alive { started: Some(t) } => {

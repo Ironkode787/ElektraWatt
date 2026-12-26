@@ -1150,9 +1150,7 @@ fn locked_banner(info: &ew_api::LockInfo) -> Banner {
             }
             _ => Banner::of(key!("banner-locked-in-use"), &[]),
         },
-        ew_api::Standing::Unsure | ew_api::Standing::Dead => {
-            Banner::of(key!("banner-locked-unsure"), &[])
-        }
+        ew_api::Standing::Unsure | ew_api::Standing::Dead => Banner::of(key!("banner-locked-unsure"), &[]),
     }
 }
 

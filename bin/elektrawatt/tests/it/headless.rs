@@ -531,7 +531,7 @@ fn a_script_that_ends_dirty_exits_one_and_keeps_the_journal() {
         lines[1]["state"]["banner"]
             .as_str()
             .unwrap()
-            .contains("unsaved changes")
+            .contains("changes that were never saved")
     );
 
     // A fresh copy: the explicit discard ends cleanly and leaves no journal.

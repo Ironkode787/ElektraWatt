@@ -345,14 +345,28 @@ editing".
 
 ### 7.4 Stale locks and takeover
 
-**Stale.** A lock is stale in either of two cases:
-- same host, and the PID is dead or its start time differs (PID reuse);
-- its modification time is older than `lock.stale_after` (default 60 min, configurable).
+**Standing.** `Lock::acquire` is the single rule that decides whether a program may write to a folder now:
+- **In use here (`Here`):** another session of this process (same process ID and same `pid_started`), or a running
+  process on this computer whose start time is not more than one minute after `pid_started`. On this computer
+  process liveness decides, never age; a live session is never taken over.
+- **Holder gone (`Dead`):** same host, and no process has that ID or the process holding that ID started more than
+  one minute after `pid_started` (PID reuse). Replaced automatically without confirmation by `Lock::acquire`, for
+  projects and libraries alike.
+- **In use elsewhere (`Elsewhere`):** another host, or a lock file without a readable record, whose modification
+  time is within `lock.stale_after` (default 60 min). Opens read-only with no takeover offered. Under WSL on Linux,
+  the host name carries a ` (WSL)` suffix so a Windows window's lock is treated as another host's.
+- **Unsure (`Unsure`):** same host where the operating system gives no process-liveness answer (such as macOS, or a
+  process query refused by OS permissions; age does not count on the same host), or another host / unreadable lock
+  older than `lock.stale_after`. Opens read-only and, in the window, asks **Edit this project here?** (`Open
+  read-only` leading, `Edit here` confirming takeover).
 
-**Takeover.** It always needs confirmation, showing holder, host and "last seen 3 h ago". Then:
+Process liveness and start time on Windows (`windows-sys`) and Linux (`/proc`) live in `ew-sysprobe`, keeping
+`ew-store` `#![forbid(unsafe_code)]`.
+
+**Takeover.** Replacing a `Dead` lock (automatically) or an `Unsure` lock (after confirmation) runs three steps:
 1. EW renames `.~ew.lock` **without replacement** (`renameat2(RENAME_NOREPLACE)` on Linux, `renamex_np(RENAME_EXCL)`
    on macOS, `MoveFileExW` without `MOVEFILE_REPLACE_EXISTING` on Windows) to `.~ew.lock.stale-<stale session>`.
-   Two instances taking over the same stale lock aim at the same target name, so only one rename succeeds. A plain
+   Two instances taking over the same lock aim at the same target name, so only one rename succeeds. A plain
    replacing rename would let the slower one move the winner's fresh lock away. When the target already exists with
    the same bytes as the lock (a takeover that crashed between the link and the unlink of a rename without
    replacement left both), the copy is redundant: it is pruned and the rename is tried once more.
@@ -364,19 +378,15 @@ editing".
    the plain rename when the target name does not exist yet, and the re-read of step 2 plus the heartbeat's session
    check (§7.2) detect the loser.
 
-A takeover that meets the target name taken, or the stale lock or its own new lock moved by another contender, is
-lost: the project is not taken over, and a library names the session that holds its lock. On Windows a read, a create
-or a rename refused with access denied is tried again for a short while, since Windows reports a file whose deletion
-another contender left pending that way. A lock of another session of the same process is live. The session ID is a
-UUIDv7 of `ew-ids`.
+A takeover that meets the target name taken, or the old lock or its own new lock moved by another contender, is
+lost: the project opens read-only naming the winner, and a library names the session that holds its lock. A rename
+refused for access rights opens read-only as not writable. On Windows a read, a create or a rename refused with
+access denied is tried again for a short while, since Windows reports a file whose deletion another contender left
+pending that way. The session ID is a UUIDv7 of `ew-ids`.
 
-A laptop that wakes after a takeover detects the loss at its next heartbeat (§7.2). `.~ew.lock.stale-*` files
-older than `lock.stale_after` (counted from the takeover, step 2) are deleted at the next editing open.
-
-**PID liveness.** Only Linux probes the PID (through `/proc/<pid>`, without its
-start time). On Windows and macOS a crashed holder's lock is stale only by age, so after a crash on the same host the
-project opens read-only for up to 60 minutes (`lock.stale_after`) before a takeover is offered. The probe of PID
-and start time on Windows and macOS (and the start time on Linux) is not built.
+A holder whose lock was replaced writes nothing at its next save (detecting the lost lock and switching to
+read-only while keeping its edits in memory). `.~ew.lock.stale-*` files older than `lock.stale_after` (counted from
+the takeover, step 2) are deleted at the next editing open.
 
 ---
 
@@ -490,22 +500,28 @@ the number of unsaved transactions. The choices are "Recover", "Open without rec
 days) and "Discard". The CLI equivalent is `ew recover <project> [--list | --apply | --discard]`.
 
 A project with a leftover
-journal opens read-only first, and the recovery dialog then shows the unsaved transactions, the time of the last
+journal opens read-only first (replacing any dead same-host lock on the way and releasing the lock while the question
+is open), and the recovery dialog then shows the unsaved transactions, the time of the last
 change (in UTC; local time is not built) and whether the project changed on disk since. **Recover** re-opens it with
 `Recovery::Apply`, editable and dirty with the edits; a failed recovery (the leftover still present, a collision with
-another session's save, or a re-open that is not an editing one) re-opens read-only with the reason and leaves only
+another session's save, or another program taking the project meanwhile) re-opens read-only with the reason (naming
+when the project is now open somewhere else) and leaves only
 Open read-only and Discard…. **Open read-only** keeps the journal and the read-only access (Escape means the same).
 **Discard…** asks for confirmation, then opens editable without the edits; its Cancel returns to the dialog. Nothing
-is written before a choice. Headless, `journal.recover`, `journal.keep` and `file.discard_journal { confirm: true }`
-answer the dialog. `ew recover` is not built, and `ew apply` refuses a project with a leftover journal. Save As closes the original cleanly once the copy exists (its
+is written to project files before a choice. Headless, `journal.recover`, `journal.keep` and `file.discard_journal { confirm: true }`
+answer the dialog. On the command line, `ew apply` and other writers refuse a project with a leftover journal naming
+`ew recover`, and `ew recover` replays or discards it (getting past a dead same-host lock automatically). Save As closes the original cleanly once the copy exists (its
 journal of the edits that went into the copy deleted, its lock released), so reopening the original does not show this
 dialog; a failed Save As keeps the original's journal.
 
-**At start** the shell lists the leftover journals with unsaved transactions of every project whose lock is not live, each with its
+**At start** the shell lists the leftover journals with unsaved transactions of every project whose lock is neither
+`Here` nor `Elsewhere`, each with its
 directory name, path, unsaved count (the transactions after the segment's last save) and last change, and the newest
 crash log that ends a session and was not offered. The start-up dialog offers Recover per project (several projects
-are a choice under the one Recover), which opens the project as Open does, so the recovery dialog above follows; Open
-log folder and Delete log with a log; and Not now. Its Primary takes the first focus. When it closes, the offered log
+are a choice under the one Recover): Recover opens the project and replays the journal directly when the project's
+base on disk still matches, without asking a second time; if the project changed on disk since, the recovery dialog
+stays open and says so. Open log folder and Delete log appear with a log, beside Not now. Its Primary takes the first
+focus. When it closes, the offered log
 and every older unoffered one are marked offered and never shown again; the journals stay until recovered, discarded
 or pruned. Headless, the prompt is pending and answered by `startup.recover`, `startup.open_log_folder` (refused with
 `reason-no-opener`), `startup.delete_log` and `startup.dismiss`.

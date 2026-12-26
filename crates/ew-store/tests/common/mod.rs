@@ -13,9 +13,7 @@ use ew_format::Manifest;
 use ew_model::{AnyKey, AnyRow, Asset, Model, ModelError, Op, Rev};
 use ew_schema::{COMPANY_MEMBER, Device, Kind, Page, Record};
 use ew_store::mem::{DirSync, MemVfs};
-use ew_store::{
-    Identity, ManualClock, Opened, ProcessProbe, ProcessState, Store, StoreOptions, Vfs,
-};
+use ew_store::{Identity, ManualClock, Opened, ProcessProbe, ProcessState, Store, StoreOptions, Vfs};
 
 /// A probe that knows exactly one live process.
 #[derive(Debug)]

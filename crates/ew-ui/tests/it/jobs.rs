@@ -229,7 +229,7 @@ fn the_recovery_dialog_offers_recover_open_read_only_and_discard() {
     ));
     assert!(h.query_by_label("Recover unsaved changes?").is_some());
     assert!(
-        h.query_by_label("s.ew has unsaved changes from a session that ended unexpectedly.")
+        h.query_by_label("ElektraWatt stopped before the last changes to s.ew were saved.")
             .is_some()
     );
     assert!(h.query_by_label("Unsaved changes: 1").is_some());

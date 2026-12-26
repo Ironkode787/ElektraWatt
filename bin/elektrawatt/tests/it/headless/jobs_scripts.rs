@@ -231,8 +231,8 @@ pub(crate) fn jb7_the_recovery_script_is_byte_identical_twice_case(twice: bool) 
         let d = lines[1]["describe"].as_str().unwrap();
         assert!(
             d.contains(
-                "dialog \"Recover unsaved changes?\"\n  label \"g.ew has unsaved changes from a session that ended \
-                 unexpectedly.\"\n  recovery transactions 1 base matches\n  button \"Recover\""
+                "dialog \"Recover unsaved changes?\"\n  label \"ElektraWatt stopped before the last changes to g.ew \
+                 were saved.\"\n  recovery transactions 1 base matches\n  button \"Recover\""
             ),
             "{d}"
         );

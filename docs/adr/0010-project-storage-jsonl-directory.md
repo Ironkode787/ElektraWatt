@@ -1,6 +1,6 @@
 # ADR-0010: Project storage: UUID-named JSONL directory, manifest-last save, external journal, lock file
 
-**Status:** Accepted · amended 2026-10-18, 2026-10-20 · **Date:** 2026-10-17 · **Deciders:** core team (chief architect, after the architecture judge panel)
+**Status:** Accepted · amended 2026-10-18, 2026-10-20, 2026-12-26 · **Date:** 2026-10-17 · **Deciders:** core team (chief architect, after the architecture judge panel)
 
 ## Context
 
@@ -160,6 +160,16 @@ Accepted on 2026-10-18. The decision text above is unchanged; these entries refi
    The fault-injection harness runs on the in-memory `Vfs` in kill and power-loss modes; its run on real ext4, NTFS
    and APFS volumes is a milestone task. On Windows the directory sync is a no-op and the NTFS metadata log
    is relied on, as the negative consequence below says.
+4. **Lock standing and automatic replacement of dead same-host locks** (2026-12-26, coordinator;
+   [project format](../design/05-save-open-recover.md) §7.4). Amendment 1 required user confirmation for every
+   lock takeover and judged age ahead of process liveness. On the same host, process liveness and start time
+   (probed through `ew-sysprobe` on Windows and Linux) now decide exclusively, never age: a running holder on this
+   computer is never taken over, and a lock whose holder on this computer is certainly gone (process absent, or the
+   process holding that ID started more than one minute after `pid_started`) is replaced automatically by
+   `Lock::acquire` without confirmation, for projects and libraries alike. Confirmed takeover ("Edit this project
+   here?" in the window; `--take-over` for libraries) is reserved for unsure locks: a same-host lock where the
+   operating system gives no liveness answer, or a lock from another computer (or without a readable record) older
+   than `lock.stale_after`. The lock record format (`"lock": 1`) is unchanged.
 
 ## Consequences
 

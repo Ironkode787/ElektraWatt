@@ -269,6 +269,7 @@ enum DialogKind {
     GotoPage,
     Notices,
     ConfirmJournalDiscard,
+    EditHere,
     NewProject,
     Templates,
     TextStyles,
@@ -311,7 +312,8 @@ impl DialogKind {
             Self::ConfirmDiscard => Self::GotoPage,
             Self::GotoPage => Self::Notices,
             Self::Notices => Self::ConfirmJournalDiscard,
-            Self::ConfirmJournalDiscard => Self::NewProject,
+            Self::ConfirmJournalDiscard => Self::EditHere,
+            Self::EditHere => Self::NewProject,
             Self::NewProject => Self::Templates,
             Self::Templates => Self::TextStyles,
             Self::TextStyles => Self::SaveWorkspace,
@@ -359,6 +361,7 @@ fn kind(d: &Dialog) -> DialogKind {
         Dialog::GotoPage { .. } => DialogKind::GotoPage,
         Dialog::Notices => DialogKind::Notices,
         Dialog::Start(StartDialog::ConfirmJournalDiscard) => DialogKind::ConfirmJournalDiscard,
+        Dialog::Start(StartDialog::EditHere { .. }) => DialogKind::EditHere,
         Dialog::Start(StartDialog::NewProject(_)) => DialogKind::NewProject,
         Dialog::Start(StartDialog::Templates(_)) => DialogKind::Templates,
         Dialog::Pages(PagesDialog::TextStyles(_)) => DialogKind::TextStyles,
@@ -588,6 +591,26 @@ fn open_dialog(tmp: &Tmp, kind: DialogKind) -> Harness<'static, App> {
             if kind == DialogKind::ConfirmJournalDiscard {
                 dispatch(&mut h, "file.discard_journal", json!({}));
             }
+            h
+        }
+        DialogKind::EditHere => {
+            let dir = tmp.sample("unsure.ew");
+            let mut id = ew_viewmodel::ew_api::StoreOptions::new("0.0.0-test").identity;
+            id.user = "colleague".into();
+            id.host = "other-workstation".into();
+            let two_hours_ago = ew_viewmodel::ew_api::Clock::now(&ew_viewmodel::ew_api::SystemClock)
+                - std::time::Duration::from_secs(2 * 3600);
+            let lock_path = dir.join(".~ew.lock");
+            std::fs::write(&lock_path, id.record(two_hours_ago).to_text()).unwrap();
+            std::fs::File::options()
+                .write(true)
+                .open(&lock_path)
+                .unwrap()
+                .set_modified(two_hours_ago)
+                .unwrap();
+            let mut h = harness(tmp, Scripted::default(), Some(dir));
+            h.set_size(egui::Vec2::new(1920.0, 1080.0));
+            h.run_ok();
             h
         }
         // Export DXF… again into the folder of the first: the window asks before the earlier set goes.

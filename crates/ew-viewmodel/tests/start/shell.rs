@@ -637,7 +637,9 @@ fn the_journal_survives_a_shutdown_while_the_project_is_dirty() {
     assert_eq!(open(&mut again, &dir), Outcome::Done);
     assert!(matches!(again.access(), Some(AccessMode::ReadOnly { .. })));
     assert!(
-        again.banner().is_some_and(|b| b.contains("unsaved changes")),
+        again
+            .banner()
+            .is_some_and(|b| b.contains("changes that were never saved")),
         "{:?}",
         again.banner()
     );
