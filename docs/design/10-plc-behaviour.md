@@ -73,12 +73,15 @@ every channel address unchanged (FR-PLC-055).
 
 ### 3.2 Channel states (A3)
 
-The effective state comes from `channel_states(module)`:
+The effective state comes from `channel_states(module)`. First, a channel whose module is not fitted (itself or
+through its parent), or whose target device is not fitted, gives `NotFitted`: that wins over used, spare, reserved
+and deactivated, and the channel stays in every PLC list (including the I/O list) so its reserved address remains
+visible. Otherwise:
 
 1. An explicit `Channel.state` (Spare, Reserved, Deactivated) wins.
 2. `address = Tbd` gives `Tbd`.
 3. A bound channel takes the state of its target device (FR-DEV-026): used → `Used`, spare → `Spare`, reserved →
-   `Reserved`, not fitted → `Deactivated`.
+   `Reserved`, not fitted → `NotFitted`.
 4. An unbound channel that the position map *claims* gives `Reserved`, and EW-FL-002 reports the unbound solenoid.
    The map claims channel c if it assigns c to solenoid s of position p, a valve child at p declares s, and s is
    unbound or bound to c.
@@ -133,7 +136,7 @@ of two ways, and neither touches `binding`, which stays the module's pin (N3) or
    `target`. A plugged sensor is never drawn on an electrical page. The target gives the channel its device's state
    (§3.2), the sensor's mark prints the address in its `PlcAddress` slot (§3.6), and the I/O list names it
    (FR-PLC-023); deleting the sensor unlinks the target, deleting the module deletes the channel.
-3. A **free input** is a channel of kind `di`, or `multi_function` in mode `di`, without a stored state Reserved
+3. A **free input** is a channel on a fitted module of kind `di`, or `multi_function` in mode `di`, without a stored state Reserved
    or Deactivated, without a target (manual, direct or traced) and whose pin, if it has one, no wire reaches.
 4. **The order** offered: the inputs of the station that holds the valve driving the sensor's actuator (the valve
    whose tracked target it is, [11](11-concepts-rules.md) §3.3), then the other stations' by tag; within a station by

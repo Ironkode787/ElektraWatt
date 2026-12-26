@@ -321,8 +321,10 @@ Every link field declares a delete policy, generated into `ew-model` (arch §4.6
   fitted comes out, and one that is fitted since goes in. What is drawn keeps it, with its wires, and a list that has a
   row for it says "not fitted" where its part or its state goes. A terminal alone that is not fitted stays a row of its
   strip's assembly list, with that note. A person who prepares a place and its hole for later sets `Reserved`.
-- `Channel.state`: optional; an explicit `Spare`, `Reserved` or `Deactivated` wins, otherwise the effective state
-  `Used`, `Spare`, `Reserved`, `Deactivated` or `Tbd` is derived from the binding and the target device
+- `Channel.state`: optional; a channel whose module or target device is not fitted has the effective state
+  `NotFitted`, winning over used, spare and deactivated, and stays in every PLC list with its reserved address.
+  Otherwise an explicit `Spare`, `Reserved` or `Deactivated` wins, else the effective state `Used`, `Spare`,
+  `Reserved`, `Deactivated` or `Tbd` is derived from the binding and the target device
   ([10](10-plc-and-bus.md) §3.2, FR-PLC-019).
 - "Unplaced" is never stored: it is derived from the absence of a representation or a placement.
 - `Revision.state`: `Open`, `Released`, `Withdrawn`. Released revisions are immutable (FR-REV-009); "signed off" is
