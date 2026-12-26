@@ -720,12 +720,8 @@ impl Session {
                 _ => None,
             })
             .collect();
-        if self.same_part(&parts, &number, &maker) {
-            return Err(PartDraftError::Field(message(
-                "part_number",
-                key!("error-part-exists"),
-                &[&number, &maker],
-            )));
+        if let Some(there) = self.same_part(&parts, &number, &maker) {
+            return Err(crate::part_new::part_exists(there.part_number.as_str(), &maker));
         }
         let back = c.library_id.as_uuid() == lib;
         let mut new = self.rehome(c, lib, kept)?;

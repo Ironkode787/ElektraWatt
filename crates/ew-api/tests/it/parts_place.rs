@@ -164,6 +164,55 @@ fn a_part_only_in_this_project_is_kept_in_my_parts() {
     run(&mut s, &again);
 }
 
+/// Part numbers that differ in capitals, spaces and dashes alone name one part of their maker (doc 07 §4.3), as the
+/// imports read them: New part, saving into My parts and Keep in my parts refuse the second and name the first.
+#[test]
+fn a_number_written_another_way_is_the_same_part() {
+    let tmp = ew_testdir::Tmp::new("parts-place-same");
+    let mut s = project(&tmp.0);
+    terminal(&mut s, "AB 4", false);
+    let sheet = |s: &mut Session, maker: &str, number: &str| {
+        let mut d = s.new_part_draft().expect("a new part");
+        for (f, v) in [
+            ("manufacturer", maker),
+            ("part_number", number),
+            ("kind", "terminal"),
+        ] {
+            s.set_draft_field(&mut d, f, v).expect(f);
+        }
+        d
+    };
+    let refused = |made: Result<(), PartDraftError>, number: &str, there: &str| {
+        let Err(PartDraftError::Field(m)) = made else {
+            panic!("{number} is a second part beside {there}")
+        };
+        let said: Vec<String> = m.text.args().iter().map(ew_api::TextArg::english).collect();
+        assert_eq!(
+            (m.text.key(), said),
+            ("error-part-exists", vec![there.to_owned(), "Example".to_owned()]),
+            "{number}"
+        );
+    };
+    for number in ["AB4", "ab 4", "Ab-4", "a.b 4"] {
+        let d = sheet(&mut s, "Example", number);
+        refused(s.new_part_command(&d).map(drop), number, "AB 4");
+    }
+    for (maker, number) in [("Example", "AB 40"), ("Acme", "AB-4")] {
+        let d = sheet(&mut s, maker, number);
+        assert!(
+            s.new_part_command(&d).is_ok(),
+            "{maker} {number} is a part of its own"
+        );
+    }
+    // My parts takes the number for the first time, written another way, and holds it from then on.
+    let mine = sheet(&mut s, "Example", "ab-4");
+    s.new_part_in_my_parts(&mine).expect("into My parts");
+    let again = sheet(&mut s, "Example", "AB4");
+    refused(s.new_part_in_my_parts(&again).map(drop), "AB4", "ab-4");
+    let here = copy_of(&s, "AB 4");
+    refused(s.keep_in_my_parts(&[here]).map(drop), "AB 4", "ab-4");
+}
+
 /// Make my own from a starter part (and so Another like it): the new part keeps where its data came from and its licence,
 /// takes its own number as its key, and starts with the status of a new part; nothing else of the starter part's
 /// facts (its confidence) is carried.

@@ -106,3 +106,4 @@ change here.
 - behaviour-change: Enter in a cell of the Potentials table writes only what was typed in it. On a potential without a definition, Enter in an untouched cell made a definition of the name or type on show, or was refused. To define the potential with the text on show, type it.
 - behaviour-change: Delete in a table cell that holds no value of its own no longer says that it set the value. It changed nothing then and still changes nothing.
 - behaviour-change: `api_v1_bond.label` numbers the bonds as the potential overview does. With a drawn bond in the project, one number could name two bonds.
+- behaviour-change: New part and Keep in my parts refuse a second part of one maker whose number differs only in capitals, spaces, dashes, dots, slashes or underscores, as an import takes the two for one, and name the part that is there. Only capitals were set aside.

@@ -23,6 +23,7 @@ use ew_commands::commands::{EmbedLibraryCopies, ImportParts};
 use ew_format::library_copy_hash;
 use ew_ids::{Id, Uuid, v5};
 use ew_import_catalog::{is_maker, maker_in, maker_ref};
+use ew_interop_api::pn_norm;
 use ew_library::starter;
 use ew_schema::{ItemMeta, Kind, LibCopy, LibDocument, LibRef, Manufacturer, Part, Sha256, TemplateFn};
 use serde_json::{Value, json};
@@ -98,6 +99,11 @@ pub(crate) fn check_position_range(p: &Part) -> Result<(), PartDraftError> {
         Some((field, why)) => Err(PartDraftError::Field(said(field, why))),
         None => Ok(()),
     }
+}
+
+/// The refusal of a second part: `there` is the number of the part of maker `maker` that is there already.
+pub(crate) fn part_exists(there: &str, maker: &str) -> PartDraftError {
+    PartDraftError::Field(message("part_number", key!("error-part-exists"), &[there, maker]))
 }
 
 impl Session {
@@ -363,17 +369,18 @@ impl Session {
         Ok(p)
     }
 
-    /// Whether part `number` of manufacturer `maker` is among `parts` (part number and name compared without regard to
-    /// case).
+    /// The one of `parts` that is part `number` of manufacturer `maker`, where one is: of that maker
+    /// ([`Session::names_maker`]) and of a number [`pn_norm`] reads alike, so without regard to capitals, spaces and
+    /// dashes. Every place that asks whether two are the same part asks here.
     pub(crate) fn same_part<'a>(
         &self,
         parts: impl IntoIterator<Item = &'a Part>,
         number: &str,
         maker: &str,
-    ) -> bool {
-        parts.into_iter().any(|p| {
-            p.part_number.as_str().eq_ignore_ascii_case(number) && self.names_maker(&p.manufacturer, maker)
-        })
+    ) -> Option<&'a Part> {
+        let norm = pn_norm(number);
+        (parts.into_iter())
+            .find(|p| pn_norm(p.part_number.as_str()) == norm && self.names_maker(&p.manufacturer, maker))
     }
 
     /// Whether the manufacturer record `r` names, held by its library or by the project, is the one called `maker`
@@ -397,13 +404,6 @@ impl Session {
         let part = self.new_part_item(draft)?;
         let maker = draft.text("manufacturer").trim().to_owned();
         let number = part.part_number.as_str().to_owned();
-        let exists = || {
-            PartDraftError::Field(message(
-                "part_number",
-                key!("error-part-exists"),
-                &[&number, &maker],
-            ))
-        };
         {
             let q = self.query();
             let project = q.project().id.as_uuid();
@@ -412,8 +412,9 @@ impl Session {
                 .parts()
                 .iter()
                 .any(|(_, c)| c.library_id.as_uuid() == project && c.item.meta.key == part.meta.key);
-            if key_taken || self.same_part(&held, &number, &maker) {
-                return Err(exists());
+            let there = (self.same_part(&held, &number, &maker)).map(|p| p.part_number.as_str());
+            if let Some(there) = there.or(key_taken.then_some(number.as_str())) {
+                return Err(part_exists(there, &maker));
             }
         }
         let ids = self.ids();
@@ -486,12 +487,8 @@ impl Session {
                 _ => None,
             })
             .collect();
-        if self.same_part(&mine, &number, &maker) {
-            return Err(PartDraftError::Field(message(
-                "part_number",
-                key!("error-part-exists"),
-                &[&number, &maker],
-            )));
+        if let Some(there) = self.same_part(&mine, &number, &maker) {
+            return Err(part_exists(there.part_number.as_str(), &maker));
         }
         let bad = |e: serde_json::Error| PartDraftError::Field(said("part", crate::serde_error_text(&e)));
         let mut value = serde_json::to_value(&part).map_err(bad)?;

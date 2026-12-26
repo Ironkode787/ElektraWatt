@@ -847,7 +847,7 @@ impl Session {
         number: &str,
     ) -> Option<(LibCopy<Part>, crate::parts::Lives, bool)> {
         (self.parts_numbered(&ew_interop_api::pn_norm(number)))
-            .find(|(c, ..)| self.names_maker(&c.item.manufacturer, maker))
+            .find(|(c, ..)| self.same_part([&c.item], number, maker).is_some())
     }
 
     /// The part a Like cell names: by its maker and its number ("Example FT-4"), else by its number, whoever makes it.

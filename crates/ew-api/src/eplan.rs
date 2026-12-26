@@ -17,7 +17,6 @@ use std::path::Path;
 use ew_format::library_copy_hash;
 use ew_ids::{Id, Uuid};
 use ew_import_eplan::{IMPORTER_ID, IMPORTER_VERSION};
-use ew_interop_api::pn_norm;
 use ew_schema::{LibCopy, LibDocument, LibRef, Manufacturer, Sha256, starter};
 
 pub use ew_import_eplan::{FndefMap, PartsRead, is_edz};
@@ -587,15 +586,12 @@ impl Session {
             };
             let number = new.item.part_number.as_str().to_owned();
             // The maker and the number it has here, else those the file writes ([`PartsImport::forms`]).
-            let own = [(maker_of(&new.item.manufacturer), pn_norm(&number))];
+            let own = [(maker_of(&new.item.manufacturer), number.clone())];
             let forms = import.forms.get(&new.item_id.as_uuid());
             let hits: Vec<_> = (own.iter().chain(forms.into_iter().flatten()))
-                .map(|(maker, norm)| {
+                .map(|(maker, written)| {
                     (q.parts().iter())
-                        .filter(|(_, c)| {
-                            pn_norm(c.item.part_number.as_str()) == *norm
-                                && maker_of(&c.item.manufacturer) == *maker
-                        })
+                        .filter(|(_, c)| self.same_part([&c.item], written, maker).is_some())
                         .map(|(_, c)| c.clone())
                         .collect::<Vec<_>>()
                 })
