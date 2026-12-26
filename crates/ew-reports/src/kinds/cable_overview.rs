@@ -211,10 +211,14 @@ fn heading(width: usize, key: &str, text: Cell) -> Row {
 
 /// The part number of a device where a list prints it; "not fitted" for one that is not ([`ew_derive::is_fitted`]).
 pub(super) fn part_cell(q: &Q, device: Id<Device>) -> Cell {
-    if ew_derive::is_fitted(q, device) {
-        Cell::ident(&ew_derive::part_number(q, device))
+    if !ew_derive::is_fitted(q, device) {
+        return words_cell(&text!("cell-not-fitted"));
+    }
+    let number = ew_derive::part_number(q, device);
+    if number.is_empty() {
+        Cell::Empty
     } else {
-        words_cell(&text!("cell-not-fitted"))
+        super::parts::part_number_cell(&number)
     }
 }
 

@@ -295,11 +295,12 @@ fn port_row(
             .devices()
             .get(d)
             .and_then(|dev| dev.own_part().map(|u| ew_derive::printed_number(q, &u.part)));
+        let number = part.filter(|p| !p.is_empty());
         put(
             c,
             &mut cells,
             "device_type",
-            Cell::ident(&part.unwrap_or_default()),
+            number.map_or(Cell::Empty, |n| super::parts::part_number_cell(&n)),
         );
         let cfg = ew_derive::station_of(q, d)
             .and_then(|s| {
@@ -583,7 +584,7 @@ impl ReportKindDef for BusCableList {
                     Some(p) => names.cell(crate::words::in_languages(&text!(
                         "cell-end-plug",
                         words,
-                        p.item.part_number.to_string()
+                        ew_l10n::TextArg::Ml(super::parts::part_number_words(p.item.part_number.as_str()))
                     ))),
                     None => names.neutral(&words),
                 }

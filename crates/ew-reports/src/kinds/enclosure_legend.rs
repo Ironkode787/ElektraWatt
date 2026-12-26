@@ -210,7 +210,8 @@ fn strip_summary(q: &Q, device: Option<Id<ew_schema::Device>>) -> Option<(Cell, 
     let part_number = if part_numbers.is_empty() {
         super::conn::words_cell(&text!("cell-terminal-strip"))
     } else {
-        Cell::Ident(part_numbers.join(", "))
+        let numbers: Vec<&str> = part_numbers.iter().map(String::as_str).collect();
+        super::parts::part_numbers_cell(&numbers)
     };
     let count = i64::try_from(terminals.len()).unwrap_or(i64::MAX);
     let description = super::conn::words_cell(

@@ -11,7 +11,7 @@ use ew_derive::{
     manufacturer_name,
 };
 use ew_ids::Id;
-use ew_mltext::NaturalKey;
+use ew_mltext::{MlText, NaturalKey};
 use ew_schema::{Device, LibRef, OrderUnit, Page, Part, RepType, ReportBlock, ReportKind, Representation};
 use ew_units::Dec3;
 
@@ -437,6 +437,25 @@ pub(super) fn part_number_cell(part_number: &str) -> Cell {
         Cell::Tbd
     } else {
         Cell::Ident(part_number.to_owned())
+    }
+}
+
+/// [`part_number_cell`] where the number stands in a text with other words: the number, or the word the lists print for
+/// one that is not known yet. A caller with no part at all says so itself.
+pub(super) fn part_number_words(part_number: &str) -> MlText {
+    match part_number_cell(part_number) {
+        Cell::Tbd => crate::words::in_languages(&text!("cell-tbd")),
+        _ => MlText::neutral(part_number),
+    }
+}
+
+/// Several part numbers as one cell, joined by ", ", each as [`part_number_words`] writes it; empty for none.
+pub(super) fn part_numbers_cell(numbers: &[&str]) -> Cell {
+    let words: Vec<MlText> = numbers.iter().map(|n| part_number_words(n)).collect();
+    let text = super::conn::joined(&words);
+    match text.as_neutral() {
+        Some(neutral) => Cell::ident(neutral),
+        None => Cell::Text(text),
     }
 }
 

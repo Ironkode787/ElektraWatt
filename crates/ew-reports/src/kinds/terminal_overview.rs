@@ -7,10 +7,12 @@ use ew_derive::{
     DevicePartLines, DrawnPageOrder, MainRep, PageOrderV, PageRef, Q, RepAnchorCell, StructureOf,
 };
 use ew_ids::Id;
+use ew_mltext::MlText;
 use ew_schema::{Device, RepType, ReportBlock, ReportKind, Representation};
 
 use super::conn::{
-    TerminalState, Wires, bridges, put, terminal_state, terminal_wired, text_cell, wires_by_cp, words_cell,
+    TerminalState, Wires, around, bridges, joined, ml_cell, put, terminal_state, terminal_wired, text_cell,
+    wires_by_cp, words_cell,
 };
 use super::terminal_diagram::strips_of;
 use crate::kind::ReportKindDef;
@@ -94,9 +96,12 @@ impl ReportKindDef for TerminalOverview {
                     }
                 }
             }
-            let parts: Vec<String> = parts
+            let parts: Vec<MlText> = parts
                 .into_iter()
-                .map(|(number, count)| format!("{count} \u{d7} {number}"))
+                .map(|(number, count)| {
+                    let number = super::parts::part_number_words(number.as_str());
+                    around(&number, |n| format!("{count} \u{d7} {n}"))
+                })
                 .collect();
             let location = q
                 .get::<StructureOf>(strip)
@@ -116,7 +121,7 @@ impl ReportKindDef for TerminalOverview {
             put(set_columns, &mut cells, "spare", Cell::Number(spare));
             put(set_columns, &mut cells, "other", Cell::Number(other));
             let parts = if ew_derive::is_fitted(q, strip) {
-                text_cell(parts.join(", "))
+                ml_cell(joined(&parts))
             } else {
                 words_cell(&text!("cell-not-fitted"))
             };

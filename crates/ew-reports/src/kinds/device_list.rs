@@ -85,7 +85,7 @@ impl ReportKindDef for DeviceList {
             let names = Names::new(q);
             let parts = match super::cable_overview::part_words(q, id, &|d, level| names.name(d, level)) {
                 Some(words) => names.cell(words),
-                None => Cell::ident(&parts_text(q, id)),
+                None => parts_cell(q, id),
             };
             put(&columns, &mut cells, "parts", parts);
             put(
@@ -120,8 +120,8 @@ impl ReportKindDef for DeviceList {
 }
 
 /// The part numbers of the device's own part uses (`LineSource::Device` and `LineSource::GroupAccessory`),
-/// each once, in line order, joined by ", ".
-fn parts_text(q: &Q, device: Id<Device>) -> String {
+/// each once, in line order.
+fn parts_cell(q: &Q, device: Id<Device>) -> Cell {
     let mut numbers: Vec<String> = Vec::new();
     for line in q
         .get::<DevicePartLines>(device)
@@ -136,7 +136,8 @@ fn parts_text(q: &Q, device: Id<Device>) -> String {
             numbers.push(number.to_owned());
         }
     }
-    numbers.join(", ")
+    let numbers: Vec<&str> = numbers.iter().map(String::as_str).collect();
+    super::parts::part_numbers_cell(&numbers)
 }
 
 /// The frame cell of the device's main representation (`101-B8`); `None` without one or without a cell.

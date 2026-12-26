@@ -46,8 +46,6 @@ pub struct RenderOptions {
     pub lang: Option<LangTag>,
     /// The form of tags.
     pub tag_form: TagForm,
-    /// The text of [`Cell::Tbd`]; `None`: the program's ("TBD", in Dutch "n.t.b.").
-    pub tbd: Option<String>,
     /// The page being drawn, for the displayed form of tags (the structure of that page is omitted).
     pub page: Option<PageRef>,
     /// Whether a table of the window is filled, which has no page: its tags then leave out what a list of the
@@ -60,7 +58,6 @@ impl Default for RenderOptions {
         RenderOptions {
             lang: None,
             tag_form: TagForm::Displayed,
-            tbd: None,
             page: None,
             window: false,
         }
@@ -119,10 +116,7 @@ fn render_with(q: &Q, cell: &Cell, opts: &RenderOptions, paginate: bool) -> Stri
             let heading = heading(q, opts);
             compress_range(q, ds, &|d| tag(q, d, opts, &heading))
         }
-        Cell::Tbd => match &opts.tbd {
-            Some(own) => own.clone(),
-            None => words(&text!("cell-tbd")),
-        },
+        Cell::Tbd => words(&text!("cell-tbd")),
         Cell::Missing(reason) => words(&match reason {
             MissingReason::Length => text!("cell-length-missing"),
             MissingReason::Part => text!("cell-part-missing"),

@@ -96,10 +96,6 @@ fn values_render_by_kind_language_and_form() {
         lang: Some(lang(l)),
         ..RenderOptions::default()
     };
-    let offen = RenderOptions {
-        tbd: Some("offen".to_owned()),
-        ..RenderOptions::default()
-    };
     let mm2 = Cell::Qty(Dec3(750), QtyUnit::Unit(Unit::Mm2));
     let stale = Cell::Stale(Box::new(Cell::Qty(Dec3(810_000), QtyUnit::Unit(Unit::M))), Rev(3));
     let ml = Cell::Text(MlText::from_langs([
@@ -152,7 +148,7 @@ fn values_render_by_kind_language_and_form() {
         ),
         // Absent values and markers.
         ("TBD", render(&q, &Cell::Tbd, &d), "TBD"),
-        ("TBD text of the options", render(&q, &Cell::Tbd, &offen), "offen"),
+        ("TBD nl-NL", render(&q, &Cell::Tbd, &in_lang("nl-NL")), "n.t.b."),
         (
             "length missing",
             render(&q, &Cell::Missing(MissingReason::Length), &d),

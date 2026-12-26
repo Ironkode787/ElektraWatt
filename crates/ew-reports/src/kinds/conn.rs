@@ -497,6 +497,16 @@ pub(super) fn bridge_span_from_to(q: &Q, b: &Bridge) -> Text {
     }
 }
 
+/// `text` with the words `write` puts around it, in each of its languages.
+pub(super) fn around(text: &MlText, write: impl Fn(&str) -> String) -> MlText {
+    match text.as_neutral() {
+        Some(neutral) => MlText::neutral(&write(neutral)),
+        None => MlText::from_langs(
+            (text.languages()).map(|l| (l.clone(), write(ew_derive::text_in(text, Some(l))))),
+        ),
+    }
+}
+
 /// Several texts as one, joined by `, ` in each language; empty for none.
 pub(super) fn joined(items: &[MlText]) -> MlText {
     if items.iter().all(|m| m.as_neutral().is_some()) {
