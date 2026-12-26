@@ -1299,7 +1299,7 @@ fn a_terminal_turns_to_its_first_wire() {
         .collect::<Vec<_>>()
         .join("\n");
     assert!(
-        said.contains("Turned to its first wire: ") && said.contains("the cabinet side."),
+        said.contains("Turned to face the first wire. ") && said.contains("the cabinet side."),
         "{said}"
     );
     // One undo takes the wire and the turn back.
@@ -1412,7 +1412,7 @@ fn a_row_terminal_that_cannot_turn_holds_back_no_other() {
         .collect::<Vec<_>>()
         .join("\n");
     assert!(
-        said.contains("Turned to its first wire: ") && said.contains("the cabinet side."),
+        said.contains("Turned to face the first wire. ") && said.contains("the cabinet side."),
         "{said}"
     );
     assert!(

@@ -75,7 +75,7 @@ toast-accessories-removed = { $p0 ->
     }.
 toast-bridged-over = Bridged { $p0 } and { $p1 } of { $p2 }. The bridge passes over { $p3 }.
 # The last sentence of a message that has said what was placed and connected: short, so that all of it shows.
-toast-terminal-turned = Turned to its first wire: { $p0 } is the { $p1 ->
+toast-terminal-turned = Turned to face the first wire. { $p0 } is the { $p1 ->
         [field] field side
        *[other] cabinet side
     }.
@@ -499,8 +499,8 @@ toast-line-medium = The tube now carries { $p0 }.
 toast-fluid-settings = The default tube is now { $p0 }. It is used for every tube without its own tube part.
 toast-fluid-settings-no-size = The project no longer has a default tube size. Each tube uses the size of its medium or its own size.
 toast-leakage = Leakage allowance { $p0 } %. It is included in the total of every supply.
-toast-load-warning = Load share warned above { $p1 } %: { $p0 ->
-        [0] no cylinder is above it
+toast-load-warning = Warning above a load share of { $p1 } %. { $p0 ->
+        [0] No cylinder is above it
         [one] 1 cylinder is above it
        *[other] { $p0 } cylinders are above it
     }.

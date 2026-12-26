@@ -62,7 +62,7 @@ toast-accessories-removed = { $p0 ->
        *[other] { $p0 } toebehoren verwijderd
     }.
 toast-bridged-over = { $p0 } en { $p1 } van { $p2 } gebrugd. De brug loopt over { $p3 }.
-toast-terminal-turned = Gedraaid naar de draad: { $p0 } is de { $p1 ->
+toast-terminal-turned = Naar de eerste draad gedraaid. { $p0 } is de { $p1 ->
         [field] veldzijde
        *[other] kastzijde
     }.
@@ -448,8 +448,8 @@ toast-line-medium = De slang voert nu { $p0 }.
 toast-fluid-settings = De standaardslang is nu { $p0 }. Die wordt gebruikt voor elke slang zonder eigen slangartikel.
 toast-fluid-settings-no-size = Het project heeft geen standaardmaat voor slangen meer. Elke slang gebruikt de maat van het medium of een eigen maat.
 toast-leakage = Lektoeslag { $p0 } %. Deze is inbegrepen in het totaal van elke voeding.
-toast-load-warning = Belastingsgraad gewaarschuwd boven { $p1 } %: { $p0 ->
-        [0] geen cilinder zit erboven
+toast-load-warning = Waarschuwing boven een belastingsgraad van { $p1 } %. { $p0 ->
+        [0] Geen cilinder zit erboven
         [one] 1 cilinder zit erboven
        *[other] { $p0 } cilinders zitten erboven
     }.

@@ -131,7 +131,7 @@ fn a_row_that_turns_to_its_wires_is_one_step() {
     assert_eq!((terminals(&s), made.connections.len()), (3, 3));
     let toast = s.toast().expect("the toast").clone();
     assert!(
-        toast.text.contains("Turned to its first wire"),
+        toast.text.contains("Turned to face the first wire"),
         "the row turned: {}",
         toast.text
     );
