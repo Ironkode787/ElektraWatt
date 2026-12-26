@@ -590,7 +590,7 @@ pub(crate) fn builtin_colour_for(a: &Attrs, class: &CircuitClass) -> ColourSpec 
         Some(PotentialType::N | PotentialType::LPlus | PotentialType::LMinus | PotentialType::M) => {
             iec(IecColour::Bu)
         }
-        Some(PotentialType::Pe | PotentialType::Pen) => {
+        Some(t) if crate::is_protective(t) => {
             ColourSpec::two(ColourCode::Iec(IecColour::Gn), ColourCode::Iec(IecColour::Ye))
         }
         Some(PotentialType::Fe) => iec(IecColour::Pk),

@@ -250,7 +250,7 @@ pub enum CorePlace {
 pub enum CableShort {
     /// One or more wires are left without a place, and the part has at least as many shields free.
     ShieldFree,
-    /// A PE wire has no green-yellow core left.
+    /// A protective conductor (PE or PEN) has no green-yellow core left.
     GreenYellow,
     /// More non-PE, non-shield wires need a core than the part has non-PE cores.
     Cores {
@@ -351,6 +351,12 @@ fn is_shield_wire(q: &Q, partition: &crate::Partition, conn: &ew_schema::Connect
     end_is_shield_named(q, &conn.a) || end_is_shield_named(q, &conn.b)
 }
 
+/// Whether a conductor of type `t` is a protective conductor, the one a green-yellow core and colour are for: PE or
+/// PEN, never a functional earth.
+pub fn is_protective(t: &ew_schema::PotentialType) -> bool {
+    matches!(t, ew_schema::PotentialType::Pe | ew_schema::PotentialType::Pen)
+}
+
 /// Whether `colour` is green-yellow, a protective conductor's: the one answer for a core of a part, of a written type
 /// and of the cable group in Parts.
 pub fn is_green_yellow(colour: Option<&ew_schema::ColourSpec>) -> bool {
@@ -367,7 +373,8 @@ fn is_green_yellow_core(c: &ew_schema::CableCore) -> bool {
 }
 
 /// One need per core: its wires, several where a cable's core runs on over pages, and the name of the core they were
-/// given or have. The one answer to which wire is a PE's and which the shield's (doc 08 §7.2.1 rule 8).
+/// given or have. The one answer to which wire is a protective conductor's and which the shield's (doc 08 §7.2.1
+/// rule 8).
 pub fn core_needs<'a>(q: &Q, cores: &[(&[Id<ew_schema::Connection>], Option<&'a str>)]) -> Vec<CoreNeed<'a>> {
     let partition = q.get::<crate::PotentialPartition>(());
     let connections = q.connections();
@@ -376,7 +383,7 @@ pub fn core_needs<'a>(q: &Q, cores: &[(&[Id<ew_schema::Connection>], Option<&'a 
         .map(|(wires, core)| {
             let core = core.map(str::trim).filter(|s| !s.is_empty());
             let mut shield = false;
-            let mut is_pe = false;
+            let mut protective = false;
             for w in *wires {
                 let Some(conn) = connections.get(*w) else {
                     continue;
@@ -384,13 +391,11 @@ pub fn core_needs<'a>(q: &Q, cores: &[(&[Id<ew_schema::Connection>], Option<&'a 
                 if is_shield_wire(q, &partition, conn) {
                     shield = true;
                 }
-                if wire_potential_type(q, &partition, conn) == Some(ew_schema::PotentialType::Pe) {
-                    is_pe = true;
-                }
+                protective |= wire_potential_type(q, &partition, conn).is_some_and(|t| is_protective(&t));
             }
             let place = if shield {
                 CorePlace::Shield
-            } else if is_pe {
+            } else if protective {
                 CorePlace::GreenYellow
             } else {
                 CorePlace::Core
@@ -402,7 +407,8 @@ pub fn core_needs<'a>(q: &Q, cores: &[(&[Id<ew_schema::Connection>], Option<&'a 
 
 /// The core of `cores` each wire in `wires` takes, and what is short, if anything (doc 08 §7.2.1): a core that was
 /// given or that the wire has, and that the part names, goes first, whatever its colour; of the rest each wire takes
-/// a place of its own kind (no wire but a PE's takes a green-yellow core, and none but the shield's a shield).
+/// a place of its own kind (no wire but a protective conductor's takes a green-yellow core, and none but the shield's
+/// a shield).
 /// `CableShort::ShieldFree` when wires are left without a place and the part has at least as many shields free.
 pub fn cable_room(cores: &[ew_schema::CableCore], wires: &[CoreNeed<'_>]) -> CableRoom {
     let mut taken = vec![false; cores.len()];
@@ -768,7 +774,7 @@ mod tests {
                 Some("pen"),
                 None,
                 false,
-                Core,
+                GreenYellow,
             ),
             (
                 "untyped wire from SH to terminal 7",

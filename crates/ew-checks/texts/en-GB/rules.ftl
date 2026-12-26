@@ -1292,7 +1292,7 @@ rule-ew-mfg-023 = The workshop stock has no wire of { DECIMAL($kinds) }{ $more -
 rule-ew-pot-004 = Wire { $wire } is green-yellow but carries { $potential }{ $typed ->
         [yes] {" "}({ $type })
        *[no] {""}
-    }: green-yellow is for protective earth only. If the colour was set by hand on the wire, clear it there; otherwise give the wire another colour in its Properties.
+    }: green-yellow is for PE and PEN only. If the colour was set by hand on the wire, clear it there; otherwise give the wire another colour in its Properties.
     .title = GNYE on a non-PE potential
     .hint = Use green-yellow only for protective conductors; give the wire another colour.
 

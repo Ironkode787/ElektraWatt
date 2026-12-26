@@ -592,7 +592,7 @@ fn motor_with_clamp_s1_proposes_shielded_leaves_pe_wires_empty_until_named() {
         panic!("the PE wire has no core yet")
     };
     assert!(
-        message.contains("it is a protective conductor (PE). Type GNYE in its row."),
+        message.contains("it is a protective conductor (PE or PEN). Type GNYE in its row."),
         "{message}"
     );
     s.set_form_table_cell(3, Some(0), "GNYE");
@@ -954,7 +954,7 @@ fn draw_terminal_wire_104(
 
 /// Doc 08 §7.2.1 rule 8: an end named `SH`, `SH<n>` or `SHIELD` (any case) counts as the shield's ONLY where the
 /// wire's potential says PE or FE; every other wire (PLC signal, M without voltage, Signal, PEN, untyped, live phase)
-/// is not taken as the shield.
+/// is not taken as the shield, and a PEN takes a green-yellow core.
 #[test]
 fn live_or_other_pin_wires_named_sh_are_not_taken_for_shield() {
     #[derive(Clone, Copy)]
@@ -1017,9 +1017,9 @@ fn live_or_other_pin_wires_named_sh_are_not_taken_for_shield() {
         (
             "PEN from -X1041:SH to another strip's terminal 7",
             Case::PenToTerminal,
-            Some("EW-GEN-CBL-4"),
+            Some("EW-GEN-CBL-5"),
             "a connection point of another page",
-            "BN",
+            "GNYE",
         ),
         (
             "untyped wire from -X1041:SH to another strip's terminal 7",

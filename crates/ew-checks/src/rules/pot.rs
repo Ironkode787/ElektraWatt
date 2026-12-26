@@ -1054,7 +1054,7 @@ impl Rule for GnyeOnNonPe {
             return Vec::new();
         };
         let ptype = final_type(q, p);
-        if matches!(ptype, Some(PotentialType::Pe | PotentialType::Pen)) {
+        if ptype.as_ref().is_some_and(ew_derive::is_protective) {
             return Vec::new();
         }
         let name = potential_name(q, p);

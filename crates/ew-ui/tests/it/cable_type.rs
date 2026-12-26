@@ -263,8 +263,8 @@ fn a_cable_without_a_part_offers_its_cable_types_the_misfits_greyed() {
                 c.misfits
                     .iter()
                     .enumerate()
-                    .any(|(i, _)| c.misfit(i).as_deref() == Some("no green-yellow core left for PE")),
-                "an unshielded cable without GNYE says no green-yellow core left for PE"
+                    .any(|(i, _)| c.misfit(i).as_deref() == Some("no green-yellow core left for PE or PEN")),
+                "an unshielded cable without GNYE says no green-yellow core left for PE or PEN"
             );
         }
         other => panic!("no part dialog: {other:?}"),

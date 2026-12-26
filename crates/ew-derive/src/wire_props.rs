@@ -746,12 +746,8 @@ impl Ctx<'_> {
             .filter(|(_, d)| d.ptype == Some(PotentialType::Pe))
             .cloned()
             .collect();
-        let pe_merged = !bond
-            && !pe_defs.is_empty()
-            && !matches!(
-                self.attrs(key).ptype,
-                Some(PotentialType::Pe | PotentialType::Pen)
-            );
+        let pe_merged =
+            !bond && !pe_defs.is_empty() && !self.attrs(key).ptype.as_ref().is_some_and(crate::is_protective);
         let l3 = Level {
             csa: from_defs(&defs, |p| p.csa.clone()),
             colour: from_defs(if pe_merged { &pe_defs } else { &defs }, |p| p.colour.clone()),

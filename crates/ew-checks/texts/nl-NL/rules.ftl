@@ -1279,7 +1279,7 @@ rule-ew-mfg-023 = De werkplaatsvoorraad heeft geen draad van { DECIMAL($kinds) }
 rule-ew-pot-004 = Draad { $wire } is groen-geel maar voert { $potential }{ $typed ->
         [yes] {" "}({ $type })
        *[no] {""}
-    }: groen-geel is alleen voor de beschermingsaarde. Is de kleur met de hand op de draad gezet, haal die daar weg; geef de draad anders een andere kleur in zijn Eigenschappen.
+    }: groen-geel is alleen voor PE en PEN. Is de kleur met de hand op de draad gezet, haal die daar weg; geef de draad anders een andere kleur in zijn Eigenschappen.
     .title = GNYE op een potentiaal die geen PE is
     .hint = Gebruik groen-geel alleen voor beschermingsleiders; geef de draad een andere kleur.
 

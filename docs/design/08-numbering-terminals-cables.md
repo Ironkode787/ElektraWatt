@@ -230,13 +230,16 @@ editor and in a parts table, are read by the same rule (doc 14 §8.4). A new typ
 cores as a cable part's do (`part.assign`): the wires take the type's cores, the type's cores no wire takes are
 added, and the cable's cores the type does not name go, so the cable reads as its type; a wire left on such a core
 is refused in words ("Core 1 still has a wire, but 2x AWG2/0 has no such core: …"), never kept silently. A cable's
-cores follow its own part alone: an added part, or one replaced on its added row, leaves them as they are. The tag
-proposed is the
+cores follow its own part alone: an added part, or one replaced on its added row, leaves them as they are. They follow
+it by every route (the normaliser `cable_cores`): another part given in any way, or the part's own cores changed by
+Save or Update; a core renamed keeps its wires at its place, a colour or size set by hand gives way where the part's
+cores changed, and one line per cable says what changed. The tag proposed is the
 one the cable takes: the scheme's format for a device with the `cable` aspect on the page shown, not the strips'
 format. A wire without a core takes one by what its potential says it is: its type, or without one a name (from a
 definition, a source point or the supply) that is a type's own word (`N`, `PE`, `L1`, `L2`, `L3`, `L`, `L+`, `L-`, `M`,
-`0V`). The shield's wire takes the shield (§7.2.1 rule 8), an N the blue core and a PE the green-yellow one (a PE with
-no green-yellow core left takes none); the other wires take the cores left in the selection's order, never the
+`0V`). The shield's wire takes the shield (§7.2.1 rule 8), an N the blue core and a protective conductor the
+green-yellow one (one with no green-yellow core left takes none). A protective conductor is PE or PEN, never functional
+earth (`ew_derive::is_protective`); the other wires take the cores left in the selection's order, never the
 green-yellow one. The type proposed for wires in no cable is a cable part that fits them (§7.2.1). Retyping the type
 proposes the cores of the wires not yet in a cable afresh (a core typed for one is proposed again), and a wire of the
 cable keeps its core where the new type has it. On a selection that holds a
@@ -331,7 +334,7 @@ pub enum CableFit { Fits, ShieldFree, Thinner, NoSize, Skip(CableShort) }
    reduced protective conductor.
 3. **The order:** by that answer; then the size nearest to the wires', the same size first; then the fewest spare cores;
    then the part of the cable made last, unshielded, and the number. A green-yellow core counts as spare where no wire is
-   a PE: 3X2.5 comes before 4G2.5, and 4G2.5 before 5G2.5. Skipped parts follow by reason and number.
+   a protective conductor: 3X2.5 comes before 4G2.5, and 4G2.5 before 5G2.5. Skipped parts follow by reason and number.
 4. **The proposal** is the first offer, if it `Fits` or is `ShieldFree`; of the second Enter makes nothing before the
    person has said which wire is the shield's (rule 7). `Session::cable_form` gives its number as the type, and the
    window finds it in the list by `cable_part_choice`; it chooses nothing itself.
@@ -347,8 +350,8 @@ pub enum CableFit { Fits, ShieldFree, Thinner, NoSize, Skip(CableShort) }
 7. **A wire that gets nothing** is named, at typing and at Apply, by one sentence (`coreless`) that says what is so:
    - the shield is free: "103.5 gets no core: if it is the shield's wire, type SHIELD in its row; else choose a type with
      more cores.", with the name the part gives its shield;
-   - a PE wire: the type has no green-yellow core left for it, or, where one is free, "it is a protective conductor (PE).
-     Type GNYE in its row."; the shield's wire: it has no shield left for it;
+   - a PE or PEN wire: the type has no green-yellow core left for it, or, where one is free, "it is a protective
+     conductor (PE or PEN). Type GNYE in its row."; the shield's wire: it has no shield left for it;
    - any other: the cores are taken, or the free one is green-yellow, as before.
 
    Where more wires say PE than the type has green-yellow cores and a shield is free, none of them is given a core:
@@ -358,8 +361,8 @@ pub enum CableFit { Fits, ShieldFree, Thinner, NoSize, Skip(CableShort) }
    its potential is said to be protective earth (PE) or functional earth (FE).** Every other wire, a potential that says
    nothing included, is not the shield's, so `ShieldFree` asks the person, as it does for a clamp named S1. No other
    place reads that name. `assign_cores` asks `core_needs`: it gives the shield's wire the free shield, then N the blue
-   core, a PE the green-yellow one, and the others what is left. A wire on PE that nothing names a shield's is a PE
-   wire.
+   core, a protective conductor the green-yellow one, and the others what is left. A wire on PE that nothing names a
+   shield's is a PE wire.
 9. **A device's lead** keeps its own proposal (`lead_proposal`, by the pins' colours), and rules 1 to 5 do not bind it:
    the lead is as thick as its maker made it, and the size its wires have before is only the cabinet's wire rule. What it
    proposes has a place for every wire. Its last step takes the first offer with the pins' colours that is `Fits` or
@@ -381,7 +384,7 @@ sentence of rule 8, and nothing else here changes. A PE wire without a core does
 | typing (`retype`) | gives the cores and says rule 7's sentence, no longer the greyed row's |
 | Apply (`cable_apply`, `coreless`) | rule 6: no count of its own; a wire without a core is refused by rule 7's sentence |
 | the list's headings (`form_option_heading`) | "Fitting (n)" over those that `Fits`; "Can be chosen, but do not fit (n)" over the rest that can be chosen; "Cannot be chosen here (n)" |
-| `part.assign` (`cores_from_part`) and the part dialog (`cable_part_misfit`) | the same count over the cable's wires with the cores they have, so both refuse alike; a wire that is no PE no longer lands on a green-yellow core, and one without a place is refused; where the shield is free, `part.assign` names the Cable form, which asks which wire is the shield's |
+| the normaliser `cable_cores` (`cores_from_part`) and the part dialog (`cable_part_misfit`) | the same count over the cable's wires with the cores they have, so both refuse alike; a wire that is no protective conductor no longer lands on a green-yellow core, and one without a place is refused; where the shield is free, the refusal names the Cable form, which asks which wire is the shield's |
 | the reasons: `form-cable-skip-…` and `part-misfit-cores`, `-pe`, `-shield` | one text for each `CableShort`, for the greyed rows of both dialogs |
 | `said_type` (`ew-api`), which says what a potential is | moves to `ew-derive`, for `core_needs` |
 | `cable_type_made` (back from New cable type…) | the same list, the new part chosen |
