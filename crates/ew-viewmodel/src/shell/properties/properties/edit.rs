@@ -501,15 +501,19 @@ impl Area<State> {
             }
         };
         self.edited(&text);
-        // From here the shell holds it, as a text typed in the window (doc 16 §4.9.1, T1).
+        self.hold_row_text(row, &text);
+        Outcome::Done
+    }
+
+    /// From here the shell holds `text` as typed in the row `row`, as a text typed in the window (doc 16 §4.9.1, T1).
+    pub(super) fn hold_row_text(&mut self, row: String, text: &str) {
         if let Some((section, r)) = self.props_find(&row) {
             let field = Field::Property {
                 of: self.sheet_records(),
                 row,
             };
-            self.hold_typed(field, &text, &crate::properties::row_label(&section, &r));
+            self.hold_typed(field, text, &crate::properties::row_label(&section, &r));
         }
-        Outcome::Done
     }
 
     /// The text of the row `row` as a person types it in its field: the edit's buffer, whose list of choices follows it.

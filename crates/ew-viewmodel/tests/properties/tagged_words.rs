@@ -617,6 +617,20 @@ fn the_choices_offer_every_form_that_can_be_made() {
         shown(&shell, "device/tag.scheme").map(|(_, j)| j),
         Some(json!({"named": "page-based"}))
     );
+    // The word chosen is held as a typed text: a click elsewhere gives it, and its refusal keeps it.
+    done(
+        &mut shell,
+        "props.set",
+        json!({"row": "device/tag.scheme", "value": "default"}),
+    );
+    done(&mut shell, "props.edit", json!({"row": "device/tag.scheme"}));
+    done(&mut shell, "props.choose", json!({"index": named}));
+    assert_eq!(shell.being_typed().map(|t| t.text.as_str()), Some("Named "));
+    done(&mut shell, "select.set", json!({"refs": ["tag:-201K1"]}));
+    assert_eq!(
+        shell.texts_refused().map(|t| t.text.as_str()).collect::<Vec<_>>(),
+        ["Named "]
+    );
     shell.shutdown();
 }
 

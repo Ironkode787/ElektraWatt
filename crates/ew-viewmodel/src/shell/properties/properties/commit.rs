@@ -1418,6 +1418,7 @@ impl Area<State> {
             if let Some(edit) = self.property_grid.edit.as_mut() {
                 edit.buffer.clone_from(started);
             }
+            self.hold_row_text(choices.row.clone(), started);
             return Outcome::Done;
         }
         let typed = self
