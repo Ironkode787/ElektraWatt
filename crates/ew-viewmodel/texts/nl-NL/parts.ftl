@@ -178,9 +178,9 @@ part-placeholder-description = Omschrijving
 part-placeholder-note = In de stuklijst staat het als TBD met deze tekst. Als u later voor een van de apparaten het echte artikel kiest, krijgen alle apparaten met deze plaatsvervanger dat artikel.
 part-placeholder-use = Als plaatsvervanger gebruiken
 part-placeholder-empty = Typ eerst wat het artikel is
-part-hint-ports = Eén rij per interface op het gegevensblad. Controller of master: leidt de bus, zoals een CPU. Apparaat of slave: een knooppunt met een adres, zoals een kopstation, een aandrijving of een managed switch. Passief: heeft geen adres en geeft het net door, zoals een busstekker of een unmanaged switch. Poorten: het aantal aansluitbussen van één interface, zoals 2 of 8. De interface heeft één adres voor allemaal.
+part-hint-ports = Eén rij per interface op het datablad. Controller of master: leidt de bus, zoals een CPU. Apparaat of slave: een knooppunt met een adres, zoals een kopstation, een aandrijving of een managed switch. Passief: heeft geen adres en geeft het net door, zoals een busstekker of een unmanaged switch. Poorten: het aantal aansluitbussen van één interface, zoals 2 of 8. De interface heeft één adres voor allemaal.
 part-title-fluid-ports = Poorten
-part-hint-fluid-ports = De pneumatische aansluitingen, poort voor poort, zoals op het gegevensblad
+part-hint-fluid-ports = De pneumatische aansluitingen, poort voor poort, zoals op het datablad
 part-help-connection = Binnendraad heet ook female of inwendig, buitendraad male of uitwendig. Insteek heet ook push-in.
 part-bus-interface = Interface
 part-bus-port_label = Poortlabel
@@ -657,7 +657,7 @@ parts-connections-supply = Voeding
 parts-connections-none = Nog geen aansluitingen. Benoem ze in de cellen Aansluitingen van de delen hierboven.
 parts-connections-ports-only = De aansluitingen van dit artikel zijn poorten, voor slangen en niet voor draden. Ze staan onder Poorten.
 parts-connections-name-pins = Benoem de aansluitingen
-parts-connections-taken = De nieuwe aansluitingen { $p0 } kregen de waarden die gelijksoortige aansluitingen gemeen hebben. Controleer ze aan de hand van het gegevensblad.
+parts-connections-taken = De nieuwe aansluitingen { $p0 } kregen de waarden die gelijksoortige aansluitingen gemeen hebben. Controleer ze aan de hand van het datablad.
 # Opslaan in één stap (doc 07 §5.4): de melding, en de vraag waar het wijzigt wat getekend of verbonden is.
 parts-saved-mine-project = { $p0 ->
     [one] { $p1 } is opgeslagen in Mijn artikelen. Het is ook bijgewerkt in dit project, waar { $p2 } het gebruikt.

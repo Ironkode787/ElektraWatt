@@ -49,16 +49,16 @@ revision-release-title = Revisie { $p0 } vrijgeven?
 revision-withdraw-title = Een revisie intrekken
 revision-author-title = De auteur van { $p0 } instellen
 revision-incomplete-title = De onvolledige vrijgave van { $p0 } afhandelen?
-revision-approve-text = De controleur keurt de opgeslagen inhoud van { $p0 } goed, geschreven door de { $p1 }. De vrijgavepoort wordt eerst op het opgeslagen project uitgevoerd. Daarna wordt de goedkeuring opgeslagen.
+revision-approve-text = De controleur keurt de opgeslagen inhoud van { $p0 } goed, geschreven door de { $p1 }. De vrijgavecontrole wordt eerst op het opgeslagen project uitgevoerd. Daarna wordt de goedkeuring opgeslagen.
 revision-no-author = { $p0 } heeft nog geen auteur. Stel die in met Auteur van revisie instellen… en sla dan op.
-revision-gate-error = De vrijgavepoort kan niet worden uitgevoerd: { $p0 }.
+revision-gate-error = De vrijgavecontrole kan niet worden uitgevoerd: { $p0 }.
 revision-approve-blocked = { $p0 ->
-        [one] De vrijgavepoort heeft 1 fout naast de vier-ogenregel. Corrigeer die eerst of stel die vrij:
-       *[other] De vrijgavepoort heeft { $p0 } fouten naast de vier-ogenregel. Corrigeer ze eerst of stel ze vrij:
+        [one] De vrijgavecontrole heeft 1 fout naast de vier-ogenregel. Corrigeer die eerst of stel die vrij:
+       *[other] De vrijgavecontrole heeft { $p0 } fouten naast de vier-ogenregel. Corrigeer ze eerst of stel ze vrij:
     }
 revision-release-blocked = { $p0 ->
-        [one] De vrijgave wordt geblokkeerd door 1 bevinding van de vrijgavepoort:
-       *[other] De vrijgave wordt geblokkeerd door { $p0 } bevindingen van de vrijgavepoort:
+        [one] De vrijgave wordt geblokkeerd door 1 bevinding van de vrijgavecontrole:
+       *[other] De vrijgave wordt geblokkeerd door { $p0 } bevindingen van de vrijgavecontrole:
     }
 revision-finding = { $p0 }: { $p1 }
 revision-more = en nog { $p0 }
@@ -67,7 +67,7 @@ revision-waivers = { $p0 ->
        *[other] Goedkeuren erkent ook { $p0 } geldende veiligheidsvrijstellingen
     }.
 revision-release-text = De vrijgave doorloopt zes stappen en kan niet ongedaan worden gemaakt:
-revision-step-gate = 1. De vrijgavepoort op het opgeslagen project uitvoeren
+revision-step-gate = 1. De vrijgavecontrole op het opgeslagen project uitvoeren
 revision-step-freeze = 2. De nummering van de revisie vastzetten en het project opslaan
 revision-step-commit = 3. De projectmap committen in git
 revision-step-no-commit = 3. Geen git-commit: de projectmap staat niet in een git-repository
@@ -95,8 +95,8 @@ revision-waiver-gone = een vrijstelling voor een bevinding die de controle niet 
 approve-read-only = het project is alleen-lezen geopend
 approve-four-eyes = de { $p0 } is dezelfde partij als de auteur, en de vier-ogenregel vereist een controleur van een andere partij
 approve-blocked = { $p0 ->
-        [one] de vrijgavepoort heeft 1 fout naast de vier-ogenregel
-       *[other] de vrijgavepoort heeft { $p0 } fouten naast de vier-ogenregel
+        [one] de vrijgavecontrole heeft 1 fout naast de vier-ogenregel
+       *[other] de vrijgavecontrole heeft { $p0 } fouten naast de vier-ogenregel
     }
 approve-unacknowledged = de geldende veiligheidsvrijstellingen zijn niet erkend in de goedkeuring: { $p0 }
 release-error-person = een vrijgave moet door een persoon in het programmavenster worden gestart
@@ -104,8 +104,8 @@ release-error-read-only = het project is alleen-lezen geopend
 release-error-git-consent = de projectmap staat in een git-repository, dus “Committen en taggen in git” moet aangevinkt zijn om in te stemmen met de commit en de tag { $p0 }
 revision-release-cannot = De vrijgave kan niet beginnen: { $p0 }.
 release-error-blocked = { $p0 ->
-        [one] de vrijgavepoort heeft 1 bevinding die de vrijgave blokkeert
-       *[other] de vrijgavepoort heeft { $p0 } bevindingen die de vrijgave blokkeren
+        [one] de vrijgavecontrole heeft 1 bevinding die de vrijgave blokkeert
+       *[other] de vrijgavecontrole heeft { $p0 } bevindingen die de vrijgave blokkeren
     }
 release-error-archive-root = de archiefmap { $p0 } kan niet worden gebruikt: { $p1 }
 release-error-archive-root-inside = deze map staat in de projectmap, maar het archief moet buiten het project worden bewaard

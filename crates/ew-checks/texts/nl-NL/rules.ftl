@@ -677,14 +677,14 @@ rule-ew-fl-027 = { $form ->
 
 rule-ew-fl-028 = { $sensor } zit op { $actuator }, die zonder magnetische zuiger is getekend. Een magnetische sensor schakelt daar niet.
     .title = Cilinder zonder magneet getekend
-    .hint = Kijk in het gegevensblad van de cilinder. Is de zuiger magnetisch, kies dan in Artikelen voor het artikel Magnetische dubbelwerkende cilinder.
+    .hint = Kijk in het datablad van de cilinder. Is de zuiger magnetisch, kies dan in Artikelen voor het artikel Magnetische dubbelwerkende cilinder.
 
 rule-ew-fl-029 = { $form ->
         [one] { $valve }: het eigen artikel heeft { $own } voor poort { $ports }, maar het artikel van { $terminal } heeft { $base }. De lijsten gebruiken de gegevens van het ventieleiland
        *[more] { $valve }: het eigen artikel heeft { $own } voor poorten { $ports }, maar het artikel van { $terminal } heeft { $base }. De lijsten gebruiken de gegevens van het ventieleiland
     }.
     .title = Poortgegevens van ventiel en ventieleiland verschillen
-    .hint = Kijk in de gegevensbladen of de poort op het ventiel zit of op het ventieleiland eronder. Maak in Artikelen de Aansluiting en de maat van die poort leeg bij het artikel dat de poort niet heeft.
+    .hint = Kijk in de databladen of de poort op het ventiel zit of op het ventieleiland eronder. Maak in Artikelen de Aansluiting en de maat van die poort leeg bij het artikel dat de poort niet heeft.
 
 rule-ew-fl-030 = { $form ->
         [one] { $device }: de slang aan poort { $ports } heeft geen koppeling voor de schroefdraad, dus de koppeling staat niet op een stuklijst. Gebruik Koppelingen voorstellen… om er een te kiezen
@@ -1894,7 +1894,7 @@ rule-ew-imp-257 =
     .hint = Vergelijk de pagina met de DWG.
 rule-ew-plc-016 = configuratieproject { $cfg } is gewijzigd sinds de { $format ->
         [aml] AML
-        [tia_xlsx] kenmerkentabel
+        [tia_xlsx] PLC-tagtabel
         [plcopen] PLCopen
        *[other] PLC
     }-{ $direction ->

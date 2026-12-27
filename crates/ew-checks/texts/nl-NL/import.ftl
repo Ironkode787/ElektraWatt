@@ -188,8 +188,8 @@ import-tables-interruption-point-drawn-twice = { -dropped } onderbrekingspunt �
 import-tables-interruption-point-wrong-arrow =
     { -dropped } een { $direction }-onderbrekingspunt wordt getekend met de { $arrow } pijl. Symbool “{ $symbol }” is voor de andere richting.
 import-tables-symbol-no-arrangement = { -dropped } symbool “{ $symbol }” heeft geen opstelling “{ $arrangement }”
-import-tables-symbol-no-text-slot = { -dropped } symbool “{ $symbol }” heeft geen tekstplaats { $slot }
-import-tables-slot-moved-twice = { -dropped } kolom `slot_pos` verplaatst tekstplaats { $slot } twee keer
+import-tables-symbol-no-text-slot = { -dropped } symbool “{ $symbol }” heeft geen tekstvak { $slot }
+import-tables-slot-moved-twice = { -dropped } kolom `slot_pos` verplaatst tekstvak { $slot } twee keer
 import-tables-black-box-off-grid = { -dropped } de vorm van de black box ligt niet op het paginaraster
 import-tables-interruption-point-undrawn = { -dropped } onderbrekingspunt zonder weergave
 import-tables-order-code-repeats = { -dropped } “{ $assembly }” heeft al een bestelcode met n = { $n }

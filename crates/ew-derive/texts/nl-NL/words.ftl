@@ -173,7 +173,7 @@ prop-source-rating = beveiligd door { $p0 }, { $p1 } A · { $p2 }
 prop-source-rating-return = retour van de stroomkring van { $p0 }, { $p1 } A · { $p2 }
 prop-source-rating-returns = maat van de grootste voeding, achter { $p0 }, { $p1 } A · retour van meerdere stroomkringen, som niet gecontroleerd · { $p2 }
 prop-source-rating-through = maat van de grootste voeding van het apparaat ervoor, achter { $p0 }, { $p1 } A · { $p2 }
-prop-source-size-profile = maatprofiel { $p0 }
+prop-source-size-profile = doorsnedeprofiel { $p0 }
 prop-source-built-in = ingebouwde standaard van afleidingsprofiel { $p0 }
 prop-via-core = van kabel { $p0 }, ader { $p1 }
 prop-via-potential = potentiaaldefinitie { $p0 }
@@ -182,7 +182,7 @@ prop-via-rating = potentiaal { $p0 } · beveiligd door { $p1 }, { $p2 } A · { $
 prop-via-rating-return = potentiaal { $p0 } · retour van de stroomkring van { $p1 }, { $p2 } A · { $p3 }
 prop-via-rating-returns = potentiaal { $p0 } · maat van de grootste voeding, achter { $p1 }, { $p2 } A · retour van meerdere stroomkringen, som niet gecontroleerd · { $p3 }
 prop-via-rating-through = potentiaal { $p0 } · maat van de grootste voeding van het apparaat ervoor, achter { $p1 }, { $p2 } A · { $p3 }
-prop-via-size-profile = potentiaal { $p0 } · maatprofiel “{ $p1 }” · klasse { $p2 }
+prop-via-size-profile = potentiaal { $p0 } · doorsnedeprofiel “{ $p1 }” · klasse { $p2 }
 prop-via-built-in = ingebouwde standaard, niet ingesteld door een profiel in het project
 prop-via-override = overschreven
 
