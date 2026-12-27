@@ -45,7 +45,7 @@ impl Session {
     }
 
     /// The parse rules of the two readers above, `comma` the mark of who typed.
-    fn parse_field(
+    pub(crate) fn parse_field(
         &self,
         kind: &str,
         row_path: &str,

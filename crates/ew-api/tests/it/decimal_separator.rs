@@ -420,3 +420,26 @@ fn a_tube_size_of_a_fluid_table_takes_the_project_s_decimal_mark_in_a_dutch_wind
         assert!(!sizes.iter().any(|c| c.contains("5,5")), "{kind:?}: {sizes:?}");
     }
 }
+
+/// FT-3073: a length of a table file that reads two ways, `1,500`, is not taken, whichever mark the project writes.
+/// The cell is refused with both readings.
+#[test]
+fn a_table_file_s_length_that_reads_two_ways_is_refused_with_both_readings() {
+    for separator in [DecimalSeparator::Point, DecimalSeparator::Comma] {
+        let s = sample_in("en-GB", Some(separator));
+        let key = s.navigator_table_key("cables", None).expect("the key");
+        let table = s.table_export(&key).expect("the table");
+        let edited = retyped(&workbook(&s, &table), "10", "1,500");
+        let import = s
+            .table_import(&edited, &ImportTableOptions::default())
+            .expect("the file reads back");
+        let cells: Vec<_> = (import.cells.iter())
+            .map(|c| (c.outcome, c.reason.as_ref().map(|r| r.english())))
+            .collect();
+        assert!(
+            matches!(&cells[..], [(CellOutcome::Refused, Some(why))] if why.contains("1500 or 1.5")),
+            "{cells:?}"
+        );
+        assert!(import.command.is_none());
+    }
+}

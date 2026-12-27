@@ -20,7 +20,7 @@
 //! differently: EW-IMP-304, EW's value unless `take_file`), else two-way against the current value. A read-only cell
 //! edited is EW-IMP-301, an unknown ID EW-IMP-303, a number a spreadsheet wrote for a text (`1.10` read `1.1`)
 //! EW-IMP-305. Each applied cell is parsed as the grid parses it, but that a file's numbers are nobody's
-//! typing ([`Session::read_field_text`]). The import is pure
+//! typing: either mark before three digits is refused with both readings. The import is pure
 //! over the bytes and the session: it reads no file, clock or network, and creates or deletes no record.
 
 use std::cell::OnceCell;
@@ -1204,7 +1204,13 @@ impl Merge<'_> {
             self.read(&kind, &path, &file)
         } else {
             let typed = self.session.typed_for(&kind, &path, &targets, &file);
-            typed.and_then(|text| self.read(&kind, &path, &text))
+            typed.and_then(|text| {
+                // Nobody typed a file's cell, so before three digits neither mark is taken for the decimal mark
+                // (doc 16 §6.3): the question is that of who writes the mark the cell does not hold.
+                let comma = !text.contains(',');
+                let parsed = self.session.parse_field(&kind, &path, &text, Some(comma))?;
+                Ok((parsed.value, Vec::new()))
+            })
         };
         let (value, extra) = match read {
             Ok((value, extra)) => (CellValue::Valid(value), extra),
