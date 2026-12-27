@@ -406,7 +406,10 @@ fn core061_writes_the_decimal_mark_the_project_writes() {
     };
     let comma = "Pin designation is 0,94 mm high, too small to read on paper. Make it at least 1,20 mm in Text styles.";
     assert_eq!(message(None, None, "en-GB"), small_text("Pin designation").1);
-    assert_eq!(message(Some("point"), Some("nl-NL"), "en-GB"), small_text("Pin designation").1);
+    assert_eq!(
+        message(Some("point"), Some("nl-NL"), "en-GB"),
+        small_text("Pin designation").1
+    );
     assert_eq!(message(Some("comma"), None, "en-GB"), comma);
     assert_eq!(message(None, Some("nl-NL"), "en-GB"), comma);
     let dutch = message(None, None, "nl-NL");

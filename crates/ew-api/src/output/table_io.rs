@@ -1047,10 +1047,7 @@ impl Merge<'_> {
             let own = values.next().map_or(Value::Null, |(_, v)| v);
             return Ok((own, values.collect()));
         }
-        Ok((
-            self.session.read_field_text(kind, path, text)?.value,
-            Vec::new(),
-        ))
+        Ok((self.session.read_field_text(kind, path, text)?.value, Vec::new()))
     }
 
     /// Whether `a` holds the value of `b`, both texts of the cell at row `r`, column `c`: the same text, or one value

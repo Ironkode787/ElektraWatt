@@ -869,11 +869,7 @@ fn the_pages_filter_finds_a_page_by_what_its_row_shows_and_by_its_type() {
     };
     let multi = found("multi-line");
     assert!(!multi.is_empty());
-    assert!(
-        multi
-            .iter()
-            .all(|&i| rows[i].kind == ew_api::PageType::MultiLine)
-    );
+    assert!(multi.iter().all(|&i| rows[i].kind == ew_api::PageType::MultiLine));
     // A badge of the row.
     let grid = found("2.65 mm");
     assert!(!grid.is_empty() && grid.len() < rows.len(), "{}", grid.len());

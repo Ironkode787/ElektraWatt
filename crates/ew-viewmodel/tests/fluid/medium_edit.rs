@@ -250,12 +250,18 @@ fn a_pressure_typed_at_one_of_two_supplies_says_so_and_offers_a_medium_of_its_ow
     );
 }
 
-/// In Dutch a medium's choices and its row write its pressure as the Pressure row does, with a comma; so do the usual
-/// media of a project without one.
+/// In a Dutch window of a comma project a medium's choices and its row write its pressure as the Pressure row does,
+/// with a comma; so do the usual media of a project without one.
 #[test]
 fn a_mediums_pressure_reads_with_a_comma_in_dutch() {
     let tmp = Tmp::new("medium-dutch");
     let mut s = sample(&tmp);
+    let languages = json!({"source": "en-GB", "decimal_separator": "comma"});
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "project.settings.set", "params": {"member": "languages", "value": languages}}),
+    );
     done(&mut s, "view.language", json!({ "value": "nl" }));
     let choices = |s: &mut ShellModel| -> Vec<String> {
         done(s, "props.edit", json!({"row": "device/derived.medium"}));

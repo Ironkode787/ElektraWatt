@@ -1087,7 +1087,10 @@ fn a_dutch_window_writes_the_cross_sections_with_a_comma() {
     assert_eq!(d.shown("csa_mains"), "2,5", "the field");
     assert_eq!(d.get("csa_mains"), "2.5", "what the project stores");
     let example = d.example(Step::Size).join("\n");
-    assert!(example.contains("0,75 mm²") && example.contains("2,5 mm²"), "{example}");
+    assert!(
+        example.contains("0,75 mm²") && example.contains("2,5 mm²"),
+        "{example}"
+    );
     let review: Vec<String> = d
         .review()
         .into_iter()

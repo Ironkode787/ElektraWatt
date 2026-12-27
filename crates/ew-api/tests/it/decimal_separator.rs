@@ -12,8 +12,8 @@ use ew_api::output::{
     CellOutcome, CsvOptions, ImportTableOptions, ListFormat, PageTableOf, Preset, RowExport, RowsFormat,
     RowsOutput, Table, list_output, row_output, table_csv,
 };
-use ew_api::zip::{Method, ZipLimits, read as unzip, write as zip};
 use ew_api::output::{NavKind, RowValue};
+use ew_api::zip::{Method, ZipLimits, read as unzip, write as zip};
 use ew_derive::PageOrder;
 use ew_schema::DecimalSeparator;
 
@@ -358,7 +358,11 @@ fn a_table_file_of_either_mark_reads_back_without_a_change() {
         for writer in &projects {
             let table = writer.table_export(key).expect("the table");
             let csv = |p| table_csv(&table, &CsvOptions::preset(p)).into_bytes();
-            let files = [workbook(writer, &table), csv(Preset::ExcelNl), csv(Preset::ExcelEn)];
+            let files = [
+                workbook(writer, &table),
+                csv(Preset::ExcelNl),
+                csv(Preset::ExcelEn),
+            ];
             let options = ImportTableOptions {
                 table: Some(key.clone()),
                 ..ImportTableOptions::default()
@@ -366,7 +370,10 @@ fn a_table_file_of_either_mark_reads_back_without_a_change() {
             for (file, reader) in files.iter().flat_map(|f| projects.iter().map(move |r| (f, r))) {
                 let import = reader.table_import(file, &options).expect("the file reads back");
                 if import.command.is_some() || !import.cells.is_empty() {
-                    let cell = import.cells.first().map(|c| (c.column.clone(), c.file.clone(), c.ew.clone(), c.outcome));
+                    let cell = import
+                        .cells
+                        .first()
+                        .map(|c| (c.column.clone(), c.file.clone(), c.ew.clone(), c.outcome));
                     changed.push((key.clone(), import.cells.len(), cell));
                 }
             }
