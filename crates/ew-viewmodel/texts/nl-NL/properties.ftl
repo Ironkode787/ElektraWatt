@@ -103,8 +103,8 @@ props-position = x { $p0 } y { $p1 } mm
 props-position-cell = { $p0 } · x { $p1 } y { $p2 } mm
 props-notes = Opmerking: { $p0 }
 props-items = { $p0 ->
-        [one] 1 element
-       *[other] { $p0 } elementen
+        [one] 1 item
+       *[other] { $p0 } items
     }
 props-yes = ja
 props-no = nee

@@ -456,8 +456,8 @@ replace-lead-sizes = { $count ->
        *[many] { $n } maten van de kast veranderen
     }
 replace-lead-faults = { $count ->
-        [one] 1 element past niet op de layout
-       *[many] { $n } elementen passen niet op de layout
+        [one] 1 item past niet op de layout
+       *[many] { $n } items passen niet op de layout
     }
 replace-lead-notes = { $count ->
         [one] 1 ander punt bij de draden om na te kijken
@@ -482,12 +482,12 @@ replace-lead-ways = { $count ->
        *[many] { $n } draden hebben geen route tot Routeren is uitgevoerd
     }
 replace-lead-moves = { $count ->
-        [one] 1 element verschuift op de layout
-       *[many] { $n } elementen verschuiven op de layout
+        [one] 1 item verschuift op de layout
+       *[many] { $n } items verschuiven op de layout
     }
 replace-lead-leaves = { $count ->
-        [one] 1 element wordt van zijn plaats op de layout gehaald
-       *[many] { $n } elementen worden van hun plaats op de layout gehaald
+        [one] 1 item wordt van zijn plaats op de layout gehaald
+       *[many] { $n } items worden van hun plaats op de layout gehaald
     }
 replace-lead-rows = { $count ->
         [one] 1 regel van de stuklijst verandert
@@ -1006,8 +1006,8 @@ place-along-rail-brackets = Gemeten langs { $p0 } vanaf het { $p1 } tot de klemm
 place-not-free-rail = Midden X en Midden Y zijn alleen voor items die vrij op een vlak zijn geplaatst. Van deze { $p0 } zit { $p1 } op { $p2 }. Stel daarvoor de Positie langs de rail in.
 place-not-free-carrier = Midden X en Midden Y zijn alleen voor items die vrij op een vlak zijn geplaatst. Van deze { $p0 } wordt { $p1 } met eigen rijen geplaatst.
 place-select-free = { $count ->
-        [one] Selecteer het vrij geplaatste element
-       *[other] Selecteer de { $n } vrij geplaatste elementen
+        [one] Selecteer het vrij geplaatste item
+       *[other] Selecteer de { $n } vrij geplaatste items
     }
 # What a column of a list holds, under List columns…'s table (doc 13 §3.7).
 list-column-part-field = Het { $p0 } van het artikel, ingevuld in Artikelen onder { $p1 }. { $p2 } van de { $p3 } rijen in deze lijst hebben er geen.
@@ -1342,8 +1342,8 @@ package-no-rework = Het archief van de vrijgave waarop dit project is gebaseerd 
 package-rework-nothing = De wijzigingslijst sinds { $p0 } is leeg
 package-rework-failed = het archief van de vrijgave waarop dit project is gebaseerd kan niet worden gelezen, dus de wijzigingslijst ontbreekt. Zie Uitvoer ▸ Werkplaats ▸ Wijzigingslijst… voor de reden.
 package-holds-rework = het werk sinds { $since }: { $count ->
-        [one] 1 regel
-       *[many] { $n } regels
+        [one] 1 rij
+       *[many] { $n } rijen
     } in de volgorde van het werk, { $count2 ->
         [one] 1 label
        *[many] { $m } labels
@@ -1399,8 +1399,8 @@ package-holds-hole-table = { $count ->
 package-holds-cut-list = rails, kabelgoten, kabels, draden en slangen
 package-holds-consumables = draad, adereindhulzen en merkers om te bestellen
 package-holds-rows = { $count ->
-        [one] 1 regel
-       *[many] { $n } regels
+        [one] 1 rij
+       *[many] { $n } rijen
     }
 package-marks-wires = draadeinden
 package-marks-terminals = klemmen
@@ -1499,8 +1499,8 @@ package-no-length-no-location = { $count ->
        *[many] { $n } draden van { $cabinet } hebben geen lengte, omdat een apparaat aan een van de einden geen locatie heeft. Stel de locaties van de apparaten in en gebruik Routeren
     }.
 package-no-length-stale = { $count ->
-        [one] 1 draad heeft een lengte langs een loop die niet meer klopt, afgedrukt na "≈". Gebruik Routeren om de lengte bij te werken
-       *[many] { $n } draden hebben een lengte langs een loop die niet meer klopt, afgedrukt na "≈". Gebruik Routeren om de lengtes bij te werken
+        [one] 1 draad heeft een lengte langs een route die niet meer klopt, afgedrukt na "≈". Gebruik Routeren om de lengte bij te werken
+       *[many] { $n } draden hebben een lengte langs een route die niet meer klopt, afgedrukt na "≈". Gebruik Routeren om de lengtes bij te werken
     }.
 package-no-length-measure-in = { $count ->
         [one] 1 draad van { $cabinet } heeft nog geen lengte en moet door de monteur worden gemeten
@@ -1519,8 +1519,8 @@ package-no-length-elsewhere = { $count ->
        *[many] { $n } draden hebben geen lengte, omdat de einden niet allebei in een kast van dit pakket zitten
     }
 package-no-length-stale-check = { $count ->
-        [one] 1 draad heeft een lengte langs een loop die sindsdien is gewijzigd, afgedrukt na "≈". Controleer de lengte
-       *[many] { $n } draden hebben een lengte langs een loop die sindsdien is gewijzigd, afgedrukt na "≈". Controleer de lengtes
+        [one] 1 draad heeft een lengte langs een route die sindsdien is gewijzigd, afgedrukt na "≈". Controleer de lengte
+       *[many] { $n } draden hebben een lengte langs een route die sindsdien is gewijzigd, afgedrukt na "≈". Controleer de lengtes
     }.
 package-contents-no-length = { $p0 } ({ $p1 }).
 package-no-length-line = { $p0 }.
@@ -1554,8 +1554,8 @@ package-contents-made-by = Gemaakt door ElektraWatt { $p0 }.
 # De kaart van Routeren en `ew route`: de opgeslagen lopen die Routeren verwijdert (doc 12-3d §8.5); `$count` is
 # `one` of `many`, `$n` het aantal.
 route-ways-removed = { $count ->
-        [one] 1 loop wordt verwijderd omdat de draad niet meer in { $cabinet } ligt: { $wires }
-       *[many] { $n } lopen worden verwijderd omdat de draden niet meer in { $cabinet } liggen: { $wires }
+        [one] 1 route wordt verwijderd omdat de draad niet meer in { $cabinet } ligt: { $wires }
+       *[many] { $n } routes worden verwijderd omdat de draden niet meer in { $cabinet } liggen: { $wires }
     }
 # Voorbeeld van Bibliotheek bijwerken: wat in een kopie verandert, één regel elk (`CopyUpdate::summary`).
 library-diff-cp-added = Aansluiting { $p0 } komt erbij

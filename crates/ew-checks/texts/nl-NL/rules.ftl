@@ -954,7 +954,7 @@ rule-ew-plc-008 = { $channel } is in gebruik maar heeft geen adres: { $reason ->
 
 rule-ew-plc-012 = { $form ->
         [manual] { $channel }: het handmatige adres { $address } wijkt af van het berekende adres { $derived }. Zet het adres op automatisch, of behoud het handmatige adres
-       *[binding] { $channel } ({ $address }) stuurt spoel { $solenoid } van { $valve } aan, maar de positiekaart van artikel { $part } wijst die toe aan { $expected } ({ $expected_address }). Koppel de spoel aan dat kanaal, of corrigeer de PLC-sectie van het artikel
+       *[binding] { $channel } ({ $address }) stuurt magneetspoel { $solenoid } van { $valve } aan, maar de positiekaart van artikel { $part } wijst die toe aan { $expected } ({ $expected_address }). Koppel de magneetspoel aan dat kanaal, of corrigeer de PLC-sectie van het artikel
     }.
     .title = Koppeling wijkt af van de artikelkaart
     .hint = Open de melding om naar het kanaal te gaan. De positiekaart staat in de PLC-sectie van het artikel.

@@ -224,8 +224,8 @@ toast-page-grid-set = Pagina { $p0 } heeft nu het raster van { $p1 }.
 toast-page-grid-fitted-none = Pagina { $p0 } heeft nu het raster van { $p1 }. Alle items stonden al op het raster en de draden zijn opnieuw getekend. Ongedaan maken herstelt alles in één stap.
 toast-page-grid-fitted = Pagina { $p0 } heeft nu het raster van { $p1 }. { $p2 } items zijn op het raster gezet en de draden zijn opnieuw getekend. Ongedaan maken herstelt alles in één stap.
 toast-wires-unrouted = { $p0 ->
-        [one] Voor één draad is geen route gevonden. Die is als dunne streepjeslijn getekend. Zet de elementen verder uit elkaar en kies Routeren
-       *[other] Voor { $p0 } draden is geen route gevonden. Ze zijn als dunne streepjeslijnen getekend. Zet de elementen verder uit elkaar en kies Routeren
+        [one] Voor één draad is geen route gevonden. Die is als dunne streepjeslijn getekend. Zet de items verder uit elkaar en kies Routeren
+       *[other] Voor { $p0 } draden is geen route gevonden. Ze zijn als dunne streepjeslijnen getekend. Zet de items verder uit elkaar en kies Routeren
     }.
 toast-device-retagged = { $p0 } (nu { $p1 })
 toast-placed-connected = { $p0 ->
@@ -638,8 +638,8 @@ toast-route-done-selected = { $p0 ->
        *[other] { $p0 } geselecteerde draden gerouteerd: { $p1 }
     }.
 toast-route-nothing-selected = { $p0 ->
-        [one] Niets te routeren in het geselecteerde element. Er is geen betere route gevonden
-       *[other] Niets te routeren in de { $p0 } geselecteerde elementen. Er is geen betere route gevonden
+        [one] Niets te routeren in het geselecteerde item. Er is geen betere route gevonden
+       *[other] Niets te routeren in de { $p0 } geselecteerde items. Er is geen betere route gevonden
     }.
 toast-route-kept = { $p0 ->
         [one] Niets gewijzigd. 1 draad houdt de huidige route

@@ -342,8 +342,8 @@ label-paste-wires = { $p0 ->
        *[other] { $p0 } draden
     }
 label-paste-other = { $p0 ->
-        [one] 1 ander element
-       *[other] { $p0 } andere elementen
+        [one] 1 ander item
+       *[other] { $p0 } andere items
     }
 label-paste-dropped = { $p0 ->
         [one] 1 draad weggelaten omdat het andere eind niet was gekopieerd.
@@ -429,8 +429,8 @@ preview-header = Voorbeeld: { IN_SENTENCE($p0) } · stand van revisie { $p1 }
 preview-title = Voorbeeld: { IN_SENTENCE($p0) }
 preview-stale = verouderd
 preview-records = { $p0 ->
-        [one] 1 element
-       *[other] { $p0 } elementen
+        [one] 1 item
+       *[other] { $p0 } items
     }
 preview-library-items = { $p0 ->
         [one] 1 bibliotheekitem

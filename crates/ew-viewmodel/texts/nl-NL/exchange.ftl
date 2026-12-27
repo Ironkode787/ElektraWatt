@@ -147,8 +147,8 @@ import-card-pages = { $p0 ->
        *[other] { $p0 } pagina's
     }
 import-map-rows = { $p0 ->
-        [one] 1 regel
-       *[other] { $p0 } regels
+        [one] 1 rij
+       *[other] { $p0 } rijen
     }
 import-card-devices = { $p0 ->
         [one] 1 apparaat
