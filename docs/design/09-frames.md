@@ -25,16 +25,16 @@ not used by a title block.
   for that scope is an unresolved placeholder (§2.6): it prints nothing and the form finding names the cell. The fields
   are the project's data, not a rule of the derivation, so they resolve under every derivation profile (§3.7).
 - **Where it is typed.** Title block fields… (Page ▸ Frame) lists the page's fields with the page's values first,
-  then the project's, each with the cell that prints it; Project properties ▸ Fields of your own holds each
-  project field's value, and Page properties ▸ Fields of your own each page field's. A row's menu there has Rename…
+  then the project's, each with the cell that prints it; Project properties ▸ Custom fields holds each
+  project field's value, and Page properties ▸ Custom fields each page field's. A row's menu there has Rename…
   and Remove. Whenever the title block prints **Company name** (`party.panel_builder.name`, the `panel_builder` party)
   or **Notice** (`project.notice`, stored at `Project.extra["ew.company"]["notice"]`), Title block fields… includes both
   as editable fields alongside the other project fields: Company name writes the `panel_builder` party name in
   `fields.set_many`, and Notice writes `project.company.set {notice}` folded into the same undo step (clearing the
   field removes the notice). Both fields also appear as plain editable rows in Project properties ([16](16-panels.md)
   §6.3).
-- **Made, renamed, removed.** A field is made from the cell that will show it (§3.9), or with New field of your own…
-  in Project properties ▸ Fields of your own (`user_prop.define`, which mints the key). Rename… changes its name
+- **Made, renamed, removed.** A field is made from the cell that will show it (§3.9), or with New custom field…
+  in Project properties ▸ Custom fields (`user_prop.define`, which mints the key). Rename… changes its name
   (`user_prop.rename`). Remove (`user_prop.remove`) deletes the definition and every value in one undo step, and is
   refused while a form the project holds shows it, in words that name the pages that print it ("The title block of
   pages 101 to 105 and 201 shows Order; give that cell another value first"). A value is written with `fields.set`
@@ -60,7 +60,7 @@ project from the company standard has the frame and the fields, and Title block 
 2. He clicks "End user: …". Properties shows the cell: Text "End user:", Shows "People · End user ▸ Name". He types
    "Customer:" and chooses Customer ▸ Name. The page prints "Customer: Sample Customer" at once.
 3. He right-clicks the empty notice cell and chooses Split one above the other. In the upper half he types "Order:",
-   opens Shows and chooses New field of your own…: "Order number", one value for the whole project, "0001". The cell
+   opens Shows and chooses New custom field…: "Order number", one value for the whole project, "0001". The cell
    prints "Order: 0001".
 4. The lower half gets "Customer sheet:" and a new field of each page, "Customer sheet". He gives the logo cell
    Company logo and chooses his logo file. A line between two cells he would drag the same way.
@@ -101,21 +101,21 @@ SAMPLE-E", "Title block cell · prints on every page"):
   a cell (or pressing Enter on one chosen cell) opens a **structured cell editor** popover/dialog anchored to the cell
   or centred over the page, replacing any bare single-line text popup:
   - **Field** (the cell's `Shows` binding): a searchable choice control offering the same grouped options as the `Shows`
-    row below (Project, Page, Revision, People, Fields of your own with New field of your own…, and Other: Company logo,
+    row below (Project, Page, Revision, People, Custom fields with New custom field…, and Other: Company logo,
     A picture…, Text only), preselected to the cell's current binding.
   - **Caption** (the cell's `Text` label): a single-line text field prefilled with the cell's label in the project's
     print language, with its text selected on open.
   - **Actions**: explicit **Apply** (Primary; Enter when no choice list is open, and Ctrl+Enter) and **Cancel**
     (Secondary; Escape) buttons, following the standard dialog/overlay contract ([16a](16a-components.md) §6.12).
     Apply writes both `label` and `value` in one `form.edit` command and one undo step (forking starter forms on the
-    first change as every block edit does). Choosing New field of your own… or A picture… hands off to that form or
+    first change as every block edit does). Choosing New custom field… or A picture… hands off to that form or
     file picker cleanly without losing the caption.
   Tab and the arrow keys move to the next cell while the editor is closed; Del clears the cell.
 - **Shows**, the value it prints, a list in words, never a path: Project (description, long description, reference,
   drawing number, object, document title, created, saved, supply, notice), Page (title, description, number,
   previous, next, `=` function, `+` location, scale, changed in revision, position, number of pages), Revision (label,
-  date, state, designer, checker), People (each role ▸ name, street, postcode, city, country), Fields of your own
-  (each field, then New field of your own…), Other (Company logo, A picture…, Text only). It writes the cell's
+  date, state, designer, checker), People (each role ▸ name, street, postcode, city, country), Custom fields
+  (each field, then New custom field…), Other (Company logo, A picture…, Text only). It writes the cell's
   placeholder (§2.6); a cell of an imported template whose value is text of its own shows "Text only".
 - **Text size**, the project's text styles by their names (as Text styles… names them); a new cell takes the size of
   the cell it was split from.
@@ -140,7 +140,7 @@ picture…** puts a file into this title block alone, such as a customer's logo:
 512 KiB, an asset of the project, fitted into its cell at its proportions and centred, as an imported QElectroTech
 logo is ([14](14-interop.md) §4.9). A drawn logo is not made here.
 
-**A field of one's own.** New field of your own… at the foot of Shows asks the field's name, whether it has one value
+**A field of one's own.** New custom field… at the foot of Shows asks the field's name, whether it has one value
 for the whole project or one for each page, and its value now ("Order number", the whole project, "0001"); Create
 field makes it (`user_prop.define`) and gives the cell its value in one undo step, the cell's text becoming the name
 and a colon where it had none. The field then stands in Title block fields…, Project properties and Page properties

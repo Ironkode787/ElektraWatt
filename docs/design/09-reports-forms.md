@@ -734,7 +734,7 @@ every list's block in one `fields.set` (one undo step), and a toast says so; the
 another paper size prints its lists on the set's frame). A generated page's Form row is read-only, as every row of a
 generated page is: an edit there is refused under the row with a button to Frame of the lists. So does every other row of a list page, each with
 the way to where it is changed: the printed columns, the caption and the legend line List columns… on the Output tab,
-the rows of one's own Rows of your own…, any other row Show report block (the list's block selected in Properties,
+the rows of one's own Custom rows…, any other row Show report block (the list's block selected in Properties,
 where its rows are edited). The frame defaults keep no entry for report pages
 (EW-INV-012): a list's frame stays its block's Form. The generated table of contents is a list and follows Frame of the
 lists; a section divider is no list and keeps the frame defaults' entry. The toast and the help of the project's Frames
@@ -829,7 +829,7 @@ part, where it is typed and how many rows of the list lack it; Apply writes them
 choice**: with a legend selected on its panel page, List columns… (also in the legend's context menu) shows
 its table without the caption and the legend line, which a legend does not print; a legend without columns of its own shows the four it prints (position, DT, quantity, part number) ticked and the description among the
 others, and keeps printing them in two flow columns until Apply writes a choice, which makes it a lookup table (§2.2).
-Output ▸ Rows of your own…
+Output ▸ Custom rows…
 shows the printed columns and the list's own rows with three empty rows to fill; a row left empty is left out.
 Properties of a block shows its caption, legend, printed columns, each printed column and its rows by the report's
 column headings in the window's language, never a column's key. **By a command:** `fields.set` on the block, paths

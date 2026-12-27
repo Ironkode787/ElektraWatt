@@ -79,7 +79,7 @@ diameters a gland seals are not this table's: they are each gland part's data ([
   rounded to the whole millimetre (half up). A piece shorter than `2e` gets one hole at its middle. The sample's
   470 mm rails and duct have three holes each, at 25, 235 and 445 mm from their start.
 - **Where he sets them:** Project properties ▸ Workshop has the rows Fixing holes, Rail fixing and Duct fixing (each
-  with Screw, Holes at most … apart and From each end, shown at their defaults while unset), Web between holes (5 mm unless
+  with Screw, Maximum hole spacing and From each end, shown at their defaults while unset), Web between holes (5 mm unless
   set) and Measured from (§10.1 step 7), each one `project.settings.set` (`workshop.fixing`,
   `workshop.rail_fixing.pitch`, …, `workshop.min_web`, `workshop.datum`) and one undo step. A fixing set back to its
   defaults is stored as none, so a project reads as it did until he changes one. A value that cannot be is refused in
@@ -149,10 +149,10 @@ hand by its purpose ("Earth stud"), a gland by its cable ("-103W1"), else by its
   Add is one `layout.feature.add`. A hole by hand drags with Select (1 mm steps, 5 mm with the coarse grid, free with
   Shift; its outline follows the pointer, and the drop is one `layout.feature.edit` of its centre, the rules of a hole
   running as after typing its centre), shows in Properties its Place (Centre X, Centre Y, `layout.centre`, §12.6), then
-  Kind, Size and For, each typed through `layout.feature.edit`, and Made, read-only: "By hand", or "For the gland of
+  Kind, Size and For, each typed through `layout.feature.edit`, and Made, read-only: "Manually", or "For the gland of
   -103W1" with Select the cable for a cable's gland. Delete removes a hole of his own and takes a gland off (§12.6).
 - **Properties of a surface** (a click on its outline or its free area): Width, Height, Hinge, Edge margin, Measured
-  from (Bottom left, Bottom right, Top left, Top right, or "The project's: Bottom left"; the project's is Project
+  from (Bottom left, Bottom right, Top left, Top right, or "Project default: Bottom left"; the project's is Project
   properties ▸ Workshop ▸ Measured from), the count of its holes with Hole table, and its page.
 
 **Left out**, each with its reason ([backlog-later](../plan/backlog-later.md)): the anti-rotation notch of a 22 mm

@@ -126,7 +126,7 @@ nodes that hold no layout, by code and title, and last **New location**, whose c
 taken only by a location in that place (here and in Create enclosure, where the new one stands at the top), so CAB1 is
 free where only +H1+CAB1 has it. The node is
 made under the old location's parent at once, as its own step, and Apply folds the move into that step, so one Undo
-takes back both; Cancel on the card takes the node back. Before Apply the card says, under **What prints otherwise**,
+takes back both; Cancel on the card takes the node back. Before Apply the card says, under **Changes in print**,
 which pages print the new location in their title block ("Pages 901–913 print +CAB2 in the title block's location."),
 which devices print it where their tag prints its location (two named, the rest counted), and, when no device or page
 stands in the old location any more, that it is left empty and may be deleted on its row; lists, cross-references,
@@ -396,7 +396,7 @@ is drawn as a person sees it from the side it is worked from, standing in front 
   of two, the left door on the left and the right door on the right. The page draws it (§5.2); the wire ways read it
   to cross to the door ([12-3d](12-3d-routing-thermal.md) §8).
 - **The datum** differs from job to job, so it is a setting: the surface's Properties ▸ Measured from (Bottom left,
-  Bottom right, Top left, Top right, or "The project's: Bottom left", which clears it), and for every surface of the
+  Bottom right, Top left, Top right, or "Project default: Bottom left", which clears it), and for every surface of the
   project at once Project properties ▸ Workshop ▸ Measured from (bottom left when not set), so a shop that
   always measures from the top-left sets it once. The hole table's heading, the template's band and the DXF's origin
   and its `DATUM` layer say which corner it is ([13](13-drilling.md) §9); the page marks it with its "0" (§5.2).
@@ -521,7 +521,7 @@ snap_on_rail(rail, device, cursor, mode):
   mounts on a rail profile, or a strip with terminals, can be ticked; any other stands greyed with the reason
   (`NotOnRail`): no part, a part that does not say what it mounts on (Mounts on, in Parts), or one that mounts
   otherwise. A script names the devices (`devices`: IDs or tags; one that cannot be ticked is refused with its reason)
-  or, leaving them out, takes the ticked ones. Who has no location, and the ticks Give location… and this form start
+  or, leaving them out, takes the ticked ones. Who has no location, and the ticks Set location… and this form start
   with: [12](12-panel-pages.md) §5.6. Schematic order is (page order, row, column) of each device's main
   representation. **`Auto-fill rail` keeps `30 mm` (`30_000_000 nm`) clear at both ends of the rail**, placing items
   (including any leading or trailing strip end brackets) inside `[30 mm, L − 30 mm]` so auto-filled devices stand
@@ -604,7 +604,7 @@ snap_on_rail(rail, device, cursor, mode):
 | A part use is taken off its device (Remove part, `fields.set` of `parts`, `part.assign` `replace_all`), and none takes its place: an added part, a further use without a number | its placements go with it in the same step, and the toast says so ("EW-GEN-MCB-4 (added part 2) is taken off -102F1, and its placement out of the cabinet layout with it"); undo brings both back. A part added later under the freed number waits in Unplaced devices. Each placement follows the use it realised before the step (§2.3) to the use in its place now, with that use's number: an added part by its number; a use without a number by the same part the engine numbered at its rank in the step (a second use of a copy, §2.3), else by its part, then the rest of those by their order (a replaced own part, which takes a use without a number only); and the toast names the use that left; renumbering an added part through `fields.set` is a removal and an addition (its functions go too), and is said so | a placement left standing for a part that is gone, which a part added later or a block of the same part would take |
 | A device's own part is replaced (Choose part, `part.assign` `replace` with or without `from`, `fields.set` of `parts`, a part replaced project-wide), also where an added part uses the same copy | its own placement names the new part; a block's placement keeps its block | the own placement taking over a block |
 | A device's own part is cleared (Remove part, `fields.set` of `parts`), with or without added parts | its own placement stays: it is the device's place in the cabinet, not the part's. It names no part, draws what a device placed without a part draws, and carries the device's own pins; no toast. A part chosen again is realised there | the device taken out of the layout; its place taking over an added part |
-| A part use a placement names is no longer the device's otherwise (a file edited by hand or made by an older version; two placements naming one use) | EW-LAY-003; the placement realises nothing: no pins, no part use of another copy under its number. A placement without a part beside the device's place realises nothing either and is said as a second place of the device. The quick fix "realise the primary part" is offered where `layout.move` takes exactly the primary use: the device is not placed (§2.3) | a silent retarget; a placement standing for a part never put there |
+| A part use a placement names is no longer the device's otherwise (a file edited by hand or made by an older version; two placements naming one use) | EW-LAY-003; the placement realises nothing: no pins, no part use of another copy under its number. A placement without a part beside the device's place realises nothing either and is said as a second place of the device. The quick fix "Place the primary part again" is offered where `layout.move` takes exactly the primary use: the device is not placed (§2.3) | a silent retarget; a placement standing for a part never put there |
 | A part use is added to a placed device (-101Q1's door coupling handle) | the device is listed in Unplaced devices with the new part until it is placed (§2.7) | an automatic placement |
 
 ### 3.6 Carrier deletion
@@ -730,7 +730,7 @@ no function and no schematic symbol.
   - *Wrong surface kind* (plate or door): `"A gland goes through a wall of the cabinet: place it on the bottom, the top or a side."`
   - *Missing cable diameter (`NoGland::NoDiameter`)*: names the cable and part (`"-103W1's part EW-GEN-CBL-17 gives no outer diameter: set Outer diameter in Parts or choose a gland in Properties."`).
   - *No stock gland seals the cable (`NoGland::NoneSeals { od }`)*: names the cable and outer diameter (`"No gland in workshop stock seals -103W1 (23 mm): add a matching gland to stock or choose one in Properties."`).
-  - *Location mismatch*: when the project has cables but none crosses the cabinet's location boundary (`"No cable leaves this cabinet: …"`), with Give location… while a device has none ([12](12-panel-pages.md) §5.6).
+  - *Location mismatch*: when the project has cables but none crosses the cabinet's location boundary (`"No cable leaves this cabinet: …"`), with Set location… while a device has none ([12](12-panel-pages.md) §5.6).
   - *Pre-assembled cables only*: `"The cables that leave +CAB are pre-assembled, so no gland is asked for them: choose
     one in a cable's Properties (Gland) where it takes its own."`
   - *Already placed*: when every crossing cable already has a placed gland (`"Every cable gland for +CAB is already placed."`).

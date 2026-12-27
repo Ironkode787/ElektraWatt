@@ -311,7 +311,7 @@ flowchart LR
   collide. Project-wide sequential counters collide more often, and the numbering-scheme documentation recommends
   page-based or structure-scoped numbering for teams that use git.
 - Collisions remain possible when two branches add to the same page, the same strip or the same address area. The
-  integrity check detects them deterministically, and its "renumber the newer" quick fix repairs them as one
+  integrity check detects them deterministically, and its "Renumber the newer device" quick fix repairs them as one
   previewed command (FR-CHK-012, MVP; cross-file reconciliation is FR-COL-016, 1.0):
 
 ```text
@@ -323,7 +323,7 @@ for each uniqueness rule ρ ∈ {EW-RDS-004 tag, EW-TERM-002 designation, EW-POT
               (2) record present in the merge base (git merge-base or work-copy base)          → keeps
               (3) UUIDv7 timestamp ascending, then full ID                                     → older keeps
     finding EW-CORE-013 {rule ρ, key, keeper = g[0], others = g[1..]}
-    quick fix "renumber the newer": ρ's own allocator assigns the next free value in scope to g[1..] in order,
+    quick fix "Renumber the newer device": ρ's own allocator assigns the next free value in scope to g[1..] in order,
               skipping values published in the last release
 all quick fixes of one merge → one previewed command → one undo step
 ```

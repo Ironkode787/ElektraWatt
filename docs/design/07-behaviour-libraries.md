@@ -433,13 +433,13 @@ it, and for each what the feature does without the datum.
 | **only prints it** | a description, a colour | nothing while it is empty |
 
 A warning and a note differ in what a person must do: a warning names a paper or a check that is poorer until the
-datum is given, and it marks the part in every list (the dot, the filter Lacks something); a note says what the
+datum is given, and it marks the part in every list (the dot, the filter Incomplete); a note says what the
 program assumes, and a part with notes alone is complete (§5.7).
 
 **One list, three readers.**
 
 - *The place* shows what the open part lacks at each field, in the contents list and under Ready for (§5.7), with
-  what the datum is for, and the list's filter Lacks something finds such parts.
+  what the datum is for, and the list's filter Incomplete finds such parts.
 - *A feature* asks the declaration instead of testing a part's members itself: the Enclosure… offer, the rail and
   the duct tools, the placement on a layout, the treatment of a wire end, the choice of a ferrule, a marker and a
   gland, the hole table. Its refusal or its finding is the declared sentence with its arguments (the part, its

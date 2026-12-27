@@ -221,7 +221,7 @@ the first terminal and after the last, the end plate after the last terminal who
 toast says so. The Part cell of a terminal whose part has variants chooses the variant (by its number, its name or
 the part's own number): no column of its own, so that the side columns stay on show at 1920 × 1080. The strip editor
 opens with the cursor on the strip's first terminal. The place browser's detail of a part lists its variants as a
-choice and what it brings ("Comes with": kind, part, quantity and per what); what is chosen there is what is placed
+choice and what it brings ("Accessories": kind, part, quantity and per what); what is chosen there is what is placed
 (§5.11.1). A greyed row of a part no symbol draws on the page says what it is ("No
 symbol draws a cylinder double-acting on this page").
 

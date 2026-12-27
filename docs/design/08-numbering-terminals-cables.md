@@ -667,7 +667,7 @@ p = prevent and r = release.
 | EW-POT-017 | Two definitions with different names in one potential | FR-CON-012 | o r | warning |
 | EW-POT-019 | Cross-section units mixed within one potential (mm², AWG, kcmil) (1.0) | FR-CON-032 | o | warning |
 | EW-POT-020 | Voltage drop of a cable above the profile's threshold; threshold table unverified (1.x, §7.6) | FR-CHK-059 | f r | warning |
-| EW-POT-022 | Cross-section set by hand below the size the rating of the wire's protecting device needs by the current table (§4.2); fix "Take the proposed size" (0.3.5) | — | o r | warning |
+| EW-POT-022 | Cross-section set by hand below the size the rating of the wire's protecting device needs by the current table (§4.2); fix "Use the proposed size" (0.3.5) | — | o r | warning |
 | EW-POT-023 | A wired protective device or source (power supply, transformer) that no supply reaches ([§14.5](08-supply-potentials.md#145-while-no-supply-reaches-the-wires)); one finding for the project | — | o r | warning |
 | EW-POT-024 | A cable whose cores are below the size the rating of their wires' protecting device needs by the same table (§4.2); one finding per cable; fix "Choose part…" (0.5.0) | — | o r | warning |
 | EW-POT-025 | The wires a supply reaches before any protective device while nothing states its protection, and those behind a protective device without a rated current ([§4.2.1](08-wire-protection.md#421-what-protects-a-wire)); one finding per supply and per device (0.5.0) | — | o r | warning |
@@ -879,7 +879,7 @@ derivation profiles keep wire numbers and properties byte-identical across EW re
    excluded from machine export (FR-CHK-017). A point ticked Open end is that on purpose (§7.4).
 6. **Wires to an external connection point** print the external target as their From end ("+J-E-206 /
    JE-N1000-03 (L)"). They are field wiring and are excluded from machine export by default.
-   A placed point becomes one by the form What comes in here (`ip.supply_in`, [§14.2](08-supply-potentials.md#142-what-comes-in-here-one-form)): the supply that
+   A placed point becomes one by the form Incoming supply (`ip.supply_in`, [§14.2](08-supply-potentials.md#142-what-comes-in-here-one-form)): the supply that
    enters a drawing set by interruption points (L1, L2, L3, N, PE from another drawing) is an external reference, no
    flag of its own. The location typed is read as every typed location is (`Session::typed_node`): its whole
    designation or a code one location alone has; a code two share is refused, and so is a path no location has. One

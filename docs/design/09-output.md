@@ -560,7 +560,7 @@ pages 101 and 104 show the PDF's drawing, texts and logo.
 | SQL report pages | "as of revision n" badge while the projection catches up |
 
 A report form's table is not edited in the window: a list's columns, caption, legend and rows of its own are List
-columns… and Rows of your own… (§3.8), its frame and title block Edit frame's (§3.9). The starter frames, title
+columns… and Custom rows… (§3.8), its frame and title block Edit frame's (§3.9). The starter frames, title
 blocks, cover and report forms are data files of the program's content.
 
 ---

@@ -177,7 +177,7 @@ reading of rule 2 alone, so that a project whose parts say nothing gets no new w
     | in the air | an end that goes in has no line and no closure | Port 2 of -201R1 screws into a port and is connected to nothing. | Poort 2 van -201R1 gaat in een poort en is nergens op aangesloten. |
 
     One line gets one form, "the wrong way round" before "kind", "size" and "on a tube". **Turn it round** (rule 15) is
-    the fix of that form, **Screw it in** of "on a tube" where rule 13 allows it, **Take the fitting off** ("Koppeling
+    the fix of that form, **Screw it in** of "on a tube" where rule 13 allows it, **Remove the fitting** ("Koppeling
     weghalen") of "a fitting". "Two studs" says what Properties says of such a line (`both_go_in`). A fitting that does not
     go on never silences the finding of its line. "A fitting" speaks at a push-in port and a barb read by rule 2 too,
     since no fitting goes on either; its size is EW-FL-006's. A joint whose one size is not given
@@ -223,11 +223,11 @@ reading of rule 2 alone, so that a project whose parts say nothing gets no new w
 27. **What lacks.** Ready for asks the size the word needs: "Port 2 has an external thread and its Port thread is
     empty." / "Poort 2 heeft een buitendraad en zijn Poortschroefdraad is leeg." No size is refused, and a size typed first with no
     word stays read by rule 2.
-28. **A fitting's card** gains **Thread is** ("De schroefdraad is": External thread, Internal
-    thread or None, a stem; "Buitendraad", "Binnendraad", "Geen, een steeknippel") and **And for tubes of (mm)** ("En voor slangen van (mm)"), a list of sizes
+28. **A fitting's card** gains **Internal or external** ("Binnen- of buitendraad": External thread, Internal
+    thread or None, a stem; "Buitendraad", "Binnendraad", "Geen, een steeknippel") and **Further tube sizes (mm)** ("Verdere slangmaten (mm)"), a list of sizes
     with a space, or a comma and a space, between two; empty for a fitting with one tube. A size that is no length
     above zero is refused in the cell, and so is "6,8", which is one size or two: the text says to put a space between
-    sizes and a point in one. With a stem the card asks for its diameter, **Stem of** ("Steeknippel van"). With a
+    sizes and a point in one. With a stem the card asks for its diameter, **Stem diameter** ("Diameter steeknippel"). With a
     further size filled in, or a stem, Fitting thread is no longer asked for, and with a stem it is shown only while it
     still holds a value. A stem without its diameter lacks it under Ready for.
 
@@ -256,7 +256,7 @@ Turn it round …". He applies the fix to all of them. The thin lines at the cyl
 and the tube list, the parts list and the air consumption are right. At one cylinder he had typed 0.3 m on the tube:
 that line stays a tube, EW-FL-031 names it, and **Screw it in** mends it. Had he applied Propose fittings… before,
 each flow control would carry fittings that no longer go on: they stay in the parts list, EW-FL-031 names each, and
-**Take the fitting off**, Turn it round or Screw it in takes it away.
+**Remove the fitting**, Turn it round or Screw it in takes it away.
 
 #### Two ways, and the choice
 

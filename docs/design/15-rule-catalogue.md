@@ -69,7 +69,7 @@ that is built runs in every shipped scheme that its modes allow and that does no
 
 **Integrity (class 100).** The findings of the integrity check of [05](05-project-format-and-persistence.md) §6.3
 are EW-CORE-001 … 019, with the detection and quick fixes given there. They run on open, after merges and in
-`ew check --integrity` (FR-CHK-012, MVP), including the "renumber the newer" fix of EW-CORE-013 (§6.4);
+`ew check --integrity` (FR-CHK-012, MVP), including the "Renumber the newer device" fix of EW-CORE-013 (§6.4);
 cross-file reconciliation after merges is FR-COL-016 (1.0).
 - **Blocking release:** EW-CORE-002, -003, -005 … -009, -011, -012, -013, -015, -017, -018 and -019; EW-CORE-016 (unknown
   data from a newer format) only where outputs are affected.

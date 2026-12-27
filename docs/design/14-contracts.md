@@ -440,7 +440,7 @@ no live counterpart until the assembly exists; EW-CORE-046 (FR-CHK-022) takes ov
 | EW-IMP-102 | Structure-code spelling variants | warning | D-03 | merge, keep alias |
 | EW-IMP-103 | Label does not fit an inferred rule; kept as frozen tag | info | D-03 | convert where conforming |
 | EW-IMP-104 | Per-folio title-block value conflict (revision, author, date) | warning | D-05 | create revisions, drop per-page values |
-| EW-IMP-105 | Per-folio description differs; kept as `description_override` | info | D-06 | drop override |
+| EW-IMP-105 | Per-folio description differs; kept as `description_override` | info | D-06 | Remove override |
 | EW-IMP-106 | Title-block party differs from the cover party | warning | D-30 | bind role |
 | EW-IMP-107 | Free text converted to data (wire annotation, address, port, process tag, bus address) | info | D-08, D-15, D-26 | revert |
 | EW-IMP-108 | Data-like text not converted (review list) | warning | D-08, D-26 | bind manually |
@@ -545,7 +545,7 @@ again when the write fails); in the window the import card is a modal (not the P
 tab's card). It says what its button makes (a new project in the chosen folder, with its pages, devices and
 connections), gives a verdict (everything imported; points worth a look; points that need a fix), names a missing
 starter library, and lists the kinds of findings of the migration report under what they ask of the reader (Needs a
-fix, Worth a look, For your information), each kind with its count and the rule's title, the most frequent first.
+fix, To be checked, For your information), each kind with its count and the rule's title, the most frequent first.
 Its button is Create project, which is the confirmation (a script passes `confirm`), then the unsaved-changes
 question for whatever project is open then; Cancel writes nothing. **Re-import:** `ew import qet <file> --into <project>`
 prints the classes and writes nothing, `--apply` commits and saves; the window's re-import card lists the rows, and

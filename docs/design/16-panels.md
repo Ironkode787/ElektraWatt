@@ -161,11 +161,11 @@ only; a strip of one-level terminals shows none ([08](08-terminals.md) §6.3).
   of -X1021. -102Q1, -103F1 move up to 2.2 mm along their rail, to make room.").
 - *Add accessory…* (`strip.add_accessory`) is a form of **What** (End plate, the default, Partition plate, Cover,
   Marker carrier; never an end bracket, which is refused in words), **Part** (the accessory parts that say that kind,
-  `Part.accessory_kind`, the person's own before the starter's; then under a line "Kind not said" the accessory parts
+  `Part.accessory_kind`, the person's own before the starter's; then under a line "Kind not given" the accessory parts
   that say none, so a part made before the member is still reached, each under its own number and description; never
   one that says another kind. The default is the first that says the kind; with none there is no default. The form
   then never denies a part Parts holds: with accessory parts that say no kind it says "No part in Parts says it is a
-  cover. Choose one under Kind not said, or set its Accessory kind in Parts." (`strip.add_accessory` without `part`:
+  cover. Choose one under Kind not given, or set its Accessory kind in Parts." (`strip.add_accessory` without `part`:
   "… Name a part, or set a part's Accessory kind in Parts."); with none at all "No cover is in Parts yet. Make one
   in Parts (kind Accessory, accessory kind Cover), or choose a part.", the command's words too. A part named
   outright, by the command, an accessory row's Part cell or Replace part… by number, that says another kind is
@@ -527,7 +527,7 @@ Import table…
 reads the file and opens the import card in the Preview tab (`CardOrigin::TableImport`): the counts (changed, kept,
 conflicts, refused, unknown, missing) and the per-cell list. Accept applies through `preview.apply` as one
 `fields.set_many`, one undo step; a stale import is refused in words and the card stays; Escape commits nothing. A
-conflict keeps EW's value, as the card says beside the count: the switch "Take the file's values" and the per-cell and per-column choice are not built.
+conflict keeps EW's value, as the card says beside the count: the switch "Use the file values" and the per-cell and per-column choice are not built.
 
 ---
 

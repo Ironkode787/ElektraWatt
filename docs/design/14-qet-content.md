@@ -386,7 +386,7 @@ device drawn here. The symbol map (§4.17) still comes first and binds as it did
 | a fuse, sectional or diode terminal | its own function as now, its two points with the sides of a terminal |
 | anything else (a thermostat, NO or NC not told; a protection; a plug; no kind at all, EW-IMP-119) | a box, `Assembly/BlackBox/Generic`, with its own pins and inner links, until a person says what it is |
 
-**A person says it in the window:** **What it is…** ("Wat het is…") in the Properties of an imported element, and as a
+**A person says it in the window:** **Set function…** ("Functie instellen…") in the Properties of an imported element, and as a
 link in the part dialog where no part can stand because of its kind. A small form: the list of the symbol editor's What
 it is (`symbol_kinds`, those with an electrical pin), one row per point with its pin, and "for all 6 elements drawn with this symbol". Apply is one
 new command, `symbol.set_function`, one undo step; it writes the same record by the same filling. The library commands

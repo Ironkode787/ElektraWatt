@@ -66,7 +66,7 @@ page and the lists alike; and beside it, **a closed port is drawn closed and has
    derived and never stored, turns with its symbol, and prints on every output of the page. To the text placer its bars
    or its box are a fixed drawing and its stub is none: the port's number stands beside the stub, past the bars. A closed
    port has no open-end mark on the canvas. The mark cannot be hidden: it says what is safe.
-7. **A plug has a part.** Everything that closes a port (Plug ports, the port's menu entry, Set spare, the check's
+7. **A plug has a part.** Everything that closes a port (Plug ports, the port's menu entry, Set as spare, the check's
    fix, Drive a cylinder's second port) gives it the plug that **fits**: a part whose main function is a fluid fitting
    of the group `Plug` and whose one port names the same thread as the port (`port_data`, compared without case), or,
    for a push-in port, the same push-in size. Of several the order is the fittings' (§2.4 rule 8): the project's, My
@@ -114,7 +114,7 @@ page and the lists alike; and beside it, **a closed port is drawn closed and has
 
 14. **A valve set spare says so.** Where a valve in state spare has no function text of its own, its automatic
     function text (`auto_function_text`) is "Spare" / "Reserve": on the page, in the valve-terminal configuration and
-    at its outputs in the I/O list and the PLC overview. A text the person typed wins; Set used, or a cylinder driven
+    at its outputs in the I/O list and the PLC overview. A text the person typed wins; Set as used, or a cylinder driven
     from it, takes the word away with the state. The sample's two spare valves are set spare instead of carrying the
     typed word.
 15. **The terminal names its modules without valve positions**, one line each under its part number, in the same

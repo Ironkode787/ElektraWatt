@@ -108,13 +108,13 @@ The list's head is a switch **Parts | Symbols**, the search field, three scopes 
   and the set an import has just brought are scopes of the same list while they apply (§5.9, §5.10). The line under
   them counts the hits, those of My parts and those in use: on the parts list, as the Parts panel counts them, not
   every copy the project holds (its stock, a starter accessory).
-- **Filters**: Kind, Maker, each a menu with the count of hits per choice, and **Lacks something**, the parts that
+- **Filters**: Kind, Manufacturer, each a menu with the count of hits per choice, and **Incomplete**, the parts that
   lack a datum a feature reads. A way in that looks for one datum narrows it to that one, whatever reads it, and the
-  chip says which ("Lacks its order number", from the order list's toast, doc 13 §3.7); a click takes it off.
-- **A row** is two lines (three under Lacks something, below): the part number and the maker, then the description;
+  chip says which ("Missing order number", from the order list's toast, doc 13 §3.7); a click takes it off.
+- **A row** is two lines (three under Incomplete, below): the part number and the maker, then the description;
   at its right where the part lives (mine, starter, a library's name, only this project); a dot where it lacks
   something, whose tooltip says what in
-  Ready for's sentences. Under **Lacks something** a row has a third line in the secondary text that says what: the
+  Ready for's sentences. Under **Incomplete** a row has a third line in the secondary text that says what: the
   features it lacks for, each with its fields ("Footprint: width, height · Hole table: holes"), those whose fields
   the fewest parts have first (a kind's own, then a way of mounting, a part in a cabinet, a part with pins, every
   part), so that what every device of one's own lacks (its clamps) does not hide the rest; at most two, the fields that
@@ -123,7 +123,7 @@ The list's head is a switch **Parts | Symbols**, the search field, three scopes 
   cannot be edited, opens there as well, with Make my own from it over the sheet (§5.8). The order number is not a lack: the order list prints the maker and the part number
   beside it, by which a part is ordered where it has none; a shop that orders by it narrows by Lacks its order
   number. With nothing searched the
-  list stands grouped by kind with counts, under Lately opened; a part is one row, so one under Lately opened is not
+  list stands grouped by kind with counts, under Recently opened; a part is one row, so one under Recently opened is not
   listed again under its kind, whose count still counts it.
 - Enter or a click opens the row's part in the sheet. Several rows are selected with Shift and Ctrl (§5.9).
 - **A row's menu** (a right click, Shift+F10) holds what the bar offers for that part, with the bar's reasons where an
@@ -131,7 +131,7 @@ The list's head is a switch **Parts | Symbols**, the search field, three scopes 
   devices of the open project that use it, each shown in the project's window as the heading's chips show it, or
   greyed with "No device of this project uses it."), **Replace in this project…** (§5.11); Remove. A right click
   also opens the row's part, as a click does.
-- A part made in passing for a field (New part… of a Comes with row, New plate…) says over its sheet what for, in a
+- A part made in passing for a field (New part… of an Accessories row, New plate…) says over its sheet what for, in a
   whole sentence ("A new part for EX-TB-9, its accessory."); a piece's What it is says so when what is typed
   at its top matches nothing.
 
@@ -172,7 +172,7 @@ field that has moved is lost. Four rules hold it, and the first three are the ru
    sheet, where the rows of the features that read the field are lit while it has the focus (§5.7). A table's or a
    form's line names its columns first, then the features in Ready for's words ("Clamp, From, Up to, Wires · Needed
    for: Wire ends and ferrules, Clamp check"). Where a feature only takes a default, the mark and the line are a note,
-   with the information icon in the tertiary colour ("Uses a default: Way of the wires"), and no warning.
+   with the information icon in the tertiary colour ("Uses a default: Wire routing"), and no warning.
 3. **A text that cannot be read is refused in its field,** its border and its mark in the error colour, the bubble in
    words that name what was typed and what is expected ("“six” is not a length: type millimetres, such as 6.2"); the
    field keeps the text. Save names the first such field at the sheet's foot, on a line that is always there.
@@ -200,7 +200,7 @@ record. **A pin is named here, once,** where the part is drawn; Connection point
 
 - *Drawn as pieces.* A table **Drawn as**: What it is, Pins, Symbol. The first row is the piece the device's tag
   stands at.
-  - **What it is** offers what a panel builder calls the piece (a coil, a normally open contact, a circuit breaker
+  - **Function** offers what a panel builder calls the piece (a coil, a normally open contact, a circuit breaker
     with one pole, a lamp, a pushbutton, a motor), a long list that what is typed at its top narrows. The typing is
     looked for in a piece's name in both languages, in the words of what its function is (its kind of contact and
     its category, as the part dialog reads what a part is for, §4.3) and in the keywords of the symbol that draws
@@ -286,7 +286,7 @@ A socket of a network port takes a plug, not a wire end, and has no row; nor has
 (§5.14.2): the All row counts and writes the pins of the rows alone, and a part whose every pin is a port says so in
 place of the table ("Its pins are ports: a port takes a tube, not a wire, and has its row under Ports").
 
-**A field that names another part** (a cabinet's mounting plate, a Comes with row's part, a configured product's
+**A field that names another part** (a cabinet's mounting plate, an Accessories row's part, a configured product's
 component) takes the part's number, and **Choose…** beside it lists the parts it can name, his first: of the kind it
 names (a plate's field plates), else any kind a wire does not consume (`ew_api::kinds_named`).
 
@@ -300,7 +300,7 @@ cross-sections and the kind of clamp are given per pin under Connection points. 
 unit after its value or in its column's head: a length's mm, a cross-section's mm², and the unit the declaration gives
 the others (a power's W, a current's A, a voltage's V, a mass's g); a number typed with that unit is read, a named
 technical value also with k, M or m before it (7.5 kW is 7500 W), and a value of another unit is refused at its field
-in words that name the unit. **Listed under** is the person's: while it is empty it shows, greyed and in words, where the
+in words that name the unit. **Category** is the person's: while it is empty it shows, greyed and in words, where the
 part is listed (its main function's category, where the browser and the part dialog file a part that names none: the
 browser's group and the function, "Cylinders · Cylinder, double-acting"), and Save writes only what he types there. A sheet that
 only shows its part, a starter part's, reads its category in the same words. Where a part is listed is one rule (`ew_schema::listed_under`: what was typed, else
@@ -308,7 +308,7 @@ the category of the function definition of its main template entry, the first wh
 by the part dialog's category filter for the project's parts and the libraries' (the libraries' index holds each
 part's answer, refreshed whenever a library's items change), the device browser's grouping and search words, and the
 letter a device or a station takes from its part. What reads the typed value itself: the sheet's field, the parts
-table export and the catalogue import, which carry what was written. **Goes with it** holds what the part brings (Comes with)
+table export and the catalogue import, which carry what was written. **Related parts** holds what the part brings (Accessories)
 and the forms it is also sold in (Also sold as), §2.5; a part of kind wire, ferrule or marker is refused there as
 something another part comes with: the consumables count it. **About** shows where the part came from, when it was last
 changed, where it is listed, and Also stored: what a file brought that the program does not ask for; a new part that
@@ -447,7 +447,7 @@ uses it (§5.9).
 
 A part of another part is made in passing: where a field takes a part that is not there yet (a cabinet's mounting
 plate, a terminal's end plate), New… beside the field opens that part's sheet over the first, and Save returns to
-the field with it chosen: New plate… under a cabinet's fields, New part… in each Comes with row.
+the field with it chosen: New plate… under a cabinet's fields, New part… in each Accessories row.
 
 ### 5.6 The pictures, the drawing and the symbol
 
@@ -518,7 +518,7 @@ what. Done returns to the sheet; nothing is saved until the part is.
   opens Parts on a new drawing at once, with no question first; the strip says "A new symbol for page 102 Control
   24 V DC" and holds Back without it. The drawing opens ready to draw on:
   - on **the page's connection grid**, so that what he draws fits the page he came from;
-  - with **What it is** as he chose it for the symbol he drew last, the discipline of the page (a fluid page gives a
+  - with **Function** as he chose it for the symbol he drew last, the discipline of the page (a fluid page gives a
     pneumatic symbol), and Listed under following from them;
   - with **the texts its kind needs** already placed where the standard puts them ([07a](07a-symbol-design-standard.md):
     the device tag, and the cross-reference of a coil or a contact), so that To do lists only what is his to give:
@@ -527,7 +527,7 @@ what. Done returns to the sheet; nothing is saved until the part is.
 
   New symbol's menu offers two more starts: **Like the last one**, a copy of the symbol he saved last, and **Like
   the selected one** when a symbol is selected on the page (the same as Draw a symbol like this one… in its context menu). The
-  Symbols shelf leads with Lately drawn and keeps the scope he used last.
+  Symbols shelf leads with Recently drawn and keeps the scope he used last.
 
   The next step is **Save and place on 102** (Ctrl+Enter): the symbol is saved with his parts, the window is back on
   the page, and the Place tool is armed with the symbol under the pointer, as if he had picked it in the symbol
@@ -587,10 +587,10 @@ list three times, so that it cannot be missed and is never said in other words:
   eye finds the sentence of the field in hand.
 
 **A warning and a note.** What a feature cannot do without a datum, or passes the part by for, is a warning: the
-triangle, the warning colour, the dot in the contents list and in the list of parts, and the filter Lacks something,
+triangle, the warning colour, the dot in the contents list and in the list of parts, and the filter Incomplete,
 under which each row says what its part lacks (§5.3).
 Where a feature takes a default the field says so as a note (the information icon, the tertiary colour, in the field
-or on a table's line: "Uses a default: Way of the wires"; the default named under Ready for, whose row then has the
+or on a table's line: "Uses a default: Wire routing"; the default named under Ready for, whose row then has the
 information icon), and the part does not count as lacking:
 a part with notes alone has no dot, so a person brings a part to a clean state without typing values that his data
 sheet does not give.
@@ -744,7 +744,7 @@ number that only the project has.
 
 The stock of the open project (§2.5) is shown and changed in one place, the Workshop stock tab of the list: In this
 project, narrowed to Workshop stock (the scope `stock` of `parts.find`, a chip beside the scopes), the stock as it is,
-whatever the list showed before (the list's search, Kind, Maker and Lacks something do not narrow it and are not shown
+whatever the list showed before (the list's search, Kind, Manufacturer and Incomplete do not narrow it and are not shown
 there; they stand as they were for the other scopes): a heading per kind the
 stock holds that says the rule ("Ferrules · the first that fits"), each row numbered among its kind, with Up, Down and
 Take out at its right, and under each kind **Add…**, a picker of his parts and the libraries' of that kind that the

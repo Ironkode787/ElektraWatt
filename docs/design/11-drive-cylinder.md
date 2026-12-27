@@ -127,7 +127,7 @@ the QET 10 px grid draw the same column.
     and its flow controls take (absent: rule 20's); `function` a text; `cycles` and `load` the duty (§5.7 rule 1);
     `copies` the library documents to embed first. In one transaction it makes, in this order:
     - with `fill`, the valve on the position, in its cell, as `valve.set_occupancy` puts it there;
-    - on a valve in state spare, the state used (as **Set used**); its manual function text goes on any valve that
+    - on a valve in state spare, the state used (as **Set as used**); its manual function text goes on any valve that
       drives, since a used valve carries none ([10](10-plc-behaviour.md) §3.4: the sample's used -201K1-Q3 says
       "Spare");
     - the actuator, a device made from its part as `device.place` makes one (its tag by online numbering on the page,

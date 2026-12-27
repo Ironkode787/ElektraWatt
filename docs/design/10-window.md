@@ -123,7 +123,7 @@ position they speak of the valve (Replace valve, Empty the position), and a move
 position does not take, is greyed with the reason; on a free place each says to take a part from the catalogue. They
 are no buttons of the PLC tab: with six more the tab folds at 1920 × 1080 in Dutch and in the long-text locale (doc
 16a §5.3, law 3). On a position of a terminal drawn as its positions the right click adds where its part begins and
-ends (Start a part here, Move to the part before, Move to the next part, Move part to page with its list), and the
+ends (Start a part here, Move to the previous part, Move to the next part, Move part to page with its list), and the
 head's adds Join the drawing, each one `valve_terminal.draw_parts` with its preview ([11](11-valve-terminals.md)
 §3.2, *A terminal over several pages*, rule 12). On a free place the station is selected. A double click on a catalogue part puts
 it into the cursor's free slot, else the first free one, a drag onto the place it is let go over, onto a module

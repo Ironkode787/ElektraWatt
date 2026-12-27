@@ -428,7 +428,7 @@ no member that could.
 - **A wire:** nothing to do. A route is the person's unless it is marked `computed`. The Wire tool marks a route
   it found between two clicked ends; it does not mark one with a bend the person fixed by a click. Dragging a
   segment or a bend clears the mark. Route and Arrange and route mark what they write.
-- **A text:** moving it. The stored slot override holds it; *Put the text back* gives it back to
+- **A text:** moving it. The stored slot override holds it; *Reset text position* gives it back to
   the program. A text left alone stands still too, until something is set on it (§5.5).
 
 No command of its own: Properties' row and the context menu's entry (`rep.keep_in_place`, a

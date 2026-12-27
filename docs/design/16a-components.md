@@ -158,7 +158,7 @@ focus ring.
 **Filter.** The filter icon, or Ctrl+F while the pane has the focus, puts the field "Filter properties" in place of the
 fact line, so it costs no height while unused; it has no row threshold. It keeps the rows whose label or value holds
 its text, the rows they stand under and the rows under them (a group's head never stands without its rows: "Rail
-fixing" keeps its Screw, Holes at most … apart and From each end), in the Key rows, every topic, a closed one too, and
+fixing" keeps its Screw, Maximum hole spacing and From each end), in the Key rows, every topic, a closed one too, and
 More; Advanced's only while it is shown. The rows found stand under their topic's title as a caption. Escape clears
 and closes it; another face clears it.
 
@@ -453,10 +453,10 @@ thing; one that cannot run now is disabled with its reason, as the command row's
 | One wire | Route, Wire annotation, Potential…, Cable… (a core's own cable), Show wire numbers on the pages (checked when on) |
 | Several selected wires | Make cable from the selection…, Renumber these wires… |
 | A junction | Potential… |
-| An interruption point | Supply comes in here… (Remove the supply mark on a marked point), Go to partner (its cross-reference's cell; disabled while it has none or the point is external), Direction: Source, Direction: Target (the current one checked), Continue on page… |
-| Several interruption points | Supply comes in here… for them all |
-| A terminal | Add terminal (its strip, its own kind, the next free number, floating at the pointer), Bridge terminals (greyed with "Select two or more terminals of one strip"), Take out of the bridge (a terminal a bridge joins), Swap sides, Edit strip, Supply comes in here…, Potential… |
-| Several selected terminals | Bridge terminals (two or more of one strip; the entry says what it will do, "Bridge terminals 1 and 3 (passes 2)"), Take out of the bridge, Choose part… for them all, Swap sides, Spacing…, Supply comes in here… for them all |
+| An interruption point | Mark incoming supply… (Remove the supply mark on a marked point), Go to partner (its cross-reference's cell; disabled while it has none or the point is external), Direction: Source, Direction: Target (the current one checked), Continue on page… |
+| Several interruption points | Mark incoming supply… for them all |
+| A terminal | Add terminal (its strip, its own kind, the next free number, floating at the pointer), Bridge terminals (greyed with "Select two or more terminals of one strip"), Take out of the bridge (a terminal a bridge joins), Swap sides, Edit strip, Mark incoming supply…, Potential… |
+| Several selected terminals | Bridge terminals (two or more of one strip; the entry says what it will do, "Bridge terminals 1 and 3 (passes 2)"), Take out of the bridge, Choose part… for them all, Swap sides, Spacing…, Mark incoming supply… for them all |
 | A symbol of a device | on a coil Add contact per free contact of its device by name (each floats its symbol; disabled with the way round when there is none), on a contact Go to coil; Join device… where another device can take its function (a contact a relay's or a contactor's, a function a device that lists it unplaced; never otherwise); Choose part…; Edit symbol (disabled with the reason a symbol can only be copied), Copy and edit; Potential… on a symbol of one connection point |
 | A placement of a panel page | Turn, Flip, Lock or Unlock, Delete (and nothing general) |
 | The frame or the title block | Title block fields…, then an empty spot's entries |

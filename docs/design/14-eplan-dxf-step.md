@@ -57,7 +57,7 @@ the schematic macro the part names and the archive ships, and the part file adds
 connection designations. The import makes of it what the card of its kind makes in Parts ([07](07-pneumatic-parts.md)
 §5.14): a tube or a fitting by its product group, a drawn part by its pieces with its ports, its coils and its pilot,
 a cylinder with its threads and the sizes its type reads. It never guesses: what the file does not say with certainty
-stays empty, and the part's card asks for it as it asks a part made by hand (Lacks something, Ready for), a sensor's
+stays empty, and the part's card asks for it as it asks a part made by hand (Incomplete, Ready for), a sensor's
 electrical piece among it, which no number of EPLAN's names. The macro
 is a second format, read as narrowly as the part file: a few attributes of one variant; nothing is drawn from it
 (§5.1).
@@ -199,7 +199,7 @@ EXA.100200, comes in without what a list or a check needs of it: Without a pisto
 force pass this cylinder by. …". Save 7 to My parts writes them. Opened, the cylinder is a Cylinder drawn as
 "Cylinder, double-acting" with ports 1 and 2, each with Port thread G1/8; Piston diameter 32 and Stroke 100 carry
 "Its type CY-32-100-XA reads the same.";
-Piston rod diameter is empty and Lacks something marks it. The solenoid valve is a Valve, "5/2 valve, solenoid and
+Piston rod diameter is empty and Incomplete marks it. The solenoid valve is a Valve, "5/2 valve, solenoid and
 spring", ports 1 to 5, its coil x1, x2, Solenoids 14, and Coil voltage asked. The piloted valve is "5/2 valve, pilot
 and spring" with its pilot port 14 and no coil. The flow control is a Flow or check valve drawn as the one-way flow
 control, ports 1 and 2, threads asked. The fitting is a Fitting and the tube a Tube (blue), each with no pin and their

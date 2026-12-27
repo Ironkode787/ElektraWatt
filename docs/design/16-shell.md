@@ -447,7 +447,7 @@ right. With no company standard the dialog shows an empty state (16a §6.17): th
 the sentence, New company standard… as the Primary, and Close as a Secondary.
 
 **Save as company standard…** (`project.save_as_template`) is a form: name, folder, Also keep its pages and their
-devices (off), New projects start from it (on). An open company standard (a folder of the list, or a project of kind
+devices (off), Use for new projects (on). An open company standard (a folder of the list, or a project of kind
 basic) shows a band under the command bar, "You are editing the company standard …" with Close the company standard, the
 title bar says Company standard:, and it is never a recent project. The window says **company standard** everywhere;
 Dutch **bedrijfsstandaard**.

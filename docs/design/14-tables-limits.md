@@ -62,7 +62,7 @@ separator. Rows match by ID, the I/O list's also by station, slot and channel; a
 applies the value with a warning; in three-way mode a read-only column has no base. Step 6 is one `fields.set_many`
 of the applied cells, not `table.apply_changes`: `ew import table` previews, and commits with `--apply`. The window's
 Import table… opens the import card in the Preview tab ([16](16-ux-ui.md) §7.7); a conflict keeps EW's value (the
-switch "Take the file's values" is not built).
+switch "Use the file values" is not built).
 
 ### 8.3 BOM for purchasing
 

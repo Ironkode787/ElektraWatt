@@ -55,7 +55,7 @@ terminals L1.2 and N.2 are bare. What comes in there is a UPS that stands elsewh
 | R7 | In one act two conductors never land on one potential: along a strip a terminal joined to one that this act has taken is passed over, and a column that would join two is refused (`notice-supply-one-terminal`, `notice-supply-one-potential`) | Six terminals bridged 1 to 3 and 4 to 6, 24 V DC clicked at terminal 1: 24V at 1 and 0V at 4. Two terminals wired to one breaker pin take one mark between them |
 | R8 | Along a strip the conductors take, in their order, the terminals of that strip from the one pointed at on, in the line the strip is drawn in (a row or a column), whose clamp on the side pointed at is free, less those of R2 and R7. A terminal is never passed over for what its potential holds: R4 and R6 judge that. A conductor left over is named (`toast-supply-left`) | Both strips of the drawing on one page: all three are placed. A strip drawn as a column, three conductors clicked at its top terminal: three are placed. Five conductors on a strip of three: three are placed and two are named |
 | R9 | In the form a row is a place. With an infeed there the row changes it (Apply); with a free clamp and no infeed it gets one (Place); with neither it is refused (S5). The row of a potential a person named shows that potential's name, type and voltage, and What comes in, Names and Voltage do not refill it. Where its potential comes in elsewhere already, S15 says where, under the rows | The form on the three terminals of -X1021: the Name is empty at L1.2 and at N.2, and the row at PE reads PE, PE and no voltage, with S15 naming -X1011:PE, page 101 and +Supply / -X0. What comes in set to 24 V DC: the row at PE is as it was. Place with L1.2 and N.2 typed: three marks |
-| R10 | The form's Comes from and Device there go to the infeeds of its rows and to the points selected, and to no other infeed. Each starts as the value that the infeeds standing at its rows share. Where they differ in it, it stands empty, says in grey that it varies as Properties does, and Place and Apply leave each infeed its own unless it is typed; an infeed that Place makes beside them has none of its own and gets what the fields start with where no infeed stands, which the grey text names. Without an infeed at its rows they start as the origin of the project's supply, else as that of the first infeed drawn, else as +Supply / -X0 | After that Place with +UPS / -G9 the mark at -X1011:PE still reads +Supply / -X0. The form opened again on -X1021 starts with +UPS / -G9. The form on the marks of both supplies reads ‹varies› (2) at both fields, and Apply changes nothing. With Hall typed at Comes from they read +Hall / -X0 and +Hall / -G9 |
+| R10 | The form's Comes from and Device at that location go to the infeeds of its rows and to the points selected, and to no other infeed. Each starts as the value that the infeeds standing at its rows share. Where they differ in it, it stands empty, says in grey that it varies as Properties does, and Place and Apply leave each infeed its own unless it is typed; an infeed that Place makes beside them has none of its own and gets what the fields start with where no infeed stands, which the grey text names. Without an infeed at its rows they start as the origin of the project's supply, else as that of the first infeed drawn, else as +Supply / -X0 | After that Place with +UPS / -G9 the mark at -X1011:PE still reads +Supply / -X0. The form opened again on -X1021 starts with +UPS / -G9. The form on the marks of both supplies reads ‹varies› (2) at both fields, and Apply changes nothing. With Hall typed at Comes from they read +Hall / -X0 and +Hall / -G9 |
 | R11 | On a row with an infeed, what is typed changes the potential as Properties does (§14.4 rule 3) and the mark of that infeed; a new name also goes to every other mark of the potential that bore the old one | PE typed over as PE1 in the form on the mark at -X1021:PE: the definition and both marks read PE1, the potential has no alias, and one Undo takes all of it back |
 | R12 | A conductor that comes in again is said once: under the form's rows before Place (S15), or as the message after the tool's click (S20) | The message after the case of R1 names PE. The form says S15, and nothing after Place |
 | R13 | Fed from names the origin of every infeed and every output on the potential, in the order of the drawing | PE reads both origins. A 0V on the minus of two power supplies reads both tags |
@@ -104,11 +104,11 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
 
 ### 14.2 What comes in here: one form
 
-1. One form, titled **What comes in here**, says what comes into the project. It opens from Supply… on the Draw tab,
-   from Supply comes in here… on one or more selected terminals or interruption points, from the link of a Fed from
+1. One form, titled **Incoming supply**, says what comes into the project. It opens from Supply… on the Draw tab,
+   from Mark incoming supply… on one or more selected terminals or interruption points, from the link of a Fed from
    row (§14.4) and from the notice and the finding of §14.5.
 2. Its fields, in this order: What comes in; Voltage; one row per conductor with Stands at (only where it opened on
-   terminals or points, first, since it names the row), Name, Conductor and Voltage; Comes from (location); Device there.
+   terminals or points, first, since it names the row), Name, Conductor and Voltage; Comes from (location); Device at that location.
    A script gives the rows as `conductors: [{name, conductor?, voltage?}, …]` in this order; a conductor and a voltage
    given empty place the mark without a definition.
 3. What comes in offers: Three phase L1, L2, L3, N, PE; Three phase without N; Single phase L, N, PE; 24 V DC: 24V,
@@ -181,7 +181,7 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
    free side and its own potential, and a block selected by its record is all its levels. One function answers for a
    symbol which clamp is free and at which its potential is read (`PageTables::levels`, `TerminalLevel::free` and
    `reached`), and every reader of a clamp's potential asks it (R14).
-5. With terminals or interruption points selected, Supply… is Supply comes in here… on them. With none selected, or with
+5. With terminals or interruption points selected, Supply… is Mark incoming supply… on them. With none selected, or with
    one that has no free side (S5 sends a person here), the marks float as a column, each name beside its arrow. Pointing
    at a terminal's free side shows the marks as rule 1 places them, from that terminal on along its strip (rule 6). The
    ghost is what the click places.
@@ -224,12 +224,12 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
    potential too, and an emptied Voltage takes its AC or DC with it however it was emptied.
 6. Voltage shows an example under the field while it has the focus: S7 for L1, L2 and L3, else S8.
 7. Fed from reads: "+Supply / -X0"; "-101G1, output 24 V DC"; "L1 through -101F1"; or "nothing" with the chip "no
-   supply" and the link Supply comes in here…. A potential that comes in more than once, or has more than one output,
+   supply" and the link Mark incoming supply…. A potential that comes in more than once, or has more than one output,
    reads each, in the order of the drawing and separated by commas: "+Supply / -X0, +UPS / -G9" (R13); an origin two
    infeeds share is said once. Its link opens the form on the infeed at the place the potential was picked at, else on
    the first in that order. A device's pin that no wire reaches says so instead ("nothing yet: no wire reaches this
    pin"), without the chip and the link: a supply would not help it. While nothing feeds the potential and a box on it
-   has a pin whose part carries L+, L or a phase and does not say what it gives, the row Gives stands below ("not given
+   has a pin whose part carries L+, L or a phase and does not say what it gives, the row Output voltage stands below ("not given
    at -101G1:+24V") with the link Edit part…: the box may be the source, or a load that waits for its supply. A digital
    output of a PLC card that says nothing has the row too.
 8. A wire's Properties keeps its topic Potential, now on every wire, open while the potential has no type or, for a
@@ -256,7 +256,7 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
    whose designation is a conductor's word; each has a free side, and of a block it is the levels meant. It goes there from
    any page, a layout or a list too. Without such a terminal the marks float, on a page that takes them.
 4. **At the wire.** The Cross-section row of a wire no supply reaches says S2 or S3 in words under the value, with the
-   link Supply comes in here…, which does as rule 3; where no device is unfed it opens the form on the wire's own
+   link Mark incoming supply…, which does as rule 3; where no device is unfed it opens the form on the wire's own
    potential. The same for Colour where the potential has no type (S4). The tooltips go.
 5. **The check.** EW-POT-023 "No supply" (pack EW-POT, completeness, warning, online and release, scope project) gives one
    finding with the unfed devices as its targets (S10). Its fix opens the form as rule 3 does.
@@ -344,7 +344,7 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
 | S8 | Such as 230 V AC or 24 V DC. | Zoals 230 V AC of 24 V DC. |
 | S9 | { potential }: { n } wires changed from { old } to { new }. | { potential }: { n } draden zijn van { old } naar { new } gegaan. |
 | S9, Save in Parts | { n } wires changed from { old } to { new }. | { n } draden zijn van { old } naar { new } gegaan. |
-| S10 | No supply reaches { devices }. Their ratings size no wire and the voltage there is not judged. Say what comes in with Supply comes in here… at the terminals that feed them. | Geen voeding bereikt { devices }. Hun nominale stroom bepaalt geen draaddoorsnede en de spanning daar wordt niet beoordeeld. Geef op wat er binnenkomt met Voeding komt hier binnen… op de klemmen die ze voeden. |
+| S10 | No supply reaches { devices }. Their ratings size no wire and the voltage there is not judged. Say what comes in with Mark incoming supply… at the terminals that feed them. | Geen voeding bereikt { devices }. Hun nominale stroom bepaalt geen draaddoorsnede en de spanning daar wordt niet beoordeeld. Geef op wat er binnenkomt met Binnenkomende voeding markeren… op de klemmen die ze voeden. |
 | S11 | { potentials } have no voltage, so the check does not judge the project for { rules }. Type it at Voltage in the potential's Properties. | { potentials } hebben geen spanning, dus de controle beoordeelt het project niet op { rules }. Vul die in bij Spanning in de Eigenschappen van de potentiaal. |
 | S12 | { device }: the coil is for { voltage }, but { feeds } feeds it. / … feed it. | { device }: de spoel is voor { voltage }, maar { feeds } voedt hem. / … voeden hem. |
 | S13 | Separate the names with commas: L1, N, PE. | Scheid de namen met komma's: L1, N, PE. |
@@ -379,7 +379,7 @@ How the new sentences fill their places:
 - S22 is the line of Gives in Parts. S23 and S24 stand on the line of On the schematic, with the mark in the cell; the
   voltage stays as it was typed, Save refuses it, and it is judged again when the pin carries another conductor.
 
-Words: What comes in here / Wat hier binnenkomt; Stands at / Staat bij; Fed from / Gevoed uit; nothing / niets; Potential… /
+Words: Incoming supply / Binnenkomende voeding; Placed at / Geplaatst bij; Fed from / Gevoed uit; nothing / niets; Potential… /
 Potentiaal…; No supply / Geen voeding; Gives / Levert.
 
 **What prints.** The marks print as interruption points do, with the origin once per group; two infeeds of one
@@ -488,7 +488,7 @@ fix is Add the generic stock. A colour or a cross-section set by hand stays.
 | What was seen | Rule |
 |---|---|
 | An error on a correct coil because 0V has "0 V DC" | §14.6 rules 3 and 4 |
-| Wires silently 0.75 mm² black; a named L1 still "no supply"; no Supply comes in here… on a terminal | §14.5; §14.4 rule 7; §14.2 rule 1 |
+| Wires silently 0.75 mm² black; a named L1 still "no supply"; no Mark incoming supply… on a terminal | §14.5; §14.4 rule 7; §14.2 rule 1 |
 | Marks as a stack with scattered names beside terminals in a row | §14.3 |
 | "Change that definition instead", without saying where | §14.4 rule 3 |
 | A 0V wire that turned from white to blue without a word | §14.4 rule 9; §14.6 rule 1 |

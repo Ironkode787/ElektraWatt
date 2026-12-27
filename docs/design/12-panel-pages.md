@@ -286,7 +286,7 @@ displayed tag, the layout labels, a layout legend's rows and the title block's `
 
 - **A device without a location does not count, and does not hold the rule back.** Its tag prints none and stays short.
   To ask first that every device has one would make all the cabinet's tags grow after the first of two field devices
-  is given its place, and again with each symbol drawn later. EW-CORE-086 and Give location… name such a device.
+  is given its place, and again with each symbol drawn later. EW-CORE-086 and Set location… name such a device.
 - **It is what the page shows, not where its devices stand.** `page_structure` keeps the typed location alone: a device
   without a location takes that one (`structure_of`), so a reckoned one there would put the motor in the cabinet and
   would be reckoned from itself. The page tree, the contents list, the pairing of interruption points and the page's
@@ -316,18 +316,18 @@ for a rail inside.
 | `would_print_location`, its `Session` method, `locate-row-prefixed` | Removed: a row names its device; the table's heading says once "A tag prints its location where its page shows another." |
 | `unlocated_drawn`, `stands_outside` | As above |
 | `unlocated` | Stays for Auto-fill rail…: the devices to mount that have no location and no place, drawn or not |
-| `fill_candidates`, `fill_offer` | A device without a location that `stands_outside` starts unticked, as in Give location…; marked devices start ticked whatever the guess |
+| `fill_candidates`, `fill_offer` | A device without a location that `stands_outside` starts unticked, as in Set location…; marked devices start ticked whatever the guess |
 | `proposed_cabinet_location` | The order under this table |
 | Create enclosure's form (`enclosure_form`) | With nothing proposed: New location where the project has no location but a supply's; else an empty list with the line "Choose a location. These have an enclosure: +CAB1, +CAB2." under it |
-| Give location… (`act_layout_locate_devices`) | **New location** last in its list, its code typed under it (`new_location_field`, empty at first); parameter `new_location?`. It opens at the cabinet's location while a listed device starts inside, else at the location outside every cabinet that most devices have (never a supply's), else at New location. Choosing a location sets the ticks: the devices inside for a location of this cabinet, those outside for any other. A script that names neither location nor devices gives the cabinet's to those inside |
-| Its words | Title "Give devices their location"; tick column "Takes it"; refusal "Tick the devices that take the location". The toast names Unplaced devices for a location of the cabinet alone, else it is that of Devices ▸ Location… |
+| Set location… (`act_layout_locate_devices`) | **New location** last in its list, its code typed under it (`new_location_field`, empty at first); parameter `new_location?`. It opens at the cabinet's location while a listed device starts inside, else at the location outside every cabinet that most devices have (never a supply's), else at New location. Choosing a location sets the ticks: the devices inside for a location of this cabinet, those outside for any other. A script that names neither location nor devices gives the cabinet's to those inside |
+| Its words | Title "Set device locations"; tick column "Assign location"; refusal "Tick the devices that take the location". The toast names Unplaced devices for a location of the cabinet alone, else it is that of Devices ▸ Location… |
 | Devices ▸ Location…, Move to location… (`act_devices_set_location`) | New location likewise, also in a project without a location, where the form was refused. It starts at the project's first location that is no supply's, else at New location |
 | Create enclosure's making of a location (`act_layout_enclosure_new`) | One function that the three forms call, moved out of it: `location_given_or_new(&mut self, action, params) -> Result<(Uuid, String, bool), Outcome>`, the `bool` whether it was made. A code that a location at the top has is that location. The two location forms fold the making into their one undo step; a refusal takes it back |
 | Properties (`act_props_set`, `commit_text`, `commit_value`) | The code stays: the page's rule follows. The refusal `typed-node-missing` names the place: "Location “+FIELD” is not in the project. Make it in Project structure first; one below another is written after it, such as +A1+B2." It is the refusal of every typed function and location, so the forms and the tables say it too |
 | Auto-fill rail… (`act_layout_auto_fill_rail`) | Gives the cabinet's location with the fill; the page's rule follows |
-| `gland_note`, `gland_why` | One reading of `unlocated_drawn` gives the sentence and the button. Some wait: "No cable leaves this cabinet: each has its ends in one location, or an end not wired or on a device without a location. Give the devices outside the cabinet their location." with Give location… as its button. None waits: "No cable leaves this cabinet: each has its ends in one location, or an end not wired. Give the devices outside the cabinet another location: Location in Properties." without a button. Place cable glands is refused in the same words |
+| `gland_note`, `gland_why` | One reading of `unlocated_drawn` gives the sentence and the button. Some wait: "No cable leaves this cabinet: each has its ends in one location, or an end not wired or on a device without a location. Give the devices outside the cabinet their location." with Set location… as its button. None waits: "No cable leaves this cabinet: each has its ends in one location, or an end not wired. Give the devices outside the cabinet another location: Location in Properties." without a button. Place cable glands is refused in the same words |
 | The plate's hint "Next: give the cabinet's devices the location …" (`command_bar.rs`) | Stands while a listed device starts inside: a motor left over does not hold up the next step |
-| The user guide (Panel layout), the release lines of Give location… and Create enclosure | Say the above; the line on the page's tick goes |
+| The user guide (Panel layout), the release lines of Set location… and Create enclosure | Say the above; the line on the page's tick goes |
 
 **Which location Create enclosure… means** is one question too, `proposed_cabinet_location(q, page)`, for a person does
 not choose what the program knows. First match wins: that of the enclosure the page shows; the one the page prints in
@@ -342,13 +342,13 @@ The walk: page 101 has no location and draws -101F1, -101K1 and strip -X1 for th
 | What a person does | The window says | Tags on page 101 |
 |---|---|---|
 | Nothing yet; the project has no location | Create enclosure proposes New location, CAB1 | All short; the title block names none |
-| Creates +CAB1, then **Give location…** | Five rows at +CAB1; -101F1, -101K1 and -X1 ticked | -101F1, -101K1, -X1, -101M1, -101B1; title block +CAB1 |
-| Then presses **Give location…** on the bottom's page | -101M1 and -101B1, both ticked, at New location; the person types FIELD | -101F1, -101K1, -X1, +FIELD-101M1, +FIELD-101B1; the glands of the cables wait |
+| Creates +CAB1, then **Set location…** | Five rows at +CAB1; -101F1, -101K1 and -X1 ticked | -101F1, -101K1, -X1, -101M1, -101B1; title block +CAB1 |
+| Then presses **Set location…** on the bottom's page | -101M1 and -101B1, both ticked, at New location; the person types FIELD | -101F1, -101K1, -X1, +FIELD-101M1, +FIELD-101B1; the glands of the cables wait |
 | Or types +FIELD in **Properties** of -101M1 | Refused: make it in Project structure first. Made there and typed again, it is taken | +FIELD-101M1, the four others short; -101B1 likewise after it |
 | Or marks both rows, **Devices ▸ Location…** | New location, FIELD; one step | As after the bottom's button |
-| Or begins with **Auto-fill rail…** | -101F1, -101K1 and -X1 ticked; they take +CAB1 with the fill | As after the first Give location… |
+| Or begins with **Auto-fill rail…** | -101F1, -101K1 and -X1 ticked; they take +CAB1 with the fill | As after the first Set location… |
 | Undoes any of these | The step undone | As before it, the title block too |
-| Draws -101K2 later | EW-CORE-086 and Give location… name it | -101K2; no other tag changes |
+| Draws -101K2 later | EW-CORE-086 and Set location… name it | -101K2; no other tag changes |
 | Gives -101K1 +CAB2, which has an enclosure too | No message | Each tag prints its location; the title block names none. While +CAB2 has no enclosure only +CAB2-101K1 does |
 | Types +FIELD for the page itself | The page's Location row shows it | +CAB1-101F1, -101M1: the person's word goes first, and a device without a location takes it |
 | Gives +CAB1 and +FIELD before there is an enclosure | No message | Both print, until Create enclosure says which is the cabinet |

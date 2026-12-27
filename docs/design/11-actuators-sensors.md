@@ -289,7 +289,7 @@ where it is drawn with a link there; "its part has none" without a link), and **
 in instead… where it is drawn): the two ways in the order of the sensor's menu, each on its own row, because a
 property row carries one link. Input's
 "⋯" holds by its state Go to input,
-Plug into another input…, Wire instead…, Unplug, or Go to its symbol, Plug in instead…. The sensor's menu on its
+Plug into another input…, Wire instead…, Unplug, or Go to symbol, Plug in instead…. The sensor's menu on its
 mark, its electrical symbol and its rows offers the same. A mounted sensor's structure rows read its actuator's with
 "from -201M1" ("van -201M1") where an inherited row names its source, without Edit or Override (rule 14).
 

@@ -233,13 +233,13 @@ cells, and a click places -202K1 with the toast "Placed -202K1 at 202-C1: 8 posi
 eight position cards, "Positions [8] 4 to 24" in the header and the head's row "16 DO · Q2.0–Q3.7". Later he types 12
 there: 202 has room for eight, and the Preview tab draws positions 9 to 12 on a new page after 202; he cancels. He
 types 6: the Preview tab lists positions 7 and 8 and the outputs Q3.4–Q3.7 that go; Apply. *His own terminal:* in
-Parts he copies EW-GEN-VTM-2 and gives it his part number, Positions 8, Fewest positions 8 and Most positions 32;
+Parts he copies EW-GEN-VTM-2 and gives it his part number, Positions 8, Min. positions 8 and Max. positions 32;
 placed, it offers "Positions [8] 8 to 32", and a typed 40 stays in the field with the sentence.
 
 *What Parts shows.* A terminal part's sheet (the card Valve terminal, [07](07-pneumatic-parts.md) §5.14) has, in its
 Pneumatics group, **Kind** (Bus node: its outputs are a station's, `plc.role` `station` with the positions map;
 Multipin: plug pins, `fluid.pins`), **Positions** (`fluid.positions`, typed: the count a terminal of the part has, the
-one placing offers), **Fewest positions** and **Most positions** ("Minste posities", "Meeste posities":
+one placing offers), **Min. positions** and **Max. positions** ("Min. aantal posities", "Max. aantal posities":
 `fluid.position_range`, both empty for a part of one size) and **Solenoids per position** ("Spoelen per positie"),
 which writes one of the two usual patterns: one (solenoid 14 on output p, or on plug pin p + 1) or two (14 on output 2p
 and 12 on 2p + 1, or on plug pins 2p + 1 and 2p + 2), a bus node's outputs that many per position (over the positions
@@ -255,21 +255,21 @@ top position needs a pin the plug lacks: "With 12 positions solenoid 12 needs pl
 
 *What Kind makes of the part.* The question: which PLC data, which pins and which place in the lists does a terminal's
 part have, given its Kind, Positions and Solenoids per position? One function of the sheet answers it (`terminal_follows`,
-in the place of `terminal_kind_changed` and `terminal_outputs`), at each change of one of these or of Most positions, and
+in the place of `terminal_kind_changed` and `terminal_outputs`), at each change of one of these or of Max. positions, and
 writes the shape the starter's terminals have. So the picker, the placing, the box, the normalisers and the station's
 view read a terminal made by hand as they read EW-GEN-VTM-1 and EW-GEN-VTP-1, with no rule of their own.
 
 1. **Bus node.** A station with its outputs, which have **no pins** (`plc.pin_of` absent, the pin pattern a card offers
    not taken over: with one the part is a PLC card to every reader) and are deactivated while no solenoid takes them
    (`plc.unbound`). Its pins are its supply, L+ and M, given by the PLC group's supply fields and renamed there.
-2. **Multipin.** No PLC section. Its pins are those `fluid.pins` names at every position up to Most positions (else
+2. **Multipin.** No PLC section. Its pins are those `fluid.pins` names at every position up to Max. positions (else
    Positions), by their numbers, and one common, `COM`, given where the part has no pin that no solenoid takes. The
    common is the person's from then on: he names it as the data sheet does (25), and the count never renames it.
 3. **A change** takes away the pins the function gave and gives no more, and adds those it gives now, also where the PLC
    form is empty (the early return of `pins_follow_plc` left the first kind's pins). A pin the person added or renamed
    stays, with what he typed at it; one that went and comes back has its row of Connection points again, a supply pin
    under the name L+ or M. The network port goes with the bus node and comes back with it.
-4. **Listed under** is the starter's (Valve terminals) where the person chose nothing else. The card's presets for the
+4. **Category** is the starter's (Valve terminals) where the person chose nothing else. The card's presets for the
    PLC data go: it names Kind, Positions and Solenoids per position alone.
 5. **Nothing on open.** A part opened and saved is written as it was; one that an earlier program saved with a pin
    pattern keeps it until one of the fields above is changed.
@@ -479,7 +479,7 @@ valve is seated in the part that holds its position.
       the Preview tab, Apply one undo step:
       - **Start a part here** ("Hier een deel beginnen"), on a position that does not begin its part: a part begins
         at it, and the parts flow on from it (rule 6) over the pages of the parts after it, then new pages;
-      - **Move to the part before** ("Naar het vorige deel"), on the first position of any part but the first, and
+      - **Move to the previous part** ("Naar het vorige deel"), on the first position of any part but the first, and
         **Move to the next part** ("Naar het volgende deel"), on the last position of any part but the last: the cut
         moves by that position, or by every position of a range of rows that begins or ends a part; a part so
         emptied goes with its page as rule 7 step 4 says;
@@ -491,7 +491,7 @@ valve is seated in the part that holds its position.
     - the head's menu in the view and the box's menu on a page hold **Join the drawing** ("De tekening
       samenvoegen"), greyed where the positions do not fit the first part's page, with rule 8's sentence;
     - the box's menu holds a row's entry on a cut cell, after the position's own entries (Drive a cylinder among
-      them): Move to the next part on a part's last cell, Move to the part before on a part's first;
+      them): Move to the next part on a part's last cell, Move to the previous part on a part's first;
     - To do lists EW-FL-021's findings on the terminal, each with its fix as its button.
 13. **EW-FL-021** "Valve terminal not drawn whole" ("Ventieleiland niet heel getekend",
     [§6](11-algorithms-outputs.md#6-check-rules-the-ew-fl-pack)) reports a terminal drawn as its positions with a box
@@ -504,7 +504,7 @@ valve is seated in the part that holds its position.
     position 1 where the first part begins later. A finding on a position of a split terminal (EW-FL-013's empty
     position too) shows the box of the part that holds it.
 
-*What a person sees.* He copies EW-GEN-VTM-2 in Parts as VT-32 with Most positions 32. On the fluid page 201 he places
+*What a person sees.* He copies EW-GEN-VTM-2 in Parts as VT-32 with Max. positions 32. On the fluid page 201 he places
 it with Positions 32: the ghost shows eight cells, and the prompt line reads "part VT-32: positions 1–8 here, 9–32 on 3
 new pages after 201." He clicks: 201 holds positions 1 to 8 with the supply end, and the new pages 202, 203 and 204,
 each titled "Pneumatics" as 201 is, hold the rest at the same place; the toast reads "-201K1 is drawn on 201–204." He

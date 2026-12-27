@@ -161,6 +161,6 @@ beside each device too (§5.3), a device with a Move device row gets one label, 
 a person reads which labels they are before he prints them, each file names its labels by the rows it holds
 (`LabelFile::named`, one line per label: what it is for and what it says, "102.10 at -X1021:3/a · -102S3:13", in
 every language): `ew export labels --since` and `--archive` print them under each file, and Labels… lists them for
-"Changed since" grouped by why they belong to the change ("What goes in new", "What is replaced: laid or
-mounted anew in place of the old", "Their text changed", "What moved: the label beside it stays behind"), as the rework list says why a row is there. A line of that list has no tick: it is a
+"Changed since" grouped by why they belong to the change ("Newly installed", "What is replaced: laid or
+mounted anew in place of the old", "Text changed", "What moved: the label beside it stays behind"), as the rework list says why a row is there. A line of that list has no tick: it is a
 read-out under its file's tick, and a file is the choice the dialog offers.

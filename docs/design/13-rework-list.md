@@ -94,7 +94,7 @@ lists](13-workshop-lists.md) §6.1), from `device_places` in the state the row p
 902 · 100–125 mm from its left end", "Door, page 904 · X 360, Y 560 mm from its bottom-left corner, in hole
 H5", one place per placement.
 
-**Because** says why a row is there where nobody changed its wire by name, a thing of its own beside the change:
+**Reason** says why a row is there where nobody changed its wire by name, a thing of its own beside the change:
 `ReworkItem::reasons`, which `ew-derive` derives from the two states, never from the commands that were run. A row a
 person made by name (a size set on the wire's own connection, an end or a length set by hand, a wire moved) has an
 empty Because cell. Each reason is a cause the two states show; a change whose cause they do not tell apart (a twin
@@ -161,7 +161,7 @@ release has no layout of ([the cabinet](13-rework-cabinet.md) §3.5.5).
 ("1. Drill and mount: holes to make for 2 items · 1 rail or duct to mount · …", a step without work "nothing"; a Re-mark
 by its markers, one or two to a row), then shows each step's heading and under it each
 row's action and wire (No., From, CP at From, To, CP at To, Colour, mm², Length) and its change, which takes the rest of the dialog's width, with
-"Because: …" under it in the change's own type and colour, since it is read as the change is ([16a](16a-design-language.md)
+"Reason: …" under it in the change's own type and colour, since it is read as the change is ([16a](16a-design-language.md)
 §4: `type.body`, `color.text.primary`); the ends' treatments, parts, strip lengths and markers are the export's, and the
 change names those that change. It exports the rows as XLSX and CSV through the list's writers, the order of work and
 each step as a heading row (`heading` in the CSV's first column, as the wire list's headings are); the Excel file prints as

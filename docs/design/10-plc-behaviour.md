@@ -515,7 +515,7 @@ The valve terminal is **one device tree in three disciplines** (ARCH §4.3, REF-
   2. **Blanking plate** and **Empty**: every position of the range, Empty listing the tubes and bindings each removed
      valve takes;
   3. **State** ▸ Used, Spare, Reserved, Not fitted ("Status" ▸ In gebruik, Reserve, Gereserveerd, Niet geplaatst):
-     every valve of the range; Spare plugs their open working ports in the same step, as Set spare does
+     every valve of the range; Spare plugs their open working ports in the same step, as Set as spare does
      ([11](11-printed.md) §8.4 rule 7);
   4. **Fill down** (Ctrl+D): the first row's part and variant, or its state with the cursor in the State column, onto the range's
      other rows;

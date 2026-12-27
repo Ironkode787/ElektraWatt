@@ -245,7 +245,7 @@ of the place where a text *stood*, so a person never has to know which of the th
    was blocked goes back. A text whose own place was clear already is not sent there, and a drag of another text sends
    none. Without this rule each symbol set down and adjusted would leave its neighbours' texts pushed out for good.
 7. **The person's hand.** A drag moves the text taken and no other: its block's other lines stay. A text set down on
-   another makes that one step aside (rule 5). *Put the text back* takes the place, the angle and the kept place from
+   another makes that one step aside (rule 5). *Reset text position* takes the place, the angle and the kept place from
    every text of the selected symbols and leaves a hidden text hidden; it is offered where one of them is stored. All
    of a page selected and put back is that page placed anew, the texts the person dragged included: the way back from
    whatever the order of past edits made of it. Arrange and route places the texts of the symbols it moves anew; Route
@@ -379,7 +379,7 @@ that slot at the symbol clicked and at each symbol of its row whose text the pro
 person or an import set at another symbol stays (rule 7) and is hidden by its own click. **Properties** of a symbol
 lists, under On page, the texts it has words for and does not print because the row prints them, the main symbol prints
 them or a person hid them, each with that reason and **Show it here**, which sets `visible: true` for this symbol. A
-text the symbol's author hid is no text of the page and is not listed. Put the text back takes that word away again
+text the symbol's author hid is no text of the page and is not listed. Reset text position takes that word away again
 where the symbol would show the slot anyway, so that the rules decide; a hidden text stays hidden.
 
 **Elsewhere.** The checks and the lists say what they said: a text the page cannot place clear is a counted finding
@@ -390,7 +390,7 @@ its author's slot. A DXF gives every symbol of a row its tag attribute, invisibl
 **A project made before it** prints otherwise once, when it is first opened with this version: poles name their device
 once, contacts lose the function text, lower lines move up, and wide function texts of a row wrap. No record changes, a
 set text never moves, and a kept text (§5.5) stays at its place, so a row whose texts were kept at several heights
-stays so until a person takes Put the text back for it. (A kept block above its symbol grows upwards where its text
+stays so until a person takes Reset text position for it. (A kept block above its symbol grows upwards where its text
 breaks: its tag rises a line.) A page's revision status does not change for it
 ([15](15-revisions-collaboration.md) §5.6).
 

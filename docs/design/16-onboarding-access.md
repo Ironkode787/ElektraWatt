@@ -133,7 +133,7 @@ an example value, never the label. The step list marks the steps passed with a c
 bar at the foot of the step holds Close and Start over as Subtle buttons at the left (their tooltips say the choices are
 kept, or put back) and Back (Secondary) and Next or Create the company standard (Primary) at the right; after Create,
 Close. Close with answers in the wizard asks in the bar first: Close keeps the draft for the next time, Back to the
-wizard stays, Close and drop my answers deletes the draft (`wizard.cancel {answer: keep|discard|stay}`; a script, a
+wizard stays, Close and discard my answers deletes the draft (`wizard.cancel {answer: keep|discard|stay}`; a script, a
 finished wizard and one without answers close at once, the draft kept). Escape is Close and asks as Close does; Escape
 on that question is Back to the wizard. Tab and Shift+Tab move the focus, its ring on show, through the wizard's
 controls, and Enter presses the focused one; the wizard's keys are its own, never a shortcut of a project behind it.

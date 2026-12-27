@@ -133,8 +133,8 @@ features of Ready for (§5.7):
 | Coil voltage / Spoelspanning; Coil current / Spoelstroomsoort | `fluid.coil.voltage`, `fluid.coil.env` | a part with solenoids: Valve, Valve for a terminal | Coil check (EW-FL-009) |
 | Solenoids / Spoelen, not typed (rule 4) | `fluid.solenoids` | a part with solenoids | the coil functions (N-FL-1), Coil check |
 | The table **Ports** (§5.14.1) | `fluid.ports[]` | a drawn kind with a pneumatic port: Valve, Valve for a terminal, Valve terminal, Cylinder, Gripper or drive, a Sensor with a port (a pressure switch), Air preparation, Flow or check valve, Other | Pneumatics (the pages and their lists), Tube check (EW-FL-006), the fittings proposed, air consumption and force |
-| Kind, Positions, Fewest positions, Most positions, Solenoids per position | `fluid.positions`, `fluid.position_range`, the station's outputs or `fluid.pins` | Valve terminal | [11](11-valve-terminals.md) §3.2, "What Parts shows" |
-| Thread is / De schroefdraad is; Fitting thread / Schroefdraad; Stem of / Steeknippel van (one with a stem); Fitting for a tube of / Voor slang van; And for tubes of / En voor slangen van ([11](11-port-ends.md) §2.8 rule 28); Form / Vorm | `fluid.fitting` | Fitting | Tube check, the parts list, the fittings proposed ([11](11-concepts-rules.md) §2.4) |
+| Kind, Positions, Min. positions, Max. positions, Solenoids per position | `fluid.positions`, `fluid.position_range`, the station's outputs or `fluid.pins` | Valve terminal | [11](11-valve-terminals.md) §3.2, "What Parts shows" |
+| Internal or external / Binnen- of buitendraad; Fitting thread / Schroefdraad; Stem diameter / Diameter steeknippel (one with a stem); Fitting for a tube of / Voor slang van; Further tube sizes / Verdere slangmaten ([11](11-port-ends.md) §2.8 rule 28); Form / Vorm | `fluid.fitting` | Fitting | Tube check, the parts list, the fittings proposed ([11](11-concepts-rules.md) §2.4) |
 | Piston diameter, Piston rod diameter, Stroke (group Cylinder) | `fluid.cylinder.piston`, `.rod`, `.stroke` | Cylinder | air consumption and force, the actuator list |
 | Mode of operation / Werking (group Cylinder) | `fluid.cylinder.acting` | Cylinder, Gripper or drive | the same |
 | The group Tube | `fluid.tube` | Tube | Tube check, the tube and cut lists |
@@ -219,7 +219,7 @@ the kind; a column a kind does not show is shown where a row holds a value in it
 A pin of a part is a **port** when the connection point it stands for, of its piece's function definition, has a
 fluid discipline (pneumatic, vacuum or hydraulic, `CpDef.discipline`). A port takes a tube, not a wire:
 
-1. Connection points has no row for it, and Clamp check, Ferrule choice and Lacks something ask nothing of it (Ready
+1. Connection points has no row for it, and Clamp check, Ferrule choice and Incomplete ask nothing of it (Ready
    for: "It has no pin that takes a wire: this does not apply." / "Het heeft geen aansluiting die een draad neemt:
    dit geldt niet."); it is named under On the schematic as any pin is. Where a reader of a pin's clamp finds no pin
    named that takes a wire (a sensor's pins not named yet, or ports alone), Ready for says "No pin of it that takes a
@@ -231,7 +231,7 @@ fluid discipline (pneumatic, vacuum or hydraulic, `CpDef.discipline`). A port ta
 4. **A wire of a cable moulded on is no clamp either**, on any device, pneumatic or not: with **Cable moulded on** ticked
    under Goes with it, the pins named by a conductor's colour (BN, BK, BU) are the maker's work
    (`ew_derive::lead::moulded_pin`). Connection points leaves them out (the group goes where the part has no other
-   clamp; a value given before the tick stays in sight), Lacks something and the features that read clamps ask nothing
+   clamp; a value given before the tick stays in sight), Incomplete and the features that read clamps ask nothing
    of them (Ready for: "Its cable is moulded on: no wire is landed on its pins." / "De kabel is aangespoten: er
    komt geen draad op de aansluitingen."), and the clamp check (EW-POT-010) and the offer's "clamp sizes not given"
    pass them by, whatever clamp the part gives. The tick taken off, they are clamps again. The tick stands on

@@ -361,7 +361,7 @@ in the order of [10](10-plc-behaviour.md) §3.3, one `sensor.connect`; with no f
 shipped scheme: a `senses` link that closes a round, which only a file changed outside the program or by an older
 version holds (ADR-0009 amendment 11). "-201B1 is mounted on itself, so the mount counts for nothing: remove it"; on
 another device "-201M1 is mounted on -201B1, which takes its place from -201M1, so the mount counts for nothing: remove
-it". Its quick fix **Remove the mount** deletes the link.
+it". Its quick fix **Remove the mounting** deletes the link.
 
 The words of the rules on air and pressure, **EW-FL-018** to **-020**, **-023**, **-025** and **-026**, stand with the
 figures they judge: [§5.7](11-air-force.md#57-air-consumption-and-force), *The checks*.
@@ -398,7 +398,7 @@ whichever of its lines shows it (§2.4 rule 4 of the [concepts](11-concepts-rule
 itself: N-FL-5 passes over a number a tube shows as its own, and N-FL-7 leaves a number of one's own to one tube where
 a tube parts. A number typed over another, by hand or by a script, an import, or a page renumbered so that its
 counters print a number of one's own can. Its quick fix leaves the number to the first tube that has it as its own,
-else to the first: **Number the others anew** ("De andere opnieuw nummeren") under the scheme `page_counter`, where
+else to the first: **Renumber the others** ("De andere hernummeren") under the scheme `page_counter`, where
 each other one takes the next free number of its page, and **Take the number off the others** ("Het nummer bij de
 andere weghalen") without a scheme, where they have none then.
 
@@ -412,7 +412,7 @@ andere weghalen") without a scheme, where they have none then.
 | Placing a valve part | Placing 571334 on a module position creates the valve child, its functions and the binding per map. The ghost shows the child tag, the address and the position | FR-FLU-004 |
 | Placing a valve terminal | A part made in a range: the tool options card's Positions field, the box on the pointer growing with it ([11](11-valve-terminals.md) §3.2 rule 2) | FR-FLU-038 |
 | A terminal's station view | Positions… opens it; the header's Positions and Order code 1 and 2; the positions table with Drives and State, range commands, Fill down and paste of part numbers ([10](10-plc-behaviour.md) §3.7, [10](10-window.md)) | FR-FLU-038, FR-FLU-039 |
-| A terminal over several pages | Placing one wider than the page: the plan on the prompt line, the first part on the pointer, the others on new pages with the click; in its view the line Drawn in 4 parts: 201 (1–8), 202 (9–16), … under the facts, the cell's place under Drawn on, a position's Start a part here, Move to the part before or next part, Move part to page, the head's Join the drawing; on a page a part's positions under its tag and a cut edge's mark, a link to the other part ([11](11-valve-terminals.md) §3.2, *A terminal over several pages*) | FR-FLU-047 |
+| A terminal over several pages | Placing one wider than the page: the plan on the prompt line, the first part on the pointer, the others on new pages with the click; in its view the line Drawn in 4 parts: 201 (1–8), 202 (9–16), … under the facts, the cell's place under Drawn on, a position's Start a part here, Move to the previous part or next part, Move part to page, the head's Join the drawing; on a page a part's positions under its tag and a cut edge's mark, a link to the other part ([11](11-valve-terminals.md) §3.2, *A terminal over several pages*) | FR-FLU-047 |
 | Assembly overview page | Read-only content. Dragging a valve onto folio 202 is refused with "edit -202U2's children in the device navigator" ([06](06-schematic-editor.md) §8) | FR-DEV-023 |
 | Device navigator (MVP); slot table (MVP Should; rack/slot editor 1.0, FR-PLC-028) | -201U1 → modules in position order → valves. Context actions: add valve, set spare or blank, close ports, generate overview. The terminal's station view is its slot table: the positions table, its order codes in the header | FR-FLU-004, FR-FLU-015 |
 | PLC navigator | Dragging channel 1 of -201U3 onto -201U3-Q1 on folio 203 binds coil 14 | FR-PLC-020 |
@@ -462,7 +462,7 @@ are on a device's row of the fluid, PLC and device navigators (`Session::fluid_m
 overview… (§5.5); a valve module's Add valve at position *n* for each blank or empty position (a `valve.set_occupancy`
 with the part of the module's first valve, else of another module's; disabled with its reason without one) and Blank
 position *n* for each empty one; a valve's
-Set spare or Set used and Blank position *n*, a blanking plate's Add valve; Plug port *p* for each open working port
+Set as spare or Set as used and Blank position *n*, a blanking plate's Add valve; Plug port *p* for each open working port
 (EW-FL-001's, `ew_derive::open_working_ports`; `fluid.port.close` with the plug that fits) and Open port *p* for each
 closed one ([11](11-printed.md) §8.4 rules 7 and 10). Each is one undo step. **The line
 tool**: Fluid ▸ Tube on a fluid page starts the Wire tool at once, drawing lines of the kind and the tube used last
