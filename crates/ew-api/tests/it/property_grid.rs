@@ -418,19 +418,33 @@ fn frozen_tags_wire_chips_and_the_page_description() {
 }
 
 /// A wire's Length row (doc 13 §3.3) says where its length comes from: 103.8's typed length (to its earth stud) in
-/// millimetres, typed by hand, with Reset; 102.1, a wire of the cabinet Route has not laid, has none, and the row says that Route on the
+/// millimetres, typed by hand, with Override and Reset (so it can be typed anew directly); 102.1, a wire of the cabinet Route has not laid, has none, and the row says that Route on the
 /// cabinet's page gives it one (doc 12 §9), with Override; a core's is cut with its cable. On the sample before Route.
 #[test]
 fn a_wires_length_row_says_where_its_length_comes_from() {
-    let s = crate::common::sample_without_ways();
-    let sheet = s.property_sheet(&[wire(&s, "103.8")]);
+    let mut s = crate::common::sample_without_ways();
+    let w103 = wire(&s, "103.8");
+    let sheet = s.property_sheet(&[w103]);
     let length = row(&sheet, "connection/derived.length");
     assert_eq!(one(length), "800 mm");
     assert_eq!(
         crate::common::chip(&length.provenance),
         ("overridden", "entered manually".into())
     );
-    assert_eq!(length.actions, [RowAction::Reset]);
+    assert_eq!(length.actions, [RowAction::Override, RowAction::Reset]);
+    // A typed length can be typed anew before Reset.
+    let cmd = s
+        .layout_edit(&ew_api::output::LayoutEdit {
+            kind: "connection".into(),
+            target: w103,
+            others: Vec::new(),
+            row: "derived.length".into(),
+            text: "950".into(),
+        })
+        .expect("the length's command");
+    s.execute(&cmd).expect("typed anew");
+    let sheet = s.property_sheet(&[w103]);
+    assert_eq!(one(row(&sheet, "connection/derived.length")), "950 mm");
     // Typed through `Session::layout_edit`, on the wire's first own connection, as the Connections table writes it.
     assert_eq!(length.path, "derived.length");
     let sheet = s.property_sheet(&[wire(&s, "102.1")]);

@@ -594,12 +594,11 @@ fn length_row(q: &Q, cx: &SheetCx<'_>, conns: &[Id<Connection>]) -> Built {
         let note = length_note(q, record);
         per.push(match record.length {
             WireLength::Typed(n) => {
+                can_override = true;
                 if record.wire.override_sources.length.is_some()
                     && record.wire.override_sources.length == record.own().first().copied()
                 {
                     can_reset = true;
-                } else {
-                    can_override = true;
                 }
                 (Some(Value::from(n.0)), Provenance::Overridden { note })
             }
