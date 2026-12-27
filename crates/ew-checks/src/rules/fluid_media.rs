@@ -136,13 +136,10 @@ impl Rule for TwoMedia {
             let at = first
                 .map(|cp| cp_label(q, cp))
                 .unwrap_or_else(|| "a fluid net".to_owned());
-            // The pressure behind a regulator is the finding's, which writes its decimal mark.
+            // Each pressure is the finding's, which writes its decimal mark.
             let said = |k: &&MediumKey| match k {
-                MediumKey::Regulated(m, p) => {
-                    let name = TextArg::Ml(MediumKey::Defined(*m).text(q));
-                    TextArg::Text(ew_derive::text::medium_regulated(name, *p))
-                }
-                k => TextArg::Ml(k.text(q)),
+                MediumKey::Regulated(..) => k.words(q).into(),
+                k => k.standing(q).into(),
             };
             let mut media: Vec<TextArg> = direct.iter().map(said).collect();
             media.sort_by_cached_key(|m| natural_key(&m.english()));

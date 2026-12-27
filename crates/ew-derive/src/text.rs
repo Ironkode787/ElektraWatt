@@ -1213,6 +1213,15 @@ pub fn medium_standing(q: &crate::Q, name: &MlText, own: ew_units::Dec3, bar: ew
     }))
 }
 
+/// The medium's name `name` in each of its languages, without the medium's own pressure `own` where it ends in it.
+pub(crate) fn medium_alone(name: &MlText, own: ew_units::Dec3) -> MlText {
+    MlText::from_langs(languages_with(name).into_iter().map(|tag| {
+        let name = crate::text_in(name, Some(&tag));
+        let alone = crate::fluid_media::without_pressure(name, own).unwrap_or(name);
+        (tag, alone.to_owned())
+    }))
+}
+
 /// `text`, a measured value written with a point (`2.5 mm²`, `6×4`), with the decimal mark the project's pages print.
 pub fn printed_measure(q: &crate::Q, text: String) -> String {
     if writes_comma(q, crate::print_language(q).as_ref()) {

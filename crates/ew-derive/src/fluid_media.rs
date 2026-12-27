@@ -85,6 +85,19 @@ impl MediumKey {
         }
     }
 
+    /// [`MediumKey::text`] for a reader: the same words, their pressure with the decimal mark of who writes them.
+    pub fn standing(&self, q: &Q) -> Text {
+        let medium = q.table::<Medium>().get(self.root());
+        match (self.pressure(q), medium) {
+            (Some(bar), Some(m)) if bar == m.p_nom => medium_words(q, m),
+            (Some(bar), Some(m)) if bar != Dec3::ZERO => {
+                let name = TextArg::Ml(crate::text::medium_alone(&m.name, m.p_nom));
+                crate::text::medium_at(name, bar)
+            }
+            _ => Text::bare(TextArg::Ml(self.text(q))),
+        }
+    }
+
     /// It in words with its pressure, for a reader: "Compressed air, 6 bar"; "Compressed air, 6 bar → 4 bar"; "vacuum
     /// (from Compressed air, 6 bar)"; "exhaust".
     pub fn words(&self, q: &Q) -> Text {
@@ -150,6 +163,14 @@ impl Effective {
             Effective::None => None,
             Effective::One(k) => Some(k.words(q)),
             Effective::Mixed => Some(text!("medium-mixed")),
+        }
+    }
+
+    /// It as it stands ([`MediumKey::standing`]), "mixed" for several; `None` while no medium reaches it.
+    pub fn standing(&self, q: &Q) -> Option<Text> {
+        match self {
+            Effective::One(k) => Some(k.standing(q)),
+            other => other.words(q),
         }
     }
 

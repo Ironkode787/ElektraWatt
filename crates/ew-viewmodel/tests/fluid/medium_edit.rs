@@ -485,5 +485,9 @@ fn a_dutch_window_writes_the_numbers_of_a_medium_and_its_air_in_the_project_s_ma
             let said = row(&s, key).expect(key);
             assert!(!said.contains(other), "{separator} {key}: {said}");
         }
+        let media = cells(&mut s, NavKind::Tubes, "medium");
+        let mut filled = media.iter().filter(|m| m.contains("bar")).peekable();
+        assert!(filled.peek().is_some(), "{separator}: {media:?}");
+        assert!(filled.all(|m| m == words), "{separator}: {media:?}");
     }
 }

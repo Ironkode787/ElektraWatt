@@ -91,7 +91,7 @@ pub(super) fn fluid_table(q: &Q, b: &mut Builder) {
     if let Some(set) = ew_reports::project_rows(q, &ew_schema::ReportKind::TubeList, None) {
         for (i, r) in set.rows.iter().enumerate() {
             if let (ew_reports::RowKind::Data, Some(record)) = (&r.kind, row_entity(&r.id, 0)) {
-                cells.insert(record, texts_in(q, &set, i, b.export));
+                cells.insert(record, tube_texts(q, &set, i, record, b.export));
             }
         }
     }
@@ -273,6 +273,19 @@ fn texts_in(q: &Q, set: &ew_reports::RowSet, i: usize, export: bool) -> Vec<Text
         .collect()
 }
 
+/// [`texts_in`] for row `i` of the tube list `set`, the tube `tube`: the window says the medium for a reader, its
+/// pressure with the project's decimal mark. The list holds it in each language as the pages of that language print it.
+fn tube_texts(q: &Q, set: &ew_reports::RowSet, i: usize, tube: Uuid, export: bool) -> Vec<Text> {
+    let mut texts = texts_in(q, set, i, export);
+    let tubes = q.get::<ew_derive::TubeRows>(());
+    let net = (tubes.iter().find(|t| t.id.as_uuid() == tube)).and_then(|t| t.net);
+    if let (Some(c), Some(net), false) = (set.column("medium"), net, export) {
+        let medium = q.get::<ew_derive::MediumZones>(()).effective(net);
+        texts[c] = medium.standing(q).unwrap_or_else(|| Text::bare(""));
+    }
+    texts
+}
+
 /// The tube table (doc 11 §7, FR-FLU-011): the tube list's rows (`tube_list`), one per tube, its effective tube spec
 /// and length with their sources; the tube part and the length are edited in their cells (`fields.set` `tube_part`,
 /// `tube_length` on the line), the fitting of each end in its Fitting cell. A tube whose length is an estimate carries
@@ -289,7 +302,7 @@ pub(super) fn tubes_table(q: &Q, b: &mut Builder) {
         let Some(record) = row_entity(&r.id, 0) else {
             continue;
         };
-        let texts = texts_in(q, &set, i, b.export);
+        let texts = tube_texts(q, &set, i, record, b.export);
         let label = cell_text(&set, &texts, "tag");
         let drawables = sorted(
             connection_drawable(q, &folios, Id::from_uuid(record))

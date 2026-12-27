@@ -303,6 +303,13 @@ fn ew_fl_005_reports_two_media_and_a_defined_outlet_replaces_the_regulated_one()
         two.len() == 1 && two[0].contains("air 6 bar → 2.5 bar"),
         "{two:?}"
     );
+    // So has the pressure of a medium as it is defined, whose name does not say it.
+    let mut fx = circuit();
+    fx.rec_mut(&us(AIR_4))["name"] = json!("spare air");
+    fx.rec_mut(&us(AIR_4))["p_nom"] = json!("5.5");
+    medium_def(&mut fx, 0x5002, at(REG, 0), AIR_4);
+    let two = said(&fx).concat();
+    assert!(two.contains("spare air, 5.5 bar"), "{two}");
     let mut fx = circuit();
     medium_def(&mut fx, 0x5002, at(REG, 1), AIR_4);
     assert_eq!(messages(&fx, "EW-FL-005"), Vec::<String>::new());
