@@ -172,26 +172,30 @@ impl Session {
             }
             _ => None,
         };
+        let mut title_text = None;
         let title = match (picked, device) {
             ([_], Some(d)) => device_tag_text(q, d),
             // P-1: a generated page is titled by its own folio and title, not by its block's title format.
             ([one], None) if one.page_title.is_some() => one.page_title.clone().unwrap_or_default(),
             ([one], None) => {
                 let id = one.reach.get(&one.kind).and_then(|s| s.iter().next()).copied();
-                // A representation without a device (an interruption point's) is named by
-                // its function's kind in the navigators' words ("Interruption point"), not by the raw kind word.
-                let words = match one.reach.get(&Kind::Function) {
-                    Some(fs) if one.kind == Kind::Representation && fs.len() == 1 => {
+                // A representation or function without a device (an interruption point, external reference or earth
+                // connection) is named by its function's kind in localized words, not by the raw kind word.
+                title_text = match one.reach.get(&Kind::Function) {
+                    Some(fs)
+                        if matches!(one.kind, Kind::Representation | Kind::Function) && fs.len() == 1 =>
+                    {
                         fs.iter().next().and_then(|f| {
                             q.functions()
                                 .get(Id::from_uuid(*f))
-                                .and_then(|f| crate::output::navigators::function_kind_words(q, f))
+                                .and_then(|f| crate::output::navigators::function_kind_short(q, f))
                         })
                     }
                     _ => None,
                 };
-                words
-                    .map(str::to_owned)
+                title_text
+                    .as_ref()
+                    .map(crate::Text::english)
                     .or_else(|| id.and_then(|id| record_title(q, id, source)))
                     .unwrap_or_else(|| one.kind.name().to_owned())
             }
@@ -312,6 +316,7 @@ impl Session {
         };
         SheetHeader {
             title,
+            title_text,
             items,
             kinds: kinds.into_iter().map(|(k, n)| (k.name().to_owned(), n)).collect(),
             subtitle,

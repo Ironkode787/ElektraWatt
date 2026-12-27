@@ -92,6 +92,10 @@ pub struct PropertySheet {
 pub struct SheetHeader {
     /// A record's tag, wire number, folio and title or name; for several `<n> <kind plural>`.
     pub title: String,
+    /// The localized title when the header names a record by a translated kind word (an interruption point, external
+    /// reference or earth connection), rendered by the window in its language; `None` when `title` is already a user
+    /// name, tag or handled by kind.
+    pub title_text: Option<crate::Text>,
     /// How many selected records were found.
     pub items: usize,
     /// The selected records per kind, in kind order.

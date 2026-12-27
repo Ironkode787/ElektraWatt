@@ -1794,6 +1794,11 @@ pub fn header_in_words(sheet: &mut PropertySheet) {
         id_row_in_words(sheet, &english);
         return;
     }
+    if let Some(title) = &sheet.header.title_text {
+        sheet.header.title = strings::render(title);
+        id_row_in_words(sheet, &english);
+        return;
+    }
     // A selection of several records is titled by its first section's count and kind in the UI
     // language ("2 apparaten"), as the card lines are (FT52i), or by its count when it has no section.
     let picked: usize = sheet.header.kinds.iter().map(|(_, n)| n).sum();
@@ -1839,9 +1844,14 @@ pub fn header_in_words(sheet: &mut PropertySheet) {
         sheet.header.title = strings::kind_heading(kind);
     } else if let Some(variant) = item_kind.filter(|v| sheet.header.title == v.replace('_', " ")) {
         sheet.header.title = strings::page_item_name(&variant).to_owned();
-    } else if kind == "connection" && sheet.header.title == ew_api::output::UNNUMBERED_WIRE {
-        // A wire without a number in words.
-        sheet.header.title = strings::text(key!("props-wire-unnumbered")).to_owned();
+    } else if kind == "connection" && sheet.header.title == "bus line" {
+        sheet.header.title = strings::text(key!("choice-connection-kind-bus")).to_owned();
+    } else if kind == "connection"
+        && let Some(rest) = sheet.header.title.strip_prefix(ew_api::output::UNNUMBERED_WIRE)
+        && (rest.is_empty() || rest.starts_with(" \u{b7} "))
+    {
+        // A wire without a number in words (one stretch or several).
+        sheet.header.title = format!("{}{rest}", strings::text(key!("props-wire-unnumbered")));
     } else if kind == "connection"
         && let Some(RowValue::One {
             json: Value::String(word),

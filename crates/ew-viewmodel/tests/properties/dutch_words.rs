@@ -1748,3 +1748,62 @@ fn a_tagged_value_reads_in_the_window_s_language() {
     done(&mut shell, "view.language", json!({ "value": "en" }));
     shell.shutdown();
 }
+
+/// FT-3061: the Dutch Properties header names an interruption point (on the canvas or from the Interruption points
+/// list) and an earth mark in Dutch ("Onderbrekingspunt", "Aardverbinding"), not English.
+#[test]
+fn the_dutch_properties_header_names_an_interruption_point_and_earth_mark_in_dutch() {
+    let tmp = Tmp::new("header-ip-nl");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "102");
+    let t = shell.canvas().unwrap().page().tables.clone();
+    let ip_rep = t
+        .reps
+        .iter()
+        .find(|r| r.ip.is_some())
+        .expect("an interruption point");
+    let ip_fn = ip_rep.functions[0];
+    for (id, en, nl) in [
+        (ip_rep.id, "Interruption point", "Onderbrekingspunt"),
+        (ip_fn, "Interruption point", "Onderbrekingspunt"),
+    ] {
+        done(&mut shell, "select.set", json!({"ids": [id.to_string()]}));
+        done(&mut shell, "view.language", json!({ "value": "en" }));
+        assert_eq!(shell.property_grid().sheet().expect("en sheet").header.title, en);
+        done(&mut shell, "view.language", json!({ "value": "nl" }));
+        assert_eq!(shell.property_grid().sheet().expect("nl sheet").header.title, nl);
+    }
+    // An uncabled bus line and a multi-stretch unnumbered wire also read in Dutch.
+    let multi_wire = format!(
+        "{} \u{b7} -101F1:2 \u{2192} -102F1:1",
+        ew_api::output::UNNUMBERED_WIRE
+    );
+    for (raw, en, nl) in [
+        ("bus line", "Bus line", "Busleiding"),
+        (
+            multi_wire.as_str(),
+            "Wire without a number \u{b7} -101F1:2 \u{2192} -102F1:1",
+            "Draad zonder nummer \u{b7} -101F1:2 \u{2192} -102F1:1",
+        ),
+    ] {
+        for (lang, expected) in [("en", en), ("nl", nl)] {
+            assert!(strings::set_locale(lang));
+            let mut sheet = ew_viewmodel::properties::PropertySheet {
+                rev: 0,
+                header: ew_api::output::SheetHeader {
+                    title: raw.to_owned(),
+                    items: 1,
+                    kinds: vec![("connection".to_owned(), 1)],
+                    ..Default::default()
+                },
+                sections: Vec::new(),
+                missing: 0,
+                read_only: None,
+                languages: Vec::new(),
+            };
+            ew_viewmodel::properties::header_in_words(&mut sheet);
+            assert_eq!(sheet.header.title, expected, "{raw} ({lang})");
+        }
+    }
+    done(&mut shell, "view.language", json!({ "value": "en" }));
+    shell.shutdown();
+}

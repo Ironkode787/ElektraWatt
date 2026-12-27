@@ -93,3 +93,4 @@ change here.
 - behaviour-change: Dropping an interruption point on a pin now also says any error its wire causes, and both routes put the partner's place before the wire's error so a long error does not cut it off.
 - behaviour-change: Pasting a cut image a second time (or duplicating an image alone) now says that the image was not copied instead of failing with an empty-fragment error.
 - behaviour-change: Pasting a cut onto another page shows only the tag changes on the ghost and on the preview card, without repeating each new interruption point's reference.
+- behaviour-change: In Dutch, the Properties header now shows "Onderbrekingspunt" (and the localized kind word for other deviceless functions, an uncabled bus line, and a multi-stretch unnumbered wire) instead of English.
