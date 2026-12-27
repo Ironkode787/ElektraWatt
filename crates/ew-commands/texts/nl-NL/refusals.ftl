@@ -368,7 +368,7 @@ refusal-box-cp-index-twice = twee aansluitpunten van het apparaatkader verwijzen
 refusal-box-reshape-too-small = { $p0 } is te klein voor de aansluitingen. Een zijde met { $p1 } aansluitingen heeft ten minste { $p2 } rasterstappen nodig. Maak het apparaatkader groter.
 refusal-box-reshape-cp-on-corner = een aansluiting kan niet op een hoek van het apparaatkader staan. Plaats de aansluiting ten minste één rasterstap van de hoek.
 refusal-box-reshape-cp-shared = twee aansluitingen kunnen niet op hetzelfde punt van het apparaatkader staan. Plaats de aansluiting op een vrij punt van dezelfde zijde.
-refusal-box-pin-of-part = de aansluitingen van dit apparaatkader horen bij het artikel. Schik ze in Artikelen (rechtsklik op het kader, Aansluiting toevoegen).
+refusal-box-pin-of-part = de aansluitingen van dit apparaatkader horen bij het artikel. Schik ze in Artikelen (klik met rechts op het kader, Aansluiting toevoegen).
 # box.structure.
 refusal-box-structure-few-vertices = de omtrek van een structuurkader heeft ten minste drie hoekpunten nodig, niet { $p0 }
 refusal-box-structure-node-gone = structuurknooppunt { $p0 } bestaat niet

@@ -275,8 +275,8 @@ toast-ip-placed-source-lone = { $p0 } op { $p1 } heeft nog geen doel. Plaats er 
 toast-ip-placed-source-lone-no-cell = { $p0 } heeft nog geen doel. Plaats er een.
 toast-ip-placed-target = { $p0 } op { $p1 } loopt door vanaf { $p2 }.
 toast-ip-placed-target-no-cell = { $p0 } loopt door vanaf { $p2 }.
-toast-ip-placed-target-lone = { $p0 } op { $p1 } heeft nog geen bron. Rechtsklik erop voor Binnenkomende voeding markeren…, of plaats er een waar de potentiaal vertrekt.
-toast-ip-placed-target-lone-no-cell = { $p0 } heeft nog geen bron. Plaats er een of rechtsklik om de voeding te markeren.
+toast-ip-placed-target-lone = { $p0 } op { $p1 } heeft nog geen bron. Klik er met rechts op voor Binnenkomende voeding markeren…, of plaats er een waar de potentiaal vertrekt.
+toast-ip-placed-target-lone-no-cell = { $p0 } heeft nog geen bron. Plaats er een of klik met rechts om de voeding te markeren.
 toast-undo = Ongedaan maken
 toast-close = Sluiten
 # Een toast die opnieuw zegt wat de zichtbare toast van zijn sleutel zegt, met het aantal keren op rij.

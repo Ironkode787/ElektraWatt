@@ -607,7 +607,7 @@ rule-ew-fl-019 = { $unit } laat { $approx ->
        *[no] { DECIMAL($passes) }
     } Nl/min door inclusief { DECIMAL($leakage) } % lektoeslag, meer dan het nominale debiet van { DECIMAL($qn) } l/min. Kies een eenheid met een groter nominaal debiet, of verlaag de cycli.
     .title = Eenheid te klein voor het luchtdebiet
-    .hint = Het debiet is de gemiddelde vraag bij de cycli die in de actuatorentabel zijn ingevuld. Het tabblad Luchtverbruik en kracht toont waaruit het bestaat.
+    .hint = Het debiet is het gemiddelde luchtverbruik bij de cycli die in de actuatorentabel zijn ingevuld. Het tabblad Luchtverbruik en kracht toont waaruit het bestaat.
 
 rule-ew-fl-020 = { $actuator } heeft { $need } Nl/min nodig om met { DECIMAL($speed) } mm/s te bewegen bij { DECIMAL($pressure) } bar, maar ventiel { $valve } heeft een nominaal debiet van { DECIMAL($qn) } l/min. Kies een ventiel met een groter debiet, of een lagere snelheid.
     .title = Ventieldebiet te laag voor de snelheid

@@ -356,7 +356,7 @@ wizard-error-colour-row = Die rij staat niet in de kleurentabel.
 wizard-xref-cards-hint = Klik op een kaart om te kiezen hoe contacten naar hun spoel verwijzen:
 wizard-xref-coil = -102K1
 wizard-xref-qet-note = Pagina, rij en kolom gescheiden door een streepje
-wizard-xref-eplan-note = Voorloop-slash, pagina, rij en kolom met een punt
+wizard-xref-eplan-note = Schuine streep ervoor, pagina, rij en kolom met een punt
 
 # De paginatitels van de standaard rapportblokken, die een blok in elke geleverde taal bewaart (doc 09 §3.8); `{n}`
 # telt de pagina's van een blok, wat het afdrukken invult.
