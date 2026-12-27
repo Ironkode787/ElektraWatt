@@ -281,6 +281,38 @@ fn a_list_imports_into_a_project_through_its_saved_map() {
     assert!(cmd.is_none());
 }
 
+/// A project of 0.5.0 holds `TB 2.5` under the ID and the key of `TB 25`: a list's `TB 25` is a new part beside it, which
+/// `parts.import` creates.
+#[test]
+fn a_list_adds_the_number_whose_key_an_older_import_gave_another() {
+    let root = Dir(ew_testdir::fresh_dir("ew-api-catalog-old-key"));
+    std::fs::create_dir_all(&root.0).unwrap();
+    let mut s = session(&root.0);
+    company_library(s.libraries_mut(), &root.0);
+    let master = catalog::manufacturer_master(s.libraries());
+    let text = "Maker,Order code,Type,Text,Category,Rated current\nSchneider,TB 25,,Wide,terminal,\n";
+    let input = read_input(&write_file(&root.0, "list.csv", text), &Limits::default()).unwrap();
+    let import = |s: &Session| s.catalog_parts(&input, &map(), &master, None).unwrap();
+
+    let mut old = import(&s).1.unwrap();
+    let part = (old.copies.iter_mut()).find(|c| c["$k"] == "part").unwrap();
+    part["part_number"] = json!("TB 2.5");
+    let hash = ew_format::library_copy_hash(&LibDocument::from_value(part.clone()).unwrap()).unwrap();
+    part["sha256"] = json!(ew_schema::Sha256(hash).to_string());
+    let preview = s.preview(&old).unwrap();
+    s.commit(preview).unwrap();
+
+    let new = import(&s).1.unwrap();
+    let preview = s.preview(&new).unwrap();
+    s.commit(preview).unwrap();
+    let q = s.query();
+    let mut numbers: Vec<_> = (q.parts().iter()).map(|(_, p)| p.item.part_number.to_string()).collect();
+    numbers.sort();
+    assert_eq!(numbers, ["TB 2.5", "TB 25"]);
+    drop(q);
+    assert_eq!(import(&s).0.counts().unchanged, 1);
+}
+
 /// Into a writable library. The first import writes the parts and the new manufacturer; a second import of
 /// the changed list keeps the item IDs, is refused for a part changed under its held version (nothing written)
 /// and, bumped, writes it as the next patch version while the unchanged parts stay as they are.

@@ -1141,7 +1141,7 @@ fn same_content(new: &Part, held: &Part) -> bool {
 /// (FR-PRT-016).
 ///
 /// Every part is `LibCopy<Part>` with the item ID [`part_item`]`(library, manufacturer key, pn_norm)` (where that ID
-/// holds another number, one of 0.5.0, the name ends in `|`), the copy ID
+/// holds another number, one of 0.5.0, the name and the key end in `|`), the copy ID
 /// `v5(NS_LIBCOPY, library ‖ item)`, `meta.key = "<manufacturer key>.<pn_norm>"` in lower case, `meta.sources` the
 /// file's name and `meta.as_of` the target's date. The manufacturer cell resolves through `master` (key or name;
 /// aliases and brands, reported EW-IMP-007); a name no record knows becomes a new manufacturer of the target
@@ -1460,14 +1460,15 @@ impl<'a> Placer<'a> {
                 self.reject(line, &name, split, RowRefusal::NumberWithoutLetters(name.clone()));
                 continue;
             }
-            let mut item = part_item(library, &maker_key, &norm);
-            if (target.existing)(item).is_some_and(|h| another(&h, &norm)) {
-                item = part_item(library, &maker_key, &format!("{norm}|"));
+            let mut named = norm.clone();
+            if (target.existing)(part_item(library, &maker_key, &named)).is_some_and(|h| another(&h, &norm)) {
+                named.push('|');
             }
+            let item = part_item(library, &maker_key, &named);
             let mut meta = src.meta.clone();
             meta.insert(
                 "key".into(),
-                json!(format!("{}.{}", maker_key.to_lowercase(), norm.to_lowercase())),
+                json!(format!("{}.{}", maker_key.to_lowercase(), named.to_lowercase())),
             );
             meta.insert("sources".into(), json!(src.sources));
             if let Some(d) = target.as_of {

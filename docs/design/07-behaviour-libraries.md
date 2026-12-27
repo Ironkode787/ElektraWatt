@@ -547,7 +547,7 @@ CSV reader (UTF-8 with or without a BOM, comma or semicolon from the header line
 XLSX reader, and rows into part copies with item IDs `v5(lineage(catalog, library), parts|<maker key>|<pn_norm>)`,
 deduplicated on manufacturer and normalised part number, so reading the same table again changes its parts in
 place. 0.5.0 made those IDs from the number without its dots and slashes: where the ID of a number holds such a part
-of another number, the name ends in `|`. Manufacturers resolve through the libraries' master list (every tier's, the starter parts' "Generic"
+of another number, the name and `meta.key` end in `|`. Manufacturers resolve through the libraries' master list (every tier's, the starter parts' "Generic"
 included) by the one function that also gives a part saved on its sheet, or kept, its maker
 (`ew_import_catalog::maker_in`): the library's own record of that key or name, else a copy of the record another
 library has, else a new one; so a maker is one item of My parts whichever way it came in, and where an earlier version
