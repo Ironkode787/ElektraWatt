@@ -81,8 +81,7 @@ before you build on them.
 - When a lane returns, look at the usage and at when the other lanes last wrote: a lane whose tool call hangs
   sends no notice. No watch runs in the background and no timer is set.
 - Keep 150 GB free on the PC.
-- A Rust name is looked up with `cargo xtask where` and `cargo xtask outline`, not with grep. No agent has the
-  language server.
+- A Rust name is looked up with `cargo xtask where` and `cargo xtask outline`, not with grep.
 - The worktrees are fixed, and they lie outside the repository's folder.
 - The private notes folder beside the repository holds briefs, reports and archives. Nothing from it enters the
   repository.
