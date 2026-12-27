@@ -136,5 +136,5 @@ change here.
 - behaviour-change: A PLC file letters a station or module numbered by page the same way (`-101A1` is A, it was K). One whose designation is only a place (`=A1+S1`) is named by its own name, it became `-S1`.
 - behaviour-change: A QElectroTech file imported again letters a label of several levels by its last level (`-K1-A` is A, it was K). A cable mark keeps the letter W.
 - behaviour-change: A QElectroTech file imported again keeps the cables it made before. A cable mark labelled like `-A1-W5` now makes a cable too, and the wires it crosses become its cores.
-- behaviour-change: An EPLAN connection list brings in the strip `1X1`, which it left out, and reads `-X1:5:a` as terminal `5:a` of strip `-X1`. A device list refuses a designation that is only a place, such as `=A1+S1`, and the import says how many designations began with a place.
-- behaviour-change: A symbol read from a DXF file keeps the size of its texts.
+- behaviour-change: An EPLAN connection list brings in the strip `1X1`, which it left out, and reads `-X1:5:a` as terminal `5:a` of strip `-X1`. A device list refuses a designation that is only a place, such as `=A1+S1`. The import says how many of the devices it brought in had a place in front of their tag.
+- behaviour-change: A text of a symbol read from a DXF file takes the text style nearest its size. Every text took the normal style.
