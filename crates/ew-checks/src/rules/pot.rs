@@ -657,7 +657,7 @@ fn def_attr_words(def: &ew_schema::PotentialDef, attr: DefAttr) -> TextArg {
 fn volts_words(voltage: Option<ew_units::Dec3>, ac_dc: Option<&ew_schema::AcDc>) -> TextArg {
     use ew_schema::AcDc;
     let words = match (voltage, ac_dc) {
-        (Some(v), current) => super::fluid_media::volts(v, current),
+        (Some(v), current) => ew_derive::volts_text(v, current),
         (None, Some(AcDc::Ac)) => "AC".to_owned(),
         (None, Some(AcDc::Dc)) => "DC".to_owned(),
         (None, _) => String::new(),

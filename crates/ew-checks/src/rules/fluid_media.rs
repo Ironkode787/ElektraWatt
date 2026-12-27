@@ -669,15 +669,6 @@ meta!(
     Device
 );
 
-/// A voltage as the messages print it: "24 V", "24 V DC".
-pub(crate) fn volts(v: Dec3, env: Option<&AcDc>) -> String {
-    match env {
-        Some(AcDc::Ac) => format!("{v} V AC"),
-        Some(AcDc::Dc) => format!("{v} V DC"),
-        _ => format!("{v} V"),
-    }
-}
-
 /// A pin of a coil or of the module that switches it, and the potential there as the flow brings it (doc 08 §14.6): a
 /// coil behind a contact or a breaker is fed with what comes in upstream.
 struct Feed {
@@ -739,7 +730,13 @@ fn misfits(q: &Q, pins: &[Feed], voltage: Dec3, env: Option<&AcDc>) -> Vec<Strin
                 v == voltage
             };
             let current = known(p.env.as_ref()) && known(env) && p.env.as_ref() != env;
-            (!fits || current).then(|| format!("{} ({})", cp_label(q, p.at), volts(v, p.env.as_ref())))
+            (!fits || current).then(|| {
+                format!(
+                    "{} ({})",
+                    cp_label(q, p.at),
+                    ew_derive::volts_text(v, p.env.as_ref())
+                )
+            })
         })
         .collect()
 }
@@ -864,7 +861,7 @@ impl Rule for CoilVoltage {
             return Vec::new();
         }
         wrong.sort_by_key(|s| natural_key(s));
-        let takes = volts(voltage, env.as_ref());
+        let takes = ew_derive::volts_text(voltage, env.as_ref());
         vec![
             Finding::new(
                 &COIL_VOLTAGE,
