@@ -814,6 +814,15 @@ fn a_tag_table_comes_back() {
     let unchanged = import(&s, &table);
     assert!(unchanged.plan.changes.is_empty(), "{:?}", unchanged.plan.changes);
     assert!(unchanged.plan.parking.is_empty());
+    // A title above the header and the header printed again are no tags.
+    let titled = edited_table(&table, |rows| {
+        let header = rows[0].clone();
+        rows.insert(0, vec!["Tags of -104A1".to_owned()]);
+        rows.push(header);
+    });
+    let unchanged = import(&s, &titled).plan;
+    assert!(unchanged.changes.is_empty(), "{:?}", unchanged.changes);
+    assert!(unchanged.parking.is_empty(), "{:?}", unchanged.parking);
 
     let mut rows = tag_sheet(&table);
     for row in &mut rows {
@@ -982,6 +991,16 @@ fn a_file_that_is_no_exchange_file_is_refused() {
     assert!(
         e.said_by_default()
             .contains("the signal type of CV-V-40 is “relay”"),
+        "{e}"
+    );
+    // A title above the header is passed over, and the row is the line in the file, blank lines counted.
+    let list = b"Instruments, hall 1\n\nTag;Signal type\n\nCV-V-40;relay\n";
+    let e = s
+        .instrument_list(None, "list.csv", list)
+        .expect_err("no signal type");
+    assert!(
+        e.said_by_default()
+            .contains("row 5: the signal type of CV-V-40"),
         "{e}"
     );
 }

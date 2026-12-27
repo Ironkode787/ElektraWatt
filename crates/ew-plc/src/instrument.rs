@@ -4,8 +4,9 @@
 //! The instrument list (doc 10 §4.7, FR-PLC-050): rows of tag, description, signal type, range, field location and
 //! preferred station, read from a table, and the spare channels they are given.
 //!
-//! [`read_rows`] takes a table's rows as texts (the header first; the host reads the CSV or the workbook) and finds
-//! the columns by their header, without regard to case, in English or in Dutch: `tag`; `description` (`omschrijving`);
+//! [`read_rows`] takes a table's header and rows as texts, each row with its line in the file (the host reads the CSV
+//! or the workbook and finds the header by [`column_names`]), and finds the columns by their header, without regard to
+//! case, in English or in Dutch: `tag`; `description` (`omschrijving`);
 //! `signal type`, `signal` or `type` (`signaaltype`, `signaal`); `range` (`bereik`); `field location` or `location`
 //! (`veldlocatie`, `locatie`); `preferred station` or `station` (`voorkeursstation`). Of two columns that could be one
 //! the more exact name wins. Only the tag and the signal type are required. A signal type is `DI`, `DO`, `AI` or `AO`.
@@ -82,14 +83,12 @@ pub struct InstrumentRow {
 /// Why rows are no instrument list.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum InstrumentListError {
-    /// The table has no rows: an instrument list starts with its header row.
-    Empty,
     /// The header lacks the tag or the signal type column: it is not an instrument list.
     MissingColumns,
     /// A signal type that is none of DI, DO, AI and AO.
     BadSignal {
-        /// The row, counted from the header as row 1.
-        row: usize,
+        /// The row's line in the file.
+        row: u32,
         /// The row's tag.
         tag: String,
         /// The signal type as the table has it.
@@ -97,8 +96,8 @@ pub enum InstrumentListError {
     },
     /// A tag that two rows carry.
     TagTwice {
-        /// The row of the second one.
-        row: usize,
+        /// The line of the second one.
+        row: u32,
         /// The tag.
         tag: String,
     },
@@ -115,50 +114,72 @@ fn signal_of(word: &str) -> Option<Signal> {
     }
 }
 
-/// The instrument rows of a table's `rows` (the header first). A row without a tag is skipped.
+/// The names each column of a list is known by, the more exact first: tag, signal type, description, range, field
+/// location, preferred station.
+const NAMES: [&[&str]; 6] = [
+    &["tag"],
+    &["signal type", "signaaltype", "signal", "signaal", "type"],
+    &["description", "omschrijving", "beschrijving"],
+    &["range", "bereik"],
+    &["field location", "veldlocatie", "location", "locatie"],
+    &["preferred station", "voorkeursstation", "station"],
+];
+
+/// The headers a list's columns are known by: the host finds the header row by them.
+pub fn column_names() -> Vec<&'static str> {
+    NAMES.concat()
+}
+
+/// The instrument rows of a table's `header` and `rows`, each row with its line in the file. A row without a tag is
+/// skipped.
 ///
 /// # Errors
 ///
-/// The reason the rows are no instrument list: no header, no tag or signal-type column, a signal type that is none
-/// (with its row), a tag that two rows carry.
-pub fn read_rows(rows: &[Vec<String>]) -> Result<Vec<InstrumentRow>, InstrumentListError> {
-    let Some(header) = rows.first() else {
-        return Err(InstrumentListError::Empty);
-    };
+/// The reason the rows are no instrument list: no tag or signal-type column, a signal type that is none (with its
+/// line), a tag that two rows carry.
+pub fn read_rows(
+    header: &[String],
+    rows: &[(u32, Vec<String>)],
+) -> Result<Vec<InstrumentRow>, InstrumentListError> {
+    let [
+        tag_names,
+        signal_names,
+        description_names,
+        range_names,
+        location_names,
+        station_names,
+    ] = NAMES;
     // The first of `names`, the more exact first, that heads a column.
     let column = |names: &[&str]| {
         names
             .iter()
             .find_map(|n| header.iter().position(|h| h.trim().eq_ignore_ascii_case(n)))
     };
-    let Some(tag) = column(&["tag"]) else {
+    let Some(tag) = column(tag_names) else {
         return Err(InstrumentListError::MissingColumns);
     };
     // Of the columns that may hold the signal type the first whose every word is one: a list may have the device's type
     // under Type, or the signal's value under Signal.
-    let signals: Vec<usize> = ["signal type", "signaaltype", "signal", "signaal", "type"]
-        .iter()
-        .filter_map(|n| column(&[n]))
-        .collect();
+    let signals: Vec<usize> = signal_names.iter().filter_map(|n| column(&[n])).collect();
     let holds = |c: &usize| {
-        (rows.iter().skip(1))
-            .filter(|r| r.get(tag).is_some_and(|t| !t.trim().is_empty()))
-            .all(|r| r.get(*c).is_some_and(|w| signal_of(w).is_some()))
+        (rows.iter())
+            .filter(|(_, r)| r.get(tag).is_some_and(|t| !t.trim().is_empty()))
+            .all(|(_, r)| r.get(*c).is_some_and(|w| signal_of(w).is_some()))
     };
     let Some(signal) = signals.iter().copied().find(holds).or(signals.first().copied()) else {
         return Err(InstrumentListError::MissingColumns);
     };
-    let description = column(&["description", "omschrijving", "beschrijving"]);
-    let range = column(&["range", "bereik"]);
-    let location = column(&["field location", "veldlocatie", "location", "locatie"]);
-    let station = column(&["preferred station", "voorkeursstation", "station"]);
+    let description = column(description_names);
+    let range = column(range_names);
+    let location = column(location_names);
+    let station = column(station_names);
     let cell = |row: &[String], i: Option<usize>| -> String {
         i.and_then(|i| row.get(i))
             .map(|t| t.trim().to_owned())
             .unwrap_or_default()
     };
     let mut out: Vec<InstrumentRow> = Vec::new();
-    for (n, row) in rows.iter().enumerate().skip(1) {
+    for (line, row) in rows {
         let tag = cell(row, Some(tag));
         if tag.is_empty() {
             continue;
@@ -166,13 +187,13 @@ pub fn read_rows(rows: &[Vec<String>]) -> Result<Vec<InstrumentRow>, InstrumentL
         let word = cell(row, Some(signal));
         let Some(signal) = signal_of(&word) else {
             return Err(InstrumentListError::BadSignal {
-                row: n + 1,
+                row: *line,
                 tag,
                 word,
             });
         };
         if out.iter().any(|r| r.tag == tag) {
-            return Err(InstrumentListError::TagTwice { row: n + 1, tag });
+            return Err(InstrumentListError::TagTwice { row: *line, tag });
         }
         out.push(InstrumentRow {
             tag,

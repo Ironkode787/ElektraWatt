@@ -85,8 +85,6 @@ pub fn tag_rows(projection: &Projection, lang: Option<&str>) -> Vec<Vec<String>>
 /// Why rows are no tag table.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum TagTableError {
-    /// The sheet has no rows: a tag table starts with its header row.
-    Empty,
     /// The header lacks a column the table needs: it is not a tag table.
     MissingColumns {
         /// The heading of the tag's name column.
@@ -96,7 +94,13 @@ pub enum TagTableError {
     },
 }
 
-/// The image of a tag table's `rows` (the header first): one tag per row with a name. Columns are found by their
+/// The headers of the sheet, [`COLUMNS`] and [`ID_COLUMN`]: the host finds the header row by them.
+pub fn column_names() -> Vec<&'static str> {
+    COLUMNS.into_iter().chain([ID_COLUMN]).collect()
+}
+
+/// The image of a tag table's `header` and `rows`, each row with its line in the sheet: one tag per row with a name.
+/// Columns are found by their
 /// header, without regard to case; a table without the columns `Name` and `Logical Address` is refused in words.
 /// The comment column is the comment in `lang` (else without a language); a row's ID column gives the tag the ID
 /// the project writes for that channel's tag.
@@ -104,10 +108,11 @@ pub enum TagTableError {
 /// # Errors
 ///
 /// The reason the rows are no tag table.
-pub fn read_tags(rows: &[Vec<String>], lang: Option<&str>) -> Result<ExchangeImage, TagTableError> {
-    let Some(header) = rows.first() else {
-        return Err(TagTableError::Empty);
-    };
+pub fn read_tags(
+    header: &[String],
+    rows: &[(u32, Vec<String>)],
+    lang: Option<&str>,
+) -> Result<ExchangeImage, TagTableError> {
     let column = |name: &str| header.iter().position(|h| h.trim().eq_ignore_ascii_case(name));
     let (Some(name), Some(address)) = (column(COLUMNS[0]), column(COLUMNS[3])) else {
         return Err(TagTableError::MissingColumns {
@@ -124,11 +129,10 @@ pub fn read_tags(rows: &[Vec<String>], lang: Option<&str>) -> Result<ExchangeIma
     if let Some(path) = column(COLUMNS[1]) {
         image.project.tag_table = rows
             .iter()
-            .skip(1)
-            .find_map(|r| cell(r, Some(path)))
+            .find_map(|(_, r)| cell(r, Some(path)))
             .unwrap_or_default();
     }
-    for row in rows.iter().skip(1) {
+    for (_, row) in rows {
         let Some(name) = cell(row, Some(name)) else {
             continue;
         };

@@ -30,7 +30,7 @@ use ew_checks::Rule as _;
 use ew_derive::Q;
 use ew_ids::Id;
 use ew_import_catalog::SourceFormat;
-use ew_import_catalog::sheet::read_rows;
+use ew_import_catalog::sheet::read_sheet;
 use ew_interop_api::Limits;
 use ew_plc::{MergeOptions, Plan, Projection, Vocabulary};
 use ew_schema::{Device, ExchangeStamp, PlcConfigProject, Sha256};
@@ -150,11 +150,9 @@ impl PlcExchangeError {
                 )
             ),
             PlcExchangeError::Refused(e) => unreadable(ew_checks::rules::imp::refusal_text(e)),
-            PlcExchangeError::TagTable(T::Empty) => unreadable(text!("plc-tag-table-empty")),
             PlcExchangeError::TagTable(T::MissingColumns { name, address }) => {
                 unreadable(text!("plc-tag-table-columns", *name, *address))
             }
-            PlcExchangeError::InstrumentList(I::Empty) => unreadable(text!("plc-instrument-empty")),
             PlcExchangeError::InstrumentList(I::MissingColumns) => {
                 unreadable(text!("plc-instrument-columns", "tag", "signal type"))
             }
@@ -629,12 +627,10 @@ impl Session {
             let limits = ew_import_catalog::table_limits();
             let format = SourceFormat::detect(bytes);
             let unreadable = |e: &ew_interop_api::ImportError| PlcExchangeError::Refused(e.clone());
-            let table: Vec<Vec<String>> = (read_rows(bytes, format, None, &limits)
-                .map_err(|e| unreadable(&e))?
-                .iter())
-            .map(|r| r.texts())
-            .collect();
-            ew_plc::instrument::read_rows(&table).map_err(PlcExchangeError::InstrumentList)
+            let names = ew_plc::instrument::column_names();
+            let table = read_sheet(bytes, format, None, &names, &limits).map_err(|e| unreadable(&e))?;
+            ew_plc::instrument::read_rows(&table.headers, &table.text_rows())
+                .map_err(PlcExchangeError::InstrumentList)
         })?;
         Ok(ApplyInstrumentList {
             config_project: cfg,
@@ -665,13 +661,11 @@ fn read_exchange_file(
     let unreadable = |e: &ew_interop_api::ImportError| PlcExchangeError::Refused(e.clone());
     if SourceFormat::detect(bytes) == SourceFormat::Xlsx {
         let limits = ew_import_catalog::table_limits();
-        let rows: Vec<Vec<String>> =
-            (read_rows(bytes, SourceFormat::Xlsx, Some(ew_plc::tia::SHEET), &limits)
-                .map_err(|e| unreadable(&e))?
-                .iter())
-            .map(|r| r.texts())
-            .collect();
-        let image = ew_plc::tia::read_tags(&rows, lang).map_err(PlcExchangeError::TagTable)?;
+        let (sheet, names) = (Some(ew_plc::tia::SHEET), ew_plc::tia::column_names());
+        let table =
+            read_sheet(bytes, SourceFormat::Xlsx, sheet, &names, &limits).map_err(|e| unreadable(&e))?;
+        let image = ew_plc::tia::read_tags(&table.headers, &table.text_rows(), lang)
+            .map_err(PlcExchangeError::TagTable)?;
         return Ok((composed(image), ExchangeFormat::TiaXlsx, None));
     }
     let image = read_aml(bytes, &Limits::default()).map_err(|e| unreadable(&e))?;
