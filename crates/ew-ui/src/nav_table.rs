@@ -786,7 +786,8 @@ fn fills(kind: NavKind, key: &str) -> bool {
 }
 
 /// Whether a column of a table that shares its room gives way where the columns do not fit: the Actuator table's
-/// Function text shortens, with the whole of it in its tooltip, before a value goes out of view.
+/// Function text shortens down to `size.table_column`, with the whole of it in its tooltip; beyond that the table
+/// scrolls sideways rather than cutting it to one letter.
 fn gives_way(kind: NavKind, key: &str) -> bool {
     kind == NavKind::Actuators && key == "function"
 }
@@ -887,7 +888,7 @@ impl Delegate<'_> {
             return Some(libraries_name_cap(&self.tokens, self.area.width()));
         }
         if gives_way(self.kind, key) {
-            let (room, least) = (self.area.width(), self.tokens.size_table_column_min);
+            let (room, least) = (self.area.width(), self.tokens.size_table_column);
             let at = self
                 .shown
                 .iter()

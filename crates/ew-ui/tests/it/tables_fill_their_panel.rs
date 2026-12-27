@@ -140,3 +140,40 @@ fn the_actuator_table_fits_its_headings_after_a_change_of_language_and_tells_a_c
         "opened in English, then Dutch; opened in Dutch"
     );
 }
+
+/// With a location on the valve and both sensors, the Actuator table at 1920 × 1080 keeps its Function text column at
+/// least a column's default width instead of cutting it to one letter; the table scrolls sideways for the rest.
+#[test]
+fn the_actuator_table_keeps_function_readable_with_locations() {
+    let text = "Clamp the workpiece before the conveyor starts to run";
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "201");
+    h.set_size(egui::vec2(1920.0, 1080.0));
+    dispatch(
+        &mut h,
+        "structure.new",
+        json!({"kind": "location", "designation": "STATION_NORTH_BAY"}),
+    );
+    dispatch(&mut h, "select.set", json!({"refs": ["tag:-201M1"]}));
+    dispatch(
+        &mut h,
+        "props.set",
+        json!({"row": "device/derived.structure.location", "value": "+STATION_NORTH_BAY"}),
+    );
+    dispatch(
+        &mut h,
+        "props.set",
+        json!({"row": "device/function_text", "value": text}),
+    );
+    dispatch(&mut h, "select.set", json!({"refs": []}));
+    dispatch(&mut h, "navigator.show", json!({"kind": "actuators", "on": true}));
+    settle(&mut h);
+    settle(&mut h);
+    let cell = h
+        .get_all_by_role(egui::Role::Cell)
+        .find(|n| n.accesskit_node().label().is_some_and(|l| l.contains(text)))
+        .expect("the Function text cell");
+    let width = cell.rect().width();
+    assert!(width >= 110.0, "Function text column shrunk to {width} px");
+    h.state_mut().shell_mut().shutdown();
+}
