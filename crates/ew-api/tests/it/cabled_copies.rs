@@ -122,7 +122,7 @@ fn cable_marks_on(s: &Session, cable: Id<Device>, page: Id<Page>) -> usize {
 }
 
 /// Row 7: copying and pasting (in-project) devices with a three-core cable makes plain wires with no cable mark, and
-/// the "Left unbound" notice names each core by its cable tag and core name (`-1W1:1`), never "a conductor".
+/// the "Left unbound" notice names each core by its cable tag and core name (`-1W1 1`), never "a conductor".
 #[test]
 fn copy_and_paste_of_cable_names_cores_in_unbound_notice() {
     let (mut s, cable, reps, p1, p2) = two_devices_three_core_cable(7108);
@@ -158,7 +158,7 @@ fn copy_and_paste_of_cable_names_cores_in_unbound_notice() {
         .iter()
         .map(|t| ew_api::catalogue().text_or_english(t, "nl-NL"))
         .collect();
-    let want_core = format!("{cable_tag}:1");
+    let want_core = format!("{cable_tag} 1");
     assert!(
         en.iter()
             .any(|m| m.contains(&want_core) && !m.contains("a conductor")),

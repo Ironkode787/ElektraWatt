@@ -147,7 +147,7 @@ terminal's parts move by `rep.move`.
 | When | English | Dutch |
 |---|---|---|
 | a move left wires without their mark (as today) | "1 wire on page 102 no longer crosses a mark that names it: lead it across its mark, or draw a mark across it" / "2 wires on page 102 no longer cross a mark that names them: lead them across their mark, or draw a mark across them" | "1 draad op pagina 102 kruist geen markering meer die hem noemt: leid hem over zijn markering, of teken er een markering overheen" / "2 draden op pagina 102 kruisen geen markering meer die ze noemt: leid ze over hun markering, of teken er een markering overheen" |
-| a copy's wire was a core (the core by its name) | "wire 2.1 (bound to -1W1:BN)" | "draad 2.1 (gekoppeld aan -1W1:BN)" |
+| a copy's wire was a core (the core by its name) | "wire 2.1 (bound to -1W1 BN)" | "draad 2.1 (gekoppeld aan -1W1 BN)" |
 
 A move on one page says the first sentence only: its new faults are left to the online checks, and it reads no page as
 it prints.

@@ -608,7 +608,7 @@ fn carried_name(q: &Q, kind: Kind, id: Uuid) -> Option<String> {
             if tag.is_empty() {
                 c.core.as_str().to_owned()
             } else {
-                format!("{tag}:{}", c.core)
+                ew_derive::core_name(c, &|_, _| tag.clone())
             }
         }
         _ => return None,

@@ -168,7 +168,7 @@ pub(crate) fn record(tx: &TxBuilder<'_>, key: ew_model::AnyKey) -> TextArg {
         Kind::Conductor => tx.get::<ew_schema::Conductor>(id.cast()).map_or_else(
             || kind_words(Kind::Conductor),
             |c| match existing_tag(tx, c.cable) {
-                Some(tag) if !tag.is_empty() => TextArg::Plain(format!("{tag}:{}", c.core)),
+                Some(tag) if !tag.is_empty() => TextArg::Plain(ew_derive::core_name(&c, &|_, _| tag.clone())),
                 _ => TextArg::Plain(c.core.as_str().to_owned()),
             },
         ),
