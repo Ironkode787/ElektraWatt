@@ -37,6 +37,59 @@ pub const PAGE_ASPECTS: [Aspect; 7] = [
     Aspect::Type,
 ];
 
+fn aspect_word(aspect: Aspect) -> ew_l10n::Text {
+    match aspect {
+        Aspect::FunctionalAssignment => text!("aspect-word-functional-assignment"),
+        Aspect::Function => text!("aspect-word-function"),
+        Aspect::InstallationSite => text!("aspect-word-installation-site"),
+        Aspect::Location => text!("aspect-word-location"),
+        Aspect::DocumentKind => text!("aspect-word-document-kind"),
+        Aspect::UserDefined => text!("aspect-word-user-defined"),
+        Aspect::Type => text!("aspect-word-type"),
+        Aspect::Product => text!("aspect-word-product"),
+    }
+}
+
+/// The refusal of a typed designation or code of `aspect` that starts with the sign of another aspect (`=P01` or `++UP`
+/// for a location), naming both; `None` for every other text.
+pub fn wrong_aspect_sign(aspect: Aspect, typed: &str) -> Option<ew_l10n::Text> {
+    let of = (PAGE_ASPECTS.into_iter())
+        .filter(|a| typed.starts_with(a.default_sign()))
+        .max_by_key(|a| a.default_sign().len())?;
+    (of != aspect).then(|| {
+        text!(
+            "typed-node-other-aspect",
+            typed,
+            of.default_sign(),
+            aspect_word(of),
+            aspect_word(aspect),
+            aspect.default_sign()
+        )
+    })
+}
+
+/// `typed` as the code of a node of `aspect`: the aspect's own sign (`+J-E-206`) is taken off, another aspect's sign is
+/// refused with a text naming both, and any sign left in the code (`+K1+K2`, `UP=1`) is refused: a designation names
+/// one aspect, so it holds one sign.
+///
+/// # Errors
+///
+/// The refusal in words.
+pub fn node_code(aspect: Aspect, typed: &str) -> Result<String, ew_l10n::Text> {
+    let typed = typed.trim();
+    if let Some(why) = wrong_aspect_sign(aspect, typed) {
+        return Err(why);
+    }
+    let code = typed.strip_prefix(aspect.default_sign()).unwrap_or(typed).trim();
+    let second = (PAGE_ASPECTS.into_iter().map(Aspect::default_sign))
+        .filter(|sign| code.contains(sign))
+        .max_by_key(|sign| sign.len());
+    match second {
+        Some(second) => Err(text!("typed-node-second-sign", typed, second)),
+        None => Ok(code.to_owned()),
+    }
+}
+
 /// The slot of `aspect` in an assignment; `None` means inherit (absent).
 pub fn slot(assign: &StructureAssignment, aspect: Aspect) -> Option<&Slot> {
     assign.slot(aspect)

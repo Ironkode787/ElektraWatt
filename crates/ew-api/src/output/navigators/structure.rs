@@ -44,20 +44,7 @@ pub struct StructureNodeRow {
 /// The refusal of a typed designation or code of `aspect` that starts with the sign of another aspect (`=P01` for a
 /// location), naming both; `None` for every other text.
 fn wrong_sign(aspect: Aspect, typed: &str) -> Option<Text> {
-    let of = (PAGE_ASPECTS.into_iter())
-        .filter(|a| typed.starts_with(a.default_sign()))
-        .max_by_key(|a| a.default_sign().len())?;
-    let label = |a| crate::output::properties::aspect_label(a, false);
-    (of != aspect).then(|| {
-        text!(
-            "typed-node-other-aspect",
-            typed,
-            of.default_sign(),
-            label(of),
-            label(aspect),
-            aspect.default_sign()
-        )
-    })
+    ew_derive::wrong_aspect_sign(aspect, typed)
 }
 
 /// `typed` as the code of a node of `aspect`: the aspect's own sign (`+J-E-206`) is taken off, another aspect's sign is
@@ -68,18 +55,7 @@ fn wrong_sign(aspect: Aspect, typed: &str) -> Option<Text> {
 ///
 /// The refusal in words.
 pub fn node_code(aspect: Aspect, typed: &str) -> Result<String, Text> {
-    let typed = typed.trim();
-    if let Some(why) = wrong_sign(aspect, typed) {
-        return Err(why);
-    }
-    let code = typed.strip_prefix(aspect.default_sign()).unwrap_or(typed).trim();
-    let second = (PAGE_ASPECTS.into_iter().map(Aspect::default_sign))
-        .filter(|sign| code.contains(sign))
-        .max_by_key(|sign| sign.len());
-    match second {
-        Some(second) => Err(text!("typed-node-second-sign", typed, second)),
-        None => Ok(code.to_owned()),
-    }
+    ew_derive::node_code(aspect, typed)
 }
 
 /// The node of `aspect` that `text` names among `nodes` (each its ID and its printed designation), the one reader of a
@@ -790,5 +766,15 @@ mod tests {
         );
         let other = read("=MA").unwrap_err();
         assert!(other.contains("starts with =, the sign of Function"), "{other}");
+        assert_eq!(node_code(Aspect::Location, "+UP").as_deref(), Ok("UP"));
+        for (bad, want) in [
+            ("++UP", "starts with ++, the sign of Installation site"),
+            ("=UP", "starts with =, the sign of Function"),
+            ("UP=1", "contains a second aspect sign ="),
+            ("UP&2", "contains a second aspect sign &"),
+        ] {
+            let why = node_code(Aspect::Location, bad).unwrap_err().english();
+            assert!(why.contains(want), "{bad}: {why}");
+        }
     }
 }

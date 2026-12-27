@@ -201,7 +201,28 @@ fn an_infeed_at_one_of_two_locations_that_print_alike_takes_another_device() {
     let below = json!({"kind": "location", "designation": "UP", "parent": "+MB"});
     done(&mut s, "structure.new", below);
     let (rep, point) = free_point(&mut s, "L1", (20, 20), "source");
-    let params = json!({"points": [point.function.to_string()], "location": "MB+UP", "device": "-X0"});
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "structure.create_node", "params": {"aspect": "location", "code": "MB+UP"}}),
+    );
+    done(&mut s, "navigator.show", json!({"kind": "structure"}));
+    let nav = s
+        .nav(NavKind::Structure)
+        .and_then(|n| n.table())
+        .expect("structure navigator");
+    let legacy = nav
+        .nodes
+        .iter()
+        .find(|n| {
+            n.role == NavRole::StructureNode
+                && n.label == "+MB+UP"
+                && n.parent.is_some_and(|p| nav.nodes[p as usize].parent.is_none())
+        })
+        .expect("the legacy MB+UP node")
+        .records[0];
+    let params =
+        json!({"points": [point.function.to_string()], "location_node": legacy.to_string(), "device": "-X0"});
     done(
         &mut s,
         "command.run",

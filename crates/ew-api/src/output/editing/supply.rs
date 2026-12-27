@@ -744,7 +744,10 @@ impl Session {
         match self.typed_node(ew_rds::Aspect::Location, typed) {
             Ok(node) => Ok(Some(node)),
             Err(why) if path || why.key() != "typed-node-missing" => Err(why),
-            Err(_) => Ok(None),
+            Err(_) => {
+                ew_derive::node_code(ew_rds::Aspect::Location, typed)?;
+                Ok(None)
+            }
         }
     }
 

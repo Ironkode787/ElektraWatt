@@ -762,3 +762,13 @@ marker-end-open = open { $p0 }
 # Wat een draad beveiligt, in een zin: als het geen apparaat is maar de voeding, met waar ze vandaan komt.
 protector-supply = de voeding { $p0 }
 protector-supply-unnamed = de voeding
+aspect-word-functional-assignment = Functietoewijzing
+aspect-word-function = Functie
+aspect-word-installation-site = Installatieplaats
+aspect-word-location = Locatie
+aspect-word-document-kind = Documentsoort
+aspect-word-user-defined = Door de gebruiker gedefinieerd
+aspect-word-type = Type
+aspect-word-product = Product
+typed-node-other-aspect = “{ $p0 }” begint met { $p1 }, het teken van { $p2 }. { $p3 } begint met { $p4 }.
+typed-node-second-sign = “{ $p0 }” bevat een tweede aspectteken { $p1 }. Voer één aanduiding in.

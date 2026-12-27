@@ -358,4 +358,11 @@ fn ip_supply_in_marks_the_points_with_one_external_reference() {
     e.execute(&off).expect("remove");
     assert_eq!(external_of(&e, FN_IP_101), None);
     rejected(e.execute(&mark(vec![FN_101F1])));
+    for bad in ["++UP", "UP=1", "UP&2", "=UP"] {
+        let cmd = MarkSupplyIn {
+            location: Some(ident(bad)),
+            ..mark(vec![FN_IP_101])
+        };
+        assert!(e.execute(&cmd).is_err(), "{bad} should be refused");
+    }
 }

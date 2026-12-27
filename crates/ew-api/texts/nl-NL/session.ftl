@@ -119,8 +119,6 @@ refusal-input-ac-dc = “{ $p0 }”: typ alleen het getal en de eenheid, zoals 2
 # Een getypte functie of locatie die niet te lezen is ($p0 het aspect, een zelfstandig naamwoord met een hoofdletter; $p1 zoals getypt).
 typed-node-missing = { $p0 } “{ $p1 }” staat niet in het project. Maak die eerst aan in Projectstructuur. Typ een lager niveau achter het niveau erboven, zoals { $p2 }A1{ $p2 }B2.
 typed-node-several = { $p0 } “{ $p1 }” komt meer dan eens voor in het project. Typ een van deze voluit: { $p2 }.
-typed-node-other-aspect = “{ $p0 }” begint met { $p1 }, het teken van { $p2 }. { $p3 } begint met { $p4 }.
-typed-node-second-sign = “{ $p0 }” bevat een tweede aspectteken { $p1 }. Voer één aanduiding in.
 refusal-input-form = het project heeft geen formulier “{ $p0 }”. Beschikbaar: { $p1 }.
 library-form-frame = Kader
 library-form-title-block = Titelblok

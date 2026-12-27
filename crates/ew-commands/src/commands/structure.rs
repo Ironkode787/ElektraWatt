@@ -1204,15 +1204,16 @@ impl Command for MarkSupplyIn {
             return group_points(tx, &self.points, join);
         }
         let location = Open::Known(Aspect::Location);
-        // A code is taken with or without its sign (`+UP` is the node `UP`), as the other commands take it.
+        // A code is taken with or without its sign (`+UP` is the node `UP`), validated by `node_code`.
         let code = match &self.location {
             None => None,
-            Some(c) => match c.as_str().strip_prefix('+') {
-                None => Some(c.clone()),
-                Some(bare) => Some(Ident::from_input(bare).map_err(|_| {
+            Some(c) => {
+                let bare = ew_derive::node_code(Aspect::Location, c.as_str())
+                    .map_err(|why| CmdError::invalid_params(Self::NAME, "/location", why))?;
+                Some(Ident::from_input(&bare).map_err(|_| {
                     CmdError::invalid_params(Self::NAME, "/location", text!("refusal-ident-empty"))
-                })?),
-            },
+                })?)
+            }
         };
         if let Some(node) = self.location_node {
             require_location(tx, node)?;

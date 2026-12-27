@@ -288,6 +288,10 @@ fn an_older_projects_heater_names_no_conductor_when_it_opens() {
 
     let (s, _) = single_phase();
     assert_eq!(looks(&saved_before(&s)), looks(&s));
+    assert_eq!(s.supply_location("+UP"), Ok(None));
+    for bad in ["++UP", "UP=1", "UP&2", "=UP"] {
+        assert!(s.supply_location(bad).is_err(), "{bad} should be refused");
+    }
 }
 
 /// The starter's definitions name a conductor only at a pin that stands on it in every circuit: none of a function with

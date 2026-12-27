@@ -767,3 +767,13 @@ marker-end-open = open { $p0 }
 # What protects a wire, within a sentence: where it is no device but the supply, by where that comes from.
 protector-supply = the supply { $p0 }
 protector-supply-unnamed = the supply
+aspect-word-functional-assignment = Functional assignment
+aspect-word-function = Function
+aspect-word-installation-site = Installation site
+aspect-word-location = Location
+aspect-word-document-kind = Document kind
+aspect-word-user-defined = User defined
+aspect-word-type = Type
+aspect-word-product = Product
+typed-node-other-aspect = “{ $p0 }” starts with { $p1 }, the sign of { $p2 }. { $p3 } starts with { $p4 }.
+typed-node-second-sign = “{ $p0 }” contains a second aspect sign { $p1 }. Enter one designation.

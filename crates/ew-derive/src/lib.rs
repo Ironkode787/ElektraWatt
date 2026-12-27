@@ -328,8 +328,9 @@ pub use strip_assembly::{AssemblyItem, AssemblyItemKind, OnRail, StripAssembly, 
 pub use strip_bridges::{BridgeGroup, StripBridges, bridge_groups, bridge_over, selected_decks};
 pub use structure::{
     DevicesByStructure, NodePath, PAGE_ASPECTS, PageDisplayStructure, PageStructure, ResolvedSlot,
-    ResolvedStructure, SlotSource, StructureOf, StructurePath, list_display_structure, page_assignment,
-    project_heading, structure_order, structure_parent, structure_without_mount,
+    ResolvedStructure, SlotSource, StructureOf, StructurePath, list_display_structure, node_code,
+    page_assignment, project_heading, structure_order, structure_parent, structure_without_mount,
+    wrong_aspect_sign,
 };
 pub use supply::{
     FedFrom, Feed, OutputVoltage, UnfedDevice, UnfedDevices, conductor_of_name, fed_from, first_drawn_at,
