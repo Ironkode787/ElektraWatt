@@ -676,8 +676,6 @@ hint-rail-draw = Klik op het begin van de rail, dan op het einde. { $p0 } annule
 hint-rail-draw-end = Klik op het einde van de rail. { $p0 } verwijdert het beginpunt. { $p1 } annuleert.
 hint-duct-draw = Klik op het eerste punt van de kabelgoot, dan op elk volgend punt. Dubbelklikken of { $p0 } voltooit. { $p1 } annuleert.
 hint-duct-draw-next = Klik op het volgende punt. Dubbelklikken of { $p0 } voltooit. { $p1 } verwijdert het laatste punt.
-draw-length = { $p0 } mm
-draw-duct-size = { $p0 } × { $p1 } mm
 draw-options-part = Artikel
 draw-options-width = Breedte (mm)
 draw-options-height = Hoogte (mm)
@@ -810,15 +808,7 @@ frame-typed-in = Titelblokvelden…, Project-/Pagina-eigenschappen
 frame-row-size-mm = Breedte × hoogte
 frame-size-mm = { $p0 } × { $p1 } mm
 frame-cell-empty = Leeg vak
-frame-cell-where = { $p0 ->
-        [one] Vak van het titelblok · gebruikt op { $p0 } pagina
-       *[other] Vak van het titelblok · gebruikt op { $p0 } pagina's
-    }
 frame-title = Kader
-frame-pages = { $p0 ->
-        [one] Gebruikt door { $p0 } pagina
-       *[other] Gebruikt door { $p0 } pagina's
-    }
 frame-row-paper = Papier
 frame-row-title-block = Titelblok
 frame-block-shared = Gedeeld met de andere kaders

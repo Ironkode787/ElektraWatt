@@ -212,7 +212,6 @@ column-to-marker = To marker
 column-to-part = To part
 column-to-role = Role at To
 column-to-strip = To strip length mm
-column-total-length = Total length
 column-total-m = Total m
 column-tube-part = Tube part
 column-tubes = Tubes

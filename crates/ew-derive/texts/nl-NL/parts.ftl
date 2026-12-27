@@ -694,7 +694,6 @@ part-not-here-drawn = Het artikel wordt niet op een schemapagina getekend. Dit g
 part-not-here-fluid = Het artikel heeft geen pneumatische gegevens. Dit geldt niet.
 part-not-here-solenoids = Het artikel heeft geen spoelen. Er is geen spoel om te controleren.
 part-not-here-plc = Het artikel is geen PLC-module of -station. Dit geldt niet.
-part-not-here-fitting = Het artikel is geen koppeling. Het wordt niet gebruikt om een slang op een poort aan te sluiten.
 part-not-here-cylinder = Het artikel heeft geen cilindergegevens. Dit geldt niet.
 part-not-here-double-acting = De cilinder is enkelwerkend en wordt door een veer ingetrokken.
 part-says-main = De functie waarbij het kenmerk van het apparaat op de pagina staat.

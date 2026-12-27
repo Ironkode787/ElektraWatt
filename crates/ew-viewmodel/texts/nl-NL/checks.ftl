@@ -38,7 +38,6 @@ messages-header-waived = { $p0 } vrijgesteld
 messages-header-pending = { $p0 } nog niet geteld
 messages-detail-rule = { $p0 } { $p1 }
 messages-detail-kind = Soort: { $p0 } · ernst: { $p1 }
-messages-detail-fix = Snelle oplossing: { $p0 }
 messages-fix-button = Oplossen…
 messages-rule-page = Regelpagina
 messages-waive-button = Vrijstellen…

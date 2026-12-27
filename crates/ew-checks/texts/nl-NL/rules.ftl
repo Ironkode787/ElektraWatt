@@ -1930,7 +1930,6 @@ words-as-written = { $p0 }
 subject-waiver = vrijstelling { $p0 }
 subject-ip = onderbrekingspunt { $p0 }
 subject-tbd = TBD { $p0 }
-subject-wire = draad { $p0 }
 subject-toc = inhoudsopgave
 subject-folio-style = folio { $p0 }: { $p1 }
 subject-pair = { $p0 } { $p1 }

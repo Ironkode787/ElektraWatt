@@ -61,7 +61,6 @@ commandbar-menu = Menu
 commandbar-search = Search commands and devices
 commandbar-search-key = Ctrl K
 commandbar-more = More
-commandbar-variants = Variants
 zoom-control = Zoom
 message-no-snapshot = The snapshot needs the page renderer, which this runner does not have.
 message-expected-refusal = expected a refusal, but the step was accepted

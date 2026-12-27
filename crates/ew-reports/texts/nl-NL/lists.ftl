@@ -212,7 +212,6 @@ column-to-marker = Merker naar
 column-to-part = Artikel naar
 column-to-role = Rol naar
 column-to-strip = Striplengte naar mm
-column-total-length = Totale lengte
 column-total-m = Totaal m
 column-tube-part = Slangartikel
 column-tubes = Slangen

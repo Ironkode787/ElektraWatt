@@ -174,7 +174,6 @@ draw-hud-duct-len = L { $p0 } mm · { $p1 } × { $p2 } mm · Eind X { $p3 }, Y {
 draw-hud-duct-total = L { $p0 } mm (Totaal { $p1 } mm) · { $p2 } × { $p3 } mm · Eind X { $p4 }, Y { $p5 } mm
 draw-place-exact = Plaatsen
 draw-finish-exact = Voltooien
-draw-typed-hint = Typ mm of klik op montageplaat
 draw-measure-positive = Typ een lengte boven 0 mm
 enclosure-new-title = Kast maken
 enclosure-new-ok = Maken

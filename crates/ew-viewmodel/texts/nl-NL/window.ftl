@@ -62,7 +62,6 @@ commandbar-menu = Menu
 commandbar-search = Opdracht of apparaat zoeken
 commandbar-search-key = Ctrl K
 commandbar-more = Meer
-commandbar-variants = Varianten
 zoom-control = Zoom
 message-no-snapshot = De momentopname heeft de paginarenderer nodig, maar deze uitvoerder heeft die niet.
 message-expected-refusal = een weigering verwacht, maar de stap is geaccepteerd

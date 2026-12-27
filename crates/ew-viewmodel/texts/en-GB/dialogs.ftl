@@ -356,7 +356,6 @@ labels-no-release = Changed since a release: the project has no released revisio
 labels-since-unavailable = Changed since a release: { $p0 }
 labels-profile = Label file
 labels-change = Change…
-labels-file = File
 labels-set = Label set
 labels-marker-part = Marker part
 labels-count = Labels

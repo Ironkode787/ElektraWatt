@@ -39,7 +39,6 @@ messages-header-waived = waived { $p0 }
 messages-header-pending = { $p0 } not counted yet
 messages-detail-rule = { $p0 } { $p1 }
 messages-detail-kind = Kind: { $p0 } · severity: { $p1 }
-messages-detail-fix = Quick fix: { $p0 }
 messages-fix-button = Fix…
 messages-rule-page = Rule page
 messages-waive-button = Waive…

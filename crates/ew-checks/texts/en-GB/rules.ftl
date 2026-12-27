@@ -1972,7 +1972,6 @@ words-as-written = { $p0 }
 subject-waiver = waiver { $p0 }
 subject-ip = interruption point { $p0 }
 subject-tbd = TBD { $p0 }
-subject-wire = wire { $p0 }
 subject-toc = table of contents
 subject-folio-style = folio { $p0 }: { $p1 }
 subject-pair = { $p0 } { $p1 }

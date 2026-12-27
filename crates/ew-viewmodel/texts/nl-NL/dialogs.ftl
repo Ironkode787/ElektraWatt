@@ -350,7 +350,6 @@ labels-no-release = Gewijzigd sinds een vrijgave: het project heeft nog geen vri
 labels-since-unavailable = Gewijzigd sinds een vrijgave: { $p0 }
 labels-profile = Labelbestand
 labels-change = Wijzigen…
-labels-file = Bestand
 labels-set = Labelset
 labels-marker-part = Merkerartikel
 labels-count = Labels

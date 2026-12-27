@@ -992,7 +992,6 @@ column-rule = Rule
 column-message = Message
 column-object = Object
 column-fix = Fix
-column-connections-part = Wire part
 # Why a part does not fit the device it is chosen for (doc 07 §4.3).
 misfit-of = Does not fit { $p0 } of { $p1 }, such as { $p2 }: { $p3 }
 misfit-function = A part of another kind. Its function differs from that of the device.
@@ -1619,10 +1618,6 @@ library-diff-piece-own-symbol = { $p0 } with a symbol of your choice
 library-diff-value-none = not specified
 library-diff-value-yes = yes
 library-diff-value-no = no
-props-carrier-start-x = Start X
-props-carrier-start-y = Start Y
-props-carrier-end-x = End X
-props-carrier-end-y = End Y
 via-cp-override = override · default is { $p0 }
 props-cp-duplicate = Also used on another symbol of { $p0 } ({ $p1 })
 # The workshop stock's row of Project properties: its number of parts and the link to where it is edited.

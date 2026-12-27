@@ -727,8 +727,6 @@ hint-rail-draw = Click the start of the rail, then the end. { $p0 } cancels.
 hint-rail-draw-end = Click the end of the rail. { $p0 } removes the start point. { $p1 } cancels.
 hint-duct-draw = Click the first point of the duct, then each next point. A double click or { $p0 } finishes. { $p1 } cancels.
 hint-duct-draw-next = Click the next point. A double click or { $p0 } finishes. { $p1 } removes the last point.
-draw-length = { $p0 } mm
-draw-duct-size = { $p0 } × { $p1 } mm
 draw-options-part = Part
 draw-options-width = Width (mm)
 draw-options-height = Height (mm)
@@ -862,15 +860,7 @@ frame-typed-in = Title block fields…, Project or Page properties
 frame-row-size-mm = Width × height
 frame-size-mm = { $p0 } × { $p1 } mm
 frame-cell-empty = Empty cell
-frame-cell-where = { $p0 ->
-        [one] Title block cell · used on { $p0 } page
-       *[other] Title block cell · used on { $p0 } pages
-    }
 frame-title = Frame
-frame-pages = { $p0 ->
-        [one] Used on { $p0 } page
-       *[other] Used on { $p0 } pages
-    }
 frame-row-paper = Paper
 frame-row-title-block = Title block
 frame-block-shared = Shared with the other frames

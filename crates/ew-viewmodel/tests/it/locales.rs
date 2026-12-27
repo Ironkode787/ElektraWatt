@@ -1032,7 +1032,6 @@ fn the_wordings_the_stem_match_forced_are_back() {
     );
     assert_eq!(text(&nl, "field-function-template-entry"), "artikelfunctie");
     assert_eq!(text(&nl, "field-word-wire-part"), "draadartikel");
-    assert_eq!(text(&nl, "column-connections-part"), "draadartikel");
 }
 
 /// The items of View ▸ Language: (label, parameters, checked).

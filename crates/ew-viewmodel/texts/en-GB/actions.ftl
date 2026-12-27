@@ -261,7 +261,6 @@ action-supply-place = Supply…
 action-supply-unfed = Supply…
 action-supply-hide-notice = Hide the notice of a missing supply
 action-ip-arrange-selected = Arrange interruption points
-action-box-grip = Move a black box grip
 action-box-add-cp = Add pin
 action-box-centre-pins = Centre the pins
 action-box-remove-pin = Remove pin
@@ -306,7 +305,6 @@ action-potential-show = Potential…
 action-potential-offer = Accept or reject the suggested potential
 
 action-tool-image = Image…
-action-image-pick = Image asset
 action-image-file = Image file
 
 # The Wire marker tool, the Structure box tool and the marker mode.
@@ -504,7 +502,6 @@ action-props-mltext = Texts per language
 action-preview-apply = Apply the preview
 action-preview-cancel = Cancel the preview
 action-preview-take-file = Use the file values
-action-toast-undo = Undo the last edit
 action-toast-dismiss = Close the notification
 action-jobs-show = Jobs
 action-lists-parts = Open parts list
@@ -928,7 +925,6 @@ action-symbol-export = Export symbol draft…
 action-symbol-place = Place edited symbol
 action-symbol-link = Add mechanical link point
 action-symbol-scratch = Test symbol on a new page
-action-symbol-new-page = Place on a new page with its grid
 action-symbol-path = Draw a polyline or polygon
 action-file-save-project = Save project
 action-symbol-tool = Choose symbol drawing tool

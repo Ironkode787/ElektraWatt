@@ -700,7 +700,6 @@ part-not-here-drawn = The part is not drawn on a schematic page. This does not a
 part-not-here-fluid = The part has no pneumatic data. This does not apply.
 part-not-here-solenoids = The part has no solenoids. There is no coil to check.
 part-not-here-plc = The part is not a PLC module or station. This does not apply.
-part-not-here-fitting = The part is not a fitting. It is not used to connect a tube to a port.
 part-not-here-cylinder = The part has no cylinder data. This does not apply.
 part-not-here-double-acting = The cylinder is single-acting and is retracted by a spring.
 part-says-main = The function that shows the device's tag on the page.

@@ -174,7 +174,6 @@ draw-hud-duct-len = L { $p0 } mm · { $p1 } × { $p2 } mm · End X { $p3 }, Y { 
 draw-hud-duct-total = L { $p0 } mm (Total { $p1 } mm) · { $p2 } × { $p3 } mm · End X { $p4 }, Y { $p5 } mm
 draw-place-exact = Place
 draw-finish-exact = Finish
-draw-typed-hint = Type mm or click on plate
 draw-measure-positive = Type a length above 0 mm
 enclosure-new-title = Create enclosure
 enclosure-new-ok = Create
