@@ -537,8 +537,8 @@ rule-ew-fl-007 = { $missing ->
     .hint = Open de melding om naar de slang te gaan en stel die daar in, of stel één standaardslang in voor alle slangen van het medium.
 
 rule-ew-fl-008 = { $form ->
-        [gallery] { $terminal }: verdeelkanaal { $gallery } ({ $count } ontluchtingspoorten) heeft geen geluiddemper, verzamelleiding of afsluiting
-       *[ports] ontluchting { $ports } heeft geen geluiddemper, verzamelleiding of afsluiting
+        [gallery] { $terminal }: verdeelkanaal { $gallery } ({ $count } ontluchtingspoorten) heeft geen geluiddemper, verzamelleiding of afsluiting.
+       *[ports] Ontluchting { $ports } heeft geen geluiddemper, verzamelleiding of afsluiting.
     }
     .title = Ontluchting open
     .hint = Plaats een geluiddemper, teken een verzamelleiding of sluit de ontluchting af.

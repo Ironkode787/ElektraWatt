@@ -494,7 +494,7 @@ rule-ew-fl-001 = { $form ->
        *[one] { $valve }: working port { $port } is open. Connect, plug or blank it
     }.
     .title = Working port open
-    .hint = Draw the working line, or close the port with a plug, a silencer or a blanking.
+    .hint = Draw the working line, or close the port with a plug, a silencer or a blanking plate.
 
 rule-ew-fl-002 = { $form ->
         [excess] { $valve }: solenoid { $solenoid } is bound to { $count } channels: { $channels }
@@ -535,8 +535,8 @@ rule-ew-fl-007 = { $missing ->
     .hint = Open the message to go to the tube and set it there, or set one default tube for all tubes of the medium.
 
 rule-ew-fl-008 = { $form ->
-        [gallery] { $terminal }: gallery { $gallery } ({ $count } exhaust ports) has no silencer, collector line or closure
-       *[ports] exhaust { $ports } has no silencer, collector line or closure
+        [gallery] { $terminal }: gallery { $gallery } ({ $count } exhaust ports) has no silencer, collector line or closure.
+       *[ports] Exhaust { $ports } has no silencer, collector line or closure.
     }
     .title = Exhaust open
     .hint = Fit a silencer, draw a collector line or close the exhaust.
