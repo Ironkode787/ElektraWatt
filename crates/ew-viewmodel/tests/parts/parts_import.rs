@@ -647,6 +647,16 @@ fn every_column_name_of_a_table_0_5_0_exported_still_finds_its_field() {
         ("manufacturer", "Maker", "Fabrikant"),
         ("part_number", "Part number", "Artikelnummer"),
         (
+            "description.nl",
+            "Identity ▸ Description, Dutch",
+            "Identiteit ▸ Beschrijving, Nederlands",
+        ),
+        (
+            "description.en",
+            "Identity ▸ Description, English",
+            "Identiteit ▸ Beschrijving, Engels",
+        ),
+        (
             "like",
             "Like (the number of a part it starts as)",
             "Zoals (het nummer van een artikel waar het mee begint)",

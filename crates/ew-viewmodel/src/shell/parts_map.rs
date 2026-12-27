@@ -300,8 +300,34 @@ impl PartsMap {
         if member == "like" {
             return group.is_none() && is("part-member-like", name);
         }
-        ew_api::part_fields::field(member)
-            .is_some_and(|f| is(f.word, name) && group.is_none_or(|g| is(f.group.word(), g)))
+        if let Some(language) = member.strip_prefix("description.") {
+            let Some(f) = ew_api::part_fields::field("description") else {
+                return false;
+            };
+            let Some((word, lang)) = name.rsplit_once(", ") else {
+                return false;
+            };
+            let lang_names = strings::names_ever(&format!("part-member-language-{language}"));
+            let lang_ok = if lang_names.is_empty() {
+                lang == language.to_lowercase()
+            } else {
+                lang_names.iter().any(|w| w.to_lowercase() == lang)
+            };
+            return lang_ok && is(f.word, word) && group.is_none_or(|g| is(f.group.word(), g));
+        }
+        if let Some(cable) = ew_api::part_fields::cable_word(member) {
+            return is(cable.key(), name)
+                && group.is_none_or(|g| is(ew_api::part_fields::Group::Cable.word(), g));
+        }
+        if let Some(f) = ew_api::part_fields::field(member) {
+            return is(f.word, name) && group.is_none_or(|g| is(f.group.word(), g));
+        }
+        // A size several kinds share ("Width", "Breedte"): its word without a group.
+        group.is_none()
+            && ew_api::part_fields::PART_FIELDS
+                .iter()
+                .find(|f| f.path.rsplit('.').next() == Some(member) && f.path.starts_with("mech."))
+                .is_some_and(|f| is(f.word, name))
     }
 
     /// A field's word without its group ("Maker", "Fabrikant", "Part number"), as a header names it, in every shipped
