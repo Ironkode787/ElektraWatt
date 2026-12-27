@@ -780,3 +780,55 @@ fn a_second_paste_of_a_cut_image_says_that_an_image_is_not_copied() {
     }
     s.shutdown();
 }
+
+/// FT-3052: pasting a cut onto another page shows only the tag changes on the ghost and on the card, not a
+/// cross-reference entry for each new interruption point.
+#[test]
+fn a_cut_pasted_on_another_page_shows_tag_changes_only_on_ghost_and_card() {
+    let tmp = Tmp::new("cut-other-page-tags-only");
+    let mut s = tmp.sample_in(Mode::Headless, true, "102");
+    let (_, rep) = device_and_symbol(&mut s, "tag:-102F1");
+    done(
+        &mut s,
+        "page.new",
+        json!({"folio": "110", "type": "multi_line", "title": "Spare"}),
+    );
+    done(&mut s, "pages.open", json!({"folio": "102"}));
+    cut(&mut s, &[rep]);
+    done(&mut s, "pages.open", json!({"folio": "110"}));
+    done(&mut s, "edit.paste_clip", json!({}));
+    let at = json!({"x_mm": 150.0, "y_mm": 100.0});
+    done(&mut s, "canvas.pointer", at.clone());
+    done(&mut s, "canvas.dwell", json!({"ms": 100}));
+    let ghost_preview = s.preview_state().expect("ghost dwell preview");
+    assert!(
+        ghost_preview
+            .derived
+            .tags
+            .iter()
+            .any(|t| t.before == "-102F1" && t.after == "-110F1"),
+        "tag change on ghost: {:?}",
+        ghost_preview.derived.tags
+    );
+    assert!(
+        ghost_preview.derived.xrefs.is_empty(),
+        "no new interruption point xrefs on ghost: {:?}",
+        ghost_preview.derived.xrefs
+    );
+    done(&mut s, "canvas.press", at);
+    assert!(s.property_grid().card().is_some(), "move card opens");
+    assert!(
+        s.preview_pane()
+            .tags()
+            .iter()
+            .any(|(before, after)| before == "-102F1" && after == "-110F1"),
+        "tag change on card: {:?}",
+        s.preview_pane().tags()
+    );
+    assert!(
+        s.preview_pane().xrefs().is_empty(),
+        "no new interruption point xrefs on card: {:?}",
+        s.preview_pane().xrefs()
+    );
+    s.shutdown();
+}

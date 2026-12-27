@@ -438,6 +438,7 @@ impl Frame {
             Ok(command) => command,
             Err(e) => return super::tools::command_failed(&e, &Value::Null),
         };
+        let cut_move = self.moves_the_cut(&command);
         let submit = Submit::from(Frame::origin_of(self.mode, self.person, &self.origin_file));
         let calls = &self.calls;
         let Some(project) = &mut self.project else {
@@ -449,7 +450,10 @@ impl Frame {
             // A refusal in the window's language, as every command error shows
             Err(e) => return super::tools::command_failed(&e, &command.params),
         };
-        let derived = project.session.derived_diff(&preview);
+        let mut derived = project.session.derived_diff(&preview);
+        if cut_move {
+            derived.xrefs.clear();
+        }
         let changes = crate::preview::item_count(&command.name, &preview);
         let edit = PendingEdit::for_command(command.clone());
         self.property_grid.card = Some(Card {

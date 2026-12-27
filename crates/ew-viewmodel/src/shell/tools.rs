@@ -1064,7 +1064,9 @@ impl Whole {
         self.end_editing_tool();
         Some(card)
     }
+}
 
+impl Frame {
     /// Whether `command` is the standing cut's move onto another page (its card's command).
     pub(super) fn moves_the_cut(&self, command: &AnyCommand) -> bool {
         let (Ok(Some(moved)), Some(cut)) = (command.parse::<MoveReps>(), self.standing_cut()) else {
@@ -1073,7 +1075,9 @@ impl Whole {
         let ids = (moved.reps.iter().map(|r| r.as_uuid())).chain(moved.items.iter().map(|i| i.as_uuid()));
         moved.page.is_some() && ids.eq(cut.things.iter().map(|(id, _)| *id))
     }
+}
 
+impl Whole {
     /// After the card of a cut's move applied: what moved is said, with the tags it changed (`before`: theirs before),
     /// and what moved is selected, as a paste without a card does.
     pub(super) fn cut_card_applied(&mut self, before: &[(ew_api::output::Uuid, String)]) {
@@ -1732,16 +1736,20 @@ impl Frame {
         {
             return;
         }
+        let cut_move = AnyCommand::of(cmd).ok().is_some_and(|a| self.moves_the_cut(&a));
         let submit = self.tool_submit();
         let Some(project) = &mut self.project else { return };
         let result = project
             .session
             .preview_with(cmd, submit)
             .map_err(PreviewRefusal::command);
-        let derived = match &result {
+        let mut derived = match &result {
             Ok(p) => project.session.derived_diff(p),
             Err(_) => Default::default(),
         };
+        if cut_move {
+            derived.xrefs.clear();
+        }
         self.count(|c| c.preview_with += 1);
         // What the tool may show of its preview (the predicted tag, the unmapped CPs).
         let info = PreviewInfo {
