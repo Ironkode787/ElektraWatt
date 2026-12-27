@@ -143,8 +143,11 @@ pub struct ReportTable {
     pub headers: Vec<String>,
     /// The data rows, each with its line in the file.
     pub rows: Vec<(u32, Vec<String>)>,
-    /// What the table's reader says of the file beside its rows: warnings of the whole file.
-    pub said: Vec<Say>,
+    /// That rows above the header were not read, as the table's reader says it: a warning of the whole file.
+    pub above: Option<Say>,
+    /// The cells that hold a spreadsheet's error, as the table's reader says them: warnings, told after what the rows
+    /// say, so that a column full of them leaves a dropped row among the findings listed.
+    pub errors: Vec<Say>,
 }
 
 /// The findings of one import, capped.
@@ -326,7 +329,7 @@ pub fn read_report(
         entries: Vec::new(),
         suppressed: BTreeMap::new(),
     };
-    for say in &table.said {
+    if let Some(say) = &table.above {
         notes.push(Code::DROPPED_BY_DESIGN, Severity::Warning, 0, say.clone());
     }
     for (member, header) in missing {
@@ -819,6 +822,9 @@ pub fn read_report(
             0,
             EplanSay::PlacesInProperties { count: placed.into() },
         );
+    }
+    for say in &table.errors {
+        notes.push(Code::DROPPED_BY_DESIGN, Severity::Warning, 0, say.clone());
     }
     let lineage = ImportLineage {
         id: lineage_id,

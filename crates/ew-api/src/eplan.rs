@@ -392,11 +392,8 @@ fn report_table(input: &ImportInput, map: &ReportMap) -> Result<ew_import_eplan:
     )?;
     Ok(ew_import_eplan::ReportTable {
         header_line: table.header_line,
-        said: table
-            .above_said()
-            .into_iter()
-            .chain(table.errors_said())
-            .collect(),
+        above: table.above_said(),
+        errors: table.errors_said(),
         rows: table.text_rows(),
         headers: table.headers,
     })

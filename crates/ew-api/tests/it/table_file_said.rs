@@ -196,3 +196,20 @@ fn a_spreadsheet_error_makes_no_name_type_or_value_and_is_said_with_its_row_and_
         import.said
     );
 }
+
+/// A report lists a limited number of findings: a column full of errors that no member reads leaves a dropped row
+/// among them.
+#[test]
+fn a_column_full_of_errors_leaves_a_dropped_row_among_the_findings() {
+    let numbers: Vec<String> = (1..=1_100).map(|n| n.to_string()).collect();
+    let mut rows: Vec<Vec<&str>> = vec![vec!["Terminal strip", "Terminal", "Stock"]];
+    rows.extend(numbers.iter().map(|n| vec!["-X1", n.as_str(), "#N/A"]));
+    rows.push(vec!["", "7", "#N/A"]);
+    let rows: Vec<&[&str]> = rows.iter().map(Vec::as_slice).collect();
+    let batch = report(&workbook("Terminals", &rows));
+    let dropped = (batch.report.entries.iter())
+        .find(|e| e.severity == ew_api::catalog::Severity::Error)
+        .expect("the dropped row's finding");
+    assert_eq!(dropped.location.as_ref().and_then(|l| l.line), Some(1_102));
+    assert!(!report_said(&batch, "en-GB").is_empty());
+}
