@@ -276,6 +276,77 @@ fn the_part_in_use_gives_a_cable_the_core_it_lacks() {
     s.shutdown();
 }
 
+/// On a released project without an open revision, a function whose template entry was not stored yet is still greyed
+/// as already having its part: normaliser #18 opening the next revision for that alone is no change a person sees. A
+/// cable lacking a core still un-greys on the same released project and gets its core back.
+#[test]
+fn the_part_in_use_stays_greyed_on_a_released_project() {
+    let tmp = Tmp::new("part-sel-released");
+    let mut s = tmp.sample_in(Mode::Gui, true, "101");
+    let bk = |s: &mut ShellModel| {
+        done(s, "file.save", json!({}));
+        let (saved, _) =
+            ew_viewmodel::ew_api::Session::open_read_only(&tmp.sample_copy(), "test").expect("saved");
+        let q = saved.query();
+        (q.conductors().iter())
+            .find(|(_, c)| {
+                let cable = saved.device_tag(c.cable.as_uuid());
+                cable.as_deref() == Some("-101W1") && c.core.as_str() == "BK"
+            })
+            .map(|(id, _)| id.as_uuid().to_string())
+    };
+    let lacking = bk(&mut s).expect("the core BK");
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "edit.delete", "params": {"targets": [{"kind": "conductor", "id": lacking}]}}),
+    );
+    done(
+        &mut s,
+        "revision.set_author",
+        json!({ "role": "author", "confirm": true }),
+    );
+    done(&mut s, "file.save", json!({}));
+    done(
+        &mut s,
+        "revision.approve",
+        json!({ "role": "customer", "typed": "V1.0" }),
+    );
+    done(
+        &mut s,
+        "revision.approve",
+        json!({ "confirm": true, "date": "2026-11-20" }),
+    );
+    done(&mut s, "revision.release", json!({ "typed": "V1.0" }));
+    done(
+        &mut s,
+        "revision.release",
+        json!({ "confirm": true, "date": "2026-11-20" }),
+    );
+
+    // -X1011:L1 in the sample has template_entry: None on its function; assigning its own part changes nothing seen.
+    select(&mut s, "-X1011:L1");
+    done(&mut s, "part.choose", json!({ "use": 0 }));
+    let row = index_of(&s, "EW-GEN-TRM-1");
+    done(&mut s, "part.search", json!({ "row": row }));
+    let said = "-X1011:L1 already has EW-GEN-TRM-1";
+    assert_eq!(lines(&s, "lead "), [format!("lead \"{said}\"")]);
+    assert_eq!(
+        lines(&s, "button \"Replace\""),
+        [format!("button \"Replace\" disabled: {said}")]
+    );
+    done(&mut s, "ui.dismiss", json!({}));
+
+    // The cable lacking BK still un-greys on the released project and restores BK.
+    select(&mut s, "-101W1");
+    done(&mut s, "part.choose", json!({ "use": 0 }));
+    let row = index_of(&s, "EW-GEN-CBL-17");
+    done(&mut s, "part.search", json!({ "row": row }));
+    done(&mut s, "part.pick", json!({}));
+    assert!(bk(&mut s).is_some(), "the core is back");
+    s.shutdown();
+}
+
 /// The dialog names its device as the project does while it is open: a script that re-tags -102F1 to -102F9 changes its
 /// title and its lead together. Before, the title kept "Another part for -102F1" over a lead that read -102F9.
 #[test]
