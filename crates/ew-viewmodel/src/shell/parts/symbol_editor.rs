@@ -13,7 +13,7 @@ use crate::shell::symbol_document::{
     key_from_name, key_of_name, library_error, name_words, nm, symbol_error, text, why,
 };
 use crate::shell::whole::{Area, run_handler};
-use crate::shell::{Mode, Outcome, Prompt, failed};
+use crate::shell::{Mode, Outcome, Prompt, failed, string_param};
 use crate::{key, strings};
 use ew_api::commands::{Command as _, PlaceSymbol};
 use ew_api::symbols::{self, SymbolDraft};
@@ -233,19 +233,24 @@ impl Area<State> {
                 // The drawing says it under its controls only while it shows; an import that fails while Parts shows
                 // its lists fails with the drawing out of sight, so the banner says it.
                 let shown = self.symbol_editor().is_some();
+                let refused = why.key() == "reason-letter-needed";
                 let message = strings::render(&why);
                 if let Some(editor) = &mut self.symbol_editor {
                     match &mut editor.device_box {
-                        Some(b) => b.error = Some(why),
+                        Some(b) => b.error = Some(why.clone()),
                         None => {
-                            editor.error = Some(why);
+                            editor.error = Some(why.clone());
                             if shown {
                                 self.said_at(crate::shell::said::Said::Editor);
                             }
                         }
                     }
                 }
-                failed(key!("symbol-operation-failed"), &[&message])
+                if refused {
+                    Outcome::Refused { reason: why }
+                } else {
+                    failed(key!("symbol-operation-failed"), &[&message])
+                }
             }
         }
     }
@@ -334,7 +339,7 @@ impl Area<State> {
             return self.symbol_import(p);
         }
         if action == "scratch" {
-            return self.symbol_scratch();
+            return self.symbol_scratch(p);
         }
         // A drawing that is not his reads as it is: what changes it is refused with why.
         if let Some(why) = self.symbol_refusal(action) {
@@ -492,9 +497,26 @@ impl Area<State> {
         Ok(())
     }
 
+    /// The device letter for a test placement: an explicit `letter` parameter, else the project's letter for the
+    /// draft's category; refused with Place's words when neither gives one.
+    fn symbol_test_letter(&self, draft: &SymbolDraft, p: &Map<String, Value>) -> Result<String, Why> {
+        let given = match string_param(p, "letter") {
+            Ok(v) => v.map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned),
+            Err(Outcome::Failed { message }) => return Err(as_it_reads(message)),
+            Err(Outcome::Refused { reason }) => return Err(reason),
+            Err(Outcome::Done) => None,
+        };
+        given
+            .or_else(|| {
+                self.project_session()
+                    .and_then(|s| s.device_letter(&draft.function.category))
+            })
+            .ok_or_else(|| why(key!("reason-letter-needed"), &[]))
+    }
+
     /// Test on a new page: the draft checked, a page with its grid and the draft's name made, and the draft placed
     /// on it at 40/40 mm.
-    fn symbol_scratch(&mut self) -> Result<(), Why> {
+    fn symbol_scratch(&mut self, p: &Map<String, Value>) -> Result<(), Why> {
         let draft = &self
             .symbol_editor
             .as_ref()
@@ -510,10 +532,16 @@ impl Area<State> {
         draft
             .check_function(project.session.libraries())
             .map_err(symbol_error)?;
+        let letter = self.symbol_test_letter(draft, p)?;
         let title = strings::format(key!("symbol-scratch-title"), &[&name_words(&draft.symbol.name)]);
         let grid = json!(draft.symbol.grid);
         self.new_page_with_grid(grid, Some(title))?;
-        self.symbol_operation("place", json!({"x":40,"y":40}).as_object().ok_or_else(damaged)?)
+        self.symbol_operation(
+            "place",
+            json!({"x": 40, "y": 40, "letter": letter})
+                .as_object()
+                .ok_or_else(damaged)?,
+        )
     }
 
     /// Maps connection point `cp` to function pin `fn_cp`, swapping with the one other point that held the pin;
@@ -1115,17 +1143,15 @@ impl Area<State> {
     }
 
     /// Test placement: a copy of `draft`, drawn on the page's connection grid, under a key its content derives, placed
-    /// at `x`/`y` on the current page in orientation `variant`, as a device with the letter that Place gives it (`U` for a
-    /// category without one, which Place asks for).
+    /// at `x`/`y` on the current page in orientation `variant`, as a device with the letter that Place gives it (or an
+    /// explicit `letter` parameter; refused with Place's words when the category has none).
     fn symbol_place(&mut self, draft: SymbolDraft, variant: u8, p: &Map<String, Value>) -> Result<(), Why> {
         if let Some(project) = &self.project {
             draft
                 .check_function(project.session.libraries())
                 .map_err(symbol_error)?;
         }
-        let letter = (self.project_session())
-            .and_then(|s| s.device_letter(&draft.function.category))
-            .unwrap_or_else(|| "U".to_owned());
+        let letter = self.symbol_test_letter(&draft, p)?;
         let page = self
             .current_page()
             .ok_or_else(|| why(key!("reason-no-page"), &[]))?;

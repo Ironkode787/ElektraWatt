@@ -992,6 +992,59 @@ fn a_symbol_without_a_letter_on_another_grid_leaves_no_new_page() {
     shell.shutdown();
 }
 
+/// FT-3068: Test on a page (`symbol.scratch`) and a script's `symbol.place` refuse a symbol whose category has no
+/// letter code with Place's words (`reason-letter-needed`) instead of giving it `U`, leave no stray page behind, and
+/// accept an explicit `letter` parameter.
+#[test]
+fn test_on_a_page_and_symbol_place_refuse_a_symbol_without_a_letter_code() {
+    let tmp = Tmp::new("symbol-test-no-letter");
+    let mut shell = tmp.empty_shell(Mode::Headless);
+    done(
+        &mut shell,
+        "file.new",
+        json!({"dir": tmp.0.join("project.ew"), "template": "builtin"}),
+    );
+    drawn(&mut shell, "Unlisted block");
+    let file = tmp.0.join("unlisted.json");
+    done(&mut shell, "symbol.export", json!({"file": file}));
+    let mut doc: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    doc["function"]["category"] = json!(["Unlisted", "Generic", "Generic"]);
+    std::fs::write(&file, doc.to_string()).unwrap();
+    done(&mut shell, "parts.import", json!({"path": file, "discard": true}));
+    let pages = shell.page_labels().len();
+    // Both Test on a page and symbol.place refuse with Place's words and create no page or U device.
+    assert_eq!(
+        shell.dispatch("symbol.scratch", &json!({})),
+        Outcome::refused(ew_viewmodel::key!("reason-letter-needed"))
+    );
+    assert_eq!(shell.page_labels().len(), pages);
+    assert_eq!(
+        shell.dispatch("symbol.place", &json!({"x": 40, "y": 40})),
+        Outcome::refused(ew_viewmodel::key!("reason-letter-needed"))
+    );
+    assert_eq!(shell.page_labels().len(), pages);
+    // An explicit letter places the test copy with that letter, never U.
+    done(
+        &mut shell,
+        "symbol.place",
+        json!({"x": 40, "y": 40, "letter": "K"}),
+    );
+    assert!(
+        tables(&shell).cps.iter().any(|cp| cp.label.contains("K1:")),
+        "{:?}",
+        tables(&shell).cps
+    );
+    done(&mut shell, "parts.new_symbol", json!({"like": "hand"}));
+    done(&mut shell, "symbol.scratch", json!({"letter": "M"}));
+    assert_eq!(shell.page_labels().len(), pages + 1);
+    assert!(
+        tables(&shell).cps.iter().any(|cp| cp.label.contains("M1:")),
+        "{:?}",
+        tables(&shell).cps
+    );
+    shell.shutdown();
+}
+
 /// A symbol file that cannot be read and a drawing that cannot be written are said in the window's words, never in the
 /// operating system's: a symbol file that is no JSON names its line and column in them.
 #[test]
