@@ -763,7 +763,8 @@ fn location_on_the_none_group_gives_its_devices_a_cabinet_in_one_step() {
 }
 
 /// Through the grid: -102F1's Locked row, its Position row's refusals in words (a text that does not read, and one
-/// the command refuses, the old value kept), and R1's Length row.
+/// the command refuses, the old value kept), and R1's Length row. What is typed for a hole and for cable glands is
+/// read as every length is: a number that reads two ways, or none, places nothing.
 #[test]
 fn rows_commit_from_the_properties_grid() {
     let tmp = Tmp::new("ps5");
@@ -829,6 +830,27 @@ fn rows_commit_from_the_properties_grid() {
         json!({"row": "carrier/derived.length", "value": "600"}),
     );
     assert_eq!(row_text(&s, "carrier/derived.length"), "600 mm");
+    let holes = panel(&s).features.len();
+    let two_ways = "\u{201c}1,000\u{201d} can mean 1000 or 1. Type the one you mean.";
+    for (action, params, said) in [
+        (
+            "layout.feature_add",
+            json!({"kind": "fixing", "size": "M5", "x": "1,000", "y": "50"}),
+            two_ways,
+        ),
+        ("layout.glands_place", json!({"x": "1,000", "y": "20"}), two_ways),
+        (
+            "layout.glands_place",
+            json!({"x": "20", "y": "far"}),
+            "Type a length in millimetres, such as 370",
+        ),
+    ] {
+        let Outcome::Failed { message } = s.dispatch(action, &params) else {
+            panic!("{action} {params}: refused")
+        };
+        assert_eq!(message, said, "{action} {params}");
+    }
+    assert_eq!(panel(&s).features.len(), holes);
     s.shutdown();
 }
 

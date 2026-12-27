@@ -305,7 +305,9 @@ impl Session {
             }
             // The outer diameter's one home is the cable section (doc 12 §3.9); an older part's technical value goes.
             if draft.new || draft.cable.diameter != held_cable.diameter {
-                let diameter = crate::output::parse_mm(&draft.cable.diameter)
+                // Its field asked which number is meant where it was typed (`check_diameter`).
+                let diameter = crate::output::read_mm(&draft.cable.diameter, None)
+                    .ok()
                     .filter(|n| *n > 0)
                     .and_then(|n| i64::try_from(n).ok())
                     .map(ew_units::Nm);

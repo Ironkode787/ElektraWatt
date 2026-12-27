@@ -168,17 +168,15 @@ impl Area<State> {
         // A part is no project's: what is typed for it goes by the window's decimal mark.
         let comma = strings::LengthOf::Library.comma();
         let at = match p.get("at") {
-            Some(Value::String(typed)) => {
-                if let Some(why) = ew_api::output::two_readings(typed, comma) {
+            Some(Value::String(typed)) => match ew_api::output::read_mm(typed, Some(comma)) {
+                Ok(nm) => Some(nm as f64 / 1e6),
+                Err(ew_api::output::TypedRefusal::TwoWays(why)) => {
                     return Outcome::Failed {
                         message: crate::shell::tools::rejected_words(&why),
                     };
                 }
-                match ew_api::output::parse_mm(typed) {
-                    Some(nm) => Some(nm as f64 / 1e6),
-                    None => return crate::shell::failed(key!("symbol-prop-invalid"), &[]),
-                }
-            }
+                Err(_) => return crate::shell::failed(key!("symbol-prop-invalid"), &[]),
+            },
             at => at.and_then(Value::as_f64),
         };
         let in_box = self

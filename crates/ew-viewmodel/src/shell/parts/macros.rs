@@ -24,7 +24,10 @@ use crate::shell::parts::dialogs::PartsCardOrigin;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use ew_api::output::{LibraryCopyDetail, MacroDetail, MacroThumbnail, NavRole, NavTable, PageRow, Uuid};
+use ew_api::output::{
+    LibraryCopyDetail, MacroDetail, MacroThumbnail, NavRole, NavTable, PageRow, TypedRefusal, Uuid,
+    read_degrees, read_mm,
+};
 use ew_api::{AnyCommand, InsertAt, MacroScope, MacroSpec, MacroValues, Submit};
 use ew_units::{Nm, Orient2, Pt2};
 use serde_json::{Map, Value, json};
@@ -190,14 +193,13 @@ fn slots_value(text: &str, comma: bool) -> Result<Option<Value>, ew_api::Text> {
                 let (Some(xt), Some(yt)) = (tokens.next(), tokens.next()) else {
                     return Ok(None);
                 };
-                let (Some(x), Some(y)) = (ew_api::output::parse_mm(xt), ew_api::output::parse_mm(yt)) else {
-                    return Ok(None);
-                };
-                for tok in [xt, yt] {
-                    if let Some(why) = ew_api::output::two_readings(tok, comma) {
+                let (x, y) = match (read_mm(xt, Some(comma)), read_mm(yt, Some(comma))) {
+                    (Ok(x), Ok(y)) => (x, y),
+                    (Err(TypedRefusal::TwoWays(why)), _) | (_, Err(TypedRefusal::TwoWays(why))) => {
                         return Err(why);
                     }
-                }
+                    _ => return Ok(None),
+                };
                 let (Ok(x), Ok(y)) = (i64::try_from(x), i64::try_from(y)) else {
                     return Ok(None);
                 };
@@ -206,13 +208,12 @@ fn slots_value(text: &str, comma: bool) -> Result<Option<Value>, ew_api::Text> {
                 let Some(at) = tokens.next() else {
                     return Ok(None);
                 };
-                // Degrees to millidegrees, through the millimetre reading's six fraction digits.
-                let Some(micro) = ew_api::output::parse_mm(at) else {
-                    return Ok(None);
+                // Degrees to millidegrees, through the reading's six fraction digits.
+                let micro = match read_degrees(at, Some(comma)) {
+                    Ok(micro) => micro,
+                    Err(TypedRefusal::TwoWays(why)) => return Err(why),
+                    Err(_) => return Ok(None),
                 };
-                if let Some(why) = ew_api::output::two_readings(at, comma) {
-                    return Err(why);
-                }
                 if micro % 1000 != 0 {
                     return Ok(None);
                 }
@@ -1116,16 +1117,13 @@ impl Area<State> {
                 None | Some(Value::Null) => Ok(None),
                 Some(Value::Number(n)) => Ok(n.as_f64().filter(|v| v.is_finite())),
                 Some(Value::String(t)) if t.trim().is_empty() => Ok(None),
-                Some(Value::String(t)) => {
-                    if let Some(why) = ew_api::output::two_readings(t, of.comma()) {
-                        return Err(Outcome::Failed {
-                            message: crate::shell::tools::rejected_words(&why),
-                        });
-                    }
-                    ew_api::output::parse_mm(t)
-                        .map(|nm| Some(nm as f64 / 1e6))
-                        .ok_or_else(|| failed(key!("error-bad-param"), &[name]))
-                }
+                Some(Value::String(t)) => match read_mm(t, Some(of.comma())) {
+                    Ok(nm) => Ok(Some(nm as f64 / 1e6)),
+                    Err(TypedRefusal::TwoWays(why)) => Err(Outcome::Failed {
+                        message: crate::shell::tools::rejected_words(&why),
+                    }),
+                    Err(_) => Err(failed(key!("error-bad-param"), &[name])),
+                },
                 Some(_) => Err(failed(key!("error-bad-param"), &[name])),
             }
         };

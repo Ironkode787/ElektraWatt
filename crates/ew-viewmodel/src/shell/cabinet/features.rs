@@ -5,12 +5,14 @@
 //! of a hole by hand on the focused panel page's surface, and Hole tables (`lists.holes`), the project's hole table.
 
 use ew_api::commands::{AddFeature, PlaceGlands};
-use ew_api::output::Id;
+use ew_api::output::{Id, TypedRefusal, read_mm};
 use ew_units::{Nm, Pt2};
 use serde_json::{Map, Value, json};
 
 use super::State;
 use crate::key;
+use crate::shell::forms::given_text;
+use crate::shell::tools::rejected_words;
 use crate::shell::whole::Area;
 use crate::shell::{Mode, Outcome, failed, string_param};
 use crate::strings;
@@ -92,9 +94,14 @@ impl Area<State> {
             };
             return self.open_dialog(crate::shell::Dialog::Form(form));
         };
-        let coord = |name: &str| text(name).and_then(ew_api::output::parse_mm);
-        let (Some(x), Some(y)) = (coord(X), coord(Y)) else {
-            return self.form_failed(ACTION, strings::text(key!("feature-form-xy")).to_owned());
+        let comma = strings::LengthOf::project(Some(session)).comma();
+        let coord = |name: &str| read_mm(text(name).unwrap_or_default(), Some(comma));
+        let (x, y) = match (coord(X), coord(Y)) {
+            (Ok(x), Ok(y)) => (x, y),
+            (Err(TypedRefusal::TwoWays(why)), _) | (_, Err(TypedRefusal::TwoWays(why))) => {
+                return self.form_failed(ACTION, rejected_words(&why));
+            }
+            _ => return self.form_failed(ACTION, strings::text(key!("feature-form-xy")).to_owned()),
         };
         let (u, v) = session.surface_measured(tables.surface, (x, y));
         let (Ok(u), Ok(v)) = (i64::try_from(u), i64::try_from(v)) else {
@@ -115,7 +122,7 @@ impl Area<State> {
     /// the focused panel page's surface, a row to the right from `x`, `y` mm measured from the surface's datum (absent:
     /// where `Session::gland_start` starts it, clear of the edge and of the glands placed), or from the sheet point
     /// `x_mm`, `y_mm` where Unplaced devices drops them (`gland_place::drop_at`). Refused in words as the command
-    /// refuses.
+    /// refuses, and where `x` or `y` is given and does not read.
     pub(crate) fn act_layout_glands_place(&mut self, p: &Map<String, Value>) -> Outcome {
         let text = |name: &str| {
             p.get(name)
@@ -127,8 +134,25 @@ impl Area<State> {
             Ok(at) => at,
             Err(out) => return out,
         };
-        let mm = |name: &str| text(name).and_then(ew_api::output::parse_mm);
-        self.glands_place(text("cables"), dropped, (mm("x"), mm("y")))
+        let comma = strings::LengthOf::project(self.project_session()).comma();
+        let mm = |name: &str| -> Result<Option<i128>, Outcome> {
+            let Some(typed) = given_text(p, name)?.filter(|t| !t.is_empty()) else {
+                return Ok(None);
+            };
+            read_mm(&typed, Some(comma))
+                .map(Some)
+                .map_err(|e| Outcome::Failed {
+                    message: match e {
+                        TypedRefusal::TwoWays(why) => rejected_words(&why),
+                        _ => strings::text(key!("layout-measure-unread")).to_owned(),
+                    },
+                })
+        };
+        let measured = match (mm(X), mm(Y)) {
+            (Ok(x), Ok(y)) => (x, y),
+            (Err(out), _) | (_, Err(out)) => return out,
+        };
+        self.glands_place(text("cables"), dropped, measured)
     }
 
     /// The cables of `list` (references separated by commas; absent: every gland that waits in the cabinet of the

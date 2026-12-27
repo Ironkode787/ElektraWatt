@@ -299,17 +299,16 @@ fn check_diameter(typed: &str, opened: &str, comma: Option<bool>) -> Option<Draf
     if t.is_empty() {
         return None;
     }
-    if let Some(why) = (comma.filter(|_| typed != opened)).and_then(|c| crate::output::two_readings(t, c)) {
-        return Some(said(field, why));
-    }
-    match crate::output::parse_mm(t) {
-        None => Some(message(field, key!("error-part-length"), &[t])),
-        Some(n) if n <= 0 => {
+    // A diameter left as the sheet was opened with it is nothing a person typed now.
+    match crate::output::read_mm(t, comma.filter(|_| typed != opened)) {
+        Err(crate::output::TypedRefusal::TwoWays(why)) => Some(said(field, why)),
+        Err(_) => Some(message(field, key!("error-part-length"), &[t])),
+        Ok(n) if n <= 0 => {
             let declared = ew_derive::part_fields::field("sections.cable.outer_diameter")
                 .expect("the cable's outer diameter is declared");
             Some(crate::part_rows::not_above_zero(field, declared))
         }
-        Some(_) => None,
+        Ok(_) => None,
     }
 }
 

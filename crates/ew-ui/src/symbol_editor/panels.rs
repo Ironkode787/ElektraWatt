@@ -297,14 +297,15 @@ fn sheet_row(
                 );
             }
             RowValue::Mm(v) | RowValue::Degrees(v) => {
-                let (speed, most) = match r.value {
-                    RowValue::Degrees(_) => (1.0, 360.0),
-                    _ => (0.5, 1_000_000.0),
+                let (speed, most, read): (f64, f64, fn(&str, Option<bool>) -> _) = match r.value {
+                    RowValue::Degrees(_) => (1.0, 360.0, ew_viewmodel::ew_api::output::read_degrees),
+                    _ => (0.5, 1_000_000.0, ew_viewmodel::ew_api::output::read_mm),
                 };
                 let look = NumberLook {
                     speed,
                     range: -most..=most,
                     varies: varies(),
+                    read,
                 };
                 let field = Field::DrawingNumber { row, of, own };
                 number_field(ui, shell, events, (field, &name), *v, look);

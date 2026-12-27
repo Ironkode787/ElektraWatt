@@ -485,23 +485,21 @@ pub(in crate::shell) fn text<'a>(p: &'a Map<String, Value>, key: &str) -> &'a st
 }
 
 /// The coordinate `name` of `p` in nanometres: a number of millimetres, or a length typed as every typed length is
-/// read (`parse_mm`), within a kilometre of the origin.
+/// read (`read_mm`), within a kilometre of the origin.
 pub(in crate::shell) fn nm(p: &Map<String, Value>, name: &str) -> Result<i64, Why> {
     const LIMIT_NM: f64 = 1_000_000.0 * 1_000_000.0;
-    // A symbol is no project's: what is typed for it goes by the window's decimal mark.
-    if let Some(typed) = p.get(name).and_then(Value::as_str)
-        && let Some(why) = ew_api::output::two_readings(typed, strings::LengthOf::Library.comma())
-    {
-        return Err(why);
+    let value = match p.get(name) {
+        // A symbol is no project's: what is typed for it goes by the window's decimal mark.
+        Some(Value::String(typed)) => {
+            match ew_api::output::read_mm(typed, Some(strings::LengthOf::Library.comma())) {
+                Ok(nm) => Some(nm as f64),
+                Err(ew_api::output::TypedRefusal::TwoWays(why)) => return Err(why),
+                Err(_) => None,
+            }
+        }
+        v => v.and_then(Value::as_f64).map(|mm| mm * 1_000_000.0),
     }
-    let value = p
-        .get(name)
-        .and_then(|v| {
-            v.as_f64()
-                .map(|mm| mm * 1_000_000.0)
-                .or_else(|| ew_api::output::parse_mm(v.as_str()?).map(|nm| nm as f64))
-        })
-        .ok_or_else(|| why(key!("symbol-coordinate-required"), &[]))?;
+    .ok_or_else(|| why(key!("symbol-coordinate-required"), &[]))?;
     if !value.is_finite() || value.abs() > LIMIT_NM {
         return Err(why(key!("symbol-geometry-limit"), &[]));
     }

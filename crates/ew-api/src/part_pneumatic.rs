@@ -65,7 +65,7 @@ impl PartSheet {
     /// and the size is empty, the sentence that says how a type is read. `None` elsewhere.
     pub fn type_says(&self, path: &str) -> Option<crate::Text> {
         let (text, reading) = self.type_reading()?;
-        let size = crate::output::parse_mm(self.row_text(path)?);
+        let size = crate::output::read_mm(self.row_text(path)?, None).ok();
         match reading {
             Some(sizes) => {
                 let read = at(path, sizes)?;
@@ -126,7 +126,7 @@ impl PartSheet {
     /// What row `row` of the table Ports is by its texts (doc 11 §2.8 rules 1 and 2), its size as far as it reads.
     fn port_row(&self, row: usize) -> Option<PortEnd> {
         let text = |member: &str| self.port_text(row, member).filter(|t| !t.is_empty());
-        let mm = |member: &str| i64::try_from(crate::output::parse_mm(text(member)?)?).ok();
+        let mm = |member: &str| i64::try_from(crate::output::read_mm(text(member)?, None).ok()?).ok();
         let word = text("connection").and_then(|w| serde_json::from_value(json!(w)).ok());
         let data = FluidPortData {
             designation: text("designation").unwrap_or("?").parse().ok()?,
@@ -334,7 +334,9 @@ impl Session {
         }
         let nm = |s: Option<(u32, u32)>, path| s.and_then(|s| at(path, s)).map(|v| i128::from(v) * MM);
         for path in [PISTON, STROKE] {
-            let held = draft.row_text(path).and_then(crate::output::parse_mm);
+            let held = draft
+                .row_text(path)
+                .and_then(|t| crate::output::read_mm(t, None).ok());
             if (held.is_none() || held == nm(before, path)) && held != nm(sizes, path) {
                 let read = sizes
                     .and_then(|s| at(path, s))

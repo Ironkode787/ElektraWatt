@@ -39,19 +39,14 @@ fn rect_input(text: &str, comma: Option<bool>) -> Option<Result<Value, InputErro
     let (x, y) = point_place(place)?;
     let (w, h) = size.split_once(['×', 'x'])?;
     let bad = || invalid(text!("refusal-input-rect", t));
-    if let Some(why) = comma.and_then(|c| [x, y, w, h].iter().find_map(|s| two_readings(s, c))) {
-        return Some(Err(invalid(why)));
-    }
-    let nm = |s: &str| parse_nm(s, None).ok().and_then(|v| v.as_i64());
-    Some(match (nm(x), nm(y), nm(w), nm(h)) {
-        (Some(x), Some(y), Some(w), Some(h)) if w > 0 && h > 0 => {
-            match (x.checked_add(w), y.checked_add(h)) {
-                (Some(x2), Some(y2)) => Ok(serde_json::json!([[x, y], [x2, y2]])),
-                _ => Err(bad()),
-            }
-        }
-        _ => Err(bad()),
-    })
+    let nm = |s: &str| typed_nm(s, comma, bad);
+    let read = || Ok((nm(x)?, nm(y)?, nm(w)?, nm(h)?));
+    Some(
+        read().and_then(|(x, y, w, h)| match (x.checked_add(w), y.checked_add(h)) {
+            (Some(x2), Some(y2)) if w > 0 && h > 0 => Ok(serde_json::json!([[x, y], [x2, y2]])),
+            _ => Err(bad()),
+        }),
+    )
 }
 
 /// A point's two coordinates as [`point_text`] shows them in either decimal mark: separated by a semicolon (`20; 15,5`),
@@ -65,15 +60,11 @@ fn point_place(place: &str) -> Option<(&str, &str)> {
 fn point_input(text: &str, comma: Option<bool>) -> Result<Value, InputError> {
     let t = text.trim();
     let place = t.strip_suffix("mm").unwrap_or(t);
-    let nm = |s: &str| parse_nm(s, None).ok().and_then(|v| v.as_i64());
     let bad = || invalid(text!("refusal-input-point", t));
     let (x, y) = point_place(place).ok_or_else(bad)?;
-    if let Some(why) = comma.and_then(|c| two_readings(x, c).or_else(|| two_readings(y, c))) {
-        return Err(invalid(why));
-    }
     Ok(serde_json::json!([
-        nm(x).ok_or_else(bad)?,
-        nm(y).ok_or_else(bad)?
+        typed_nm(x, comma, bad)?,
+        typed_nm(y, comma, bad)?
     ]))
 }
 
@@ -349,15 +340,13 @@ pub(crate) fn csa_reads_two_ways(text: &str, comma: Option<bool>) -> Option<crat
     }
 }
 
-/// A length typed as [`parse_mm`](crate::output::parse_mm) reads it, as whole nanometres.
-fn parse_nm(text: &str, comma: Option<bool>) -> Result<Value, InputError> {
-    if let Some(why) = comma.and_then(|c| two_readings(text, c)) {
-        return Err(invalid(why));
+/// A length typed as [`read_mm`](crate::output::read_mm) reads it, as whole nanometres; `bad` words a text that is no
+/// length, a number that reads two ways keeps the words that ask which is meant.
+fn typed_nm(text: &str, comma: Option<bool>, bad: impl Fn() -> InputError) -> Result<i64, InputError> {
+    match crate::output::read_mm(text, comma) {
+        Err(crate::output::TypedRefusal::TwoWays(why)) => Err(invalid(why)),
+        read => read.ok().and_then(|nm| i64::try_from(nm).ok()).ok_or_else(bad),
     }
-    crate::output::parse_mm(text)
-        .and_then(|nm| i64::try_from(nm).ok())
-        .map(Value::from)
-        .ok_or_else(|| invalid(text!("refusal-input-mm", text.trim())))
 }
 
 /// The colour of one wire as a person types it ([`crate::window::wire_colour`]), by the project's company codes and its
@@ -501,8 +490,11 @@ pub(crate) fn parse_input(
             value,
             notes: Vec::new(),
         }),
-        FieldType::Nm => parse_nm(text, cx.typed_comma()).map(|value| ParsedInput {
-            value,
+        FieldType::Nm => typed_nm(text, cx.typed_comma(), || {
+            invalid(text!("refusal-input-mm", text.trim()))
+        })
+        .map(|nm| ParsedInput {
+            value: Value::from(nm),
             notes: Vec::new(),
         }),
         FieldType::Point => point_input(text, cx.typed_comma()).and_then(plain),

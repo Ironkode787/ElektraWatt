@@ -16,7 +16,7 @@ use crate::output::fields::{
     FieldChoice, FieldType, InputError, ParsedInput, catalogue_kind, choices, field_catalogue, spec_of,
 };
 use crate::output::table_edit::{Seg, segments};
-use crate::output::{asked, two_readings};
+use crate::output::asked;
 
 impl Session {
     /// The parse rules of doc 16 §6.3 for the row `row_path` of `kind` (list indices allowed), of a text a person
@@ -291,7 +291,7 @@ pub(crate) fn plc_slot_input(t: &str) -> Result<ParsedInput, InputError> {
 }
 
 /// A cable's length source typed as the lists and the field print it: a length with its unit or the number alone in
-/// metres (`12.5 m`, `12,5`, `1250 mm`; read as [`parse_mm`](crate::output::parse_mm) reads a length) is a manual length, `missing` or the lists' words for a missing length in a shipped
+/// metres (`12.5 m`, `12,5`, `1250 mm`; read as [`read_metres`](crate::output::read_metres) reads a length) is a manual length, `missing` or the lists' words for a missing length in a shipped
 /// language none, `from part` or the lists' words for it the part's. `None` for anything else, which the field's own type reads.
 fn cable_length_input(text: &str, comma: Option<bool>) -> Option<Result<ParsedInput, InputError>> {
     use ew_schema::LengthSource;
@@ -324,18 +324,13 @@ fn cable_length_input(text: &str, comma: Option<bool>) -> Option<Result<ParsedIn
     if number.is_empty() || !number.chars().all(|c| c.is_ascii_digit() || c == '.' || c == ',') {
         return None;
     }
-    if let Some(why) = comma.and_then(|c| two_readings(t, c)) {
-        return Some(Err(InputError::Invalid(why)));
-    }
     // The number alone is metres; the one reader of a typed length reads the rest.
-    let typed = if number.len() == lower.len() {
-        format!("{t} m")
-    } else {
-        t.to_owned()
-    };
-    match crate::output::parse_mm(&typed).and_then(|nm| i64::try_from(nm).ok()) {
-        Some(nm) => plain(LengthSource::Manual(Nm(nm))),
-        None => Some(Err(InputError::Invalid(text!("refusal-input-metres", t)))),
+    match crate::output::read_metres(t, comma) {
+        Err(crate::output::TypedRefusal::TwoWays(why)) => Some(Err(InputError::Invalid(why))),
+        read => match read.ok().and_then(|nm| i64::try_from(nm).ok()) {
+            Some(nm) => plain(LengthSource::Manual(Nm(nm))),
+            None => Some(Err(InputError::Invalid(text!("refusal-input-metres", t)))),
+        },
     }
 }
 

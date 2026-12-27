@@ -2371,7 +2371,8 @@ fn rendered(
 /// A size of a part as typed (`35`, `35 mm`, `3,5 cm`) as its number of millimetres in the window's mark; `None` where
 /// it does not read as a length.
 fn size_number(text: &str) -> Option<String> {
-    ew_viewmodel::ew_api::output::parse_mm(text).map(|nm| strings::mm(nm, strings::LengthOf::Library))
+    let read = ew_viewmodel::ew_api::output::read_mm(text, None);
+    read.ok().map(|nm| strings::mm(nm, strings::LengthOf::Library))
 }
 
 /// A size of a part with its unit, said once: [`size_number`] in millimetres; a text that does not read stands as typed.

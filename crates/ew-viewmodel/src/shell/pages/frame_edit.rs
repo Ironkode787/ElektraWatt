@@ -1399,11 +1399,11 @@ impl Area<State> {
             ("both", "drawn") => grid.drawn = Some(value.as_bool().unwrap_or(text == "true")),
             ("both", "block_height") => {
                 let comma = strings::LengthOf::project(self.project.as_ref().map(|p| &p.session)).comma();
-                if let Some(why) = ew_api::output::two_readings(&text, comma) {
-                    return Some(self.failed_under_row(key.clone(), why));
-                }
-                match ew_api::output::parse_mm(&text) {
-                    Some(nm) if nm >= i128::from(ew_api::MIN_CELL.0) => {
+                match ew_api::output::read_mm(&text, Some(comma)) {
+                    Err(ew_api::output::TypedRefusal::TwoWays(why)) => {
+                        return Some(self.failed_under_row(key.clone(), why));
+                    }
+                    Ok(nm) if nm >= i128::from(ew_api::MIN_CELL.0) => {
                         grid.title_block_height = i64::try_from(nm).ok().map(ew_units::Nm);
                     }
                     _ => return Some(refuse(self, key!("error-frame-block-height"))),

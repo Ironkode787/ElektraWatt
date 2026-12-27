@@ -74,33 +74,23 @@ pub struct Sheet {
 
 impl Sheet {
     /// `value` for the row `key`: a number a person typed (`12,5`, `1.2 cm`, `90`) as the number the row holds, any
-    /// other value as it is. Refused in words: a text that is no number the row can hold, or a length that reads two ways
-    /// in the window's decimal mark.
+    /// other value as it is. Refused in words: a text that is no number the row can hold, or a number that reads two
+    /// ways in the window's decimal mark.
     pub(in crate::shell) fn typed(&self, key: &str, value: Value) -> Result<Value, Why> {
         let row = self.rows.iter().find(|r| r.key == key).map(|r| &r.value);
         let invalid = || why(key!("symbol-prop-invalid"), &[]);
-        let number: f64 = match (row, value.as_str()) {
-            (Some(RowValue::Mm(_)), Some(text)) => {
-                let mm = ew_api::output::parse_mm(text).ok_or_else(invalid)? as f64 / 1e6;
-                if let Some(why) = ew_api::output::two_readings(text, strings::LengthOf::Library.comma()) {
-                    return Err(why);
-                }
-                mm
-            }
-            (Some(RowValue::Degrees(_)), Some(text)) => {
-                let raw = text.trim();
-                let body = raw.strip_suffix('°').unwrap_or(raw).trim();
-                let deg: f64 = body.replace(',', ".").parse().map_err(|_| invalid())?;
-                if let Some(why) = ew_api::output::two_readings(raw, strings::LengthOf::Library.comma()) {
-                    return Err(why);
-                }
-                deg
-            }
+        let (read, most): (fn(&str, Option<bool>) -> _, f64) = match row {
+            Some(RowValue::Mm(_)) => (ew_api::output::read_mm, 1_000_000.0),
+            Some(RowValue::Degrees(_)) => (ew_api::output::read_degrees, 360.0),
             _ => return Ok(value),
         };
-        let most = match row {
-            Some(RowValue::Degrees(_)) => 360.0,
-            _ => 1_000_000.0,
+        let Some(text) = value.as_str() else {
+            return Ok(value);
+        };
+        let number = match read(text, Some(strings::LengthOf::Library.comma())) {
+            Ok(millionths) => millionths as f64 / 1e6,
+            Err(ew_api::output::TypedRefusal::TwoWays(why)) => return Err(why),
+            Err(_) => return Err(invalid()),
         };
         // Not a comparison that a not-a-number passes.
         (number.abs() <= most).then(|| json!(number)).ok_or_else(invalid)
@@ -1561,5 +1551,9 @@ mod tests {
         assert_eq!(sheet.typed("angle", json!(own)), Ok(json!(1.5)));
         assert_eq!(sheet.typed("angle", json!("22,5°")), Ok(json!(22.5)));
         assert_eq!(sheet.typed("angle", json!("22.5°")), Ok(json!(22.5)));
+        assert_eq!(
+            sheet.typed("angle", json!("1e2")),
+            Err(why(key!("symbol-prop-invalid"), &[]))
+        );
     }
 }

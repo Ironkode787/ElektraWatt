@@ -14,6 +14,7 @@
 use egui::text::{CCursor, CCursorRange};
 use egui::text_edit::TextEditState;
 use egui::{DragValue, Id, Key, Modifiers, Response, TextEdit, Ui};
+use ew_viewmodel::ew_api::output::TypedRefusal;
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::shell::typed::{Field, LeftBy};
 use ew_viewmodel::wizard::{FieldKind, Step};
@@ -364,6 +365,8 @@ pub(crate) struct NumberLook<'a> {
     pub(crate) range: std::ops::RangeInclusive<f64>,
     /// What an empty field says: the values differ.
     pub(crate) varies: &'a str,
+    /// The reader of what is typed in it, which the arrow keys step from.
+    pub(crate) read: fn(&str, Option<bool>) -> Result<i128, TypedRefusal>,
 }
 
 /// A number that is typed in as a typed field, or dragged: a drag gives the number at its end, never per frame. `None`
@@ -398,10 +401,15 @@ pub(crate) fn number_field(
                 i.count_and_consume_key(Modifiers::NONE, Key::ArrowUp) as f64
                     - i.count_and_consume_key(Modifiers::NONE, Key::ArrowDown) as f64
             });
-            let stepped = (steps != 0.0).then(|| {
-                let now = shell.typed_in(&field).map_or(shown.as_str(), |t| &t.text);
-                let now = now.trim().replace(',', ".").parse().unwrap_or(value);
-                let now = (now + steps * look.speed).clamp(*look.range.start(), *look.range.end());
+            // A text the reader refuses (a number that reads two ways) is not stepped: it stays as typed, to be refused
+            // in words where it is given.
+            let typed = shell.typed_in(&field).map_or(shown.as_str(), |t| &t.text).trim();
+            let from = match typed {
+                "" => Some(value),
+                typed => ((look.read)(typed, Some(comma)).ok()).map(|millionths| millionths as f64 / 1e6),
+            };
+            let stepped = from.filter(|_| steps != 0.0).map(|from| {
+                let now = (from + steps * look.speed).clamp(*look.range.start(), *look.range.end());
                 number_text(now, comma)
             });
             TypedField::new(field, name, &shown)
@@ -517,7 +525,8 @@ mod tests {
     }
 
     /// A slow drag of one point per frame moves a number (egui keeps the precise value between frames), and the number
-    /// is given once, at the drag's end.
+    /// is given once, at the drag's end. The arrow keys step what is typed as the field reads it; a number that reads
+    /// two ways stays as typed.
     #[test]
     fn a_slow_drag_of_a_number_moves_it_and_gives_it_once_at_its_end() {
         let mut d = Drawn::new();
@@ -531,6 +540,7 @@ mod tests {
                 speed: 0.5,
                 range: -100.0..=100.0,
                 varies: "",
+                read: ew_viewmodel::ew_api::output::read_mm,
             };
             number_field(ui, shell, events, (field, "x"), Some(0.0), look);
         };
@@ -552,6 +562,30 @@ mod tests {
         assert_eq!(d.given.len(), 1);
         let value: f64 = d.given[0].parse().expect("a number");
         assert!(value >= 10.0, "a slow drag stalls: {value}");
+
+        let field = Field::DrawingNumber {
+            row: "x".to_owned(),
+            of: String::new(),
+            own: false,
+        };
+        let up = || egui::Event::Key {
+            key: Key::ArrowUp,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        for (typed, stepped) in [
+            ("2", "2.5"),
+            ("1.5 cm", "15.5"),
+            ("1,500", "1,500"),
+            ("1e2", "1e2"),
+        ] {
+            d.shell.type_text(field.clone(), typed, "x");
+            d.frame(vec![up()], &number);
+            let held = d.shell.typed_in(&field).map(|t| t.text.as_str());
+            assert_eq!(held, Some(stepped), "{typed}");
+        }
     }
 
     /// In a drawing's text Shift+Enter starts a new line and Enter alone gives the text with it.

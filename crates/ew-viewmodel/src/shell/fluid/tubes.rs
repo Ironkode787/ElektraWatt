@@ -668,17 +668,17 @@ impl Area<State> {
         };
         if let Some(text) = cut {
             let comma = strings::LengthOf::project(self.project_session()).comma();
-            if let Some(why) = ew_api::output::two_readings(&text, comma) {
-                return self.form_failed(action, crate::shell::tools::rejected_words(&why));
-            }
-            match ew_api::output::parse_mm(&text).filter(|nm| *nm >= 0) {
-                Some(0) => {
+            match ew_api::output::read_mm(&text, Some(comma)) {
+                Err(ew_api::output::TypedRefusal::TwoWays(why)) => {
+                    return self.form_failed(action, crate::shell::tools::rejected_words(&why));
+                }
+                Ok(0) => {
                     fluid.remove("cut_allowance");
                 }
-                Some(nm) => {
+                Ok(nm) if nm > 0 => {
                     fluid.insert("cut_allowance".into(), json!(nm));
                 }
-                None => return self.form_failed(action, strings::render(&FluidRefusal::CutAllowance.text())),
+                _ => return self.form_failed(action, strings::render(&FluidRefusal::CutAllowance.text())),
             }
         }
         // The leakage allowance and the load share warned above (doc 11 §5.7 rule 14): per cent, "%" after the number
@@ -871,14 +871,17 @@ impl Area<State> {
             };
             let typed = cell(length_column);
             let comma = strings::LengthOf::project(self.project_session()).comma();
-            if let Some(why) = ew_api::output::two_readings(&typed, comma) {
-                return Err(
-                    self.form_failed(FLUID_SETTINGS.action, crate::shell::tools::rejected_words(&why))
-                );
-            }
-            let Some(length) = ew_api::output::parse_mm(&typed).filter(|nm| *nm > 0) else {
-                let why = strings::render(&FluidRefusal::EstimateLength.text());
-                return Err(self.form_failed(FLUID_SETTINGS.action, why));
+            let length = match ew_api::output::read_mm(&typed, Some(comma)) {
+                Ok(nm) if nm > 0 => nm,
+                read => {
+                    let why = match read {
+                        Err(ew_api::output::TypedRefusal::TwoWays(why)) => {
+                            crate::shell::tools::rejected_words(&why)
+                        }
+                        _ => strings::render(&FluidRefusal::EstimateLength.text()),
+                    };
+                    return Err(self.form_failed(FLUID_SETTINGS.action, why));
+                }
             };
             // A pair held already, in either order: said as the command says it, without the command's name.
             let held = |e: &Value| (e["a"] == a && e["b"] == b) || (e["a"] == b && e["b"] == a);

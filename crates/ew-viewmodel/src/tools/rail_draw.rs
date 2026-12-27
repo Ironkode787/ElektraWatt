@@ -395,10 +395,10 @@ fn said(key: Key<'static>) -> ew_api::Text {
 
 /// A length typed in millimetres for a panel, `comma` the project's decimal mark; else why it is none.
 pub(crate) fn typed_length(text: &str, comma: bool) -> Result<i128, ew_api::Text> {
-    match ew_api::output::two_readings(text, comma) {
-        Some(why) => Err(why),
-        None => ew_api::output::parse_mm(text).ok_or_else(|| said(key!("layout-measure-unread"))),
-    }
+    ew_api::output::read_mm(text, Some(comma)).map_err(|e| match e {
+        ew_api::output::TypedRefusal::TwoWays(why) => why,
+        _ => said(key!("layout-measure-unread")),
+    })
 }
 
 /// Resolves the armed start point from typed `start_x` / `start_y` (defaulting to `cursor`, else `(0, 0)` datum).

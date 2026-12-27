@@ -619,11 +619,7 @@ impl PartSheet {
     /// The front as Front view and holes previews it ([`ew_scene::panel::part_front`]): the width, height and shape as
     /// typed, the imported outline and every hole whose cells read; `None` without a width and a height.
     pub fn front_preview(&self) -> Option<(ew_dl::DisplayList, (ew_units::Nm, ew_units::Nm))> {
-        let mm = |path: &str| {
-            crate::output::parse_mm(&self.row(path)?.text)
-                .and_then(|n| i64::try_from(n).ok())
-                .map(ew_units::Nm)
-        };
+        let mm = |path: &str| mm_of(&self.row(path)?.text);
         let holes = self
             .table("mech.holes")
             .map(|t| {
@@ -763,9 +759,10 @@ fn hole_cell(item: &Value, member: &str) -> String {
     }
 }
 
-/// A length in millimetres as a cell holds it.
+/// A length in millimetres as a row or a cell holds it; a typed one was asked about where it was typed.
 fn mm_of(text: &str) -> Option<ew_units::Nm> {
-    crate::output::parse_mm(text)
+    crate::output::read_mm(text, None)
+        .ok()
         .and_then(|n| i64::try_from(n).ok())
         .map(ew_units::Nm)
 }
@@ -1207,21 +1204,21 @@ impl Session {
         // A length is millimetres as the layout's fields take them (`6,2`, `22.5`), at least zero, above zero where the
         // row asks it, which a length of 0 or less is told in words of its own; anything else is no length.
         if matches!(ty.inner(), FieldType::Nm) {
-            if let Some(why) = comma.and_then(|c| crate::output::two_readings(t, c)) {
-                return Err(said(field, why));
-            }
             let declared = ew_derive::part_fields::field(field);
             let no_length = || match declared.filter(|_| in_metres(field)) {
                 Some(f) => not_above_zero(field, f),
                 None => message(field, key!("error-part-length"), &[typed]),
             };
             // A field in metres reads a bare number as metres, a length with its unit as that length.
-            let metres = in_metres(field).then(|| crate::output::parse_mm(&format!("{typed} m")));
-            let n = metres
-                .flatten()
-                .or_else(|| crate::output::parse_mm(if in_metres(field) { typed } else { t }))
-                .and_then(|n| i64::try_from(n).ok())
-                .ok_or_else(no_length)?;
+            let read = if in_metres(field) {
+                crate::output::read_metres(typed, comma)
+            } else {
+                crate::output::read_mm(t, comma)
+            };
+            let n = match read {
+                Err(crate::output::TypedRefusal::TwoWays(why)) => return Err(said(field, why)),
+                read => (read.ok().and_then(|n| i64::try_from(n).ok())).ok_or_else(no_length)?,
+            };
             if n > 0 || (!positive && n == 0) {
                 return Ok(Value::from(n));
             }
@@ -1243,7 +1240,10 @@ impl Session {
                 if size.contains([',', ';']) {
                     return Err(message(field, key!("error-part-lengths-comma"), &[size]));
                 }
-                let n = crate::output::parse_mm(size).and_then(|n| i64::try_from(n).ok());
+                let n = match crate::output::read_mm(size, comma) {
+                    Err(crate::output::TypedRefusal::TwoWays(why)) => return Err(said(field, why)),
+                    read => read.ok().and_then(|n| i64::try_from(n).ok()),
+                };
                 match n {
                     Some(n) if n > 0 => out.push(Value::from(n)),
                     Some(_) => {

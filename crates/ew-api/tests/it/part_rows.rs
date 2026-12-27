@@ -992,7 +992,8 @@ fn a_field_says_its_unit_and_reads_a_value_typed_with_it() {
 /// part dialog's category still finds the part there. What he types is what Save writes.
 /// A size that must be above zero (doc 11 §2.6 rule 2) is told so in words of its own that name the field where 0 or
 /// less is typed, in either language: a cylinder's piston and stroke, a cable's outer diameter. A text that is no length
-/// is still no length, and a rodless cylinder's rod of 0 is a size.
+/// is still no length, and a rodless cylinder's rod of 0 is a size. A list of sizes is asked which number is meant as
+/// one size is.
 #[test]
 fn a_size_of_zero_or_less_is_told_it_is_a_length_larger_than_zero() {
     let s = common::new_project(7);
@@ -1022,6 +1023,11 @@ fn a_size_of_zero_or_less_is_told_it_is_a_length_larger_than_zero() {
     );
     s.set_draft_field(&mut d, "sections.fluid.cylinder.rod", "0")
         .expect("a rodless cylinder's rod");
+    d.comma = Some(true);
+    assert_eq!(
+        field_key(s.set_draft_field(&mut d, "sections.fluid.fitting.further_tubes", "6 1.000")),
+        "refusal-input-two-readings"
+    );
     let mut cable = s.new_part_draft().expect("a new part");
     s.set_draft_field(&mut cable, "kind", "cable").expect("a cable");
     assert_eq!(

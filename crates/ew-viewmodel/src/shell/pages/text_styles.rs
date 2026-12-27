@@ -394,10 +394,12 @@ impl Area<State> {
         };
         let mut style = or_return!(self.text_style_of(&key));
         if let Some(text) = or_return!(string_param(p, "height")) {
-            if let Some(why) = ew_api::output::two_readings(text, self.height_mark().comma()) {
-                return self.text_styles_refused(crate::shell::tools::rejected_words(&why));
-            }
-            let typed = ew_api::output::parse_mm(text).filter(|nm| *nm > 0);
+            let typed = match ew_api::output::read_mm(text, Some(self.height_mark().comma())) {
+                Err(ew_api::output::TypedRefusal::TwoWays(why)) => {
+                    return self.text_styles_refused(crate::shell::tools::rejected_words(&why));
+                }
+                read => read.ok().filter(|nm| *nm > 0),
+            };
             let Some(cap) = typed.and_then(|nm| i64::try_from(nm).ok()).map(Nm) else {
                 return self.text_styles_refused(strings::format(key!("error-text-style-height"), &[text]));
             };

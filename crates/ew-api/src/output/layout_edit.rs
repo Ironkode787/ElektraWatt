@@ -211,47 +211,63 @@ pub(super) fn comma(q: &Q) -> bool {
     )
 }
 
-/// A length typed in millimetres (`158`, `158.5`, `158,5`, `158 mm`) or with its unit `cm` or `m` (`35 cm`, `2 m`), with
-/// an optional sign: nm, or `None` for any other text. The program's one reader of a typed length: at most the digits
-/// of a nanometre (six fraction digits in millimetres, seven in centimetres, nine in metres) and at most
-/// [`ew_units::MAX_SAFE_INTEGER`] nm either way, so the value stays an exact JSON integer well inside the `Nm` range.
-pub fn parse_mm(text: &str) -> Option<i128> {
-    read_mm(text).ok()
-}
-
-/// Why a typed text is no length [`read_mm`] gives.
+/// Why a typed text gives no number.
 #[derive(Clone, PartialEq, Eq, Debug)]
-enum MmRefused {
-    /// The text does not read as a length.
-    NotALength,
-    /// It reads as a length longer than a project holds (beyond ±[`ew_units::MAX_SAFE_INTEGER`] nm).
+pub enum TypedRefusal {
+    /// The text does not read as a number of the kind asked.
+    Unread,
+    /// It reads as more than a project holds (beyond ±[`ew_units::MAX_SAFE_INTEGER`] nm).
     TooLong,
     /// Its number reads two ways to who typed it, in the words that ask which is meant.
     TwoWays(crate::Text),
 }
 
-/// [`read_mm`] of a length typed in the project `q` reads, refused where its number reads two ways.
-fn typed_mm(q: &Q, text: &str) -> Result<i128, MmRefused> {
-    match two_readings(text, comma(q)) {
-        Some(why) => Err(MmRefused::TwoWays(why)),
-        None => read_mm(text),
-    }
+/// The units a number is typed with: each with its fraction digits and its size in millionths of the unit the number is
+/// given in (nanometres for a length). The empty one, last, is what a bare number is in.
+type Units = &'static [(&'static str, usize, i128)];
+const MILLIMETRES: Units = &[
+    ("mm", 6, 1_000_000),
+    ("cm", 7, 10_000_000),
+    ("m", 9, 1_000_000_000),
+    ("", 6, 1_000_000),
+];
+const METRES: Units = &[
+    ("mm", 6, 1_000_000),
+    ("cm", 7, 10_000_000),
+    ("m", 9, 1_000_000_000),
+    ("", 9, 1_000_000_000),
+];
+const DEGREES: Units = &[("\u{b0}", 6, 1_000_000), ("", 6, 1_000_000)];
+
+/// A length typed in millimetres (`158`, `158.5`, `158,5`, `158 mm`) or with its unit `cm` or `m` (`35 cm`, `2 m`), with
+/// an optional sign: nm. `comma` is the decimal mark of who typed it: a number that reads two ways to them (`1,000` with
+/// a decimal point) is refused (doc 16 §6.3). `None` for a text that is not judged here, one the program wrote or whose
+/// field asked already.
+pub fn read_mm(text: &str, comma: Option<bool>) -> Result<i128, TypedRefusal> {
+    read_typed(text, comma, MILLIMETRES)
 }
 
-/// [`parse_mm`] with the reason of a refusal: a length longer than a project holds is said as such.
-fn read_mm(text: &str) -> Result<i128, MmRefused> {
+/// [`read_mm`] of a length whose field is given in metres: a bare number is metres.
+pub fn read_metres(text: &str, comma: Option<bool>) -> Result<i128, TypedRefusal> {
+    read_typed(text, comma, METRES)
+}
+
+/// An angle typed in degrees, `\u{b0}` after the number or not: millionths of a degree, read and refused as [`read_mm`]
+/// reads and refuses a length.
+pub fn read_degrees(text: &str, comma: Option<bool>) -> Result<i128, TypedRefusal> {
+    read_typed(text, comma, DEGREES)
+}
+
+/// The program's one reader of a typed number with its unit: at most the digits of a millionth (six fraction digits in
+/// millimetres, seven in centimetres, nine in metres) and at most [`ew_units::MAX_SAFE_INTEGER`] millionths either way,
+/// so that a length stays an exact JSON integer well inside the `Nm` range.
+fn read_typed(text: &str, comma: Option<bool>, units: Units) -> Result<i128, TypedRefusal> {
     let t = text.trim();
     let lower = t.to_ascii_lowercase();
-    // The unit's fraction digits down to the nanometre, and its size in nanometres.
-    let (t, places, unit): (&str, usize, i128) = if lower.ends_with("mm") {
-        (&t[..t.len() - 2], 6, 1_000_000)
-    } else if lower.ends_with("cm") {
-        (&t[..t.len() - 2], 7, 10_000_000)
-    } else if lower.ends_with('m') {
-        (&t[..t.len() - 1], 9, 1_000_000_000)
-    } else {
-        (t, 6, 1_000_000)
-    };
+    let (t, places, unit) = (units.iter())
+        .find(|(word, ..)| lower.ends_with(word))
+        .map(|&(word, places, unit)| (&t[..t.len() - word.len()], places, unit))
+        .ok_or(TypedRefusal::Unread)?;
     let t = t.trim();
     let (neg, t) = match t.strip_prefix('-') {
         Some(rest) => (true, rest.trim_start()),
@@ -263,31 +279,34 @@ fn read_mm(text: &str) -> Result<i128, MmRefused> {
         || !int.bytes().all(|b| b.is_ascii_digit())
         || !frac.bytes().all(|b| b.is_ascii_digit())
     {
-        return Err(MmRefused::NotALength);
+        return Err(TypedRefusal::Unread);
     }
     // Digits alone from here: what does not fit is too long.
     let whole: i128 = if int.is_empty() {
         0
     } else {
-        int.parse().map_err(|_| MmRefused::TooLong)?
+        int.parse().map_err(|_| TypedRefusal::TooLong)?
     };
     let frac: i128 = format!("{frac:0<places$}")
         .parse()
-        .map_err(|_| MmRefused::TooLong)?;
+        .map_err(|_| TypedRefusal::TooLong)?;
     let v = whole
         .checked_mul(unit)
         .and_then(|w| w.checked_add(frac))
-        .ok_or(MmRefused::TooLong)?;
+        .ok_or(TypedRefusal::TooLong)?;
     let v = if neg { -v } else { v };
-    match Nm::within_file(v) {
-        Some(_) => Ok(v),
-        None => Err(MmRefused::TooLong),
+    if Nm::within_file(v).is_none() {
+        return Err(TypedRefusal::TooLong);
+    }
+    match comma.and_then(|c| two_readings(text, c)) {
+        Some(why) => Err(TypedRefusal::TwoWays(why)),
+        None => Ok(v),
     }
 }
 
 /// Two or three lengths typed in millimetres, separated by `;`, or by `,` when the project writes a decimal point
 /// (`40, 740`; with a decimal comma `40; 740`).
-fn read_mm_list(q: &Q, text: &str, n: usize) -> Result<Vec<i128>, MmRefused> {
+fn read_mm_list(q: &Q, text: &str, n: usize) -> Result<Vec<i128>, TypedRefusal> {
     let t = text.trim();
     let t = t.strip_suffix("mm").unwrap_or(t);
     let parts: Vec<&str> = if comma(q) || t.contains(';') {
@@ -296,9 +315,9 @@ fn read_mm_list(q: &Q, text: &str, n: usize) -> Result<Vec<i128>, MmRefused> {
         t.split(',').collect()
     };
     if parts.len() != n {
-        return Err(MmRefused::NotALength);
+        return Err(TypedRefusal::Unread);
     }
-    parts.iter().map(|p| typed_mm(q, p)).collect()
+    parts.iter().map(|p| read_mm(p, Some(comma(q)))).collect()
 }
 
 /// The separator of a list of lengths as the project reads it back ([`read_mm_list`]).
@@ -585,11 +604,11 @@ impl Session {
         // value out of range, quoting the text.
         let too_long = || text!("refusal-input-out-of-range", text);
         // The typed length, or the row's refusal: `not` for text that is no length.
-        let length_or = |not: crate::Text| match typed_mm(&q, text) {
+        let length_or = |not: crate::Text| match read_mm(text, Some(comma(&q))) {
             Ok(v) => Ok(v),
-            Err(MmRefused::TwoWays(why)) => Err(LayoutEditError::Refused(why)),
-            Err(MmRefused::TooLong) => Err(LayoutEditError::Refused(too_long())),
-            Err(MmRefused::NotALength) => Err(LayoutEditError::Refused(not)),
+            Err(TypedRefusal::TwoWays(why)) => Err(LayoutEditError::Refused(why)),
+            Err(TypedRefusal::TooLong) => Err(LayoutEditError::Refused(too_long())),
+            Err(TypedRefusal::Unread) => Err(LayoutEditError::Refused(not)),
         };
         let surface_edit = |surface| EditSurface {
             surface,
@@ -1027,9 +1046,9 @@ impl Session {
                 } else if !text.is_empty() {
                     let v = match read_mm_list(&q, text.trim_end_matches("mm").trim(), 2) {
                         Ok(v) => v,
-                        Err(MmRefused::TwoWays(why)) => return invalid(why),
-                        Err(MmRefused::TooLong) => return invalid(too_long()),
-                        Err(MmRefused::NotALength) => return invalid(pair_text()),
+                        Err(TypedRefusal::TwoWays(why)) => return invalid(why),
+                        Err(TypedRefusal::TooLong) => return invalid(too_long()),
+                        Err(TypedRefusal::Unread) => return invalid(pair_text()),
                     };
                     let surface = if edit.kind == "placement" {
                         placement_surface(&q, Id::from_uuid(edit.target))
@@ -1266,14 +1285,14 @@ impl Session {
                 }
             }
             ("mounting_surface", "width" | "height" | "edge_margin") => {
-                let value = match typed_mm(&q, text) {
-                    Err(MmRefused::NotALength) if name == "edge_margin" && text.is_empty() => None,
+                let value = match read_mm(text, Some(comma(&q))) {
+                    Err(TypedRefusal::Unread) if name == "edge_margin" && text.is_empty() => None,
                     Ok(l) if l > 0 || (name == "edge_margin" && l == 0) => match Nm::within_file(l) {
                         Some(nm) => Some(nm),
                         None => return invalid(too_long()),
                     },
-                    Err(MmRefused::TooLong) => return invalid(too_long()),
-                    Err(MmRefused::TwoWays(why)) => return invalid(why),
+                    Err(TypedRefusal::TooLong) => return invalid(too_long()),
+                    Err(TypedRefusal::TwoWays(why)) => return invalid(why),
                     _ => return invalid(text!("refusal-layout-length-above-zero")),
                 };
                 let mut surface = surface_edit(Id::from_uuid(edit.target));
@@ -1319,20 +1338,14 @@ impl Session {
                             v
                         })
                         // A count that does not fit says nothing: the other reading's refusal stands.
-                        .map_err(|two| {
-                            if three == MmRefused::NotALength {
-                                two
-                            } else {
-                                three
-                            }
-                        })
+                        .map_err(|two| if three == TypedRefusal::Unread { two } else { three })
                 });
                 let v = match v {
                     Ok(v) => v,
-                    Err(MmRefused::TooLong) => return invalid(too_long()),
-                    Err(MmRefused::TwoWays(why)) => return invalid(why),
+                    Err(TypedRefusal::TooLong) => return invalid(too_long()),
+                    Err(TypedRefusal::TwoWays(why)) => return invalid(why),
                     // The row shows three lengths (x, y, z), so its refusal asks for three.
-                    Err(MmRefused::NotALength) => {
+                    Err(TypedRefusal::Unread) => {
                         return invalid(if comma(&q) {
                             text!("refusal-layout-lengths-three-comma")
                         } else {
@@ -1455,9 +1468,9 @@ impl Session {
                     _ => {
                         let v = match read_mm_list(&q, text, 2) {
                             Ok(v) => v,
-                            Err(MmRefused::TooLong) => return invalid(too_long()),
-                            Err(MmRefused::TwoWays(why)) => return invalid(why),
-                            Err(MmRefused::NotALength) => return invalid(pair_text()),
+                            Err(TypedRefusal::TooLong) => return invalid(too_long()),
+                            Err(TypedRefusal::TwoWays(why)) => return invalid(why),
+                            Err(TypedRefusal::Unread) => return invalid(pair_text()),
                         };
                         let (Some(x), Some(y)) = (Nm::within_file(v[0]), Nm::within_file(v[1])) else {
                             return invalid(too_long());
@@ -2091,30 +2104,49 @@ mod tests {
 
     #[test]
     fn millimetres_read_with_either_separator_and_an_optional_unit() {
-        assert_eq!(parse_mm("158"), Some(158_000_000));
-        assert_eq!(parse_mm(" 158.5 mm"), Some(158_500_000));
-        assert_eq!(parse_mm("158,5"), Some(158_500_000));
-        assert_eq!(parse_mm("-2.25"), Some(-2_250_000));
-        assert_eq!(parse_mm("0.000001"), Some(1));
-        assert_eq!(parse_mm("0.0000001"), None, "more than six fraction digits");
-        assert_eq!(parse_mm("12a"), None);
-        assert_eq!(parse_mm(""), None);
-        assert_eq!(parse_mm("99999999999"), None, "bounded");
+        let mm = |t| read_mm(t, None).ok();
+        assert_eq!(mm("158"), Some(158_000_000));
+        assert_eq!(mm(" 158.5 mm"), Some(158_500_000));
+        assert_eq!(mm("158,5"), Some(158_500_000));
+        assert_eq!(mm("-2.25"), Some(-2_250_000));
+        assert_eq!(mm("0.000001"), Some(1));
+        assert_eq!(mm("0.0000001"), None, "more than six fraction digits");
+        assert_eq!(mm("12a"), None);
+        assert_eq!(mm(""), None);
+        assert_eq!(mm("99999999999"), None, "bounded");
         assert_eq!(parse_bool("Yes"), Some(true));
         assert_eq!(parse_bool("off"), Some(false));
         assert_eq!(parse_bool("maybe"), None);
     }
 
-    /// The one reader of a typed length (the layout's fields, Properties, a cable's length): a unit `mm`, `cm` or `m`,
-    /// to the nanometre, bounded by the exact JSON integers.
+    /// The one reader of a typed number (the layout's fields, Properties, a cable's length, an angle): a length with its
+    /// unit `mm`, `cm` or `m`, to the nanometre, bounded by the exact JSON integers; a number that reads two ways to who
+    /// typed it is refused, whatever it is a number of.
     #[test]
     fn a_length_is_read_with_its_unit_to_the_nanometre() {
-        assert_eq!(parse_mm("2 m"), Some(2_000_000_000));
-        assert_eq!(parse_mm("35 cm"), Some(350_000_000));
-        assert_eq!(parse_mm("0,000000001 m"), Some(1));
-        assert_eq!(parse_mm("0.0000000001 m"), None, "below the nanometre");
-        assert_eq!(parse_mm("9007199254 mm"), Some(9_007_199_254_000_000));
-        assert_eq!(parse_mm("9007199255 mm"), None, "past the exact JSON integers");
+        let mm = |t| read_mm(t, None).ok();
+        assert_eq!(mm("2 m"), Some(2_000_000_000));
+        assert_eq!(mm("35 cm"), Some(350_000_000));
+        assert_eq!(mm("0,000000001 m"), Some(1));
+        assert_eq!(mm("0.0000000001 m"), None, "below the nanometre");
+        assert_eq!(mm("9007199254 mm"), Some(9_007_199_254_000_000));
+        assert_eq!(mm("9007199255 mm"), None, "past the exact JSON integers");
+        assert_eq!(read_metres("1.5", Some(false)), Ok(1_500_000_000));
+        assert_eq!(read_metres("350 mm", Some(false)), Ok(350_000_000));
+        assert_eq!(read_degrees("22,5\u{b0}", Some(true)), Ok(22_500_000));
+        assert_eq!(read_degrees("1e2", None), Err(TypedRefusal::Unread));
+        assert_eq!(read_degrees("5 mm", None), Err(TypedRefusal::Unread));
+        // The mark of who typed it is the decimal mark; the other, before three digits, can mean both numbers.
+        type Reader = fn(&str, Option<bool>) -> Result<i128, TypedRefusal>;
+        let readers: [(Reader, &str); 3] = [(read_mm, ""), (read_metres, ""), (read_degrees, "\u{b0}")];
+        for (read, unit) in readers {
+            for (comma, own, other) in [(false, "1.000", "1,000"), (true, "1,000", "1.000")] {
+                let own = read(&format!("{own}{unit}"), Some(comma));
+                assert!(own.is_ok(), "{own:?}");
+                let other = read(&format!("{other}{unit}"), Some(comma));
+                assert!(matches!(other, Err(TypedRefusal::TwoWays(_))), "{other:?}");
+            }
+        }
     }
 
     /// Two untagged enclosures both read "plate"; the one a page shows first is "plate (1)", the other, which
