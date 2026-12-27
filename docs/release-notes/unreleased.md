@@ -108,3 +108,4 @@ change here.
 - behaviour-change: `api_v1_bond.label` numbers the bonds as the potential overview does. With a drawn bond in the project, one number could name two bonds.
 - behaviour-change: New part and Keep in my parts refuse a second part of one maker whose number differs only in capitals, spaces, dashes, dots, slashes or underscores, as an import takes the two for one, and name the part that is there. Only capitals were set aside.
 - behaviour-change: A new pin of a part gets the number one above the highest of its pins, as a strip's next terminal does: a box with pins 1, 2 and 5 goes on with 6, not 3. The symbol editor proposes 1, not the count of its points plus one, where no pin has a number.
+- behaviour-change: A new symbol drawn while the Pin tool is chosen proposes a number in Designation, which stayed empty, and a connection point placed without one is numbered one above the highest pin, not by its place among the points.

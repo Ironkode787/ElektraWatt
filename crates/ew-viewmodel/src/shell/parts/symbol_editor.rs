@@ -849,11 +849,11 @@ impl Area<State> {
                 .or_insert(json!([]))
                 .as_array_mut()
                 .ok_or_else(damaged)?;
-            let mut fcp = fpoints
-                .iter()
-                .find(|v| v["idx"] == fn_cp)
-                .cloned()
-                .unwrap_or(json!({"idx":fn_cp,"designation":index.to_string(),"discipline":discipline}));
+            // A new pin that is not named is numbered as a part's next pin is.
+            let mut fcp = (fpoints.iter().find(|v| v["idx"] == fn_cp).cloned()).unwrap_or_else(|| {
+                let used = fpoints.iter().filter_map(|v| v["designation"].as_str());
+                json!({"idx":fn_cp,"designation":ew_api::next_terminal_number(used),"discipline":discipline})
+            });
             if !text(p, "designation").is_empty() {
                 fcp["designation"] = json!(text(p, "designation"));
             }

@@ -1680,6 +1680,32 @@ fn a_new_part_drawn_with_a_symbol_is_placed_with_that_symbol() {
     assert_eq!(placed(&s), [key]);
 }
 
+/// A point placed without a designation, as a click with an empty field places one, is numbered after the highest pin,
+/// as a part's next pin is, not by its place among the points.
+#[test]
+fn a_point_without_a_designation_is_numbered_after_the_highest() {
+    let tmp = Tmp::new("journey-point-number");
+    let mut s = project(&tmp);
+    crate::common::new_drawing(&mut s, "Pins");
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "symbol.what", "value": "box"}),
+    );
+    for (y, designation) in [(4, "1"), (8, "5"), (12, "")] {
+        done(
+            &mut s,
+            "symbol.cp",
+            json!({"x": 0, "y": y, "designation": designation}),
+        );
+    }
+    let editor = s.symbol_editor().expect("the drawing");
+    let names: Vec<String> = (editor.draft.function.cps.iter())
+        .map(|p| p.designation.to_string())
+        .collect();
+    assert_eq!(names, ["1", "5", "6"]);
+}
+
 /// A symbol of his own, `name`, of function `what` with two pins, drawn in Parts and saved: its key.
 fn own_symbol(s: &mut ShellModel, name: &str, what: &str) -> String {
     crate::common::new_drawing(s, name);

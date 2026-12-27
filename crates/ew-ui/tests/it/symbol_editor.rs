@@ -5,9 +5,10 @@
 //! selection rectangle, the arrow keys whatever was clicked last, Select all, Delete, the clipboard), its panels show
 //! the same selection, and a part's device box is laid out with the pointer.
 
-use crate::support;
+use crate::support::{self, dispatch, settle};
 
-use egui::{Modifiers, PointerButton};
+use egui::{Modifiers, PointerButton, Role};
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use ew_ui::visual::{Driver, Input, parse_chord};
 use ew_viewmodel::shell::Outcome;
 use serde_json::{Value, json};
@@ -369,6 +370,25 @@ fn the_tools_draw_with_the_pointer_and_escape_returns_to_select() {
     d.input(&key("Escape"));
     assert_eq!(d.shell_mut().symbol_editor().unwrap().tool, "select");
     d.shell_mut().shutdown();
+}
+
+/// A new drawing opened while the Pin tool is still chosen proposes a number, as choosing the tool does; its field was
+/// empty.
+#[test]
+fn the_pin_tool_proposes_a_number_on_a_new_drawing() {
+    let tmp = Tmp::new();
+    let mut h = support::on_sample(&tmp, "101");
+    dispatch(&mut h, "parts.open", json!({}));
+    dispatch(&mut h, "parts.new_symbol", json!({}));
+    settle(&mut h);
+    dispatch(&mut h, "symbol.tool", json!({"tool": "cp"}));
+    for drawing in ["the tool chosen", "a new drawing"] {
+        settle(&mut h);
+        let field = h.get_by_role_and_label(Role::TextInput, "Designation");
+        assert_eq!(field.accesskit_node().value().as_deref(), Some("13"), "{drawing}");
+        dispatch(&mut h, "parts.new_symbol", json!({"discard": true}));
+    }
+    h.state_mut().shell_mut().shutdown();
 }
 
 fn right_click(at: (i64, i64)) -> Input {

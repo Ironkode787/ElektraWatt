@@ -224,7 +224,6 @@ impl EditorView {
             *self = Self {
                 generation: Some(editor.generation),
                 zoom: 8.0,
-                seen_tool: editor.tool,
                 direction: 0,
                 ..Default::default()
             };
