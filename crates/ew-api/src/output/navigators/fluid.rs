@@ -585,7 +585,20 @@ impl Session {
     /// other.
     pub fn table_notes(&self, kind: NavKind) -> Vec<Text> {
         match kind {
-            NavKind::Air => ew_reports::air::notes().to_vec(),
+            NavKind::Air => {
+                let q = self.query();
+                let has_rows = ew_reports::project_rows(&q, &ew_schema::ReportKind::AirConsumption, None)
+                    .is_some_and(|set| {
+                        set.rows
+                            .iter()
+                            .any(|r| r.kind != ew_reports::RowKind::GroupFooter)
+                    });
+                if has_rows {
+                    ew_reports::air::notes().to_vec()
+                } else {
+                    Vec::new()
+                }
+            }
             NavKind::Tubes => {
                 let q = self.query();
                 (ew_reports::kinds::tube_notes(&q).iter())
