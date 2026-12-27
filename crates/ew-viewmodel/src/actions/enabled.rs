@@ -56,33 +56,6 @@ pub(super) fn writable(m: &Whole) -> Result<(), Text> {
     }
 }
 
-/// Test on a page (`symbol.scratch`, `symbol.place`): a writable project, and when a symbol (not a device box) is in
-/// hand, its category has a letter code; else the refusal Place uses.
-pub(super) fn writable_symbol_test(m: &Whole) -> Result<(), Text> {
-    writable(m)?;
-    if let Some(editor) = m.lens::<parts::State>().kept_symbol_editor()
-        && editor.device_box().is_none()
-        && m.project_session()
-            .and_then(|s| s.device_letter(&editor.draft.function.category))
-            .is_none()
-    {
-        return Err(key!("reason-letter-needed").into());
-    }
-    Ok(())
-}
-
-/// Test on a page called with an explicit `letter` parameter passes the letter check when `letter` is non-empty.
-pub(super) fn writable_symbol_test_named(m: &Whole, p: &Map<String, Value>) -> Result<(), Text> {
-    if p.get("letter")
-        .and_then(Value::as_str)
-        .is_some_and(|s| !s.trim().is_empty())
-    {
-        writable(m)
-    } else {
-        writable_symbol_test(m)
-    }
-}
-
 /// The project can be written and shows a page (Title block fields…).
 pub(super) fn writable_page(m: &Whole) -> Result<(), Text> {
     writable(m)?;
