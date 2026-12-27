@@ -603,7 +603,7 @@ impl Session {
                 let key = options.table.clone().ok_or(TableImportError::CsvNoTable)?;
                 (
                     key,
-                    read_sheet(bytes, format, None, &[], &limits).map_err(read)?,
+                    read_sheet(bytes, format, None, &["id"], &limits).map_err(read)?,
                     None,
                 )
             }
@@ -634,7 +634,7 @@ impl Session {
                     .filter(|t| !t.is_empty())
                     .or_else(|| options.table.clone())
                     .ok_or(TableImportError::NoTable)?;
-                let sheet = read_sheet(bytes, format, None, &[], &limits).map_err(read)?;
+                let sheet = read_sheet(bytes, format, None, &["id"], &limits).map_err(read)?;
                 let base = if names.iter().any(|n| n == BASE_SHEET) {
                     let rows: Vec<Vec<String>> = (read_rows(bytes, format, Some(BASE_SHEET), &limits)
                         .map_err(read)?
@@ -900,7 +900,8 @@ impl Merge<'_> {
         };
         let mut matched = vec![false; table.rows.len()];
         let mut pending: Vec<Pending> = Vec::new();
-        for (n, row) in sheet.rows.iter().enumerate() {
+        for row in &sheet.rows {
+            let line = usize::try_from(row.line).unwrap_or(usize::MAX);
             let file_row = row.texts();
             let id = id_col.map_or("", |c| file_row.get(c).map_or("", |s| s.trim()));
             let row = if id.is_empty() {
@@ -936,7 +937,7 @@ impl Merge<'_> {
             for (f, c) in columns.iter().enumerate() {
                 let Some(c) = *c else { continue };
                 let raw = file_row.get(f).map_or("", String::as_str);
-                self.cell(&mut import, &mut pending, n + 1, row, c, raw);
+                self.cell(&mut import, &mut pending, line, row, c, raw);
             }
         }
         import.missing = (0..table.rows.len())
@@ -1087,7 +1088,7 @@ impl Merge<'_> {
         &self,
         import: &mut TableImport,
         pending: &mut Vec<Pending>,
-        file_row: usize,
+        file_line: usize,
         r: usize,
         c: usize,
         raw: &str,
@@ -1214,7 +1215,7 @@ impl Merge<'_> {
             cell: GestureCell {
                 row: id,
                 row_label: line.row_label,
-                row_number: file_row,
+                row_number: file_line,
                 column: column.key.clone(),
                 column_label: crate::Text::bare(column.label.as_str()),
                 text: file,

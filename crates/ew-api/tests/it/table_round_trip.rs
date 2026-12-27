@@ -101,6 +101,36 @@ fn a_round_trip_applies_in_one_undo_step() {
     );
 }
 
+/// A file with a title above its header reads, and what it says of a row names the line the row stands on in the file.
+#[test]
+fn a_round_trip_reads_below_a_title_and_names_the_files_line() {
+    let (session, key, table) = x1021();
+    let i = column(&table, "terminal")
+        .iter()
+        .position(|t| !t.is_empty())
+        .unwrap();
+    let label = table.columns.iter().position(|c| c.key == "label").unwrap();
+    let mut file = table.clone();
+    file.rows[i].cells[label] = TableCell::Text("Valve 1".to_owned());
+    let mut again = file.rows[i].clone();
+    again.cells[label] = TableCell::Text("Valve 2".to_owned());
+    file.rows.push(again);
+    let csv = table_csv(&file, &CsvOptions::preset(Preset::ExcelEn));
+    let titled = format!("Terminal list\n\n{}", csv.trim_start_matches('\u{feff}'));
+    let options = ImportTableOptions {
+        table: Some(key),
+        ..ImportTableOptions::default()
+    };
+    let import = session.table_import(titled.as_bytes(), &options).unwrap();
+    let refused: Vec<String> = (import.cells.iter())
+        .filter(|c| c.outcome == CellOutcome::Refused)
+        .map(|c| c.reason.as_ref().unwrap().english())
+        .collect();
+    // The title is line 1, the header line 3 and the first row line 4.
+    assert_eq!(refused, [format!("same record as row {}", i + 4)]);
+    assert_eq!(import.counts().changed, 1);
+}
+
 /// The fluid navigator's table (its rows the tube rows of its tree) comes back: a length changed in the file is the
 /// tube's length, as the tube table reads it.
 #[test]
