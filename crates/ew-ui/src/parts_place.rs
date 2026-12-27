@@ -320,13 +320,7 @@ impl PlaceView {
         let full = ui.available_rect_before_wrap();
         ui.painter()
             .rect_filled(full, theme::SQUARE, t.canvas_surround.color32());
-        let stock_alone = place.scope == PartScope::Stock
-            && !place.shelf_symbols
-            && place.sheet.is_none()
-            && place.many.is_none()
-            && !place.set_shown();
-        let list_w = list_column_width(full.width(), ui.ctx().content_rect().width(), stock_alone);
-        let list = egui::Rect::from_min_size(full.min, vec2(list_w, full.height()));
+        let list = egui::Rect::from_min_size(full.min, vec2(LIST_WIDTH[wide], full.height()));
         let pictures =
             egui::Rect::from_min_max(pos2(full.right() - PICTURES_WIDTH[wide], full.top()), full.max);
         let middle = egui::Rect::from_min_max(
@@ -1213,16 +1207,6 @@ fn part_menu(
         None => {
             components::submenu(ui, label, |ui| crate::menu::items(ui, &menu.used_by, events));
         }
-    }
-}
-
-/// Width of the Parts list column: expands across the empty middle when Workshop stock has no open sheet at 2560 × 1440.
-fn list_column_width(full_width: f32, window_width: f32, stock_alone: bool) -> f32 {
-    let wide = usize::from(window_width >= WIDE);
-    if wide == 1 && stock_alone {
-        (full_width - PICTURES_WIDTH[wide]).max(LIST_WIDTH[wide])
-    } else {
-        LIST_WIDTH[wide]
     }
 }
 
@@ -2827,21 +2811,5 @@ mod lack_tests {
             }
         }
         assert!(results.is_empty(), "{}", results.join("\n"));
-    }
-
-    #[test]
-    fn workshop_stock_uses_empty_centre_at_2560() {
-        assert_eq!(
-            super::list_column_width(1920.0, 1920.0, true),
-            super::LIST_WIDTH[0]
-        );
-        assert_eq!(
-            super::list_column_width(2560.0, 2560.0, false),
-            super::LIST_WIDTH[1]
-        );
-        assert_eq!(
-            super::list_column_width(2560.0, 2560.0, true),
-            2560.0 - super::PICTURES_WIDTH[1]
-        );
     }
 }
