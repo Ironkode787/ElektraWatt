@@ -134,13 +134,18 @@ pub(super) fn pieces_section(
     // padding round a glyph narrower than a control) and the three gaps of the columns, so that both stay inside the
     // sheet however many pins a piece has and whatever the language; the pin cells and the column's header wrap within.
     let right = ui.max_rect().right();
-    let pins_end = right - (t.size_control * 8.0 + 5.0 * t.space_4);
+    let col_gap = if ui.available_width() >= 600.0 {
+        t.space_5
+    } else {
+        t.space_4
+    };
+    let pins_end = right - (t.size_control * 8.0 + 5.0 * col_gap);
     if d.pieces.is_empty() {
         ui.label(RichText::new(strings::text(key!("parts-pieces-none"))).color(t.text_secondary.color32()));
     } else {
         egui::Grid::new("part-pieces")
             .num_columns(4)
-            .spacing(vec2(t.space_4, t.space_2))
+            .spacing(vec2(col_gap, t.space_2))
             .striped(false)
             .show(ui, |ui| {
                 table_header(ui, strings::text(key!("parts-piece-what")));

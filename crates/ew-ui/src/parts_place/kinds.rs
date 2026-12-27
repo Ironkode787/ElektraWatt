@@ -697,16 +697,57 @@ pub(super) fn bus_section(
     }
     let label = |m: &str| ew_viewmodel::shell::parts_place_state::bus_label(m).to_owned();
     if !d.bus.is_empty() {
-        // The columns share the row; the remove button keeps its own width.
+        // Each column starts at what its header and values need, then shares any spare room in the row.
         let gap = t.space_2;
-        let remove_w = if d.new || d.own { t.size_control } else { 0.0 };
-        let cell = ((ui.available_width() - remove_w - gap * members.len() as f32) / members.len() as f32)
-            .max(t.size_control);
+        let editable = d.new || d.own;
+        let remove_w = if editable { t.size_control } else { 0.0 };
+        let gaps = gap * members.len().saturating_sub(usize::from(!editable)) as f32;
+        let total = (ui.available_width() - remove_w - gaps).max(t.size_control * members.len() as f32);
+        let small = theme::font(&t.type_small);
+        let body = theme::font(&t.type_body);
+        let combo_pad =
+            ui.spacing().icon_width + ui.spacing().icon_spacing + 2.0 * ui.spacing().button_padding.x;
+        let needs: Vec<f32> = members
+            .iter()
+            .map(|&m| {
+                let head = crate::components::text_width(ui, &label(m), small.clone()) + t.space_2;
+                let cells = d
+                    .bus
+                    .iter()
+                    .map(|row| {
+                        let raw = row.text(m);
+                        let shown = match m {
+                            "bus" | "role" | "termination" => bus_choice(m, raw),
+                            _ => raw.to_owned(),
+                        };
+                        let w = crate::components::text_width(ui, &shown, body.clone());
+                        if editable && matches!(m, "bus" | "role" | "termination") {
+                            w + combo_pad
+                        } else if editable {
+                            w + 2.0 * ui.spacing().button_padding.x
+                        } else {
+                            w + t.space_2
+                        }
+                    })
+                    .fold(0.0_f32, f32::max);
+                head.max(cells).max(t.size_control * 1.5)
+            })
+            .collect();
+        let sum: f32 = needs.iter().sum();
+        let widths: Vec<f32> = if sum <= total {
+            let extra = (total - sum) / members.len() as f32;
+            needs.iter().map(|&w| w + extra).collect()
+        } else {
+            needs
+                .iter()
+                .map(|&w| (w * total / sum).max(t.size_control))
+                .collect()
+        };
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = gap;
-            for m in &members {
+            for (c, m) in members.iter().copied().enumerate() {
                 ui.add_sized(
-                    vec2(cell, t.size_row),
+                    vec2(widths[c], t.size_row),
                     egui::Label::new(crate::components::small_secondary(&t, label(m))).truncate(),
                 );
             }
@@ -715,10 +756,11 @@ pub(super) fn bus_section(
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = gap;
                 for (c, m) in members.iter().copied().enumerate() {
+                    let cell = widths[c];
                     let field = format!("bus.{i}.{m}");
                     let value = row.text(m);
                     let name = format!("{} {}", label(m), i + 1);
-                    if !(d.new || d.own) {
+                    if !editable {
                         let shown = match m {
                             "bus" | "role" | "termination" => bus_choice(m, value),
                             _ => value.to_owned(),

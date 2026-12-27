@@ -234,11 +234,19 @@ pub(super) fn connections_table(
     let all: Vec<usize> = groups.iter().flat_map(|g| g.rows.iter().copied()).collect();
     let every = strings::format_count(count_key!("parts-connections-all"), all.len());
     let pins_head = strings::text(key!("parts-connections-pins"));
-    let pins_width = components::text_width(ui, pins_head, small.clone()).max(components::text_width(
+    let base_pins = components::text_width(ui, pins_head, small.clone()).max(components::text_width(
         ui,
         &every,
         strong.clone(),
     ));
+    let widest_pins = groups
+        .iter()
+        .map(|g| components::text_width(ui, &g.pins, body.clone()) + t.space_2)
+        .fold(base_pins, f32::max);
+    let avail = ui.available_width();
+    let others = t.icon_sm + head_widths.iter().sum::<f32>() + (table.columns.len() + 1) as f32 * t.space_3;
+    let spare = (avail - others).min(avail * 0.35).max(base_pins);
+    let pins_width = widest_pins.min(spare).max(base_pins);
     // A row's words stand under its pins' line: a cell of a row with words keeps their room under it, so that it stands
     // on that line.
     let words_height = t.type_small.line;
