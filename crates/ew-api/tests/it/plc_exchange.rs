@@ -1070,7 +1070,7 @@ fn the_reasons_a_plc_exchange_is_refused_read_in_dutch() {
     both(
         &e,
         "the file cannot be read: the sheet is not a tag table. The column “Name” or the column “Logical Address” is missing.",
-        "het bestand kan niet worden gelezen: het blad is geen PLC-kenmerkentabel. De kolom “Name” of de kolom “Logical Address” ontbreekt.",
+        "het bestand kan niet worden gelezen: het blad is geen PLC-tagtabel. De kolom “Name” of de kolom “Logical Address” ontbreekt.",
     );
     // An instrument list without its columns, and one with a signal type that is none.
     let e = s

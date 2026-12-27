@@ -214,7 +214,7 @@ mod tests {
     /// cylinders alone give it no rows.
     #[test]
     fn the_empty_air_consumption_names_the_air_supply() {
-        for (tag, supply) in [("en-GB", "air supplies"), ("nl-NL", "persluchtaansluiting")] {
+        for (tag, supply) in [("en-GB", "air supplies"), ("nl-NL", "persluchtvoeding")] {
             let says = super::fills_in("air_consumption", tag);
             assert!(says.contains(supply), "{tag}: {says}");
         }

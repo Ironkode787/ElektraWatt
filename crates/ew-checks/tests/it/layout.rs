@@ -581,7 +581,7 @@ fn five_thousand_footprints_at_one_spot_give_64_overlaps_and_one_summary() {
     );
     assert_eq!(
         ew_checks::messages::render(summary[0], "nl-NL"),
-        "meer voetafdrukken overlappen op de montageplaat van +J-E-2416-UC1. Alleen de eerste 64 overlappingen staan vermeld."
+        "er overlappen nog meer apparaten op de montageplaat van +J-E-2416-UC1. Alleen de eerste 64 overlappingen staan vermeld."
     );
     // the other 64 are pairs of two placements (their whole texts render from their arguments: `assert_worded`)
     let pairs = found
@@ -773,7 +773,7 @@ fn swapping_two_modules_and_a_device_between_members() {
     assert_eq!(
         dutch(&m, "EW-LAY-016"),
         [
-            "+J-E-2416-F55 staat tussen leden van +J-E-2416-U201 op de rail bij (40.0, 200.0)–(610.0, 200.0) mm. Houd de leden bij elkaar."
+            "+J-E-2416-F55 staat tussen onderliggende apparaten van +J-E-2416-U201 op de rail bij (40.0, 200.0)–(610.0, 200.0) mm. Houd de onderliggende apparaten bij elkaar."
         ]
     );
     others_silent(&m, &["EW-LAY-016"]);

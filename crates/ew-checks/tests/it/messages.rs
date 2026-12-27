@@ -276,10 +276,10 @@ fn en_gb_renders_the_message_byte_for_byte_and_nl_nl_renders_dutch() {
     // A pin whose designation the device shares is named in words with its position, in each
     // language's ordinal, never by the label's `#n`.
     for (nth, en, nl) in [
-        (2, "-1A4 pin − (2nd)", "-1A4 pen − (2e)"),
-        (12, "-1A4 pin − (12th)", "-1A4 pen − (12e)"),
-        (21, "-1A4 pin − (21st)", "-1A4 pen − (21e)"),
-        (3, "-1A4 pin − (3rd)", "-1A4 pen − (3e)"),
+        (2, "-1A4 pin − (2nd)", "-1A4 aansluiting − (2e)"),
+        (12, "-1A4 pin − (12th)", "-1A4 aansluiting − (12e)"),
+        (21, "-1A4 pin − (21st)", "-1A4 aansluiting − (21e)"),
+        (3, "-1A4 pin − (3rd)", "-1A4 aansluiting − (3e)"),
     ] {
         let message =
             format!("{en} has no wire. Draw one to it, or right-click it and choose Mark not used.");
@@ -611,12 +611,12 @@ fn nl_nl_words_the_uniqueness_rules_the_bus_ends_and_the_conflicts() {
         (
             "conflict-role\t-K1:A1\tPE\t24VDC at -X1:1\tL+\t2",
             "-K1:A1 (PE) is wired to 24VDC at -X1:1 (L+) on page 2, but these are different potentials. If the pin is wired to the wrong conductor, move the wire. If 24VDC at -X1:1 has the wrong type, correct the type.",
-            "-K1:A1 (PE) is verbonden met 24VDC at -X1:1 (L+) op pagina 2, maar dit zijn verschillende potentialen. Zit de pen op de verkeerde geleider, verplaats dan de draad. Heeft 24VDC at -X1:1 het verkeerde type, corrigeer dan het type.",
+            "-K1:A1 (PE) is verbonden met 24VDC at -X1:1 (L+) op pagina 2, maar dit zijn verschillende potentialen. Zit de aansluiting op de verkeerde geleider, verplaats dan de draad. Heeft 24VDC at -X1:1 het verkeerde type, corrigeer dan het type.",
         ),
         (
             "conflict-roles\t-G1:+\tL+\t-X1:N\tN\t3",
             "-G1:+ (L+) is wired to -X1:N (N) on page 3, but these are different potentials. One of the two pins is wired to the wrong conductor. Move that wire to the right conductor, or remove it.",
-            "-G1:+ (L+) is verbonden met -X1:N (N) op pagina 3, maar dit zijn verschillende potentialen. Een van beide pennen zit op de verkeerde geleider. Verplaats die draad naar de juiste geleider, of verwijder hem.",
+            "-G1:+ (L+) is verbonden met -X1:N (N) op pagina 3, maar dit zijn verschillende potentialen. Een van beide aansluitingen zit op de verkeerde geleider. Verplaats die draad naar de juiste geleider, of verwijder hem.",
         ),
         (
             "conflict-earth\t-G1:−\t0 V (M)\t-X1:PE\tPE\t3",

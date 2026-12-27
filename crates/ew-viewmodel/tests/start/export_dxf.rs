@@ -173,8 +173,8 @@ fn the_end_of_the_export_names_the_pages_drawn_whole() {
     assert_eq!(export(&mut s), [(one.to_owned(), one.to_owned())]);
     picture(&mut s, "102");
     done(&mut s, "view.language", json!({"value": "nl"}));
-    let two = "Pagina's 101, 102 hebben vormen die een DXF niet kan afsnijden of doorzichtig maken. Ze zijn heel en \
-               dekkend getekend.";
+    let two = "Pagina's 101, 102 hebben vormen die een DXF niet kan bijsnijden of doorzichtig maken. Ze zijn volledig \
+               en ondoorzichtig getekend.";
     assert_eq!(export(&mut s), [(two.to_owned(), two.to_owned())]);
     s.shutdown();
 }

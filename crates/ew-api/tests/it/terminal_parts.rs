@@ -888,7 +888,7 @@ fn a_box_filled_past_its_page_is_found_and_its_drawing_continued() {
     let nl = ew_checks::render(&f[0], "nl-NL");
     assert!(
         nl.starts_with(&format!(
-            "posities 1–8 van {name} vallen buiten het tekenvlak van 201. Er passen er "
+            "posities 1–8 van {name} vallen buiten het tekengebied van 201. Er passen er "
         )),
         "{nl}"
     );

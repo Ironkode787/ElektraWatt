@@ -400,7 +400,7 @@ fn a_language_switch_words_the_labels_of_the_rows_again() {
     assert!(strings::set_locale("nl"));
     let dutch = rows.map(|(sec, r)| row_label(sec, r));
     assert!(strings::set_locale("en"));
-    assert_eq!(dutch, ["Functietekst", "Kenmerk", "Voetafdruk"]);
+    assert_eq!(dutch, ["Functietekst", "Kenmerk", "Grondvlak"]);
 }
 
 /// The heading over one item of a list is the name a person gave the item (a party's); a name two items of the list

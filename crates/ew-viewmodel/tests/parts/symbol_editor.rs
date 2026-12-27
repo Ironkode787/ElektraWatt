@@ -1097,7 +1097,7 @@ fn a_new_text_is_centred_in_the_style_chosen_last() {
     assert!(strings::set_locale("nl"));
     let dutch = text_style_words("cp.small");
     assert!(strings::set_locale("en"));
-    assert_eq!(dutch, "Aansluitcodering");
+    assert_eq!(dutch, "Aansluitaanduiding");
     shell.shutdown();
 }
 

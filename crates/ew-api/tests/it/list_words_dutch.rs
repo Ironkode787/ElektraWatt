@@ -205,20 +205,20 @@ fn a_dutch_projects_lists_print_the_programs_own_words_in_dutch() {
     let configs = |s: &Session| cells_of(s, "part_data", Some(terminal));
     assert!(configs(&english).iter().any(|c| c == "Order Code 1"));
     assert!(configs(&dutch).iter().any(|c| c == "Bestelcode 1"));
-    // A number the program formats on a Dutch page has the Dutch decimal sign: a wire end's size ("huls 2,5, kraag blauw"), a
+    // A number the program formats on a Dutch page has the Dutch decimal sign: a wire end's size ("adereindhuls 2,5, kraag blauw"), a
     // hole's diameter and its X and Y; a twin ferrule's partner is a wire number and keeps its point.
     let dutch_wires = cells(&dutch, "wire_list");
     assert!(
-        dutch_wires.iter().any(|c| c == "huls 2,5, kraag blauw"),
+        dutch_wires.iter().any(|c| c == "adereindhuls 2,5, kraag blauw"),
         "{dutch_wires:?}"
     );
     assert!(
-        !dutch_wires.iter().any(|c| c.starts_with("huls 2.5")),
+        !dutch_wires.iter().any(|c| c.starts_with("adereindhuls 2.5")),
         "{dutch_wires:?}"
     );
     assert!(
         dutch_wires.iter().any(|c| c
-            .strip_prefix("twinhuls 2,5, kraag blauw · ")
+            .strip_prefix("twin-adereindhuls 2,5, kraag blauw · ")
             .is_some_and(|partner| partner.contains('.') && !partner.contains(','))),
         "{dutch_wires:?}"
     );

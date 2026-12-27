@@ -2294,7 +2294,7 @@ mod tests {
         );
         let mut none = sheet(Vec::new());
         header_in_words(&mut none);
-        assert_eq!(none.header.title, "0 elementen");
+        assert_eq!(none.header.title, "0 items");
         assert!(strings::set_locale("en"));
     }
 

@@ -203,7 +203,7 @@ fn a_dutch_projects_workbook_is_dutch_and_its_csv_has_english_headings() {
     assert!(!nl.headers.iter().any(|h| h == "Colour"), "{:?}", nl.headers);
     let cells: Vec<String> = nl.rows.iter().flat_map(|r| r.texts()).collect();
     assert!(
-        cells.iter().any(|c| c.starts_with("huls ")),
+        cells.iter().any(|c| c.starts_with("adereindhuls ")),
         "the program's words in Dutch"
     );
     assert!(

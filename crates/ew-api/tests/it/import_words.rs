@@ -640,7 +640,7 @@ fn a_member_of_a_map_reads_in_an_import_sentence_as_the_mapping_names_it() {
         (
             "description.nl",
             "Identity \u{25b8} Description, Dutch",
-            "Identiteit \u{25b8} Beschrijving, Nederlands",
+            "Identiteit \u{25b8} Omschrijving, Nederlands",
         ),
         (
             "tech_data.nennstrom",

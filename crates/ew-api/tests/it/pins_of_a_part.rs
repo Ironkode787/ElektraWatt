@@ -838,8 +838,8 @@ fn refused_for_pin(s: &mut Session, cmd: &AnyCommand, number: &str, pin: &str) {
         ),
         (
             "nl-NL",
-            format!("{number} heeft geen pin {pin}"),
-            "Kies een artikel met deze pin, of verwijder eerst de verbinding",
+            format!("{number} heeft geen aansluiting {pin}"),
+            "Kies een artikel met deze aansluiting, of verwijder eerst de verbinding",
         ),
     ] {
         let said = ew_api::catalogue().text_or_english(&text, language);

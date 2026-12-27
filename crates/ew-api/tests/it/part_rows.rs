@@ -1158,7 +1158,7 @@ fn an_unknown_pin_potential_is_refused_in_words() {
         ["en-GB", "nl-NL"].map(|l| ew_api::catalogue().text_or_english(&m.text, l)),
         [
             "bogus is not a potential a pin can carry",
-            "bogus is geen potentiaal die een pen kan voeren",
+            "bogus is geen potentiaal die een aansluiting kan voeren",
         ]
     );
 }

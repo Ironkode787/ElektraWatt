@@ -219,7 +219,7 @@ fn the_project_sheet_reads_in_words_and_a_filter_keeps_the_parents() {
             value_text(row)
         })
         .collect();
-    assert_eq!(texts, ["3 elementen", "Per pagina"]);
+    assert_eq!(texts, ["3 items", "Per pagina"]);
 
     s.shutdown();
 }

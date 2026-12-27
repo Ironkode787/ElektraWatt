@@ -309,7 +309,7 @@ fn core028_reports_the_empty_cells_of_a_title_page_only() {
     assert_eq!(
         dutch(&m, "EW-CORE-028"),
         [
-            "titelpagina 101 heeft lege cellen: Tekeningnummer, Naam op de tekeningen, Eindgebruiker. Vul ze in met Titelblokvelden…"
+            "voorblad 101 heeft lege cellen: Tekeningnummer, Naam op de tekeningen, Eindgebruiker. Vul ze in met Titelblokvelden…"
         ]
     );
     assert_eq!(f[0].severity, Severity::Info);

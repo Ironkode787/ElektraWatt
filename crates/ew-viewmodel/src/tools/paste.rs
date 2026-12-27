@@ -551,7 +551,7 @@ mod tests {
         assert!(strings::set_locale("nl"));
         assert_eq!(
             counts_words((17, 14, 1)),
-            "17 symbolen, 14 draden en 1 ander element"
+            "17 symbolen, 14 draden en 1 ander item"
         );
         assert!(strings::set_locale("en"));
     }

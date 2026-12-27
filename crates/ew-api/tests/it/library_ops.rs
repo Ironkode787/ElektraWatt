@@ -985,7 +985,7 @@ fn the_update_plan_says_each_changed_member_by_its_declared_word() {
     );
     assert!(en.iter().any(|l| l.ends_with(": GY → BU")), "{en:#?}");
     assert!(
-        nl.iter().any(|l| l.starts_with("Beschrijving: "))
+        nl.iter().any(|l| l.starts_with("Omschrijving: "))
             && nl
                 .iter()
                 .any(|l| l.starts_with("Aansluiting 1, minimale draaddoorsnede: ")),
@@ -1463,7 +1463,7 @@ fn update_refusal_for_removed_pin_speaks_window_words_and_names_each_wire_once()
         .unwrap_or_else(|| panic!("{en}"));
     assert!(
         nl.starts_with(
-            "de bijwerking zou pennen verwijderen die zijn aangesloten. Houd die pennen in het artikel, of verwijder eerst de verbindingen: "
+            "de bijwerking zou aansluitingen verwijderen die zijn aangesloten. Houd die aansluitingen in het artikel, of verwijder eerst de verbindingen: "
         ),
         "{nl}"
     );
