@@ -442,7 +442,7 @@ arrange-in-way-texts = op de plaats { $p0 } zou een tekst over een andere tekst 
 arrange-in-way-crossings = op de plaats { $p0 } zouden de draden meer kruisen dan nu, dus het symbool blijft staan
 arrange-in-way-no-gain = de plaats { $p0 } zou de pagina niet beter maken, dus het symbool blijft staan
 arrange-beyond = het staat te ver buiten het blad om te schikken, dus het symbool en de draden blijven staan
-arrange-hint = Vink een regel uit om dat symbool of die draad te laten zoals het is. De pagina toont dan het nieuwe resultaat, precies zoals Toepassen het tekent.
+arrange-hint = Vink een rij uit om dat symbool of die draad te laten zoals het is. De pagina toont dan het nieuwe resultaat, precies zoals Toepassen het tekent.
 arrange-hold-b = Houd B ingedrukt om de pagina te zien zoals die nu is.
 arrange-moved = { $p0 ->
         [one] 1 symbool verschoven

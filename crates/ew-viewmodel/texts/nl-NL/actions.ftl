@@ -1045,8 +1045,8 @@ action-wizard-logo = Een logobestand kiezen…
 # Schikken en routeren (docs/design/06a-drafting.md §7.1, §7.3).
 action-layout-arrange = Schikken en routeren
 tooltip-layout-arrange = Lijn de symbolen van de selectie, of van de pagina, uit en routeer hun draden. U ziet het resultaat voordat er iets verandert.
-action-layout-arrange-tick = Regels van het schikvoorbeeld aan- of uitvinken
-action-layout-route-card = Alle draden opnieuw routeren, of alleen de route van één regel tonen
+action-layout-arrange-tick = Rijen van het schikvoorbeeld aan- of uitvinken
+action-layout-route-card = Alle draden opnieuw routeren, of alleen de route van één rij tonen
 action-layout-arrange-as-is = De pagina tonen zoals hij is
 
 # Doc 09 §3.8: Uitvoer ▸ Lijstkolommen… en Eigen rijen… van de getoonde lijst.

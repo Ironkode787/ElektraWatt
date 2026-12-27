@@ -383,7 +383,7 @@ import-eplan-valve-coils-kept = ventielartikel “{ $part }” heeft { $coils ->
     } en { $pilots ->
         [one] 1 stuurpoort
        *[other] { $pilots } stuurpoorten
-    }. Er is niet precies één ventielfunctie met dit aantal wegen die hierbij past. De functie van de regel is behouden, met spoelnummers voor de aanwezige spoelen. Kies de ventielfunctie in Artikelen, of vul die in een eigen regel in.
+    }. Er is niet precies één ventielfunctie met dit aantal wegen die hierbij past. De functie van de rij is behouden, met spoelnummers voor de aanwezige spoelen. Kies de ventielfunctie in Artikelen, of vul die in een eigen rij in.
 import-eplan-macro-read = de delen en poorten van artikel “{ $part }” zijn gelezen uit de schemamacro “{ $macro_file }”. Het artikelbestand heeft geen functiesjabloon.
 import-eplan-macro-read-not-fluid = de delen en poorten van artikel “{ $part }” zijn gelezen uit de eerste variant van de schemamacro “{ $macro_file }”, die geen fluïdvariant heeft. Controleer ze in Artikelen.
 import-eplan-macro-absent = de schemamacro “{ $macro_file }” van artikel “{ $part }” zit niet in het bestand. Het artikel is geïmporteerd zonder delen. Kies in Artikelen de functie.

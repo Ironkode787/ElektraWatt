@@ -1010,9 +1010,9 @@ place-select-free = { $count ->
        *[other] Selecteer de { $n } vrij geplaatste elementen
     }
 # What a column of a list holds, under List columns…'s table (doc 13 §3.7).
-list-column-part-field = Het { $p0 } van het artikel, ingevuld in Artikelen onder { $p1 }. { $p2 } van de { $p3 } regels in deze lijst hebben er geen.
-list-column-counted = Toont waaruit het aantal van elke regel is geteld.
-list-column-category = Het kopje boven elke regel. De pagina toont de kopjes. Het bestand van de lijst heeft deze kolom altijd, om op te sorteren en te filteren.
+list-column-part-field = Het { $p0 } van het artikel, ingevuld in Artikelen onder { $p1 }. { $p2 } van de { $p3 } rijen in deze lijst hebben er geen.
+list-column-counted = Toont waaruit het aantal van elke rij is geteld.
+list-column-category = Het kopje boven elke rij. De pagina toont de kopjes. Het bestand van de lijst heeft deze kolom altijd, om op te sorteren en te filteren.
 hole-cable-select = Selecteer de kabel
 
 ## De loop van een draad zoals een voorbeeld hem noemt (de kaart van Routeren, de geschiedenis)
@@ -1051,7 +1051,7 @@ via-override-on = overschrijving op { $p0 }
 via-override-on-another = overschrijving op een andere verbinding
 via-no-supply = geen voeding
 via-colour-untyped = geen type
-via-colour-no-row = ingebouwde standaard, het kleurprofiel heeft geen regel voor dit potentiaaltype
+via-colour-no-row = ingebouwde standaard, het kleurprofiel heeft geen rij voor dit potentiaaltype
 protected-by-supply = { $p0 }, { $p1 } A
 protected-by-unrated = { $p0 }, geen nominale stroom
 via-no-protection = geen beveiligingsapparaat vóór de draad bepaalt de doorsnede
@@ -1086,7 +1086,7 @@ via-earth-connection = een aardsymbool is geen apparaat en heeft geen kenmerk
 via-main-representation = hoofdweergave
 via-strip-groups = klemmenstrookgroepen
 via-strip-bridges = de bruggen van de klemmenstrook
-props-bridge-none = Niet gebrugd. Gebruik Klemmen bruggen in het menu van deze regel om de geselecteerde klemmen te verbinden.
+props-bridge-none = Niet gebrugd. Gebruik Klemmen bruggen in het menu van deze rij om de geselecteerde klemmen te verbinden.
 props-bridge-joins = Verbindt { $p0 } en { $p1 }.
 props-bridge-joins-passes = Verbindt { $p0 } en { $p1 }, loopt over { $p2 }.
 via-function-definition = functiedefinitie
@@ -1350,8 +1350,8 @@ package-holds-rework = het werk sinds { $since }: { $count ->
     } van de wijziging
 package-rework-file = { $p0 } Wijzigingslijst sinds { $p1 }
 package-about-rework = Het werk in de gebouwde kast sinds { $since }, in de volgorde waarin een monteur het doet: { $count ->
-        [one] 1 regel.
-       *[many] { $n } regels.
+        [one] 1 rij.
+       *[many] { $n } rijen.
     }
 package-about-rework-labels = { $count ->
         [one] 1 label
@@ -1933,9 +1933,9 @@ map-file-at-column = { $p0 }, regel { $p1 }, kolom “{ $p2 }”: { $p3 }
 map-file-at-place = { $p0 }, regel { $p1 }, teken { $p2 }: { $p3 }
 symbol-map-unknown-column = de kolom “{ $p0 }” is niet geldig in een symbooltabel. De geldige kolommen zijn { $p1 }.
 symbol-map-missing-column = de kolom “{ $p0 }” ontbreekt
-symbol-map-no-element = de regel heeft geen elementdefinitie
+symbol-map-no-element = de rij heeft geen elementdefinitie
 symbol-map-mapped-already = “{ $p0 }” is al gekoppeld op regel { $p1 }
-symbol-map-no-function = de regel heeft geen functiedefinitie
+symbol-map-no-function = de rij heeft geen functiedefinitie
 symbol-map-unknown-function = de starterbibliotheek heeft geen functiedefinitie met de sleutel “{ $p0 }”
 symbol-map-not-bound = “{ $p0 }” is geen spoel, contact, klem of onderbrekingspunt. Een symbooltabel kan alleen voor deze functies worden gebruikt.
 symbol-map-no-cp = “{ $p0 }” heeft geen aansluitpunt “{ $p1 }”. De aansluitpunten zijn { $p2 }.
@@ -1946,8 +1946,8 @@ symbol-map-not-taken-contact = deze kolom moet leeg zijn bij een contact
 symbol-map-not-taken-terminal = deze kolom moet leeg zijn bij een klem
 symbol-map-not-taken-ip = deze kolom moet leeg zijn bij een onderbrekingspunt
 fndef-map-not-toml = dit is geen TOML
-fndef-map-not-rows = dit is geen tabel van regels. Elke regel “[[map]]” heeft een category, group, id, fndef en zo nodig kind nodig, elk als tekst tussen aanhalingstekens.
-fndef-map-row-incomplete = de regel heeft een category, een group en een fndef nodig, en de id mag niet leeg zijn
+fndef-map-not-rows = dit is geen tabel van rijen. Elke rij “[[map]]” heeft een category, group, id, fndef en zo nodig kind nodig, elk als tekst tussen aanhalingstekens.
+fndef-map-row-incomplete = de rij heeft een category, een group en een fndef nodig, en de id mag niet leeg zijn
 fndef-map-unknown-fndef = “{ $p0 }” is geen functiedefinitie van de starterbibliotheek
 ewz-unreadable = het kan niet worden gelezen
 ewz-too-large = het is groter dan het maximum van { $p0 } voor een .ewz

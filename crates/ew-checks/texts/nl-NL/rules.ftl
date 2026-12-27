@@ -123,9 +123,9 @@ rule-ew-core-023 = folio { $page } overschrijft de projectomschrijving in zijn t
     .title = Overschrijving in het titelblok
     .hint = Verwijder de overschrijving om de gekoppelde projectwaarde weer af te drukken, of behoud die als de pagina een eigen tekst nodig heeft.
 
-rule-ew-core-025 = het aantal pagina's van de inhoudsopgave kon niet worden bepaald. De inhoudsopgave gebruikt { $pages } pagina's, en alle overige regels staan op de laatste pagina.
+rule-ew-core-025 = het aantal pagina's van de inhoudsopgave kon niet worden bepaald. De inhoudsopgave gebruikt { $pages } pagina's, en alle overige rijen staan op de laatste pagina.
     .title = Inhoudsopgave zonder vast aantal pagina's
-    .hint = Verkort de gegenereerde inhoudsopgave of de paginaregels daarin.
+    .hint = Verkort de gegenereerde inhoudsopgave of de paginarijen daarin.
 
 rule-ew-core-026 = { $family ->
         [terminal_diagram] klemmenstrook { $device } staat in geen klemmenschema
