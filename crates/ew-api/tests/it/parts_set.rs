@@ -575,9 +575,17 @@ fn a_cross_section_that_reads_two_ways_is_said_to_where_nothing_asks() {
         let PartDraftError::Field(m) = why.as_ref() else {
             panic!("{quoted}: {why:?}");
         };
-        assert_eq!(m.text.key(), "refusal-input-two-readings", "{quoted}: {}", m.text.english());
+        assert_eq!(
+            m.text.key(),
+            "refusal-input-two-readings",
+            "{quoted}: {}",
+            m.text.english()
+        );
         let english = m.text.english();
-        assert!(english.starts_with(&format!("\u{201c}{quoted}\u{201d}")), "{english}");
+        assert!(
+            english.starts_with(&format!("\u{201c}{quoted}\u{201d}")),
+            "{english}"
+        );
     }
 }
 
