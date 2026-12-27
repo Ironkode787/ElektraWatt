@@ -351,13 +351,14 @@ pub fn cell_reason_key(table: &NavTable, node: &NavNode, column: usize) -> Optio
     }
     if c.derived {
         // An actuator's figure it cannot give says why (doc 11 §5.7 "The window").
-        let why = (table.kind == NavKind::Actuators && node.cells.get(column).is_some_and(|t| t == "—"))
-            .then(|| {
-                crate::output::navigators::AIR_WHY
-                    .iter()
-                    .find(|(badge, _)| node.badges.iter().any(|b| b == badge))
-            })
-            .flatten();
+        let why = (matches!(table.kind, NavKind::Actuators | NavKind::Air)
+            && node.cells.get(column).is_some_and(|t| t == "—"))
+        .then(|| {
+            crate::output::navigators::AIR_WHY
+                .iter()
+                .find(|(badge, _)| node.badges.iter().any(|b| b == badge))
+        })
+        .flatten();
         return Some(why.map_or(key!("table-reason-derived"), |(_, k)| *k));
     }
     if table.kind == NavKind::Pages && node.badges.iter().any(|b| b == "generated") {

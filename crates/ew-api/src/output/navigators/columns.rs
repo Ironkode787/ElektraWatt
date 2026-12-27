@@ -145,7 +145,7 @@ pub(super) const EDITABLE_COLUMNS: [(NavKind, &str, &str, &str); 48] = [
 /// The derived columns: cells the derivation computes from other records rather than a
 /// field of the row's record (a connection's or terminal's potential, the folios a row is drawn on, counts). Drawn
 /// italic in table mode and read-only with the reason "derived".
-const DERIVED_COLUMNS: [(NavKind, &str); 25] = [
+const DERIVED_COLUMNS: [(NavKind, &str); 42] = [
     (NavKind::Pages, "changed_in"),
     (NavKind::Connections, "potential"),
     (NavKind::Cables, "potential"),
@@ -176,6 +176,26 @@ const DERIVED_COLUMNS: [(NavKind, &str); 25] = [
     (NavKind::Actuators, "air_min"),
     (NavKind::Actuators, "flow_needed"),
     (NavKind::Actuators, "valve_flow"),
+    // The Air consumption table's computed figures (same quantities as Actuators).
+    (NavKind::Air, "pressure"),
+    (NavKind::Air, "force_adv"),
+    (NavKind::Air, "force_retr"),
+    (NavKind::Air, "cylinder_nl"),
+    (NavKind::Air, "tubes_nl"),
+    (NavKind::Air, "air_cycle"),
+    (NavKind::Air, "air_min"),
+    (NavKind::Air, "nominal_flow"),
+    // The Tube table's derived columns: medium from the net, size from the part, length source, location change and page.
+    (NavKind::Tubes, "medium"),
+    (NavKind::Tubes, "size"),
+    (NavKind::Tubes, "length_source"),
+    (NavKind::Tubes, "location"),
+    (NavKind::Tubes, "page"),
+    // The Medium table's derived columns: sources, consumers, count and air consumption.
+    (NavKind::Media, "sources"),
+    (NavKind::Media, "consumers"),
+    (NavKind::Media, "consumer_count"),
+    (NavKind::Media, "consumption"),
 ];
 
 /// The strip-editor columns of the Terminal strips navigator: (column key, its compile).
