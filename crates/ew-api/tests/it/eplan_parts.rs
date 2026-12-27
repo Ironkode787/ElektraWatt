@@ -508,11 +508,19 @@ fn a_report_finding_names_the_files_line() {
     let found = findings("terminals.csv", diagram, &saved);
     assert_eq!(naming(&found, "Remark"), [(3, Warning)], "{found:?}");
     assert_eq!(naming(&found, "“x”"), [(6, Warning)], "{found:?}");
-    assert_eq!(naming(&found, "listed twice"), [(7, Info), (8, Warning)], "{found:?}");
+    assert_eq!(
+        naming(&found, "listed twice"),
+        [(7, Info), (8, Warning)],
+        "{found:?}"
+    );
     let devices = eplan::report_presets().remove("devices-en").unwrap();
     let list = "Device tag;Part number\n-K1;P-1\n-K1;P-1\n-K1;P-2\n";
     let found = findings("devices.csv", list, &devices);
-    assert_eq!(naming(&found, "listed twice"), [(3, Info), (4, Warning)], "{found:?}");
+    assert_eq!(
+        naming(&found, "listed twice"),
+        [(3, Info), (4, Warning)],
+        "{found:?}"
+    );
 }
 
 /// A report says what a terminal is for, not how it is mounted: the earth of two strips, each drawn with its wire and

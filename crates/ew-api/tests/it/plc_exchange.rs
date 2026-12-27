@@ -999,8 +999,7 @@ fn a_file_that_is_no_exchange_file_is_refused() {
         .instrument_list(None, "list.csv", list)
         .expect_err("no signal type");
     assert!(
-        e.said_by_default()
-            .contains("row 5: the signal type of CV-V-40"),
+        e.said_by_default().contains("row 5: the signal type of CV-V-40"),
         "{e}"
     );
 }
