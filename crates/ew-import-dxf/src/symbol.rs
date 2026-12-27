@@ -364,7 +364,9 @@ fn primitive(
             points: pts.iter().map(|p| frame(*p)).collect::<Option<_>>()?,
             closed: true,
             stroke,
-            fill: Some(ew_interop_api::ew_schema::Colour::ByLayer),
+            fill: Some(ew_interop_api::ew_schema::Colour::Rgb(
+                ew_interop_api::ew_schema::Rgb([0, 0, 0]),
+            )),
             extra: Default::default(),
         }),
         Geo::Arc { c, r, start, sweep } => {
@@ -393,7 +395,9 @@ fn primitive(
             centre: frame(*p)?,
             r: Nm(100_000),
             stroke: None,
-            fill: Some(ew_interop_api::ew_schema::Colour::ByLayer),
+            fill: Some(ew_interop_api::ew_schema::Colour::Rgb(
+                ew_interop_api::ew_schema::Rgb([0, 0, 0]),
+            )),
             extra: Default::default(),
         }),
         Geo::Text {

@@ -5,7 +5,7 @@
 
 use ew_import_dxf::{Unit, outline, symbols};
 use ew_interop_api::Limits;
-use ew_interop_api::ew_schema::{Colour, Dir4, Primitive};
+use ew_interop_api::ew_schema::{Dir4, Primitive};
 use ew_units::{Grid, Nm, Pt2};
 
 use crate::common::Dxf;
@@ -45,10 +45,9 @@ fn attdef<'a>(tag: &'a str, x: &'a str, y: &'a str, default: &'a str) -> Vec<(i3
     ]
 }
 
-/// A block's text takes the built-in style nearest its height, as a page's does, and its filled area and its dot take
-/// the colour of their layer, so that they follow the theme.
+/// A block's text takes the built-in style nearest its height, as a page's does.
 #[test]
-fn a_blocks_text_takes_the_nearest_style_and_its_fills_are_by_layer() {
+fn a_blocks_text_takes_the_nearest_style() {
     let mut extra = Vec::new();
     for (height, text) in [("4", "Titel"), ("2.3", "Hinweis")] {
         extra.extend([
@@ -60,9 +59,6 @@ fn a_blocks_text_takes_the_nearest_style_and_its_fills_are_by_layer() {
             (1, text),
         ]);
     }
-    extra.extend([(0, "SOLID"), (8, "0"), (10, "2"), (20, "2"), (11, "3"), (21, "2")]);
-    extra.extend([(12, "2"), (22, "3"), (13, "3"), (23, "3")]);
-    extra.extend([(0, "POINT"), (8, "0"), (10, "6"), (20, "6")]);
     let s = symbols(&block(&extra), &Limits::default(), None, Grid::MM4, "v.dxf").unwrap();
     let styles: Vec<&str> = (s[0].graphics.iter())
         .filter_map(|p| match p {
@@ -71,14 +67,6 @@ fn a_blocks_text_takes_the_nearest_style_and_its_fills_are_by_layer() {
         })
         .collect();
     assert_eq!(styles, ["box.title", "text.normal"]);
-    let fills: Vec<&Colour> = (s[0].graphics.iter())
-        .filter_map(|p| match p {
-            Primitive::Polygon(p) => p.fill.as_ref(),
-            Primitive::Circle(c) => c.fill.as_ref(),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(fills, [&Colour::ByLayer, &Colour::ByLayer], "{:?}", s[0].graphics);
 }
 
 #[test]

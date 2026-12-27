@@ -637,8 +637,7 @@ report, as after a QElectroTech or an EPLAN import.
 6. Snap CPs to the native connection grid (ADR-0027). If any CP moves by more than 0.1 mm, offer a uniform scale that
    puts the CP spacing on the grid, or "move CPs" (EW-IMP-256).
 7. CP direction is the outward normal of the nearest bounding-box side; the FnDef is a black box with n CPs.
-   A block's text takes the built-in text style nearest its height, since a symbol's text has no height of its own,
-   and a filled area and a point take the colour of their layer.
+   A block's text takes the built-in text style nearest its height, since a symbol's text has no height of its own.
 8. Save into a user library with provenance and licence "vendor terms, not redistributable" (EW-LIB-011 in
    [07](07-symbols-parts-macros.md) §5).
 
