@@ -619,6 +619,7 @@ gate-no-open-revision = the project has no open revision
 gate-not-open-revision = { $p0 } is not the open revision, but { $p1 } is
 reason-no-panel-page = Open a panel layout page, or create one with New page… and the type Panel layout
 reason-gland-face-full = There is no room for another gland on this face. Use another face, or move the glands on this one.
+reason-gland-face-too-small = This face is too small for a gland. Use another face.
 reason-no-panel-view = Start with an enclosure. Use Enclosure in this group to place a new one with its mounting plate, or Mounting plate… in its menu to show one that the project already has.
 reason-no-unplaced-device = Choose a device in Unplaced devices
 reason-no-placement = Select a device on this face

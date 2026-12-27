@@ -169,7 +169,6 @@ mend.
 - FT-2736 `ew-ui` (second review pass, cabinet): At 2560 × 1440 in English the Connections table lays itself out anew in every frame, from the sizing of its columns, and a debug build shows egui's red warning about `request_discard` over the ribbon. What it costs in a release build is not measured.
 - FT-2745 `ew-commands` (second review pass, cabinet): Place cable glands can put a gland on a hole made by hand; only EW-LAY-012 says so afterwards.
 - FT-2746 `ew-derive` (second review pass, cabinet): For new wires of which one goes on the shield, the offered cable parts hold no shielded part.
-- FT-2747 `ew-commands` (second review pass, cabinet): An empty face too small for a gland is refused with "beside those on it".
 - FT-2748 `ew-commands` (second review pass, texts): A move's count of new faults is the page's net change, so a new fault goes unsaid when an old one leaves with the moved symbol.
 - FT-2750 `ew-viewmodel` (second review pass, texts): A pin's name inside a box device offers no Hide text.
 - FT-2751 `content` (second review pass, pneumatics): On `ew.iso.cylinder-single-acting` without a function text the value stands on the cylinder's lower edge, and the layout count does not see it.

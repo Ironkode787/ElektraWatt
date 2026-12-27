@@ -583,6 +583,7 @@ gate-no-open-revision = het project heeft geen open revisie
 gate-not-open-revision = { $p0 } is niet de open revisie, maar { $p1 } wel
 reason-no-panel-page = Open een paneellayoutpagina, of maak er een met Nieuwe pagina… en het type Paneellayout
 reason-gland-face-full = Er is geen ruimte voor nog een wartel op dit vlak. Gebruik een ander vlak of verplaats de wartels op dit vlak.
+reason-gland-face-too-small = Dit vlak is te klein voor een wartel. Gebruik een ander vlak.
 reason-no-panel-view = Begin met een kast. Gebruik Kast in deze groep om een nieuwe kast met montageplaat te plaatsen, of Montageplaat… in het menu ervan om een kast te tonen die het project al heeft.
 reason-no-unplaced-device = Kies een apparaat in Ongeplaatste apparaten
 reason-no-placement = Selecteer een apparaat op dit vlak

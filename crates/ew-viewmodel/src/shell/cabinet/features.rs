@@ -321,7 +321,14 @@ impl Area<State> {
             None => {
                 let start = match (measured, session.gland_start(tables.surface, &cables)) {
                     ((Some(_), Some(_)), _) => (0, 0),
-                    (_, None) => return Outcome::refused(key!("reason-gland-face-full")),
+                    (_, None) => {
+                        let empty = tables.features.is_empty();
+                        return Outcome::refused(if empty {
+                            key!("reason-gland-face-too-small")
+                        } else {
+                            key!("reason-gland-face-full")
+                        });
+                    }
                     ((x, y), Some(start)) => {
                         over_margin = start.over_margin && x.is_none() && y.is_none();
                         session.surface_measured(tables.surface, start.at)

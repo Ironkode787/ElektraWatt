@@ -651,6 +651,18 @@ fn a_gland_on_a_full_face_goes_beside_the_last_and_says_so() {
     done(&mut s, "select.set", json!({"ids": holes}));
     done(&mut s, "edit.delete_selection", json!({}));
     let bottom = s.panel_tables().expect("905's tables").surface;
+    // An empty face too small for a gland says it is too small, not to move glands on it.
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "layout.surface.edit", "params": {"surface": bottom.to_string(), "width": 10 * MM, "height": 10 * MM}}),
+    );
+    assert_eq!(
+        s.dispatch("layout.glands_place", &json!({"cables": "tag:-101W1"})),
+        ew_viewmodel::shell::Outcome::Refused {
+            reason: ew_viewmodel::key!("reason-gland-face-too-small").into(),
+        }
+    );
     done(
         &mut s,
         "command.run",
