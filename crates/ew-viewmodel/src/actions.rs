@@ -1013,10 +1013,28 @@ mod tests {
 
     #[test]
     fn every_menu_entry_is_a_registry_entry() {
+        fn collect_submenus(entries: &[MenuEntry], out: &mut Vec<Submenu>) {
+            for e in entries {
+                match e {
+                    MenuEntry::Submenu { submenu, .. } => out.push(*submenu),
+                    MenuEntry::Group { entries, .. } => collect_submenus(entries, out),
+                    MenuEntry::Item(_) | MenuEntry::Separator => {}
+                }
+            }
+        }
         let model = ShellModel::for_tests();
         for menu in menu_model(&model) {
             for item in menu.items() {
                 assert!(find(item.id).is_some(), "{} is not in the registry", item.id);
+            }
+            let mut seen = Vec::new();
+            collect_submenus(&menu.entries, &mut seen);
+            for (i, sub) in seen.iter().enumerate() {
+                assert!(
+                    !seen[..i].contains(sub),
+                    "{sub:?} appears more than once in {:?}",
+                    menu.menu
+                );
             }
         }
         let order: Vec<Menu> = menu_model(&model).iter().map(|m| m.menu).collect();

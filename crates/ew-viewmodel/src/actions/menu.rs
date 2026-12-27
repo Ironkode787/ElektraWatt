@@ -996,11 +996,15 @@ pub(crate) fn submenu_entries(submenu: Submenu, model: &Whole) -> Vec<ActionItem
     submenu_items(submenu, &submenu_metas(submenu), model)
 }
 
-/// The entries of `metas` in order: an item each, a submenu once for the first action in it; with separators where
-/// a slot asks for one (`separate`).
-fn entries_of(metas: &[&'static ActionMeta], model: &Whole, separate: bool) -> Vec<MenuEntry> {
+/// The entries of `metas` in order: an item each, a submenu once for the first action in it across the menu (`done`);
+/// with separators where a slot asks for one (`separate`).
+fn entries_of(
+    metas: &[&'static ActionMeta],
+    model: &Whole,
+    separate: bool,
+    done: &mut Vec<Submenu>,
+) -> Vec<MenuEntry> {
     let mut entries = Vec::new();
-    let mut done: Vec<Submenu> = Vec::new();
     for meta in metas {
         let Some(s) = meta.menu else { continue };
         if s.submenu.is_some_and(|sub| done.contains(&sub)) {
@@ -1049,9 +1053,10 @@ pub fn menu_model(model: &Whole) -> Vec<MenuModel> {
         .iter()
         .map(|&menu| {
             let mut entries = Vec::new();
+            let mut done = Vec::new();
             if let Some(tab) = menu.tab() {
                 for group in tab.groups() {
-                    let block = entries_of(&group_metas(group), model, false);
+                    let block = entries_of(&group_metas(group), model, false, &mut done);
                     if block.is_empty() {
                         continue;
                     }
@@ -1073,7 +1078,7 @@ pub fn menu_model(model: &Whole) -> Vec<MenuModel> {
                 .iter()
                 .filter(|a| a.menu.is_some_and(|s| s.menu == menu && s.group.is_none()))
                 .collect();
-            let mut rest = entries_of(&rest, model, true);
+            let mut rest = entries_of(&rest, model, true, &mut done);
             if menu.tab().is_some() && !entries.is_empty() && !rest.is_empty() {
                 if rest.first() != Some(&MenuEntry::Separator) {
                     entries.push(MenuEntry::Separator);
