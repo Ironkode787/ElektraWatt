@@ -593,7 +593,8 @@ fn a_module_the_project_lacks_is_parked_and_created_on_request() {
 }
 
 /// A station the project lacks, created unplaced: its tag is the designation the file gives, without its place, else its
-/// whole name; its letter that of the last level that has one.
+/// whole name (also where the designation is all place); its letter that of the last level that has one, after the
+/// page's digits.
 #[test]
 fn a_station_the_project_lacks_is_created_under_its_whole_name() {
     let mut s = exchange();
@@ -606,6 +607,8 @@ fn a_station_the_project_lacks_is_created_under_its_whole_name() {
         ("Rack", "-A7-K1", "-A7-K1", "K"),
         ("Rack", "=A1+S1-K77", "-K77", "K"),
         ("Rack", "-77", "-77", "K"),
+        ("Rack", "-101A1", "-101A1", "A"),
+        ("IM 155", "=A1+S1", "-IM 155", "IM"),
     ];
     for (name, designation, tag, letter) in cases {
         let iec = if designation.is_empty() {

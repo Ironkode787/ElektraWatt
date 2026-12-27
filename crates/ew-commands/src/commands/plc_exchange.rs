@@ -13,15 +13,15 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ew_caex::ExchangeImage;
 use ew_ids::Id;
-use ew_mltext::{Ident, MlText};
+use ew_mltext::{Ident, MlText, ident};
 use ew_plc::instrument::{InstrumentRow, Signal};
 use ew_plc::{Change, Choice, FieldName, MergeOptions, Parked, ParkedModule, Vocabulary};
 use ew_schema::{
     AddrSpec, AddrValue, AnyId, BusSystem, Channel, ChannelState, Date, Device, DeviceAspects,
     ExchangeDirection, ExchangeFormat, ExchangeObject, ExchangeRecord, ExchangeStamp, Extra, FieldGroup,
-    ForeignId, FrozenTag, Function, Kind, NetAddress, Owner, Ownership, PlcAddress, PlcArea,
+    ForeignId, Function, Kind, NetAddress, Owner, Ownership, PlcAddress, PlcArea,
     PlcConfigProject, PlcModule, PlcSize, PlcStation, ProfinetAddress, RackSlot, Sha256, SlotPath,
-    StationRole, TagSpec, TypeIdent,
+    StationRole, TagSign, TagSpec, TypeIdent, split_designation,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -852,9 +852,9 @@ fn write_node(tx: &mut TxBuilder<'_>, function: Id<Function>, changes: &[&Change
     })
 }
 
-/// A new unplaced device named by `designation` (an IEC product designation, `-K01`) or, without one, by `name`: its
-/// tag is frozen to that text without the place a text that begins with `=` or `+` has before it, its letter the
-/// leading letters of the last level that has any (`-A1-K1`: `K`, `PLC-1`: `PLC`; `K` when none has).
+/// A new unplaced device named by `designation` (an IEC product designation, `-K01`) or, without one or with one that
+/// is all place (`=A1+S1`), by `name`: its tag is frozen to that text without its place ([`split_designation`]) and
+/// shows the sign, which a device has whether the file writes it or not; its letter is the text's, else `K`.
 fn new_device(
     tx: &mut TxBuilder<'_>,
     designation: Option<&str>,
@@ -863,18 +863,12 @@ fn new_device(
     aspects: DeviceAspects,
 ) -> Result<Id<Device>, CmdError> {
     let text = designation.unwrap_or(name).trim();
-    let product = if text.starts_with(['=', '+']) {
-        text.rsplit(['-', '+', '=']).next().unwrap_or_default()
-    } else {
-        text.trim_start_matches('-')
-    };
-    let product = if product.is_empty() { "PLC" } else { product };
-    let letters: String = product
-        .rsplit('-')
-        .map(|level| level.chars().take_while(char::is_ascii_alphabetic).collect())
-        .find(|l: &String| !l.is_empty())
-        .unwrap_or_default();
-    let bad = |e: ew_mltext::TextError| {
+    let product = [text, name]
+        .into_iter()
+        .map(|t| split_designation(t).1)
+        .find(|p| !p.trim_start_matches('-').is_empty())
+        .unwrap_or("PLC");
+    let mut tag = TagSpec::written(product, ident!("K")).map_err(|e| {
         CmdError::invalid_params(
             ApplyExchange::NAME,
             "/image",
@@ -886,22 +880,15 @@ fn new_device(
                 e.to_string()
             ),
         )
-    };
-    let letter: Ident = if letters.is_empty() { "K" } else { &letters }
-        .parse()
-        .map_err(bad)?;
+    })?;
+    if let Some(own) = tag.frozen.as_mut() {
+        own.sign = TagSign::Shown;
+    }
     let id: Id<Device> = tx.mint();
     tx.insert(Device {
         id,
         v: 1,
-        tag: TagSpec {
-            frozen: Some(FrozenTag {
-                text: product.parse().map_err(bad)?,
-                sign: Default::default(),
-                extra: Extra::new(),
-            }),
-            ..TagSpec::new(letter, None)
-        },
+        tag,
         kind: None,
         parent,
         position: None,
