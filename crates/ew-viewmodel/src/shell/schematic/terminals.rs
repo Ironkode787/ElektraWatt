@@ -18,7 +18,7 @@ use ew_dl::EntityRef;
 use serde_json::{Map, Value, json};
 
 use super::State;
-use super::editing::{Pick, carried_by_part, pins_told};
+use super::editing::Pick;
 use crate::key;
 use crate::shell::forms::earth_name;
 use crate::shell::supply_rows::typed_names;
@@ -683,8 +683,6 @@ impl Area<State> {
         let Some(shape) = self.row_shape(&row) else {
             return Outcome::refused(key!("reason-unknown-symbol"));
         };
-        let carries = copy.map_or_else(Vec::new, |part| carried_by_part(cat, part, &row));
-        let shape = pins_told(shape, &[], &carries);
         let _ = self.with_tool(|t, _| {
             if let Some(p) = t.as_any_mut().and_then(|a| a.downcast_mut::<PlaceTool>()) {
                 p.set_earth(shape, part, copies, earth_name);

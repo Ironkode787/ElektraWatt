@@ -419,9 +419,8 @@ impl PlaceTool {
     }
 
     /// The ghost's CPs at the insertion point `pos` (page nm) on the page of `tables`, each at its point as the page will
-    /// draw it (`ip::pin_point`); `name` is the name of the terminal laid there, whose pins `1` and `2` say no
-    /// conductor.
-    fn ghost_cps(&self, pos: (i64, i64), tables: &PageTables, name: Option<&str>) -> Vec<GhostCp> {
+    /// draw it (`ip::pin_point`).
+    fn ghost_cps(&self, pos: (i64, i64), tables: &PageTables) -> Vec<GhostCp> {
         // A terminal's CPs never connect to a terminal of its own strip.
         let strip_tag = match &self.target {
             PlaceTarget::Terminal { strip_tag, .. } => Some(strip_tag.clone()),
@@ -435,8 +434,6 @@ impl PlaceTool {
                 GhostCp {
                     symbol_cp: cp.symbol_cp,
                     designation: cp.designation.clone(),
-                    own_name: name.map(str::to_owned),
-                    carries: cp.carries.clone(),
                     at: super::ip::pin_point(tables, (pos.0 + o.0, pos.1 + o.1)),
                     dir: orient_dir(self.orient, cp.dir),
                     connected: false,
@@ -450,14 +447,6 @@ impl PlaceTool {
             .collect()
     }
 
-    /// Where the terminals of the row one click lays stand with its first at `first`, each with its CPs.
-    fn row_cps(&self, cx: &ToolCx<'_>, first: (i64, i64)) -> Vec<((i64, i64), Vec<GhostCp>)> {
-        let names = self.row_names().map(Some).chain(std::iter::repeat_with(|| None));
-        (self.row_from(cx, first).into_iter().zip(names))
-            .map(|(pos, name)| (pos, self.ghost_cps(pos, &cx.page.tables, name.as_deref())))
-            .collect()
-    }
-
     /// Recomputes the proposals at the current point, and the row's other terminals with theirs; none for a terminal that
     /// moves off the point, nor for a row that starts with one (its commands send none).
     fn propose(&mut self, cx: &ToolCx<'_>) {
@@ -466,13 +455,13 @@ impl PlaceTool {
         let Some((first, steps)) = self.landing else {
             return;
         };
-        let laid = self.row_cps(cx, first);
+        let laid = self.row_from(cx, first);
         let connects = self.autoconnect && !self.suppressed && steps == 0;
         let mut found: Vec<((i64, i64), Proposals)> = Vec::with_capacity(laid.len());
-        for (pos, cps) in laid {
+        for pos in laid {
             let mut these = if connects {
                 proposals(
-                    &cps,
+                    &self.ghost_cps(pos, &cx.page.tables),
                     &cx.page.tables,
                     &[],
                     super::wire::drawing_area(cx),
@@ -515,26 +504,14 @@ impl PlaceTool {
     /// Replaces the shape of the same symbol read at a new revision; the overlay follows on the next move.
     pub fn replace_shape(&mut self, shape: Arc<SymbolShape>) {
         self.outline = shape.outline.clone().into();
-        self.shape = self.with_pins(shape);
-    }
-
-    /// `shape`, another drawing of the floating function, with what arming told of its pins: the device's names for
-    /// them and what they carry, which the symbol alone does not know.
-    fn with_pins(&self, mut shape: Arc<SymbolShape>) -> Arc<SymbolShape> {
-        for cp in &mut Arc::make_mut(&mut shape).cps {
-            if let Some(was) = self.shape.cps.iter().find(|c| c.fn_cp == cp.fn_cp) {
-                cp.designation.clone_from(&was.designation);
-                cp.carries.clone_from(&was.carries);
-            }
-        }
-        shape
+        self.shape = shape;
     }
 
     /// Replaces the floating symbol (the next representation type, Shift+V), keeping the target, the orientation
     /// and the point; answers the new overlay.
     pub fn set_symbol(&mut self, shape: Arc<SymbolShape>, cx: &ToolCx<'_>) -> ToolOutput {
         self.outline = shape.outline.clone().into();
-        self.shape = self.with_pins(shape);
+        self.shape = shape;
         self.tag = None;
         self.hang(cx);
         self.transient(cx)
@@ -707,12 +684,17 @@ impl PlaceTool {
             return None;
         }
         let tables = &cx.page.tables;
-        let here = self.row_cps(cx, at);
+        let row = |first| -> Vec<((i64, i64), Vec<GhostCp>)> {
+            (self.row_from(cx, first).into_iter())
+                .map(|pos| (pos, self.ghost_cps(pos, tables)))
+                .collect()
+        };
+        let here = row(at);
         let dir = here
             .iter()
             .find_map(|(_, cps)| Some(pins_met(cps, tables).first()?.0.dir))?;
         let pos = Self::step_back(cx, at, dir);
-        let there = self.row_cps(cx, pos);
+        let there = row(pos);
         let joined = here.iter().zip(&there).all(|((_, was), (_, now))| {
             let found = proposals(now, tables, &[], super::wire::drawing_area(cx), 0);
             pins_met(was, tables).iter().all(|(pin, on)| {
@@ -740,34 +722,27 @@ impl PlaceTool {
     /// name; `None` where none does. After [`Self::propose`].
     fn unjoined_words(&self, tables: &PageTables) -> Option<String> {
         let (first, _) = self.landing?;
-        let mut names = self.row_names();
+        let mut next = match &self.target {
+            PlaceTarget::Terminal { designation, .. } => Some(self.designation_label(designation)),
+            _ => None,
+        };
+        let mut names = self.names.iter().rev();
         let mut said = Vec::new();
         for pos in std::iter::once(first).chain(self.row_rest.iter().map(|(pos, _)| *pos)) {
-            let name = names.next();
-            let cps = self.ghost_cps(pos, tables, name.as_deref());
+            let cps = self.ghost_cps(pos, tables);
             for (pin, on) in pins_met(&cps, tables) {
                 let on = crate::describe::pin_in_sentence(&on.label);
-                said.push(match &name {
+                said.push(match &next {
                     Some(name) => strings::format(key!("place-on-pin-terminal"), &[name, &on]),
                     None => strings::format(key!("place-on-pin"), &[&pin.designation, &on]),
                 });
             }
+            next = next.map(|name| {
+                let given = names.next().cloned();
+                (given.or_else(|| next_designation(&name))).unwrap_or_else(|| "?".to_owned())
+            });
         }
         (!said.is_empty()).then(|| strings::format(key!("place-on-pins"), &[&said.join(", ")]))
-    }
-
-    /// The designation of each terminal the click lays, the first first, as the commits give them ([`Self::commit`]);
-    /// none for another target.
-    fn row_names(&self) -> impl Iterator<Item = String> + '_ {
-        let first = match &self.target {
-            PlaceTarget::Terminal { designation, .. } => Some(self.designation_label(designation)),
-            _ => None,
-        };
-        let mut given = self.names.iter().rev();
-        std::iter::successors(first, move |name| {
-            let next = given.next().cloned().or_else(|| next_designation(name));
-            Some(next.unwrap_or_else(|| "?".to_owned()))
-        })
     }
 
     /// The representations the ghost's body lies on and the wires its pins `cps` stand on, with the insertion point at
@@ -1001,7 +976,7 @@ impl PlaceTool {
                 ProposalTarget::Split { other, .. } => {
                     items.push(stub(p.cp.at, p.cp.dir));
                     if let Some(o) = self
-                        .ghost_cps(pos, &cx.page.tables, None)
+                        .ghost_cps(pos, &cx.page.tables)
                         .iter()
                         .find(|c| c.symbol_cp == other.0)
                     {
@@ -1230,7 +1205,7 @@ impl PlaceTool {
             && self.at.is_some_and(|(_, at)| {
                 let tables = &cx.page.tables;
                 self.lands_on_twin(cx, self.stacked_pos(cx, at))
-                    || self.ghost_cps(at, tables, None).iter().any(|c| {
+                    || self.ghost_cps(at, tables).iter().any(|c| {
                         tables.cps.iter().any(|q| q.at == c.at && q.taken)
                             && self.lands_on_twin(cx, Self::step_back(cx, at, c.dir))
                     })
@@ -1242,7 +1217,7 @@ impl PlaceTool {
     fn on_off_sheet(&self, cx: &ToolCx<'_>) -> bool {
         self.at.is_some_and(|(_, at)| {
             on_off_sheet_segment(
-                &self.ghost_cps(self.stacked_pos(cx, at), &cx.page.tables, None),
+                &self.ghost_cps(self.stacked_pos(cx, at), &cx.page.tables),
                 &cx.page.tables,
             )
         })

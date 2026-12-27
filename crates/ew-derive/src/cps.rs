@@ -388,12 +388,6 @@ fn fndef_cps(q: &Q, function: &Function) -> Vec<Cp> {
         .unwrap_or_default()
 }
 
-/// What the part's pattern entry `pin` carries, drawn as the definition's CP `def`: its own, else the definition's.
-pub fn pin_carries(pin: &CpData, def: Option<&CpDef>) -> Option<PotentialType> {
-    let own = pin.potential_role.clone();
-    own.or_else(|| def.and_then(|f| f.potential_role.clone()))
-}
-
 /// The CPs of a template-origin function: the part pattern entries its template entry names, merged with the
 /// FnDef CPs they stand for. `None` when no part of the device has a template entry naming the function's FnDef
 /// copy, or when the entry selects no pattern CP.
@@ -450,7 +444,10 @@ fn template_cps(q: &Q, function: &Function) -> Option<Vec<Cp>> {
             description: None,
             unused: false,
             discipline: def_cp.map(|f| f.discipline.clone()).unwrap_or_default(),
-            potential_role: pin_carries(c, def_cp),
+            potential_role: c
+                .potential_role
+                .clone()
+                .or_else(|| def_cp.and_then(|f| f.potential_role.clone())),
             source_output: c.output.is_some() || def_cp.is_some_and(|f| f.source_output),
             output: c.output.clone(),
             optional: def_cp.is_some_and(|f| f.optional),

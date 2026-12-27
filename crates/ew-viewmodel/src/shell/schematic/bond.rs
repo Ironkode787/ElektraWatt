@@ -388,7 +388,6 @@ mod tests {
             dir: None,
             connections: Vec::new(),
             potential: None,
-            carries: None,
             node: Uuid::from_u128(1000 + function * 10 + u128::from(idx)),
             taken: false,
             side: None,

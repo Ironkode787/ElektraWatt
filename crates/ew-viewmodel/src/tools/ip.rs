@@ -911,8 +911,6 @@ impl IpTool {
         let ghost = GhostCp {
             symbol_cp: cp.symbol_cp,
             designation: name.to_owned(),
-            own_name: None,
-            carries: None,
             at: c,
             dir: orient_dir(orient, cp.dir),
             connected: false,

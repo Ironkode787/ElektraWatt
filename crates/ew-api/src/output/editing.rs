@@ -45,7 +45,7 @@ pub(crate) use catalogue::{
 pub use drive::{DriveGhost, DriveKind, DriveMade, DriveOffer, DrivePosition, GhostSymbol};
 pub(crate) use shape::dir_of;
 pub use shape::{ShapeCp, SymbolShape, exchange_map, pneumatic_piece_shape};
-pub use supply::{ComesIn, Conductor, Differs, Infeed, InfeedPlace, TerminalLevel, terminal_number};
+pub use supply::{ComesIn, Conductor, Differs, Infeed, InfeedPlace, TerminalLevel};
 pub use tables::{
     PageTables, SlotCell, TableBox, TableConnection, TableCp, TableEnd, TableItem, TableJunction,
     TablePotential, TableRep, TableStructureBox,
@@ -153,7 +153,6 @@ mod tests {
                     at: (0, 0),
                     dir: Dir::Up,
                     designation: d.to_owned(),
-                    carries: None,
                     fluid: false,
                     valve_port: None,
                 })

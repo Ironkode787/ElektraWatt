@@ -143,7 +143,7 @@ pub use editing::{
     DriveOffer, DrivePosition, GhostSymbol, Infeed, InfeedPlace, JunctionWire, PageTables, PlaceCatalogue,
     PlacedBy, ShapeCp, SlotCell, SymbolShape, TableBox, TableConnection, TableCp, TableEnd, TableItem,
     TableJunction, TablePotential, TableRep, TableStructureBox, TerminalLevel, address_copy, exchange_map,
-    ip_direction_word, page_type_takes, pneumatic_piece_shape, terminal_number,
+    ip_direction_word, page_type_takes, pneumatic_piece_shape,
 };
 /// What a name says of a conductor (doc 08 §14.6 rule 7), which the form Incoming supply fills its rows by, the
 /// voltage a pin's name states, and whether a potential of one type takes a point of another.
