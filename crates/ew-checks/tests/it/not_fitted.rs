@@ -103,6 +103,29 @@ fn cases() -> Vec<(&'static str, &'static str, Fx, u128)> {
     fluid_media::part_of(&mut exhaust, fluid_media::V1, "Q", 1, def);
     let mut loose = Fx::base();
     loose.cable(0x6000, 1);
+    let mut wrong_core = Fx::base();
+    wrong_core.part(
+        0x7200,
+        "CAB-2X1.5",
+        &json!({"kind": "cable", "description": "Cable", "sections": {"cable_cores": [
+            {"core": "1", "colour": ["BK"], "csa": "1.5"}
+        ]}}),
+    );
+    wrong_core.cable(0x6000, 1);
+    wrong_core.with_parts(0x6000, &[0x7200]);
+    wrong_core.push(json!({
+        "$k": "conductor", "id": us(0x6001), "cable": us(0x6000), "core": "1",
+        "colour": ["BN"], "csa": "1.5"
+    }));
+    let mut pre_metre = Fx::base();
+    pre_metre.part(
+        0x7200,
+        "CAB-REEL",
+        &json!({"kind": "cable", "unit": "m", "description": "Cable"}),
+    );
+    pre_metre.cable(0x6000, 1);
+    pre_metre.rec_mut(&us(0x6000))["cable"]["pre_assembled"] = json!(true);
+    pre_metre.with_parts(0x6000, &[0x7200]);
     let mut between = layout::plate();
     between.rec_mut(&us(layout::PL_U4))["pose"] = layout::rail_pose(200.0);
     layout::place(
@@ -120,9 +143,21 @@ fn cases() -> Vec<(&'static str, &'static str, Fx, u128)> {
 
     vec![
         (
+            "EW-CORE-032",
+            "a cable whose core differs from its part",
+            wrong_core,
+            0x6000,
+        ),
+        (
             "EW-CORE-033",
             "a cable without a length",
             core::cable(None),
+            0x6000,
+        ),
+        (
+            "EW-CORE-038",
+            "a pre-assembled cable sold by the metre",
+            pre_metre,
             0x6000,
         ),
         ("EW-CORE-041", "a device without a part", no_part, 0x21001),

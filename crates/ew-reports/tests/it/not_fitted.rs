@@ -13,13 +13,14 @@ use ew_schema::ReportBlock;
 use serde_json::json;
 
 /// Per list the device set Not fitted, the column that says it, the words and how many rows say them.
-const CASES: [(&str, &str, &str, &str, usize); 24] = [
+const CASES: [(&str, &str, &str, &str, usize); 25] = [
     ("device_list", "-101F1", "parts", "not fitted", 1),
     ("structure_overview", "-101F1", "part", "not fitted", 1),
     ("cable_overview_diagrams", "-103W1", "part", "not fitted", 1),
     // A sensor plugged in, whose row stands for its cable.
     ("cable_overview_diagrams", "-201B3", "part", "not fitted", 1),
     ("bus_cable_list", "-105W1", "part", "not fitted", 1),
+    ("network_address_list", "-201K1", "device_type", "not fitted", 1),
     ("part_data", "-101F1", "part_number", "not fitted", 1),
     ("assembly_list", "-X1031:U", "note", "not fitted", 1),
     // One terminal of a strip, and the strip with its five.
@@ -101,6 +102,32 @@ fn a_list_that_keeps_a_device_not_fitted_says_so() {
             if more != want {
                 wrong.push(format!("{kind} of {tag}, {state}: {more} rows say {says:?}"));
             }
+        }
+    }
+    // A cable set Not fitted prints no "length missing" in either cable list.
+    for (kind, tag) in [
+        ("cable_overview_diagrams", "-103W1"),
+        ("bus_cable_list", "-105W1"),
+    ] {
+        let mut records = sample();
+        let id = device(&model(&records), tag);
+        let rec = record(&mut records, &id);
+        rec["state"] = json!("not_fitted");
+        rec["cable"]["length"] = json!("missing");
+        let m = model(&records);
+        let q = Q::new(&m);
+        let block: ReportBlock = serde_json::from_value(json!({"id": ew_ids::Uuid::from_u128(0x50),
+            "source": {"kind": kind}, "form": ew_ids::Uuid::from_u128(0x51)}))
+        .expect("a block");
+        let set = (Registry::builtin().by_name(kind).expect("a list")).rows(&q, &block);
+        let missing = (printed(&q, &set, &RenderOptions::default()).into_iter())
+            .flat_map(|(_, cells)| cells)
+            .filter(|(c, text)| c == "length" && text == "length missing")
+            .count();
+        if missing != 0 {
+            wrong.push(format!(
+                "{kind} of {tag}, not_fitted: {missing} rows say length missing"
+            ));
         }
     }
     assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));

@@ -278,6 +278,9 @@ impl Rule for CoreDiffersFromPart {
         let Scope::Cable(cable) = *scope else {
             return Vec::new();
         };
+        if !ew_derive::is_fitted(q, cable) {
+            return Vec::new();
+        }
         let Some((part_id, part)) = cable_part(q, cable) else {
             return Vec::new();
         };
@@ -980,7 +983,7 @@ impl Rule for PreAssembledByTheMetre {
         let Scope::Cable(cable) = *scope else {
             return Vec::new();
         };
-        if !ew_derive::pre_assembled(q, cable) {
+        if !ew_derive::is_fitted(q, cable) || !ew_derive::pre_assembled(q, cable) {
             return Vec::new();
         }
         let Some(part) = ew_derive::part_by_the_metre(q, cable) else {

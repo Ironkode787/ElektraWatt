@@ -291,17 +291,7 @@ fn port_row(
     }
     if let Some(d) = q.functions().get(f).and_then(|func| func.device) {
         put(c, &mut cells, "station", Cell::Tag(d));
-        let part = q
-            .devices()
-            .get(d)
-            .and_then(|dev| dev.own_part().map(|u| ew_derive::printed_number(q, &u.part)));
-        let number = part.filter(|p| !p.is_empty());
-        put(
-            c,
-            &mut cells,
-            "device_type",
-            number.map_or(Cell::Empty, |n| super::parts::part_number_cell(&n)),
-        );
+        put(c, &mut cells, "device_type", part_cell(q, d));
         let cfg = ew_derive::station_of(q, d)
             .and_then(|s| {
                 q.devices()

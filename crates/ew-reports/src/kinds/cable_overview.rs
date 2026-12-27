@@ -272,8 +272,11 @@ fn part_number(q: &Q, cable: Id<Device>) -> String {
 }
 
 /// A cable's length as every list prints it: metres to the millimetre, "from part" for a length the part gives, "length
-/// missing" for a cable without one (EW-CORE-033), else empty.
+/// missing" for a cable without one (EW-CORE-033), else empty. A cable set Not fitted has no length.
 pub(super) fn length_cell(q: &Q, cable: Id<Device>) -> Cell {
+    if !ew_derive::is_fitted(q, cable) {
+        return Cell::Empty;
+    }
     q.devices()
         .get(cable)
         .and_then(|d| d.aspects.cable.as_ref())
@@ -443,6 +446,7 @@ fn cable_row(
 ) -> Row {
     let [from, to] = ends.cells(q);
     let (cores, csa, missing_csa) = cores_of(q, cable, by_core);
+    let missing_csa = ew_derive::is_fitted(q, cable) && missing_csa;
     let part = part_number(q, cable);
     let names = Names::new(q);
     let words = part_words(q, cable, &|d, level| names.name(d, level));
