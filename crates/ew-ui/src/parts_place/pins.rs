@@ -97,6 +97,11 @@ pub(super) fn levels_section(
 /// sheet at 1920 × 1080 in every language (doc 16a §6.27), its numbers a count of wires or a cross-section ("2", "2.5").
 const CELLS: f32 = 0.8;
 
+/// The cell width scale for Connection points: compact below [`super::WIDE`], full at 2560 × 1440.
+fn cells_scale(window_width: f32) -> f32 {
+    if window_width >= super::WIDE { 1.0 } else { CELLS }
+}
+
 /// Connection points (doc 07 §5.4, picture P1): the All row, whose value typed is every pin's, then a row per piece, per
 /// level, per pin of a box or per kind of a PLC card's pins, in On the schematic's order (`1/L1 – 2/T1 Contact, normally
 /// open`); a value typed on a row is every one of its pins', a cell whose pins differ reads "mixed", and a row opened
@@ -160,6 +165,7 @@ pub(super) fn connections_table(
     // breaks, at a space or after a dash ("Twin- / adereindhuls").
     let small = theme::font(&t.type_small);
     let strong = theme::font(&t.type_body_strong);
+    let scale = cells_scale(ui.ctx().content_rect().width());
     let head_widths: Vec<f32> = (table.columns.iter())
         .map(|(c, ty)| {
             let head = header(c);
@@ -167,7 +173,7 @@ pub(super) fn connections_table(
                 .flat_map(|w| w.split_inclusive('-'))
                 .map(|w| components::text_width(ui, w, small.clone()))
                 .fold(0.0, f32::max);
-            super::tables::cell_width(&t, ty, CELLS).max(word)
+            super::tables::cell_width(&t, ty, scale).max(word)
         })
         .collect();
     let all: Vec<usize> = groups.iter().flat_map(|g| g.rows.iter().copied()).collect();
@@ -229,7 +235,7 @@ pub(super) fn connections_table(
                             &name,
                             ty,
                             (text, drawn),
-                            (CELLS, same.is_none().then_some(mixed)),
+                            (scale, same.is_none().then_some(mixed)),
                             &mut typed,
                         );
                     });
@@ -413,5 +419,16 @@ fn group_words(of: &ew_viewmodel::ew_api::part_pieces::ConnOf) -> Option<String>
         ConnOf::Channels => Some(strings::text(key!("parts-connections-channels")).to_owned()),
         ConnOf::Supply => Some(strings::text(key!("parts-connections-supply")).to_owned()),
         ConnOf::Pin => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CELLS, cells_scale};
+
+    #[test]
+    fn connection_points_use_full_width_at_2560() {
+        assert_eq!(cells_scale(1920.0), CELLS);
+        assert_eq!(cells_scale(2560.0), 1.0);
     }
 }
