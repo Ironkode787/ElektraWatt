@@ -21,7 +21,7 @@ Import a QElectroTech project with an element of the "simple" type.
 
 ## How to fix
 
-Click the element on its page and choose **What it is…** in its Properties: say which function it is and which pin each
+Click the element on its page and choose **Set function…** in its Properties: say which function it is and which pin each
 of its points is. Every element drawn with the same symbol follows, and parts of that kind can then be chosen for it.
 There is no quick fix; the finding stays as the import's record.
 

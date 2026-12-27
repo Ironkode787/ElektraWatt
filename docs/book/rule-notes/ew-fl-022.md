@@ -22,7 +22,7 @@ a tee or a second target of its interruption point, leaves its own number to one
 
 Select one of the tubes and change **Tube number** in Properties: type another number, or empty the field and the tube is
 numbered as Fluid settings… says. The quick fix empties the field of all of them but one, the first that has the number
-as its own: **Number the others anew** where Fluid settings… numbers the tubes per page, **Take the number off the
+as its own: **Renumber the others** where Fluid settings… numbers the tubes per page, **Take the number off the
 others** where it numbers none.
 
 ## Waiving

@@ -3,7 +3,7 @@
 After a merge, a value that must be unique and now appears twice: a device tag, a terminal designation, a wire number,
 an interruption point's star source, a PLC address or a PLC symbol. It reports only while the project carries evidence
 of a merge (its conflict records, a merge in progress or `ew check --integrity --after-merge`). One finding per group;
-a group of device tags carries the fix "Renumber the newer". The rule runs in the window's online check and in release
+a group of device tags carries the fix "Renumber the newer device". The rule runs in the window's online check and in release
 mode.
 
 ## Why
@@ -21,7 +21,7 @@ To see it, add a device on two branches of a copy of the sample project that bot
 
 ## How to fix
 
-For device tags the quick fix "Renumber the newer" gives the newer devices free counters; the keeper is the record
+For device tags the quick fix "Renumber the newer device" gives the newer devices free counters; the keeper is the record
 whose tag is frozen, else the oldest. The other values have no quick fix.
 
 ## Waiving

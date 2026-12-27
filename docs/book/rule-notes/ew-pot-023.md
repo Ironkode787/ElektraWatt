@@ -20,7 +20,7 @@ until the supply is placed.
 
 ## How to fix
 
-Say what comes in: select the terminals that feed the device and choose Supply comes in here… in their menu, or place the
+Say what comes in: select the terminals that feed the device and choose Mark incoming supply… in their menu, or place the
 supply with Draw ▸ Supply…. The quick fix opens the same form on those terminals.
 
 ## Waiving

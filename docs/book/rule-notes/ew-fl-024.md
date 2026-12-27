@@ -19,7 +19,7 @@ has no effect. Remove it."
 
 ## How to fix
 
-The quick fix **Remove the mount** takes the mount out of the project; the device and its symbols stay. The program
+The quick fix **Remove the mounting** takes the mount out of the project; the device and its symbols stay. The program
 makes no such mount itself. To mount a sensor on a cylinder, choose **Add sensors…** on the cylinder.
 
 ## Waiving

@@ -27,7 +27,7 @@ A flow control with an external thread at port 2, drawn with port 2 at the valve
 
 **Turn it round** turns the flow control half round on its place: no line moves. **Screw it in** makes a tube drawn to an
 end that screws in no tube. Both stand in the finding and in the menu of the symbol or the tube. Where a thread does not
-fit, choose another part, or correct the port in Parts. **Take the fitting off** removes a fitting that does not go on;
+fit, choose another part, or correct the port in Parts. **Remove the fitting** removes a fitting that does not go on;
 **Propose fittings…** then offers the right one where the end takes one.
 
 ## Waiving

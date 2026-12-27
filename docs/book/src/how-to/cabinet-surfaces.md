@@ -55,7 +55,7 @@ The sample project has its mounting plate on page 902, its door on page 904 and 
    for a hole, M3 to M8 for a fixing, 16, 22 or 30 for a round cut-out, M12 to M63 for a gland, width × height for a
    rectangular cut-out."
 10. A hole of your own is dragged with Select, or moved by typing its centre in Properties: **Place** holds Centre X
-   and Centre Y, **Hole** its Kind, Size, For and **Made**, which says "By hand"; `Delete` removes it.
+   and Centre Y, **Hole** its Kind, Size, For and **Made**, which says "Manually"; `Delete` removes it.
 11. Choose **Check ▸ Check project**. **Holes too close** (EW-LAY-012) names both holes and how far apart they are,
     such as "… is 3 mm from … on …: keep at least 5 mm between holes", a hole inside a door's edge margin ("… is 12 mm
     from the edge of …, inside its 30 mm margin and the 5 mm web. Move it inward."), and a hole off the sheet. Move one

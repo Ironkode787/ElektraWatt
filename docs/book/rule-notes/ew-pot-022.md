@@ -24,7 +24,7 @@ On the sample's page 102 the wire from the C16 breaker -102F1 to -X1021:1 takes 
 
 ## How to fix
 
-Choose the quick fix "Take the proposed size": it removes the size set by hand where the wire takes the proposal
+Choose the quick fix "Use the proposed size": it removes the size set by hand where the wire takes the proposal
 without it, else it sets the proposed size. A larger size, or a device of a lower rating, takes the finding away too.
 
 ## Waiving
