@@ -23,6 +23,7 @@
 //! typing ([`Session::read_field_text`]). The import is pure
 //! over the bytes and the session: it reads no file, clock or network, and creates or deletes no record.
 
+use std::cell::OnceCell;
 use std::collections::BTreeMap;
 use std::fmt;
 
@@ -40,6 +41,7 @@ use ew_reports::{CellType, RowId, RowKey};
 use ew_schema::Device;
 use serde_json::{Value, json};
 
+use super::fields::InputError;
 use super::navigators::{NavKind, NavNode, NavRole, NavTable, Uuid};
 use super::rows::{RowsError, sha256_hex};
 use super::table_edit::{
@@ -660,6 +662,9 @@ impl Session {
             session: self,
             current: &current,
             key: &key,
+            lang: lang.as_ref(),
+            comma: preset.map_or_else(|| self.decimal_comma(), Preset::decimal_comma),
+            other: OnceCell::new(),
             base: base.as_ref(),
             preset,
             take_file: options.take_file,
@@ -797,6 +802,11 @@ struct Merge<'a> {
     session: &'a Session,
     current: &'a Current,
     key: &'a str,
+    /// The language and the decimal mark `current` is derived in.
+    lang: Option<&'a ew_mltext::LangTag>,
+    comma: bool,
+    /// `current` with the other decimal mark, derived once a column no reader reads differs.
+    other: OnceCell<Option<Current>>,
     base: Option<&'a Base>,
     /// The CSV preset; `None` for a workbook.
     preset: Option<Preset>,
@@ -1003,10 +1013,6 @@ impl Merge<'_> {
             }
             return Ok(((kind, path), targets));
         }
-        let column = &table.columns[c];
-        let route = IO_LIST_ROUTES
-            .iter()
-            .find(|(k, _, _)| self.key == "kind:io_list" && *k == column.key);
         let channel = table.rows[r]
             .id
             .as_deref()
@@ -1015,13 +1021,63 @@ impl Merge<'_> {
                 Some(RowKey::Entity(u)) => Some(*u),
                 _ => None,
             });
-        match (route, channel) {
-            (Some((_, kind, path)), Some(channel)) => {
-                Ok((((*kind).to_owned(), (*path).to_owned()), vec![channel]))
-            }
+        match (self.reader(c), channel) {
+            (Some((kind, path)), Some(channel)) => Ok(((kind.to_owned(), path.to_owned()), vec![channel])),
             (Some(_), None) => Err(key!("table-no-record")),
             (None, _) => Err(key!("table-reason-derived")),
         }
+    }
+
+    /// The route whose reader reads a file's cell of column `c`; `None` for a column the program works out.
+    fn reader(&self, c: usize) -> Option<(&str, &str)> {
+        if let Some(nav) = &self.current.nav {
+            return (nav.columns[c].route.as_ref()).map(|(kind, path)| (kind.as_str(), path.as_str()));
+        }
+        let column = &self.current.table.columns[c];
+        (IO_LIST_ROUTES.iter())
+            .find(|(k, _, _)| self.key == "kind:io_list" && *k == column.key)
+            .map(|&(_, kind, path)| (kind, path))
+    }
+
+    /// What `text`, a file's cell read by the reader of (`kind`, `path`), sets: its value, and for a potential the other
+    /// members it sets with it (an emptied voltage takes its AC or DC along).
+    fn read(&self, kind: &str, path: &str, text: &str) -> Result<(Value, Vec<(String, Value)>), InputError> {
+        if kind == "potential_def" {
+            let mut values = self.session.potential_values(path, text)?.into_iter();
+            let own = values.next().map_or(Value::Null, |(_, v)| v);
+            return Ok((own, values.collect()));
+        }
+        Ok((
+            self.session.read_field_text(kind, path, text)?.value,
+            Vec::new(),
+        ))
+    }
+
+    /// Whether `a` holds the value of `b`, both texts of the cell at row `r`, column `c`: the same text, or one value
+    /// as the column's reader reads them, so `2.5`, `2,5` and `2,50` are one cross-section. Where no reader reads
+    /// them, the project's value is also itself as the other decimal mark writes it.
+    fn same(&self, r: usize, c: usize, a: &str, b: &str) -> bool {
+        let (a, b) = (a.trim(), b.trim());
+        if a == b {
+            return true;
+        }
+        if let Some((kind, path)) = self.reader(c)
+            && let (Ok(a), Ok(b)) = (self.read(kind, path, a), self.read(kind, path, b))
+        {
+            return a == b;
+        }
+        let row = &self.current.table.rows[r];
+        let ew = row.cells.get(c).map_or("", TableCell::text);
+        b == ew.trim()
+            && (self.other.get_or_init(|| {
+                (self.session)
+                    .current_table(self.key, self.lang, Some(!self.comma))
+                    .ok()
+            }))
+            .as_ref()
+            .and_then(|o| o.table.rows.get(r).filter(|o| o.id == row.id))
+            .and_then(|o| o.cells.get(c))
+            .is_some_and(|o| o.text().trim() == a)
     }
 
     /// One cell of a matched row: its preview line and finding, and the gesture cell when it applies.
@@ -1047,8 +1103,8 @@ impl Merge<'_> {
                 .map(|cells| cells.get(at).cloned().unwrap_or_default())
         });
         let reference = base.as_deref().unwrap_or(&ew);
-        let file_changed = file.trim() != reference.trim();
-        let ew_changed = base.as_deref().is_some_and(|b| b.trim() != ew.trim());
+        let file_changed = !self.same(r, c, &file, reference);
+        let ew_changed = base.as_deref().is_some_and(|b| !self.same(r, c, b, &ew));
         if !file_changed && !ew_changed {
             return;
         }
@@ -1082,7 +1138,7 @@ impl Merge<'_> {
             import.cells.push(line);
             return;
         }
-        if ew_changed && file.trim() == ew.trim() {
+        if ew_changed && self.same(r, c, &file, &ew) {
             // Changed in both to the same value: nothing to do.
             return;
         }
@@ -1133,17 +1189,12 @@ impl Merge<'_> {
             }
         }
         let ((kind, path), targets) = route;
-        // A potential's cell reads as the window reads it: an emptied voltage takes its AC or DC with it.
+        // A name typed with its sign is taken as the window takes it, then the column's reader reads the text.
         let read = if kind == "potential_def" {
-            self.session.potential_values(&path, &file).map(|values| {
-                let mut values = values.into_iter();
-                let own = values.next().map_or(Value::Null, |(_, v)| v);
-                (own, values.collect())
-            })
+            self.read(&kind, &path, &file)
         } else {
             let typed = self.session.typed_for(&kind, &path, &targets, &file);
-            let parsed = typed.and_then(|text| self.session.read_field_text(&kind, &path, &text));
-            parsed.map(|p| (p.value, Vec::new()))
+            typed.and_then(|text| self.read(&kind, &path, &text))
         };
         let (value, extra) = match read {
             Ok((value, extra)) => (CellValue::Valid(value), extra),

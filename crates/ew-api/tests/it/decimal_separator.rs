@@ -10,8 +10,9 @@ use crate::common;
 use ew_api::Session;
 use ew_api::output::{
     CellOutcome, CsvOptions, ImportTableOptions, ListFormat, PageTableOf, Preset, RowExport, RowsFormat,
-    RowsOutput, list_output, row_output, table_csv,
+    RowsOutput, Table, list_output, row_output, table_csv,
 };
+use ew_api::zip::{Method, ZipLimits, read as unzip, write as zip};
 use ew_api::output::{NavKind, RowValue};
 use ew_derive::PageOrder;
 use ew_schema::DecimalSeparator;
@@ -294,6 +295,86 @@ fn the_connections_round_trip_through_excel_nl_in_a_comma_project() {
     let outcomes: Vec<_> = import.cells.iter().map(|c| c.outcome).collect();
     assert_eq!(outcomes, [CellOutcome::Applied], "{:?}", import.cells);
     assert!(import.command.is_some());
+}
+
+/// The sample with `language` as its language and `separator` as its decimal separator.
+fn sample_in(language: &str, separator: Option<DecimalSeparator>) -> Session {
+    let (mut project, records, lib) = common::sample_records();
+    project.settings.formatting.decimal_separator = separator;
+    project.languages.as_mut().expect("the sample's languages").source = language.parse().expect("a tag");
+    common::session_of(project, records, lib)
+}
+
+/// The workbook of `table`, as Export table… writes it.
+fn workbook(s: &Session, table: &Table) -> Vec<u8> {
+    let tables = std::slice::from_ref(table);
+    let meta = ew_api::output::with_base_digest(&s.workbook_meta(None), tables);
+    ew_api::output::xlsx(tables, &meta).expect("the workbook")
+}
+
+/// The workbook `bytes` with the first cell of its sheet that reads `from` typed over with `to`.
+fn retyped(bytes: &[u8], from: &str, to: &str) -> Vec<u8> {
+    let mut parts = unzip(bytes, &ZipLimits::default()).expect("the workbook's parts");
+    let sheet = (parts.iter_mut())
+        .find(|e| e.name == "xl/worksheets/sheet1.xml")
+        .expect("the sheet");
+    let cell = |t: &str| format!("<t>{t}</t>");
+    let text = String::from_utf8(sheet.data.clone()).expect("UTF-8");
+    assert!(text.contains(&cell(from)), "{from} in the sheet");
+    sheet.data = text.replacen(&cell(from), &cell(to), 1).into_bytes();
+    let entries: Vec<(&str, Method, &[u8])> = (parts.iter())
+        .map(|e| (e.name.as_str(), Method::Deflated, e.data.as_slice()))
+        .collect();
+    zip(&entries).expect("the workbook")
+}
+
+/// The build before a window table took the project's mark wrote a point in a Dutch project that sets no separator. Its
+/// workbook reads back: a cross-section typed over is applied, and the cells left as they were are no change.
+#[test]
+fn a_dutch_project_s_earlier_workbook_keeps_its_edit_and_changes_nothing_else() {
+    let earlier = sample_in("nl-NL", Some(DecimalSeparator::Point));
+    let key = earlier.navigator_table_key("connections", None).expect("the key");
+    let table = earlier.table_export(&key).expect("the table");
+    let edited = retyped(&workbook(&earlier, &table), "0.75", "1.5");
+    let import = (sample_in("nl-NL", None).table_import(&edited, &ImportTableOptions::default()))
+        .expect("the file reads back");
+    let outcomes: Vec<_> = import.cells.iter().map(|c| c.outcome).collect();
+    assert_eq!(outcomes, [CellOutcome::Applied], "{:?}", import.cells);
+}
+
+/// A table file holds a number with a point or with a comma, by the build and the preset that wrote it. Either reads
+/// back into a project that writes either without a change: no cell of its preview, and nothing to apply. A comma
+/// project's `excel-en` CSV of the earlier window holds commas.
+#[test]
+fn a_table_file_of_either_mark_reads_back_without_a_change() {
+    let projects = [DecimalSeparator::Point, DecimalSeparator::Comma].map(|m| sample_in("en-GB", Some(m)));
+    let mut keys: Vec<String> = (NavKind::ALL.iter())
+        .filter(|k| k.has_table())
+        .map(|k| projects[0].navigator_table_key(k.word(), None).expect("the key"))
+        .collect();
+    keys.push("kind:io_list".to_owned());
+    let mut changed = Vec::new();
+    for key in &keys {
+        for writer in &projects {
+            let table = writer.table_export(key).expect("the table");
+            let csv = |p| table_csv(&table, &CsvOptions::preset(p)).into_bytes();
+            let files = [workbook(writer, &table), csv(Preset::ExcelNl), csv(Preset::ExcelEn)];
+            let options = ImportTableOptions {
+                table: Some(key.clone()),
+                ..ImportTableOptions::default()
+            };
+            for (file, reader) in files.iter().flat_map(|f| projects.iter().map(move |r| (f, r))) {
+                let import = reader.table_import(file, &options).expect("the file reads back");
+                if import.command.is_some() || !import.cells.is_empty() {
+                    let cell = import.cells.first().map(|c| (c.column.clone(), c.file.clone(), c.ew.clone(), c.outcome));
+                    changed.push((key.clone(), import.cells.len(), cell));
+                }
+            }
+        }
+    }
+    changed.sort_by(|a, b| a.0.cmp(&b.0));
+    changed.dedup_by(|a, b| a.0 == b.0);
+    assert!(changed.is_empty(), "{changed:#?}");
 }
 
 /// A tube's size in the tube table and the medium table takes the project's mark in a window of another language too:
