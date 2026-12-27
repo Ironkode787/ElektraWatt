@@ -78,7 +78,8 @@ impl Area<State> {
         if !session.media().is_empty() {
             return;
         }
-        for (words, value) in crate::shell::creation::medium_preset_choices() {
+        let of = strings::LengthOf::project(Some(session));
+        for (words, value) in crate::shell::creation::medium_preset_choices(of) {
             let label = strings::format(key!("canvas-line-medium"), &[&words]);
             out.extend(self.aimed("props.set", json!({ "row": row, "value": value }), label));
         }

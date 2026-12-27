@@ -221,7 +221,10 @@ impl FormDialog {
             ("fluid.settings", "load_warning") => ew_api::AIR_LOAD_WARNING,
             _ => return None,
         };
-        Some(strings::decimal(&absent.to_string()))
+        Some(strings::mm_number(
+            &absent.to_string(),
+            strings::LengthOf::open_project(),
+        ))
     }
 
     /// Whether the field `field` shows for what the form holds now: Label file…'s Delimiter for a CSV only;

@@ -294,9 +294,10 @@ impl Area<State> {
             (crate::properties::EditRoute::Command { command }, _) if command == DefineMedium::NAME => {
                 let f = filter.to_lowercase();
                 let media = p.session.media();
+                let of = strings::LengthOf::project(Some(&p.session));
                 let usual = media
                     .is_empty()
-                    .then(crate::shell::creation::medium_preset_choices);
+                    .then(|| crate::shell::creation::medium_preset_choices(of));
                 let none = (row.value != RowValue::Absent).then(|| {
                     (
                         strings::text(key!("choice-none")).to_owned(),

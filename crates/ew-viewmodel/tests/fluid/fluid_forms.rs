@@ -164,11 +164,14 @@ fn the_cut_allowance_takes_the_projects_decimal_separator() {
     );
     done(&mut s, "fluid.settings", json!({}));
     s.set_form_field("cut_allowance", "1,5");
+    s.set_form_field("leakage", "12,5");
     assert_eq!(s.submit_form(), Outcome::Done);
+    assert!(toast(&s).contains("12,5"), "{}", toast(&s));
     done(&mut s, "fluid.settings", json!({}));
     let form = common::form(&s);
     let value = |n: &str| form.fields.iter().find(|f| f.name == n).unwrap().value.clone();
     assert_eq!(value("cut_allowance"), "1,5");
+    assert_eq!(value("leakage"), "12,5");
     s.set_form_field("cut_allowance", "-1");
     let Outcome::Failed { message } = s.submit_form() else {
         panic!("-1 is no cut allowance");

@@ -470,15 +470,16 @@ impl Area<State> {
             Ok(r) => r,
             Err(why) => return refused_in_words(&why),
         };
+        let of = strings::LengthOf::project(self.project_session());
         let mut hows = Vec::new();
         for (end, reading) in ends.iter().zip(&readings) {
             let conductor = reading.conductor();
             let judged = match &end.at {
                 EndAt::Infeed(mark) => Ok(How::Changes(*mark, end.place.clone())),
                 EndAt::Point(_, Some(stands)) => Err(stands_words(&conductor, stands, &end.label)),
-                EndAt::Point(point, None) => (comes_in(&end.place, &conductor, &end.label))
+                EndAt::Point(point, None) => (comes_in(&end.place, &conductor, &end.label, of))
                     .map(|how| How::Comes(Some(*point), Some((end.place.clone(), how)))),
-                EndAt::Free(_) => comes_in(&end.place, &conductor, &end.label)
+                EndAt::Free(_) => comes_in(&end.place, &conductor, &end.label, of)
                     .map(|how| How::Comes(None, Some((end.place.clone(), how)))),
             };
             match judged {
@@ -635,6 +636,7 @@ impl Area<State> {
         if let Some(why) = one_potential_words(&joins.collect::<Vec<_>>()) {
             return Err(why);
         }
+        let mark = strings::LengthOf::project(self.project_session());
         let of = |(m, place): (&NewMark, Option<InfeedPlace>)| {
             let Some(place) = place else {
                 return Ok(How::Comes(None, None));
@@ -643,7 +645,7 @@ impl Area<State> {
             if let Some(stands) = &place.here {
                 return Err(stands_words(&m.conductor, stands, &at));
             }
-            let how = comes_in(&place, &m.conductor, &at)?;
+            let how = comes_in(&place, &m.conductor, &at, mark)?;
             Ok(How::Comes(None, Some((place, how))))
         };
         marks.iter().zip(places).map(of).collect()
@@ -943,7 +945,12 @@ fn to_write(how: &How, reading: &Reading, now: &InfeedPlace) -> Vec<(String, Val
 /// # Errors
 ///
 /// That it is another conductor than the potential there, in words (doc 08 §14.7, S16 to S18).
-fn comes_in(place: &InfeedPlace, conductor: &Comes, at: &str) -> Result<ComesIn, String> {
+fn comes_in(
+    place: &InfeedPlace,
+    conductor: &Comes,
+    at: &str,
+    of: strings::LengthOf,
+) -> Result<ComesIn, String> {
     let there = place.there();
     let new = conductor.name.as_str();
     place.takes(conductor).map_err(|differs| match differs {
@@ -957,7 +964,7 @@ fn comes_in(place: &InfeedPlace, conductor: &Comes, at: &str) -> Result<ComesIn,
             )
         }
         Differs::Voltage { there, volts: has } => {
-            let volts = |v: String| strings::decimal(&v);
+            let volts = |v: String| strings::mm_number(&v, of);
             strings::format(
                 key!("notice-supply-other-voltage"),
                 &[new, &volts(conductor.volts()), &there, at, &volts(has)],

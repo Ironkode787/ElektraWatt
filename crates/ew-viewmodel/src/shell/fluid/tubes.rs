@@ -794,11 +794,13 @@ impl Area<State> {
                 ));
             }
             // A share changed, as it reads now: the one typed, else the program's.
+            let of = strings::LengthOf::project(self.project_session());
             let share = |v: &Option<Value>, absent: ew_units::Dec3| {
-                strings::decimal(
+                strings::mm_number(
                     &v.as_ref()
                         .and_then(Value::as_str)
                         .map_or_else(|| absent.to_string(), str::to_owned),
+                    of,
                 )
             };
             if shares_before.0 != shares_after.0 {
@@ -942,8 +944,12 @@ impl Area<State> {
         let cut = current.get("cut_allowance").and_then(Value::as_i64).unwrap_or(0);
         prefill.insert("cut_allowance".into(), Value::String(self.tube_mm(cut)));
         // The two shares as typed; an empty field shows the program's value in grey ([`FormDialog::placeholder`]).
+        let of = strings::LengthOf::project(self.project_session());
         for name in ["leakage", "load_warning"] {
-            let typed = current.get(name).and_then(Value::as_str).map(strings::decimal);
+            let typed = current
+                .get(name)
+                .and_then(Value::as_str)
+                .map(|s| strings::mm_number(s, of));
             prefill.insert(name.into(), Value::String(typed.unwrap_or_default()));
         }
         // The estimates' table: its location lists name a removed location so.

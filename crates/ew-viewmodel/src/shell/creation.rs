@@ -343,13 +343,16 @@ pub(super) fn medium_name(word: &str, name: &str) -> MlText {
 pub(super) const PRESET_PREFIX: &str = "preset:";
 
 /// The usual media as a Medium row's choices: "Compressed air, 6 bar", its value `preset:<word>`.
-pub(super) fn medium_preset_choices() -> Vec<(String, Value)> {
+pub(super) fn medium_preset_choices(of: strings::LengthOf) -> Vec<(String, Value)> {
     MEDIUM_PRESETS
         .iter()
         .filter_map(|(w, ..)| {
             let (name, p_nom, _) = medium_preset(w)?;
             Some((
-                strings::format(key!("medium-preset-choice"), &[&name, &strings::decimal(p_nom)]),
+                strings::format(
+                    key!("medium-preset-choice"),
+                    &[&name, &strings::mm_number(p_nom, of)],
+                ),
                 Value::String(format!("{PRESET_PREFIX}{w}")),
             ))
         })
