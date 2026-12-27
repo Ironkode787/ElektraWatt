@@ -260,7 +260,10 @@ fn free_takes_the_nearest_gap() {
         at(400),
         Some(PlaceMode::Free),
     )));
-    assert_eq!(refused, "No gap on rail 1 is wide enough for -?B1 (300 mm).");
+    assert_eq!(
+        refused,
+        "No gap on rail 1 is wide enough for -?B1 (300 mm). Use push mode, or move placements to make room."
+    );
     // Rail 2 is named by its place, below rail 1.
     for (n, s) in [(5, 100), (6, 250), (7, 400), (8, 550)] {
         f.e.execute(&place(k(n), PlaceOnParam::Carrier(f.rail2), at(s), None))
@@ -272,7 +275,10 @@ fn free_takes_the_nearest_gap() {
         at(300),
         Some(PlaceMode::Free),
     )));
-    assert_eq!(refused, "No gap on rail 2 is wide enough for -?B1 (300 mm).");
+    assert_eq!(
+        refused,
+        "No gap on rail 2 is wide enough for -?B1 (300 mm). Use push mode, or move placements to make room."
+    );
 }
 
 /// A device dropped between two inserts there and moves the ones to its right in the same step (one undo
@@ -324,7 +330,10 @@ fn push_inserts_and_moves_the_right_neighbours() {
         at(450),
         Some(PlaceMode::Push),
     )));
-    assert_eq!(refused, "Pushing would move -?K5 past the rail end by 18 mm.");
+    assert_eq!(
+        refused,
+        "Pushing would move -?K5 past the rail end by 18 mm. Make the rail longer, or place it on another rail."
+    );
     // Alone past the end, the device itself is named.
     f.e.execute(&ew_commands::commands::RemovePlacement { placement: k5 })
         .unwrap();
@@ -334,7 +343,10 @@ fn push_inserts_and_moves_the_right_neighbours() {
         at(500),
         Some(PlaceMode::Push),
     )));
-    assert_eq!(refused, "-?B1 would pass the rail end by 50 mm.");
+    assert_eq!(
+        refused,
+        "-?B1 would pass the rail end by 50 mm. Drop it further from the end, or make the rail longer."
+    );
 }
 
 /// `layout.move` with no mode, or in free mode, moves the named placement whatever

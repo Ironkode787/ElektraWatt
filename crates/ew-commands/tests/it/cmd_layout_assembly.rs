@@ -489,7 +489,7 @@ fn place_assembly_refusals() {
     );
     assert_eq!(
         reason(f.e.execute(&assembly(DEV_B2, f.rail1, Some(20), None))),
-        "-?B2 (TS 32) does not fit a TS 35×7.5 rail"
+        "-?B2 (TS 32) does not fit a TS 35×7.5 rail. Drop it on a matching rail, or change Mounts on in Parts."
     );
     assert_eq!(
         invalid(f.e.execute(&assembly(id(0xeeee), f.rail1, Some(20), None))).0,
@@ -1205,11 +1205,14 @@ fn move_realises_another_part() {
     assert_eq!((clip10(&f.e, DEV_KM), clip10(&f.e, k(1))), (300, 590));
     assert_eq!(
         invalid(f.e.execute(&mv(pl, 30, Some(ITEM_PAD), None))),
-        ("/part".to_owned(), "-?KM1 does not use this part".to_owned())
+        (
+            "/part".to_owned(),
+            "-?KM1 does not use part PAD. Choose one of the parts of -?KM1.".to_owned()
+        )
     );
     assert_eq!(
         reason(f.e.execute(&mv(pl, 30, Some(ITEM_TS32), None))),
-        "-?KM1 (TS 32) does not fit a TS 35×7.5 rail"
+        "-?KM1 (TS 32) does not fit a TS 35×7.5 rail. Drop it on a matching rail, or change Mounts on in Parts."
     );
     let second = PlaceDevice {
         part: Some(copy_id(ITEM_MCB)),

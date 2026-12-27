@@ -523,7 +523,10 @@ fn lm5_placement_refusals() {
         ..
     } = layout();
     let unfit = reason(e.execute(&place(DEV_K1, PlaceOnParam::Carrier(rail32), at(10))));
-    assert_eq!(unfit, "-?K1 (TS 35×7.5) does not fit a TS 32 rail");
+    assert_eq!(
+        unfit,
+        "-?K1 (TS 35×7.5) does not fit a TS 32 rail. Drop it on a matching rail, or change Mounts on in Parts."
+    );
     e.execute(&place(DEV_K3, PlaceOnParam::Carrier(rail32), at(10)))
         .unwrap();
     let off = reason(e.execute(&place(DEV_K1, PlaceOnParam::Carrier(rail), at(601))));
@@ -568,7 +571,10 @@ fn lm5_placement_refusals() {
         part: None,
         added: None,
     }));
-    assert_eq!(onto, "-?K1 (TS 35×7.5) does not fit a TS 32 rail");
+    assert_eq!(
+        onto,
+        "-?K1 (TS 35×7.5) does not fit a TS 32 rail. Drop it on a matching rail, or change Mounts on in Parts."
+    );
     // the explicit part of another use of K2 is recorded with that use's reference
     let mut explicit = place(DEV_K2, PlaceOnParam::Carrier(rail), at(300));
     explicit.part = Some(copy_id(ITEM_MCB));

@@ -384,7 +384,11 @@ impl Command for AssignPart {
             for (i, d) in self.devices.iter().enumerate() {
                 let dev = tx.require::<Device>(*d)?;
                 let refusal = if !dev.parts.iter().any(|u| u.part.copy == from) {
-                    text!("refusal-assign-part-unused", crate::words::device(tx, *d))
+                    text!(
+                        "refusal-assign-part-unused",
+                        crate::words::device(tx, *d),
+                        crate::words::part(tx, from)
+                    )
                 } else if dev.parts.iter().any(|u| u.part.copy == from && named(u)) {
                     continue;
                 } else if let Some(n) = self.added {

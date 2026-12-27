@@ -275,7 +275,10 @@ fn sn2_free_on_rail_1() {
     let (mut s, r1, _, _) = session();
     widen_f1(&mut s);
     let refused = refusal(place(&mut s, f1, r1, 3000, "free"));
-    assert_eq!(refused, "No gap on rail 1 is wide enough for -102F1 (300 mm).");
+    assert_eq!(
+        refused,
+        "No gap on rail 1 is wide enough for -102F1 (300 mm). Use push mode, or move placements to make room."
+    );
 }
 
 /// -102F1 dropped with its left edge at -101G1's (clip 147.2 mm) stays and pushes -101G1 18 mm to the right, into the

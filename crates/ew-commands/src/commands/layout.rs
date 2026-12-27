@@ -1562,18 +1562,30 @@ fn use_of_copy(
 
 /// The refusal of a part use `layout.place` or `layout.move` names that `device` does not have: an added part of no
 /// such number (`/added`, with `added`), else a part the device does not use (`/part`).
-fn no_such_use(tx: &TxBuilder<'_>, name: &str, device: Id<Device>, added: Option<u16>) -> CmdError {
+fn no_such_use(
+    tx: &TxBuilder<'_>,
+    name: &str,
+    device: Id<Device>,
+    part: Option<Id<Part>>,
+    added: Option<u16>,
+) -> CmdError {
     match added {
         Some(n) => CmdError::invalid_params(
             name,
             "/added",
             text!("refusal-layout-added-unused", tag(tx, device), n.to_string()),
         ),
-        None => CmdError::invalid_params(
-            name,
-            "/part",
-            text!("refusal-layout-part-unused", tag(tx, device)),
-        ),
+        None => {
+            let what = part.map_or_else(
+                || crate::words::kind_words(Kind::Part),
+                |id| crate::words::part(tx, id),
+            );
+            CmdError::invalid_params(
+                name,
+                "/part",
+                text!("refusal-assign-part-unused", tag(tx, device), what),
+            )
+        }
     }
 }
 
@@ -1612,7 +1624,7 @@ impl Command for PlaceDevice {
             (None, None) => primary_use(tx, &device),
             (copy, added) => match use_of_copy(&device, copy, added, self.function, &placed, None) {
                 Some(u) => Some(u),
-                None => return Err(no_such_use(tx, name, self.device, added)),
+                None => return Err(no_such_use(tx, name, self.device, copy, added)),
             },
         };
         let key = (used.as_ref().map(use_key), self.function);
@@ -1734,7 +1746,7 @@ impl Command for MovePlacement {
                 let taken = placed_keys(tx, &device, Some(self.placement));
                 let mine = placement_key(tx, &device, &current).0;
                 let Some(u) = use_of_copy(&device, copy, added, current.function, &taken, mine) else {
-                    return Err(no_such_use(tx, name, current.device, added));
+                    return Err(no_such_use(tx, name, current.device, copy, added));
                 };
                 if taken.contains(&(Some(use_key(&u)), current.function)) {
                     return tx.reject(text!("refusal-layout-already-placed", tag(tx, current.device)));

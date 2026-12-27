@@ -892,7 +892,7 @@ fn the_layout_rows_refusals_read_whole() {
     );
     assert_eq!(
         refusal(edit(&s, "carrier", r1, "part", "NOPART")),
-        "The project has no rail part NOPART."
+        "The project has no rail part NOPART. Choose one from the list."
     );
     assert_eq!(
         refusal(edit(&s, "enclosure", enclosure, "position", "10")),

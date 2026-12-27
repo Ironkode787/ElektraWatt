@@ -1589,7 +1589,7 @@ fn check_logical_net(tx: &TxBuilder<'_>, net: ew_ids::Id<LogicalNet>) -> Result<
         return Err(CmdError::invalid_params(
             SetFields::NAME,
             "/value",
-            text!("refusal-fields-zero-rate"),
+            text!("refusal-bus-zero-rate"),
         ));
     }
     match &n.master {
