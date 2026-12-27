@@ -256,12 +256,11 @@ accessory (kind end bracket or accessory) is always in that second group, whatev
 on; its folio column still lists the folios of its devices. Until layout placements exist, that column prints the folios of the
 devices' representations instead of the layout page.
 
-**Bond numbers.** In the potential overview the bond rows follow the potentials and are numbered B1, B2 …, and
-`api_v1_bond.label` is that number:
+**Bond numbers.** In the potential overview the bond rows follow the potentials and are numbered B1, B2 …:
 first the declared bonds (bond records, doc 03 §9.6), in the order they were made (their IDs, which grow with time),
 then the drawn ones (a wire from a 0 V point to earth, 08 §3.7), in the order their wires were drawn. A bond drawn on a
 page never moves a declared bond's number, and a new bond of either kind takes the next number of its group; a new
-declared bond moves the drawn ones by one.
+declared bond moves the drawn ones by one. `api_v1_bond.label` is the same number.
 
 EPLAN report types without a kind of their own: the cable connection diagram (`.f07`) and the cable assignment
 diagram (`.f08`) are alternative forms of `cable_overview_diagrams` over the same `cable_rows`, shipped at 1.0

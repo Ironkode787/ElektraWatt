@@ -654,7 +654,7 @@ pub const BOND: View = View {
     row: "bond between two potentials (doc 08 §3.7)",
     columns: &[
         t("id", "the bond UUID"),
-        t("label", "B1, B2, … in the partition's bond order"),
+        t("label", "the bond's number in the potential overview (B1, B2, …)"),
         t("kind", "the bond kind (pelv_0v_pe, …)"),
         t("a_potential_id", "the potential at end a"),
         t("a_potential_name", "its name"),
