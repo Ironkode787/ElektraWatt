@@ -80,7 +80,7 @@ pub use say::{
     Dimension, Direction, DropReason, DxfSay, EndReason, EplanSay, FromSource, IdentWhy, ImageWhy,
     LengthUnit, LimitForm, LimitWhat, LogoReason, MemberName, Named, NumberWhy, PartIdent, PartMember,
     PartSay, PropertySet, QetSay, ReaderSaid, RefuseSay, ReportMember, Role, RouteReason, RunLeaf, RunSay,
-    Say, TableRows, TablesSay, Thing, Word, words,
+    Say, SheetSay, TableRows, TablesSay, Thing, Word, words,
 };
 /// The identifier (`Ident`) and the decimal (`Dec3`) of a record, which an importer checks before it builds the
 /// record from a cell, re-exported for the same reason.

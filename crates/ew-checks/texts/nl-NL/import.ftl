@@ -447,6 +447,15 @@ import-eplan-connection-to-itself = “{ $value }” is met zichzelf verbonden, 
 import-eplan-connection-sides-assumed = de kanten van de klemmen staan niet in de lijst. Elke verbinding gebruikt de eerste kant van de eerste klem en de tweede kant van de andere klem.
 import-eplan-findings-capped = { $count } verdere bevindingen niet vermeld (hoogstens { $limit } per bestand)
 
+## Een tabelbestand, zoals elke import ervan het meldt
+
+import-table-rows-above =
+    { $count ->
+        [one] 1 rij boven de kolomnamen is niet gelezen.
+       *[other] { $count } rijen boven de kolomnamen zijn niet gelezen.
+    }
+import-table-error-cell = Rij { $row }, kolom “{ $column }”: de cel bevat de fout { $error } en is niet gelezen.
+
 ## Artikelen uit een tabel
 
 import-catalog-maker-aliased = fabrikant “{ $maker }” gekoppeld aan { $name } ({ $key }) via zijn aliassen

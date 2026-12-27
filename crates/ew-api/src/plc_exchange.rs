@@ -30,8 +30,8 @@ use ew_checks::Rule as _;
 use ew_derive::Q;
 use ew_ids::Id;
 use ew_import_catalog::SourceFormat;
-use ew_import_catalog::sheet::read_sheet;
-use ew_interop_api::Limits;
+use ew_import_catalog::sheet::{SheetTable, read_sheet};
+use ew_interop_api::{Limits, Say};
 use ew_plc::{MergeOptions, Plan, Projection, Vocabulary};
 use ew_schema::{Device, ExchangeStamp, PlcConfigProject, Sha256};
 use serde_json::{Value, json};
@@ -226,6 +226,17 @@ pub struct PlcImport {
     pub plan: Plan,
     /// `plc.apply_exchange` for this file with the given resolutions.
     pub apply: AnyCommand,
+    /// What the table's reader says of a tag table beside its rows; empty for an AML file.
+    pub said: Vec<Say>,
+}
+
+/// An instrument list read: the command that applies it and what the table's reader says of the file beside its rows.
+#[derive(Debug)]
+pub struct InstrumentList {
+    /// `plc.apply_instrument_list` with the list's rows.
+    pub apply: ApplyInstrumentList,
+    /// The reader's findings.
+    pub said: Vec<Say>,
 }
 
 impl PlcImport {
@@ -282,6 +293,7 @@ impl PlcImport {
                 })
                 .collect(),
             applied,
+            notices: self.said.iter().map(crate::import::said_by_default).collect(),
         }
     }
 }
@@ -515,7 +527,8 @@ impl PlcImportRead {
     /// As [`Session::plc_import`].
     pub fn run(&self, file: &str, bytes: &[u8]) -> Result<PlcImport, PlcExchangeError> {
         let options = &self.options;
-        let (image, format, version) = guard(file, || read_exchange_file(bytes, options.lang.as_deref()))?;
+        let (image, format, version, said) =
+            guard(file, || read_exchange_file(bytes, options.lang.as_deref()))?;
         let vocabulary = match format {
             ExchangeFormat::TiaXlsx => Vocabulary::Tags {
                 comment: ew_plc::tia::comment_field(options.lang.as_deref()),
@@ -548,7 +561,7 @@ impl PlcImportRead {
             "comment_lang": options.lang,
             "resolutions": options.resolutions,
         }));
-        Ok(PlcImport { plan, apply })
+        Ok(PlcImport { plan, apply, said })
     }
 }
 
@@ -620,21 +633,25 @@ impl Session {
         config: Option<&str>,
         file: &str,
         bytes: &[u8],
-    ) -> Result<ApplyInstrumentList, PlcExchangeError> {
+    ) -> Result<InstrumentList, PlcExchangeError> {
         let q = self.query();
         let cfg = config_project(&q, config)?;
-        let rows = guard(file, || {
+        let (rows, said) = guard(file, || {
             let limits = ew_import_catalog::table_limits();
             let format = SourceFormat::detect(bytes);
             let unreadable = |e: &ew_interop_api::ImportError| PlcExchangeError::Refused(e.clone());
             let names = ew_plc::instrument::column_names();
             let table = read_sheet(bytes, format, None, &names, &limits).map_err(|e| unreadable(&e))?;
-            ew_plc::instrument::read_rows(&table.headers, &table.text_rows())
-                .map_err(PlcExchangeError::InstrumentList)
+            let rows = ew_plc::instrument::read_rows(&table.headers, &table.text_rows())
+                .map_err(PlcExchangeError::InstrumentList)?;
+            Ok((rows, sheet_said(&table)))
         })?;
-        Ok(ApplyInstrumentList {
-            config_project: cfg,
-            rows,
+        Ok(InstrumentList {
+            apply: ApplyInstrumentList {
+                config_project: cfg,
+                rows,
+            },
+            said,
         })
     }
 }
@@ -652,12 +669,17 @@ fn guard<T>(file: &str, read: impl FnOnce() -> Result<T, PlcExchangeError>) -> R
         .unwrap_or_else(|_| Err(PlcExchangeError::Panicked(file.to_owned())))
 }
 
-/// An exchange file as its image, with the format and version it is: a workbook (a ZIP) is a TIA tag table, in
-/// which the comment column is the comment in `lang`; everything else is read as AML.
+/// What the table's reader says of the file beside its rows.
+fn sheet_said(table: &SheetTable) -> Vec<Say> {
+    table.above_said().into_iter().chain(table.errors_said()).collect()
+}
+
+/// An exchange file as its image, with the format and version it is and what a table's reader says of it: a workbook
+/// (a ZIP) is a TIA tag table, in which the comment column is the comment in `lang`; everything else is read as AML.
 fn read_exchange_file(
     bytes: &[u8],
     lang: Option<&str>,
-) -> Result<(ExchangeImage, ExchangeFormat, Option<String>), PlcExchangeError> {
+) -> Result<(ExchangeImage, ExchangeFormat, Option<String>, Vec<Say>), PlcExchangeError> {
     let unreadable = |e: &ew_interop_api::ImportError| PlcExchangeError::Refused(e.clone());
     if SourceFormat::detect(bytes) == SourceFormat::Xlsx {
         let limits = ew_import_catalog::table_limits();
@@ -666,10 +688,10 @@ fn read_exchange_file(
             read_sheet(bytes, SourceFormat::Xlsx, sheet, &names, &limits).map_err(|e| unreadable(&e))?;
         let image = ew_plc::tia::read_tags(&table.headers, &table.text_rows(), lang)
             .map_err(PlcExchangeError::TagTable)?;
-        return Ok((composed(image), ExchangeFormat::TiaXlsx, None));
+        return Ok((composed(image), ExchangeFormat::TiaXlsx, None, sheet_said(&table)));
     }
     let image = read_aml(bytes, &Limits::default()).map_err(|e| unreadable(&e))?;
-    Ok((composed(image), ExchangeFormat::Aml, None))
+    Ok((composed(image), ExchangeFormat::Aml, None, Vec::new()))
 }
 
 /// `image` with every text in the composed form (NFC, FT-2543): a foreign file's texts are a person's input, so a symbol

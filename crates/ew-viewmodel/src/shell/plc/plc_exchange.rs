@@ -21,11 +21,12 @@ use serde_json::{Map, Value, json};
 
 use super::dialogs::PlcDialog;
 use crate::key;
+use crate::preview::PreviewNotice;
 use crate::shell::creation::PLC_EXPORT;
 use crate::shell::forms::text_param;
 use crate::shell::plc::State;
 use crate::shell::whole::Area;
-use crate::shell::{Dialog, Mode, Outcome, failed, string_param};
+use crate::shell::{CardOrigin, Dialog, Mode, Outcome, failed, string_param};
 use crate::strings::{self, Key};
 
 impl Area<State> {
@@ -68,12 +69,19 @@ impl Area<State> {
         let bytes = or_return!(read_exchange_file(&path, &file));
         let session = &or_return!(crate::shell::gated(&self.project)).session;
         let config = config.to_string();
-        let cmd = match session.instrument_list(Some(&config), &file, &bytes) {
-            Ok(cmd) => cmd,
+        let list = match session.instrument_list(Some(&config), &file, &bytes) {
+            Ok(list) => list,
             // The importer's stop names the file already ("the file cannot be read: ..."): named once.
             Err(e) => return failed(key!("error-plc-import"), &[&e.said(strings::rule_language())]),
         };
-        self.preview_bulk(&cmd)
+        let said = list.said.iter().map(ew_api::import::said_text);
+        let origin = CardOrigin::Bulk {
+            rows: said.map(PreviewNotice::line).collect(),
+            lead: None,
+            made: None,
+            title: None,
+        };
+        self.preview_host_card_as(&list.apply, key!("reason-bulk"), origin)
     }
 }
 
@@ -175,6 +183,8 @@ pub struct ImportParked {
 pub struct PlcImportCard {
     /// The file's name.
     pub file: String,
+    /// What the table's reader says of the file beside its rows (a tag table).
+    pub said: Vec<ew_api::Text>,
     /// The file's path, which the preview is made of again when "the file is complete" changes.
     pub path: String,
     /// Whether the file is complete (doc 10 §4.4): an object of the last exchange it lacks is removed.
@@ -281,6 +291,7 @@ fn plc_import_card(
     };
     PlcImportCard {
         file,
+        said: import.said.iter().map(ew_api::import::said_text).collect(),
         path: String::new(),
         complete: false,
         refusal: why,

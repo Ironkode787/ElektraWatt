@@ -103,12 +103,18 @@ pub(super) fn run_import_table(a: &ImportTableArgs, io: &mut Io<'_>) -> i32 {
     0
 }
 
+/// The sentences about the file as a whole, the reader's after the round trip's own.
+fn table_notices(import: &ew_api::output::TableImport) -> Vec<String> {
+    let said = import.said.iter().map(ew_api::import::said_by_default);
+    import.notices.iter().cloned().chain(said).collect()
+}
+
 /// The text preview of `ew import table`: one line per changed cell, the notices, the findings, the missing rows and
 /// the counts.
 pub(super) fn import_table_text(import: &ew_api::output::TableImport, apply: bool, applied: bool) -> String {
     use std::fmt::Write as _;
     let mut out = String::new();
-    for notice in &import.notices {
+    for notice in table_notices(import) {
         let _ = writeln!(out, "{notice}");
     }
     for cell in &import.cells {
@@ -160,7 +166,7 @@ pub(super) fn import_table_json(import: &ew_api::output::TableImport, applied: b
         schema: results::ImportTableResult::SCHEMA.to_owned(),
         table: import.table.clone(),
         three_way: import.three_way,
-        notices: import.notices.clone(),
+        notices: table_notices(import),
         changed: c.changed,
         kept: c.kept,
         conflicts: c.conflicts,

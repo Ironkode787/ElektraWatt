@@ -991,6 +991,14 @@ fn bind(
             );
         }
     }
+    if let Some(say) = sheet.above_said() {
+        report.push(
+            ReportEntry::new(Code::DROPPED_BY_DESIGN, Severity::Warning, say).at(SourceLocation {
+                file: file.to_owned(),
+                ..SourceLocation::default()
+            }),
+        );
+    }
     if sheet.overhang > 0 {
         report.push(
             ReportEntry::new(

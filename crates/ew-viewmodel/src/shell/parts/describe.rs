@@ -313,6 +313,9 @@ fn set_lines(shown: &crate::shell::parts_place_state::ImportSet, middle: bool, l
     if !middle {
         return;
     }
+    if let Some(s) = (shown.set.as_ref()).and_then(|s| s.above_said(strings::rule_language())) {
+        lines.push(format!("  \"{}\"", user(&s)));
+    }
     if let Some(map) = &shown.map {
         lines.push(format!(
             "  map source \"{}\"{}",

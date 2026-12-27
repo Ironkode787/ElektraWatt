@@ -173,6 +173,9 @@ fn import_text(
     // The changes Apply's refusal concerns: their rows say so.
     let named: &[String] = refusal.map_or(&[], |(_, changes)| changes.as_slice());
     let mut out = String::new();
+    for say in &import.said {
+        let _ = writeln!(out, "{}", ew_api::import::said_by_default(say));
+    }
     for c in &import.plan.changes {
         // A conflict takes the project's value or the file's; `{}` takes the default.
         let default = match (c.state.word(), &c.default) {
@@ -379,8 +382,8 @@ pub(super) fn run_instrument_list(a: &InstrumentListArgs, io: &mut Io<'_>) -> i3
     let preview = session
         .instrument_list(a.config.as_deref(), &file_name(&a.file), &bytes)
         .map_err(|e| refusal(&e))
-        .and_then(|command| session.preview(&command).map_err(error_line));
-    let preview = match preview {
+        .and_then(|list| Ok((session.preview(&list.apply).map_err(error_line)?, list.said)));
+    let (preview, said) = match preview {
         Ok(p) => p,
         Err(line) => {
             errln!(io, "{line}");
@@ -401,6 +404,9 @@ pub(super) fn run_instrument_list(a: &InstrumentListArgs, io: &mut Io<'_>) -> i3
         }
     }
     session.close();
+    for say in &said {
+        outln!(io, "{}", ew_api::import::said_by_default(say));
+    }
     for n in &notices {
         outln!(io, "{n}", n = n.english());
     }

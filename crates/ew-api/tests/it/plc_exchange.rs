@@ -865,7 +865,8 @@ fn an_instrument_list_reserves_spare_channels() {
     list.push_str("CV-L-01;Level;AI;4..20 mA;Hall 1;-104A1\n");
     let command = s
         .instrument_list(None, "list.csv", list.as_bytes())
-        .expect("the list is read");
+        .expect("the list is read")
+        .apply;
     let devices = s.query().devices().len();
     let receipt = bulk(&mut s, &command);
     let notices: Vec<String> = receipt
@@ -927,7 +928,8 @@ fn an_instrument_list_reserves_spare_channels() {
 
     let again = s
         .instrument_list(None, "list.csv", list.as_bytes())
-        .expect("the list is read");
+        .expect("the list is read")
+        .apply;
     let preview = s.preview(&again).expect("the preview");
     assert_eq!(preview.op_count(), 0, "the same list changes nothing");
 }
@@ -940,7 +942,8 @@ fn an_instrument_list_is_read_by_dutch_column_names_and_the_more_exact_one() {
     let row = |list: &str| {
         let command = s
             .instrument_list(None, "list.csv", list.as_bytes())
-            .expect("the list is read");
+            .expect("the list is read")
+            .apply;
         let r = command.rows[0].clone();
         [
             r.description,

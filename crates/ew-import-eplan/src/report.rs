@@ -29,7 +29,7 @@ use ew_interop_api::ew_schema::{
     Record, Side, Strip, TagSign, TagSpec, Terminal, WireOverrides, split_designation, starter, tag_letters,
 };
 use ew_interop_api::{
-    Code, EplanSay, ImportBatch, ImportError, ImportReport, ReportEntry, Severity, SourceInfo,
+    Code, EplanSay, ImportBatch, ImportError, ImportReport, ReportEntry, Say, Severity, SourceInfo,
     SourceLocation, SourceRef,
 };
 use ew_mltext::{Ident, MlText};
@@ -142,6 +142,8 @@ pub struct ReportTable {
     pub headers: Vec<String>,
     /// The data rows, each with its line in the file.
     pub rows: Vec<(u32, Vec<String>)>,
+    /// What the table's reader says of the file beside its rows: warnings of the whole file.
+    pub said: Vec<Say>,
 }
 
 /// The findings of one import, capped.
@@ -153,7 +155,7 @@ struct Notes {
 
 impl Notes {
     /// Adds a finding of the row on `line`; 0 is a finding of the whole file, which names no line.
-    fn push(&mut self, code: Code, severity: Severity, line: u32, say: EplanSay) {
+    fn push(&mut self, code: Code, severity: Severity, line: u32, say: impl Into<Say>) {
         if self.entries.len() >= crate::MAX_ENTRIES {
             *self.suppressed.entry(code).or_default() += 1;
             return;
@@ -323,6 +325,9 @@ pub fn read_report(
         entries: Vec::new(),
         suppressed: BTreeMap::new(),
     };
+    for say in &table.said {
+        notes.push(Code::DROPPED_BY_DESIGN, Severity::Warning, 0, say.clone());
+    }
     for (member, header) in missing {
         notes.push(
             Code::imp(206),

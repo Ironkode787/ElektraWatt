@@ -32,7 +32,7 @@ use ew_commands::Command as _;
 use ew_derive::DeviceTag;
 use ew_ids::Id;
 use ew_import_catalog::SourceFormat;
-use ew_import_catalog::sheet::{read_rows, read_sheet, sheet_names};
+use ew_import_catalog::sheet::{Cell, read_rows, read_sheet, sheet_names};
 use ew_interop_api::ImportError;
 use ew_reports::csv::Preset;
 use ew_reports::table::{Table, TableCell, TableColumn, TableRow};
@@ -319,6 +319,9 @@ pub struct TableImport {
     pub three_way: bool,
     /// Sentences about the file as a whole (an edited `_ew_base`).
     pub notices: Vec<String>,
+    /// What the table's reader says of the file beside its rows. A cell that holds a spreadsheet's error is not
+    /// compared.
+    pub said: Vec<ew_interop_api::Say>,
     /// The cells, in file row order, then column order.
     pub cells: Vec<ImportCell>,
     /// The findings, in file row order.
@@ -684,6 +687,7 @@ impl Session {
         };
         let mut import = merge.run(&sheet)?;
         import.notices = notices;
+        import.said = sheet.above_said().into_iter().chain(sheet.errors_said()).collect();
         Ok(import)
     }
 
@@ -893,6 +897,7 @@ impl Merge<'_> {
             rev: self.session.world().rev.0,
             three_way: self.base.is_some(),
             notices: Vec::new(),
+            said: Vec::new(),
             cells: Vec::new(),
             findings: Vec::new(),
             missing: Vec::new(),
@@ -903,6 +908,7 @@ impl Merge<'_> {
         for row in &sheet.rows {
             let line = usize::try_from(row.line).unwrap_or(usize::MAX);
             let file_row = row.texts();
+            let file_cells = &row.cells;
             let id = id_col.map_or("", |c| file_row.get(c).map_or("", |s| s.trim()));
             let row = if id.is_empty() {
                 // A heading row; for `kind:io_list` a row matched by (station, slot, channel).
@@ -936,6 +942,10 @@ impl Merge<'_> {
             matched[row] = true;
             for (f, c) in columns.iter().enumerate() {
                 let Some(c) = *c else { continue };
+                // An error is no value of the file: the project's stays.
+                if matches!(file_cells.get(f), Some(Cell::Error(_))) {
+                    continue;
+                }
                 let raw = file_row.get(f).map_or("", String::as_str);
                 self.cell(&mut import, &mut pending, line, row, c, raw);
             }

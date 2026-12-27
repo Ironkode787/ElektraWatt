@@ -42,7 +42,7 @@ impl Area<State> {
                 form: true,
                 ..small(
                     strings::format(key!("plc-import-title"), &[&card.file]),
-                    vec![strings::format(
+                    std::iter::once(strings::format(
                         key!("plc-import-summary"),
                         &[
                             &card.changes.len().to_string(),
@@ -50,7 +50,9 @@ impl Area<State> {
                             &card.removed.len().to_string(),
                             &card.parking.len().to_string(),
                         ],
-                    )],
+                    ))
+                    .chain(card.said.iter().map(strings::render))
+                    .collect(),
                     DialogButton::new(
                         key!("dialog-apply"),
                         DialogAnswer::Action("plc.import_apply", json!({})),

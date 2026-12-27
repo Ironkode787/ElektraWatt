@@ -385,6 +385,7 @@ fn report_table(input: &ImportInput, map: &ReportMap) -> Result<ew_import_eplan:
     let table = ew_import_catalog::sheet::read_sheet(bytes, format, sheet, &names, &limits)?;
     Ok(ew_import_eplan::ReportTable {
         header_line: table.header_line,
+        said: table.above_said().into_iter().chain(table.errors_said()).collect(),
         rows: table.text_rows(),
         headers: table.headers,
     })

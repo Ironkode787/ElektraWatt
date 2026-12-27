@@ -862,6 +862,10 @@ fn table_import(
             // With a conflict the switch "Take the file's values" reads the file again.
             let switch = c.import.counts().conflicts > 0 || c.take_file;
             components::inline_card(ui, shell, card, events, |ui, events| {
+                for said in &c.import.said {
+                    let said = strings::render(&ew_viewmodel::ew_api::import::said_text(said));
+                    ui.add(egui::Label::new(egui::RichText::new(said).color(t.warning.color32())).wrap());
+                }
                 let mut on = c.take_file;
                 if switch
                     && ui

@@ -1726,6 +1726,15 @@ says! {
         RejectValueUnparsed { reason: ReaderSaid } = "catalog-reject-value-unparsed",
     }
 
+    /// What the one reader of table files (`ew-import-catalog`) says of a file beside its rows, which each import of a
+    /// table passes on.
+    pub enum SheetSay {
+        /// Rows stand above the row of column names, and none of them is read.
+        RowsAbove { count } = "table-rows-above",
+        /// A cell holds a spreadsheet's error, which is not read.
+        ErrorCell { row, column, error } = "table-error-cell",
+    }
+
     /// The findings of the DXF and DWG imports (EW-IMP-251 to 257) and of the symbol wizard.
     pub enum DxfSay {
         /// The drawing names no unit; it was read in the unit chosen (`unit` is the unit's short name, `mm`).

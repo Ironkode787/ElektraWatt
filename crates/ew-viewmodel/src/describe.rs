@@ -517,6 +517,10 @@ fn table_import_lines(card: &crate::properties::Card, rev: u64, lines: &mut Vec<
         n.unknown,
         n.missing
     ));
+    for said in &c.import.said {
+        let said = crate::strings::render(&ew_api::import::said_text(said));
+        lines.push(format!("  \"{}\"", user(&said)));
+    }
     for cell in &c.import.cells {
         let mut line = format!(
             "  cell \"{}\" \"{}\" \"{}\" \"{}\" {}",

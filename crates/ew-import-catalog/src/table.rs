@@ -7,7 +7,7 @@
 //! 1-based line (CSV) or row number (XLSX), as a person finds it in the file; [`read_sheet`] finds the header among
 //! them and gives the rows below it.
 
-use ew_interop_api::{ImportError, Limits};
+use ew_interop_api::{Datum, ImportError, Limits, Say, SheetSay};
 
 /// The longest cell of one table, in bytes: 32 KiB (doc 14 §11, "CSV, XLSX: cell ≤ 32 KiB").
 pub const MAX_CELL_BYTES: u32 = 32 * 1024;
@@ -89,9 +89,10 @@ pub struct TableRow {
 }
 
 impl TableRow {
-    /// Each cell as it shows ([`Cell::shown`]).
+    /// Each cell's text, as an import reads it: a spreadsheet's error is empty, so that no name, type or number is made
+    /// of it ([`SheetTable::errors_said`] tells of it).
     pub fn texts(&self) -> Vec<String> {
-        self.cells.iter().map(|c| c.shown().to_owned()).collect()
+        self.cells.iter().map(|c| c.text().to_owned()).collect()
     }
 }
 
@@ -112,12 +113,39 @@ pub struct SheetTable {
     pub rows: Vec<TableRow>,
     /// Rows with cells beyond the last header (their values are not read).
     pub overhang: usize,
+    /// The rows above the header that hold something (a title, or data sorted above the column names): none is read.
+    pub above: usize,
 }
 
 impl SheetTable {
     /// The rows as (line, texts), as a reader of another crate takes them.
     pub fn text_rows(&self) -> Vec<(u32, Vec<String>)> {
         self.rows.iter().map(|r| (r.line, r.texts())).collect()
+    }
+
+    /// That rows above the column names were not read, as a finding; `None` where the names head the file.
+    pub fn above_said(&self) -> Option<Say> {
+        let count = self.above.into();
+        (self.above > 0).then(|| SheetSay::RowsAbove { count }.into())
+    }
+
+    /// A finding for each cell of a named column that holds a spreadsheet's error, with its row and its column.
+    pub fn errors_said(&self) -> Vec<Say> {
+        let mut said = Vec::new();
+        for row in &self.rows {
+            for (cell, header) in row.cells.iter().zip(&self.headers) {
+                if let Cell::Error(error) = cell
+                    && !header.is_empty()
+                {
+                    said.push(Say::from(SheetSay::ErrorCell {
+                        row: row.line.into(),
+                        column: Datum::from_file(header),
+                        error: Datum::from_file(error),
+                    }));
+                }
+            }
+        }
+        said
     }
 }
 
@@ -526,6 +554,7 @@ pub fn read_sheet(
         headers,
         rows: data,
         overhang,
+        above: at,
     })
 }
 

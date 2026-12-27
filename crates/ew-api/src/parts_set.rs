@@ -355,6 +355,13 @@ impl PartsSet {
             .map(|e| crate::import::said(&e.say, lang))
     }
 
+    /// That rows above the column names were not read, in a sentence of `lang`; `None` where the names head the file.
+    pub fn above_said(&self, lang: &str) -> Option<String> {
+        (self.import.report.entries.iter())
+            .find(|e| e.say.kind == "table-rows-above")
+            .map(|e| crate::import::said(&e.say, lang))
+    }
+
     /// How many rows are new, changed, the same (repeats counted with them) and refused.
     pub fn counts(&self) -> (usize, usize, usize, usize) {
         let mut c = (0, 0, 0, 0);

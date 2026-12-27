@@ -446,6 +446,15 @@ import-eplan-connection-to-itself = “{ $value }” is connected to itself, con
 import-eplan-connection-sides-assumed = the terminal sides are not in the list. Each connection uses the first side of the first terminal and the second side of the other terminal.
 import-eplan-findings-capped = { $count } further findings not listed (at most { $limit } per file)
 
+## A table file, as each import of one says it
+
+import-table-rows-above =
+    { $count ->
+        [one] 1 row above the column names was not read.
+       *[other] { $count } rows above the column names were not read.
+    }
+import-table-error-cell = Row { $row }, column “{ $column }”: the cell contains the error { $error } and is not read.
+
 ## Parts from a table
 
 import-catalog-maker-aliased = manufacturer “{ $maker }” mapped to { $name } ({ $key }) through its aliases

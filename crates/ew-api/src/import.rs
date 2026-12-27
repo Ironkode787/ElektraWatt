@@ -37,6 +37,11 @@ pub fn said(say: &Say, lang: &str) -> String {
     crate::import::text_in(&ew_checks::rules::imp::import_text(say), lang)
 }
 
+/// What a finding of an import says, as a text that a window words in its language as it draws it.
+pub fn said_text(say: &Say) -> crate::Text {
+    ew_checks::rules::imp::import_text(say)
+}
+
 /// Why a parts table's row was refused, in the words of `lang`, without the report's frame ("row rejected: "): the
 /// window names the row in its own sentence.
 pub fn rejected_row_said(why: &ew_import_catalog::RowRefusal, lang: &str) -> String {

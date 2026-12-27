@@ -903,6 +903,9 @@ pub struct ImportPlcResult {
     pub removed: Vec<ImportPlcRemoved>,
     /// Whether the import was committed (`--accept`) and the project saved.
     pub applied: bool,
+    /// What a tag table's reader says of the file beside its rows.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notices: Vec<String>,
 }
 
 impl ImportPlcResult {

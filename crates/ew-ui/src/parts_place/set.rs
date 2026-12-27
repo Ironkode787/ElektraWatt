@@ -241,6 +241,9 @@ fn heading(ui: &mut Ui, shown: &ImportSet) {
                 &t,
                 strings::format_count(count_key!("parts-set-rows"), rows),
             ));
+            if let Some(said) = (shown.set.as_ref()).and_then(|s| s.above_said(strings::rule_language())) {
+                ui.label(RichText::new(said).color(t.warning.color32()));
+            }
         });
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
             let Some(set) = &shown.set else {

@@ -42,6 +42,28 @@ Example;FER-1.5-BK;ferrule;Ferrule 1.5 mm2, insulated, black;Adereindhuls 1,5 mm
 Example;CG-M25;gland;Cable gland M25;Kabelwartel M25;;;;;;;1.80
 ";
 
+/// A parts list whose row of column names was sorted down among the parts: the rows above it are not read, and the set
+/// says how many.
+#[test]
+fn a_table_says_how_many_rows_above_its_column_names_it_did_not_read() {
+    let tmp = ew_testdir::Tmp::new("parts-set-above");
+    let s = project(&tmp.0);
+    let mut rows: Vec<&str> = TABLE.lines().collect();
+    rows.swap(0, 3);
+    let table = rows.join("\n");
+    let input = ImportInput::new("sorted.csv", table.into_bytes()).expect("an input");
+    let set = s.table_set(&input, &map()).expect("the set");
+    assert_eq!(
+        set.above_said("en-GB").as_deref(),
+        Some("3 rows above the column names were not read.")
+    );
+    let whole = ImportInput::new("whole.csv", TABLE.as_bytes().to_vec()).expect("an input");
+    assert_eq!(
+        s.table_set(&whole, &map()).expect("the set").above_said("en-GB"),
+        None
+    );
+}
+
 /// The map of picture v9: every column but the price to its field, the sizes by the word their kinds share.
 fn map() -> ColumnMap {
     ColumnMap::new(
