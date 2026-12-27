@@ -173,6 +173,52 @@ fn part_names_are_whole_in_device_from_part() {
     }
 }
 
+/// In Insert device at 1920 × 1080, a valve terminal's positions and inputs stand whole in Ratings in both languages
+/// and are not repeated on its detail card.
+#[test]
+fn valve_terminal_ratings_are_whole_and_not_repeated_on_the_card() {
+    for (lang, expected_word) in [("en", "positions"), ("nl", "posities")] {
+        let tmp = Tmp::new();
+        let mut h = on_sample(&tmp, SIZES[0]);
+        dispatch(&mut h, "view.language", json!({ "value": lang }));
+        dispatch(&mut h, "page.goto", json!({ "folio": "201" }));
+        open_part_picker(&mut h);
+        dispatch(&mut h, "picker.filter", json!({ "text": "EW-GEN-VT" }));
+        dispatch(&mut h, "picker.row", json!({ "to": 1 }));
+        settle(&mut h);
+        settle(&mut h);
+        let texts: Vec<(String, bool)> = support::texts(&h)
+            .iter()
+            .map(|t| (t.galley.text().to_owned(), t.galley.elided))
+            .collect();
+        let rating_cells: Vec<&(String, bool)> = texts
+            .iter()
+            .filter(|(t, _)| t.contains(expected_word) && !t.contains("EW-GEN-"))
+            .collect();
+        assert!(
+            rating_cells.len() >= 3,
+            "{lang}: valve terminal ratings on show: {rating_cells:?}"
+        );
+        let cut: Vec<&String> = rating_cells
+            .iter()
+            .filter(|(_, e)| *e)
+            .map(|(t, _)| t)
+            .collect();
+        assert!(cut.is_empty(), "{lang}: ratings cut: {cut:?}");
+        let card_line = texts
+            .iter()
+            .map(|(t, _)| t.as_str())
+            .find(|t| t.starts_with("EW-GEN-VTM-1 \u{b7} "))
+            .expect("the detail card's subtitle for EW-GEN-VTM-1");
+        assert_eq!(
+            card_line.matches(expected_word).count(),
+            1,
+            "{lang}: detail card repeats terminal summary: {card_line}"
+        );
+        h.state_mut().shell_mut().shutdown();
+    }
+}
+
 /// Opens every part of the picker that opens to its functions (`picker.open` on its row).
 fn open_every_part(h: &mut Harness<'_, App>) {
     use ew_viewmodel::tools::PickerRow;

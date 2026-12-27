@@ -571,7 +571,7 @@ fn table(ui: &mut Ui, t: &Tokens, picker: &Picker, pane: Pane, events: &mut Vec<
         }
     };
     let number_w = widest(|r| &r.number, headers[1], 0.23);
-    let rating_w = widest(|r| &r.rating, headers[2], 0.12);
+    let rating_w = widest(|r| &r.rating, headers[2], 0.19);
     let library_w = widest(|r| &r.library, headers[3], 0.15);
     let columns = [number_w, rating_w, library_w];
     table_header(ui, t, &headers, &columns);
@@ -826,16 +826,27 @@ fn detail(ui: &mut Ui, t: &Tokens, picker: &Picker, events: &mut Vec<Event>) {
         }
     };
     line(ui, &name, &t.type_body_strong, t.text_primary);
-    let (number, rating, library) = match row {
-        PickerRow::PartFn(p, _) => {
-            let part = row_texts(picker, PickerRow::Part(p));
-            (part.number, part.rating, part.library)
-        }
-        _ => (texts.number.clone(), texts.rating.clone(), texts.library.clone()),
-    };
     let terminal = match row {
         PickerRow::Part(p) | PickerRow::PartFn(p, _) => picker.terminal_words(p).unwrap_or_default(),
         _ => String::new(),
+    };
+    let (number, rating, library) = match row {
+        PickerRow::Part(p) | PickerRow::PartFn(p, _) => {
+            let part = &picker.catalogue.parts[p];
+            let part_texts = row_texts(picker, PickerRow::Part(p));
+            // `terminal` already carries the full valve-terminal summary; do not repeat `terminal_summary` from `rating`.
+            let rating = if terminal.is_empty() {
+                part_texts.rating
+            } else {
+                [part.rating.clone(), picker.holds_words(p).unwrap_or_default()]
+                    .into_iter()
+                    .filter(|s| !s.is_empty())
+                    .collect::<Vec<_>>()
+                    .join(" · ")
+            };
+            (part_texts.number, rating, part_texts.library)
+        }
+        _ => (texts.number.clone(), texts.rating.clone(), texts.library.clone()),
     };
     let facts: Vec<&str> = [number.as_str(), rating.as_str(), terminal.as_str()]
         .into_iter()
