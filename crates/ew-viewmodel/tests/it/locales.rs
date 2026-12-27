@@ -409,7 +409,7 @@ fn messages_of(ftl: &str) -> std::collections::BTreeMap<String, String> {
 /// with the placeables (`{ $cp_tag }`, a selector's head) left out: they are no words of the text.
 fn texts(ftl: &str) -> String {
     ftl.lines()
-        .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+        .filter(|l| !l.starts_with('#') && !l.trim().is_empty() && !l.trim_start().starts_with(".was "))
         .map(|l| {
             let text = match l.split_once(" = ") {
                 Some((_, text)) => text,
@@ -760,6 +760,51 @@ const OTHER_SENSES: &[(&str, &str, &str)] = &[
         "rule-ew-fl-021",
         "part",
         "a part of a terminal drawn over several pages (deel)",
+    ),
+    (
+        "package-about-drilling-folder",
+        "template",
+        "a template for drilling (boormal)",
+    ),
+    (
+        "package-holds-drilling",
+        "template",
+        "a template for drilling (boormal)",
+    ),
+    (
+        "fix-rebind-map-channel",
+        "part",
+        "the position map (positietoewijzing)",
+    ),
+    (
+        "refusal-drive-throttles-terminal",
+        "exhaust",
+        "the verb (ontlucht)",
+    ),
+    (
+        "refusal-fields-line-kind",
+        "exhaust",
+        "the literal field value `exhaust`",
+    ),
+    (
+        "rule-ew-lay-016",
+        "assembly",
+        "referred to by its tag placeable `{ $assembly }`",
+    ),
+    (
+        "canvas-place-on-canvas",
+        "canvas",
+        "idiomatic Dutch for placing on the page (op de pagina plaatsen)",
+    ),
+    (
+        "reason-drop-its-function",
+        "canvas",
+        "quotes the action Place on canvas (op de pagina plaatsen)",
+    ),
+    (
+        "reason-nav-place-it",
+        "canvas",
+        "quotes the action Place on canvas (op de pagina plaatsen)",
     ),
 ];
 

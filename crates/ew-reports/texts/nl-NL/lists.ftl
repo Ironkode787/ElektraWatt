@@ -194,7 +194,7 @@ column-tag = Kenmerk
 column-tags = Kenmerken
 column-target = Doel
 column-target-page = Pagina doel
-column-target-pin = Aansluitpunt doel
+column-target-pin = Aansluiting doel
 column-tbd = N.t.b.
 column-technical-data = Technische gegevens
 column-terminal = Klem
@@ -718,7 +718,7 @@ cell-order-without-length = { $count ->
        *[other] { $count } stuks
     } zonder lengte
 cell-no-ferrule = geen adereindhuls gevonden
-cell-no-twin-ferrule = geen tweelingadereindhuls gevonden
+cell-no-twin-ferrule = geen twin-adereindhuls gevonden
 cell-no-ring-lug = geen ringkabelschoen gevonden
 cell-no-marker = geen merker gevonden
 read-terminal-decks = { $three ->
