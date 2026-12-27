@@ -328,19 +328,13 @@ pub const LETTER_AGAINST_FUNCTION: RuleMeta = RuleMeta {
 /// shipped value is the rule's own (warning for frozen and new tags alike).
 pub const FROZEN_SEVERITY: Severity = Severity::Warning;
 
-/// The letter a device's tag shows: in a tag of its own the letters after its last `-` and the page's digits, else, and
-/// where such a tag has none there, its letter code. `None` for a tag of its own that starts with more letters than a
-/// letter code has (PUMP1): a word, no letter code.
+/// The letter a device's tag shows: in a tag of its own its [`ew_schema::tag_letters`], else, and where such a tag has
+/// none, its letter code. `None` for letters that are more than a letter code has (PUMP1): a word, no letter code.
 fn shown_letter(tag: &ew_schema::TagSpec) -> Option<String> {
     let own = tag.frozen.as_ref().map_or("", |f| f.text.as_str());
-    let last = own.rsplit('-').next().unwrap_or_default();
-    let letters: String = (last.chars().skip_while(char::is_ascii_digit))
-        .take_while(char::is_ascii_alphabetic)
-        .collect();
-    match letters.len() {
-        0 => Some(tag.letter.to_string()),
-        1..=3 => Some(letters),
-        _ => None,
+    match ew_schema::tag_letters(own) {
+        None => Some(tag.letter.to_string()),
+        Some(letters) => (letters.len() <= 3).then(|| letters.to_owned()),
     }
 }
 

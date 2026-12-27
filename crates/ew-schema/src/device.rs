@@ -9,7 +9,7 @@
 //! pass before typed reading.
 
 use ew_ids::Id;
-use ew_mltext::{Ident, MlText};
+use ew_mltext::{Ident, MlText, TextError};
 use ew_units::{Dec3, Nm};
 use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
@@ -355,6 +355,56 @@ impl TagSpec {
             extra: Extra::new(),
         }
     }
+
+    /// The tag of a device another tool names `product` ([`split_designation`]): frozen to the text behind its sign, the
+    /// sign as written (`-K1` shows it, `S51` does not), its letter code the text's [`tag_letters`], else `fallback`,
+    /// what the source knows of the device.
+    ///
+    /// # Errors
+    ///
+    /// The text behind the sign is no identifier: an empty one, for one.
+    pub fn written(product: &str, fallback: Ident) -> Result<TagSpec, TextError> {
+        let text = product.trim_start_matches('-');
+        let sign = if text.len() < product.len() {
+            TagSign::Shown
+        } else {
+            TagSign::Hidden
+        };
+        let text = Ident::from_input(text)?;
+        let letter = tag_letters(text.as_str())
+            .and_then(|l| Ident::from_input(l).ok())
+            .unwrap_or(fallback);
+        Ok(TagSpec {
+            frozen: Some(FrozenTag {
+                text,
+                sign,
+                extra: Extra::new(),
+            }),
+            ..TagSpec::new(letter, None)
+        })
+    }
+}
+
+/// The kind letters a tag shows: of its last level (the levels parted by `-`) that has any, the letters after the
+/// page's digits (`-A1-K1`: `K`, `-101K1`: `K`, `-X1-2`: `X`). `None` for a tag without (`-12`).
+pub fn tag_letters(text: &str) -> Option<&str> {
+    text.rsplit('-').find_map(|level| {
+        let rest = level.trim_start_matches(|c: char| c.is_ascii_digit());
+        let end = rest
+            .find(|c: char| !c.is_ascii_alphabetic())
+            .unwrap_or(rest.len());
+        (end > 0).then(|| &rest[..end])
+    })
+}
+
+/// A designation of another tool as `(place, product)`: one that begins with `=` or `+` has its place before its last
+/// `-` (`=A1+S1-K1`: `=A1+S1` and `-K1`; `=A1+S1` is all place), any other is all product (`-A1-K1`).
+pub fn split_designation(text: &str) -> (&str, &str) {
+    let text = text.trim();
+    if !text.starts_with(['=', '+']) {
+        return ("", text);
+    }
+    text.split_at(text.rfind('-').unwrap_or(text.len()))
 }
 
 /// The numbering scheme of a tag.
@@ -1093,5 +1143,43 @@ mod tests {
         for (used, next) in cases {
             assert_eq!(next_terminal_number(used.iter().copied()), next, "{used:?}");
         }
+    }
+
+    /// What a name of another tool becomes: its place, the text its tag prints, whether the name wrote the sign, and its
+    /// letter code (`?` where the caller's stands).
+    #[test]
+    fn a_foreign_name_becomes_a_place_and_a_tag() {
+        let cases = [
+            ("-K1", "", "K1", true, "K"),
+            ("=A1+S1-K1", "=A1+S1", "K1", true, "K"),
+            ("+J-E-2416-X1031", "+J-E-2416", "X1031", true, "X"),
+            ("+S1-A1-K1", "+S1-A1", "K1", true, "K"),
+            (" K1 ", "", "K1", false, "K"),
+            ("-101K1", "", "101K1", true, "K"),
+            ("-12K3.1", "", "12K3.1", true, "K"),
+            ("-QF3", "", "QF3", true, "QF"),
+            ("-K1-A", "", "K1-A", true, "A"),
+            ("-A1-W5", "", "A1-W5", true, "W"),
+            ("-X1-2", "", "X1-2", true, "X"),
+            ("1X1", "", "1X1", false, "X"),
+            ("-12", "", "12", true, "?"),
+            ("PUMP1", "", "PUMP1", false, "PUMP"),
+            ("PLC-1", "", "PLC-1", false, "PLC"),
+        ];
+        let other = Ident::from_input("?").unwrap();
+        for (name, place, text, shown, letter) in cases {
+            let (before, product) = split_designation(name);
+            let tag = TagSpec::written(product, other.clone()).unwrap();
+            let own = tag.frozen.unwrap();
+            assert_eq!(
+                (before, own.text.as_str(), own.sign == TagSign::Shown, tag.letter.as_str()),
+                (place, text, shown, letter),
+                "{name}"
+            );
+            assert_eq!(tag_letters(own.text.as_str()).unwrap_or("?"), letter, "{name}");
+        }
+        // A name that is all place has no tag.
+        assert_eq!(split_designation("=A1+S1"), ("=A1+S1", ""));
+        assert!(TagSpec::written("", other).is_err());
     }
 }
