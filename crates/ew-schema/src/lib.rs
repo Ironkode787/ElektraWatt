@@ -132,7 +132,7 @@ pub use device::{
     CpOverride, Device, DeviceAspects, DeviceKind, DeviceState, Duty, FnRole, FrozenTag, Function,
     FunctionKind, IpDirection, IpSpec, LabelMode, LengthSource, LevelRole, LevelSpec, PortClosure,
     Realisation, Realised, Strip, StripAccessory, TagPrint, TagScheme, TagSign, TagSpec, Terminal,
-    TerminalGroup, ValveTerminal, next_terminal_number, split_designation, tag_letters,
+    TerminalGroup, ValveTerminal, has_level_letters, next_terminal_number, split_designation, tag_letters,
 };
 pub use error::{Cause, MalformedVariant, SchemaError, ValueCause};
 pub use exchange::{ExchangeObject, ExchangeRecord, ForeignId};

@@ -12,11 +12,12 @@
 
 use std::path::Path;
 
-use ew_api::import::{Imported, Said, StarterLibrary, import_qet};
+use ew_api::SessionOptions;
+use ew_api::import::{Imported, Said, StarterLibrary, import_qet, import_qet_with};
 
 use crate::common::{QetFolder, import_qet_file, qet_folder};
 use ew_ids::Id;
-use ew_schema::{ConnectionKind, Device, FnDef, FnRole, Function, LibDocument, Record, Representation};
+use ew_schema::{ConnectionKind, Device, FnDef, FnRole, Function, LibDocument, Record, Representation, TagSign};
 use ew_units::{Nm, Pt2};
 
 /// A definition `name` in category `cat` (`""` for none) of link type `link`, with `kind` (`kindInformation`s) and
@@ -555,16 +556,66 @@ fn tag_place(i: &Imported, id: u32) -> Option<(Pt2, Option<ew_mltext::Ident>)> {
     ))
 }
 
-/// A label of several levels is lettered by its last: a mark labelled `-A1-W1` heads a cable, as `-1W1` does.
+/// The mark's labels that name a cable beyond its plain form, each with the text its tag keeps: what reads W first,
+/// whatever follows (a second level, a cable's type), and what reads W below another device.
+const CABLE_LABELS: [(&str, &str); 5] = [
+    ("-W1-M1", "W1-M1"),
+    ("W12-MOTOR", "W12-MOTOR"),
+    ("W1-3G1.5", "W1-3G1.5"),
+    ("-W5-A1", "W5-A1"),
+    ("-A1-W5", "A1-W5"),
+];
+
 #[test]
-fn a_cable_mark_labelled_below_another_device_makes_its_cable() {
-    let project = bound_project().replace("-1W1", "-A1-W1");
-    let i = import_qet_file(&qet_folder("ew-qet-bound-levels", "bound.qet", &project, ""));
-    let cables: Vec<&Device> = records(&i, |r| match r {
-        Record::Device(d) if d.aspects.cable.is_some() => Some(d),
-        _ => None,
-    });
-    assert_eq!(cables.len(), 1);
-    let tag = cables[0].frozen_tag().map(|f| f.text.as_str());
-    assert_eq!((cables[0].tag.letter.as_str(), tag), ("W", Some("A1-W1")));
+fn a_cable_mark_makes_its_cable_where_any_level_of_its_label_reads_w() {
+    for (label, text) in CABLE_LABELS {
+        let project = bound_project().replace("-1W1", label);
+        let i = import_qet_file(&qet_folder("ew-qet-bound-levels", "bound.qet", &project, ""));
+        let cables: Vec<&Device> = records(&i, |r| match r {
+            Record::Device(d) if d.aspects.cable.is_some() => Some(d),
+            _ => None,
+        });
+        assert_eq!(cables.len(), 1, "{label}");
+        let own = cables[0].frozen_tag().expect("the label as written");
+        assert_eq!(
+            (cables[0].tag.letter.as_str(), own.text.as_str(), own.sign == TagSign::Shown),
+            ("W", text, label.starts_with('-')),
+            "{label}"
+        );
+        let cores = records(&i, |r| match r {
+            Record::Conductor(c) if c.cable == cables[0].id => Some(c),
+            _ => None,
+        });
+        assert_eq!(cores.len(), 3, "{label}");
+    }
+}
+
+/// A project that holds a mark's cable takes the file again with any of these labels: the mark stays the cable, so its
+/// cores keep it.
+#[test]
+fn a_file_imported_again_keeps_the_cable_the_project_holds() {
+    let file = |label: &str| bound_project().replace("-1W1", label).into_bytes();
+    let library = library();
+    let mut s = import_qet_with("bound.qet", file("-W1"), &library, SessionOptions::default())
+        .expect("the file imports")
+        .session
+        .expect("a session");
+    for (label, text) in CABLE_LABELS {
+        let detected = s
+            .detect_qet_lineage("bound.qet", file(label), &library)
+            .expect("its own lineage");
+        let again = s
+            .reimport_qet("bound.qet", file(label), &library, detected.lineage())
+            .unwrap_or_else(|e| panic!("{label}: {}", e.said_by_default()));
+        s.apply_reimport(again)
+            .unwrap_or_else(|e| panic!("{label}: {}", e.said_by_default()));
+        let cables = s
+            .query()
+            .table::<Device>()
+            .iter()
+            .filter(|(_, d)| d.aspects.cable.is_some())
+            .filter_map(|(_, d)| d.frozen_tag().map(|f| f.text.to_string()))
+            .collect::<Vec<_>>();
+        assert_eq!(cables, [text], "{label}");
+    }
 }

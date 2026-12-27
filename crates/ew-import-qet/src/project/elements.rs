@@ -630,6 +630,10 @@ impl Mx<'_, '_> {
             // Two derived tags with one counter would print as two numbers; QET prints the label twice.
             (tag, structure, outcome) = infer_tag(label, "", &letter);
         }
+        if aspects.cable.is_some() {
+            // Whatever level of its label reads W (`super::cables`).
+            tag.letter = ew_mltext::ident!("W");
+        }
         let mut extra = BTreeMap::new();
         let dkey = format!("qet:el:{}", e.ek);
         let device_id: Id<Device> = self.inp.ids.id(&dkey);

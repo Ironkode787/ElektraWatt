@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 
 use ew_ids::Id;
 use ew_mltext::Ident;
-use ew_schema::{Conductor, Connection, ConnectionKind, Device, Page};
+use ew_schema::{Conductor, Connection, ConnectionKind, Device, Page, has_level_letters};
 use ew_units::{Nm, Pt2};
 
 use super::cx::Ids;
@@ -34,10 +34,14 @@ pub struct CableMarks {
     pub marks: Vec<(Id<Page>, Pt2, bool)>,
 }
 
-/// Whether the label `label` (on folio `folio`) is a cable's tag: its letter code is `W`.
+/// Whether the label `label` (on folio `folio`) is a cable's tag: it reads `W` ([`has_level_letters`]), or its tag is
+/// derived with that letter.
 fn cable_tag(label: &str, folio: &str) -> bool {
     let (tag, _, _) = infer_tag(label, folio, "");
-    tag.letter.as_str() == "W"
+    match &tag.frozen {
+        Some(own) => has_level_letters(own.text.as_str(), "W"),
+        None => tag.letter.as_str() == "W",
+    }
 }
 
 /// The row of a mark: its folio, definition, whether it runs across (an unturned or half-turned element) and its

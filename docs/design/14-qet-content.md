@@ -97,8 +97,9 @@ A chapter of [Interoperability: import, export and migration](14-interop.md), wh
 - **Cables, older** (FR-IMP-014): a cable-marker element (label -106W1) crossing conductors becomes a cable whose
   cores are the crossed conductors in crossing order; colours from `conductor_color` or colour texts beside the
   crossing; EW-IMP-005 for review. "BR" is not an IEC 60757 code, so the core keeps the foreign code with the
-  proposal "BN" (§4.12). A mark is an element without terminals; one labelled with a
-  tag of the letter W heads a cable device (the `Cable` aspect) whose main function it draws, and the unlabelled
+  proposal "BN" (§4.12). A mark is an element without terminals. One whose label reads W at any level (`-1W1`,
+  `-W1-M1`, `W1-3G1.5`, `-A1-W5`) is a cable of letter W, the one place where the last level of a name does not letter
+  it ([14](14-eplan-dxf-step.md) §5.4). It heads a cable device (the `Cable` aspect) whose main function it draws, and the unlabelled
   marks of its definition in its row (the same y, for a row across) draw auxiliary functions of it, as do those of
   a folio without a cable mark of its own that continue the cable the folio before it heads last. Each wire a mark
   crosses (its stored route runs through the mark's insertion point, across the row) becomes a core, numbered from

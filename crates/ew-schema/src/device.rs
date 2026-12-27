@@ -385,8 +385,8 @@ impl TagSpec {
     }
 }
 
-/// The kind letters a tag shows: of its last level (the levels parted by `-`) that has any, the letters after the
-/// page's digits (`-A1-K1`: `K`, `-101K1`: `K`, `-X1-2`: `X`). `None` for a tag without (`-12`).
+/// The kind letters an importer gives the tag of a name: of its last level (the levels parted by `-`) that has any, the
+/// letters after the page's digits (`-A1-K1`: `K`, `-101K1`: `K`, `-X1-2`: `X`). `None` for a name without (`-12`).
 pub fn tag_letters(text: &str) -> Option<&str> {
     text.rsplit('-').find_map(|level| {
         let rest = level.trim_start_matches(|c: char| c.is_ascii_digit());
@@ -394,6 +394,17 @@ pub fn tag_letters(text: &str) -> Option<&str> {
             .find(|c: char| !c.is_ascii_alphabetic())
             .unwrap_or(rest.len());
         (end > 0).then(|| &rest[..end])
+    })
+}
+
+/// Whether the first letters of any level of `text` are `letters`: a cable mark alone is not read by the last level,
+/// it is a cable of letter W where any level of its label reads W (`-W1-M1`, `W1-3G1.5`, `-A1-W5`).
+pub fn has_level_letters(text: &str, letters: &str) -> bool {
+    text.split('-').any(|level| {
+        level
+            .split(|c: char| !c.is_ascii_alphabetic())
+            .find(|run| !run.is_empty())
+            == Some(letters)
     })
 }
 
