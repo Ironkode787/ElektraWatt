@@ -92,8 +92,8 @@ rule-ew-core-014 =
     .hint = Neem de kopie opnieuw over uit de bibliotheek, of behoud de wijziging.
 
 rule-ew-core-015 =
-    .title = Middel ontbreekt
-    .hint = Importeer het middel opnieuw of zet het bestand terug uit git, en verwijder het beschadigde bestand.
+    .title = Bestand ontbreekt
+    .hint = Importeer het bestand opnieuw of zet het terug uit git, en verwijder het beschadigde bestand.
 
 rule-ew-core-016 =
     .title = Gegevens uit een nieuwer formaat
@@ -467,7 +467,7 @@ rule-ew-core-083 = regel { $rule } { $form ->
         [prevent] kon de wijziging niet controleren door een interne fout, en de wijziging is niet doorgevoerd. Meld het defect
        *[scope] kon door een interne fout niet worden beoordeeld voor { $scope }, en de bevindingen daar ontbreken. Meld het defect
     }.
-    .title = Regel niet geëvalueerd
+    .title = Regel niet uitgevoerd
     .hint = Meld het defect. De bevindingen van de regel in dat bereik ontbreken tot het is verholpen.
 
 rule-ew-core-086 = { $form ->
@@ -769,7 +769,7 @@ rule-ew-lay-006 = { $form ->
         [placements] { $device } overlapt { $other }. Verplaats een van beide.
         [unknown_size] de maat van { $device } is niet bekend, en het vervangende blok overlapt { $other }. Vul een breedte en een hoogte in voor het artikel.
         [same] twee plaatsingen van { $device } overlappen. Verplaats een van beide.
-        [limit] meer voetafdrukken overlappen op de montageplaat van { $enclosure }. Alleen de eerste { $listed } overlappingen staan vermeld.
+        [limit] er overlappen nog meer apparaten op de montageplaat van { $enclosure }. Alleen de eerste { $listed } overlappingen staan vermeld.
         [duct] { $device } overlapt de kabelgoot bij { $duct }. Verplaats het apparaat of de kabelgoot.
         [door_reach] { $device } steekt { DECIMAL($take) } mm uit de montageplaat, maar de gesloten deur staat er { DECIMAL($room) } mm vanaf
         [door_meet] { $device } en { $other } in de deur raken elkaar als de deur dicht is. Ze hebben { DECIMAL($a) } mm en { DECIMAL($b) } mm nodig, maar er is { DECIMAL($room) } mm tussen montageplaat en deur.
@@ -954,10 +954,10 @@ rule-ew-plc-008 = { $channel } is in gebruik maar heeft geen adres: { $reason ->
 
 rule-ew-plc-012 = { $form ->
         [manual] { $channel }: het handmatige adres { $address } wijkt af van het berekende adres { $derived }. Zet het adres op automatisch, of behoud het handmatige adres
-       *[binding] { $channel } ({ $address }) stuurt magneetspoel { $solenoid } van { $valve } aan, maar de positiekaart van artikel { $part } wijst die toe aan { $expected } ({ $expected_address }). Koppel de magneetspoel aan dat kanaal, of corrigeer de PLC-sectie van het artikel
+       *[binding] { $channel } ({ $address }) stuurt magneetspoel { $solenoid } van { $valve } aan, maar de positietoewijzing van artikel { $part } wijst die toe aan { $expected } ({ $expected_address }). Koppel de magneetspoel aan dat kanaal, of corrigeer de PLC-sectie van het artikel
     }.
-    .title = Koppeling wijkt af van de artikelkaart
-    .hint = Open de melding om naar het kanaal te gaan. De positiekaart staat in de PLC-sectie van het artikel.
+    .title = Koppeling wijkt af van de positietoewijzing
+    .hint = Open de melding om naar het kanaal te gaan. De positietoewijzing staat in de PLC-sectie van het artikel.
 
 rule-ew-plc-015 = { $subject }: { $what ->
         [input] de start van de ingangen
@@ -1277,7 +1277,7 @@ rule-ew-mfg-021 = De brug { $bridge } van { $strip } (klemmen { $over ->
     .title = Brug zonder artikel
     .hint = Kies een artikel in de cel Brugartikel van de klemmenstrookeditor. Het staat dan in de stuklijst en de montagelijst.
 
-rule-ew-mfg-022 = Draad { $wire } wordt gesneden van { $part }, waarvan { $form ->
+rule-ew-mfg-022 = Draad { $wire } wordt geknipt van { $part }, waarvan { $form ->
         [size] de doorsnede niet overeenkomt met de { DECIMAL($csa) } van de draad
         [colour] de kleur niet overeenkomt met het { $colour } van de draad
        *[both] doorsnede en kleur niet overeenkomen met de { DECIMAL($csa) } { $colour } van de draad
@@ -1353,7 +1353,7 @@ rule-ew-pot-010 = { $form ->
         }, maar er zijn er { $count } op aangesloten. Sluit er een aan op een andere klem, of gebruik een twin-adereindhuls voor twee met dezelfde doorsnede.
     }
     .title = Klemcapaciteit overschreden
-    .hint = Sluit één draad aan op een andere klem, of gebruik een twin-adereindhuls voor twee draden met dezelfde doorsnede als de klem daarvoor geschikt is. Sluit een draad met een andere doorsnede aan op een klem voor die doorsnede. Komen de twee draden bij een aftakking samen, klik er dan met rechts op en geef een andere klem de twee in Volgorde van aftakking….
+    .hint = Sluit één van de draden aan op een andere klem. Twee draden met dezelfde doorsnede kunnen samen in een twin-adereindhuls als de klem daarvoor geschikt is. Een draad met een andere doorsnede hoort op een klem voor die doorsnede. Komen de twee draden bij een aftakking samen, klik dan met rechts op de aftakking en laat ze in Volgorde van aftakking… op een andere klem uitkomen.
 
 rule-ew-pot-011 = { $potential }: het is niet duidelijk welke draad { $place ->
         [junction] de aftakking { $at ->
@@ -1757,7 +1757,7 @@ fix-anchor-graphics-centre = Anker op het midden van de grafische elementen
 fix-renumber-newer = Het nieuwere apparaat hernummeren
 fix-unfreeze-tag = Kenmerk losmaken
 fix-realise-primary-part = Het primaire artikel opnieuw plaatsen
-fix-rebind-map-channel = Koppelen aan het kanaal uit de artikelkaart
+fix-rebind-map-channel = Koppelen aan het kanaal uit de positietoewijzing
 fix-declare-pelv-bond = 0 V–PE-verbinding (PELV) vastleggen
 fix-mark-cp-unused = Markeren als niet gebruikt
 fix-reset-end = Terugzetten op de standaardwaarde
