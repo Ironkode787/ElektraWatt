@@ -687,7 +687,11 @@ impl Session {
         };
         let mut import = merge.run(&sheet)?;
         import.notices = notices;
-        import.said = sheet.above_said().into_iter().chain(sheet.errors_said()).collect();
+        import.said = sheet
+            .above_said()
+            .into_iter()
+            .chain(sheet.errors_said())
+            .collect();
         Ok(import)
     }
 

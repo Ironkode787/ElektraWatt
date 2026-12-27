@@ -126,7 +126,11 @@ fn an_eplan_report_says_what_it_left_out_in_both_languages() {
     let old = ew_api::import::session_from_import(&batch, ImportMode::Lenient, Default::default())
         .expect("the report opens");
     let old = old.check(&ew_api::checks::MIGRATION, ew_api::checks::CheckMode::Release);
-    let level = old.findings.iter().find(|f| f.rule == "EW-IMP-002").expect("the level");
+    let level = old
+        .findings
+        .iter()
+        .find(|f| f.rule == "EW-IMP-002")
+        .expect("the level");
     assert_eq!(level.subject_in("en-GB"), "terminals.csv");
     batch.report.importer_version = version;
     let entries = &batch.report.entries;

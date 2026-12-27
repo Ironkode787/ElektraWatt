@@ -671,7 +671,11 @@ fn guard<T>(file: &str, read: impl FnOnce() -> Result<T, PlcExchangeError>) -> R
 
 /// What the table's reader says of the file beside its rows.
 fn sheet_said(table: &SheetTable) -> Vec<Say> {
-    table.above_said().into_iter().chain(table.errors_said()).collect()
+    table
+        .above_said()
+        .into_iter()
+        .chain(table.errors_said())
+        .collect()
 }
 
 /// An exchange file as its image, with the format and version it is and what a table's reader says of it: a workbook

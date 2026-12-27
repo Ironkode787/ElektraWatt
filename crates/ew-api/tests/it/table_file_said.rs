@@ -50,7 +50,10 @@ fn erred(bytes: &[u8], text: &str) -> Vec<u8> {
         let start = xml[..at].rfind("<c ").expect("the cell's start");
         let end = at + xml[at..].find("</c>").expect("the cell's end") + "</c>".len();
         let reference = xml[start..].split('"').nth(1).expect("its reference").to_owned();
-        xml.replace_range(start..end, &format!("<c r=\"{reference}\" t=\"e\"><v>#N/A</v></c>"));
+        xml.replace_range(
+            start..end,
+            &format!("<c r=\"{reference}\" t=\"e\"><v>#N/A</v></c>"),
+        );
     }
     sheet.data = xml.into_bytes();
     let entries: Vec<(&str, Method, &[u8])> = (parts.iter())
@@ -138,10 +141,7 @@ fn a_spreadsheet_error_makes_no_name_type_or_value_and_is_said_with_its_row_and_
 
     let list = workbook(
         "List",
-        &[
-            &["Tag", "Signal type", "Description"],
-            &["CV-V-40", "DO", "#N/A"],
-        ],
+        &[&["Tag", "Signal type", "Description"], &["CV-V-40", "DO", "#N/A"]],
     );
     let read = s.instrument_list(None, "list.xlsx", &list).expect("the list");
     assert_eq!(read.apply.rows[0].description, "");
@@ -182,7 +182,11 @@ fn a_spreadsheet_error_makes_no_name_type_or_value_and_is_said_with_its_row_and_
     let same = s.table_import(&book, &options).expect("the file");
     assert!(same.cells.is_empty() && same.said.is_empty(), "{:?}", same.cells);
     let import = s.table_import(&erred(&book, "0.75"), &options).expect("the file");
-    assert!(import.command.is_none() && import.cells.is_empty(), "{:?}", import.cells);
+    assert!(
+        import.command.is_none() && import.cells.is_empty(),
+        "{:?}",
+        import.cells
+    );
     assert!(!import.said.is_empty());
     assert!(
         words(&import.said, "en-GB")
