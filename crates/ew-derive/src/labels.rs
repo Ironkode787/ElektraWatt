@@ -270,7 +270,10 @@ impl Query for LabelRows {
         by_tag.sort_by_cached_key(|(id, t)| (natural_key(t), *id));
         let strips: Vec<&(Id<Device>, String)> = by_tag
             .iter()
-            .filter(|(id, _)| devices.get(*id).is_some_and(|d| d.aspects.strip.is_some()))
+            .filter(|(id, _)| {
+                devices.get(*id).is_some_and(|d| d.aspects.strip.is_some())
+                    && q.idx().terminals_of_strip(*id).any(|t| crate::is_fitted(q, t))
+            })
             .collect();
         // Terminal markers: strips in natural tag order, terminals in mounting order, one per level of a terminal of
         // several; the designation (a level's own), and under it the function text where the strip prints function

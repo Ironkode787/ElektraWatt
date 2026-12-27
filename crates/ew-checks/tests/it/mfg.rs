@@ -400,6 +400,7 @@ fn strips_on(stock: &[(&str, u32, u32)]) -> Model {
     fx.strip(0x4001, 1);
     fx.strip(0x4002, 1031);
     fx.rail_terminal(1, 0x4001, None, None);
+    fx.rail_terminal(2, 0x4002, None, None);
     fx.build()
 }
 

@@ -170,7 +170,7 @@ change here.
 - behaviour-change: The Cable form says under Cores which wire at a pin or terminal named SH or SHIELD is on no PE and so counts as a core. It proposed an ordinary core for such a wire without a word.
 - behaviour-change: Import table… refuses a number in a table file that reads two ways, such as a cable length `1,500` or a potential's voltage `1.500`, and gives both readings, whatever the project's decimal mark, as it did for a cross-section. It took such a length or voltage without a word, or left the stored one unchanged.
 - text-change: The Dutch window, lists, starter content and user guide now use one term for each concept (such as "aansluiting", "apparaatkader", "fluïdtechniek", "magneetspoel", "omschrijving" and "voorblad"). Parts tables and scripts written with the earlier Dutch column and choice names still import and run.
-- behaviour-change: The rework list no longer adds a Re-label row (such as `-X1041 → -X?1`) for a terminal strip whose terminals are all removed or that is newly populated.
+- behaviour-change: A terminal strip with no fitted terminals no longer gets a strip marker (such as `-X?1`) in the labels list or a Re-label row in the rework list.
 - behaviour-change: The rework list no longer adds a Slide row for a rail-mounted device that only loses or gains a part size without moving.
 - behaviour-change: A new terminal strip with neither a location nor a cabinet placement now says in its Mount device row which page shows its first drawn terminal, or that its place is missing.
 - behaviour-change: A cylinder with a rod diameter of 0 (such as a rodless cylinder) now prints its size without `/0` (for example `25 × 300 mm`).

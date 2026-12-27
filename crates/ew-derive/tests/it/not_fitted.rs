@@ -432,7 +432,7 @@ const CASES: &[Case] = &[
         case: "the only terminal of a strip takes the end plate and the brackets its part names",
         device: LAST_1,
         state: NOT_FITTED,
-        lost: "parts: TRM-6, parts: EPL-1, parts: CLP-1, parts: CLP-1, labels: X3:1, blocks: bracket X3, \
+        lost: "parts: TRM-6, parts: EPL-1, parts: CLP-1, parts: CLP-1, labels: X3, labels: X3:1, blocks: bracket X3, \
                blocks: bracket X3",
         // The strip is measured from its first bracket, so it starts further along the rail without one.
         comes_out: "RemoveTerminal X3:1, ChangeParts X3, Slide ?",
