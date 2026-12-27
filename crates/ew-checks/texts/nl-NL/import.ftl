@@ -521,8 +521,8 @@ import-dxf-hatch-pattern =
     }
 import-dxf-dwg-converted = { $name } is voor de import door de ODA File Converter naar DXF omgezet.
 import-dxf-block-no-pins = Het blok { $block } heeft geen aansluitpunten. Plaats ze met het aansluitpuntgereedschap.
-import-dxf-pins-snapped = Aansluitpunten van het blok { $block } zijn tot { DECIMAL($moved) } mm op het aansluitraster verschoven.
-import-dxf-pins-snapped-scalable = Aansluitpunten van het blok { $block } zijn tot { DECIMAL($moved) } mm op het aansluitraster verschoven. De tekening schalen met { DECIMAL($factor) } zou hun onderlinge afstand op het raster leggen.
+import-dxf-pins-snapped = Aansluitpunten van het blok { $block } zijn tot { DECIMAL($moved) } mm op het verbindingsraster verschoven.
+import-dxf-pins-snapped-scalable = Aansluitpunten van het blok { $block } zijn tot { DECIMAL($moved) } mm op het verbindingsraster verschoven. De tekening schalen met { DECIMAL($factor) } zou hun onderlinge afstand op het raster leggen.
 
 ## De weigeringen van een heel bestand: `import-refused-<soort>`; de woorden eromheen: `import-refusal-<categorie>`
 
@@ -679,8 +679,8 @@ import-word-limit_what-parts = het aantal artikelen
 import-word-limit_what-input-file-count = het aantal invoerbestanden
 import-word-limit_what-expanded-input-size = de uitgepakte grootte van de invoer
 import-word-limit_what-archive-size = de archiefgrootte
-import-word-limit_what-collection-size = de grootte van de verzameling
-import-word-limit_what-collection-files = het aantal bestanden van de verzameling
+import-word-limit_what-collection-size = de grootte van de collectie
+import-word-limit_what-collection-files = het aantal bestanden van de collectie
 import-word-limit_what-symbol-graphics = het aantal tekenelementen per symbool
 import-word-limit_what-read-graphics = het aantal tekenelementen per import
 import-word-limit_what-symbols = het aantal symbolen

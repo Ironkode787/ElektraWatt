@@ -453,7 +453,7 @@ toast-load-warning = Waarschuwing boven een belastingsgraad van { $p1 } %. { $p0
         [one] 1 cilinder zit erboven
        *[other] { $p0 } cilinders zitten erboven
     }.
-toast-bind-displaced = { $p0 } was daar gekoppeld en is nu ontkoppeld.
+toast-bind-displaced = { $p0 } was daar gekoppeld en is nu losgekoppeld.
 job-kind-table = Tabelexport
 job-kind-import = Tekeningimport
 job-kind-read = Importbestand lezen

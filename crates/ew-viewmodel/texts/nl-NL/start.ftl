@@ -142,7 +142,7 @@ wizard-example-device = De derde magneetschakelaar op pagina 102 heet { $p0 }.
 wizard-example-strip = De eerste klemmenstrook op pagina 102 heet { $p0 }.
 wizard-example-xref = { $p0 }: naar een contact op pagina 102 in rij A, kolom 1 wordt verwezen als { $p1 }.
 wizard-example-node-function = { $p0 }: het functieknooppunt waarmee een nieuw project begint
-wizard-example-node-location = { $p0 }: het plaatsknooppunt waarmee een nieuw project begint
+wizard-example-node-location = { $p0 }: het locatieknooppunt waarmee een nieuw project begint
 wizard-example-section = Sectie { $p0 }, { $p1 }: pagina's { $p2 } tot { $p3 }
 wizard-example-divider = { $p0 } scheidingspagina, afgedrukt zodra de sectie een pagina bevat
 wizard-example-outside = Buiten de secties
@@ -179,7 +179,7 @@ wizard-field-device-format = Nummeringsformaat van apparaten
 wizard-field-strip-format = Nummeringsformaat van klemmenstroken
 wizard-field-xref = Stijl van kruisverwijzingen
 wizard-field-function-node = Functieknooppunt (=)
-wizard-field-location-node = Plaatsknooppunt (+)
+wizard-field-location-node = Locatieknooppunt (+)
 wizard-field-sections = Secties
 wizard-field-first-revision = Label van de eerste revisie
 wizard-field-language = Brontaal

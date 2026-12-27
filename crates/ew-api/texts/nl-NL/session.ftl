@@ -871,7 +871,7 @@ kind-segment-filter = filter
 kind-segment-gauge = manometer
 kind-segment-gripper = grijper
 kind-segment-ip = onderbrekingspunt
-kind-segment-lubricator = olienevelaar
+kind-segment-lubricator = olievernevelaar
 kind-segment-manualswitch = handschakelaar
 kind-segment-mcb = installatieautomaat
 kind-segment-oneway = eenrichtingssmoorventiel
@@ -1368,8 +1368,8 @@ package-holds-labels = { $count ->
        *[many] { $m } labels
     }
 package-holds-drilling = { $count ->
-        [one] 1 vlak · 1 boorsjabloon op A4 en 1 DXF
-       *[many] { $n } vlakken · { $n } boorsjablonen op A4 en { $n } DXF
+        [one] 1 vlak · 1 boormal op A4 en 1 DXF
+       *[many] { $n } vlakken · { $n } boormallen op A4 en { $n } DXF
     }
 package-holds-wire-list = { $count ->
         [one] 1 draad
@@ -1547,7 +1547,7 @@ package-about-labels-folder-change = Eén bestand per soort label en merker, voo
         [one] 1 label
        *[many] { $m } labels
     } van alleen de wijziging.
-package-about-drilling-folder = Per vlak met gaten: een boorsjabloon om op 100 % af te drukken en erop te leggen, en een DXF voor een machine.
+package-about-drilling-folder = Per vlak met gaten: een boormal om op 100 % af te drukken en erop te leggen, en een DXF voor een machine.
 package-about-lists-folder = De werkplaatslijsten, elk als de Excel-export van de lijst.
 package-about-manifest = Dezelfde lijst voor een programma, met een SHA-256 van elk bestand.
 package-contents-made-by = Gemaakt door ElektraWatt { $p0 }.

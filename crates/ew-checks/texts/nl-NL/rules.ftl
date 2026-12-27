@@ -1487,7 +1487,7 @@ rule-ew-pot-026 = Klem { $clamp } voert de beschermingsaarde door naar { $lost }
        *[none] een PE-klem of een PE-rail
     }, en leg van daar één draad naar { $device }.
     .title = Aarde doorgevoerd door een apparaat
-    .hint = Verbind de beschermingsleiders op een PE-klem, een PE-rail of een aardsymbool, en leg van daar één draad naar elk apparaat. Komen de draden bij een aftakking samen, open dan Volgorde van aftakking… en zet het apparaat achteraan, of schakel over op een ster.
+    .hint = Verbind de beschermingsleidingen op een PE-klem, een PE-rail of een aardsymbool, en leg van daar één draad naar elk apparaat. Komen de draden bij een aftakking samen, open dan Volgorde van aftakking… en zet het apparaat achteraan, of schakel over op een ster.
 
 rule-ew-rds-001 = { $device } is geen geldige IEC 81346-aanduiding: { $reason ->
         [empty] lege referentieaanduiding
