@@ -110,7 +110,7 @@ SAMPLE-E"):
     Apply writes both `label` and `value` in one `form.edit` command and one undo step (forking starter forms on the
     first change as every block edit does). Choosing New custom field… or A picture… hands off to that form or
     file picker cleanly without losing the caption.
-  Tab and the arrow keys move to the next cell while the editor is closed; Del clears the cell.
+  Tab and the arrow keys move to the next cell while the editor is closed.
 - **Shows**, the value it prints, a list in words, never a path: Project (description, long description, reference,
   drawing number, object, document title, created, saved, supply, notice), Page (title, description, number,
   previous, next, `=` function, `+` location, scale, changed in revision, position, number of pages), Revision (label,
