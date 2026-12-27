@@ -90,3 +90,4 @@ change here.
 - behaviour-change: The Delete key on a location or function opens the form that Delete in its menu opens, which asks what becomes of what uses it. It refused one that is in use, and showed a preview for one that nothing uses.
 - behaviour-change: Deleting a potential's row in the Potentials list removes every definition of that potential in one undo step. Before, only one of its definitions was removed.
 - behaviour-change: A refused or ambiguous table cell now shows its reason, the two readings of a number and Leave out directly on the Preview tab that comes to the front, instead of only behind it in the table's own tab.
+- behaviour-change: Dropping an interruption point on a pin now also says any error its wire causes, and both routes put the partner's place before the wire's error so a long error does not cut it off.

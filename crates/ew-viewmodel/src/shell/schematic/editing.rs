@@ -375,15 +375,6 @@ impl Area<State> {
                 far,
                 retagged,
             } => self.say_placed(before, now, pos, wires, moved, into, far, retagged),
-            // An interruption point dropped on a pin says where it stands, what it connects to and the way
-            // to place it free (the key from the keymap).
-            ResultNote::IpConnected {
-                name,
-                pin,
-                external,
-                taken,
-                placed,
-            } => self.say_ip_connected(name, pin, external, taken, placed),
             ResultNote::Deleted {
                 names,
                 wires,
@@ -578,30 +569,6 @@ impl Area<State> {
                 self.notes.push(Note::of("edit", sentences).offering([undo]));
             }
         }
-    }
-
-    /// An interruption point dropped on a pin says the pin it stands on, which says where, and the way to place it free;
-    /// its sentences fit a toast at 1920 × 1080 whole.
-    fn say_ip_connected(
-        &mut self,
-        name: String,
-        pin: String,
-        external: bool,
-        taken: Option<String>,
-        placed: Option<String>,
-    ) {
-        let key = crate::command_bar::key_name(self, "canvas.activate_alt");
-        // An external point is named so.
-        let words = if external {
-            key!("toast-ip-external-connected")
-        } else {
-            key!("toast-ip-connected")
-        };
-        let text = strings::format(words, &[&name, &pin, &key]);
-        // A renamed point says why first; where its partner is, last.
-        let sentences = taken.into_iter().chain([text]).chain(placed).collect();
-        let undo = self.undo_offer();
-        self.notes.push(Note::of("edit", sentences).offering([undo]));
     }
 
     /// What was removed with terminals: their parts, and each bridge that is gone or joins fewer.

@@ -986,16 +986,18 @@ impl Whole {
             let retagged = self.retagged_words(cmd.name(), &retag);
             self.note_placement(any, placed, connects, into, far, retagged);
         }
-        // A wire without a route is said in a toast; an error it brings, said next, takes the toast's place. What became
-        // of the interruption point it ended in joins either.
-        if done && follows.unrouted {
-            let text = strings::format_count(crate::count_key!("toast-wires-unrouted"), 1);
-            self.notify(text, true);
+        // What became of an interruption point (its partner or its new name) comes first, so a long wire error never cuts
+        // the partner's place off the toast; an error the wire brings joins it (or takes the place of an unrouted
+        // notice).
+        if let Some(ip) = follows.ip.clone() {
+            self.note_ip(done, ip, any.as_ref());
         }
+        let joins_ip = follows.ip.is_some();
+        let mut wire_error = false;
         if done && follows.wire_errors {
             let mut known = errors_before;
             known.extend(self.unpaired_end(any.as_ref()).map(|f| (f, String::new(), false)));
-            self.say_wire_errors(&known);
+            wire_error = self.say_wire_errors(&known, joins_ip);
             // What drawing it did besides: the plug of the closed port it was drawn to (doc 11 §8.4 rule 11).
             if !self.tools.commit_notices.is_empty() {
                 let said = strings::sentence(&ew_l10n::listed(&self.tools.commit_notices));
@@ -1004,8 +1006,11 @@ impl Whole {
                     .push(Note::new("drawn", said).toned(NoteTone::Info).offering([undo]));
             }
         }
-        if let Some(ip) = follows.ip.clone() {
-            self.note_ip(done, ip, any.as_ref());
+        if done && follows.unrouted && !wire_error {
+            let text = strings::format_count(crate::count_key!("toast-wires-unrouted"), 1);
+            let undo = self.undo_offer();
+            let note = Note::new("edit", text).offering([undo]);
+            self.notes.push(if joins_ip { note.joining() } else { note });
         }
         self.tools.tool.on_commit(done);
         if !keep_ghost {
@@ -1119,10 +1124,11 @@ impl Whole {
 
 impl Frame {
     /// A drawn wire that brought an error finding says so at once, in the finding's words, with Undo, in the error's
-    /// tone: the findings that were not open before it (`before`). What is only still to be given (an open item: a bus
-    /// address TBD while the devices are wired first) is no error of the wire: it is said as a notice, in the
-    /// information tone, without Undo; the check keeps the finding.
-    fn say_wire_errors(&mut self, before: &[(String, String, bool)]) {
+    /// tone: the findings that were not open before it (`before`). When `join` is true, it appends to the interruption
+    /// point's toast from the same action. Returns whether an error toast was pushed. What is only still to be given
+    /// (an open item: a bus address TBD while the devices are wired first) is no error of the wire: it is said as a
+    /// notice, in the information tone, without Undo; the check keeps the finding.
+    fn say_wire_errors(&mut self, before: &[(String, String, bool)], join: bool) -> bool {
         let (open, new): (Vec<_>, Vec<_>) = self
             .open_errors()
             .into_iter()
@@ -1137,12 +1143,14 @@ impl Frame {
         if !new.is_empty() {
             let text = strings::format(key!("toast-wire-error"), &[&new.join("; ")]);
             let undo = self.undo_offer();
-            self.notes
-                .push(Note::new("edit", text).offering([undo]).toned(NoteTone::Error));
+            let note = Note::new("edit", text).offering([undo]).toned(NoteTone::Error);
+            self.notes.push(if join { note.joining() } else { note });
+            return true;
         } else if !open.is_empty() {
             let text = strings::format(key!("toast-wire-to-give"), &[&open.join("; ")]);
             self.notes.push(Note::new("to-give", text).toned(NoteTone::Info));
         }
+        false
     }
 }
 
@@ -1232,10 +1240,11 @@ impl Frame {
 }
 
 impl Whole {
-    /// An interruption point after its commit (`done`), of the IP tool or of P while a wire is drawn: one dropped on a
-    /// pin says where it stands and what it connects to at the end of the dispatch; one on no pin says what it became
-    /// and where its partner is, after the reason of a renamed point, so a click made without reading the pointer's
-    /// label still tells.
+    /// An interruption point after its commit (`done`), of the IP tool (on a pin or free) or of P while a wire is
+    /// drawn: one dropped on a pin says where it stands and where its partner is; one on no pin says what it became and
+    /// where its partner is, after the reason of a renamed point, so a click made without reading the pointer's label
+    /// still tells. Runs before `say_wire_errors`, which joins any wire error onto this toast so the partner's place
+    /// comes first.
     fn note_ip(&mut self, done: bool, ip: crate::tools::IpCommit, any: Option<&AnyCommand>) {
         if done
             && let Some(pin) = ip.pin
@@ -1247,15 +1256,17 @@ impl Whole {
                 pos: draw.ip.pos,
                 external: draw.ip.external.is_some(),
             };
-            self.tools.result_note = Some(ResultNote::IpConnected {
-                name: draw.ip.name.to_string(),
-                pin,
-                external: point.external,
-                taken: ip.taken,
-                // What it pairs with, as a point placed free says it (a point dropped on a pin said nothing of its
-                // partner).
-                placed: self.ip_placed_text(&point, false),
-            });
+            let key = crate::command_bar::key_name(self, "canvas.activate_alt");
+            let words = if point.external {
+                key!("toast-ip-external-connected")
+            } else {
+                key!("toast-ip-connected")
+            };
+            let text = strings::format(words, &[draw.ip.name.as_str(), &pin, &key]);
+            let placed = self.ip_placed_text(&point, false);
+            let sentences: Vec<String> = ip.taken.into_iter().chain([text]).chain(placed).collect();
+            let undo = self.undo_offer();
+            self.notes.push(Note::of("edit", sentences).offering([undo]));
         } else if done && (ip.taken.is_some() || ip.free) {
             // The point of `ip.place`, else of a wire's end (`connection.draw_to_ip`).
             let placed = any.filter(|_| ip.free).and_then(|a| {
@@ -1280,7 +1291,7 @@ impl Whole {
             let text: Vec<String> = ip.taken.into_iter().chain(placed).chain(ip.beside).collect();
             if !text.is_empty() {
                 let undo = self.undo_offer();
-                self.notes.push(Note::of("edit", text).offering([undo]).joining());
+                self.notes.push(Note::of("edit", text).offering([undo]));
             }
         }
     }

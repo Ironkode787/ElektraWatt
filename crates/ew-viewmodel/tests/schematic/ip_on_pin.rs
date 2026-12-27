@@ -234,6 +234,34 @@ fn a_point_dropped_on_a_free_pin_connects_to_it() {
     assert_eq!(*tables(&s), *before, "the page tables as before");
 }
 
+/// FT-3067: an interruption point dropped on a pin says its wire's error too, after where the point and its partner
+/// stand, so a long error never cuts the partner's place off the toast.
+#[test]
+fn a_point_dropped_on_a_pin_says_its_wire_error_after_its_partner() {
+    let tmp = Tmp::new("ip-pin-wire-error");
+    let mut s = shell(&tmp, "102");
+    let pin = cp(&s, "-X1021:4/b");
+    arm_on(&mut s, "0V", pin.at);
+    done(&mut s, "canvas.activate", json!({}));
+    let t = s.toast().cloned().expect("a toast");
+    assert_eq!(
+        t.tone(),
+        ew_viewmodel::notifications::NoteTone::Error,
+        "{}",
+        t.text
+    );
+    assert!(
+        t.text.starts_with("Placed 0V on -X1021:4/b.")
+            && t.text.contains(" 0V continues from ")
+            && t.text.contains(" The wire causes an error: "),
+        "{}",
+        t.text
+    );
+    let partner = t.text.find("0V continues from ").unwrap();
+    let err = t.text.find("The wire causes an error: ").unwrap();
+    assert!(partner < err, "partner before error: {}", t.text);
+}
+
 /// Alt places the point free (`ip.place`, no connection): Alt held on the hover shows no "connects to" and previews
 /// `ip.place` (feasibility read, item 3); `canvas.activate_alt` commits it; EW-POT-009 still reports -102S3:14.
 #[test]

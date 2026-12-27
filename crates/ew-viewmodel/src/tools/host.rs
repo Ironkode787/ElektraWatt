@@ -349,20 +349,6 @@ pub enum ResultNote {
         /// The tags it changed, in words: a device's follows the page its main function is drawn on.
         retagged: Option<String>,
     },
-    /// The IP tool's `connection.draw_to_ip` from the pin under the point's CP: its committed name and the pin in
-    /// words, which says where it stands.
-    IpConnected {
-        /// The committed name.
-        name: String,
-        /// The pin, as the ghost named it.
-        pin: String,
-        /// Whether the point is external, so the toast names it so.
-        external: bool,
-        /// The sentence of a proposal whose base is taken, said first.
-        taken: Option<String>,
-        /// Where its partner is, or that it has none yet ("24V at 102-A1 comes from 101-D4."), said last.
-        placed: Option<String>,
-    },
     /// A delete of representations (Delete, the command bar's Delete): the names of the interruption points among
     /// them and the connections at their connection points that the selection did not name (said only for those
     /// the delete removed); and the devices that keep no representation but stay in the project,

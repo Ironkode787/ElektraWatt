@@ -1165,6 +1165,7 @@ impl Tool for IpTool {
     fn follows(&self, cmd: &dyn super::DynCommand) -> super::Follows {
         let name = cmd.name();
         super::Follows {
+            wire_errors: name == DrawToIp::NAME,
             ip: Some(super::IpCommit {
                 // The pin the point connects to, as its ghost named it before the commit.
                 pin: match self.ghost() {

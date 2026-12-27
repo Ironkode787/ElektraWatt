@@ -112,17 +112,22 @@ fn a_wire_ended_in_a_name_in_use_says_its_partner_or_its_other_name() {
         "{said}"
     );
     assert!(!said.contains("The wire causes an error"), "{said}");
-    // An error that the wire does bring (24 V on 0V) stands in one toast with where the point's partner is.
+    // An error that the wire does bring (24 V on 0V) stands in one toast with where the point's partner is, partner
+    // first so a long error never cuts the partner's place off the toast.
     done(&mut s, "tool.ip", json!({}));
     done(&mut s, "ip.name", json!({"text": "0V"}));
     route_down_from(&mut s, "-X1021:4/b", 4);
     done(&mut s, "tool.ip", json!({}));
     let said = toast(&s);
     assert!(
-        said.starts_with("The wire causes an error: ")
-            && said.contains(" 0V at ")
-            && said.contains(" continues from "),
+        said.starts_with("0V at ")
+            && said.contains(" continues from ")
+            && said.contains(" The wire causes an error: "),
         "{said}"
+    );
+    assert_eq!(
+        s.toast().expect("a toast").tone(),
+        ew_viewmodel::notifications::NoteTone::Error
     );
 }
 
