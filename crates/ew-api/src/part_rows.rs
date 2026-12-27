@@ -14,6 +14,7 @@ use std::sync::OnceLock;
 use ew_derive::Q;
 use ew_derive::part_fields::{Entry, Form, Group, Limit, PART_FIELDS, PartField};
 use ew_ids::Id;
+use ew_interop_api::pn_norm;
 use ew_mltext::MlText;
 use ew_schema::{Hole, HoleKind, Kind, LibCopy, LibDocument, LibRef, Part, PartKind};
 use serde_json::{Map, Value};
@@ -1065,11 +1066,12 @@ impl Session {
         }
     }
 
-    /// The parts numbered `number` (case aside), the project's copies first, then the libraries' (a new part of his too),
-    /// found by their part number as the lists find a part (a part's key need not be its number).
+    /// The parts numbered `number` ([`pn_norm`]), the project's copies first, then the libraries' (a new part of his
+    /// too), found by their part number as the lists find a part (a part's key need not be its number).
     fn parts_of_number(&self, q: &Q, number: &str) -> Vec<LibCopy<Part>> {
         let not_offered = self.not_offered();
-        let numbered = |n: &str| n.eq_ignore_ascii_case(number);
+        let norm = pn_norm(number);
+        let numbered = |n: &str| !norm.is_empty() && pn_norm(n) == norm;
         let held = (q.parts().iter())
             .filter(|(id, c)| !not_offered.copy(id.as_uuid()) && numbered(c.item.part_number.as_str()))
             .map(|(_, c)| (**c).clone());

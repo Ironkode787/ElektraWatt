@@ -251,6 +251,32 @@ fn an_accessory_two_makers_number_alike_is_named_with_its_maker() {
     }
 }
 
+/// Goes with it takes two numbers for one as New part does: `ep-9` names `EP 9`, and `TB 25` does not name `TB 2.5`.
+#[test]
+fn an_accessory_is_named_by_its_number_however_it_is_written() {
+    let mut s = common::sample();
+    own_part(&mut s, "EP 9", None);
+    own_part(&mut s, "TB 2.5", None);
+    own_part(&mut s, "OWN-TRM-C", Some("ep-9"));
+    {
+        let q = s.query();
+        let numbered = |number: &str| {
+            (q.parts().iter())
+                .find(|(_, c)| c.item.part_number.as_str() == number)
+                .map(|(_, c)| c)
+                .expect(number)
+        };
+        let goes_with = &numbered("OWN-TRM-C").item.accessories[0].part;
+        assert_eq!(goes_with.item, numbered("EP 9").item_id);
+    }
+    let mut d = s.new_part_draft().expect("a new part");
+    assert!(d.add_table_row("accessories"));
+    assert_eq!(
+        field_key(s.set_draft_field(&mut d, "accessories[0].part", "TB 25")),
+        "error-part-accessory"
+    );
+}
+
 /// Delete part… asks who names the copy: a part of one's own that another part names as its accessory is refused in
 /// words that name that part, and goes once nothing names it.
 #[test]
