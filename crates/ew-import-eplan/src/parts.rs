@@ -623,15 +623,16 @@ fn to_nm(text: &str, per_unit: i64) -> Option<i64> {
 
 /// The languages and texts of a multilingual field, `de_DE@text;en_US@text;` (`;;` inside a text is a literal `;`): a
 /// map of language tag to text, the text in no language (`??_??@text;`, or the field itself when it does not begin
-/// with a language and `@`: a plain description may hold an `@`), and the parts that name no language.
-fn ml_text(field: &str) -> (BTreeMap<String, String>, Option<String>, Vec<String>) {
+/// with a language mark, `xx_XX@`: a plain text may hold an `@`), and the parts that name no language.
+pub(crate) fn ml_text(field: &str) -> (BTreeMap<String, String>, Option<String>, Vec<String>) {
     let field = field.trim();
     let mut langs = BTreeMap::new();
     let mut neutral = None;
     let mut bad = Vec::new();
     let names_language = field.split_once('@').is_some_and(|(lang, _)| {
         !lang.contains(';')
-            && (lang.trim() == NO_LANGUAGE || LangTag::parse_lenient(&lang.trim().replace('_', "-")).is_ok())
+            && (lang.trim() == NO_LANGUAGE
+                || lang.contains('_') && LangTag::parse_lenient(&lang.trim().replace('_', "-")).is_ok())
     });
     if !names_language {
         return (langs, (!field.is_empty()).then(|| field.to_owned()), bad);

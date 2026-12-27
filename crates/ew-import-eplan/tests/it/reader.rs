@@ -478,6 +478,24 @@ fn pxf_origin_y_axis_and_unresolved_function_are_explicit() {
     assert_eq!(s.notes, vec!["eplan-macro-incomplete", "eplan-styles-review"]);
 }
 
+/// A macro's text: English of a field that names languages, `;;` a `;` in it, and a field without a language mark whole.
+#[test]
+fn a_macro_text_without_a_language_mark_is_taken_whole() {
+    for (field, text) in [
+        ("Anm.; 24 V", "Anm.; 24 V"),
+        ("info@example; 24 V", "info@example; 24 V"),
+        ("de_DE@Spule;en_US@Coil;", "Coil"),
+        ("de_DE@Spule 5;;6 V;", "Spule 5;6 V"),
+        ("??_??@X1;", "X1"),
+    ] {
+        let source = format!(
+            r#"<EplanPxfRoot PxfVersion="1.23" Name="Example"><MacroVariant ReferencePoint="0/0"><O30 A501="0/0" A511="{field}"/></MacroVariant></EplanPxfRoot>"#
+        );
+        let symbols = read(source.as_bytes(), "example.ema").unwrap();
+        assert_eq!(symbols[0].graphics[0]["text"]["text"]["en"], text, "{field}");
+    }
+}
+
 #[test]
 fn part_connections_generate_a_labelled_fallback() {
     let data=br#"<partsmanagement><part P_ARTICLE_PARTNR="Example"><functiontemplate connectionDesignation="1&#10;2&#10;FE"/></part></partsmanagement>"#;

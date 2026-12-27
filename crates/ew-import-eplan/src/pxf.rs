@@ -8,6 +8,7 @@ use crate::{
     Budget, ImportedSymbol, OVER_MEMBER, OVER_XML_ATTRIBUTES, OVER_XML_DEPTH, OVER_XML_NODES,
     OVER_XML_PER_ELEMENT, OVER_XML_VALUE, PIN_STEP, Pin,
 };
+use crate::parts::ml_text;
 use roxmltree::{Document, Node, ParsingOptions};
 use serde_json::json;
 
@@ -138,13 +139,13 @@ fn point(n: Node<'_, '_>, a: &str, origin: [f64; 2]) -> Result<[i64; 2], String>
         ((origin[1] - p[1]) * 1_000_000.0).round() as i64,
     ])
 }
+/// The one text a macro's symbol takes of a field ([`ml_text`]): English, else the text in no language (the field
+/// whole where it names none), else the first language's.
 fn plain(s: &str) -> String {
-    let choices: Vec<_> = s.split(';').filter(|p| !p.is_empty()).collect();
-    choices
-        .iter()
-        .find(|p| p.starts_with("en_"))
-        .or(choices.first())
-        .map(|p| p.split_once('@').map_or(*p, |(_, v)| v).to_owned())
+    let (langs, neutral, _) = ml_text(s);
+    let english = langs.iter().find(|(tag, _)| tag.starts_with("en"));
+    (english.map(|(_, text)| text.clone()).or(neutral))
+        .or_else(|| langs.into_values().next())
         .unwrap_or_default()
 }
 

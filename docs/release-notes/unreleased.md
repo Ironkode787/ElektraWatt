@@ -184,3 +184,4 @@ change here.
 - behaviour-change: A potential of type L, L+, M or L− without a voltage now counts as AC or DC by its type, so its wires take their row of the colour profile. Accepting the offered type on a name such as `24VAC` also sets 24 V AC, so its wires stay control wires.
 - behaviour-change: A project made with 0.5.0 now sees the starter symbols that changed since then under a new version, such as 0.5.0 to 0.5.1, and takes them with Update in Libraries. It was offered 0.5.0 to 0.5.0.
 - behaviour-change: Opening or making a project, or opening Parts, now closes the company standard wizard and keeps its answers. The wizard stayed in the middle of the window, over the new project, under the bars of what had opened.
+- behaviour-change: A text of an EPLAN macro that is in no language, such as `Anm.; 24 V`, now comes in whole. It was cut at the first semicolon. A part's description from EPLAN that holds an `@`, such as a mail address, is no longer cut at it.
