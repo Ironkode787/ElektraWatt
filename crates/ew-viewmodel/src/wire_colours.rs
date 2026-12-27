@@ -128,16 +128,13 @@ pub fn normal(a: (f64, f64), b: (f64, f64)) -> (f64, f64) {
     }
 }
 
-/// Where a stroke's code stands: the midpoint of its path, the normal of the segment it lies on and that segment's
-/// lane, so the code sits on its own stroke.
+/// Where a stroke's code stands: the midpoint of its path and the normal of the segment it lies on.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct LabelAt {
     /// The midpoint in sheet nanometres.
     pub at: (f64, f64),
     /// The unit normal of its segment.
     pub normal: (f64, f64),
-    /// Its segment's lane.
-    pub lane: u8,
 }
 
 /// Whether the segments `a`–`b` and `c`–`d` lie on one line and share a stretch of positive length.
@@ -452,15 +449,14 @@ impl WireStroke {
         out
     }
 
-    /// The midpoint of the drawn path by length, in sheet nanometres, with its segment's normal and lane (where the
-    /// code stands); `None` for an empty path.
+    /// The midpoint of the drawn path by length, in sheet nanometres, with its segment's normal (where the code
+    /// stands); `None` for an empty path.
     pub fn midpoint(&self) -> Option<LabelAt> {
         let pts: Vec<(f64, f64)> = self.polyline.iter().map(|p| (p.0 as f64, p.1 as f64)).collect();
         let first = *pts.first()?;
         let label = |i: usize, at: (f64, f64)| LabelAt {
             at,
             normal: pts.get(i + 1).map_or((0.0, 0.0), |b| normal(pts[i], *b)),
-            lane: self.lanes.get(i).copied().unwrap_or(0),
         };
         let lens: Vec<f64> = pts
             .windows(2)
@@ -655,12 +651,9 @@ mod tests {
         assert!(shared.iter().any(|p| p.2 == 0) && shared.iter().any(|p| p.2 == 1));
         // The codes: the WH one on its path, the GNYE one on lane 1 of the segment it lies on.
         let wh = strokes[0].midpoint().unwrap();
-        assert_eq!((wh.at, wh.lane), ((20_000_000.0, 10_000_000.0), 0));
+        assert_eq!(wh.at, (20_000_000.0, 10_000_000.0));
         let gnye = strokes[1].midpoint().unwrap();
-        assert_eq!(
-            (gnye.at, gnye.lane, gnye.normal),
-            ((30_000_000.0, 10_000_000.0), 1, (0.0, 1.0))
-        );
+        assert_eq!((gnye.at, gnye.normal), ((30_000_000.0, 10_000_000.0), (0.0, 1.0)));
         assert_eq!(lane_offset_pt(0), 0.0);
         assert_eq!(lane_offset_pt(1), LANE_PT);
         assert_eq!(lane_offset_pt(2), -LANE_PT);
@@ -686,7 +679,7 @@ mod tests {
         };
         let label = |s: &WireStroke| {
             let m = s.midpoint().unwrap();
-            m.normal.1 * lane_offset_pt(m.lane)
+            m.normal.1 * lane_offset_pt(s.lanes[0])
         };
         let sides: Vec<f64> = strokes.iter().map(side).collect();
         assert_eq!(sides, [0.0, LANE_PT, -LANE_PT], "three strokes apart");

@@ -498,7 +498,7 @@ fn the_grid_cursor() {
     let p = c.cursor().unwrap();
     assert!(on_grid(p));
     assert_eq!(c.page().cell_text(p).as_deref(), Some("103-A1"));
-    // The link and the entity at the cursor: on the "102-E4" text of folio 103.
+    // The link at the cursor: on the "102-E4" text of folio 103.
     let at = link_to(&shell, "102-E4");
     done(
         &mut shell,
@@ -510,7 +510,6 @@ fn the_grid_cursor() {
         c.cursor_link().is_some(),
         "the link at the cursor (its inflated rectangle holds the grid point)"
     );
-    assert!(c.cursor_entity().is_some());
     let node = ew_viewmodel::status::canvas_node(&shell, 0).unwrap();
     assert!(node.description.contains(", cursor 103-"), "{}", node.description);
     assert!(node.live.contains(", link to 102-E4"), "{}", node.live);

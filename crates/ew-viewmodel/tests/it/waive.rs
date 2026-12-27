@@ -242,14 +242,11 @@ fn without_b1(tmp: &Tmp) -> ShellModel {
 fn the_conflict_overlay_lists_the_merged_potentials_wires_until_the_bond_is_declared() {
     let tmp = Tmp::new("conflict-sample");
     let mut shell = tmp.sample_in(Mode::Gui, true, "103");
-    assert!(shell.conflict_members().is_empty(), "the sample has its bond");
-    assert!(shell.conflict_overlay(0).is_empty());
+    assert!(shell.conflict_overlay(0).is_empty(), "the sample has its bond");
     shell.shutdown();
 
     let tmp = Tmp::new("conflict-overlay");
     let mut shell = without_b1(&tmp);
-    let members = shell.conflict_members();
-    assert!(!members.is_empty(), "the merged potential's wires");
     let overlay = shell.conflict_overlay(0);
     assert!(!overlay.is_empty(), "the 0 V/PE wires on 103");
     assert!(overlay.iter().all(|line| line.len() >= 2));
@@ -292,11 +289,7 @@ fn the_conflict_overlay_lists_the_merged_potentials_wires_until_the_bond_is_decl
     );
     done(&mut shell, "bond.draw", json!({}));
     done(&mut shell, "preview.apply", json!({}));
-    assert!(
-        shell.conflict_members().is_empty(),
-        "no EW-POT-001 after the bond"
-    );
-    assert!(shell.conflict_overlay(0).is_empty());
+    assert!(shell.conflict_overlay(0).is_empty(), "no EW-POT-001 after the bond");
     shell.shutdown();
 }
 
@@ -376,7 +369,6 @@ fn an_undefined_potential_s_finding_draws_its_named_point() {
             json!({"cmd": "edit.delete", "params": {"targets": defs}}),
         );
     }
-    assert!(shell.conflict_members().is_empty(), "no definition gives members");
     let labels = shell.page_labels().to_vec();
     let mut drawn = 0;
     for folio in &labels {

@@ -1092,15 +1092,6 @@ impl CanvasModel {
             .and_then(|i| self.page.links.get(i))
     }
 
-    /// The entity at the grid cursor (the hover pick at the cursor point).
-    pub fn cursor_entity(&self) -> Option<(EntityRef, Rect)> {
-        pick(
-            &self.page.entities,
-            self.cursor,
-            HOVER_SLOP_PT / self.points_per_nm(),
-        )
-    }
-
     /// The keyboard grid cursor (a sheet point), when shown.
     pub fn cursor(&self) -> Option<(i64, i64)> {
         self.cursor

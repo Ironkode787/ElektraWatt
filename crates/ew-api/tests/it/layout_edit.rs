@@ -1177,19 +1177,21 @@ fn a_new_panel_page_takes_the_fitting_scale_with_its_surface() {
         .expect("the new page")
         .id;
     assert_eq!(scale_of(&s, new), ew_schema::Scale::NotToScale);
-    let n = s.fitting_scale(new, plate).expect("the plate fits a scale");
-    assert_eq!(n, 5, "-UC1's plate on the page frame's drawing area, as on 902");
-    let datum = s.centred_surface_datum(new, plate).expect("a centred datum");
     let cmd = edit(&s, "page", new, "surface", "-UC1 mounting plate").unwrap();
     assert_eq!(cmd.name, "page.surface_view.set");
+    // It takes the fitting scale (-UC1's plate on the page frame's drawing area, 1:5 as on 902) and a datum that
+    // centres the enclosure (`layout_centred_on_frame`).
+    let mut params = cmd.params.clone();
+    let datum = params.as_object_mut().and_then(|p| p.remove("datum_at"));
+    assert!(datum.is_some_and(|d| d.is_array()), "{:?}", cmd.params);
     assert_eq!(
-        cmd.params,
-        json!({"page": new.to_string(), "surface": plate.to_string(), "datum_at": [datum.0, datum.1],
-            "label_mode": "abbreviated", "scale": {"one_to": n}, "labels": "tags_or_numbers"}),
+        params,
+        json!({"page": new.to_string(), "surface": plate.to_string(),
+            "label_mode": "abbreviated", "scale": {"one_to": 5}, "labels": "tags_or_numbers"}),
         "a new view prints a tag where it fits and a balloon where it does not"
     );
     run(&mut s, &cmd);
-    assert_eq!(scale_of(&s, new), ew_schema::Scale::OneTo(n));
+    assert_eq!(scale_of(&s, new), ew_schema::Scale::OneTo(5));
     // The page now has its scale: a later edit sends none.
     let again = edit(&s, "page", new, "label_mode", "Full").unwrap();
     assert_eq!(again.params.get("scale"), None);
@@ -1209,14 +1211,13 @@ fn fit_the_layout_to_the_sheet_changes_the_scale_and_the_datum_only() {
         .expect("902")
         .id;
     let plate = plate(&s);
-    let n = s.fitting_scale(p902, plate).expect("the plate fits a scale");
-    let older = if n == 10 { 20 } else { 10 };
+    // 902's plate fits at 1:5; the older view draws it at 1:10.
     run(
         &mut s,
         &AnyCommand {
             name: "page.surface_view.set".into(),
             params: json!({"page": p902.to_string(), "surface": plate.to_string(),
-                "datum_at": [20_000_000, 150_000_000], "label_mode": "abbreviated", "scale": {"one_to": older}}),
+                "datum_at": [20_000_000, 150_000_000], "label_mode": "abbreviated", "scale": {"one_to": 10}}),
         },
     );
     let poses = |s: &Session| -> Vec<String> {
@@ -1228,16 +1229,10 @@ fn fit_the_layout_to_the_sheet_changes_the_scale_and_the_datum_only() {
     };
     let before = poses(&s);
     let cmd = s.sheet_fit(p902).expect("an older layout is fitted");
-    assert_eq!(cmd.scale, Some(ew_schema::Scale::OneTo(n)));
+    assert_eq!(cmd.scale, Some(ew_schema::Scale::OneTo(5)));
     assert_eq!(cmd.labels, None, "the view keeps its labels");
     run(&mut s, &AnyCommand::of(&cmd).unwrap());
-    assert_eq!(scale_of(&s, p902), ew_schema::Scale::OneTo(n));
-    let centred = s.centred_surface_datum(p902, plate).expect("a centred datum");
-    assert_eq!(
-        (cmd.datum_at.x.0, cmd.datum_at.y.0),
-        (centred.0, centred.1),
-        "the view is centred where the datum says"
-    );
+    assert_eq!(scale_of(&s, p902), ew_schema::Scale::OneTo(5));
     assert_eq!(poses(&s), before, "no stored pose moves");
     assert!(s.sheet_fit(p902).is_none(), "a fitted page has nothing to fit");
 }

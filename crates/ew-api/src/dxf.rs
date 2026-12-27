@@ -254,22 +254,8 @@ impl Session {
         Ok(batch)
     }
 
-    /// Imports the DXF drawing `bytes` named `name` as a new graphic page (doc 14 §6.2): one undo step.
-    ///
-    /// # Errors
-    ///
-    /// As [`Session::dxf_page_batch`], and [`DxfError::Apply`] when the transaction is refused.
-    pub fn import_dxf_page(
-        &mut self,
-        name: &str,
-        bytes: Vec<u8>,
-        options: &DxfOptions,
-    ) -> Result<DxfPage, DxfError> {
-        let batch = self.dxf_page_batch(name, bytes, options)?;
-        self.apply_page_batch(batch)
-    }
-
-    /// Commits the batch of a DXF page ([`Session::dxf_page_batch`]): one undo step.
+    /// Commits the batch of a DXF page ([`Session::dxf_page_batch`]) as a new graphic page (doc 14 §6.2): one undo
+    /// step.
     ///
     /// # Errors
     ///

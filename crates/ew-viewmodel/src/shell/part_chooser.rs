@@ -9,7 +9,7 @@ use crate::key;
 use crate::strings;
 use ew_api::output::Uuid;
 use ew_api::part_replace::AddedKey;
-use ew_api::{AssignMode, Fit, PartOffer, PartOfferQuery, PartPick, PartTarget};
+use ew_api::{AssignMode, PartOffer, PartOfferQuery, PartPick, PartTarget};
 
 /// The result list shows this many rows at a time.
 pub const PART_ROWS: usize = 50;
@@ -21,7 +21,7 @@ pub struct PartChooser {
     pub target: PartTarget,
     /// The target in the title's words (`F55`, `the bridge -X1031 BR1`).
     pub target_text: String,
-    /// The tag the fit badge names (`F55`); `None` for a strip cell.
+    /// The target's tag (`F55`); `None` for a strip cell.
     pub tag: Option<String>,
     /// The query; its favourites and recent parts are read from the settings at each search.
     pub query: PartOfferQuery,
@@ -156,26 +156,6 @@ impl PartChooser {
             "all".to_owned()
         } else {
             self.query.category.join("/")
-        }
-    }
-
-    /// The fit badge of an offer (`Fits F55's function`, `Same category`); none for `other`.
-    pub fn badge(&self, o: &PartOffer) -> Option<String> {
-        let fit = match o.fit {
-            Fit::SameFnDef => Some(strings::format(
-                key!("badge-fits-function"),
-                &[self.tag.as_deref().unwrap_or_default()],
-            )),
-            Fit::SameCategory => Some(strings::text(key!("badge-same-category")).to_owned()),
-            Fit::Other => None,
-        };
-        // A fitting part whose wired clamps have no size given says so (doc 07 §4.3).
-        let no_size = o
-            .clamps_unsized
-            .then(|| strings::text(key!("badge-clamps-unsized")).to_owned());
-        match (fit, no_size) {
-            (Some(a), Some(b)) => Some(format!("{a} \u{b7} {b}")),
-            (a, b) => a.or(b),
         }
     }
 

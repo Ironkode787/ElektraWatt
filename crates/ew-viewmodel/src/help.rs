@@ -368,7 +368,7 @@ fn own_topic(action: &str) -> Option<&'static str> {
         "page.add_legend" => Thing::PanelLayout.topic(),
         "ip.supply_in" => Thing::SupplyPoint.topic(),
         "navigator.show" => "navigators",
-        "notifications.show" | "notifications.run" | "toast.undo" => "notifications",
+        "notifications.show" | "notifications.run" => "notifications",
         _ => return None,
     })
 }
@@ -1201,12 +1201,6 @@ pub fn rule_page(rule: &str) -> Option<String> {
     Some(format!("{}.md", rule_meta(rule)?.docs()))
 }
 
-/// The page of the built book for a shipped rule (F1 on a finding or rule row of the Messages pane):
-/// `reference/rules/ew-core-033.html`.
-pub fn rule_target(rule: &str) -> Option<String> {
-    Some(format!("{}.html", rule_meta(rule)?.docs()))
-}
-
 /// The data of a shipped rule: a registered rule, or an integrity rule of opening a project, whose findings reach the
 /// Messages pane too.
 fn rule_meta(rule: &str) -> Option<&'static ew_api::checks::RuleMeta> {
@@ -1482,10 +1476,6 @@ mod tests {
         assert_eq!(
             html_target(&anchor(&rule_topic("EW-CORE-033")).unwrap()),
             "reference/rules/ew-core-033.html"
-        );
-        assert_eq!(
-            rule_target("EW-CORE-005").as_deref(),
-            Some("reference/rules/ew-core-005.html")
         );
         assert_eq!(rule_page("EW-NONE-001"), None);
         assert_eq!(anchor(&rule_topic("EW-NONE-001")), None);

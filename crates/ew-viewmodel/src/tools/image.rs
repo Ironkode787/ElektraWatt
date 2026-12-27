@@ -4,10 +4,9 @@
 //! The Image tool (`image`; FR-SYM-025): an image asset of the project in a rectangle of two
 //! fine-snapped corners that keeps the asset's aspect ratio, committed as an `item.place` image.
 //!
-//! **The asset** is chosen by the host (`image.pick`, which resolves the hash through the session and hands the tool
-//! its hash and intrinsic size, [`ImageAsset`]; `image.file`, which does the same for a file the window picked or
-//! received and keeps its bytes as pending `data` while the project does not hold them); the tool itself never reads
-//! the project.
+//! **The asset** is chosen by the host (`image.file`, which reads a file the window picked or received, hands the tool
+//! its hash and intrinsic size, [`ImageAsset`], and keeps its bytes as pending `data` while the project does not hold
+//! them); the tool itself never reads the project.
 //!
 //! **The rectangle.** All points are page nm, fine-snapped ([`crate::tools::Snapper::snap_fine`],
 //! `FineKind::Graphic`). The first corner is the first click `p0`; the second click `p` fixes the box
@@ -31,7 +30,7 @@
 //! | placing | `Back` or `Escape` | armed (at kept) | `Cancel` |
 //! | armed or picking | `Escape` | — | `None` (the host returns to Select) |
 //!
-//! `set_asset` (the host's `image.pick`) makes the tool armed with that asset, from any state, keeping the pointer
+//! `set_asset` (the host's `image.file`) makes the tool armed with that asset, from any state, keeping the pointer
 //! point; an unfinished rectangle is dropped.
 
 use crate::key;
@@ -132,7 +131,7 @@ impl ImageTool {
         }
     }
 
-    /// The overlay at the current point after a field changed (the host's refresh after `image.pick`).
+    /// The overlay at the current point after a field changed (the host's refresh after `image.file`).
     pub fn refresh(&mut self, cx: &ToolCx<'_>) -> Overlay {
         self.overlay(cx)
     }

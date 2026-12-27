@@ -274,7 +274,6 @@ mod tests {
             label: format!("step {index}"),
             origin: "GUI".into(),
             step: true,
-            barrier: false,
             rev,
             pages: Vec::new(),
         }

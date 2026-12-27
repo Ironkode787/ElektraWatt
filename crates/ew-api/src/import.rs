@@ -1431,8 +1431,6 @@ pub use ew_import_tables::SiblingTables;
 pub struct PartsImport {
     /// The base name of the chosen file (the copies' provenance).
     pub source: String,
-    /// The sibling tables that were read with it, by file name, in [`SiblingTables::FILE_NAMES`] order.
-    pub siblings: Vec<String>,
     /// The project-local part copies in the `lib/` JSON form, in `parts.csv` row order.
     pub copies: Vec<serde_json::Value>,
     /// The project-local manufacturer copies the parts name, in the `lib/` JSON form, in name order.
@@ -1575,17 +1573,6 @@ pub fn parse_parts_tables(
         )
     })?;
     let source = source.rsplit(['/', '\\']).next().unwrap_or(source).to_owned();
-    let siblings = SiblingTables::FILE_NAMES
-        .iter()
-        .zip([
-            siblings.part_cps,
-            siblings.part_templates,
-            siblings.cable_cores,
-            siblings.part_plc,
-        ])
-        .filter(|(_, t)| t.is_some())
-        .map(|(n, _)| (*n).to_owned())
-        .collect();
     let manufacturers = copies
         .manufacturers
         .into_iter()
@@ -1598,7 +1585,6 @@ pub fn parse_parts_tables(
         .collect();
     Ok(PartsImport {
         source,
-        siblings,
         copies,
         manufacturers,
     })

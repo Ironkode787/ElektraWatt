@@ -1603,18 +1603,6 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.lens_mut::<schematic::State>().act_ip_arrange(p),
         )),
     )),
-    keeps_banner(with_params(
-        "grip:uint",
-        hidden(in_canvas(act(
-            "box.grip",
-            Command,
-            Menu::Edit,
-            &[],
-            one_box,
-            None,
-            |s, p| s.lens_mut::<schematic::State>().act_box_grip(p),
-        ))),
-    )),
     // Add pin: a pin of the one selected box where it stands, its name asked in place; a box of a part opens
     // its device box. On the Draw tab beside Rotate and Mirror, which a selected box offers too (the re-test found it
     // only in the right-click menu).
@@ -2200,18 +2188,6 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, _| s.lens_mut::<schematic::State>().act_tool_image(),
         ),
     ))),
-    keeps_banner(with_params(
-        "asset:text",
-        hidden(in_canvas(act(
-            "image.pick",
-            View,
-            Menu::Draw,
-            &[],
-            editable_page,
-            None,
-            |s, p| s.lens_mut::<schematic::State>().act_image_pick(p),
-        ))),
-    )),
     keeps_banner(with_params(
         "path:path",
         hidden(in_canvas(act(

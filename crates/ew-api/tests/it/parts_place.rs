@@ -808,7 +808,7 @@ fn changing_one_piece_keeps_another_piece_s_symbol_the_project_alone_holds() {
     let last = sheet.pieces[1].pins.len() - 1;
     s.set_draft_field(&mut sheet, &format!("pieces[1].pins[{last}]"), "X99")
         .expect("its second piece's pins");
-    let cmd = s.part_edit_command(&sheet).expect("the change");
+    let cmd = s.part_edit_plan(&sheet).expect("the change").command;
     let part: ew_schema::Part = serde_json::from_value(cmd.params["part"].clone()).expect("the part");
     let renamed = part
         .cp_pattern
@@ -874,7 +874,7 @@ fn removing_a_piece_keeps_a_later_piece_s_symbol() {
     let third = sheet.pieces[2].clone();
     assert!(sheet.remove_piece(0), "the first row removed");
     let part: ew_schema::Part =
-        serde_json::from_value(s.part_edit_command(&sheet).expect("the change").params["part"].clone())
+        serde_json::from_value(s.part_edit_plan(&sheet).expect("the change").command.params["part"].clone())
             .expect("the part");
     let kept = part.function_template.iter().find(|t| {
         t.fndef.extra.get("key").and_then(|k| k.as_str()) == Some(third.what.as_str()) && t.symbol.is_some()
@@ -928,7 +928,7 @@ fn changing_a_piece_keeps_the_entries_the_table_does_not_show() {
     s.set_draft_field(&mut sheet, &format!("pieces[1].pins[{last}]"), "X99")
         .expect("a piece changed");
     let part: ew_schema::Part =
-        serde_json::from_value(s.part_edit_command(&sheet).expect("the change").params["part"].clone())
+        serde_json::from_value(s.part_edit_plan(&sheet).expect("the change").command.params["part"].clone())
             .expect("the part");
     for e in &extra {
         assert!(part.function_template.contains(e), "kept as it was: {e:?}");

@@ -21,8 +21,8 @@ use std::sync::Arc;
 
 use ew_derive::layout::{
     CarrierGeometry, FaceThing, GroupAccessories, LabelMode, LayoutLabel, PlacementGeometry, Profile,
-    Quarter, RailAxis, RailExtent, RailItem, ThingRecord, Unplaced, brackets, carrier_labels, free_length,
-    location_text, member_order, member_slot, rail_extent, rail_items, realisation, runs,
+    Quarter, RailAxis, RailExtent, RailItem, ThingRecord, Unplaced, carrier_labels, location_text,
+    member_order, member_slot, rail_extent, rail_items, realisation, runs,
 };
 use ew_derive::{DeviceTag, PageRef, Policy, Q, Query, Tag};
 use ew_ids::{Id, Uuid};
@@ -715,8 +715,6 @@ pub struct PanelCarrier {
     pub items: Vec<RailItem>,
     /// A rail's derived end brackets (`group_accessories`): `[s0, s1]` along the axis.
     pub brackets: Vec<(i128, i128)>,
-    /// A rail's free length (`free_length`): `L − Σ items − Σ brackets`.
-    pub free_length: Option<i128>,
     /// Whether a rail's start, the end its positions count from (the end nearest its surface's datum corner, as the
     /// assembly list counts), is its path's last point.
     pub measured_back: bool,
@@ -767,8 +765,6 @@ pub struct PanelPlacement {
     pub strip: bool,
     /// A strip's declared end-bracket width.
     pub bracket_width: Option<i128>,
-    /// The clearance pads along a rail, `[before, after]`, for its current turn.
-    pub pads: [i128; 2],
     /// The realised part's mount kind.
     pub mount_kind: Option<MountKind>,
     /// The mount kind in words (`TS 35×7.5`, `screw-mounted`; `ew_derive::text::mount_kind`); empty without one.
@@ -827,8 +823,6 @@ pub struct PanelTables {
     pub page: Uuid,
     /// The surface shown.
     pub surface: Uuid,
-    /// The surface record.
-    pub surface_id: Id<MountingSurface>,
     /// Whether the surface is the mounting plate (else a door, a wall, the top or the bottom).
     pub plate: bool,
     /// The surface's kind: what goes on it itself (`fits_surface`).
@@ -1046,17 +1040,16 @@ fn carriers_of(q: &Q, surface: Id<MountingSurface>) -> Vec<PanelCarrier> {
             dir: a.dir.rotate((1, 0)),
         });
         let length = geom.and_then(|g| g.length);
-        let (items, spans, free) = if axis.is_some() {
+        let (items, spans) = if axis.is_some() {
             let items = rail_items(q, id);
             let spans = q
                 .get::<GroupAccessories>(id)
                 .iter()
                 .map(|b| (b.s0, b.s1))
                 .collect();
-            let free = length.map(|l| free_length(l, &items, &brackets(&items)));
-            (items, spans, free)
+            (items, spans)
         } else {
-            (Vec::new(), Vec::new(), None)
+            (Vec::new(), Vec::new())
         };
         out.push(PanelCarrier {
             id: id.as_uuid(),
@@ -1074,7 +1067,6 @@ fn carriers_of(q: &Q, surface: Id<MountingSurface>) -> Vec<PanelCarrier> {
             outline: geom.map(|g| g.outline.clone()).unwrap_or_default(),
             items,
             brackets: spans,
-            free_length: free,
             measured_back: rail
                 && length.is_some_and(|l| l != 0 && ew_derive::layout::rail_position(q, id, 0) == l),
             start_words: ew_derive::layout::rail_assembly(q, id)
@@ -1149,7 +1141,6 @@ fn placements_of(q: &Q, page: Id<Page>, surface: Id<MountingSurface>) -> Vec<Pan
             } else {
                 None
             },
-            pads: current.pad,
             mount_kind: mount_of(q, realised.as_ref()),
             mount_label: mount_words(mount_of(q, realised.as_ref()).as_ref()),
             clip: current.clip,
@@ -1281,7 +1272,6 @@ pub(crate) fn panel_tables_of(q: &Q, folio: &str, page: Id<Page>) -> Option<Pane
         folio: folio.to_owned(),
         page: page.as_uuid(),
         surface: surface.id.as_uuid(),
-        surface_id: surface.id,
         plate: surface.kind == ew_schema::SurfaceKind::Plate,
         face: surface.kind.clone(),
         datum: {

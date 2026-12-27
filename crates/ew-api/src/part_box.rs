@@ -1178,11 +1178,6 @@ impl Session {
         Ok(())
     }
 
-    /// The part copies the project holds.
-    pub fn held_part_copies(&self) -> Vec<Uuid> {
-        self.query().parts().iter().map(|(id, _)| id.as_uuid()).collect()
-    }
-
     /// The boxes drawn of devices that use the part copy `copy`, each the drawing of a function the part's main
     /// template entry made: what a changed layout draws anew.
     fn boxes_of_part(&self, copy: Uuid) -> Vec<Id<Representation>> {

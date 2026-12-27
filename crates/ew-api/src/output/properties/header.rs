@@ -287,9 +287,6 @@ impl Session {
         } else {
             (items, kinds)
         };
-        let part_summary = device
-            .and_then(|d| ew_derive::main_part(q, d))
-            .map(|p| p.item.part_number.as_str().to_owned());
         let structure_summary = if let Some(d) = device {
             let s = q
                 .get::<ew_derive::StructureOf>(d)
@@ -333,7 +330,6 @@ impl Session {
                     .and_then(|c| super::fluid_rows::mounted_words(q, c)),
                 _ => None,
             },
-            part_summary,
             structure_summary,
             unprinted,
         }

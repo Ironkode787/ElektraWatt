@@ -2037,18 +2037,6 @@ impl Session {
         (node(Aspect::Location), node(Aspect::Function))
     }
 
-    /// The datum `page.surface_view.set` takes to show `surface` centred on the panel page `page`:
-    /// the enclosure's rectangle centred in the frame's drawing area at the scale the page draws the view at (its
-    /// own, or the fitting scale a page still drawn not to scale takes with the view). `None` for a page
-    /// without a frame grid or an unknown page or surface.
-    pub fn centred_surface_datum(&self, page: Uuid, surface: Uuid) -> Option<(i64, i64)> {
-        let q = self.query();
-        let (page, surface) = (Id::from_uuid(page), Id::from_uuid(surface));
-        let scale =
-            scale_to_send(&q, page, surface).or_else(|| q.pages().get(page).map(|p| p.scale.clone()))?;
-        centred_datum(&q, page, surface, &scale)
-    }
-
     /// The command that gives the panel page `page` the whole sheet, as a new view takes it (doc 12 §5.1):
     /// `page.surface_view.set` of its view at the fitting scale, its enclosure centred in the frame's drawing area, its
     /// labels kept; it changes the datum and the scale, never a stored pose. `None` for a page without a view or a frame

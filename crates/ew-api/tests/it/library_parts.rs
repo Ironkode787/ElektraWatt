@@ -5,6 +5,8 @@
 //! new project, and choosing one in the part dialog is one `part.assign` that carries the part with its closure, so
 //! that the command replays without a library.
 
+use crate::common;
+
 use ew_api::library::LibraryTiers;
 use ew_api::{
     AnyCommand, AssignMode, NewProjectKind, PartPick, PartTarget, ProjectTemplate, Session, SessionOptions,
@@ -84,7 +86,7 @@ fn no_starter_part_raises_the_description_lint() {
     let refs: Vec<_> = (parts.iter())
         .map(|c| s.library_part_ref(c.id.as_uuid()).expect("a library part"))
         .collect();
-    let embed = s.embed_command(&refs).expect("embeds");
+    let embed = common::embed_of(&s, &refs);
     s.execute(&embed).expect("embedded");
     let q = s.query();
     let held: Vec<&str> = q

@@ -28,8 +28,6 @@ pub struct CardDuct {
     pub size: String,
     /// Its fill where fullest, in whole percent.
     pub percent: i128,
-    /// Its inner area in whole square millimetres.
-    pub inner_mm2: i128,
     /// The fill limit, in percent.
     pub limit: u8,
     /// Whether the fullest piece is over the limit.
@@ -678,7 +676,6 @@ fn card(
             let (CarrierParams::Duct(d), Some(label)) = (&carrier.params, carrier_label(after, c)) else {
                 continue;
             };
-            let inner = fill.inner.0;
             let chip = ew_derive::layout::DuctLine::of(after, c)
                 .filter(|_| shown == Some(plate))
                 .and_then(|l| {
@@ -695,7 +692,6 @@ fn card(
                     crate::output::layout_edit::mm_text(now, i128::from(d.height.0))
                 ),
                 percent: fill.percent(),
-                inner_mm2: ew_units::arith::div_round_ties_away(inner, 1_000_000_000_000),
                 limit: fill.limit,
                 over: fill.over(),
                 chip,

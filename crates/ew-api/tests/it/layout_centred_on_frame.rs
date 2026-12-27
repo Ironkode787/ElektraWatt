@@ -9,7 +9,7 @@
 use crate::common;
 
 use ew_api::AnyCommand;
-use ew_api::output::PageFrameOf;
+use ew_api::output::{LayoutEdit, PageFrameOf};
 use ew_derive::PageRef;
 use ew_ids::{Id, Uuid};
 use ew_schema::{MountingSurface, Page};
@@ -67,13 +67,18 @@ fn a_new_layout_stands_in_the_middle_of_a_frame_with_an_offset() {
         Nm((5_291_667 + 174_625_000) / 2),
     );
 
-    let (x, y) = s.centred_surface_datum(row.id, plate).expect("a centred datum");
-    s.execute(&AnyCommand {
-        name: "page.surface_view.set".into(),
-        params: json!({"page": row.id.to_string(), "surface": plate.to_string(), "datum_at": [x, y],
-            "scale": {"one_to": 5}}),
-    })
-    .expect("its view");
+    // The page's Surface row: a new view takes the fitting scale and centres the enclosure.
+    let view = s
+        .layout_edit(&LayoutEdit {
+            kind: "page".to_owned(),
+            target: row.id,
+            others: Vec::new(),
+            row: "derived.surface".to_owned(),
+            text: plate.to_string(),
+        })
+        .expect("the Surface row");
+    assert_eq!(view.params["scale"], json!({"one_to": 5}));
+    s.execute(&view).expect("its view");
     // The sample's 600 × 800 mm enclosure runs (-40, -40)–(560, 760) mm in the plate's frame; drawn by the page's
     // projection its middle is the drawing area's.
     let projection = s.panel_tables(&row.folio).expect("its view").projection;

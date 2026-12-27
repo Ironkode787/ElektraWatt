@@ -33,9 +33,6 @@ pub struct JoinMisfit {
 /// What a symbol drawing one FnDef can join.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct JoinCandidates {
-    /// Whether the FnDef can be an auxiliary function: a contact (contact kind NO, NC or change-over), or a function a
-    /// device takes as its own whatever its family. The chooser is offered only then.
-    pub auxiliary: bool,
     /// The rows: every unplaced function of the FnDef (a slot), by its device's tag in natural order and then in the
     /// order the join fills a device's slots (`ew_commands::commands::slot_order`); then every other device that takes a further function (every device but terminals, strips and
     /// cables), in natural tag order.
@@ -315,12 +312,11 @@ impl Session {
         ew_derive::numbering_format(&self.query(), aspect, letter)
     }
 
-    /// What a symbol drawing the FnDef copy `fndef` can join: whether the FnDef can be an auxiliary
-    /// function, and the rows of the Join chooser. A slot is an unplaced normal function of the FnDef (no
+    /// What a symbol drawing the FnDef copy `fndef` can join: the rows of the Join chooser. A slot is an unplaced normal function of the FnDef (no
     /// representation draws it) on a device; its row comes first, so that a slot is filled before a new auxiliary
     /// function is made. The second group is every other device that takes a further function: every device but
     /// terminals, strips and cables (doc 06 §3.3). An FnDef neither embedded nor a starter FnDef (which a placement
-    /// embeds with its symbol) is not auxiliary and lists nothing.
+    /// embeds with its symbol) lists nothing.
     pub fn join_candidates(&self, fndef: Uuid) -> JoinCandidates {
         let q = self.query();
         let def: Id<FnDef> = Id::from_uuid(fndef);
@@ -369,10 +365,7 @@ impl Session {
         }
         devices.sort_by(|a, b| natural_cmp(&a.tag, &b.tag).then_with(|| a.device.cmp(&b.device)));
         slots.extend(devices);
-        JoinCandidates {
-            auxiliary,
-            rows: slots,
-        }
+        JoinCandidates { rows: slots }
     }
 
     /// The unplaced functions of FnDef copy `fndef` on `device` as `(function, slot)`, in the order the join fills them

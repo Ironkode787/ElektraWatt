@@ -14,9 +14,6 @@ use ew_schema::{MountKind, Record};
 
 const MM: i128 = 1_000_000;
 
-/// The length of each of the sample's two rails: the parts list's 0.94 m of rail over two.
-const RAIL: i128 = 470 * MM;
-
 /// A navigator node's parent, label, badges and cells.
 type NodeRow<'a> = (Option<u32>, &'a str, Vec<&'a str>, Vec<&'a str>);
 
@@ -48,8 +45,7 @@ fn the_carriers_are_labelled_with_their_rail_data() {
     let counts: Vec<usize> = t.carriers.iter().map(|c| c.brackets.len()).collect();
     assert_eq!(counts, [4, 4, 0]);
     // Auto-fill rail runs each rail's items edge to edge from its 30 mm reserve, a bracket before and after each strip;
-    // the free length is what the run and its brackets leave. Rail 1 is filled so; on rail 2 the script set -X1041 at
-    // the far end by hand.
+    // Rail 1 is filled so; on rail 2 the script set -X1041 at the far end by hand.
     for rail in &t.carriers[..1] {
         let mut spans: Vec<(i128, i128)> = rail.items.iter().map(|i| (i.s0, i.s1)).collect();
         spans.extend(rail.brackets.iter().copied());
@@ -65,19 +61,10 @@ fn the_carriers_are_labelled_with_their_rail_data() {
             "{}: {spans:?}",
             rail.label.english()
         );
-        let start = spans.first().map_or(0, |i| i.0);
-        let end = spans.last().map_or(0, |i| i.1);
-        assert_eq!(
-            rail.free_length,
-            Some(RAIL - (end - start)),
-            "{}",
-            rail.label.english()
-        );
     }
     // A duct has no rail data.
     assert_eq!(t.carriers[2].axis, None);
     assert!(t.carriers[2].items.is_empty());
-    assert_eq!(t.carriers[2].free_length, None);
     assert_eq!(t.location, "+CAB");
 }
 

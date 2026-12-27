@@ -1057,8 +1057,10 @@ fn the_window_shows_a_cylinder_s_sensors_and_sets_their_part() {
     // The Sensor part cell: the starter's mountable part replaces the sensor's own.
     let starter = common::library_part(&s, "EW-GEN-CYS-1");
     // The sample holds it already (its machine's sensors were made of it).
-    let held = s.embed_command(&[s.library_part_ref(starter).expect("a library part")]);
-    assert!(held.is_err(), "the sample holds the starter's sensor");
+    assert!(
+        s.query().parts().get(Id::from_uuid(starter)).is_some(),
+        "the sample holds the starter's sensor"
+    );
     run(
         &mut s,
         "fields.set",

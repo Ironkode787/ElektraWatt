@@ -51,7 +51,7 @@ fn saved(s: &mut Session, copy: Uuid, typed: &[(&str, &str)]) -> (Value, Value) 
         s.set_draft_field(&mut d, field, text)
             .unwrap_or_else(|e| panic!("{field} takes {text}: {e:?}"));
     }
-    let cmd = s.part_edit_command(&d).expect("Save");
+    let cmd = s.part_edit_plan(&d).expect("Save").command;
     run(s, &cmd).expect("saved");
     let mut after = item(s, copy);
     for v in [&mut before, &mut after] {

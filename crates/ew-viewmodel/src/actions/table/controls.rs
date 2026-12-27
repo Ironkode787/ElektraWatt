@@ -713,15 +713,6 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.act_history_changes(p),
         )),
     )),
-    keeps_banner(hidden(act(
-        "toast.undo",
-        Command,
-        Menu::Edit,
-        &[],
-        writable,
-        None,
-        |s, _| s.act_toast_undo(),
-    ))),
     keeps_banner(hidden(keeps_typed(act(
         "toast.dismiss",
         View,

@@ -153,7 +153,7 @@ fn a_row_that_turns_to_its_wires_is_one_step() {
     done(&mut s, "canvas.pointer", at(p, json!({})));
     common::click(&mut s, p, json!({}));
     assert_eq!(terminals(&s), 3);
-    done(&mut s, "toast.undo", json!({}));
+    done(&mut s, "notifications.run", json!({"action": "undo"}));
     assert_eq!((terminals(&s), tables(&s).connections.len()), (0, 0));
     s.shutdown();
 }

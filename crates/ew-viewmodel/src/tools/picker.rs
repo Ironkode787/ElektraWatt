@@ -371,17 +371,6 @@ pub fn category_words(key: &str) -> Option<&'static str> {
     crate::strings::lookup(&format!("function-category-{key}"))
 }
 
-/// The function categories the browser's tree names in words (each `function-category-<key>` text), as (key, words)
-/// sorted by the words: the categories a symbol drawn in the symbol editor can be listed under.
-pub fn function_categories() -> Vec<(&'static str, &'static str)> {
-    let mut out: Vec<(&str, &str)> = crate::strings::source_keys("function-category-")
-        .into_iter()
-        .filter_map(|k| Some((k, category_words(k)?)))
-        .collect();
-    out.sort_by_cached_key(|(_, words)| words.to_lowercase());
-    out
-}
-
 /// The terminal placement a strip chooser was opened for: the terminal symbol and the parameters of the choice that
 /// opened it (`letter`, `designation`).
 #[derive(Clone, PartialEq, Debug)]

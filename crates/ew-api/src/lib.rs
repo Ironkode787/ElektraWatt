@@ -250,8 +250,6 @@ pub fn asset_ref_of(bytes: &[u8]) -> Result<AssetRef, AssetError> {
 /// An image of the project that no drawing shows ([`Session::undrawn_images`]).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct UndrawnImage {
-    /// Its hash, which names the asset; a text names the image by where it shows, never by the hash.
-    pub sha256: Sha256,
     /// Whether it is the company logo.
     pub logo: bool,
     /// The folios of the pages whose image items show it, in page order.
@@ -1116,7 +1114,6 @@ impl Session {
                 continue;
             };
             let image = found.entry(sha).or_insert_with(|| UndrawnImage {
-                sha256: sha,
                 logo: false,
                 folios: Vec::new(),
                 width,
@@ -2409,23 +2406,6 @@ impl Session {
         p.store.discard_recovery();
         p.refusal = None;
         true
-    }
-
-    /// Saves, then closes (`ew recover --replay`): the clean close follows a save, and a save that passed its commit
-    /// point ([`SaveError::Incomplete`] of this save: decided, it completes by roll-forward at the next open). After
-    /// any other failure the session is dropped without its clean close, which would delete its journal: the journal,
-    /// which holds every unsaved transaction (a replayed journal's among them), stays and is offered at the next open
-    /// (doc 05 §8.3); the lock is released.
-    ///
-    /// # Errors
-    ///
-    /// The [`SaveError`] of [`Session::save`].
-    pub fn save_and_close(mut self) -> Result<SaveReport, SaveError> {
-        let result = self.save();
-        if result.is_ok() || !self.is_dirty() {
-            self.close();
-        }
-        result
     }
 
     /// A clean close (doc 05 §8.1): deletes this session's journal and releases the lock. Unsaved changes

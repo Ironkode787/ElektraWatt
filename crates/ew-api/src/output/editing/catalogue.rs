@@ -78,8 +78,6 @@ pub struct CatalogueStrip {
     pub next_designation: String,
     /// Every name the strip's terminals and their levels hold.
     pub designations: BTreeSet<String>,
-    /// The sequence number `terminal.add` would give the next terminal: one more than the largest, `1` without one.
-    pub next_seq: u32,
 }
 
 /// A symbol row of the place catalogue.
@@ -1274,17 +1272,15 @@ impl Session {
     }
 }
 
-/// Every terminal strip of the project with its tag as `page` prints it, the names in use, the next number and the
-/// next sequence number, by tag, ties by ID.
+/// Every terminal strip of the project with its tag as `page` prints it, the names in use and the next number, by
+/// tag, ties by ID.
 fn strips_of(q: &Q, page: Id<Page>) -> Vec<CatalogueStrip> {
-    // The names in use (a block's levels' own are the strip's too, doc 08 §6.3) and the largest sequence number of
-    // each strip's terminals.
-    let mut used: BTreeMap<Id<Device>, (BTreeSet<String>, u32)> = BTreeMap::new();
+    // The names in use of each strip's terminals (a block's levels' own are the strip's too, doc 08 §6.3).
+    let mut used: BTreeMap<Id<Device>, BTreeSet<String>> = BTreeMap::new();
     for (_, d) in q.devices().iter() {
         if let Some(t) = &d.aspects.terminal {
             let e = used.entry(t.strip).or_default();
-            e.0.extend(t.designations().map(|d| d.as_str().to_owned()));
-            e.1 = e.1.max(t.seq);
+            e.extend(t.designations().map(|d| d.as_str().to_owned()));
         }
     }
     let mut out: Vec<CatalogueStrip> = q
@@ -1292,7 +1288,7 @@ fn strips_of(q: &Q, page: Id<Page>) -> Vec<CatalogueStrip> {
         .iter()
         .filter(|(_, d)| d.aspects.strip.is_some())
         .map(|(id, _)| {
-            let (designations, seq) = used.remove(&id).unwrap_or_default();
+            let designations = used.remove(&id).unwrap_or_default();
             // The tag as the page prints it; a strip the page shows nothing of yet prints its short tag.
             let shown = q.get::<DisplayedTag>((id, page)).as_ref().clone();
             let tag = if shown.is_empty() { short_tag(q, id) } else { shown };
@@ -1301,7 +1297,6 @@ fn strips_of(q: &Q, page: Id<Page>) -> Vec<CatalogueStrip> {
                 tag,
                 next_designation: next_terminal_number(designations.iter().map(String::as_str)),
                 designations,
-                next_seq: seq.saturating_add(1),
             }
         })
         .collect();

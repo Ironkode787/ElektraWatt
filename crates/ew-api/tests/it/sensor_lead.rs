@@ -1296,7 +1296,7 @@ fn a_cable_part_s_tick_and_its_unit_never_contradict() {
     assert_eq!(stored(&s), (false, Metre));
     let opened = s.part_draft(reel.as_uuid()).expect("its sheet");
     let save = |s: &mut Session, d: &ew_api::PartSheet| {
-        let cmd = s.part_edit_command(d).expect("the edit");
+        let cmd = s.part_edit_plan(d).expect("the edit").command;
         run_cmd(s, &cmd.name, cmd.params);
     };
     // Tick: sold by the piece. The tick taken off again: by the metre again, the sheet as it was opened.

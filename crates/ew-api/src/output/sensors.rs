@@ -58,8 +58,6 @@ pub struct SensorFacts {
     pub tag: String,
     /// The actuator it is mounted on.
     pub actuator: Uuid,
-    /// The actuator's tag.
-    pub actuator_tag: String,
     /// The position as the commands name it (`"retracted"`, `{"intermediate": 2}`); `null` for a link without one.
     pub at: Value,
     /// The position in words ("retracted").
@@ -124,7 +122,6 @@ fn facts(q: &Q, sensor: Id<Device>) -> Option<SensorFacts> {
         sensor: sensor.as_uuid(),
         tag: ew_derive::short_tag(q, sensor),
         actuator: mount.actuator.as_uuid(),
-        actuator_tag: ew_derive::short_tag(q, mount.actuator),
         at: mount
             .at
             .as_ref()

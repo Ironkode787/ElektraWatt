@@ -178,7 +178,7 @@ The asset store below lives in `ew-model`, `ew-commands` and `ew-store` (ADR-002
   or JPEG that declares more than `ew_schema::MAX_RASTER_PIXELS` (16 Mi pixels, the renderers' decode limit) or a side
   over 65,535 is refused, in words, **at the gates that bring an image in only**: `ew_api::asset_ref_of` (a file the
   user picks or drops) and the commands' `store_image` (the company logo and an image given as data to `item.place`);
-  a held image placed again by its hash (`item.place {asset}`, the window's `image.pick`) is refused in the same words.
+  a held image placed again by its hash (`item.place {asset}`) is refused in the same words.
   `TxBuilder::put_asset` does not apply it, so `external.apply` keeps another
   build's assets as they are. **At open**, in a journal replay and in a template's copy, an over-limit image an earlier
   build accepted is **kept, never dropped**: the renderers still refuse to decode it, and the window's open banner and

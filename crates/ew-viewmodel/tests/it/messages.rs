@@ -81,6 +81,13 @@ fn finding(shell: &ShellModel, rule: &str, subject: &str) -> NavNode {
 }
 
 /// The folio the focused tab shows.
+/// Whether the pane's row `key` carries the badge "pending".
+fn pending(shell: &ShellModel, key: &str) -> bool {
+    let rows = shell.shown_rows(NavKind::Messages);
+    let row = rows.iter().find(|r| r.key == key).expect("the row is shown");
+    row.finding.as_ref().is_some_and(|f| f.pending)
+}
+
 fn folio(shell: &ShellModel) -> String {
     let page = shell.current_page().expect("a page");
     shell
@@ -268,7 +275,7 @@ fn a_new_unpaired_point_on_the_editing_page_is_pending_until_the_tab_moves() {
     assert_eq!(shell.editing_folio().as_deref(), Some("101"));
     let row = finding(&shell, "EW-CORE-051", "MSGTEST");
     assert_eq!(row.cells[0], "error");
-    assert!(shell.row_pending(NavKind::Messages, &row.key));
+    assert!(pending(&shell, &row.key));
     let counts = shell.messages_counts().unwrap();
     assert_eq!(
         (counts.errors, counts.pending),
@@ -302,12 +309,12 @@ fn a_new_unpaired_point_on_the_editing_page_is_pending_until_the_tab_moves() {
     // The tab shows 102: the editing page is gone and the finding is an error.
     done(&mut shell, "page.goto", json!({"folio": "102"}));
     assert_eq!(shell.editing_folio(), None);
-    assert!(!shell.row_pending(NavKind::Messages, &row.key));
+    assert!(!pending(&shell, &row.key));
     assert_eq!(shell.messages_counts().unwrap().errors, e0 + 1);
     assert_eq!(shell.messages_counts().unwrap().pending, 0);
     // Back on 101 nothing was committed there since: still an error.
     done(&mut shell, "page.goto", json!({"folio": "101"}));
-    assert!(!shell.row_pending(NavKind::Messages, &row.key));
+    assert!(!pending(&shell, &row.key));
     shell.shutdown();
 }
 
@@ -431,7 +438,7 @@ fn run_checks_ends_pending_and_a_conflict_is_never_pending() {
     done(&mut shell, "messages.show", json!({"on": true}));
     place_ip(&mut shell, "MSGTEST", (60, 3), "target");
     let row = finding(&shell, "EW-CORE-051", "MSGTEST");
-    assert!(shell.row_pending(NavKind::Messages, &row.key));
+    assert!(pending(&shell, &row.key));
     let calls = shell.session_calls().navigator_table;
     done(&mut shell, "messages.check", json!({}));
     assert_eq!(
@@ -439,7 +446,7 @@ fn run_checks_ends_pending_and_a_conflict_is_never_pending() {
         calls + 1,
         "Run checks fetches the table again"
     );
-    assert!(!shell.row_pending(NavKind::Messages, &row.key));
+    assert!(!pending(&shell, &row.key));
     assert_eq!(shell.messages_counts().unwrap().pending, 0);
     // The check reports its findings by severity, the same counts as the pane's header.
     let c = shell.messages_counts().unwrap();
@@ -529,8 +536,8 @@ fn run_checks_ends_pending_and_a_conflict_is_never_pending() {
             .facets
             .contains(&("kind".to_owned(), "conflict".to_owned()))
     );
-    assert!(!shell.row_pending(NavKind::Messages, &conflict.key));
-    assert!(shell.row_pending(NavKind::Messages, &row.key));
+    assert!(!pending(&shell, &conflict.key));
+    assert!(pending(&shell, &row.key));
     // The conflict counts as an error; MSGTEST's finding left the errors for `pending`.
     assert_eq!(errors(&shell), e_before);
     // Pending: MSGTEST's finding and the open completeness findings the page already has.
@@ -636,18 +643,14 @@ fn the_quick_fix_is_previewed_applied_in_one_step_and_undone() {
     // The card opens in the Preview tab like every origin; the Messages pane stays docked.
     assert!(shell.preview_shown());
     assert!(shell.navigator_open(ew_viewmodel::navigators::NavKind::Messages));
-    // Apply: one transaction removes the finding; the origin annotation is kept for the history panel.
+    // Apply: one transaction removes the finding.
     let undo_before = shell.can_undo();
     done(&mut shell, "navigator.apply", json!({}));
     assert_eq!(shell.revision(), rev.map(|r| r + 1));
     assert!(shell.property_grid().card().is_none());
     assert!(undo_before);
     assert!(findings(&shell, "EW-CORE-023", "102").is_empty());
-    assert_eq!(
-        shell.origin_annotation(shell.revision().unwrap()),
-        Some("quick fix EW-CORE-023")
-    );
-    // The history panel shows the annotation as the entry's origin.
+    // The history panel shows the quick fix as the entry's origin.
     done(&mut shell, "history.show", json!({"on": true}));
     let entry = line(&shell, "  entry ");
     assert!(entry.contains(" origin \"quick fix EW-CORE-023\""), "{entry}");

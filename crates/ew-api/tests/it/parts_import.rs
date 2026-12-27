@@ -31,7 +31,6 @@ fn table_parts() -> std::path::PathBuf {
 fn import(s: &mut Session) -> ew_api::Receipt {
     let parts = read_parts_tables(&table_parts(), s).expect("the parts table reads");
     assert_eq!(parts.source, "parts.csv");
-    assert_eq!(parts.siblings.len(), 4, "every sibling table lies beside it");
     let preview = s
         .preview_with(&parts.params(), ew_api::Submit::from(ew_api::Origin::Gui))
         .unwrap();
@@ -153,7 +152,6 @@ fn a_bom_prefixed_parts_table_imports_the_same_copies() {
     let marked = read_parts_tables(&dir.join("parts.csv"), &s);
     std::fs::remove_dir_all(&dir).unwrap();
     let marked = marked.expect("the BOM-prefixed tables read");
-    assert_eq!(marked.siblings, plain.siblings);
     assert_eq!(marked.copies.len(), ew_testdir::table_rows("parts.csv"));
     assert_eq!(marked.copies, plain.copies, "the same part copies");
     // The bootstrap's reader keeps refusing the mark.

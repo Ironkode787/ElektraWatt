@@ -340,15 +340,14 @@ fn a_reader_waits_for_a_save_in_progress_and_reads_the_saved_generation() {
     writer.close();
 }
 
-/// `ew recover --replay`'s save (`Session::save_and_close`): when the save of a replayed journal fails before its
-/// commit point, the session is dropped without its clean close, so the replayed transactions stay in its journal and
-/// the next open offers them again ("never deletes an unreplayed one"); a save that succeeds
-/// closes cleanly and leaves no journal.
+/// A replayed journal's save: when it fails before its commit point and the session is dropped without its clean
+/// close (as `ew recover --replay` does), the replayed transactions stay in this session's journal and the next open
+/// offers them again ("never deletes an unreplayed one"); after a save that succeeds, the clean close leaves no journal.
 #[test]
 fn a_failed_save_of_a_replay_keeps_the_replayed_transactions_in_a_journal() {
     let vfs = project();
     let a = crashed(&vfs, 2, 10, &page(5));
-    let (s, report) = Session::open(
+    let (mut s, report) = Session::open(
         &root(),
         options_at(&vfs, 3, 20),
         session_options(300),
@@ -369,14 +368,15 @@ fn a_failed_save_of_a_replay_keeps_the_replayed_transactions_in_a_journal() {
         at: 1,
         kind: std::io::ErrorKind::StorageFull,
     });
-    match s.save_and_close() {
+    match s.save() {
         Err(SaveError::Incomplete { .. }) | Ok(_) => panic!("the save fails before its commit point"),
         Err(_) => {}
     }
+    drop(s);
     vfs.set_fault(Fault::None);
     assert_eq!(journals(&vfs).len(), 1, "this session's journal stays");
 
-    let (s, report) = Session::open(
+    let (mut s, report) = Session::open(
         &root(),
         options_at(&vfs, 4, 30),
         session_options(400),
@@ -388,7 +388,8 @@ fn a_failed_save_of_a_replay_keeps_the_replayed_transactions_in_a_journal() {
         .expect("the replayed transactions are offered again");
     assert_eq!((info.transactions, info.labels), (1, vec!["recover".to_owned()]));
     assert_eq!(folios(&s), vec![1, 2, 5]);
-    s.save_and_close().expect("the save");
+    s.save().expect("the save");
+    s.close();
     assert!(journals(&vfs).is_empty());
     let (s, report) = Session::open(
         &root(),

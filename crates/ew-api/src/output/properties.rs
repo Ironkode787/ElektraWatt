@@ -116,8 +116,6 @@ pub struct SheetHeader {
     /// language; of the line to a fitting screwed into a port "Screwed in" and which fitting in which port (doc 11 §8.4
     /// rule 23); `None` for every other selection.
     pub thing: Option<(crate::Text, crate::Text)>,
-    /// The main part number of the one selected device, if a part is assigned.
-    pub part_summary: Option<String>,
     /// Compact resolved structure designation (`=P01+UC1`) for one selected device or page.
     pub structure_summary: Option<String>,
     /// The word of the kind (`parts_list`) of the one report block shown, itself or its place picked, while it prints no

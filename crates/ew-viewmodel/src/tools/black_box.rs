@@ -58,9 +58,8 @@ use super::{
 mod grips;
 pub use grips::{
     BoxHandle, GripResize, GripStop, black_box_rep, free_edge_pin, grip_points, grip_resize, grip_stop,
-    grips_overlay, handle_at, is_rectangle, nearest_on_outline, on_outline, orient_inverse, outward,
-    pin_target, reshape_by_grip, reshape_command, reshape_named, reshape_overlay, selected_black_box,
-    signed_area2,
+    grips_overlay, handle_at, is_rectangle, on_outline, orient_inverse, outward, pin_target, reshape_by_grip,
+    reshape_command, reshape_named, reshape_overlay, selected_black_box, signed_area2,
 };
 
 /// What a black box creates.
@@ -1393,24 +1392,10 @@ mod tests {
     }
 
     #[test]
-    fn the_nearest_outline_point_is_on_the_grid_with_the_outward_normal() {
-        let g = PageGridMap::new((1_000_000, 1));
+    fn a_point_on_an_edge_is_on_the_outline_and_an_orientation_inverts() {
         let r = vec![(0, 0), (10_000_000, 0), (10_000_000, 5_000_000), (0, 5_000_000)];
-        assert_eq!(
-            nearest_on_outline(g, &r, (3_400_000, 4_600_000)),
-            Some(((3_000_000, 5_000_000), Dir::Down))
-        );
-        assert_eq!(
-            nearest_on_outline(g, &r, (10_300_000, 2_200_000)),
-            Some(((10_000_000, 2_000_000), Dir::Right))
-        );
         assert!(on_outline(&r, (10_000_000, 2_000_000)));
         assert!(!on_outline(&r, (9_000_000, 2_000_000)));
-        // Past a corner: a step clear of it, never on it.
-        assert_eq!(
-            nearest_on_outline(g, &r, (-1_000_000, -1_000_000)),
-            Some(((1_000_000, 0), Dir::Up))
-        );
         assert_eq!(orient_inverse(1), 3);
         assert_eq!(orient_inverse(5), 5);
     }

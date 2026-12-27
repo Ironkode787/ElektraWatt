@@ -465,15 +465,10 @@ fn edit_section_writes_the_language_its_title_opened_on_and_keeps_the_others() {
             json!({"en-GB": "Pump 1", "nl-NL": typed})
         );
         assert_eq!(seven.folio_range, (700, last));
-        let shown = s
-            .project_sections()
-            .iter()
-            .find(|(n, _)| *n == 7)
-            .map(|(_, t)| t.as_str());
-        assert_eq!(
-            shown,
-            Some(typed),
-            "the lists show the title as the pages print it"
+        let shown = ew_api::output::print::sections(&q);
+        assert!(
+            shown.iter().any(|(n, t)| *n == 7 && t == typed),
+            "the lists name the title as the pages print it: {shown:?}"
         );
     }
     s.shutdown();

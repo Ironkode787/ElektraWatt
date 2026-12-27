@@ -680,30 +680,13 @@ fn widening_a_box_by_two_grid_steps_keeps_its_cps_on_the_outline_and_connected()
     let connected = ends_at(&t, f).len();
     let pins = before.black_box.as_ref().unwrap().cps.len();
     assert!(connected > 0, "the sample wires the card");
-    // The grips need exactly one black box selected.
-    assert_eq!(
-        refused(&mut s, "box.grip", json!({"grip": 5})),
-        "reason-one-black-box"
-    );
     select_ids(&mut s, &[before.id.to_string()]);
     // The selected box shows its 8 grips and its CPs.
     assert_eq!(s.tool_overlay().len(), 8 + pins);
     assert_eq!(canvas(&s)["overlay"], 8 + pins);
-    // The keyboard form: the grid cursor two steps right of the right edge, grip 5 (edge v1v2).
+    // Press on the right edge's midpoint (grip 5, edge v1v2), move two steps right, release.
     let b = before.black_box.as_ref().unwrap();
-    let right = b.outline[1];
-    let k = index_of(&s, right);
-    cursor_k(&mut s, (k.0 + 2, k.1 + 1));
-    let rev = s.revision();
-    done(&mut s, "box.grip", json!({"grip": 5}));
-    assert_eq!(s.revision(), rev.map(|r| r + 1));
-    check_widened(&s, &before, connected);
-    // A diagonal-free rectangle refuses no grip; an unknown one is refused.
-    assert_eq!(refused(&mut s, "box.grip", json!({"grip": 8})), "reason-no-grip");
-    done(&mut s, "edit.undo", json!({}));
-    assert_eq!(card(&tables(&s)).black_box, before.black_box);
-    // The pointer form: press on the right edge's midpoint, move two steps right, release.
-    select_ids(&mut s, &[before.id.to_string()]);
+    let k = index_of(&s, b.outline[1]);
     let mid = ew_viewmodel::tools::black_box::grip_points(&b.outline)[5];
     let from = sheet(&s, mid);
     let to = sheet(&s, grid_point(&s, (k.0 + 2, index_of(&s, mid).1)));
@@ -716,6 +699,8 @@ fn widening_a_box_by_two_grid_steps_keeps_its_cps_on_the_outline_and_connected()
     done(&mut s, "canvas.release", at(to, json!({})));
     assert_eq!(s.revision(), rev.map(|r| r + 1));
     check_widened(&s, &before, connected);
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(card(&tables(&s)).black_box, before.black_box);
 }
 
 /// A box's right-click offers Centre the pins, which centres the pins of each side without a resize (the

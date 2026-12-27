@@ -245,7 +245,7 @@ fn a_part_edited_in_front_view_and_holes_keeps_a_choice_on_its_hole() {
     // Front view and holes: the cut-out's row removed and saved.
     let mut d = s.part_draft(copy).expect("its draft");
     assert!(d.remove_table_row("mech.holes", 0));
-    let edit = s.part_edit_command(&d).expect("the edit");
+    let edit = s.part_edit_plan(&d).expect("the edit").command;
     run(&mut s, &edit);
     assert_eq!(
         drawn(&s, placement),

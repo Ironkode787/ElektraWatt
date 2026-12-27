@@ -528,13 +528,12 @@ fn the_catalogue_lists_the_strips_with_their_next_designation_and_sequence_numbe
             .find(|r| r.tag == tag)
             .unwrap_or_else(|| panic!("{tag} in {:?}", cat.strips))
     };
-    // -X1021's terminals are 1 to 8: the next designation is 9, the next sequence number 9.
+    // -X1021's terminals are 1 to 8: the next designation is 9.
     let x1021 = strip("-X1021");
-    assert_eq!((x1021.next_designation.as_str(), x1021.next_seq), ("9", 9));
-    // -X1031's terminals are U, V, W, PE and SH (sequence 5): no decimal designation is used, so the next is 1, the
-    // next sequence number 6.
+    assert_eq!(x1021.next_designation, "9");
+    // -X1031's terminals are U, V, W, PE and SH: no decimal designation is used, so the next is 1.
     let x1031 = strip("-X1031");
-    assert_eq!((x1031.next_designation.as_str(), x1031.next_seq), ("1", 6));
+    assert_eq!(x1031.next_designation, "1");
     let tags: Vec<&str> = cat.strips.iter().map(|r| r.tag.as_str()).collect();
     let mut sorted = tags.clone();
     sorted.sort();
@@ -559,7 +558,6 @@ fn the_catalogue_lists_the_strips_with_their_next_designation_and_sequence_numbe
     let cat = s.place_catalogue(&folio).unwrap();
     assert_eq!(cat.strips.len(), 1);
     assert_eq!(cat.strips[0].next_designation, "1");
-    assert_eq!(cat.strips[0].next_seq, 1);
     assert!(cat.strips[0].tag.contains("X7"), "{}", cat.strips[0].tag);
 }
 

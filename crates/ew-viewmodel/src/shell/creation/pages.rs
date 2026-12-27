@@ -382,13 +382,6 @@ impl Whole {
     }
 }
 
-impl Frame {
-    /// The project's sections by number with their titles.
-    pub fn project_sections(&self) -> &[(u16, String)] {
-        self.project.as_ref().map_or(&[], |p| p.sections.as_slice())
-    }
-}
-
 impl Whole {
     /// `section.edit {number, title?, first?, last?, function?, location?}` (Edit section… on a section of the Pages
     /// list, Project properties): the section's title, folio range, and structure attachments in one step.

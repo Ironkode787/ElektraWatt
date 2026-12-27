@@ -61,7 +61,7 @@ struct Blocks {
 
 /// A free rail added to -UC1's plate.
 fn free_rail(s: &mut Session) -> Id<Carrier> {
-    let surface = s.panel_tables("902").expect("902").surface_id;
+    let surface = s.panel_tables("902").expect("902").surface;
     let receipt = common::run_cmd(
         s,
         "layout.carrier.add",

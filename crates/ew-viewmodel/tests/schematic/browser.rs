@@ -89,11 +89,11 @@ fn the_browsers_tree_lists_each_trade_and_category_with_its_count() {
 #[test]
 fn every_named_category_has_its_trade() {
     let other = ["Assembly", "InterruptionPoint", "Graphic"];
-    for (key, words) in ew_viewmodel::tools::function_categories() {
+    for key in ew_viewmodel::strings::source_keys("function-category-") {
         assert_eq!(
             ew_viewmodel::tools::trade_of(key).is_none(),
             other.contains(&key),
-            "{key} ({words})"
+            "{key}"
         );
     }
 }

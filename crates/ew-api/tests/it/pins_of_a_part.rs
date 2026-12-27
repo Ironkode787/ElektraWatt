@@ -365,7 +365,7 @@ fn pins_exchanged(s: &Session) -> AnyCommand {
     for (field, pin) in [("pieces[0].pins[0]", "14"), ("pieces[0].pins[1]", "13")] {
         s.set_draft_field(&mut d, field, pin).expect(field);
     }
-    s.part_edit_command(&d).expect("Save")
+    s.part_edit_plan(&d).expect("Save").command
 }
 
 /// The file of -K1, an element of the starter function `what` whose two points are called `points` in the file's order and

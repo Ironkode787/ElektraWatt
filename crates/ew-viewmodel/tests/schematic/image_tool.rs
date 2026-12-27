@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! In the view model: the Image tool places an asset the project holds by two
-//! fine-snapped corners keeping the asset's aspect ratio; `image.pick`'s refusals and failures; Back and Escape;
+//! fine-snapped corners keeping the asset's aspect ratio; Back and Escape;
 //! the ghost's transcript member and describe line; `page.describe`'s `image` item line; one
 //! undo step; and no `Session` read on pointer moves. Every test works on a writable temporary copy of the sample (the
 //! asset is a placeholder SVG written here).
@@ -11,7 +11,7 @@ use crate::common;
 
 use common::{
     Tmp, actual_size, assert_moves_read_nothing, at, canvas, click_at, describe_line, done, grid_point,
-    refused, sheet, tables,
+    sheet, tables,
 };
 use ew_viewmodel::shell::{Mode, Outcome, Prompt, ShellModel};
 use ew_viewmodel::tools::{Ghost, fit_rect};
@@ -38,17 +38,23 @@ fn item_count(s: &ShellModel) -> usize {
     tables(s).items.len()
 }
 
+/// Chooses the placeholder asset from a file: the project holds it, so the tool is armed with its hash.
+fn choose_asset(tmp: &Tmp, s: &mut ShellModel) {
+    let file = write_file(tmp, "logo.svg", SVG);
+    done(s, "image.file", json!({ "path": file }));
+}
+
 /// A shell with the Image tool armed with the placeholder asset.
 fn armed(tag: &str) -> (Tmp, ShellModel) {
     let tmp = Tmp::new(tag);
     let mut s = actual_size(&tmp, "101");
     hold_asset(&mut s);
     done(&mut s, "tool.image", json!({}));
-    done(&mut s, "image.pick", json!({ "asset": SVG_HASH }));
+    choose_asset(&tmp, &mut s);
     (tmp, s)
 }
 
-/// IM2: Insert ▸ Image…, the picked asset, two corners: one `item.place` image whose rectangle keeps the 4:1 ratio of
+/// IM2: Insert ▸ Image…, the chosen file, two corners: one `item.place` image whose rectangle keeps the 4:1 ratio of
 /// the SVG, listed by the page tables and `page.describe`, one undo step.
 #[test]
 fn the_image_tool_places_the_asset_by_two_corners_keeping_its_aspect() {
@@ -72,11 +78,11 @@ fn the_image_tool_places_the_asset_by_two_corners_keeping_its_aspect() {
     assert_eq!(
         s.tool().state(),
         "picking",
-        "a click before the pick does nothing"
+        "a click before a file is chosen does nothing"
     );
     assert!(s.recorded_commands().iter().all(|c| c.cmd != "item.place"));
 
-    done(&mut s, "image.pick", json!({ "asset": SVG_HASH }));
+    choose_asset(&tmp, &mut s);
     assert_eq!(s.tool().state(), "armed");
     assert_eq!(canvas(&s)["ghost"], json!({"kind": "image", "asset": SVG_HASH}));
     assert_eq!(
@@ -170,51 +176,6 @@ fn the_dwell_previews_the_placement() {
     done(&mut s, "canvas.dwell", json!({"ms": 100}));
     assert_eq!(s.tool().state(), "placing");
     assert_eq!(item_count(&s), before, "a preview commits nothing");
-}
-
-/// `image.pick`: refused outside the tool; fails without `asset`, on text that is no hash and on a hash the project
-/// does not hold; the tool is unchanged by a failure.
-#[test]
-fn image_pick_refusals_and_failures() {
-    let tmp = Tmp::new("image-pick");
-    let mut s = actual_size(&tmp, "101");
-    hold_asset(&mut s);
-    assert_eq!(
-        refused(&mut s, "image.pick", json!({ "asset": SVG_HASH })),
-        "reason-image-tool-only"
-    );
-    done(&mut s, "tool.image", json!({}));
-    for params in [
-        json!({}),
-        json!({"asset": 5}),
-        json!({"asset": "sha256:zz"}),
-        json!({"asset": SVG_HASH.to_uppercase()}),
-        json!({"asset": format!("sha256:{}", "ab".repeat(32))}),
-    ] {
-        match s.dispatch("image.pick", &params) {
-            Outcome::Failed { message } => assert!(!message.is_empty()),
-            other => panic!("{params}: {other:?}"),
-        }
-        assert_eq!(s.tool().state(), "picking", "{params}");
-    }
-    let held = format!("sha256:{}", "ab".repeat(32));
-    match s.dispatch("image.pick", &json!({ "asset": held })) {
-        Outcome::Failed { message } => {
-            assert!(
-                message.contains(&held) && message.contains("does not contain the image"),
-                "{message}"
-            )
-        }
-        other => panic!("{other:?}"),
-    }
-    done(&mut s, "image.pick", json!({ "asset": SVG_HASH }));
-    assert_eq!(s.tool().state(), "armed");
-    // Picking again in the placing state drops the corner and keeps the tool.
-    let a = grid_point(&s, (40, 20));
-    click_at(&mut s, a);
-    assert_eq!(s.tool().state(), "placing");
-    done(&mut s, "image.pick", json!({ "asset": SVG_HASH }));
-    assert_eq!(s.tool().state(), "armed");
 }
 
 /// A page change ends the tool like every editing tool, and pointer moves read nothing from the session.
@@ -315,9 +276,10 @@ fn a_new_file_is_placed_as_data_and_arms_the_tool_from_any_tool() {
     assert_eq!(item_count(&s), before);
 }
 
-/// A file of an asset the project holds is armed by its hash, with no pending bytes; `image.pick` clears pending bytes.
+/// A file of an asset the project holds is armed by its hash, with no pending bytes, and drops those of the file
+/// before it; chosen while a rectangle is unfinished it drops the corner.
 #[test]
-fn a_held_file_is_armed_by_hash_and_pick_clears_pending_bytes() {
+fn a_held_file_is_armed_by_hash_and_drops_the_pending_bytes() {
     let tmp = Tmp::new("image-file-held");
     let mut s = actual_size(&tmp, "101");
     hold_asset(&mut s);
@@ -331,10 +293,13 @@ fn a_held_file_is_armed_by_hash_and_pick_clears_pending_bytes() {
     click_at(&mut s, b);
     let last = s.recorded_commands().last().unwrap();
     assert_eq!(last.params["kind"]["image"]["asset"], json!(SVG_HASH), "{last:?}");
-    // A new file's pending bytes are dropped by the next pick.
+    // A new file's pending bytes are dropped by the next file.
     let png = write_file(&tmp, "pick.png", &tiny_png());
     done(&mut s, "image.file", json!({ "path": png }));
-    done(&mut s, "image.pick", json!({ "asset": SVG_HASH }));
+    click_at(&mut s, a);
+    assert_eq!(s.tool().state(), "placing");
+    choose_asset(&tmp, &mut s);
+    assert_eq!(s.tool().state(), "armed");
     click_at(&mut s, a);
     click_at(&mut s, b);
     let last = s.recorded_commands().last().unwrap();

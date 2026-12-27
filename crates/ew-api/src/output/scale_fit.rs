@@ -156,13 +156,6 @@ pub(crate) fn page_fitting_scale(q: &Q, page: Id<Page>, surface: Id<MountingSurf
 }
 
 impl Session {
-    /// The fitting scale's n (1:n) of the mounting surface `surface` on the panel page `page`:
-    /// see [`fitting_scale`]. `None` for an unknown page or surface, a page without a frame grid or a surface that
-    /// records no usable outline.
-    pub fn fitting_scale(&self, page: Uuid, surface: Uuid) -> Option<u32> {
-        page_fitting_scale(&self.query(), Id::from_uuid(page), Id::from_uuid(surface))
-    }
-
     /// The panel page `page` drawn at a scale at which its surface's outline runs over the room the frame has for it:
     /// its scale's n and the fitting scale's n (Fit the layout to the sheet's); `None` for a page whose layout fits, one
     /// drawn not to scale, without a surface view or without a frame grid.

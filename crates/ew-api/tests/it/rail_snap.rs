@@ -209,7 +209,7 @@ fn carrier_labels_are_numbered_by_kind() {
     let s = common::sample();
     let tables = s.panel_tables("902").expect("902");
     let q: Q = s.query();
-    let labels: Vec<(Id<Carrier>, String)> = carrier_labels(&q, tables.surface_id)
+    let labels: Vec<(Id<Carrier>, String)> = carrier_labels(&q, Id::from_uuid(tables.surface))
         .into_iter()
         .map(|(c, l)| (c, ew_derive::text::carrier_label(l).english()))
         .collect();

@@ -3,8 +3,9 @@
 
 //! Page rasters (FR-EXT-004): `ew render --page <folio> --png` and `ew export png`.
 //!
-//! One function draws a page: [`page_png`] renders a page scene's sheet list through `ew-render-cpu` with the bundled
-//! fonts and the project's typeface ([`DrawingFonts`]) and encodes it as PNG with the resolution in its `pHYs` chunk.
+//! One function draws a sheet: [`sheet_image`] renders a sheet's display list through `ew-render-cpu` with the bundled
+//! fonts and the project's typeface ([`DrawingFonts`]); a page raster is that image as PNG with the resolution in its
+//! `pHYs` chunk.
 //! [`export_png_with`] runs phases 1 and 2 of the export job ([`export_pages_with`]: the selection, the memoised
 //! layers, the images resolved from the project's assets) and rasterises the sheets on the same parallelism, so the
 //! threads change the speed, never the bytes.
@@ -19,7 +20,6 @@ use ew_derive::{PageOrder, Q};
 use ew_dl::DisplayList;
 use ew_export::{Parallelism, par_map};
 use ew_render_cpu;
-use ew_scene::page::PageScene;
 use ew_units::Nm;
 
 use super::{
@@ -150,23 +150,12 @@ pub fn png_file_name(label: &str) -> String {
     format!("{}.png", svg.strip_suffix(".svg").unwrap_or(&svg))
 }
 
-/// The PNG of a page scene at `dpi`: its sheet list rendered with the [`DrawingFonts`], encoded with the
-/// resolution.
-///
-/// # Errors
-///
-/// [`OutputError::Raster`] when the sheet has no positive size at `dpi`, is larger than [`MAX_PAGE_PIXELS`]
-/// ([`check_page_pixels`]), or a text names a font the [`DrawingFonts`] do not hold.
-pub fn page_png(scene: &PageScene, dpi: u32) -> Result<Vec<u8>, OutputError> {
-    check_page_pixels("The page", scene.sheet_width, scene.sheet_height, dpi)?;
-    sheet_png(&scene.sheet_list(), scene.sheet_width, scene.sheet_height, dpi).map(|(bytes, _)| bytes)
-}
-
 /// The RGBA raster of one sheet display list at `dpi`, drawn with the [`DrawingFonts`].
 ///
 /// # Errors
 ///
-/// [`OutputError::Raster`] as [`page_png`]; the size is not checked against [`MAX_PAGE_PIXELS`] here.
+/// [`OutputError::Raster`] when the sheet has no positive size at `dpi` or a text names a font the [`DrawingFonts`]
+/// do not hold; the size is not checked against [`MAX_PAGE_PIXELS`] here.
 pub fn sheet_image(
     list: &DisplayList,
     width: Nm,
@@ -209,13 +198,13 @@ fn sheet_png(
 }
 
 /// The rasters of an export over `q` at `dpi` (`ew export png`): phases 1 and 2 of the export job, then every sheet
-/// rendered by [`page_png`]'s renderer on `options.parallelism`, but never more rasters at once than
+/// rendered by [`sheet_image`] on `options.parallelism`, but never more rasters at once than
 /// [`raster_workers`] allows. Every page's size is checked ([`check_page_pixels`]) before the first is drawn.
 ///
 /// # Errors
 ///
-/// [`OutputError::Selection`] for a selection the page order does not have; [`OutputError::Raster`] as [`page_png`],
-/// naming the first page in page order that is too large by its folio.
+/// [`OutputError::Selection`] for a selection the page order does not have; [`OutputError::Raster`] as [`sheet_image`], and
+/// for a page larger than [`MAX_PAGE_PIXELS`], naming the first such page in page order by its folio.
 pub fn export_png_with(
     q: &Q,
     options: &ExportOptions,
@@ -264,7 +253,7 @@ impl Session {
     ///
     /// # Errors
     ///
-    /// [`OutputError::Selection`] when no page has the label; [`OutputError::Raster`] as [`page_png`].
+    /// [`OutputError::Selection`] when no page has the label; [`OutputError::Raster`] as [`export_png_with`].
     pub fn render_png(&self, folio: &str, dpi: u32) -> Result<PngExport, OutputError> {
         let q = self.query();
         if q.get::<PageOrder>(()).by_folio(folio).is_none() {

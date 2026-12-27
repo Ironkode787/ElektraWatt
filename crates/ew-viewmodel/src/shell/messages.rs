@@ -89,18 +89,6 @@ impl Frame {
         self.messages_counts().map_or(0, |c| c.open())
     }
 
-    /// Whether row `key` of navigator `kind` is a pending finding.
-    pub fn row_pending(&self, kind: NavKind, key: &str) -> bool {
-        if kind != NavKind::Messages {
-            return false;
-        }
-        let editing = self.editing_folio();
-        self.navs
-            .get(&kind)
-            .and_then(|n| n.node_of(key))
-            .is_some_and(|(_, n)| messages::is_pending(n, editing.as_deref()))
-    }
-
     /// The detail block of the Messages cursor's finding, with the waiver's ID while it is waived.
     pub fn messages_detail(&self) -> Option<FindingDetail> {
         let editing = self.editing_folio();
@@ -208,20 +196,6 @@ impl Frame {
         !self.messages_severity_filter().is_empty() || self.messages_waived_only()
     }
 
-    /// Whether any text or pill filter is active on the Messages pane.
-    pub fn messages_has_filter(&self) -> bool {
-        self.messages_has_pill_filter()
-            || self
-                .navs
-                .get(&NavKind::Messages)
-                .is_some_and(|n| !n.filter.is_empty())
-    }
-
-    /// The connection IDs of the potentials of the open EW-POT-001 findings of the online report, sorted.
-    pub fn conflict_members(&self) -> Vec<ew_api::output::Uuid> {
-        self.with_online(|o| o.conflict.clone()).unwrap_or_default()
-    }
-
     /// The open error findings of the online report of the current revision, each as its fingerprint, its message in
     /// the UI language and whether it is an open item, something still to be given (a bus address TBD), not a fault
     /// (the check is memoised in the session's store, as [`Self::with_online`]'s is).
@@ -301,13 +275,6 @@ impl Frame {
         cache.as_ref().map(f)
     }
 
-    /// The origin annotation the shell keeps for the commit that made revision `rev` of the open project session
-    /// (`quick fix <rule ID>`), for the history panel.
-    pub fn origin_annotation(&self, rev: u64) -> Option<&str> {
-        let epoch = self.project.as_ref()?.epoch;
-        self.messages.annotations.get(&(epoch, rev)).map(String::as_str)
-    }
-
     // -----------------------------------------------------------------------------------------------------------
     // The editing page
 
@@ -342,8 +309,6 @@ impl Frame {
         {
             self.messages.editing_page = None;
         }
-        let epoch = now.map(|n| n.0);
-        self.messages.annotations.retain(|(e, _), _| Some(*e) == epoch);
     }
 
     // -----------------------------------------------------------------------------------------------------------
@@ -1200,13 +1165,11 @@ impl Whole {
             self.notify(text, true);
         }
         if out == Outcome::Done
-            && let Some((epoch, now)) = self.epoch_rev()
+            && let Some((_, now)) = self.epoch_rev()
             && now != rev
         {
-            let text = format!("quick fix {rule}");
-            // The history panel shows the annotation as the entry's origin.
-            self.note_history_origin(now, &text);
-            self.messages.annotations.insert((epoch, now), text);
+            // The history panel shows this as the entry's origin.
+            self.note_history_origin(now, &format!("quick fix {rule}"));
         }
         out
     }

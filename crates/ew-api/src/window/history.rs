@@ -50,8 +50,6 @@ pub struct HistoryRow {
     pub origin: String,
     /// Whether it is an undo step.
     pub step: bool,
-    /// Whether it is a marker line that changed the model (undo cannot pass it).
-    pub barrier: bool,
     /// The revision that committed it.
     pub rev: u64,
     /// The folios of the pages its changes touch, in page order, every one.
@@ -145,7 +143,6 @@ pub(super) fn view_of(history: &History, model: &Model, q: &Q) -> HistoryView {
             label: label_of(e),
             origin: origin_text(e.origin()),
             step: e.is_step(),
-            barrier: e.is_barrier(),
             rev: e.rev().0,
             pages: folios(q, &e.touched_pages(model)),
         })
@@ -161,7 +158,7 @@ pub(super) fn view_of(history: &History, model: &Model, q: &Q) -> HistoryView {
 
 impl Session {
     /// The history panel's view of the undo stack: every entry, oldest first, with its label, its
-    /// origin text, its step and barrier flags, its revision and the folios of the pages its changes
+    /// origin text, its step flag, its revision and the folios of the pages its changes
     /// touch in the current model; the cursor and the bounds. One call per revision while the panel is open.
     pub fn history_view(&self) -> HistoryView {
         view_of(self.history(), self.engine.model(), &self.query())

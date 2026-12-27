@@ -6,7 +6,7 @@
 //! The sample and a project made by the wizard, with the fixture catalogue "Fixture parts" written into a temporary user
 //! tier. No test pins the number of offers or of starter parts: they assert named rows and their order.
 
-use crate::common::{Dir, tiers};
+use crate::common::{self, Dir, tiers};
 
 use std::path::Path;
 
@@ -284,11 +284,12 @@ fn search_and_filters() {
         options(Some(t)),
     )
     .unwrap();
-    let embed = s
-        .embed_command(&[serde_json::from_value(json!({
+    let embed = common::embed_of(
+        &s,
+        &[serde_json::from_value(json!({
             "library": lib.to_string(), "item": item(lib, "FX-MCB-1PN").to_string(), "version_req": "^1"}))
-        .unwrap()])
-        .unwrap();
+        .unwrap()],
+    );
     s.execute(&embed).unwrap();
     let find = |q: PartOfferQuery| s.part_offers(&q);
     let text = |t: &str| PartOfferQuery {
@@ -608,7 +609,7 @@ fn the_part_editor_refuses_with_a_message() {
                 PartDraftError::Refused(_) | PartDraftError::Command(_) => panic!("a field"),
             })
         );
-        let saved = s.part_edit_command(&d).unwrap_err();
+        let saved = s.part_edit_plan(&d).unwrap_err();
         assert_eq!(saved, typed, "Save refuses with the field's message");
         field_error(typed)
     };
@@ -633,7 +634,7 @@ fn the_part_editor_refuses_with_a_message() {
     // Unchanged.
     let d = s.part_draft(copy).unwrap();
     assert_eq!(
-        s.part_edit_command(&d).unwrap_err(),
+        s.part_edit_plan(&d).unwrap_err(),
         PartDraftError::Refused("reason-part-unchanged")
     );
     assert_eq!(s.history().entries().len(), history, "nothing committed");

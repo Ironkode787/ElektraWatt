@@ -720,7 +720,7 @@ fn run_recover_with(a: &RecoverCli, terminal: bool, store: ew_api::StoreOptions,
                 return code;
             }
             session.confirm_upgrade();
-            // `Session::save_and_close`, with the upgrade's backup read before the close.
+            // Saved, the upgrade's backup read, then the clean close; a save that failed keeps the journal.
             let saved = session.save();
             let backup = session.upgrade_backup().map(Path::to_path_buf);
             if saved.is_ok() || !session.is_dirty() {

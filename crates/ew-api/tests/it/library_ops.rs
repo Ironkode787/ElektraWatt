@@ -3,7 +3,7 @@
 
 //! The reference form of the commands: a fixture company library with the sample project's power supply part
 //! EW-GEN-PSU-1 and its 2-pole breaker part EW-GEN-MCB-4 (at version 1.0.0 there; and a breaker MCB-4-C16 made up for
-//! the replacement), with their manufacturer; `Session::embed_command`, `assign_part`, `update_from_library` and
+//! the replacement), with their manufacturer; `library.embed` of a part's closure, `assign_part`, `update_from_library` and
 //! `library_status` over it and over the sample.
 
 use crate::common::{self, Dir};
@@ -211,15 +211,14 @@ fn invalid_path(e: CmdError) -> (String, String) {
     }
 }
 
-/// `embed_command` by reference embeds EW-GEN-PSU-1 with its manufacturer and its template FnDef in one
-/// command, and the command replays on a session with no library.
+/// The closure of EW-GEN-PSU-1 (the part, its template FnDef, its manufacturer) embeds in one `library.embed`, and the
+/// command replays on a session with no library.
 #[test]
-fn embedding_by_reference_carries_the_closure_and_replays_without_a_library() {
+fn a_parts_closure_embeds_in_one_command_and_replays_without_a_library() {
     let (_root, t, lib) = company("ew-api-em1");
     let project: ew_schema::Project = serde_json::from_str(PROJECT).unwrap();
     let mut s = Session::from_records(project.clone(), [], [], options(Some(t))).unwrap();
-    let cmd = s.embed_command(&[lib_ref(lib, item_of("EW-GEN-PSU-1"))]).unwrap();
-    assert_eq!(cmd.name, "library.embed");
+    let cmd = common::embed_of(&s, &[lib_ref(lib, item_of("EW-GEN-PSU-1"))]);
     let kinds: Vec<&str> = cmd.params["copies"]
         .as_array()
         .unwrap()
@@ -260,12 +259,6 @@ fn embedding_by_reference_carries_the_closure_and_replays_without_a_library() {
         .run_script(&CmdLog::parse(&text).unwrap(), "em1.ewcmd")
         .unwrap();
     assert_eq!(held(&replay), held(&s));
-    // Asking again: the project holds everything.
-    assert_eq!(
-        s.embed_command(&[lib_ref(lib, item_of("EW-GEN-PSU-1"))])
-            .unwrap_err(),
-        ApiError::NothingToDo
-    );
 }
 
 /// Every rejection of `part.assign`, with its pointer.

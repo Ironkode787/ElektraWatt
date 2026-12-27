@@ -142,8 +142,8 @@ pub use editing::{
     CatalogueSymbol, CatalogueTemplateFn, ComesIn, Conductor, Differs, DriveGhost, DriveKind, DriveMade,
     DriveOffer, DrivePosition, GhostSymbol, Infeed, InfeedPlace, JunctionWire, PageTables, PlaceCatalogue,
     PlacedBy, ShapeCp, SlotCell, SymbolShape, TableBox, TableConnection, TableCp, TableEnd, TableItem,
-    TableJunction, TablePotential, TableRep, TableStructureBox, TerminalLevel, address_copy,
-    crossed_outlines, exchange_map, ip_direction_word, page_type_takes, pneumatic_piece_shape,
+    TableJunction, TablePotential, TableRep, TableStructureBox, TerminalLevel, address_copy, exchange_map,
+    ip_direction_word, page_type_takes, pneumatic_piece_shape,
 };
 /// What a name says of a conductor (doc 08 §14.6 rule 7), which the form Incoming supply fills its rows by, the
 /// voltage a pin's name states, and whether a potential of one type takes a point of another.
@@ -245,7 +245,7 @@ pub use rack::{
     gives_text,
 };
 pub use rack_parts::{PartsChange, RackPart};
-pub use raster::{DEFAULT_DPI, DPI_RANGE, page_png, sheet_image};
+pub use raster::{DEFAULT_DPI, DPI_RANGE, sheet_image};
 pub(crate) use release_digests::Provider;
 pub use revisions::{
     PAGE_DIGEST_RECIPE, PageDigest, changed_now, changed_pages, last_changed_in, page_digest, page_digests,

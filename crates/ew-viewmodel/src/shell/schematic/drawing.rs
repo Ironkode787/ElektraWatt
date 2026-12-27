@@ -361,10 +361,10 @@ impl Area<State> {
     // -----------------------------------------------------------------------------------------------------------
     // The Image tool
 
-    /// `tool.image` (Insert ▸ Image…): the Image tool, without an asset until `image.pick`.
+    /// `tool.image` (Insert ▸ Image…): the Image tool, without an asset until `image.file`.
     ///
     /// In the window it also raises the native file dialog (`Prompt::OpenImage`), whose answer is `image.file`;
-    /// headless the tool waits for `image.pick`.
+    /// headless the tool waits for it.
     pub(crate) fn act_tool_image(&mut self) -> Outcome {
         self.activate_tool(Box::new(ImageTool::new()));
         match self.mode {
@@ -376,8 +376,8 @@ impl Area<State> {
     /// `image.file {path}`: the Image tool's asset from a file (the window's dialog answer, or a file dropped on the
     /// canvas; any tool may be active, the Image tool is armed when it is not). The file is read (at most
     /// [`ew_api::MAX_LOGO_BYTES`]), sniffed as the asset store sniffs ([`ew_api::asset_ref_of`]: format, intrinsic
-    /// size, the limits, the SVG rejecter) and hashed. A project that holds the hash arms the tool with it, as
-    /// `image.pick` does; otherwise the tool keeps the bytes as pending `data` for the commit. A file the store does
+    /// size, the limits, the SVG rejecter) and hashed. A project that holds the hash arms the tool with it by that
+    /// hash; otherwise the tool keeps the bytes as pending `data` for the commit. A file the store does
     /// not accept fails with the store's text and changes nothing.
     pub(crate) fn act_image_file(&mut self, p: &Map<String, Value>) -> Outcome {
         let path = match string_param(p, "path") {
@@ -446,67 +446,6 @@ impl Area<State> {
                     })
             })
             .flatten();
-        if let Some(o) = overlay
-            && !o.items.is_empty()
-        {
-            self.tools.overlay = o;
-        }
-        self.announce_tool();
-        Outcome::Done
-    }
-
-    /// `image.pick {asset}`: the Image tool's asset, a hash (`sha256:<64 hex>`) the project already holds; the tool
-    /// is armed with it and its intrinsic size. A hash the project does not hold fails and changes nothing.
-    pub(crate) fn act_image_pick(&mut self, p: &Map<String, Value>) -> Outcome {
-        if self.tools.tool.name() != "image" {
-            return Outcome::refused(key!("reason-image-tool-only"));
-        }
-        let text = match string_param(p, "asset") {
-            Ok(Some(t)) => t,
-            Ok(None) => return failed(key!("error-missing-param"), &["asset"]),
-            Err(e) => return e,
-        };
-        let Ok(sha256) = text.parse::<ew_api::Sha256>() else {
-            return failed(key!("error-bad-param"), &["asset"]);
-        };
-        let project = or_return!(crate::shell::gated(&self.project));
-        let Some((reference, _)) = project.session.asset(&sha256) else {
-            return failed(key!("error-image-asset-missing"), &[text]);
-        };
-        // A held image over the pixel limit is refused as `image.file` refuses it.
-        if let Err(e) = ew_api::pixel_limit(reference.format, reference.size) {
-            // In the window's language, as `image.file`'s refusal; the image by where it shows (the company logo,
-            // the first folio of a page that shows it), never by its hash: the project keeps no file name.
-            let why = crate::shell::tools::rejected_words(&ew_api::asset_error_text(&e));
-            let shown = project
-                .session
-                .undrawn_images()
-                .into_iter()
-                .find(|i| i.sha256 == sha256);
-            return match shown {
-                Some(i) if i.logo => failed(key!("error-image-held-refused-logo"), &[&why]),
-                Some(i) if !i.folios.is_empty() => {
-                    failed(key!("error-image-held-refused-on"), &[&i.folios[0], &why])
-                }
-                _ => failed(key!("error-image-held-refused"), &[&why]),
-            };
-        }
-        let asset = ImageAsset {
-            hash: sha256,
-            size: reference.size,
-            data: None,
-        };
-        let overlay = self
-            .with_tool(|t, cx| {
-                t.as_any_mut()
-                    .and_then(|a| a.downcast_mut::<ImageTool>())
-                    .map(|tool| {
-                        tool.set_asset(asset);
-                        tool.refresh(cx)
-                    })
-            })
-            .flatten();
-        // The asset changes no point: without one the overlay is left as it is.
         if let Some(o) = overlay
             && !o.items.is_empty()
         {

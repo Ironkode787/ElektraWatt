@@ -275,9 +275,6 @@ fn two_wires_on_one_path_are_drawn_side_by_side() {
         stripes.iter().all(|v| (v - y).abs() >= LANE_PT as f32 - 1e-3),
         "{stripes:?}"
     );
-    // Each code on its own stroke's lane.
-    assert_eq!(strokes[0].midpoint().unwrap().lane, 0);
-    assert_eq!(strokes[1].midpoint().unwrap().lane, 1);
 }
 
 /// Doc 16a §7.4: the code chips of wires whose middles fall together are placed apart, by the rule's

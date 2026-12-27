@@ -1511,23 +1511,6 @@ impl Builder<'_> {
     }
 }
 
-/// How the label of `text` shaped as `shaped` fits a footprint of `fw × fh` on paper in `fonts` and `style` (the
-/// scene's fit test, for callers and tests): `None` when it goes outside with a leader.
-pub fn label_fit(
-    fonts: &ew_text::FontSet,
-    style: &ew_text::TextStyle,
-    text: &str,
-    shaped: &Shaped,
-    fw: Nm,
-    fh: Nm,
-) -> Option<LabelFit> {
-    let fp = Rect::from_points(Pt2::ORIGIN, Pt2::new(fw, fh));
-    match place_label(fonts, style, text, shaped, fp, None).fit {
-        f @ (LabelFit::Horizontal | LabelFit::Turned) => Some(f),
-        LabelFit::Above | LabelFit::Below | LabelFit::Moved => None,
-    }
-}
-
 /// The length of a pin's stub outside a part's box in its picture.
 const BOX_STUB: Nm = Nm(2_500_000);
 

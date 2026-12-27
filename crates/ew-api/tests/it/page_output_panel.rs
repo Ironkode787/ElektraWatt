@@ -41,7 +41,7 @@ use ew_derive::{PageOrder, PageRef, Q, Query};
 use ew_dl::{DisplayList, EntityRef, Item, ItemKind, Layer, PathEl, ShapedRun};
 use ew_ids::{Id, Uuid};
 use ew_scene::forms::SheetMap;
-use ew_scene::panel::{LabelFit, Projection, label_fit, place_label};
+use ew_scene::panel::{Projection, place_label};
 use ew_schema::{
     Carrier, CarrierKind, Device, Enclosure, LayoutSpace, LibCopy, LibDocument, MountingSurface, Page,
     PageItem, PageItemKind, Part, Placement, Record, Sha256, SurfaceLabelMode,
@@ -75,7 +75,7 @@ fn page(s: &Session, folio: &str) -> Id<Page> {
 
 /// The surface 902 shows.
 fn surface(s: &Session) -> Id<MountingSurface> {
-    s.panel_tables("902").expect("902's view").surface_id
+    Id::from_uuid(s.panel_tables("902").expect("902's view").surface)
 }
 
 /// The projection of 902's view as its placements layer draws with it.
@@ -694,18 +694,6 @@ fn labels_print_in_the_device_style_turn_inside_or_take_a_leader() {
     );
     assert!(turned(label), "turned");
     assert!(contains(fp, run_centre(label)), "inside its footprint");
-    let shaped = ew_text::bundled().shape("-102F1", &style, None);
-    assert_eq!(
-        label_fit(
-            ew_text::bundled(),
-            &style,
-            "-102F1",
-            &shaped,
-            Nm(fp.max().x.0 - fp.min().x.0),
-            Nm(fp.max().y.0 - fp.min().y.0)
-        ),
-        Some(LabelFit::Turned)
-    );
     drop(q);
 
     set_view(&mut s, json!({"label_mode": "full"}));

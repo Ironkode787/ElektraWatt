@@ -91,8 +91,7 @@ impl Session {
     /// embedded.
     ///
     /// `part` may name a library's part the project does not hold (a catalogue row with `library`):
-    /// its closure (the part, its template FnDefs, its manufacturer; [`Session::embed_command`]'s reference
-    /// form) follows in the same parameters; a closure that does not resolve is `Err` with the library's
+    /// its closure (the part, its template FnDefs, its manufacturer) follows in the same parameters; a closure that does not resolve is `Err` with the library's
     /// message. The picker sends the `copies` with the placement itself (`device.place` or `box.black`),
     /// so the placement is one undo step.
     pub fn starter_embed_part(

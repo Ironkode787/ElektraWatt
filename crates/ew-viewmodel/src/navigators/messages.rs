@@ -47,9 +47,6 @@ pub struct MessagesState {
     pub(crate) scheme: Option<&'static str>,
     /// Whether the pane shows the migration report instead of the project's scheme (d).
     pub(crate) migration: bool,
-    /// The origin annotations of the commits made through a quick fix, by (project session, revision): `quick fix
-    /// <rule ID>` for the history panel (doc 16 §8.1).
-    pub(crate) annotations: BTreeMap<(u64, u64), String>,
     /// The Fix all card on show: its fix's key (`fix-mark-cp-unused`, else its command) and how many fixes it holds,
     /// for the toast after Apply.
     pub(crate) fix_all: Option<(String, usize)>,

@@ -780,25 +780,6 @@ impl Session {
             })
     }
 
-    /// `library.embed` by reference: resolves each reference with its closure from
-    /// [`Session::libraries`] and builds the raw-document command; documents the project holds with the same hash are
-    /// left out.
-    ///
-    /// # Errors
-    ///
-    /// [`ApiError::Library`] for a reference the libraries do not resolve; [`ApiError::OtherVersionHeld`] for an item
-    /// held at another version; [`ApiError::NothingToDo`] when the project holds everything already.
-    pub fn embed_command(&self, refs: &[LibRef]) -> Result<AnyCommand, ApiError> {
-        let docs = self.closure_docs(refs)?;
-        if docs.is_empty() {
-            return Err(ApiError::NothingToDo);
-        }
-        let cmd = EmbedLibraryCopies {
-            copies: docs.iter().map(to_value).collect(),
-        };
-        AnyCommand::of(&cmd).map_err(ApiError::Cmd)
-    }
-
     /// The function definitions the entries of `part` name that the project does not hold and a library has: what a part
     /// the project holds, made in Parts, needs beside it to give a device its functions.
     pub(crate) fn function_docs(&self, part: &Part) -> Vec<LibDocument> {
@@ -924,8 +905,8 @@ impl Session {
     ///
     /// # Errors
     ///
-    /// [`ApiError::Library`], [`ApiError::OtherVersionHeld`] as [`Session::embed_command`]; [`ApiError::NotAPart`]
-    /// when the reference resolves to another kind.
+    /// [`ApiError::Library`] for a reference the libraries do not resolve; [`ApiError::OtherVersionHeld`] for an item
+    /// held at another version; [`ApiError::NotAPart`] when the reference resolves to another kind.
     pub fn assign_part(
         &self,
         devices: &[Uuid],

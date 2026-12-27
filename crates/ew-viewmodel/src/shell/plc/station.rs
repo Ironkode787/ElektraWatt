@@ -890,16 +890,3 @@ impl Area<State> {
         lines
     }
 }
-
-/// A valve terminal module's positions in words: `1 -201U3-Q1 · 2 blank · 3 empty`.
-pub fn rack_positions_text(r: &ew_api::output::RackRow) -> String {
-    r.positions
-        .iter()
-        .enumerate()
-        .map(|(i, p)| {
-            let what = rack_position_text(p);
-            format!("{} {what}", i + 1)
-        })
-        .collect::<Vec<_>>()
-        .join(" · ")
-}

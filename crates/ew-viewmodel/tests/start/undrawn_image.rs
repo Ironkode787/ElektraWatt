@@ -128,7 +128,7 @@ fn an_image_over_the_pixel_limit_is_kept_at_open_and_refused_at_insertion() {
 }
 
 /// An image over the pixel limit that the project already holds is refused when it is placed again
-/// by its hash (`item.place {asset}`, `image.pick`), as its data and its file are; a project made from a template that
+/// by its hash (`item.place {asset}`), as its data and its file are; a project made from a template that
 /// holds it names it as an open does.
 #[test]
 fn a_held_image_over_the_limit_is_refused_by_its_hash_and_named_after_a_template_copy() {
@@ -157,17 +157,7 @@ fn a_held_image_over_the_limit_is_refused_by_its_hash_and_named_after_a_template
                     .to_owned()
         }
     );
-    // `image.pick` names the image by where it shows, never by its hash.
-    done(&mut s, "tool.image", json!({}));
-    assert_eq!(
-        s.dispatch("image.pick", &json!({ "asset": hash })),
-        Outcome::Failed {
-            message: "The image on folio 101 is not accepted: the PNG image is 65 536 × 32 768 pixels. The limit is 16 777 216 pixels in total and 65 535 on a side. Scale it down and add it again."
-                .to_owned()
-        }
-    );
-    assert_eq!(s.tool().state(), "picking", "the tool is unchanged");
-    // Both refusals in a Dutch window's language.
+    // The refusal in a Dutch window's language.
     done(&mut s, "view.language", json!({ "value": "nl" }));
     assert_eq!(
         s.dispatch(
@@ -177,14 +167,6 @@ fn a_held_image_over_the_limit_is_refused_by_its_hash_and_named_after_a_template
         ),
         Outcome::Failed {
             message: "Item plaatsen: Bestand: de PNG-afbeelding is 65 536 × 32 768 pixels. De grens is 16 777 216 pixels in totaal en 65 535 per zijde. Verklein de afbeelding en voeg deze opnieuw toe."
-                .to_owned()
-        }
-    );
-    done(&mut s, "tool.image", json!({}));
-    assert_eq!(
-        s.dispatch("image.pick", &json!({ "asset": hash })),
-        Outcome::Failed {
-            message: "De afbeelding op folio 101 wordt niet geaccepteerd: de PNG-afbeelding is 65 536 × 32 768 pixels. De grens is 16 777 216 pixels in totaal en 65 535 per zijde. Verklein de afbeelding en voeg deze opnieuw toe."
                 .to_owned()
         }
     );

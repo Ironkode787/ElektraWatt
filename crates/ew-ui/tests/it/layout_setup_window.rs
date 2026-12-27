@@ -494,7 +494,12 @@ fn rail_1s_properties_show_its_free_length() {
         .carriers
         .iter()
         .find(|c| c.label.english() == "Rail 1")
-        .map(|c| (c.id, c.free_length.expect("a rail's free length")))
+        .map(|c| {
+            let items = c.items.iter().map(|i| i.s1 - i.s0);
+            let brackets = c.brackets.iter().map(|(s0, s1)| s1 - s0);
+            let used: i128 = items.chain(brackets).sum();
+            (c.id, c.length.expect("a rail's length") - used)
+        })
         .unwrap();
     dispatch(&mut h, "select.set", json!({ "ids": [r1.to_string()] }));
     settle(&mut h);

@@ -143,9 +143,10 @@ fn folios_101_to_105_export_to_dxf_with_their_layers_and_re_import_within_a_hund
 
         // And it re-imports as a graphic page that prints where the drawing was drawn: its drawn points and its texts'
         // baselines on the sheet within 0.01 mm of the original's.
-        let imported = target
-            .import_dxf_page(&file.name, text.clone().into_bytes(), &DxfOptions::default())
+        let batch = target
+            .dxf_page_batch(&file.name, text.clone().into_bytes(), &DxfOptions::default())
             .unwrap();
+        let imported = target.apply_page_batch(batch).unwrap();
         let sheet = target
             .export_pages(&ExportOptions {
                 pages: PageSelection::Folios(vec![imported.folio.clone()]),

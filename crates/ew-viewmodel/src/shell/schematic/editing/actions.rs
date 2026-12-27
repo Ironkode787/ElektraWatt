@@ -521,7 +521,7 @@ impl Area<State> {
     /// refused `reason-one-rep` and Shift+V `reason-place-only`; with Place, Shift+V is the host's (the next
     /// catalogue symbol drawing the same function definition).
     pub(crate) fn act_tool_key(&mut self, key: ToolKey) -> Outcome {
-        if matches!(key, ToolKey::NextProposal | ToolKey::ConnectOnMove) {
+        if key == ToolKey::NextProposal {
             return self.send_tool(&CanvasEvent::Key(key));
         }
         if self.tools.tool.name() == "select" {

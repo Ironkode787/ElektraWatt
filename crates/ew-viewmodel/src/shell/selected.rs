@@ -33,7 +33,7 @@ impl Whole {
 }
 
 impl Whole {
-    /// The one selected black box of the page shown, its representation and its box (`box.grip`, `box.add_cp`, their
+    /// The one selected black box of the page shown, its representation and its box (`box.add_cp`, its
     /// gate).
     ///
     /// # Errors

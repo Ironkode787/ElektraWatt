@@ -83,8 +83,8 @@ fn a_toasts_undo_works_from_the_log_and_expires_after_another_commit() {
         "4",
         "an expired Undo changes nothing, and says the later change is why"
     );
-    // The newest one is valid, through the toast too.
-    done(&mut s, "toast.undo", json!({}));
+    // The newest one is valid, through the toast's button too (no entry named).
+    done(&mut s, "notifications.run", json!({"action": "undo"}));
     assert_eq!(qty(&s), "3");
     assert!(s.describe().contains("status bar: "));
     assert!(
@@ -177,10 +177,5 @@ fn a_toast_for_a_no_change_act_offers_no_undo() {
         "a no-change toast must offer no Undo: {toast:?}"
     );
     assert_eq!(state(&s)["toast"]["undo"], false);
-    assert_eq!(refused(&mut s, "toast.undo", json!({})), "reason-no-toast-undo");
-    assert!(
-        s.page_labels().iter().any(|f| f == "150"),
-        "the earlier step is untouched"
-    );
     s.shutdown();
 }

@@ -542,14 +542,6 @@ impl Whole {
         self.run_action_of(&entry, &word)
     }
 
-    /// Runs `entry`'s first action: refused `reason-action-expired` when it is no longer valid.
-    fn run_note_action(&mut self, entry: &Notification) -> Outcome {
-        match entry.action() {
-            Some(action) => self.run_action_of(entry, action),
-            None => Outcome::refused(key!("reason-no-toast")),
-        }
-    }
-
     /// Runs `entry`'s offer `word`: refused with its reason when it can no longer run. Undo undoes the step (the toast
     /// goes); Open hands the file to the system's opener; the generic offer's actions run in their order (the toast
     /// goes; a `once` offer is spent).
@@ -769,19 +761,6 @@ impl Frame {
             ),
         ];
         self.notes.push(Note::new("unlisted", text).offering(offers));
-    }
-}
-
-impl Whole {
-    /// `toast.undo`: the newest visible toast's Undo (the registry's undo); the toast goes.
-    pub(crate) fn act_toast_undo(&mut self) -> Outcome {
-        let Some(toast) = self.notes.newest_visible().cloned() else {
-            return Outcome::refused(key!("reason-no-toast"));
-        };
-        if toast.action() != Some("undo") {
-            return Outcome::refused(key!("reason-no-toast-undo"));
-        }
-        self.run_note_action(&toast)
     }
 }
 

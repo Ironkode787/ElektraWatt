@@ -1800,18 +1800,13 @@ impl Session {
         out
     }
 
-    /// `part.edit_copy` of a draft of a part only in this project: its copy written in place.
+    /// `part.edit_copy` of a draft of a part only in this project (its copy written in place), with what stays of the
+    /// copy where something is attached to a pin the draft takes away, in words ([`Session::put_over`]).
     ///
     /// # Errors
     ///
-    /// [`PartDraftError::Field`] for the first field that does not parse; [`PartDraftError::Refused`]
-    /// (`reason-part-unchanged`) when the part equals the copy's.
-    pub fn part_edit_command(&self, draft: &PartSheet) -> Result<AnyCommand, PartDraftError> {
-        self.part_edit(draft).map(|(command, _)| command)
-    }
-
-    /// [`Session::part_edit_command`], with what stays of the copy where something is attached to a pin the draft takes
-    /// away, in words ([`Session::put_over`]).
+    /// [`PartDraftError::Field`] for the first field that does not parse; [`PartDraftError::Refused`] for a part that
+    /// is not changed here, and (`reason-part-unchanged`) when the part equals the copy's.
     fn part_edit(&self, draft: &PartSheet) -> Result<(AnyCommand, Vec<crate::Text>), PartDraftError> {
         // A starter part, or a part of a library he cannot write, is never changed: he makes his own from it. A part of
         // My parts changes there, as its next version (`own_parts_save`), never inside the project alone.
@@ -1862,12 +1857,14 @@ impl Session {
         Ok((command, stays))
     }
 
-    /// [`Session::part_edit_command`] with what the card shows: the field diff, the devices that use the copy
-    /// and the component BOM rows that change, from a preview of the command on a fork of the current snapshot.
+    /// The `part.edit_copy` of a draft of a part only in this project with what the card shows: the field diff, the
+    /// devices that use the copy and the component BOM rows that change, from a preview of the command on a fork of the
+    /// current snapshot.
     ///
     /// # Errors
     ///
-    /// As [`Session::part_edit_command`]. A preview the project refuses gives the plan with
+    /// [`PartDraftError::Field`] for the first field that does not parse; [`PartDraftError::Refused`] for a part that
+    /// is not changed here or equals the copy's. A preview the project refuses gives the plan with
     /// [`PartEditPlan::refused`], so that Save can say it before anything is done.
     pub fn part_edit_plan(&self, draft: &PartSheet) -> Result<PartEditPlan, PartDraftError> {
         let (command, stays) = self.part_edit(draft)?;
@@ -1879,7 +1876,7 @@ impl Session {
             .ok_or(PartDraftError::Refused(key!("reason-part-edit-target")))?;
         let mut edited = held.clone();
         let Ok(Some(edit)) = command.parse::<EditPartCopy>() else {
-            unreachable!("`part_edit_command` wrote a part.edit_copy");
+            unreachable!("`part_edit` wrote a part.edit_copy");
         };
         edited.item = serde_json::from_value(edit.part).expect("the draft's part");
         let diff = classify_update(&LibDocument::Part(held.clone()), &LibDocument::Part(edited));

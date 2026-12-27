@@ -103,7 +103,7 @@ pub(crate) use paste::counts_words;
 pub(crate) use picker::part_texts;
 pub use picker::{
     CellFill, FreeFunction, FreeFunctions, Node, PartChoice, PendingTerminal, Picker, PickerMode, PickerRow,
-    Trade, category_words, function_categories, symbol_name, trade_of,
+    Trade, category_words, symbol_name, trade_of,
 };
 pub use place::{PlaceTarget, PlaceTool, inside_polygon, next_designation};
 pub use rail_draw::{DrawCard, DrawDir, DrawPart, RailDrawTool};
@@ -223,8 +223,6 @@ pub enum ToolKey {
     NextRepType,
     /// Tab: the next autoconnect proposal (part 2).
     NextProposal,
-    /// C: commit the proposals while moving (part 2).
-    ConnectOnMove,
     /// D: the interruption point's direction (part 3).
     ToggleDirection,
     /// The interruption point's star toggle (part 3).
@@ -399,7 +397,7 @@ pub enum Ghost {
     },
     /// The Image tool's asset.
     Image {
-        /// The asset's hash (`sha256:<64 hex>`); `None` before `image.pick`.
+        /// The asset's hash (`sha256:<64 hex>`); `None` before `image.file`.
         asset: Option<String>,
     },
     /// The layout place tool's or Select's dragged placement on a panel page (doc 16a §7.3).

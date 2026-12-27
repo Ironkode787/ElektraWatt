@@ -75,7 +75,7 @@ fn a_terminals_sections_rows_and_tables_are_read_checked_and_saved() {
     assert_eq!(acc.rows[plate][col("per")], "strip");
     // A starter part is never changed: its sheet refuses Save in words that say what to do instead.
     assert!(matches!(
-        s.part_edit_command(&d),
+        s.part_edit_plan(&d),
         Err(PartDraftError::Refused(k)) if k == "reason-part-edit-not-yours"
     ));
     // A size of zero, a number no part has, a ferrule as an accessory: each refused in words under its field.
@@ -114,7 +114,7 @@ fn a_terminals_sections_rows_and_tables_are_read_checked_and_saved() {
         .find(|(id, _)| id.as_uuid() == copy)
         .map(|(_, c)| c.item.clone())
         .unwrap();
-    let cmd = s.part_edit_command(&d).expect("the change");
+    let cmd = s.part_edit_plan(&d).expect("the change").command;
     run(&mut s, &cmd).expect("saved");
     let q = s.query();
     let saved = &q.parts().get(ew_ids::Id::from_uuid(copy)).expect("held").item;
@@ -247,7 +247,7 @@ fn an_accessory_two_makers_number_alike_is_named_with_its_maker() {
             .expect("the reopened cell reads back");
         s.set_draft_field(&mut reopened, "accessories[0].qty", "2")
             .expect("a second piece");
-        s.part_edit_command(&reopened).expect("the reopened part saves");
+        s.part_edit_plan(&reopened).expect("the reopened part saves");
     }
 }
 
@@ -425,7 +425,7 @@ fn a_parts_front_view_and_holes_are_read_checked_and_saved() {
     s.set_draft_field(&mut own, "mech.holes[1].hole.size", "M4")
         .expect("a bigger screw");
     assert!(own.remove_outline());
-    let cmd = s.part_edit_command(&own).expect("the change");
+    let cmd = s.part_edit_plan(&own).expect("the change").command;
     run(&mut s, &cmd).expect("saved");
     let mech = held(&s);
     assert_eq!(mech.holes[1].hole, ew_schema::Hole::Fixing(ew_schema::Screw::M4));
@@ -630,7 +630,7 @@ fn a_gtin_is_typed_saved_and_finds_the_part() {
     assert_eq!(d.text("gtin"), "", "no GTIN yet");
     s.set_draft_field(&mut d, "gtin", "4011111222233")
         .expect("a GTIN");
-    let cmd = s.part_edit_command(&d).expect("Save");
+    let cmd = s.part_edit_plan(&d).expect("Save").command;
     run(&mut s, &cmd).expect("saved");
     let found: Vec<String> = s
         .parts_find(
@@ -697,7 +697,7 @@ fn a_member_that_is_no_field_is_shown_and_kept_when_the_part_is_saved() {
     );
     s.set_draft_field(&mut d, "description", "Feed-through terminal, grey")
         .expect("a description");
-    let cmd = s.part_edit_command(&d).expect("Save");
+    let cmd = s.part_edit_plan(&d).expect("Save").command;
     run(&mut s, &cmd).expect("saved");
     assert!(
         with_prop(&s, Some("Feed-through terminal, grey")).is_some(),
@@ -1084,7 +1084,7 @@ fn listed_under_is_written_only_as_the_person_names_it() {
     s.set_draft_field(&mut d, "category", "Contactor/Power/Main")
         .expect("a category");
     assert_eq!(s.proposed_category(&d), None);
-    let cmd = s.part_edit_command(&d).expect("the edit");
+    let cmd = s.part_edit_plan(&d).expect("the edit").command;
     run(&mut s, &cmd).expect("saved");
     let d = s.part_draft(copy_of(&s, "OWN-K-1")).expect("its sheet");
     assert_eq!(d.text("category"), "Contactor/Power/Main");

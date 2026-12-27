@@ -17,7 +17,7 @@ use std::cmp::Ordering;
 use std::sync::Arc;
 
 use ew_api::commands::{DrawToIp, ReshapeBox};
-use ew_api::output::{Id, SymbolShape, TableRep, Uuid};
+use ew_api::output::{Id, SymbolShape, Uuid};
 use ew_api::symbols::schema::IpDirection;
 use serde_json::{Map, Value};
 
@@ -34,7 +34,7 @@ use crate::strings;
 use crate::strings::Key;
 use crate::tools::WireTarget;
 use crate::tools::area::drawing_area;
-use crate::tools::black_box::{reshape_by_grip, reshape_command, selected_black_box};
+use crate::tools::black_box::{reshape_command, selected_black_box};
 use crate::tools::ip::{proposal_base, propose, quarter_direction, taken_words};
 use crate::tools::pt2;
 use crate::tools::wire::PageGridMap;
@@ -847,39 +847,6 @@ impl Area<State> {
         let out = self.act_place_pick(p);
         self.tools.black_box_pick = false;
         out
-    }
-
-    /// The one selected black box, its box and the grid cursor's page point.
-    fn box_and_cursor(&self) -> Result<(TableRep, ew_api::output::TableBox, (i64, i64)), Outcome> {
-        let c = self.canvas().ok_or(Outcome::refused(key!("reason-no-page")))?;
-        let (rep, b) = self.selected_box().map_err(Outcome::refused)?;
-        let cursor = c.cursor().ok_or(Outcome::refused(key!("reason-no-cursor")))?;
-        Ok((rep, b, c.page().snapper.snap_grid(cursor).page_nm))
-    }
-
-    /// `box.grip {grip}`: the keyboard form of a grip drag: grip `grip` of the one selected black box goes to the grid
-    /// cursor, committed as `box.reshape` without `cps` (the CPs re-projected).
-    pub(crate) fn act_box_grip(&mut self, p: &Map<String, Value>) -> Outcome {
-        let Some(grip) = p
-            .get("grip")
-            .and_then(Value::as_u64)
-            .and_then(|g| usize::try_from(g).ok())
-        else {
-            return failed(key!("error-missing-param"), &["grip"]);
-        };
-        let (rep, b, to) = or_return!(self.box_and_cursor());
-        match reshape_by_grip(&b.outline, grip, to) {
-            Ok(outline) => {
-                if outline == b.outline {
-                    return Outcome::Done;
-                }
-                let cmd = reshape_command(&rep, &outline, None);
-                self.commit_from_host(cmd.as_ref())
-            }
-            Err(reason_key) => Outcome::Refused {
-                reason: reason_key.into(),
-            },
-        }
     }
 
     /// `box.centre_pins` (a black box's right-click, Centre the pins): the pins of each side of the one selected

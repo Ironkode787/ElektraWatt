@@ -10,6 +10,7 @@ use crate::common;
 
 use common::{Tmp, done};
 use ew_viewmodel::dialogs::{DialogAnswer, spec};
+use ew_viewmodel::navigator::RowKind;
 use ew_viewmodel::shell::{Dialog, Mode, Outcome, ShellModel};
 use serde_json::json;
 
@@ -50,6 +51,16 @@ fn field(s: &ShellModel, name: &str) -> String {
 fn shown(s: &ShellModel) -> (String, Option<u32>) {
     let row = &s.page_rows()[s.page_index()];
     (row.folio.clone(), row.section.as_ref().map(|(n, _)| *n))
+}
+
+/// The label of section `n`'s node in the page navigator.
+fn section_label(s: &ShellModel, n: u32) -> Option<String> {
+    let key = format!("s:{n}");
+    let row = s.navigator_rows().into_iter().find(|r| r.key == key)?;
+    match row.kind {
+        RowKind::Node { label, .. } => Some(label),
+        RowKind::Page(_) => None,
+    }
 }
 
 /// The id of the page of folio `folio`.
@@ -102,23 +113,15 @@ fn a_page_of_a_kind_no_section_is_for_makes_its_section_and_says_so() {
     );
     assert_eq!(s.submit_form(), Outcome::Done);
     assert_eq!(shown(&s), (first.to_string(), Some(n)));
-    assert!(
-        s.project_sections()
-            .iter()
-            .any(|(m, t)| u32::from(*m) == n && t == "Graphic"),
-        "{:?}",
-        s.project_sections()
-    );
+    let label = section_label(&s, n).expect("the section made");
+    assert!(label.ends_with("Graphic"), "{label}");
     let said = format!("Created page {first}: section {n} Graphic (folios {first} to {last})");
     assert!(
         s.notifications().entries().any(|e| e.text.starts_with(&said)),
         "the toast says so: {said}"
     );
     done(&mut s, "edit.undo", json!({}));
-    assert!(
-        !s.project_sections().iter().any(|(m, _)| u32::from(*m) == n),
-        "one undo step"
-    );
+    assert_eq!(section_label(&s, n), None, "one undo step");
     assert!(!s.page_rows().iter().any(|r| r.folio == first.to_string()));
     s.shutdown();
 }

@@ -285,8 +285,6 @@ pub struct ImportFinding {
     pub row: String,
     /// The column's key, for a cell's finding.
     pub column: Option<String>,
-    /// The text key of a read-only cell's reason (EW-IMP-301), for a front-end's words.
-    pub reason_key: Option<&'static str>,
     /// The finding as a sentence.
     pub message: String,
 }
@@ -934,7 +932,6 @@ impl Merge<'_> {
                             rule: "EW-IMP-303",
                             row: id.to_owned(),
                             column: None,
-                            reason_key: None,
                             message: format!(
                                 "the row {id} of the file is not in the project's table (deleted since the export?): \
                                  nothing of it is imported"
@@ -1139,18 +1136,16 @@ impl Merge<'_> {
             outcome: CellOutcome::Applied,
             reason: None,
         };
-        let finding = |rule: &'static str, reason_key: Option<&'static str>, message: String| ImportFinding {
+        let finding = |rule: &'static str, message: String| ImportFinding {
             rule,
             row: id.clone(),
             column: Some(column.key.clone()),
-            reason_key,
             message,
         };
         if !file_changed {
             line.outcome = CellOutcome::Kept;
             import.findings.push(finding(
                 "EW-IMP-302",
-                None,
                 format!("{what} was changed in the project since the export: the project's value is kept"),
             ));
             import.cells.push(line);
@@ -1167,7 +1162,6 @@ impl Merge<'_> {
                 line.reason = Some(crate::keyed(reason, Vec::new()));
                 import.findings.push(finding(
                     "EW-IMP-301",
-                    Some(reason),
                     format!(
                         "{what} is read-only in a round trip ({}): the file's value is not imported",
                         reason_words(reason)
@@ -1180,7 +1174,6 @@ impl Merge<'_> {
         if is_lossy(&file, reference) {
             import.findings.push(finding(
                 "EW-IMP-305",
-                None,
                 format!(
                     "{what} reads \"{file}\" where the export wrote \"{reference}\": a spreadsheet stored the text as a \
                      number; \"{file}\" is imported"
@@ -1198,7 +1191,6 @@ impl Merge<'_> {
             };
             import.findings.push(finding(
                 "EW-IMP-304",
-                None,
                 format!("{what} was changed in the project and in the file: {kept}"),
             ));
             if !self.take_file {

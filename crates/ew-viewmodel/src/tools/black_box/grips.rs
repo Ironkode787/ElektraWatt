@@ -213,54 +213,6 @@ pub fn outward(a: (i64, i64), b: (i64, i64), area2: i128) -> Option<Dir> {
     Dir::of_vector(n)
 }
 
-/// The grid point on the outline (page nm) nearest to `p`, with the edge's outward normal: per axis-aligned edge the
-/// point projected, clamped and snapped along it, a grid step clear of both corners where the edge is long enough (a
-/// pin never stands on a corner); ties by the smaller edge index. `None` without such an edge.
-pub fn nearest_on_outline(
-    grid: PageGridMap,
-    outline: &[(i64, i64)],
-    p: (i64, i64),
-) -> Option<((i64, i64), Dir)> {
-    let n = outline.len();
-    let area = signed_area2(outline);
-    let snap_between = |t: i64, a: i64, b: i64| {
-        let (lo, hi) = (a.min(b), a.max(b));
-        let (inner_lo, inner_hi) = (grid.coord(grid.index(lo) + 1), grid.coord(grid.index(hi) - 1));
-        let (lo, hi) = if inner_lo <= inner_hi && lo < inner_lo && inner_hi < hi {
-            (inner_lo, inner_hi)
-        } else {
-            (lo, hi)
-        };
-        let t = t.clamp(lo, hi);
-        let k = grid.index(t);
-        [k - 1, k, k + 1]
-            .into_iter()
-            .map(|k| grid.coord(k))
-            .filter(|c| (lo..=hi).contains(c))
-            .min_by_key(|c| ((c - t).abs(), (c - a).abs()))
-            .unwrap_or(a)
-    };
-    let mut best: Option<(i128, usize, (i64, i64), Dir)> = None;
-    for i in 0..n {
-        let (a, b) = (outline[i], outline[(i + 1) % n]);
-        let q = if a.1 == b.1 && a.0 != b.0 {
-            (snap_between(p.0, a.0, b.0), a.1)
-        } else if a.0 == b.0 && a.1 != b.1 {
-            (a.0, snap_between(p.1, a.1, b.1))
-        } else {
-            continue;
-        };
-        let Some(dir) = outward(a, b, area) else {
-            continue;
-        };
-        let d = crate::tools::dist2(q, p);
-        if best.is_none_or(|(bd, bi, ..)| d < bd || (d == bd && i < bi)) {
-            best = Some((d, i, q, dir));
-        }
-    }
-    best.map(|(_, _, q, d)| (q, d))
-}
-
 /// A pin's point on the page and the direction a wire leaves it.
 pub(super) type PinAt = ((i64, i64), Dir);
 

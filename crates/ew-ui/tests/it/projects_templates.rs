@@ -435,10 +435,13 @@ fn a_running_projects_sections_are_made_renamed_and_ranged() {
     );
     settle(&mut h);
     assert!(h.state().shell().dialog().is_none());
-    assert_eq!(
-        h.state().shell().project_sections(),
-        [(3, "Cabinet layout".to_owned())]
-    );
+    let sections: Vec<String> = (h.state().shell().navigator_rows().into_iter())
+        .filter_map(|r| match r.kind {
+            ew_viewmodel::navigator::RowKind::Node { label, .. } if r.key != "s:front" => Some(label),
+            _ => None,
+        })
+        .collect();
+    assert!(matches!(sections.as_slice(), [one] if one.ends_with("Cabinet layout")), "{sections:?}");
     // Its Edit section… shows the new range.
     crate::support::dispatch(&mut h, "section.edit", json!({"number": 3}));
     settle(&mut h);

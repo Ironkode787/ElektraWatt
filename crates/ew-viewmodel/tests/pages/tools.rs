@@ -382,13 +382,12 @@ fn enter_selects_and_measure_from_the_keyboard_alone() {
     for (_, p) in entity_points(shell.canvas().unwrap()) {
         done(&mut shell, "cursor.set", at(p, json!({})));
         let c = shell.canvas().unwrap();
-        // The hover's entity, where the Select tool's pick (where routes overlap) agrees with it.
+        // What the Select tool's pick takes at the cursor.
         let page = c.page();
         let slop = ew_viewmodel::pointer::HOVER_SLOP_PT / c.points_per_nm();
         if c.cursor_link().is_none()
-            && let Some((e, _)) = c.cursor_entity()
             && let Some(p) = c.cursor()
-            && ew_viewmodel::tools::pick_stack(page, &page.snapper, p, slop).first() == Some(&e)
+            && let Some(&e) = ew_viewmodel::tools::pick_stack(page, &page.snapper, p, slop).first()
         {
             under = Some(e);
             break;

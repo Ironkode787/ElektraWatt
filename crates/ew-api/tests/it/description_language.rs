@@ -68,7 +68,7 @@ fn the_parts_card_reads_and_writes_a_description_in_the_projects_language() {
     let mut sheet = s.part_draft(copy).expect("its sheet");
     s.set_draft_field(&mut sheet, "description", "Slang, blauw")
         .expect("typed");
-    let edit = s.part_edit_command(&sheet).expect("saved");
+    let edit = s.part_edit_plan(&sheet).expect("saved").command;
     let preview = s.preview(&edit).expect("previewed");
     s.commit(preview).expect("committed");
     // A copy of a library not installed is saved in place.
@@ -125,7 +125,7 @@ fn a_description_typed_takes_a_starters_words_out_of_a_saved_part() {
     let mut sheet = s.part_draft(copy).expect("its sheet");
     s.set_draft_field(&mut sheet, "description", "Slang, blauw")
         .expect("typed");
-    let edit = s.part_edit_command(&sheet).expect("saved");
+    let edit = s.part_edit_plan(&sheet).expect("saved").command;
     let preview = s.preview(&edit).expect("previewed");
     s.commit(preview).expect("committed");
     let saved = json!({"da": "Slange, dansk", "nl": "Slang, blauw"});

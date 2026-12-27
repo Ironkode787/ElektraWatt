@@ -229,12 +229,6 @@ fn column_page(q: &Q, cmd: &DriveValve) -> Option<Id<Page>> {
     Some(ew_derive::cell_part(q, terminal, cell)?.page)
 }
 
-/// A rectangle as the polyline of its outline.
-fn ring(r: Rect) -> Vec<(i64, i64)> {
-    let (lo, hi) = (r.min(), r.max());
-    vec![pt(lo), (hi.x.0, lo.y.0), pt(hi), (lo.x.0, hi.y.0), pt(lo)]
-}
-
 /// The parts of `r` outside `area`: above, left, right and below it.
 fn outside(r: Rect, area: Rect) -> Vec<Rect> {
     let (lo, hi, alo, ahi) = (r.min(), r.max(), area.min(), area.max());
@@ -254,11 +248,6 @@ fn outside(r: Rect, area: Rect) -> Vec<Rect> {
         out.push(rect(ahi.x, top, hi.x, bottom));
     }
     out
-}
-
-/// The polylines of a ghost's crossings, as the window outlines them in `canvas.conflict`.
-pub fn crossed_outlines(ghost: &DriveGhost) -> Vec<Vec<(i64, i64)>> {
-    ghost.crossed.iter().map(|r| ring(*r)).collect()
 }
 
 impl Session {

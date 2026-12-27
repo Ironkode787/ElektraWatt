@@ -404,6 +404,30 @@ pub fn library_part(s: &Session, number: &str) -> ew_ids::Uuid {
         .as_uuid()
 }
 
+/// The `library.embed` of what `refs` pull in from the session's libraries and the project does not hold, each
+/// document once.
+pub fn embed_of(s: &Session, refs: &[ew_schema::LibRef]) -> ew_api::AnyCommand {
+    let q = s.query();
+    let held: Vec<String> = (q.parts().ids().map(|i| i.as_uuid()))
+        .chain(q.fndefs().ids().map(|i| i.as_uuid()))
+        .chain(q.manufacturers().ids().map(|i| i.as_uuid()))
+        .map(|u| u.to_string())
+        .collect();
+    let mut docs: Vec<serde_json::Value> = Vec::new();
+    for r in refs {
+        for d in s.libraries().closure(r).expect("the closure resolves") {
+            let d = serde_json::to_value(&d).expect("JSON");
+            if !docs.contains(&d) && !held.iter().any(|h| d["id"] == h.as_str()) {
+                docs.push(d);
+            }
+        }
+    }
+    ew_api::AnyCommand {
+        name: "library.embed".into(),
+        params: serde_json::json!({ "copies": docs }),
+    }
+}
+
 /// The first page (by ID) of the project.
 pub fn first_page(s: &Session) -> ew_ids::Uuid {
     let q = s.query();
@@ -636,7 +660,7 @@ pub fn strips_on_a_test_rail_over(
     let receipt = run_cmd(
         &mut s,
         "layout.carrier.add",
-        serde_json::json!({"surface": tables.surface_id, "kind": "rail",
+        serde_json::json!({"surface": tables.surface, "kind": "rail",
             "path": [[25_000_000, 120_000_000], [495_000_000, 120_000_000]],
             "params": {"rail": {"profile": "ts35x7_5"}}}),
     );
