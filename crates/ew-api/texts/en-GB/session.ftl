@@ -139,7 +139,7 @@ refusal-tech-value = { $p0 } is not a technical value ({ $p1 }). Type a number w
 refusal-tech-value-device = the device is not in the project
 refusal-input-no-part-copy = the project has no part copy “{ $p0 }”
 # A part number typed where only parts of one kind go, such as an enclosure's in a wire's Wire part.
-refusal-input-part-other-kind = { $p0 } is a part of another kind: choose one from the list
+refusal-input-part-other-kind = { $p0 } is a part of another kind. Choose one from the list.
 error-no-part = The project has no part with part number { $p0 }. Choose a part from the list.
 # A word typed in the window that is not one of an enumerated field's, the field's words listed as the window
 # shows them.
@@ -249,7 +249,7 @@ refusal-length-no-holder = No length was set. A bridge, a cable core and a stret
 refusal-end-no-holder = The end of this wire cannot be set, because every connection of the wire is shared with another wire.
 refusal-end-treatment-unknown = { $p0 } is not an end treatment. Choose ferrule, twin ferrule, ring lug or bare.
 refusal-end-part-unknown = The project has no ferrule or ring lug part { $p0 }. Choose one from the list.
-refusal-gland-part-unknown = The project has no gland part { $p0 }. Choose a gland with Choose part….
+refusal-gland-part-unknown = The project has no gland part { $p0 }. Choose a gland with Choose part…
 fill-not-no-part = no part yet. Choose one with Choose part…
 fill-not-stated = the mounting of part { $p0 } is not specified. Set Mounts on in Parts.
 fill-not-otherwise = { $p0 }, not on a rail

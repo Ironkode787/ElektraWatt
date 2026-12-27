@@ -325,6 +325,36 @@ fn the_psu_inserts_with_new_identities_and_derived_tags() {
     drop(q);
     s.undo(&ew_api::Origin::Gui).unwrap();
     assert!(s.resolve_reference("tag:-106G1").is_err());
+    // Turning a macro onto a page with another grid names both grids in millimetres.
+    let mm4_page = common::run_cmd(
+        &mut s,
+        "page.create",
+        json!({"kind": "multi_line", "after": p106.to_string(), "grid": ew_units::Grid::MM4}),
+    )
+    .outcome
+    .primary
+    .expect("the 4 mm page")
+    .1
+    .as_uuid();
+    let turned = s
+        .insert_macro(
+            &saved.reference,
+            &InsertAt {
+                page: mm4_page,
+                at: Some(ew_units::Pt2::new(ew_units::Nm(0), ew_units::Nm(0))),
+                orient: ew_units::Orient2::R90,
+            },
+            &MacroValues::default(),
+            Uuid::from_u128(0x0190_0000_0000_7000_8000_0000_0000_0199),
+        )
+        .unwrap();
+    match s.preview(&turned) {
+        Err(CmdError::InvalidParams { text, .. }) => assert_eq!(
+            text.english(),
+            "the copied content uses another grid (2.65 mm). Paste it on a page with that grid. This page has 4 mm."
+        ),
+        other => panic!("expected refusal-paste-grid, got {other:?}"),
+    }
 }
 
 /// The pneumatics page 201 saved as a page macro and inserted after 201 creates folio 202 with the valve

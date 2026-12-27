@@ -100,17 +100,17 @@ impl fmt::Display for TableError {
             ),
             TableError::AmbiguousStrip(tag, fulls) => write!(
                 f,
-                "more than one terminal strip has the tag `{tag}` ({}); name it by its full tag",
+                "more than one terminal strip has the tag `{tag}` ({}). Name it by its full tag.",
                 fulls.join(", ")
             ),
             TableError::UnknownTable(key) => write!(
                 f,
-                "no table `{key}`: a table is `nav:<navigator>`, `nav:strips/<strip>`, `block:<block>` or \
-                 `kind:<kind>`, as `ew export` names it"
+                "no table `{key}`. A table is `nav:<navigator>`, `nav:strips/<strip>`, `block:<block>` or \
+                 `kind:<kind>`, as `ew export` names it."
             ),
             TableError::Sql => f.write_str(
-                "an `ew sql` result is never imported: import a table that `ew export table` or `ew export report` \
-                 wrote",
+                "an `ew sql` result is never imported. Import a table that `ew export table` or `ew export report` \
+                 wrote.",
             ),
             TableError::Rows(why) => f.write_str(why),
         }
@@ -179,19 +179,19 @@ impl crate::import::Said for TableImportError {
             TableImportError::Read(why) => {
                 crate::import::text_in(&ew_checks::rules::imp::unreadable_text(why), lang)
             }
-            TableImportError::CsvNoTable => "a CSV names no table: give `--table <key>`".to_owned(),
-            TableImportError::NoTable => "the workbook names no table: give `--table <key>`".to_owned(),
+            TableImportError::CsvNoTable => "a CSV names no table. Give `--table <key>`.".to_owned(),
+            TableImportError::NoTable => "the workbook names no table. Give `--table <key>`.".to_owned(),
             TableImportError::Format(format) => format!(
-                "the workbook is of the format `{format}`, not `{EW_FORMAT}`: export the table again"
+                "the workbook is of the format `{format}`, not `{EW_FORMAT}`. Export the table again."
             ),
             TableImportError::OtherProject(id) => format!("the file was exported from another project ({id})"),
             TableImportError::Table(e) => e.to_string(),
-            TableImportError::NoIdColumn => "the file has no `id` column, by which its rows are matched: export \
+            TableImportError::NoIdColumn => "the file has no `id` column, by which its rows are matched. Export \
                  the table as XLSX, or as CSV with `--preset excel-nl`, `excel-en` or `rfc4180`, and keep the \
-                 column"
+                 column."
                 .to_owned(),
             TableImportError::TooManyCells(n) => {
-                format!("{n} changed cells are more than the 10,000 one import applies; split the file")
+                format!("{n} changed cells are more than the 10,000 one import applies. Split the file.")
             }
             TableImportError::Panicked(file) => crate::import::Refusal::Panicked { file: file.clone() }.said(lang),
         }
@@ -934,8 +934,8 @@ impl Merge<'_> {
                             row: id.to_owned(),
                             column: None,
                             message: format!(
-                                "the row {id} of the file is not in the project's table (deleted since the export?): \
-                                 nothing of it is imported"
+                                "the row {id} of the file is not in the project's table (deleted since the export?). \
+                                 Nothing of it is imported."
                             ),
                         });
                         continue;
@@ -1176,7 +1176,7 @@ impl Merge<'_> {
             line.outcome = CellOutcome::Kept;
             import.findings.push(finding(
                 "EW-IMP-302",
-                format!("{what} was changed in the project since the export: the project's value is kept"),
+                format!("{what} was changed in the project since the export. The project's value is kept."),
             ));
             import.cells.push(line);
             return;
@@ -1193,7 +1193,7 @@ impl Merge<'_> {
                 import.findings.push(finding(
                     "EW-IMP-301",
                     format!(
-                        "{what} is read-only in a round trip ({}): the file's value is not imported",
+                        "{what} is read-only in a round trip ({}). The file's value is not imported.",
                         reason_words(reason)
                     ),
                 ));
@@ -1213,8 +1213,8 @@ impl Merge<'_> {
             import.findings.push(finding(
                 "EW-IMP-305",
                 format!(
-                    "{what} reads \"{file}\" where the export wrote \"{reference}\": a spreadsheet stored the text as a \
-                     number; \"{file}\" is imported"
+                    "{what} reads \"{file}\" where the export wrote \"{reference}\". A spreadsheet stored the text as a \
+                     number. \"{file}\" is imported."
                 ),
             ));
         }
@@ -1223,13 +1223,13 @@ impl Merge<'_> {
                 taken: self.take_file,
             };
             let kept = if self.take_file {
-                "the file's value is taken"
+                "The file's value is taken."
             } else {
-                "the project's value is kept (`--take-file` takes the file's)"
+                "The project's value is kept (`--take-file` takes the file's)."
             };
             import.findings.push(finding(
                 "EW-IMP-304",
-                format!("{what} was changed in the project and in the file: {kept}"),
+                format!("{what} was changed in the project and in the file. {kept}"),
             ));
             if !self.take_file {
                 import.cells.push(line);

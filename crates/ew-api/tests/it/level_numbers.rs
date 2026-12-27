@@ -353,7 +353,7 @@ fn fewer_levels_free_their_numbers_and_a_wired_level_refuses_naming_its_wire() {
         ew_api::catalogue().text_or_english(message, "nl-NL"),
         format!(
             "etage -X1021:9 vervalt met het artikel en er zit draad {number} op. Haal dat er eerst af en kies dan een \
-             artikel met minder etages"
+             artikel met minder etages."
         )
     );
     let wire_id = common::made(&made);

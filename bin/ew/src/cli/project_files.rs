@@ -465,7 +465,7 @@ fn reopen(dir: &Path, env: &Env) -> Result<(), String> {
     }
     match &report.access {
         ew_api::Access::Edit => Ok(()),
-        ew_api::Access::ReadOnly(reason) => Err(format!("opens read-only: {}", read_only_words(reason))),
+        ew_api::Access::ReadOnly(reason) => Err(format!("opens read-only. {}", read_only_words(reason))),
     }
 }
 
@@ -1238,7 +1238,7 @@ mod tests {
             panic!("the probe opened {:?}", probed.access);
         };
         let refusal = format!(
-            "error: {}: the project opens read-only: {}; nothing was written\n",
+            "error: {}: the project opens read-only. {} Nothing was written.\n",
             dir.join("p.ew").display(),
             read_only_words(reason)
         );
@@ -1640,8 +1640,8 @@ mod tests {
         ));
         assert_eq!(upgrade_files(&dir), before, "nothing was written");
         let older = format!(
-            "{}: the project is in the older format 0.0; convert it with `ew upgrade <project>` first; nothing was \
-             written",
+            "{}: the project is in the older format 0.0. Convert it with `ew upgrade <project>` first. Nothing was \
+             written.",
             project.display()
         );
         // `ew fmt`, `--check` (with and without `--json`) and `--repair` through their runner, the whole

@@ -1380,7 +1380,7 @@ fn a_wires_part_chooser_offers_only_wire_parts() {
     };
     assert_eq!(
         message,
-        "EW-GEN-ENC-1 is a part of another kind: choose one from the list"
+        "EW-GEN-ENC-1 is a part of another kind. Choose one from the list."
     );
     let good = s.dispatch(
         "props.set",

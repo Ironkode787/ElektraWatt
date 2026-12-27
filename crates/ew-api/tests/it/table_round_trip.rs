@@ -174,11 +174,11 @@ fn the_round_trip_refuses_in_words() {
     };
     assert_eq!(
         refusal(csv.as_bytes(), None),
-        "a CSV names no table: give `--table <key>`"
+        "a CSV names no table. Give `--table <key>`."
     );
     assert_eq!(
         refusal(csv.as_bytes(), Some("sql")),
-        "an `ew sql` result is never imported: import a table that `ew export table` or `ew export report` wrote"
+        "an `ew sql` result is never imported. Import a table that `ew export table` or `ew export report` wrote."
     );
     let unknown = refusal(csv.as_bytes(), Some("nav:messages"));
     assert!(
@@ -188,8 +188,8 @@ fn the_round_trip_refuses_in_words() {
     let golden = table_csv(&table, &CsvOptions::preset(Preset::Ew));
     assert_eq!(
         refusal(golden.as_bytes(), Some(&key)),
-        "the file has no `id` column, by which its rows are matched: export the table as XLSX, or as CSV with \
-         `--preset excel-nl`, `excel-en` or `rfc4180`, and keep the column"
+        "the file has no `id` column, by which its rows are matched. Export the table as XLSX, or as CSV with \
+         `--preset excel-nl`, `excel-en` or `rfc4180`, and keep the column."
     );
     let limit = ew_api::catalog::table_limits().max_input_bytes;
     let huge = vec![b'a'; usize::try_from(limit).unwrap() + 1];

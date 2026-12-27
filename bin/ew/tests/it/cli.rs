@@ -1853,11 +1853,10 @@ fn fmt_keeps_unknown_members_and_quarantined_lines_verbatim() {
         (
             Some(2),
             String::new(),
-            // "error: <dir>: the project opens read-only: <reason>; nothing
-            // was written", with "it has integrity findings; `ew check` lists them".
+            // "error: <dir>: the project opens read-only. <reason> Nothing was written."
             format!(
-                "error: {}: the project opens read-only: it has integrity findings; `ew check` lists them; nothing \
-                 was written\n",
+                "error: {}: the project opens read-only. It has integrity findings. `ew check` lists them. Nothing \
+                 was written.\n",
                 broken.display()
             )
         )
@@ -1903,8 +1902,8 @@ fn a_writer_names_the_damaged_copy_a_device_uses() {
             Some(2),
             String::new(),
             format!(
-                "error: {}: the project opens read-only: the device -101F1 uses the library copy of its part, \
-                 which is damaged; update the copy from its library first; nothing was written\n",
+                "error: {}: the project opens read-only because the device -101F1 uses the library copy of its part, \
+                 which is damaged. Update the copy from its library first. Nothing was written.\n",
                 project.display()
             )
         )
@@ -1927,9 +1926,9 @@ fn a_writer_names_the_damaged_copy_of_an_installed_part_whole() {
             Some(2),
             String::new(),
             format!(
-                "error: {}: the project opens read-only: the device -101F1 uses the library copy of part EW-GEN-MCB-4 \
-                 from ElektraWatt starter parts, which is damaged; update the copy from its library first; nothing \
-                 was written\n",
+                "error: {}: the project opens read-only because the device -101F1 uses the library copy of part \
+                 EW-GEN-MCB-4 from ElektraWatt starter parts, which is damaged. Update the copy from its library \
+                 first. Nothing was written.\n",
                 project.display()
             )
         )
@@ -1966,8 +1965,8 @@ fn a_writer_names_the_damaged_copy_a_page_names() {
             Some(2),
             String::new(),
             format!(
-                "error: {}: the project opens read-only: the library copy of a form named by page 1 is damaged; \
-                 update the copy from its library first; nothing was written\n",
+                "error: {}: the project opens read-only because the library copy of a form named by page 1 is \
+                 damaged. Update the copy from its library first. Nothing was written.\n",
                 project.display()
             )
         )

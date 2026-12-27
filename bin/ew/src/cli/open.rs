@@ -209,15 +209,15 @@ pub(super) fn open_editing_from(
                         None => "the library copy of its part".to_owned(),
                     };
                     error_line(format_args!(
-                        "{}: the project opens read-only: the device {device} uses {copy}, which is damaged; \
-                         update the copy from its library first; nothing was written",
+                        "{}: the project opens read-only because the device {device} uses {copy}, which is damaged. \
+                         Update the copy from its library first. Nothing was written.",
                         dir.display()
                     ))
                 }
                 // A copy no device names, by its own words and the record that names it.
                 (ew_api::ReadOnlyReason::Integrity, Some(damaged)) => error_line(format_args!(
-                    "{}: the project opens read-only: {} is damaged; update the copy from its library first; \
-                     nothing was written",
+                    "{}: the project opens read-only because {} is damaged. Update the copy from its library first. \
+                     Nothing was written.",
                     dir.display(),
                     damaged.words.english()
                 )),
@@ -241,7 +241,7 @@ pub(super) fn open_editing_from(
 /// those the window uses, with no session ID, process ID or `@`.
 pub(super) fn read_only_refusal(dir: &Path, reason: &ew_api::ReadOnlyReason) -> String {
     error_line(format_args!(
-        "{}: the project opens read-only: {}; nothing was written",
+        "{}: the project opens read-only. {} Nothing was written.",
         dir.display(),
         read_only_words(reason)
     ))
@@ -251,32 +251,39 @@ pub(super) fn read_only_refusal(dir: &Path, reason: &ew_api::ReadOnlyReason) -> 
 pub(super) fn read_only_words(reason: &ew_api::ReadOnlyReason) -> String {
     use ew_api::ReadOnlyReason as R;
     match reason {
-        R::Requested => "it was opened read-only on request".to_owned(),
+        R::Requested => "It was opened read-only on request.".to_owned(),
         R::LockedBy(info) => match (&info.record, info.standing) {
             (Some(r), ew_api::Standing::Here) => format!(
-                "it is open on this computer ({}, since {}); close it there first",
+                "It is open on this computer ({}, since {}). Close it there first.",
                 printable(&r.user),
                 printable(&r.started_at),
             ),
             (Some(r), ew_api::Standing::Elsewhere) => format!(
-                "{} has it open on {}, since {}; close it there first",
+                "{} has it open on {}, since {}. Close it there first.",
                 printable(&r.user),
                 printable(&r.host),
                 printable(&r.started_at),
             ),
             (Some(r), ew_api::Standing::Unsure | ew_api::Standing::Dead) => format!(
-                "it may still be open on {} ({}, since {}); open it in ElektraWatt, choose Edit here and close \
-                 it again",
+                "It may still be open on {} ({}, since {}). Open it in ElektraWatt, choose Edit here and close \
+                 it again.",
                 printable(&r.host),
                 printable(&r.user),
                 printable(&r.started_at),
             ),
-            (None, _) => "it is in use; try again later".to_owned(),
+            (None, _) => "It is in use. Try again later.".to_owned(),
         },
-        R::NotWritable(message) => format!("the project folder cannot be written ({})", printable(message)),
-        R::Integrity => "it has integrity findings; `ew check` lists them".to_owned(),
-        R::Format(why) => format!("it was {why}"),
-        R::LockLost(_) => ew_api::text!("saveerr-lock-lost").english(),
+        R::NotWritable(message) => format!("The project folder cannot be written ({}).", printable(message)),
+        R::Integrity => "It has integrity findings. `ew check` lists them.".to_owned(),
+        R::Format(why) => format!("It was {why}."),
+        R::LockLost(_) => {
+            let s = ew_api::text!("saveerr-lock-lost").english();
+            let mut chars = s.chars();
+            match chars.next() {
+                Some(first) => format!("{}{}.", first.to_uppercase(), chars.as_str()),
+                None => s,
+            }
+        }
     }
 }
 
@@ -285,8 +292,8 @@ pub(super) fn read_only_words(reason: &ew_api::ReadOnlyReason) -> String {
 /// consent gate, naming the writer that converts it. `ew fmt --check` says it too.
 pub(super) fn older_format(dir: &Path, from: &str) -> String {
     format!(
-        "{}: the project is in the older format {from}; convert it with `ew upgrade <project>` first; nothing was \
-         written",
+        "{}: the project is in the older format {from}. Convert it with `ew upgrade <project>` first. Nothing was \
+         written.",
         dir.display()
     )
 }

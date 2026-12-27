@@ -519,19 +519,19 @@ fn deleted_rows_and_project_changes_are_kept() {
         two[3], two[4], two[4], three[3], three[4]
     );
     let findings = format!(
-        "EW-IMP-302: Function text of -X1021:{} was changed in the project since the export: the project's value is \
-         kept\nEW-IMP-304: Function text of -X1021:{} was changed in the project and in the file: ",
+        "EW-IMP-302: Function text of -X1021:{} was changed in the project since the export. The project's value is \
+         kept.\nEW-IMP-304: Function text of -X1021:{} was changed in the project and in the file. ",
         two[3], three[3]
     );
     let unknown = format!(
-        "EW-IMP-303: the row {} of the file is not in the project's table (deleted since the export?): nothing of it \
-         is imported\n",
+        "EW-IMP-303: the row {} of the file is not in the project's table (deleted since the export?). Nothing of it \
+         is imported.\n",
         main.rows[8][0]
     );
     assert_eq!(
         import(&t, &file, &p, &["--apply"]),
         format!(
-            "{head}conflict\n{findings}the project's value is kept (`--take-file` takes the file's)\n{unknown}0 \
+            "{head}conflict\n{findings}The project's value is kept (`--take-file` takes the file's).\n{unknown}0 \
              changed, 1 kept, 1 conflicts, 0 refused, 1 unknown, 0 missing; nothing to apply\n"
         )
     );
@@ -539,7 +539,7 @@ fn deleted_rows_and_project_changes_are_kept() {
     assert_eq!(
         import(&t, &file, &p, &["--apply", "--take-file"]),
         format!(
-            "{head}taken\n{findings}the file's value is taken\n{unknown}1 changed, 1 kept, 1 conflicts, 0 refused, 1 \
+            "{head}taken\n{findings}The file's value is taken.\n{unknown}1 changed, 1 kept, 1 conflicts, 0 refused, 1 \
              unknown, 0 missing; applied in one step; saved\n"
         )
     );
@@ -592,10 +592,10 @@ fn read_only_cells_numbers_and_refusals() {
             "-X1021:1.10, Terminal: exported \"1.10\", project \"1.10\", file \"1.1\": applied\n-X1021:1.10, Group: \
              project \"{group}\", file \"Spare\": read-only (edit in the window)\n-X1021:1.10, Potential: project \
              \"{potential}\", file \"24VDC-9\": read-only (computed)\nEW-IMP-305: Terminal of -X1021:1.10 reads \
-             \"1.1\" where the export wrote \"1.10\": a spreadsheet stored the text as a number; \"1.1\" is \
-             imported\nEW-IMP-301: Group of -X1021:1.10 is read-only in a round trip (edit in the window): the \
-             file's value is not imported\nEW-IMP-301: Potential of -X1021:1.10 is read-only in a round trip \
-             (computed): the file's value is not imported\n1 changed, 0 kept, 0 conflicts, 2 refused, 0 unknown, 0 \
+             \"1.1\" where the export wrote \"1.10\". A spreadsheet stored the text as a number. \"1.1\" is \
+             imported.\nEW-IMP-301: Group of -X1021:1.10 is read-only in a round trip (edit in the window). The \
+             file's value is not imported.\nEW-IMP-301: Potential of -X1021:1.10 is read-only in a round trip \
+             (computed). The file's value is not imported.\n1 changed, 0 kept, 0 conflicts, 2 refused, 0 unknown, 0 \
              missing; applied in one step; saved\n",
             group = first[5],
             potential = first[7]
@@ -651,7 +651,7 @@ fn read_only_cells_numbers_and_refusals() {
     assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
     let o = t.ew(&args([&"import", &"table", &csv, &p]));
     assert_eq!(o.status.code(), Some(2));
-    assert_eq!(stderr(&o), "error: a CSV names no table: give `--table <key>`\n");
+    assert_eq!(stderr(&o), "error: a CSV names no table. Give `--table <key>`.\n");
 }
 
 /// The I/O list's CSV with the Comment of its first three channels set to `comments`, and its `id` column kept or

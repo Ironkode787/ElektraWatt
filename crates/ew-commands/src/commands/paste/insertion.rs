@@ -371,18 +371,16 @@ impl Insertion<'_> {
         // A fragment of another grid is fitted (effect 5); a macro inserted turned is not.
         let fit = self.fragment.grid != [grid.num(), grid.den()];
         if fit && !self.orient.is_default() {
-            let size = if grid.den() == 1 {
-                format!("{} nm", grid.num())
-            } else {
-                format!("{}/{} nm", grid.num(), grid.den())
+            let mm = |num: u64, den: u64| {
+                let nm = ew_units::arith::div_round_ties_away(i128::from(num), i128::from(den.max(1)));
+                ew_l10n::TextArg::Measured(ew_derive::text::mm_sheet_with_unit(nm, false))
             };
             return Err(self.invalid(
                 format!("{}/grid", self.prefix),
                 text!(
                     "refusal-paste-grid",
-                    self.fragment.grid[0].to_string(),
-                    self.fragment.grid[1].to_string(),
-                    size.to_string()
+                    mm(self.fragment.grid[0], self.fragment.grid[1]),
+                    mm(grid.num(), grid.den())
                 ),
             ));
         }

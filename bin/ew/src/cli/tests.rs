@@ -13,31 +13,31 @@ fn a_read_only_refusal_words_each_reason() {
     for (reason, text) in [
         (
             R::Requested,
-            "error: p: the project opens read-only: it was opened read-only on request; nothing was written",
+            "error: p: the project opens read-only. It was opened read-only on request. Nothing was written.",
         ),
         (
             R::NotWritable("Access is denied.\u{1b}[2J".into()),
-            "error: p: the project opens read-only: the project folder cannot be written (Access is \
-                 denied.\\u{1b}[2J); nothing was written",
+            "error: p: the project opens read-only. The project folder cannot be written (Access is \
+                 denied.\\u{1b}[2J). Nothing was written.",
         ),
         (
             R::Integrity,
-            "error: p: the project opens read-only: it has integrity findings; `ew check` lists them; nothing \
-                 was written",
+            "error: p: the project opens read-only. It has integrity findings. `ew check` lists them. Nothing \
+                 was written.",
         ),
         (
             R::Format("written by a newer major format"),
-            "error: p: the project opens read-only: it was written by a newer major format; nothing was written",
+            "error: p: the project opens read-only. It was written by a newer major format. Nothing was written.",
         ),
         (
             R::Format("written by a development build with an unreleased format"),
-            "error: p: the project opens read-only: it was written by a development build with an unreleased \
-                 format; nothing was written",
+            "error: p: the project opens read-only. It was written by a development build with an unreleased \
+                 format. Nothing was written.",
         ),
         (
             R::LockLost(None),
-            "error: p: the project opens read-only: the project was opened for editing somewhere else; nothing was \
-             written",
+            "error: p: the project opens read-only. The project was opened for editing somewhere else. Nothing was \
+             written.",
         ),
     ] {
         assert_eq!(super::read_only_refusal(dir, &reason), text);

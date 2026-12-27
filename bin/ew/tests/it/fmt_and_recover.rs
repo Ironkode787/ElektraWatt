@@ -660,12 +660,12 @@ fn recover_and_apply_refuse_a_held_lock_with_the_same_text() {
     let holder_record = info.record.as_ref().unwrap();
     assert_eq!(holder_record.user, "ops\u{202E}fdp.exe");
     let expected = format!(
-        "error: {}: the project opens read-only: it is open on this computer (ops\\u{{202e}}fdp.exe, since {}); \
-         close it there first; nothing was written\n",
+        "error: {}: the project opens read-only. It is open on this computer (ops\\u{{202e}}fdp.exe, since {}). \
+         Close it there first. Nothing was written.\n",
         project.display(),
         holder_record.started_at
     );
-    let words = expected.split_once("read-only: ").unwrap().1;
+    let words = expected.split_once("read-only. ").unwrap().1;
     assert!(
         !words.contains(&holder_record.session) && !words.contains('@'),
         "{words}"
@@ -705,8 +705,8 @@ fn recover_and_apply_refuse_a_held_lock_with_the_same_text() {
         .unwrap();
     let before_unsure = tree(&project);
     let expected_unsure = format!(
-        "error: {}: the project opens read-only: it may still be open on other-workstation (colleague, since {}); \
-         open it in ElektraWatt, choose Edit here and close it again; nothing was written\n",
+        "error: {}: the project opens read-only. It may still be open on other-workstation (colleague, since {}). \
+         Open it in ElektraWatt, choose Edit here and close it again. Nothing was written.\n",
         project.display(),
         unsure_rec.started_at
     );

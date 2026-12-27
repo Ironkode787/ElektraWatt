@@ -230,7 +230,7 @@ mod tests {
         );
         assert_eq!(
             import_table_error_line(&E::CsvNoTable),
-            "error: a CSV names no table: give `--table <key>`"
+            "error: a CSV names no table. Give `--table <key>`."
         );
     }
 
