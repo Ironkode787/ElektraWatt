@@ -34,7 +34,7 @@ impl Session {
         self.parse_field(kind, row_path, text, Some(self.decimal_comma()))
     }
 
-    /// [`Session::parse_field_input`] of a text no person typed (a cell of a file, a text the program shows), which
+    /// [`Session::parse_field_input`] of a text no person typed (a text the program shows), which
     /// no decimal mark is asked about.
     ///
     /// # Errors
