@@ -1354,11 +1354,61 @@ fn table(
     } else {
         &MODULE_COLUMNS
     };
-    let fixed: Vec<f32> = columns.iter().map(|share| t.size_table_column * share).collect();
-    // The part takes the room the other columns leave; in a narrow pane (side by side) it is cut first, its text whole
-    // on hover.
-    let rest = (width - fixed.iter().sum::<f32>()).max(t.size_table_column * PART_COLUMN_MIN);
-    let widths: Vec<f32> = fixed.iter().map(|w| if *w == 0.0 { rest } else { *w }).collect();
+    let widths = if ui.ctx().content_rect().width() >= crate::parts_place::WIDE {
+        let mut heads = vec![
+            key!("rack-slot"),
+            key!("rack-module"),
+            key!("rack-part"),
+            key!("rack-gives"),
+            key!("rack-addresses"),
+        ];
+        if positions {
+            heads.extend([key!("rack-drives"), key!("rack-state")]);
+        }
+        heads.push(key!("rack-drawn-on"));
+        let measure = |text: &str, font: egui::FontId| {
+            ui.painter()
+                .layout_no_wrap(text.to_owned(), font, theme::NONE)
+                .size()
+                .x
+                + t.space_4
+                + t.space_2
+        };
+        let head_font = theme::font(&small_strong(t));
+        let cell_font = theme::font(&t.type_small);
+        let mut want: Vec<f32> = heads
+            .iter()
+            .map(|k| measure(strings::text(*k), head_font.clone()))
+            .collect();
+        for p in all {
+            want[0] = want[0].max(measure(&p.slot, cell_font.clone()));
+            want[1] = want[1].max(measure(&p.tag, cell_font.clone()));
+            if !p.part_number.is_empty() {
+                want[2] = want[2].max(measure(&p.part_number, cell_font.clone()) + t.space_5);
+            }
+            if !p.gives.is_empty() {
+                want[3] = want[3].max(measure(&p.gives, cell_font.clone()));
+            }
+            if !p.addresses.is_empty() {
+                want[4] = want[4].max(measure(&p.addresses, cell_font.clone()));
+            }
+            if positions {
+                if let Some((_, tag)) = &p.drives {
+                    want[5] = want[5].max(measure(tag, cell_font.clone()));
+                }
+                if let Some(state) = p.state {
+                    want[6] = want[6].max(measure(state_words(state), cell_font.clone()) + t.space_4);
+                }
+            }
+            let last = want.len() - 1;
+            if let Some(place) = &p.place {
+                want[last] = want[last].max(measure(place, cell_font.clone()));
+            }
+        }
+        fitted_widths(width, t, columns, &want)
+    } else {
+        base_widths(width, t, columns)
+    };
     let cells = |row: Rect| -> Vec<Rect> {
         let mut x = row.left();
         widths
@@ -2241,5 +2291,64 @@ fn part_row(ui: &mut Ui, t: &Tokens, p: &StationPart, events: &mut Vec<Event>) {
             theme::font(&t.type_small),
             t.text_primary.color32(),
         );
+    }
+}
+
+/// Base column widths from `shares`, giving the 0.0 share (Part) whatever remains.
+fn base_widths(width: f32, t: &Tokens, columns: &[f32]) -> Vec<f32> {
+    let fixed: Vec<f32> = columns.iter().map(|share| t.size_table_column * share).collect();
+    // The part takes the room the other columns leave; in a narrow pane (side by side) it is cut first, its text whole
+    // on hover.
+    let rest = (width - fixed.iter().sum::<f32>()).max(t.size_table_column * PART_COLUMN_MIN);
+    fixed
+        .into_iter()
+        .map(|w| if w == 0.0 { rest } else { w })
+        .collect()
+}
+
+/// At wide windows, columns that cut their cells take spare room from neighbours whose content is narrower.
+fn fitted_widths(width: f32, t: &Tokens, columns: &[f32], want: &[f32]) -> Vec<f32> {
+    let mut widths = base_widths(width, t, columns);
+    let lack: Vec<f32> = widths
+        .iter()
+        .zip(want)
+        .map(|(w, need)| (need - w).max(0.0))
+        .collect();
+    let spare: Vec<f32> = widths
+        .iter()
+        .zip(want)
+        .map(|(w, need)| (w - need.max(t.size_table_column * PART_COLUMN_MIN)).max(0.0))
+        .collect();
+    let total_lack: f32 = lack.iter().sum();
+    let total_spare: f32 = spare.iter().sum();
+    let moved = total_lack.min(total_spare);
+    if moved > 0.0 {
+        for (i, w) in widths.iter_mut().enumerate() {
+            if lack[i] > 0.0 {
+                *w += moved * (lack[i] / total_lack);
+            } else if spare[i] > 0.0 {
+                *w -= moved * (spare[i] / total_spare);
+            }
+        }
+    }
+    widths
+}
+
+#[cfg(test)]
+mod width_tests {
+    use super::{POSITION_COLUMNS, base_widths, fitted_widths};
+    use crate::theme::{Density, Theme, tokens};
+
+    #[test]
+    fn positions_table_gives_part_and_gives_spare_room_at_wide_windows() {
+        let t = tokens(Theme::Light, Density::Comfortable);
+        let width = 920.0_f32;
+        let base = base_widths(width, &t, &POSITION_COLUMNS);
+        // Gives (index 3) and Part (index 2) need more than base while Addresses (4) and Drawn on (7) are short.
+        let want = [60.0, 80.0, 220.0, 200.0, 50.0, 70.0, 70.0, 60.0];
+        let fitted = fitted_widths(width, &t, &POSITION_COLUMNS, &want);
+        assert!(fitted[2] > base[2], "Part grew: {} vs {}", fitted[2], base[2]);
+        assert!(fitted[3] > base[3], "Gives grew: {} vs {}", fitted[3], base[3]);
+        assert!(fitted[2] >= 220.0 && fitted[3] >= 200.0, "{fitted:?}");
     }
 }
