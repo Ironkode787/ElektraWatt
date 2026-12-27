@@ -97,9 +97,13 @@ pub(super) fn levels_section(
 /// sheet at 1920 × 1080 in every language (doc 16a §6.27), its numbers a count of wires or a cross-section ("2", "2.5").
 const CELLS: f32 = 0.8;
 
-/// The cell width scale for Connection points: compact below [`super::WIDE`], full at 2560 × 1440.
-fn cells_scale(window_width: f32) -> f32 {
-    if window_width >= super::WIDE { 1.0 } else { CELLS }
+/// The cell width scale for Connection points: `CELLS` below [`super::WIDE`] or when every cell fits; full at 2560 × 1440 when a cell would be cut.
+fn cells_scale(window_width: f32, cut: bool) -> f32 {
+    if window_width >= super::WIDE && cut {
+        1.0
+    } else {
+        CELLS
+    }
 }
 
 /// Connection points (doc 07 §5.4, picture P1): the All row, whose value typed is every pin's, then a row per piece, per
@@ -165,9 +169,38 @@ pub(super) fn connections_table(
     // breaks, at a space or after a dash ("Twin- / adereindhuls").
     let small = theme::font(&t.type_small);
     let strong = theme::font(&t.type_body_strong);
-    let scale = cells_scale(ui.ctx().content_rect().width());
+    let body = theme::font(&t.type_body);
+    let window_w = ui.ctx().content_rect().width();
+    let spacing = ui.spacing();
+    let col_scales: Vec<f32> = table
+        .columns
+        .iter()
+        .enumerate()
+        .map(|(c, (member, ty))| {
+            let base = super::tables::cell_width(&t, ty, CELLS);
+            let pad = match ty.inner() {
+                ew_viewmodel::ew_api::output::FieldType::Enum { .. } => {
+                    spacing.icon_width + spacing.icon_spacing + 2.0 * spacing.button_padding.x
+                }
+                _ => 2.0 * spacing.button_padding.x,
+            };
+            let cut = (0..table.rows.len()).any(|r| {
+                let raw = table.rows[r].get(c).map_or("", String::as_str);
+                let field = format!("{}[{r}].{member}", table.path);
+                let text = match ty.inner() {
+                    ew_viewmodel::ew_api::output::FieldType::Enum { .. } if !raw.is_empty() => {
+                        strings::field_choice_text("part", &field, raw)
+                    }
+                    _ => raw.to_owned(),
+                };
+                !text.is_empty() && components::text_width(ui, &text, body.clone()) > base - pad
+            });
+            cells_scale(window_w, cut)
+        })
+        .collect();
     let head_widths: Vec<f32> = (table.columns.iter())
-        .map(|(c, ty)| {
+        .zip(&col_scales)
+        .map(|((c, ty), &scale)| {
             let head = header(c);
             let word = (head.split_whitespace())
                 .flat_map(|w| w.split_inclusive('-'))
@@ -235,7 +268,7 @@ pub(super) fn connections_table(
                             &name,
                             ty,
                             (text, drawn),
-                            (scale, same.is_none().then_some(mixed)),
+                            (col_scales[c], same.is_none().then_some(mixed)),
                             &mut typed,
                         );
                     });
@@ -428,7 +461,8 @@ mod tests {
 
     #[test]
     fn connection_points_use_full_width_at_2560() {
-        assert_eq!(cells_scale(1920.0), CELLS);
-        assert_eq!(cells_scale(2560.0), 1.0);
+        assert_eq!(cells_scale(1920.0, true), CELLS);
+        assert_eq!(cells_scale(2560.0, false), CELLS);
+        assert_eq!(cells_scale(2560.0, true), 1.0);
     }
 }

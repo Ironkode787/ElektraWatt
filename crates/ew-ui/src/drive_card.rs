@@ -157,7 +157,8 @@ pub(crate) fn block(ui: &mut Ui, shell: &ShellModel, d: &DriveCard, events: &mut
         .ceil()
         .min(t.size_dialog_label);
     let rows = Rows { t: &t, label: widest };
-    let room = ui.available_width();
+    // `preview.rs`'s inset pads the left edge only; reserve matching room (and any scroll bar) on the right.
+    let room = (ui.available_width() - t.space_4 - ui.spacing().scroll.bar_width).max(0.0);
     let window_w = ui.ctx().content_rect().width();
     let column = column_width(room, t.space_6, window_w);
     let tiles = 3.0 * TILE.x + 2.0 * t.space_2;
@@ -210,12 +211,12 @@ pub(crate) fn block(ui: &mut Ui, shell: &ShellModel, d: &DriveCard, events: &mut
     if two {
         ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
-            ui.vertical(|ui| {
+            ui.allocate_ui_with_layout(Vec2::new(column, 0.0), Layout::top_down(Align::Min), |ui| {
                 ui.set_width(column);
                 left(ui, shell, &rows, d, events);
             });
             ui.add_space(t.space_6);
-            ui.vertical(|ui| {
+            ui.allocate_ui_with_layout(Vec2::new(column, 0.0), Layout::top_down(Align::Min), |ui| {
                 ui.set_width(column);
                 right(ui, &rows, d, events);
             });
@@ -267,9 +268,17 @@ impl Rows<'_> {
 /// whole word with "…" and whole in its tooltip (doc 16a §6.27), so that a long description never widens the column.
 fn list(ui: &mut Ui, salt: &str, name: egui::Id, shown: &str, rows: impl FnOnce(&mut Ui)) {
     let t = components::tokens(ui);
-    let width = ui.available_width();
     let s = ui.spacing();
-    let room = width - s.icon_width - s.icon_spacing - 2.0 * s.button_padding.x;
+    let pad = 2.0 * s.button_padding.x;
+    let width = (ui.available_width()
+        - if ui.ctx().content_rect().width() >= crate::parts_place::WIDE {
+            pad
+        } else {
+            0.0
+        })
+    .max(0.0);
+    let icon = s.icon_width.max(t.icon_sm);
+    let room = (width - icon - s.icon_spacing - pad).max(0.0);
     let cut = components::cut_after_word(ui, shown, &theme::font(&t.type_body), room);
     let combo = egui::ComboBox::from_id_salt(salt)
         .selected_text(cut.as_str())
