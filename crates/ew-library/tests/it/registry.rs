@@ -329,7 +329,11 @@ fn writes_are_canonical_and_a_killed_writer_leaves_the_old_generation() {
         version: "1.0.2",
         ..changed
     };
-    std::fs::write(dir.join("parts/10.9.jsonl"), after.replace("\"1.0.1\"", "\"1.0.2\"")).unwrap();
+    std::fs::write(
+        dir.join("parts/10.9.jsonl"),
+        after.replace("\"1.0.1\"", "\"1.0.2\""),
+    )
+    .unwrap();
     std::fs::write(dir.join("library.json.tmp-1"), "half").unwrap();
     let reader = f.open();
     let doc = reader

@@ -8,9 +8,7 @@ use crate::common;
 use std::collections::BTreeSet;
 
 use common::*;
-use ew_checks::messages::{
-    self, DEFAULT_LANGUAGE, LANGUAGES, format, has, hint, render, title,
-};
+use ew_checks::messages::{self, DEFAULT_LANGUAGE, LANGUAGES, format, has, hint, render, title};
 use ew_checks::rules;
 use ew_checks::rules::core::INTEGRITY;
 use ew_l10n::TextArg;

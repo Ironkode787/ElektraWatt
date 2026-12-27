@@ -40,21 +40,19 @@ fn the_reasons_a_part_does_not_fit_102f1() {
         .find(|(_, c)| c.item.part_number.as_str() == "EW-GEN-MCB-1")
         .map(|(_, c)| c.item.clone())
         .expect("the breaker");
-    assert_eq!(fit_report(&q, id, &own, true, &held).0, None, "its own breaker fits");
-    // Its clamps have sizes; the same breaker without them fits, and says that its clamp sizes are not given.
     assert_eq!(
-        fit_report(&q, id, &own, true, &|_| None),
-        (None, false)
+        fit_report(&q, id, &own, true, &held).0,
+        None,
+        "its own breaker fits"
     );
+    // Its clamps have sizes; the same breaker without them fits, and says that its clamp sizes are not given.
+    assert_eq!(fit_report(&q, id, &own, true, &|_| None), (None, false));
     let mut bare = own.clone();
     bare.cp_pattern = pattern(&own, |cp| {
         cp.csa_min = None;
         cp.csa_max = None;
     });
-    assert_eq!(
-        fit_report(&q, id, &bare, true, &|_| None),
-        (None, true)
-    );
+    assert_eq!(fit_report(&q, id, &bare, true, &|_| None), (None, true));
     // A part of another kind names both kinds.
     let contactor: Part = q
         .parts()

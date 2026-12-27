@@ -13,8 +13,8 @@ use std::fmt::Debug;
 
 use common::*;
 use ew_commands::commands::{
-    DeleteConnections, ExchangeSymbol, MoveReps, PlaceBlackBox, PlaceSymbol, PlaceTarget,
-    SetProjectSettings, TerminalSpec,
+    DeleteConnections, ExchangeSymbol, MoveReps, PlaceBlackBox, PlaceSymbol, PlaceTarget, SetProjectSettings,
+    TerminalSpec,
 };
 use ew_commands::{AnyCommand, CmdError, Engine};
 use ew_ids::{Id, Uuid};

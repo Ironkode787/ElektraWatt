@@ -147,10 +147,7 @@ fn a_record_kind_has_its_name_beside_its_article_form() {
     );
     assert_eq!(name(Kind::Comment), ("comment".into(), "opmerking".into()));
     let [_, _, boxes] = ew_derive::text::record_words_named("structure_box");
-    assert_eq!(
-        both(boxes),
-        ("structure boxes".into(), "structuurkaders".into())
-    );
+    assert_eq!(both(boxes), ("structure boxes".into(), "structuurkaders".into()));
     assert_eq!(
         both(ew_derive::text::record(Kind::Part)),
         ("a part".into(), "een artikel".into())

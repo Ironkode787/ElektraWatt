@@ -10,8 +10,8 @@ use std::fmt;
 use std::path::Path;
 
 use ew_format::{
-    FilePath, FormatStep, KindStep, Limits, MIGRATIONS, Manifest, MigrationError, Migrations, lib_document_text,
-    lib_file, load_migrated, sha256,
+    FilePath, FormatStep, KindStep, Limits, MIGRATIONS, Manifest, MigrationError, Migrations,
+    lib_document_text, lib_file, load_migrated, sha256,
 };
 use ew_schema::{FORMAT, Kind, LibDocument, RELEASED_FORMATS, Sha256};
 use serde_json::{Value, json};
