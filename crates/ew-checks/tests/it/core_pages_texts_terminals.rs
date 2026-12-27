@@ -724,6 +724,9 @@ fn rds003_reports_a_letter_against_the_function_category() {
         (named("T", "101B1"), named("B", "101T1"), named("T", "1")),
         (0, 1, 1)
     );
+    // A dash in a name typed on the device parts no levels: only what follows its last is read, so a scheme of a
+    // person's own (`P-101`) is judged by the letter code.
+    assert_eq!(["P-101", "PB-3", "MCB-12", "LS-201"].map(|name| named("B", name)), [0; 4]);
     // A name that starts with more letters than a letter code has is a word: nothing is said of it, whatever letter it
     // was numbered by. One of three letters is a code.
     assert_eq!(
