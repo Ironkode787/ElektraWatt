@@ -143,10 +143,12 @@ pub(crate) fn too_many(what: ew_interop_api::LimitWhat, limit: usize) -> ImportE
 // CSV
 
 /// The separator of a CSV: of its first [`HEADER_SEARCH`] lines, the mark (`;` or `,`) that stands in more of them
-/// outside quotes; `;` on a tie. A quote opens a quoted cell only at the cell's start, as the reader has it.
+/// outside quotes. On a tie the first line that holds both decides: `,` where it has at least as many commas as
+/// semicolons, else `;`. A quote opens a quoted cell only at the cell's start, as the reader has it.
 fn csv_separator(text: &str) -> char {
-    let (mut commas, mut semicolons, mut lines) = (0usize, 0usize, 0usize);
-    let (mut comma, mut semicolon, mut quoted, mut starts) = (false, false, false, true);
+    // The commas and the semicolons of each line.
+    let mut lines = vec![(0usize, 0usize)];
+    let (mut quoted, mut starts) = (false, true);
     let mut chars = text.chars().peekable();
     while let Some(c) = chars.next() {
         if quoted {
@@ -155,25 +157,22 @@ fn csv_separator(text: &str) -> char {
             }
             continue;
         }
+        let last = lines.len() - 1;
         match c {
             '"' => quoted = starts,
-            ',' => comma = true,
-            ';' => semicolon = true,
-            '\n' => {
-                commas += usize::from(std::mem::take(&mut comma));
-                semicolons += usize::from(std::mem::take(&mut semicolon));
-                lines += 1;
-                if lines == HEADER_SEARCH {
-                    break;
-                }
-            }
+            ',' => lines[last].0 += 1,
+            ';' => lines[last].1 += 1,
+            '\n' if lines.len() == HEADER_SEARCH => break,
+            '\n' => lines.push((0, 0)),
             _ => {}
         }
         starts = matches!(c, ',' | ';' | '\n');
     }
-    commas += usize::from(comma);
-    semicolons += usize::from(semicolon);
-    if commas > semicolons { ',' } else { ';' }
+    let commas = lines.iter().filter(|l| l.0 > 0).count();
+    let semicolons = lines.iter().filter(|l| l.1 > 0).count();
+    let both = lines.iter().find(|l| l.0 > 0 && l.1 > 0);
+    let comma = commas > semicolons || commas == semicolons && both.is_some_and(|l| l.0 >= l.1);
+    if comma { ',' } else { ';' }
 }
 
 /// The separator and the records (line, cells) of CSV text: UTF-8, an optional byte-order mark, `,` or `;`, fields
@@ -424,9 +423,11 @@ pub fn read_rows(
     Ok(rows)
 }
 
-/// Which of `rows` is the header: of the first [`HEADER_SEARCH`], the one that holds most of `names` (trimmed, case
-/// aside; the earliest on a tie); where none holds any, the first with more than half as many filled cells as the
-/// fullest of them, which passes over a title and still takes a header with an unnamed column.
+/// Which of `rows` is the header, the row of column names: of the first [`HEADER_SEARCH`], the one that holds most of
+/// `names` (trimmed, case aside; the earliest on a tie). Where none holds any, the fullest (the earliest on a tie),
+/// which passes over a title. A single word that holds a figure (`-K1`, `12`, `A-1`) is a value and no column name:
+/// where the fullest row holds one, it is data below names that lack a column, and the header is the nearest row above
+/// it that is more than half as full and holds none.
 fn header_row(rows: &[TableRow], names: &[&str]) -> Option<usize> {
     let head = &rows[..rows.len().min(HEADER_SEARCH)];
     let fold = |t: &str| t.trim().to_lowercase();
@@ -447,7 +448,18 @@ fn header_row(rows: &[TableRow], names: &[&str]) -> Option<usize> {
         .map(|r| r.cells.iter().filter(|c| !c.shown().trim().is_empty()).count())
         .collect();
     let fullest = filled.iter().copied().max()?;
-    filled.iter().position(|f| 2 * f > fullest)
+    let at = filled.iter().position(|f| *f == fullest)?;
+    let holds_value = |r: &TableRow| {
+        (r.cells.iter().map(|c| c.shown().trim()))
+            .any(|t| t.contains(|c: char| c.is_ascii_digit()) && !t.contains(char::is_whitespace))
+    };
+    if !holds_value(&head[at]) {
+        return Some(at);
+    }
+    let names_above = (0..at)
+        .rev()
+        .find(|&i| 2 * filled[i] > fullest && !holds_value(&head[i]));
+    Some(names_above.unwrap_or(at))
 }
 
 /// Whether `row` is the header again.
@@ -570,6 +582,14 @@ mod tests {
             ("only a header", "a;b\n", &[], 1, &["a", "b"], &[]),
             ("a fuller title and the names", "List;-X1;;\nStrip;Terminal\n-X1;1\n", &["strip", "TERMINAL", ""], 2,
                 &["Strip", "Terminal"], &[(3, &["-X1", "1"])]),
+            ("a title over half of the columns", "Project;Demo;Kast 1;;\nTag;Artikel;;Ort;Text\n-K1;A-1;x;hall;pump\n",
+                &[], 2, &["Tag", "Artikel", "", "Ort", "Text"], &[(3, &["-K1", "A-1", "x", "hall", "pump"])]),
+            ("a title one cell short", "Project;Demo;Kast 1;\nTag;Artikel;Ort;Text\n-K1;A-1;hall;pump\n",
+                &[], 2, &["Tag", "Artikel", "Ort", "Text"], &[(3, &["-K1", "A-1", "hall", "pump"])]),
+            ("names with a figure under a title", "Project;Demo;Kast;\nText 1;Text 2;3D macro;Text 4\n-K1;a;b;c\n",
+                &[], 2, &["Text 1", "Text 2", "3D macro", "Text 4"], &[(3, &["-K1", "a", "b", "c"])]),
+            ("a comma file with a semicolon in every line", "Part;no,Maker,Note\nA-1,Acme,x; y\n",
+                &[], 1, &["Part;no", "Maker", "Note"], &[(2, &["A-1", "Acme", "x; y"])]),
         ];
         for (what, text, names, line, headers, rows) in cases {
             let t = sheet(text, names).unwrap();
