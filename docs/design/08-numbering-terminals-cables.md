@@ -364,8 +364,9 @@ pub enum CableFit { Fits, ShieldFree, Thinner, NoSize, Skip(CableShort) }
 8. **The shield's wire** is known by its core, where it has or was given one that is a shield. Without a core, **a wire
    with an end at a pin or a terminal named SH, with or without a number, or SHIELD counts as the shield's only where
    its potential is said to be protective earth (PE) or functional earth (FE).** Every other wire, a potential that says
-   nothing included, is not the shield's, so `ShieldFree` asks the person, as it does for a clamp named S1. No other
-   place reads that name. `assign_cores` asks `core_needs`: it gives the shield's wire the free shield, then N the blue
+   nothing included, is not the shield's, so `ShieldFree` asks the person, as it does for a clamp named S1. The form
+   says under Cores of each wire at such a name that it is on no PE, until its row takes a shield of the type. No
+   other place reads that name. `assign_cores` asks `core_needs`: it gives the shield's wire the free shield, then N the blue
    core, a protective conductor the green-yellow one, and the others what is left. A wire on PE that nothing names a
    shield's is a PE wire.
 9. **A device's lead** keeps its own proposal (`lead_proposal`, by the pins' colours), and rules 1 to 5 do not bind it:

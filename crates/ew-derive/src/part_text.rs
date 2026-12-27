@@ -352,6 +352,32 @@ fn is_shield_wire(q: &Q, partition: &crate::Partition, conn: &ew_schema::Connect
     end_is_shield_named(q, &conn.a) || end_is_shield_named(q, &conn.b)
 }
 
+/// The pin or terminal named `SH` or `SHIELD` that the wire `conn` ends at, by its tag (`-X1:SH9`, `-M1:SH`), where
+/// that name does not make it the shield's wire: it is no core yet and nothing says its potential is PE or FE (doc 08
+/// §7.2.1 rule 8). It is given a core like any other wire, so the Cable form names it.
+pub fn shield_end_off_earth(q: &Q, conn: Id<ew_schema::Connection>) -> Option<String> {
+    let partition = q.get::<crate::PotentialPartition>(());
+    let connections = q.connections();
+    let conn = connections.get(conn)?;
+    if matches!(conn.kind, ew_schema::ConnectionKind::Core(_)) || is_shield_wire(q, &partition, conn) {
+        return None;
+    }
+    let end = [&conn.a, &conn.b]
+        .into_iter()
+        .find(|e| end_is_shield_named(q, e))?;
+    let ew_schema::Endpoint::Cp(f, idx) = end else {
+        return None;
+    };
+    let cp = crate::CpRef::new(*f, *idx);
+    // A terminal by its strip and number, without the clamp's letter.
+    let terminal = crate::cp_device(q, cp)
+        .filter(|(d, _)| q.devices().get(*d).is_some_and(|d| d.aspects.terminal.is_some()));
+    Some(terminal.map_or_else(
+        || crate::cp_label(q, cp),
+        |(d, level)| crate::short_names(q)(d, level),
+    ))
+}
+
 /// Whether a conductor of type `t` is a protective conductor, the one a green-yellow core and colour are for: PE or
 /// PEN, never a functional earth.
 pub fn is_protective(t: &ew_schema::PotentialType) -> bool {

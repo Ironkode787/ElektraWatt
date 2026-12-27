@@ -172,6 +172,7 @@ form-cable-type-note = Such as 3G1.5 (the last core green-yellow) or 4X0.75 for 
 form-cable-kind = Cable type
 form-cable-no-part = No part: the size entered below
 form-cable-cores = Cores
+form-cable-shield-off-earth = { $p0 } is on no PE, so its wire counts as a core. If it is the shield's, choose a shielded type and give it { $p1 }, or put it on PE first.
 form-cable-wire = Wire
 form-cable-core = Core
 form-bus-cable-length = Length (m)

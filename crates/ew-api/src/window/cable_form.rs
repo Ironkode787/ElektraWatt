@@ -112,6 +112,8 @@ pub struct CableForm {
     pub under_drawn_wire: Option<Uuid>,
     /// The wires and the core each has or gets, in order.
     pub rows: Vec<(Uuid, String)>,
+    /// Per row, the pin or terminal of its wire named `SH` that is on no PE ([`ew_derive::shield_end_off_earth`]).
+    pub shield_ends: Vec<Option<String>>,
     /// That cable's length in metres as typed (`25`), for a new lead the length proposed (`2`, or the words of a length
     /// from the part), else empty (the form asks for it, as a bus line's does).
     pub length: String,
@@ -950,6 +952,9 @@ impl Session {
             cable,
             tag,
             rows: self.assign_cores(&cores, &rows),
+            shield_ends: (of_rows.iter())
+                .map(|w| ew_derive::shield_end_off_earth(&q, Id::from_uuid(*w)))
+                .collect(),
             length,
             pre_assembled: held.map_or_else(|| self.maker_made(wires, &type_text), |c| c.pre_assembled),
             type_text,

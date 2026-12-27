@@ -357,6 +357,35 @@ impl Area<State> {
         (form.action == CABLE_FROM_WIRES && typed.value == *proposed).then(|| note.clone())
     }
 
+    /// What the Cable form `form` says under its Cores of each wire at a pin or terminal named SH or SHIELD that is
+    /// on no PE, until its row names a shield of the type (doc 08 §7.2.1 rule 8).
+    pub(in crate::shell) fn cable_shield_notes(&self, form: &FormDialog) -> Vec<String> {
+        let ends = &self.state().shield_ends;
+        let (Some(project), Some(table)) = (&self.project, &form.table) else {
+            return Vec::new();
+        };
+        if ends.iter().all(|(_, end)| end.is_none()) {
+            return Vec::new();
+        }
+        let wires: Vec<Uuid> = ends.iter().map(|(w, _)| *w).collect();
+        let cable = wires.iter().find_map(|w| project.session.cable_of_wire(*w));
+        let typed = form.fields.iter().find(|f| f.name == "type");
+        let cores = typed
+            .and_then(|f| project.session.cable_type(cable, &wires, &f.value))
+            .map(|(cores, _)| cores)
+            .unwrap_or_default();
+        // The shield by the name the chosen type gives it; a type without one has the starter parts' name.
+        let shield = (cores.iter().find(|c| c.shield)).map_or("SHIELD", |c| &c.core);
+        (table.rows.iter().zip(ends))
+            .filter_map(|(row, (_, end))| {
+                let given = row.cells.first().map_or("", |c| c.trim());
+                let end = end.as_ref()?;
+                (!cores.iter().any(|c| c.shield && c.core == given))
+                    .then(|| strings::format(key!("form-cable-shield-off-earth"), &[end, shield]))
+            })
+            .collect()
+    }
+
     /// Why the wire `wire` has the cross-section it has, in the words of its Cross-section row; `None` where it is set
     /// by hand.
     fn size_words(&self, wire: Uuid) -> Option<String> {
@@ -761,6 +790,7 @@ impl Area<State> {
                 };
                 self.state_mut().cable_other = cable_other;
                 self.state_mut().size_from = size_from;
+                self.state_mut().shield_ends = row_wires.into_iter().zip(form.shield_ends).collect();
                 self.state_mut().tick_set = false;
                 self.read_without_gland();
                 self.open_dialog(Dialog::Form(dialog))

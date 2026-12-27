@@ -166,6 +166,7 @@ form-cable-type-note = Zoals 3G1.5 (de laatste ader groen-geel) of 4X0.75 voor e
 form-cable-kind = Kabeltype
 form-cable-no-part = Geen artikel: de maat hieronder
 form-cable-cores = Aders
+form-cable-shield-off-earth = { $p0 } ligt niet op PE, dus de draad ervan telt als ader. Is dit de draad van de afscherming, kies dan een afgeschermd type en geef hem { $p1 }, of leg hem eerst op PE.
 form-cable-wire = Draad
 form-cable-core = Ader
 form-bus-cable-length = Lengte (m)

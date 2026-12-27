@@ -1659,3 +1659,34 @@ fn a_form_that_gives_a_cable_another_part_says_which_cores_changed() {
     let said = toasts(&s);
     assert!(said.contains("takes the cores of its part"), "{said}");
 }
+
+/// FT-2830: a wire at a terminal SH9 that is on no PE counts as a core. The form says so under Cores, of that wire
+/// alone and not of the one on PE, until its row takes the shield.
+#[test]
+fn a_shield_end_on_no_pe_is_named_under_cores() {
+    let tmp = Tmp::new("proposal-shield-off-earth");
+    let mut s = tmp.sample_in(Mode::Gui, true, "103");
+    let wires = motor_five_wires(&mut s, &tmp);
+    rename_terminal(&mut s, "-X1031:U", "SH9");
+    select_ids(&mut s, &wires);
+    done(&mut s, "cable.from_wires", json!({}));
+    assert_eq!(
+        s.form_table_note(&form(&s), None),
+        [
+            "-X1031:SH9 is on no PE, so its wire counts as a core. If it is the shield's, choose a shielded type and \
+          give it SHIELD, or put it on PE first."
+        ]
+    );
+    s.set_form_field("type", "EW-GEN-CBL-25");
+    let f = form(&s);
+    let rows = &f.table.as_ref().expect("cores table").rows;
+    let row = rows
+        .iter()
+        .position(|r| r.key.contains("SH9"))
+        .expect("the row of SH9");
+    s.set_form_table_cell(row, Some(0), "SHIELD");
+    assert!(
+        s.form_table_note(&form(&s), None).is_empty(),
+        "its wire has the shield"
+    );
+}

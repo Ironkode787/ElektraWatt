@@ -93,6 +93,10 @@ impl Whole {
     pub(in crate::shell) fn cable_part_note(&self, form: &crate::shell::FormDialog) -> Option<String> {
         self.lens::<schematic::State>().cable_part_note(form)
     }
+    /// schematic's `cable_shield_notes`.
+    pub(in crate::shell) fn cable_shield_notes(&self, form: &crate::shell::FormDialog) -> Vec<String> {
+        self.lens::<schematic::State>().cable_shield_notes(form)
+    }
     /// schematic's `cable_size_note`.
     pub(in crate::shell) fn cable_size_note(&self, form: &crate::shell::FormDialog) -> Option<String> {
         self.lens::<schematic::State>().cable_size_note(form)
