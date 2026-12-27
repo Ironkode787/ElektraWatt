@@ -317,8 +317,11 @@ pub(super) fn can_undo(m: &Whole) -> Result<(), Text> {
     if m.lens::<parts::State>().symbol_editor().is_none() {
         writable(m)?;
     }
-    // Something in flight on the pointer is put away by Undo even before the first step.
-    if m.can_undo() || (m.lens::<parts::State>().symbol_editor().is_none() && m.tool_in_flight()) {
+    // Something in flight on the pointer, and a text held in a field, is put away by Undo even before the first step.
+    if m.can_undo()
+        || m.typed().is_some()
+        || (m.lens::<parts::State>().symbol_editor().is_none() && m.tool_in_flight())
+    {
         Ok(())
     } else {
         Err(key!("reason-nothing-to-undo").into())

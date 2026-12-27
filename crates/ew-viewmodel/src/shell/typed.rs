@@ -874,9 +874,9 @@ impl Whole {
 }
 
 impl Whole {
-    /// Before `action` with `params` runs: the held text is given, unless the action leaves it held or settles it itself
-    /// (T2), and a way out that stopped starts over at any other action (W4). `false` where a way out does not run: the
-    /// give asked a question of its own, which is answered first.
+    /// Before `action` with `params` runs: the held text is given, unless the action leaves it held, settles it itself or
+    /// puts it away (T2), and a way out that stopped starts over at any other action (W4). `false` where a way out does
+    /// not run: the give asked a question of its own, which is answered first.
     pub(super) fn before_action(&mut self, action: &str, params: &Value) -> bool {
         let Some(meta) = actions::find(action).filter(|a| !a.keeps_typed) else {
             return true;
@@ -893,7 +893,9 @@ impl Whole {
             return true;
         }
         let dialog = self.dialog_gen;
-        self.give_typed();
+        if self.put_away_by(action).is_none() {
+            self.give_typed();
+        }
         if self.dispatch_depth == 0 {
             // What the give said is not what the action says ([`ShellModel::run_said`]).
             let newest = self.notes.entries().next().map(|n| n.serial);
@@ -903,6 +905,13 @@ impl Whole {
             }
         }
         !(meta.leaves_project && self.dialog.is_some() && self.dialog_gen != dialog)
+    }
+
+    /// The field whose text `action` puts away instead of running (T9): Undo, chosen as a command of its own and not
+    /// run as a step of another action, while a field holds a text, being typed or refused.
+    pub(super) fn put_away_by(&self, action: &str) -> Option<Field> {
+        let chosen = action == "edit.undo" && self.dispatch_depth == 0;
+        chosen.then(|| self.typed().map(|t| t.field.clone())).flatten()
     }
 
     /// The held text that `action` with `params` is the own one of ([`Field::is_own`]), by its place among them. An action

@@ -1296,6 +1296,7 @@ impl ShellModel {
             return Outcome::refused(key!("reason-dialog-open"));
         }
         let held = self.owned_typed(action, params).map(|at| self.typed.remove(at));
+        let put_away = self.put_away_by(action);
         let slot = self.dispatch_log.as_mut().map(|log| {
             log.push(DispatchEntry {
                 action: action.to_owned(),
@@ -1324,7 +1325,10 @@ impl ShellModel {
         let behind = (!parts::parts_place::belongs_to_parts(action))
             .then(|| self.lens::<parts::State>().behind_parts())
             .flatten();
-        let outcome = self.dispatch_unlogged(action, params);
+        let outcome = match &put_away {
+            Some(field) => self.drop_typed(field),
+            None => self.dispatch_unlogged(action, params),
+        };
         if let Some(held) = held {
             self.settle_typed(held, params, &outcome);
         }

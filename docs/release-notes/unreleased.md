@@ -178,3 +178,4 @@ change here.
 - behaviour-change: EW-FL-014 and the tube list's Location change column now print "no location" ("geen locatie" in Dutch) for an end without a location instead of an empty place.
 - behaviour-change: On the starter single-acting cylinder symbol, a cylinder's size printed without a function text now stands clear of the port label and the cylinder's lower edge.
 - behaviour-change: Add hole here… and Place cable glands now refuse a centre such as `1,000` where it reads two ways, as other lengths do, and Place cable glands places nothing for a value it cannot read. The sizes of a fitting's further tubes in Parts and the arrow keys in a number field of the symbol editor follow the same rule, and an angle no longer takes `1e2`.
+- behaviour-change: Undo while a field holds a text, also one the field refused, now only puts that text away. It left a refused text standing and undid the step before it.

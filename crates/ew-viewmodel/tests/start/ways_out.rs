@@ -471,10 +471,10 @@ fn a_text_whose_row_is_gone_is_refused_in_words_and_stays() {
     s.shutdown();
 }
 
-/// Undo with a text held gives it and takes it back: one step, the project as before the typing, and Redo brings the
-/// text (doc 16 §4.9.4). A command chosen twice finds nothing held the second time.
+/// Undo with a text held, being typed or refused, puts that text away and steps no history (doc 16 §4.9.1, T9): the
+/// step before it stands. A command chosen twice finds nothing held the second time.
 #[test]
-fn undo_after_typing_is_one_step_and_redo_brings_the_text() {
+fn undo_with_a_text_held_puts_it_away_and_steps_nothing() {
     let tmp = Tmp::new("ways-out-undo");
     let mut s = tmp.sample_in(Mode::Gui, true, "102");
     let field = Field::TableCell {
@@ -488,8 +488,15 @@ fn undo_after_typing_is_one_step_and_redo_brings_the_text() {
     assert_eq!(title_of_101(&s), before);
     assert!(!s.is_dirty(), "as before the typing");
     assert_eq!(s.typed(), None);
-    done(&mut s, "edit.redo", json!({}));
-    assert_eq!(title_of_101(&s), "Hall 2");
+    s.type_text(field.clone(), "Hall 2", "Title");
+    s.give_typed();
+    let name = name_of_f1(&mut s);
+    s.type_text(name, "-102S1", "Name");
+    s.give_typed();
+    assert!(s.typed().is_some_and(|t| t.refused.is_some()), "a name taken");
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(s.typed(), None, "the refused text is put away");
+    assert_eq!(title_of_101(&s), "Hall 2", "and the step before it stands");
     s.type_text(field, "Hall 3", "Title");
     let steps = s.recorded_commands().len();
     for _ in 0..2 {

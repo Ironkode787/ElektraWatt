@@ -4,6 +4,7 @@
 //! The walk of doc 16 §4.9.6: a text typed in each kind of field the window has ([`FieldKind::ALL`]), its field on
 //! screen or taken off it in every way its surface can be, then every way out of the project (the rows of the action
 //! table that say so) and Save. The text is in its place, or it is still held; nothing closed without a question.
+//! Escape and Undo put it away.
 
 use std::path::{Path, PathBuf};
 
@@ -472,6 +473,7 @@ fn walk(kind: FieldKind) {
         }
     }
     escape_discards(&mut h, kind, on, &way, last);
+    undo_puts_away(&mut h, kind, &way, last);
     if let Some(refused) = way.refused {
         refused_stops_once(&mut h, kind, &way, refused, &files);
     }
@@ -506,6 +508,35 @@ fn escape_discards(h: &mut Window, kind: FieldKind, on: On, way: &Way, last: Opt
         match texts {
             Some(texts) => assert_eq!(drawn_texts(h), texts, "{at}: no text is made"),
             None => assert_eq!(enter(h, way, false, &at), before, "{at}: the old value"),
+        }
+    }
+}
+
+/// Undo puts a held text away, being typed or refused, and steps no history (T9): neither the project's nor a
+/// drawing's.
+fn undo_puts_away(h: &mut Window, kind: FieldKind, way: &Way, last: Option<&str>) {
+    let steps = |h: &Window| {
+        let shell = h.state().shell();
+        (shell.revision(), shell.symbol_editor().map(|_| drawn_texts(h)))
+    };
+    let other = way.good.iter().find(|g| Some(**g) != last).expect("another text");
+    for (refuses, text) in [(false, Some(*other)), (true, way.refused)] {
+        let Some(text) = text else { continue };
+        let at = format!("{kind:?} Undo of {text}");
+        let before = enter(h, way, refuses, &at);
+        retype(h, text);
+        if refuses {
+            h.state_mut().shell_mut().give_typed();
+            h.run_ok();
+        }
+        let was = steps(h);
+        dispatch(h, "edit.undo", json!({}));
+        h.run_ok();
+        assert_eq!(h.state().shell().typed(), None, "{at}: put away");
+        assert_eq!(steps(h), was, "{at}: no step");
+        // A text made on the drawing has no field that shows it again: the drawing's texts stand above.
+        if kind != FieldKind::DrawnText {
+            assert_eq!(enter(h, way, refuses, &at), before, "{at}: the old value");
         }
     }
 }
