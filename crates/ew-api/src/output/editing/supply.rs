@@ -446,7 +446,7 @@ fn source_words(q: &Q, x: Id<ew_schema::ExternalRef>) -> Option<(String, String)
 }
 
 /// The number a terminal's clamp is printed with: `L1` of `-X1:L1/a`.
-fn terminal_number(label: &str) -> &str {
+pub fn terminal_number(label: &str) -> &str {
     let clamp = label.rsplit(':').next().unwrap_or_default();
     clamp.split('/').next().unwrap_or_default()
 }

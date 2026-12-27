@@ -475,6 +475,50 @@ fn a_breaker_and_a_second_source_change_no_return() {
     s.shutdown();
 }
 
+/// A placement asks a free point's own name where no potential names it. A power supply's `+1` and `-1` join no free
+/// terminal of the other pole, whichever of the two is placed, and each joins a terminal of its own pole.
+#[test]
+fn a_placement_asks_a_free_points_own_name() {
+    let psu = json!({ "part": SUPPLY });
+    // The wires the page has after a click with the armed tool at grid index `k`.
+    let wired = |s: &mut ShellModel, k| {
+        let p = grid_point(s, k);
+        cursor(s, p);
+        done(s, "canvas.activate", json!({}));
+        tables(s).connections.len()
+    };
+    let mut wrong = Vec::new();
+    for (names, wires) in [(["0V", "24V"], 0), (["24V", "0V"], 2)] {
+        // The supply over two standing terminals, under its +1 and its -1.
+        let tmp = Tmp::new(&format!("voltage-own-name-supply-{}", names[0]));
+        let mut s = project(&tmp);
+        strip(&mut s, &names, (30, 30), (4, 0), 0);
+        done(&mut s, "tool.place", json!({}));
+        done(&mut s, "place.pick", psu.clone());
+        let got = wired(&mut s, (30, 16));
+        if got != wires {
+            wrong.push(format!("the supply over {names:?}: {got} wires"));
+        }
+        s.shutdown();
+
+        // A row of two terminals under the standing supply, under its +1 and its -1: each takes its own name.
+        let tmp = Tmp::new(&format!("voltage-own-name-row-{}", names[0]));
+        let mut s = project(&tmp);
+        place(&mut s, &psu, (30, 16));
+        done(&mut s, "strip.new", json!({"letter": "X"}));
+        done(&mut s, "tool.place", json!({}));
+        let terminals = json!({"designation": names[0], "names": [names[1]], "count": 2, "spacing": 4,
+                               "strip": "-?X?", "part": "EW-GEN-TRM-1"});
+        done(&mut s, "place.pick", terminals);
+        let got = wired(&mut s, (30, 30));
+        if got != wires {
+            wrong.push(format!("{names:?} under the supply: {got} wires"));
+        }
+        s.shutdown();
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
 /// What joins the two places.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Join {

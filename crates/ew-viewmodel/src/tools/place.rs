@@ -434,6 +434,7 @@ impl PlaceTool {
                 GhostCp {
                     symbol_cp: cp.symbol_cp,
                     designation: cp.designation.clone(),
+                    own_name: None,
                     at: super::ip::pin_point(tables, (pos.0 + o.0, pos.1 + o.1)),
                     dir: orient_dir(self.orient, cp.dir),
                     connected: false,
@@ -458,10 +459,14 @@ impl PlaceTool {
         let laid = self.row_from(cx, first);
         let connects = self.autoconnect && !self.suppressed && steps == 0;
         let mut found: Vec<((i64, i64), Proposals)> = Vec::with_capacity(laid.len());
-        for pos in laid {
+        // A terminal's pins are named `1` and `2`: the terminal's own name says its conductor.
+        let names = self.row_names().map(Some).chain(std::iter::repeat_with(|| None));
+        for (pos, name) in laid.into_iter().zip(names) {
             let mut these = if connects {
+                let mut cps = self.ghost_cps(pos, &cx.page.tables);
+                cps.iter_mut().for_each(|c| c.own_name.clone_from(&name));
                 proposals(
-                    &self.ghost_cps(pos, &cx.page.tables),
+                    &cps,
                     &cx.page.tables,
                     &[],
                     super::wire::drawing_area(cx),
@@ -722,27 +727,33 @@ impl PlaceTool {
     /// name; `None` where none does. After [`Self::propose`].
     fn unjoined_words(&self, tables: &PageTables) -> Option<String> {
         let (first, _) = self.landing?;
-        let mut next = match &self.target {
-            PlaceTarget::Terminal { designation, .. } => Some(self.designation_label(designation)),
-            _ => None,
-        };
-        let mut names = self.names.iter().rev();
+        let mut names = self.row_names();
         let mut said = Vec::new();
         for pos in std::iter::once(first).chain(self.row_rest.iter().map(|(pos, _)| *pos)) {
-            let cps = self.ghost_cps(pos, tables);
+            let (name, cps) = (names.next(), self.ghost_cps(pos, tables));
             for (pin, on) in pins_met(&cps, tables) {
                 let on = crate::describe::pin_in_sentence(&on.label);
-                said.push(match &next {
+                said.push(match &name {
                     Some(name) => strings::format(key!("place-on-pin-terminal"), &[name, &on]),
                     None => strings::format(key!("place-on-pin"), &[&pin.designation, &on]),
                 });
             }
-            next = next.map(|name| {
-                let given = names.next().cloned();
-                (given.or_else(|| next_designation(&name))).unwrap_or_else(|| "?".to_owned())
-            });
         }
         (!said.is_empty()).then(|| strings::format(key!("place-on-pins"), &[&said.join(", ")]))
+    }
+
+    /// The designation of each terminal the click lays, the first first, as the commits give them ([`Self::commit`]);
+    /// none for another target.
+    fn row_names(&self) -> impl Iterator<Item = String> + '_ {
+        let first = match &self.target {
+            PlaceTarget::Terminal { designation, .. } => Some(self.designation_label(designation)),
+            _ => None,
+        };
+        let mut given = self.names.iter().rev();
+        std::iter::successors(first, move |name| {
+            let next = given.next().cloned().or_else(|| next_designation(name));
+            Some(next.unwrap_or_else(|| "?".to_owned()))
+        })
     }
 
     /// The representations the ghost's body lies on and the wires its pins `cps` stand on, with the insertion point at

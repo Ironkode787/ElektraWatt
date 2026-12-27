@@ -14,8 +14,8 @@
 //! the v5 ID, which follows the minted function ID). A fluid port's hit is a fluid port and an electrical CP's an
 //! electrical CP, so on a fluid page autoconnect joins fluid ports with a fluid line; a contact's point (a
 //! switch, a push-button, a sensor) never takes a PLC output's pin, and a point that names a conductor (`N`, `PE`, `L1`,
-//! `0V`, a supply's `+`) never takes a point of a potential of another one, by the potential's type, else by its name
-//! ([`role_compatible`](ew_api::output::role_compatible)), nor do a terminal's two sides join two
+//! `0V`, a supply's `+`) never takes a point of another one, by that one's potential's type, else its name, else the
+//! point's own name ([`role_compatible`](ew_api::output::role_compatible)), nor do a terminal's two sides join two
 //! potentials of different names (a sensor joined to an output, a neutral to a phase); a valve's working port
 //! never takes another valve's exhaust port as a hit, nor the other way round (EW-FL-012's conflict:
 //! two valves stacked had their exhausts joined to the working ports), and an in-line fitting's port (a flow
@@ -46,7 +46,7 @@
 
 use ew_api::PotentialType;
 use ew_api::geometry::Dir;
-use ew_api::output::{PageTables, TableCp, TableRep, Uuid};
+use ew_api::output::{PageTables, TableCp, TableRep, Uuid, terminal_number};
 use ew_dl::EntityRef;
 use serde_json::{Value, json};
 
@@ -71,6 +71,8 @@ pub struct GhostCp {
     /// The pin's name as its device names it (the describe text names it): a part's or an existing function's, else
     /// the FnDef CP's.
     pub designation: String,
+    /// The name that says the point's conductor where the designation does not: a terminal's, whose pins are `1`, `2`.
+    pub own_name: Option<String>,
     /// Its point on the page.
     pub at: (i64, i64),
     /// The direction a wire leaves it.
@@ -310,7 +312,7 @@ fn may_join(cp: &GhostCp, q: &TableCp, tables: &PageTables, own: &[EntityRef]) -
         && !ew_api::output::ValvePort::conflict(q.valve_port, cp.valve_port)
         && !(cp.contact && q.plc_output)
         && !(cp.fitting && q.fitting)
-        && !other_conductor(&cp.designation, q, tables)
+        && !other_conductor(cp.own_name.as_deref().unwrap_or(&cp.designation), q, tables)
         && !cp.strip_tag.as_deref().is_some_and(|tag| {
             tables
                 .reps
@@ -423,38 +425,51 @@ pub fn on_off_sheet_segment(cps: &[GhostCp], tables: &PageTables) -> bool {
 }
 
 /// The conductor a connection point's designation or a potential's name stands for: `+` and `-` are a DC supply's
-/// pins, every other word what [`conductor_of_name`](ew_api::output::conductor_of_name) reads in it.
+/// pins, numbered too (`+1`, `-2`), every other word what [`conductor_of_name`](ew_api::output::conductor_of_name)
+/// reads in it.
 fn conductor(word: &str) -> Option<PotentialType> {
-    match word.trim() {
+    let word = word.trim();
+    match word.trim_end_matches(|c: char| c.is_ascii_digit()) {
         "+" => Some(PotentialType::LPlus),
-        "-" => Some(PotentialType::M),
-        word => ew_api::output::conductor_of_name(word).map(|(ptype, _)| ptype),
+        "-" | "\u{2212}" => Some(PotentialType::M),
+        _ => ew_api::output::conductor_of_name(word).map(|(ptype, _)| ptype),
     }
+}
+
+/// The name the page's point `q` bears itself: an interruption point's, a terminal's (`0V` of `-X1:0V/a`), else its
+/// pin's (`-` of `-G2:-#2`).
+fn own_name<'a>(q: &'a TableCp, tables: &'a PageTables) -> &'a str {
+    let rep = tables.reps.iter().find(|r| r.id == q.rep);
+    if let Some(ip) = rep.and_then(|r| r.ip.as_ref()) {
+        return &ip.name;
+    }
+    if q.side.is_some() {
+        return terminal_number(&q.label);
+    }
+    let pin = q.label.rsplit(':').next().unwrap_or_default();
+    pin.split('#').next().unwrap_or_default()
 }
 
 /// Whether a ghost CP designated `designation` would join the page's CP `q` of another conductor (a placement must not
 /// join a neutral pin to a phase because they stand near): the designation stands for a conductor ([`conductor`]), and
 /// the type of `q`'s potential, else its name, for one that does not go with it
-/// ([`role_compatible`](ew_api::output::role_compatible)). A fallback name is no conductor's, and neither is a signal's
-/// or an open type. A point that nothing reaches has no potential yet: an interruption point's own name says what it
-/// will carry.
+/// ([`role_compatible`](ew_api::output::role_compatible)). A signal's or an open type is no conductor's. Where nobody
+/// named the potential, or nothing reaches the point yet, the point's own name says what it will carry ([`own_name`]).
 fn other_conductor(designation: &str, q: &TableCp, tables: &PageTables) -> bool {
     use ew_api::output::stated_voltage;
-    let (ptype, name) = match &q.potential {
+    let (ptype, named) = match &q.potential {
         Some(p) => (p.ptype.clone(), (!p.fallback).then_some(p.name.as_str())),
-        None => {
-            let ip = (tables.reps.iter().find(|r| r.id == q.rep)).and_then(|r| r.ip.as_ref());
-            (None, ip.map(|ip| ip.name.as_str()))
-        }
+        None => (None, None),
     };
+    let name = named.unwrap_or_else(|| own_name(q, tables));
     // A pin's `24V` does not say AC or DC (a transformer's), so it goes with a potential of as many volts.
     if let Some((volts, None)) = stated_voltage(designation)
-        && name.and_then(stated_voltage).is_some_and(|(v, _)| v == volts)
+        && stated_voltage(name).is_some_and(|(v, _)| v == volts)
     {
         return false;
     }
     let there = match ptype {
-        None | Some(PotentialType::Signal | PotentialType::Undefined) => name.and_then(conductor).or(ptype),
+        None | Some(PotentialType::Signal | PotentialType::Undefined) => conductor(name).or(ptype),
         said => said,
     };
     matches!(
@@ -620,6 +635,7 @@ pub fn moved_cps(tables: &PageTables, delta: &dyn Fn(EntityRef) -> Option<(i64, 
         out.push(GhostCp {
             symbol_cp: u16::try_from(k).unwrap_or(u16::MAX),
             designation,
+            own_name: Some(own_name(cp, tables).to_owned()),
             at: super::ip::pin_point(tables, (cp.at.0 + d.0, cp.at.1 + d.1)),
             dir,
             connected: !cp.connections.is_empty() || cp.closed,
@@ -731,6 +747,7 @@ mod tests {
         GhostCp {
             symbol_cp,
             designation: (symbol_cp + 1).to_string(),
+            own_name: None,
             at,
             dir,
             connected: false,
@@ -867,6 +884,32 @@ mod tests {
                 proposals(&[g], &t, &[], AREA, 0).list.len(),
                 usize::from(joins),
                 "{designation}"
+            );
+        }
+        // A point nothing has reached says by its own name: a terminal's before its clamp, a pin's before its number.
+        for (designation, label, side, joins) in [
+            ("+", "-X1:0V", Some("field"), false),
+            ("+", "-X1:0V/a", Some("field"), false),
+            ("N", "-X1:24V", Some("field"), false),
+            ("+", "-X1:24V/a", Some("field"), true),
+            ("+1", "-G2:-", None, false),
+            ("+", "-G2:\u{2212}#2", None, false),
+            ("-2", "-G2:-1", None, true),
+            ("-1", "-K1:L1", None, false),
+            ("N", "-K1:A2", None, true),
+        ] {
+            let mut t = tables();
+            let mut target = cp(1, (0, 10 * G), Dir::Up, label);
+            target.side = side;
+            t.cps.push(target);
+            let g = GhostCp {
+                designation: designation.into(),
+                ..ghost(0, (0, 0), Dir::Down)
+            };
+            assert_eq!(
+                proposals(&[g], &t, &[], AREA, 0).list.len(),
+                usize::from(joins),
+                "{designation} to {label}"
             );
         }
         // A terminal between L1 above and N below joins one of them.
