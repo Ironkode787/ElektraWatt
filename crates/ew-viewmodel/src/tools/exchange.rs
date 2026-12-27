@@ -131,7 +131,6 @@ impl ExchangeTool {
         Box::new(ExchangeSymbol {
             rep: Id::from_uuid(self.rep.0),
             symbol: Id::from_uuid(self.shape.copy),
-            pin_map: None,
             copies: self.copies.clone(),
         })
     }

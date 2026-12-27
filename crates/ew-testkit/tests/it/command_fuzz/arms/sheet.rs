@@ -556,20 +556,6 @@ pub(super) fn rep_exchange_symbol(live: &Live, rng: &mut SplitMix64) -> Option<S
                 json!({"rep": rep.id, "symbol": symbol.id}),
             ))
         }
-        // The command refuses: an explicit CP map that names a symbol CP the symbol does not have.
-        4 => {
-            let symbol = rng.pick(&live.symbols)?;
-            let p = json!({"rep": rep.id, "symbol": symbol.id,
-                "pin_map": [{"symbol_cp": 60_000, "function_cp": 0}]});
-            Some(Step::cmd("rep.exchange_symbol", p))
-        }
-        // The command refuses: an explicit CP map that maps a symbol CP twice.
-        5 => {
-            let symbol = rng.pick(&live.symbols)?;
-            let p = json!({"rep": rep.id, "symbol": symbol.id,
-                "pin_map": [{"symbol_cp": 0, "function_cp": 0}, {"symbol_cp": 0, "function_cp": 1}]});
-            Some(Step::cmd("rep.exchange_symbol", p))
-        }
         // The symbol of another function definition or another of the same one (its own changes nothing). Either: a
         // connected function CP that the new symbol does not draw, and a symbol CP that has no counterpart by
         // designation, are refused (the generator does not model the CPs).
@@ -593,11 +579,7 @@ pub(super) fn rep_exchange_symbol(live: &Live, rng: &mut SplitMix64) -> Option<S
             } else {
                 *rng.pick(&same)?
             };
-            let mut p = json!({"rep": rep.id, "symbol": symbol.id});
-            if rng.chance(5) {
-                let cp = rng.pick(&symbol.cps)?;
-                p["pin_map"] = json!([{"symbol_cp": cp, "function_cp": 0}]);
-            }
+            let p = json!({"rep": rep.id, "symbol": symbol.id});
             let (rep_id, symbol_id) = (rep.id.clone(), symbol.id.clone());
             Some(
                 Step::cmd("rep.exchange_symbol", p)

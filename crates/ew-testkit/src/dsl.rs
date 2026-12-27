@@ -505,27 +505,14 @@ impl<'s, S: CommandSink + ?Sized> Builder<'s, S> {
     }
 
     /// `rep.exchange_symbol` (FR-SYM-022): the representation `rep` is drawn by the symbol copy `symbol` from now
-    /// on. `pin_map` lists `(symbol CP, function CP)` pairs; `None` derives the map (by index for the same
-    /// function definition, else by designation).
+    /// on, its CP map derived (by index for the same function definition, else by designation).
     ///
     /// # Errors
     ///
     /// The command's error.
-    pub fn exchange_symbol(
-        &mut self,
-        rep: Id<Representation>,
-        symbol: Id<SymbolDef>,
-        pin_map: Option<&[(u16, u16)]>,
-    ) -> Result<()> {
-        let mut p = json!({"rep": rep, "symbol": symbol});
-        if let Some(map) = pin_map {
-            p["pin_map"] = Value::Array(
-                map.iter()
-                    .map(|(symbol_cp, function_cp)| json!({"symbol_cp": symbol_cp, "function_cp": function_cp}))
-                    .collect(),
-            );
-        }
-        self.run("rep.exchange_symbol", p).map(|_| ())
+    pub fn exchange_symbol(&mut self, rep: Id<Representation>, symbol: Id<SymbolDef>) -> Result<()> {
+        self.run("rep.exchange_symbol", json!({"rep": rep, "symbol": symbol}))
+            .map(|_| ())
     }
 
     /// The drawing setting `crossings` of `project.settings.set` (FR-CON-031): how crossing wires are drawn. `crossings`: `None` leaves the setting as

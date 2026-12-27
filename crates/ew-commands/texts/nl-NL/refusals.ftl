@@ -727,13 +727,9 @@ refusal-exchange-no-function = de representatie toont geen functie. Er is niets 
 refusal-exchange-ip = het symbool van een onderbrekingspunt kan niet worden gewisseld
 refusal-exchange-no-counterpart = het nieuwe symbool heeft aansluitpunt “{ $p0 }”, maar het apparaat heeft { $p1 }. Kies eerst het artikel van het apparaat, of kies een symbool met de aansluitpunten van het apparaat.
 refusal-exchange-out-of-range = het nieuwe symbool zou een aansluitpunt buiten het tekenbereik krijgen. Plaats de representatie dichter bij de oorsprong van de pagina.
-refusal-exchange-cp-connected = aansluitpunt { $p0 } van de functie is op deze pagina verbonden, maar het nieuwe symbool heeft dit aansluitpunt niet. Kies een symbool dat het wel heeft of geef `pin_map` op.
+refusal-exchange-cp-connected = aansluitpunt { $p0 } van de functie is op deze pagina verbonden, maar het nieuwe symbool heeft dit aansluitpunt niet. Kies een symbool dat het wel heeft.
 refusal-exchange-too-far = de wissel verplaatst een aansluitpunt te ver
 refusal-exchange-route-out-of-range = de wissel zou het verloop van { $p0 } buiten het tekenbereik verplaatsen. Verplaats de representatie eerst dichter bij de oorsprong van de pagina.
-refusal-exchange-no-symbol-cp = het nieuwe symbool heeft geen aansluitpunt { $p0 }
-refusal-exchange-no-function-cp = de functie heeft geen aansluitpunt { $p0 }
-refusal-exchange-cp-unmapped = aansluitpunt { $p0 } van het nieuwe symbool staat niet in de koppeling, maar zou als aansluitpunt { $p1 } van de functie worden getekend. Koppel het eerst.
-refusal-exchange-symbol-cp-twice = het aansluitpunt van het symbool wordt twee keer gekoppeld
 # rep.join_device.
 refusal-join-device-link = het apparaat van het symbool heeft een apparaatkoppeling met { $p0 }. Bij het samenvoegen zou die verloren gaan. Verwijder eerst de koppeling.
 refusal-join-same-device = het symbool hoort al bij apparaat { $p0 }. Kies een ander apparaat.

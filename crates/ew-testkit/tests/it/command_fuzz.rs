@@ -1933,7 +1933,7 @@ fn placement_steps(group: PlacementGroup) {
             let Some(Step::Cmd(c)) = (arm.build)(&live, &mut rng) else {
                 continue;
             };
-            let kind = ["from_part", "new_terminal", "steps", "pin_map"]
+            let kind = ["from_part", "new_terminal", "steps"]
                 .iter()
                 .find(|k| c.params.to_string().contains(&format!("\"{k}\"")))
                 .map_or(command, |k| match (command, *k) {

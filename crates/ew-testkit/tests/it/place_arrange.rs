@@ -997,9 +997,7 @@ fn the_new_dsl_verbs_send_the_parameters_of_their_commands() {
     b.place_new_terminal(page, symbol, pos, strip, "10", Some(30))
         .unwrap();
     b.move_steps(&[Id::from_uuid(pin_rep)], [1, -2]).unwrap();
-    b.exchange_symbol(Id::from_uuid(pin_rep), symbol, None).unwrap();
-    b.exchange_symbol(Id::from_uuid(pin_rep), symbol, Some(&[(0, 1), (1, 0)]))
-        .unwrap();
+    b.exchange_symbol(Id::from_uuid(pin_rep), symbol).unwrap();
     b.drawing(Some(Some("hops"))).unwrap();
     b.drawing(Some(None)).unwrap();
     let ip = IpEnd {
@@ -1069,49 +1067,44 @@ fn the_new_dsl_verbs_send_the_parameters_of_their_commands() {
     assert_eq!(at(5).0, "rep.exchange_symbol");
     assert_eq!(at(5).1, &json!({"rep": pin_rep.to_string(), "symbol": symbol}));
     assert_eq!(
-        at(6).1,
-        &json!({"rep": pin_rep.to_string(), "symbol": symbol,
-            "pin_map": [{"symbol_cp": 0, "function_cp": 1}, {"symbol_cp": 1, "function_cp": 0}]})
-    );
-    assert_eq!(
-        (at(7).0, at(7).1),
+        (at(6).0, at(6).1),
         (
             "project.settings.set",
             &json!({"member": "drawing", "value": {"crossings": "hops"}})
         )
     );
     assert_eq!(
-        (at(8).0, at(8).1),
+        (at(7).0, at(7).1),
         (
             "project.settings.set",
             &json!({"member": "drawing", "value": {"crossings": null}})
         )
     );
-    assert_eq!(at(9).0, "connection.draw_to_ip");
+    assert_eq!(at(8).0, "connection.draw_to_ip");
     assert_eq!(
-        at(9).1,
+        at(8).1,
         &json!({"a": {"cp": {"function": ip_function.to_string(), "idx": 1}}, "page": page,
             "route": [gp(3, 6), gp(6, 6)],
             "ip": {"symbol": symbol, "pos": gp(6, 6), "name": "24VDC-2", "direction": "source",
                 "star_source": true, "sort": 2}})
     );
-    assert_eq!(at(10).0, "connection.draw_to_ip");
-    assert_eq!(at(10).1["kind"], json!("wire"));
-    assert_eq!(at(10).1["ip"]["fndef"], json!(pin_rep.to_string()));
-    assert!(at(10).1.get("route").is_none(), "an empty route is not sent");
-    assert_eq!(at(11).0, "ip.arrange");
+    assert_eq!(at(9).0, "connection.draw_to_ip");
+    assert_eq!(at(9).1["kind"], json!("wire"));
+    assert_eq!(at(9).1["ip"]["fndef"], json!(pin_rep.to_string()));
+    assert!(at(9).1.get("route").is_none(), "an empty route is not sent");
+    assert_eq!(at(10).0, "ip.arrange");
     assert_eq!(
-        at(11).1,
+        at(10).1,
         &json!({"ips": [ip_function.to_string(), pin_rep.to_string()]})
     );
     assert_eq!(
-        at(12).1,
+        at(11).1,
         &json!({"ips": [pin_rep.to_string(), ip_function.to_string()], "set_sort": true})
     );
-    assert_eq!(at(13).0, "box.reshape");
+    assert_eq!(at(12).0, "box.reshape");
     assert_eq!(
-        at(13).1,
+        at(12).1,
         &json!({"rep": pin_rep.to_string(), "outline": [gp(0, 0), gp(6, 0), gp(6, 4), gp(0, 4)]})
     );
-    assert_eq!(at(14).1["cps"], json!([{"idx": 2, "pos": gp(3, 0), "dir": "up"}]));
+    assert_eq!(at(13).1["cps"], json!([{"idx": 2, "pos": gp(3, 0), "dir": "up"}]));
 }

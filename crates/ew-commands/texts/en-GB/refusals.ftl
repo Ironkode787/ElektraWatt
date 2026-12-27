@@ -730,13 +730,9 @@ refusal-exchange-no-function = the representation does not show a function. Ther
 refusal-exchange-ip = the symbol of an interruption point cannot be exchanged
 refusal-exchange-no-counterpart = the new symbol has connection point “{ $p0 }”, but the device has { $p1 }. Choose the device's part first, or choose a symbol with the connection points of the device.
 refusal-exchange-out-of-range = the new symbol would have a connection point outside the drawable range. Place the representation nearer the page origin.
-refusal-exchange-cp-connected = connection point { $p0 } of the function is connected on this page, but the new symbol does not have it. Choose a symbol that has it or specify `pin_map`.
+refusal-exchange-cp-connected = connection point { $p0 } of the function is connected on this page, but the new symbol does not have it. Choose a symbol that has it.
 refusal-exchange-too-far = the exchange moves a connection point too far
 refusal-exchange-route-out-of-range = the exchange would move the route of { $p0 } outside the drawable range. Move the representation nearer the page origin first.
-refusal-exchange-no-symbol-cp = the new symbol has no connection point { $p0 }
-refusal-exchange-no-function-cp = the function has no connection point { $p0 }
-refusal-exchange-cp-unmapped = connection point { $p0 } of the new symbol is not in the map, but would be drawn as connection point { $p1 } of the function. Map it first.
-refusal-exchange-symbol-cp-twice = the connection point of the symbol is mapped twice
 # rep.join_device.
 refusal-join-device-link = the representation's device has a device link with { $p0 }. Joining would remove the link. Remove the link first.
 refusal-join-same-device = the representation already belongs to device { $p0 }. Choose another device.

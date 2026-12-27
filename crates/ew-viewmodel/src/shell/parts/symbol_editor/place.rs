@@ -959,7 +959,6 @@ impl Area<State> {
         let command = ExchangeSymbol {
             rep: Id::from_uuid(rep),
             symbol,
-            pin_map: None,
             copies,
         };
         self.run_commit(&command)

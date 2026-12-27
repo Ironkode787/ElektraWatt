@@ -371,7 +371,6 @@ commands! {
     device::{BusSymbolAt, ConnectHint, HintCp, MoveHint, PlaceTarget, PortsTarget},
     drafting::{JunctionPlace, MarkerPlace, PartMove},
     drive::{ExtendsParam, SpeedParam},
-    exchange::{ExchangePin},
     fluid::{ClosureKindParam, ClosureParam, MediumParam, OccupancyParam, TubeField, ValveStateParam},
     form_edit::{FieldFromCell, GridAxis, PictureInCell},
     items::{

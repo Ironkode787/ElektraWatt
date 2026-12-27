@@ -297,7 +297,7 @@ fn examples() -> Vec<(&'static str, Value)> {
         (
             "rep.exchange_symbol",
             json!({"rep": REP_102F2.to_string(), "symbol": SYM_TWO.to_string(),
-                "pin_map": [{"symbol_cp": 0, "function_cp": 1}], "copies": [{"$k": "symbol"}]}),
+                "copies": [{"$k": "symbol"}]}),
         ),
         (
             "project.settings.set",

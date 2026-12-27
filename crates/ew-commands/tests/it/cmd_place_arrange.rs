@@ -13,7 +13,7 @@ use std::fmt::Debug;
 
 use common::*;
 use ew_commands::commands::{
-    DeleteConnections, ExchangePin, ExchangeSymbol, MoveReps, PlaceBlackBox, PlaceSymbol, PlaceTarget,
+    DeleteConnections, ExchangeSymbol, MoveReps, PlaceBlackBox, PlaceSymbol, PlaceTarget,
     SetProjectSettings, TerminalSpec,
 };
 use ew_commands::{AnyCommand, CmdError, Engine};
@@ -1356,15 +1356,7 @@ fn exchange(rep: Id<Representation>, symbol: Id<SymbolDef>) -> ExchangeSymbol {
     ExchangeSymbol {
         rep,
         symbol,
-        pin_map: None,
         copies: Vec::new(),
-    }
-}
-
-fn pin(symbol_cp: u16, function_cp: u16) -> ExchangePin {
-    ExchangePin {
-        symbol_cp,
-        function_cp,
     }
 }
 
@@ -1520,43 +1512,6 @@ fn exchange_matches_designations_ignoring_ascii_case() {
 }
 
 #[test]
-fn exchange_with_an_explicit_pin_map_stores_it_and_moves_the_routes() {
-    let mut e = engine(exchange_model(|_| {}));
-    let cmd = ExchangeSymbol {
-        rep: REP_L,
-        symbol: SYM_SHIFT,
-        pin_map: Some(vec![pin(0, 1), pin(1, 0)]),
-        copies: Vec::new(),
-    };
-    e.execute(&cmd).expect("rep.exchange_symbol");
-    let rep = row(&e, REP_L);
-    assert_eq!(rep.pin_map.as_slice(), &[entry(0, FN_L, 1), entry(1, FN_L, 0)]);
-    // Function CP 0 is drawn by symbol CP 1 at (10 mm, 10 mm), function CP 1 by symbol CP 0 at (10 mm, 0).
-    let l = l_at();
-    // The far ends (CPs nothing draws) stay where they are, with a dog-leg.
-    assert_eq!(
-        route_of(&e, CON_L0),
-        dog_leg_to(pt(0, l.y.0), pt(l.x.0 + MM10, l.y.0 + MM10), true)
-    );
-    assert_eq!(
-        route_of(&e, CON_L1),
-        dog_leg(pt(l.x.0 + MM10, l.y.0), pt(8 * G, l.y.0 + MM10), true)
-    );
-    // A partial map: the symbol CP it leaves out would draw its index default, function CP 1, by no decision of
-    // the map's: refused as the derived map refuses it, and nothing is written.
-    let mut e = engine(exchange_model(|_| {}));
-    let before = lines(e.model());
-    let cmd = ExchangeSymbol {
-        rep: REP_L,
-        symbol: SYM_SHIFT,
-        pin_map: Some(vec![pin(0, 0)]),
-        copies: Vec::new(),
-    };
-    invalid_at(e.execute(&cmd), "/pin_map");
-    assert_eq!(lines(e.model()), before);
-}
-
-#[test]
 fn exchange_refuses_a_connected_function_cp_that_the_new_symbol_does_not_draw() {
     let mut e = engine(exchange_model(|_| {}));
     let rev = e.model().rev();
@@ -1598,14 +1553,6 @@ fn exchange_refuses_an_unmatched_symbol_cp_that_names_a_function_cp() {
         "has connection point “3”, but the device has 1, 2.",
     );
     assert_eq!(e.model().rev(), rev);
-    // An explicit map settles it.
-    let cmd = ExchangeSymbol {
-        rep: REP_L,
-        symbol: SYM_LACK,
-        pin_map: Some(vec![pin(0, 0), pin(1, 1)]),
-        copies: Vec::new(),
-    };
-    e.execute(&cmd).expect("rep.exchange_symbol");
     // A symbol CP with no counterpart whose index default names no function CP is accepted.
     let mut e = engine(exchange_model(|_| {}));
     e.execute(&exchange(REP_L, SYM_WIDE))
@@ -1628,22 +1575,6 @@ fn exchange_rejections_write_nothing() {
     // Unknown representation, unknown symbol.
     not_found(e.execute(&exchange(id(0x3ff), SYM_TWO)));
     not_found(e.execute(&exchange(REP_L, id(0x6ff))));
-    // Bad entries of an explicit map, with their JSON Pointers.
-    let with_map = |entries: Vec<ExchangePin>| ExchangeSymbol {
-        rep: REP_L,
-        symbol: SYM_SHIFT,
-        pin_map: Some(entries),
-        copies: Vec::new(),
-    };
-    invalid_at(e.execute(&with_map(vec![pin(9, 0)])), "/pin_map/0/symbol_cp");
-    invalid_at(
-        e.execute(&with_map(vec![pin(0, 0), pin(1, 7)])),
-        "/pin_map/1/function_cp",
-    );
-    invalid_at(
-        e.execute(&with_map(vec![pin(0, 0), pin(0, 1)])),
-        "/pin_map/1/symbol_cp",
-    );
     assert_eq!(e.model().rev(), rev);
 }
 
