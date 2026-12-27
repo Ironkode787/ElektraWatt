@@ -731,7 +731,9 @@ fn a_core_is_named_the_same_in_messages_and_lists() {
     assert!(wire_numbers(&s).iter().any(|n| n == "-103W1 BN"));
     let colour = messages(&s, "EW-CORE-031");
     assert!(
-        colour.iter().any(|m| m.contains(" of core -103W1 BN is not valid.")),
+        colour
+            .iter()
+            .any(|m| m.contains(" of core -103W1 BN is not valid.")),
         "{colour:?}"
     );
 }

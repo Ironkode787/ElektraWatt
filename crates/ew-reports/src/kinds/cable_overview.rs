@@ -10,8 +10,8 @@ use ew_derive::{CpRef, DevicePartLines, Q, WireRecord, short_tag};
 use ew_ids::Id;
 use ew_mltext::{MlText, NaturalKey, natural_key};
 use ew_schema::{
-    Channel, Conductor, Connection, ConnectionKind, Csa, Device, Endpoint, Function, LengthSource, ReportBlock,
-    ReportKind,
+    Channel, Conductor, Connection, ConnectionKind, Csa, Device, Endpoint, Function, LengthSource,
+    ReportBlock, ReportKind,
 };
 
 use super::conn::{Wires, around, colour_cell, csa_cell, end_mltext, joined, tag_key, words_cell};
@@ -124,7 +124,13 @@ impl ReportKindDef for CableOverview {
                 .collect();
             cores.sort();
             for (_, id) in cores {
-                set.rows.extend(core_rows(q, *cable, id, &by_core, drawn.get(&id).map(|c| ends.drawn(q, c))));
+                set.rows.extend(core_rows(
+                    q,
+                    *cable,
+                    id,
+                    &by_core,
+                    drawn.get(&id).map(|c| ends.drawn(q, c)),
+                ));
             }
         }
         set

@@ -25,8 +25,8 @@ use ew_schema::{
 use ew_units::Dec3;
 
 use super::conn::{
-    Bridge, Wires, bridge_span_from_to, bridges, joined, measured_cell, put, terminal_designation, terminal_wired,
-    wires_by_cp, words_cell,
+    Bridge, Wires, bridge_span_from_to, bridges, joined, measured_cell, put, terminal_designation,
+    terminal_wired, wires_by_cp, words_cell,
 };
 use super::hole_table::surfaces_in_page_order;
 use super::parts::{part_number_cell, part_number_words};
@@ -877,7 +877,11 @@ fn heading_words(q: &Q, a: &StripAssembly, name: &ew_derive::Naming) -> Text {
 fn with_words(q: &Q, with: &[Id<Part>]) -> Option<Text> {
     let numbers: Vec<MlText> = with
         .iter()
-        .filter_map(|p| q.parts().get(*p).map(|c| part_number_words(c.item.part_number.as_str())))
+        .filter_map(|p| {
+            q.parts()
+                .get(*p)
+                .map(|c| part_number_words(c.item.part_number.as_str()))
+        })
         .collect();
     (!numbers.is_empty()).then(|| text!("cell-with", TextArg::Ml(joined(&numbers))))
 }

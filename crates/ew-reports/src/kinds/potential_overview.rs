@@ -160,10 +160,11 @@ fn potential_row(q: &Q, wires: &Wires, p: &Potential, pages: Vec<PageRef>) -> Ro
         sizes => csas_cell(q, sizes),
     };
     let kind = (flow.and_then(|e| e.ptype.as_ref())).map_or(Cell::Empty, |t| type_name(&t.value));
-    let voltage = (flow.and_then(|e| Some((e.voltage.as_ref()?, e.env.as_ref())))).map_or(Cell::Empty, |(v, env)| {
-        let ac_dc = env.and_then(|e| e.value.ac_dc.as_ref());
-        Cell::Ident(ew_derive::volts_text(v.value, ac_dc))
-    });
+    let voltage =
+        (flow.and_then(|e| Some((e.voltage.as_ref()?, e.env.as_ref())))).map_or(Cell::Empty, |(v, env)| {
+            let ac_dc = env.and_then(|e| e.value.ac_dc.as_ref());
+            Cell::Ident(ew_derive::volts_text(v.value, ac_dc))
+        });
     let class = attrs.circuit_class.as_ref().map_or(Cell::Empty, |c| {
         words_cell(&ew_derive::text::circuit_class(&c.value))
     });

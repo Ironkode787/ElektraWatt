@@ -110,7 +110,11 @@ fn bare_pin(q: &Q, p: PotentialId) -> bool {
 fn output_words(q: &Q, cp: CpRef) -> crate::Text {
     let tag = tag_of(q, cp.function);
     match ew_derive::output_at(q, cp) {
-        Some(o) => text!("fed-from-output", tag, ew_derive::volts_text(o.voltage, o.ac_dc.as_ref())),
+        Some(o) => text!(
+            "fed-from-output",
+            tag,
+            ew_derive::volts_text(o.voltage, o.ac_dc.as_ref())
+        ),
         None => text!("fed-from-output-unknown", tag),
     }
 }

@@ -315,7 +315,12 @@ fn a_dutch_projects_lists_say_ntb_of_a_part_not_known_yet() {
         );
     };
     stand_in(&mut s, &["-103W1"], "Motor cable", "replace_all");
-    stand_in(&mut s, &["tag:-X1021:1", "tag:-X1021:2"], "Grey terminal", "replace_all");
+    stand_in(
+        &mut s,
+        &["tag:-X1021:1", "tag:-X1021:2"],
+        "Grey terminal",
+        "replace_all",
+    );
     stand_in(&mut s, &["-102Q1"], "Relay", "replace_all");
     stand_in(&mut s, &["-101Q1"], "Cover", "append");
     stand_in(&mut s, &["-201M1"], "Cylinder", "replace_all");

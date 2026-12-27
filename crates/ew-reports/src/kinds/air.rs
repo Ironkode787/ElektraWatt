@@ -131,7 +131,9 @@ pub fn not_counted_text(q: &Q, a: &ActuatorAir) -> Option<Text> {
         NotCounted::NotSized(fields) => text!(
             "air-note-not-sized",
             ew_derive::part_fields::fields_arg(fields),
-            ew_l10n::TextArg::Ml(super::parts::part_number_words(&ew_derive::part_number(q, a.device)))
+            ew_l10n::TextArg::Ml(super::parts::part_number_words(&ew_derive::part_number(
+                q, a.device
+            )))
         ),
         NotCounted::NoCycles => text!("air-note-no-cycles"),
     })

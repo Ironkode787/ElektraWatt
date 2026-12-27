@@ -344,7 +344,10 @@ fn target_text(q: &Q, rec: &WireRecord, at: CpRef, names: &Names) -> MlText {
         text = ew_derive::map_ml(&text, |s| format!("{s} ({from})"));
     }
     if let Some(core) = rec.wire.core.and_then(|c| q.conductors().get(c)) {
-        let via = format!(" via {}", ew_derive::core_name(core, &|d, level| names.name(d, level)));
+        let via = format!(
+            " via {}",
+            ew_derive::core_name(core, &|d, level| names.name(d, level))
+        );
         ew_derive::map_ml(&text, |s| format!("{s}{via}"))
     } else {
         text
