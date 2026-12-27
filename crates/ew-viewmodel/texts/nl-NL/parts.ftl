@@ -655,6 +655,7 @@ parts-connections-level = Etage { $p0 }
 parts-connections-channels = Kanalen
 parts-connections-supply = Voeding
 parts-connections-none = Nog geen aansluitingen. Benoem ze in de cellen Aansluitingen van de delen hierboven.
+parts-connections-none-box = Nog geen aansluitingen. Voeg aansluitingen toe onder Op het schema hierboven.
 parts-connections-ports-only = De aansluitingen van dit artikel zijn poorten, voor slangen en niet voor draden. Ze staan onder Poorten.
 parts-connections-name-pins = Benoem de aansluitingen
 parts-connections-taken = De nieuwe aansluitingen { $p0 } kregen de waarden die gelijksoortige aansluitingen gemeen hebben. Controleer ze aan de hand van het datablad.

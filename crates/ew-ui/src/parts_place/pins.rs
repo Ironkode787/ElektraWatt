@@ -147,13 +147,12 @@ pub(super) fn connections_table(
     let header = |c: &str| super::tables::column_head(table.path, c);
     if table.rows.is_empty() {
         // No pin yet: where pins come from, and the way there for a part drawn as pieces.
-        ui.add(
-            egui::Label::new(
-                RichText::new(strings::text(key!("parts-connections-none")))
-                    .color(t.text_secondary.color32()),
-            )
-            .wrap(),
-        );
+        let none = if d.drawn_as_pieces() {
+            key!("parts-connections-none")
+        } else {
+            key!("parts-connections-none-box")
+        };
+        ui.add(egui::Label::new(RichText::new(strings::text(none)).color(t.text_secondary.color32())).wrap());
         if editable
             && d.drawn_as_pieces()
             && crate::components::link(

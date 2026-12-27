@@ -675,6 +675,7 @@ parts-connections-level = Level { $p0 }
 parts-connections-channels = Channels
 parts-connections-supply = Supply
 parts-connections-none = No pins yet. Name the pins in the Pins cells of the pieces above.
+parts-connections-none-box = No pins yet. Add pins under On the schematic above.
 parts-connections-ports-only = The pins of this part are ports, for tubes and not for wires. They are listed under Ports.
 parts-connections-name-pins = Name the pins
 parts-connections-taken = New pins { $p0 } were given the values that similar pins have in common. Check them against the data sheet.

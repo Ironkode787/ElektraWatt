@@ -1438,6 +1438,8 @@ impl Draft {
             }
             "device_format" => example("K", "3"),
             "strip_format" => example("X", "1"),
+            "size" if v == "sample" => strings::text(key!("wizard-review-size-company")).to_owned(),
+            "colour" if v == "custom" => strings::text(key!("wizard-review-colour-custom")).to_owned(),
             "sections" => match parse_sections(v) {
                 Ok(sections) => sections
                     .iter()

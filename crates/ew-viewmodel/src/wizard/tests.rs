@@ -870,6 +870,9 @@ fn the_review_lines_read_as_sentences() {
     let review = Draft::default().review();
     let line = |key: &str| review.iter().find(|l| l.key == key).unwrap().sentence();
     assert_eq!(line("decimal"), "Decimal separator: Point, as in 0.75");
+    assert_eq!(line("size"), "Wire cross-sections: Company sizes");
+    assert!(!strings::text(key!("wizard-use-for-new-note")).contains("…."));
+    assert!(!strings::text(key!("wizard-later-review")).contains("…."));
     assert_eq!(
         line("date_format"),
         "Date format: Day-month-year, as in 14-03-2026"
