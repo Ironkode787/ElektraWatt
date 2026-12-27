@@ -433,6 +433,11 @@ import-eplan-report-column-unmapped = the column “{ $header }” is not mapped
 import-eplan-not-designation = “{ $value }” is not a designation, row dropped
 import-eplan-listed-twice = “{ $value }” is listed twice, kept once
 import-eplan-not-strip-and-terminal = “{ $value }” is not a strip and a terminal, row dropped
+import-eplan-places-in-properties =
+    { $count ->
+        [one] 1 designation begins with a place (“=” or “+”). Its tag is without the place. Properties shows the place.
+       *[other] { $count } designations begin with a place (“=” or “+”). Their tags are without the place. Properties shows the place.
+    }
 import-eplan-pen-terminal = “{ $terminal }” comes in as an ordinary terminal. Give its potential the type PEN.
 import-eplan-level-folded = “{ $terminal }” level { $level } merged into one multi-level terminal
 import-eplan-multi-level-terminal = “{ $terminal }” is one multi-level terminal with the levels { $levels }

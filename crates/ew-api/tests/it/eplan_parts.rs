@@ -573,13 +573,16 @@ fn a_numbered_pe_terminal_of_a_report_has_an_earth_wire_and_a_pen_terminal_is_sa
     assert!(pen[0].contains("“-X1:PEN”"), "{pen:?}");
 }
 
-/// The tag a device of a report prints: the place before the product goes to Properties, a tag of several levels stays
-/// whole with the letters of its last level that has any, and the header a report repeats on each printed page is no device.
+/// The tag a device of a report prints: the place before the product goes to Properties, which the import says, a tag of
+/// several levels stays whole with the letters of its last level that has any, after the page's digits, a designation
+/// that is all place is no device, and the header a report repeats on each printed page is none either. A connection
+/// list's end names its strip before the first `:`.
 #[test]
 fn a_device_list_keeps_the_levels_of_a_tag_and_passes_over_a_repeated_header() {
     let header = "Betriebsmittel;Artikelnummer;Benennung";
     let text = format!(
-        "{header}\n-K1;P-1;Pump\n-A1-K1;P-2;Card\n{header}\n=A1+S1-K2;P-3;Fan\n+S1-A2-K3;;\n-K5-2;;\nK4;;\n"
+        "{header}\n-K1;P-1;Pump\n-A1-K1;P-2;Card\n{header}\n=A1+S1-K2;P-3;Fan\n+S1-A2-K3;;\n-K5-2;;\nK4;;\n-101Q7;;\n\
+         -K6-A;;\n=A1+S1;;\n"
     );
     let batch = report("devices.csv", &text, "devices-de");
     let s = ew_api::import::session_from_batch(&batch, SessionOptions::default()).unwrap();
@@ -588,20 +591,41 @@ fn a_device_list_keeps_the_levels_of_a_tag_and_passes_over_a_repeated_header() {
         .map(|(id, d)| (ew_derive::short_tag(&q, id), d.tag.letter.to_string()))
         .collect();
     let wanted = [
+        ("-101Q7", "Q"),
         ("-A1-K1", "K"),
         ("-K1", "K"),
         ("-K2", "K"),
         ("-K3", "K"),
         ("-K4", "K"),
         ("-K5-2", "K"),
+        ("-K6-A", "A"),
     ];
     assert_eq!(tags, wanted.map(|(t, l)| (t.to_owned(), l.to_owned())).into());
-    // A strip below another device is still a strip of a connection list, under its whole tag.
-    let batch = report("wires.csv", "Source;Target\n-A1-X1:1;-X2-1:1\n", "connections-en");
+    let said = |batch: &ew_api::import::ImportBatch| -> Vec<String> {
+        (batch.report.entries.iter())
+            .map(|e| ew_api::import::said_by_default(&e.say))
+            .collect()
+    };
+    let text = said(&batch);
+    assert!(
+        text.iter()
+            .any(|m| m.contains("“=A1+S1”") && m.contains("not a designation")),
+        "{text:?}"
+    );
+    assert!(
+        text.iter()
+            .any(|m| m.starts_with("2 designations begin with a place")),
+        "{text:?}"
+    );
+    // A strip below another device, one numbered in front of its letter and one whose terminal holds a `:` are strips of
+    // a connection list, each under its whole tag.
+    let wires = "Source;Target\n-A1-X1:1;-X2-1:1\n1X1:4;-X3:5:a\n";
+    let batch = report("wires.csv", wires, "connections-en");
     let s = ew_api::import::session_from_batch(&batch, SessionOptions::default()).unwrap();
-    for strip in ["tag:-A1-X1", "tag:-X2-1"] {
-        s.resolve_reference(strip).expect(strip);
+    for end in ["-A1-X1:1", "-X2-1:1", "-1X1:4", "-X3:5:a"] {
+        s.resolve_reference(&format!("tag:{end}")).expect(end);
     }
+    assert!(said(&batch).iter().all(|m| !m.contains("designations")));
 }
 
 /// The fluid rows of doc 14 §5.2 with the starter's function definitions, on made-up parts: a cylinder's type gives

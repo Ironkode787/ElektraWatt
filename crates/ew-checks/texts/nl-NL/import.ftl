@@ -434,6 +434,11 @@ import-eplan-report-column-unmapped = de kolom “{ $header }” is niet gekoppe
 import-eplan-not-designation = “{ $value }” is geen aanduiding, rij overgeslagen
 import-eplan-listed-twice = “{ $value }” staat dubbel in de lijst, één keer bewaard
 import-eplan-not-strip-and-terminal = “{ $value }” is geen klemmenstrook met klem, rij overgeslagen
+import-eplan-places-in-properties =
+    { $count ->
+        [one] 1 aanduiding begint met een plaats (“=” of “+”). Het kenmerk is zonder die plaats. U ziet de plaats in Eigenschappen.
+       *[other] { $count } aanduidingen beginnen met een plaats (“=” of “+”). De kenmerken zijn zonder die plaats. U ziet de plaats in Eigenschappen.
+    }
 import-eplan-pen-terminal = “{ $terminal }” komt binnen als gewone klem. Geef de potentiaal ervan het type PEN.
 import-eplan-level-folded = “{ $terminal }” etage { $level } samengevoegd tot één etageklem
 import-eplan-multi-level-terminal = “{ $terminal }” is één etageklem met de etages { $levels }

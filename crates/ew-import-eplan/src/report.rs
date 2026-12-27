@@ -23,9 +23,9 @@ use std::collections::BTreeMap;
 
 use ew_interop_api::ew_ids::{Id, Uuid, v5};
 use ew_interop_api::ew_schema::{
-    Connection, ConnectionKind, Device, DeviceAspects, DeviceKind, Endpoint, Extra, FnRole, FrozenTag,
+    Connection, ConnectionKind, Device, DeviceAspects, DeviceKind, Endpoint, Extra, FnRole,
     Function, FunctionKind, ImportLineage, LevelSpec, LibDocument, LineageAnchor, MasterData, NumberSpec,
-    Project, Record, Side, Strip, TagSpec, Terminal, WireOverrides, starter,
+    Project, Record, Side, Strip, TagSign, TagSpec, Terminal, WireOverrides, split_designation, starter, tag_letters,
 };
 use ew_interop_api::{
     Code, EplanSay, ImportBatch, ImportError, ImportReport, ReportEntry, Severity, SourceInfo,
@@ -228,44 +228,19 @@ fn report_member(target: &ReportTarget, member: &str) -> ew_interop_api::ReportM
     ew_interop_api::ReportMember::of(name)
 }
 
-/// The structure prefix and the product designation of a designation: one that begins with `=` or `+` has its place
-/// before the last `-` (`=P01+J-E-2416-X1031`), any other is all product (`-X1031`, `X1031`, `-A1-K1` of two levels).
-fn split_dt(text: &str) -> (&str, &str) {
-    let t = text.trim();
-    match t.rfind('-') {
-        Some(i) if t.starts_with(['=', '+']) && i + 1 < t.len() => (&t[..i], &t[i + 1..]),
-        _ => ("", t.trim_start_matches('-')),
-    }
-}
-
 fn ident(text: &str) -> Option<Ident> {
     Ident::from_input(text.trim()).ok()
 }
 
-/// The letters of a product designation: those its last level that has any begins with (`A1-K1`: `K`, `X1-2`: `X`).
-fn letters_of(product: &str) -> String {
-    product
-        .rsplit('-')
-        .map(|level| level.chars().take_while(|c| c.is_alphabetic()).collect())
-        .find(|l: &String| !l.is_empty())
-        .unwrap_or_default()
-}
-
-/// The frozen tag of a product designation: its letters as the letter code, the designation as printed.
-fn tag_of(product: &str) -> Option<TagSpec> {
-    let letters = letters_of(product);
-    let letter = ident(if letters.is_empty() { "X" } else { &letters })?;
-    Some(TagSpec {
-        letter,
-        counter: None,
-        scheme: Default::default(),
-        frozen: Some(FrozenTag {
-            text: ident(product)?,
-            sign: Default::default(),
-            extra: BTreeMap::new(),
-        }),
-        extra: BTreeMap::new(),
-    })
+/// The place a designation of a report begins with, and the tag of the rest ([`split_designation`],
+/// [`TagSpec::written`]): the letter X where the text has none, and the sign shown, which a list often leaves out.
+fn named(designation: &str) -> (&str, Option<TagSpec>) {
+    let (place, product) = split_designation(designation);
+    let mut tag = TagSpec::written(product, ew_mltext::ident!("X")).ok();
+    if let Some(own) = tag.as_mut().and_then(|t| t.frozen.as_mut()) {
+        own.sign = TagSign::Shown;
+    }
+    (place, tag)
 }
 
 /// Whether the terminal designation `text` is `name`, alone or with a number on either side (`PE`, `PE1`, `PE.2`, `PE-3`,
@@ -414,8 +389,8 @@ pub fn read_report(
                 if designation.is_empty() {
                     continue;
                 }
-                let (structure, product) = split_dt(designation);
-                let Some(tag) = tag_of(product) else {
+                let (structure, tag) = named(designation);
+                let Some(tag) = tag else {
                     notes.push(
                         Code::MALFORMED_ITEM,
                         Severity::Error,
@@ -497,8 +472,9 @@ pub fn read_report(
                     for (n, row) in table.rows.iter().enumerate() {
                         for member in ["from", "to"] {
                             // Only a terminal strip ("X…") names terminals; a device pin is no terminal.
-                            if let Some((s, d)) = find(row, &table.headers, map, member).rsplit_once(':')
-                                && letters_of(split_dt(s).1).starts_with(['X', 'x'])
+                            if let Some((s, d)) = find(row, &table.headers, map, member).split_once(':')
+                                && tag_letters(split_designation(s).1)
+                                    .is_some_and(|l| l.starts_with(['X', 'x']))
                             {
                                 rows.push((
                                     n + 2,
@@ -513,8 +489,8 @@ pub fn read_report(
                 }
             }
             for (line, strip, designation, level, part) in rows {
-                let (structure, product) = split_dt(&strip);
-                let (Some(tag), Some(desig)) = (tag_of(product), ident(&designation)) else {
+                let (structure, tag) = named(&strip);
+                let (Some(tag), Some(desig)) = (tag, ident(&designation)) else {
                     notes.push(
                         Code::MALFORMED_ITEM,
                         Severity::Error,
@@ -682,7 +658,7 @@ pub fn read_report(
                 // empty): a terminal an end names at another level lists its levels, the first included, and the end
                 // joins that level's connection points (doc 08 §6.3, EW-IMP-207).
                 let key_of = |text: &str| {
-                    text.rsplit_once(':')
+                    text.split_once(':')
                         .map(|(s, d)| (s.trim().to_owned(), d.trim().to_owned()))
                 };
                 let mut levels: Vec<[u8; 2]> = Vec::with_capacity(table.rows.len());
@@ -845,6 +821,20 @@ pub fn read_report(
                 }
             }
         }
+    }
+    let placed = records
+        .iter()
+        .filter(|r| matches!(r, Record::Device(d) if d.extra.contains_key("eplan.structure")))
+        .count();
+    if placed > 0 {
+        notes.push(
+            Code::FOREIGN_VALUE,
+            Severity::Info,
+            0,
+            EplanSay::PlacesInProperties {
+                count: placed.into(),
+            },
+        );
     }
     let lineage = ImportLineage {
         id: lineage_id,

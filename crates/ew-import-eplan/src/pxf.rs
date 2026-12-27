@@ -8,6 +8,7 @@ use crate::{
     Budget, ImportedSymbol, OVER_MEMBER, OVER_XML_ATTRIBUTES, OVER_XML_DEPTH, OVER_XML_NODES,
     OVER_XML_PER_ELEMENT, OVER_XML_VALUE, PIN_STEP, Pin,
 };
+use ew_mltext::{LangTag, MlText};
 use roxmltree::{Document, Node, ParsingOptions};
 use serde_json::json;
 
@@ -138,14 +139,17 @@ fn point(n: Node<'_, '_>, a: &str, origin: [f64; 2]) -> Result<[i64; 2], String>
         ((origin[1] - p[1]) * 1_000_000.0).round() as i64,
     ])
 }
-fn plain(s: &str) -> String {
-    let choices: Vec<_> = s.split(';').filter(|p| !p.is_empty()).collect();
-    choices
-        .iter()
-        .find(|p| p.starts_with("en_"))
-        .or(choices.first())
-        .map(|p| p.split_once('@').map_or(*p, |(_, v)| v).to_owned())
-        .unwrap_or_default()
+/// The text of a macro's multilingual field in the languages it has, else the one text in no language.
+fn text_of(field: &str) -> MlText {
+    let (langs, neutral, _) = crate::parts::ml_text(field);
+    if langs.is_empty() {
+        return MlText::neutral(neutral.as_deref().unwrap_or_default());
+    }
+    MlText::from_langs(
+        langs
+            .iter()
+            .filter_map(|(tag, text)| Some((LangTag::parse_lenient(tag).ok()?, text))),
+    )
 }
 
 pub(crate) fn read(
@@ -210,7 +214,7 @@ pub(crate) fn read(
                     }
                 }
                 "O30" => Some(
-                    json!({"text":{"pos":point(n,"A501",origin)?,"text":{"en":plain(n.attribute("A511").unwrap_or(""))},"align":"top_left"}}),
+                    json!({"text":{"pos":point(n,"A501",origin)?,"text":text_of(n.attribute("A511").unwrap_or("")),"align":"top_left"}}),
                 ),
                 "O17" => {
                     if let Some(position) = n.children().find(|n| n.has_tag_name("S40x1201")) {

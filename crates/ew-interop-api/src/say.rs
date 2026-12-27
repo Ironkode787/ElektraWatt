@@ -1634,6 +1634,8 @@ says! {
         ListedTwice { value } = "eplan-listed-twice",
         /// A row names no strip and terminal.
         NotStripAndTerminal { value } = "eplan-not-strip-and-terminal",
+        /// Designations of a report begin with a place, which is kept beside the tag.
+        PlacesInProperties { count } = "eplan-places-in-properties",
         /// A terminal named PEN comes in as an ordinary one: there is no PEN terminal.
         PenTerminal { terminal } = "eplan-pen-terminal",
         /// A level of a terminal is folded into one multi-level terminal.

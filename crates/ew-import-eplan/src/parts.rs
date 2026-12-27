@@ -621,15 +621,18 @@ fn to_nm(text: &str, per_unit: i64) -> Option<i64> {
     i64::try_from(nm).ok().filter(|v| *v < 1 << 62)
 }
 
-/// The languages and texts of a multilingual article field, `de_DE@text;en_US@text;` (`;;` inside a text is a literal
-/// `;`): a map of language tag to text, or the text itself when the field does not begin with a language and `@`
-/// (a plain description may hold an `@`).
-fn ml_text(field: &str) -> (BTreeMap<String, String>, Option<String>, Vec<String>) {
+/// The languages and texts of a multilingual field, `de_DE@text;en_US@text;` (`;;` inside a text is a literal `;`): a
+/// map of language tag to text, the text in no language (`??_??@text;`, or the field itself when it does not begin
+/// with a language and `@`: a plain description may hold an `@`), and the parts that name no language.
+pub(crate) fn ml_text(field: &str) -> (BTreeMap<String, String>, Option<String>, Vec<String>) {
     let field = field.trim();
     let mut langs = BTreeMap::new();
+    let mut neutral = None;
     let mut bad = Vec::new();
     let names_language = field.split_once('@').is_some_and(|(lang, _)| {
-        !lang.contains(';') && LangTag::parse_lenient(&lang.trim().replace('_', "-")).is_ok()
+        !lang.contains(';')
+            && (lang.trim() == NO_LANGUAGE
+                || LangTag::parse_lenient(&lang.trim().replace('_', "-")).is_ok())
     });
     if !names_language {
         return (langs, (!field.is_empty()).then(|| field.to_owned()), bad);
@@ -652,6 +655,9 @@ fn ml_text(field: &str) -> (BTreeMap<String, String>, Option<String>, Vec<String
             continue;
         }
         match s.split_once('@') {
+            Some((lang, text)) if lang.trim() == NO_LANGUAGE => {
+                neutral = (!text.trim().is_empty()).then(|| text.trim().to_owned());
+            }
             Some((lang, text)) => match LangTag::parse_lenient(&lang.trim().replace('_', "-")) {
                 Ok(tag) if !text.trim().is_empty() => {
                     langs.insert(tag.as_str().to_owned(), text.trim().to_owned());
@@ -662,8 +668,11 @@ fn ml_text(field: &str) -> (BTreeMap<String, String>, Option<String>, Vec<String
             None => bad.push(s.to_owned()),
         }
     }
-    (langs, None, bad)
+    (langs, neutral, bad)
 }
+
+/// The tag EPLAN writes for a text in no language.
+const NO_LANGUAGE: &str = "??_??";
 
 /// The report of one read, with the cap of [`crate::MAX_ENTRIES`].
 struct Notes {
