@@ -533,7 +533,7 @@ fn the_wire_lists_first_page_says_how_to_read_it_from_the_settings() {
         .iter()
         .map(|r| r.cells.join("|"))
         .collect();
-    assert_eq!(first[0], "How to read these papers", "{first:#?}");
+    assert_eq!(first[0], "How to read these documents", "{first:#?}");
     for words in [
         "50 mm at each end",
         "80 mm at each end and 250 mm across a door hinge",
@@ -554,7 +554,7 @@ fn the_wire_lists_first_page_says_how_to_read_it_from_the_settings() {
         !second
             .rows
             .iter()
-            .any(|r| r.cells[0] == "How to read these papers"),
+            .any(|r| r.cells[0] == "How to read these documents"),
         "the head is the first page's"
     );
 }
@@ -908,7 +908,7 @@ fn how_to_read_the_papers_follows_the_door_the_site_and_the_marking() {
     assert!(!says(&no_site, "on site"), "{no_site:#?}");
 }
 
-/// The site note of "How to read these papers" names wires and/or tubes only when the project has single site wires
+/// The site note of "How to read these documents" names wires and/or tubes only when the project has single site wires
 /// and/or site tubes (not cable cores alone), in both English and Dutch (doc 13 §3.1, §9.3).
 #[test]
 fn how_to_read_the_papers_site_line_tracks_wires_and_tubes() {

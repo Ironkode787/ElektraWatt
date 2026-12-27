@@ -49,7 +49,7 @@ fn the_search_finds_a_page_by_its_kind_and_a_setting_by_its_words() {
     assert!(
         s.palette_entries()
             .iter()
-            .any(|e| e.label == "Holes at most … apart" && e.breadcrumb.ends_with("Rail fixing")),
+            .any(|e| e.label == "Maximum hole spacing" && e.breadcrumb.ends_with("Rail fixing")),
         "the spacing of a rail's holes"
     );
 

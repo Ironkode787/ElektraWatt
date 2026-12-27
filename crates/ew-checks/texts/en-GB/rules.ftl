@@ -129,7 +129,7 @@ rule-ew-core-023 = folio { $page } overrides the project description in its titl
     .hint = Remove the override to print the bound project value again, or keep it if the page needs its own text.
 
 rule-ew-core-025 = the page count of the table of contents could not be determined. It uses { $pages } pages, and all remaining rows are on the last page.
-    .title = TOC fixpoint not reached
+    .title = Table of contents without a fixed page count
     .hint = Shorten the generated table of contents or its page entries.
 
 rule-ew-core-026 = { $family ->
@@ -315,7 +315,7 @@ rule-ew-core-065 = description “{ $text }” of part { $part }{ $form ->
         [rating] {" "}contains the rating { $matches }. Move it to the technical data
        *[unit-format] : incorrect unit notation { $matches }. Put a space between number and unit, and write units as in SI
     }.
-    .title = Description lint
+    .title = Technical data in the description
     .hint = Move ratings and technical data from the description to their own fields.
 
 rule-ew-core-067 = { $line ->
@@ -399,7 +399,7 @@ rule-ew-core-075 = { $owner ->
         [off-grid] on folio { $page }
        *[cell] at { $cell }
     }, so neither can be read. Move one of them.
-    .title = Text on a text
+    .title = Overlapping texts
     .hint = Drag one of the texts to a free place, or move its symbol. Wire numbers and cable texts cannot be dragged. Move the wire or the other text instead. A wire number needs a wire that is longer than the number. Move the parts further apart, or use Arrange and route.
 
 rule-ew-core-076 = { $owner ->
@@ -420,7 +420,7 @@ rule-ew-core-076 = { $owner ->
         [mark] Move the symbol or the wire.
        *[text] Move the text or the symbol.
     }
-    .title = Text on a symbol
+    .title = Text overlaps a symbol
     .hint = Drag the text to a free place, or move the symbol. Wire numbers and cable texts cannot be dragged. Move the symbol or the wire instead. A wire number needs a wire that is longer than the number. Move the parts further apart, or use Arrange and route.
 
 rule-ew-core-077 = { $symbol ->
@@ -448,7 +448,7 @@ rule-ew-core-077 = { $symbol ->
            *[device] Move one of them.
         }
     }
-    .title = Symbol on a symbol
+    .title = Overlapping symbols
     .hint = Open the message to select the symbols. Drag one of them to a free place.
 
 rule-ew-core-081 = waiver { $waiver } for { $rule } { $form ->
@@ -483,7 +483,7 @@ rule-ew-core-086 = { $form ->
         }
        *[device] { $device } has no location. It is not in a cabinet layout, and { $rules } cannot be checked for it. Enter a location in Properties, or use Location… in the Devices list.
     }
-    .title = Not judged
+    .title = Not checked
     .hint = Enter the missing data: a location for the page or device, or a voltage for the potential.
 
 ## EW-FL: fluid power
@@ -555,7 +555,7 @@ rule-ew-fl-010 = { $form ->
     .hint = Open the message to go to the port, then right-click it for Define medium at port.
 
 rule-ew-fl-011 = { $valve } drives { $target }, but its working lines go to { $device }
-    .title = Drives target mismatch
+    .title = Driven device does not match
     .hint = Link the valve to the device its lines go to, or draw the lines to the device it drives.
 
 rule-ew-fl-012 = { $form ->
@@ -596,18 +596,18 @@ rule-ew-fl-017 = { $form ->
     .hint = Plug the sensor into a free input with the link on its Input row, or draw its electrical symbol on an electrical page and wire it to an input.
 
 rule-ew-fl-018 = { $actuator } moves { DECIMAL($load) } N. This is { $share } % of its { $force } N when advancing at { DECIMAL($pressure) } bar, above the project limit of { DECIMAL($warn) } %. Choose a larger piston or a higher pressure.
-    .title = Load above the warning share
+    .title = Load above the warning limit
     .hint = Use Replace part… to choose a cylinder with a larger piston. The warning limit is set in Fluid settings….
 
 rule-ew-fl-019 = { $unit } passes { $approx ->
         [yes] ≈ { DECIMAL($passes) }
        *[no] { DECIMAL($passes) }
     } Nl/min including { DECIMAL($leakage) } % leakage, above its nominal flow of { DECIMAL($qn) } l/min. Choose a unit with a larger nominal flow, or lower the cycles.
-    .title = Unit too small for its air
+    .title = Unit too small for the air flow
     .hint = The flow is the average demand at the cycles entered in the Actuator table. The Air consumption and force tab shows what it consists of.
 
 rule-ew-fl-020 = { $actuator } needs { $need } Nl/min to move at { DECIMAL($speed) } mm/s at { DECIMAL($pressure) } bar, but valve { $valve } has a nominal flow of { DECIMAL($qn) } l/min. Choose a valve with a larger flow, or a lower speed.
-    .title = Valve flow below the speed's need
+    .title = Valve flow too low for the speed
     .hint = Compare the required flow with the nominal flow of the valve in the Actuator table. The actual speed is not calculated.
 
 rule-ew-fl-021 = { $form ->
@@ -636,7 +636,7 @@ rule-ew-fl-021 = { $form ->
            *[some] . { $after }
         }
     }
-    .title = Valve terminal not drawn whole
+    .title = Valve terminal not completely drawn
     .hint = Draw each part of a valve terminal on its own fluid page. To set where a part begins, use Start a part here on a position in the view of the valve terminal.
 
 rule-ew-fl-022 = tube number { $number } is on { $count } tubes: { $tubes }
@@ -651,7 +651,7 @@ rule-ew-fl-024 = { $form ->
         [itself] { $sensor } is mounted on itself, so the mounting has no effect. Remove it
        *[round] { $sensor } is mounted on { $actuator }, which itself depends on { $sensor }, so the mounting has no effect. Remove it
     }.
-    .title = Mount that goes round
+    .title = Circular mounting
     .hint = Remove the mounting with the quick fix. To mount a sensor, use Add sensors… on the cylinder.
 
 rule-ew-fl-025 = { $device } has no set pressure, so the inlet pressure of { DECIMAL($pressure) } bar is used behind it. Enter the Set pressure in Properties.
@@ -682,7 +682,7 @@ rule-ew-fl-029 = { $form ->
         [one] { $valve }: its own part has { $own } for port { $ports }, but the part of { $terminal } has { $base }. The lists use the data of the valve terminal
        *[more] { $valve }: its own part has { $own } for ports { $ports }, but the part of { $terminal } has { $base }. The lists use the data of the valve terminal
     }.
-    .title = Valve and valve terminal disagree about a port
+    .title = Port data of valve and valve terminal differ
     .hint = Check in the data sheets whether the port is on the valve or on the valve terminal under it. In Parts, clear the Connection and the size of that port for the part that does not have it.
 
 rule-ew-fl-030 = { $form ->
@@ -744,11 +744,11 @@ rule-ew-fl-031 = { $form ->
            *[external] Port { $port } of { $device } must be screwed into a port, but is not connected.
         }
     }
-    .title = An end that does not go together with what it meets
+    .title = Connections do not fit together
     .hint = Check the column Connection under Ports of the part in Parts. An external thread or a stem goes into the port of another part. The other connections are for a tube or a fitting.
 
 rule-ew-fl-032 = { $part } ({ $uses }) is counted as a part in the line, with a tube and a fitting at both ports. If it screws into the cylinder, choose External thread for that port in Parts. Otherwise, choose Internal thread.
-    .title = Flow control drawn in the line, its part does not say how it connects
+    .title = Flow control in the line without a connection type
     .hint = Edit the part and choose a value under Connection for its Ports. The tube list, the parts list and the fittings are then counted correctly.
 
 rule-ew-lay-001 = { $form ->
@@ -916,7 +916,7 @@ rule-ew-lay-011 = { $form ->
         [end_changed] The route of { $at } is out of date because its end was changed. Use Route to route it again.
        *[end] The route of { $at } is out of date because its end was moved from { $from } to { $to }. Use Route to route it again.
     }
-    .title = Stale way
+    .title = Outdated wire route
     .hint = Use Route on the cabinet's panel page. The wires are routed again and their lengths are updated.
 
 ## EW-NUM: numbering
@@ -1154,7 +1154,7 @@ rule-ew-bus-011 = { $form ->
         [extra] the custom bus symbol of { $part } shows { $extra }, which its network ports no longer have. Remove it, or use the default symbol again
        *[both] the custom bus symbol of { $part } does not show { $missing } and shows { $extra }, which its network ports no longer have. Correct the symbol, or use the default symbol again
     }.
-    .title = Own bus symbol out of step
+    .title = Custom bus symbol does not match the ports
     .hint = Open the message to go to the part, or use the quick fix Open the bus symbol.
 
 rule-ew-iol-001 = { $form ->
@@ -1275,8 +1275,8 @@ rule-ew-mfg-009 = The manually set end of { $wire } at { $at } does not fit: { $
         [twin] a twin ferrule without a second wire
        *[colour] a ferrule of colour { $colour }, but the one in the stock is { $stock }
     }
-    .title = End set by hand does not fit
-    .hint = Use Reset to the rule, choose a part for the size of the wire, or use a twin ferrule for the other wire on the clamp as well.
+    .title = Manually set end does not fit
+    .hint = Use Reset to default, choose a part for the size of the wire, or use a twin ferrule for the other wire on the clamp as well.
 
 rule-ew-mfg-020 = { $strip } has no end plate after its last terminal { $terminal }
     .title = Strip without an end plate
@@ -1438,11 +1438,11 @@ rule-ew-pot-021 = { $cp_shared ->
         })
        *[no] { $cp }
     } is on { $potential }, which is not connected to a supply, so the load has no return. Connect the pin to the return conductor (0 V, N).
-    .title = Load not returned
+    .title = Load without return
     .hint = Wire the return side of the load to the return conductor of the supply (0 V, N), or link it to the return pin of the module.
 
 rule-ew-pot-022 = The cross-section of wire { $wire } is manually set to { DECIMAL($size) }, below the { DECIMAL($needed) } required for the { DECIMAL($current) } A rating of { $device } (IEC 60204-1 Table 6, method B2). Use the proposed size.
-    .title = Cross-section below its protection
+    .title = Cross-section too small for the protection
     .hint = Use the proposed size or a larger one, or protect the wire with a device with a lower rating.
 
 rule-ew-pot-023 = No supply is connected to { $devices }{ $more ->
@@ -1451,18 +1451,18 @@ rule-ew-pot-023 = No supply is connected to { $devices }{ $more ->
     }. { $count ->
         [one] Its rating is not
        *[many] Their ratings are not
-    } used to size the wires, and the voltage there is not checked. Define the supply with Supply comes in here… at the terminals that feed { $count ->
+    } used to size the wires, and the voltage there is not checked. Define the supply with Mark incoming supply… at the terminals that feed { $count ->
         [one] it
        *[many] them
     }.
     .title = No supply
-    .hint = Right-click the terminals that feed the device and choose Supply comes in here…, or place the supply with Draw ▸ Supply….
+    .hint = Right-click the terminals that feed the device and choose Mark incoming supply…, or place the supply with Draw ▸ Supply….
 
 rule-ew-pot-024 = Cable { $cable } has { $count ->
         [one] core { $cores }
        *[many] cores { $cores }
     } of { DECIMAL($size) }, below the { DECIMAL($needed) } required for the { DECIMAL($current) } A rating of { $device } (IEC 60204-1 Table 6, method B2). Choose a cable with larger cores, or protect it with a device with a lower rating.
-    .title = Cable cores below their protection
+    .title = Cable cores too small for the protection
     .hint = Choose another part for the cable, or protect it with a device with a lower rating. If the cable has no part, use Cable… to enter a larger size.
 
 rule-ew-pot-025 = { $protection ->
@@ -1520,7 +1520,7 @@ rule-ew-pot-026 = Clamp { $clamp } carries the protective earth on to { $lost }{
         [named] { $join }
        *[none] a PE terminal or a PE bar
     } instead, and run one wire from there to { $device }.
-    .title = Earth carried on by a device
+    .title = Protective earth looped through a device
     .hint = Connect the protective conductors at a PE terminal, a PE bar or an earth symbol, and run one wire from there to each device. If the wires meet at a junction, open Junction sequence… and put the device last, or switch it to a star.
 
 ## EW-RDS (EW-IEC81346): reference designations
@@ -1539,7 +1539,7 @@ rule-ew-rds-001 = { $device } is not a valid IEC 81346 designation: { $reason ->
         [empty-signal] empty signal designation after ';'
        *[other] { $detail }
     }
-    .title = Designation does not parse
+    .title = Invalid designation
     .hint = Correct the designation to match the reference designation syntax of IEC 81346.
 
 rule-ew-rds-002 = the structure code { $code } contains separator characters. Programs that read exported designations may split it into several levels.
@@ -1550,7 +1550,7 @@ rule-ew-rds-003 = { $device }: the letter { $letter } does not match the kind of
         [yes] {""}
        *[no] {" "}(the set is not verified against the standard)
     }.
-    .title = Letter code against function
+    .title = Letter code does not match the function
     .hint = Enter the suggested letter in the device's name in Properties, or keep the name if the letter is intended.
 
 rule-ew-rds-004 = “{ $tag }” is used by { $count } devices
@@ -1600,7 +1600,7 @@ rule-ew-rel-001 = revision { $revision }: { $form ->
         [sign-off] the sign-off is missing. The checker must approve the saved revision
        *[stale] the content was edited after the sign-off. Approve the revision again
     }.
-    .title = Four eyes
+    .title = Four-eyes principle
     .hint = Set the author, then let another party approve the saved revision. Approve it again after the content is edited.
 
 rule-ew-rel-004 = revision { $revision }: { $form ->
@@ -1654,7 +1654,7 @@ rule-ew-term-005 = { $terminal } is bonded to the rail but has no PE connection 
     .hint = Clear the rail bonding, or make the terminal a PE terminal.
 
 rule-ew-term-006 = { $terminal } is on wire { $wire } but is not connected to it. Connect it to the wire or move it.
-    .title = Terminal on a wire it does not join
+    .title = Terminal on a wire but not connected
     .hint = Connect the terminal to the wire, or move it off the wire.
 
 rule-ew-term-007 = { $count ->
@@ -1682,23 +1682,23 @@ rule-ew-core-013 = { $collision } after a merge. { $keeper ->
 ## EW-IMP: the import findings of the migration report
 
 rule-ew-imp-001 =
-    .title = Input limit exceeded; item or file refused
+    .title = Input limit exceeded, item or file not imported
     .hint = Split the source into smaller files, or remove the items above the limit, and import again.
 
 rule-ew-imp-002 =
-    .title = Malformed or refused item skipped
+    .title = Unreadable or invalid item skipped
     .hint = Correct the item in the source, or draw it again in this project.
 
 rule-ew-imp-003 =
-    .title = Unresolvable reference dropped
+    .title = Unresolved reference left out
     .hint = Draw the missing connection or link again in this project.
 
 rule-ew-imp-004 =
-    .title = Content dropped by design
+    .title = Content intentionally left out
     .hint = No action is needed. This content has no counterpart in a project. Draw it again if it is needed.
 
 rule-ew-imp-005 =
-    .title = Object inferred, review
+    .title = Inferred object to be checked
     .hint = Check the inferred object and confirm or split it.
 
 rule-ew-imp-006 =
@@ -1714,7 +1714,7 @@ rule-ew-imp-008 =
     .hint = Follow the instruction in the message, or choose a value that is known in the project. Some messages have a quick fix.
 
 rule-ew-imp-009 =
-    .title = Print-equivalence deviation
+    .title = Printed text differs from the source
     .hint = Compare the computed text with the source's printed text and correct the one that is wrong.
 
 rule-ew-imp-010 = { $record } was removed in { $file } but is kept here. Delete it if it is no longer needed.
@@ -1730,7 +1730,7 @@ rule-ew-imp-101 =
     .hint = Use the calculated tag, or keep the stored label as the Frozen tag in Properties.
 
 rule-ew-imp-103 =
-    .title = Label kept as the drawing had it
+    .title = Label kept from the drawing
     .hint = Keep the label, or use the quick fix to number the tag automatically.
 
 rule-ew-imp-104 =
@@ -1758,19 +1758,19 @@ rule-ew-imp-118 =
     .hint = Set the wiring of the junction to Chain if it was wired that way in the source.
 
 rule-ew-imp-119 =
-    .title = Element that came in as a box
-    .hint = Click the box on the page and choose What it is… in Properties, or keep the box.
+    .title = Element imported as a box
+    .hint = Click the box on the page and choose Set function… in Properties, or keep the box.
 
 rule-ew-imp-120 =
-    .title = Shared element UUID disambiguated
+    .title = Duplicate element UUID resolved
     .hint = No action is needed. Each copy has its own record.
 
 rule-ew-imp-122 =
-    .title = Unlabelled element, tag synthesised
+    .title = Element without a label, tag created
     .hint = Give the device a label. Until then, its tag is printed as "?".
 
 rule-ew-imp-124 = { $device } is drawn with { $drawn }, but the lists show the pins of its part: { $printed }. Use Change symbol… to draw it like the part.
-    .title = Drawing prints other pins than the part
+    .title = Drawing and part have different pins
     .hint = The element was imported with this drawing. To show the pins of the part, choose Change symbol… in the symbol's menu and select a matching symbol. If the wires then cross in the symbol, mirror it top to bottom. You can also leave the drawing as it is.
 
 rule-ew-imp-102 =
@@ -1787,25 +1787,25 @@ rule-ew-imp-114 =
 
 # The quick fixes' labels: the window's text of a fix by its key (`QuickFix::key`); the en-GB
 # text is the fix's English label, which the CLI and the JSON print.
-fix-take-proposed-size = Take the proposed size
-fix-drop-override = Drop override
+fix-take-proposed-size = Use the proposed size
+fix-drop-override = Remove override
 fix-variant-own = Use the part's own number
 fix-route = Route
-fix-next-free-address = Give it the next free address, { $p0 }
+fix-next-free-address = Use the next free address, { $p0 }
 fix-anchor-graphics-centre = Anchor at the graphics centre
-fix-renumber-newer = Renumber the newer
+fix-renumber-newer = Renumber the newer device
 fix-unfreeze-tag = Unfreeze the tag
-fix-realise-primary-part = Realise the primary part
-fix-rebind-map-channel = Rebind to the map's channel
+fix-realise-primary-part = Place the primary part again
+fix-rebind-map-channel = Bind to the channel in the part map
 fix-declare-pelv-bond = Declare 0 V–PE bond (PELV)
 fix-mark-cp-unused = Mark not used
-fix-reset-end = Reset to the rule
+fix-reset-end = Reset to default
 fix-add-end-plate = Add the end plate { $p0 } after { $p1 }
 fix-plug-sensor = Plug into { $p0 } of { $p1 }
-fix-remove-mount = Remove the mount
-fix-join-mark = Join the pin and the mark
-fix-plc-take-out = Take it out of the rack
-fix-plc-part-use-clear = Take the PLC data from the first part that has them
+fix-remove-mount = Remove the mounting
+fix-join-mark = Connect the pin and the mark
+fix-plc-take-out = Remove from the rack
+fix-plc-part-use-clear = Use the PLC data of the first part that has them
 plc-part-use-none = { $p0 } is in the PLC as a module, but its PLC data comes from a part that the device does not have
 fix-plc-bind-pins = Bind the channels to their pins
 fix-blank-position = Blanking plate on position { $p0 }
@@ -1816,28 +1816,28 @@ fix-place-gland-bottom = Place on the bottom
 fix-choose-gland = Choose gland…
 fix-open-cable = Open the cable…
 fix-junction-sequence = Junction sequence…
-fix-say-supply = Say what comes in…
+fix-say-supply = Mark incoming supply…
 fix-open-project-supply = Open Project properties
-fix-type-output-current = Type the output current…
+fix-type-output-current = Enter the output current…
 fix-type-rated-current = Type the rated current…
 fix-edit-stock = Edit stock…
 fix-add-generic-stock = Add the generic stock
 fix-make-cable = Make a cable of them…
 fix-make-cable-one = Make a cable of it…
-fix-take-gland = Take { $p0 }
+fix-take-gland = Use { $p0 }
 fix-remove-hole = Remove the hole
 fix-swap-sides = Swap sides
 fix-workshop-stock = Workshop stock…
 fix-field-side = Set the field side of { $p1 } to side { $p0 }
-fix-drop-lost-choices = Drop the choices that find no hole
-fix-draw-valves = Draw its valves in the valve terminal
+fix-drop-lost-choices = Discard the choices without a hole
+fix-draw-valves = Draw the valves in the valve terminal
 fix-continue-drawing = Continue the drawing
 fix-turn-round = Turn it round
 fix-screw-in = Screw it in
-fix-take-fitting-off = Take the fitting off
-fix-number-tubes-anew = Number the others anew
+fix-take-fitting-off = Remove the fitting
+fix-number-tubes-anew = Renumber the others
 fix-number-by-potential = Number wires by potential
-fix-take-tube-number-off = Take the number off the others
+fix-take-tube-number-off = Remove the number from the others
 terminal-parts-no-folio = The section has no free page number after { $p0 }.
 fix-plug-open-ports = Plug the open ports
 fix-text-style-minimum = Set to 1.2 mm
@@ -1914,7 +1914,7 @@ rule-ew-imp-251 =
     .hint = Check the size of the drawing. If it is wrong, import the drawing again in the right unit.
 
 rule-ew-imp-252 =
-    .title = SHX font drawn in a bundled font
+    .title = SHX font replaced by a bundled font
     .hint = Check the texts. Their width may differ from the original SHX font.
 
 rule-ew-imp-253 =
@@ -1947,14 +1947,14 @@ rule-ew-plc-016 = configuration project { $cfg } changed since the { $format ->
         [none] {""}
        *[other] {" "}and { $more } more
     }). Export it again, or import the file of the PLC software.
-    .title = Exchange drift
+    .title = Project changed since the last exchange
     .hint = Export the configuration project again, or import the file of the PLC software.
 
 rule-ew-prc-002 = { $form ->
         [device] instrument tag { $tag } no longer has a device. Apply the instrument list again, or remove the tag from the list
        *[channel] instrument tag { $tag } ({ $signal }) has no channel because no spare { $signal } channel was free. Add a module or free a channel, then apply the instrument list again
     }.
-    .title = Open instrument tag
+    .title = Instrument tag not assigned
     .hint = Use Import instrument list… to apply the list again.
 
 rule-ew-imp-206 =
@@ -1962,7 +1962,7 @@ rule-ew-imp-206 =
     .hint = Map the column in the report's column mapper and import the report again, or leave it out.
 
 rule-ew-imp-207 =
-    .title = Multi-level terminals folded
+    .title = Levels of multi-level terminals merged
     .hint = Check the terminal's levels against the report.
 
 ## Words another part of the program wrote: the store's integrity findings, the text an importer stored, an importer's quick fix

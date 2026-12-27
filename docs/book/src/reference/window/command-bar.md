@@ -12,7 +12,7 @@ dialog of its own opens that dialog's section.
 Shows the project in Properties: the title-block fields first (company name, document title, project and drawing
 numbers, description, notice), then People and dates, Drawing, Standards, Supply and Workshop, each one line with its
 values that a click opens, so the whole project fits the pane. The workshop stock is one row, Open in Parts, where its
-parts are edited; New field of your own… is in the header's ⋯. With no page on show, Properties shows the project. See [Properties](panels.md#properties).
+parts are edited; New custom field… is in the header's ⋯. With no page on show, Properties shows the project. See [Properties](panels.md#properties).
 
 ### Project structure
 
@@ -111,7 +111,7 @@ kept up to date. The kinds stand under the headings New page… shows them under
 On a page of a list (the Output tab's Reports group): which columns the list prints, in what order, with what heading
 and width, a caption above the table and a legend under it. See [Lists on a page](things.md#lists-on-a-page).
 
-### Rows of your own…
+### Custom rows…
 
 On a page of a list (the Output tab's Reports group): rows the model does not hold, such as a spare terminal or a
 note; they stay in the list however often it is made again from the drawing. See
@@ -163,8 +163,8 @@ A wire's number is given once, when the wire is made, and stays through every la
 free number of its page. The menu **Draw ▸ Connect ▸ Wire numbers** holds **Show on the pages** (also **Wire
 numbers** beside Grid on the View tab), **Number by potential** and **Renumber wires…**, which puts the numbers back in
 drawing order (also in the menu of selected wires and of an empty spot of the page): its card
-in the Preview tab renumbers the selected wires, this page or the whole project, leaves the numbers typed by hand
-unless you tick **Also the numbers typed by hand**, and says what changes before you press Apply. After a release
+in the Preview tab renumbers the selected wires, this page or the whole project, leaves the manually entered
+numbers unless you tick **Also the manually entered numbers**, and says what changes before you press Apply. After a release
 the card says that the markers in the built cabinet carry the old numbers.
 
 ### New symbol
@@ -173,7 +173,7 @@ Opens Parts on a new drawing at once, for the page in front: on its connection g
 device tag's text where the standard puts it (`Ctrl+I`). **Save and place on** the page saves it with your parts and
 arms Place with it; **Back without it** keeps it in hand. Its menu: **Like the last one**, a copy of the symbol you
 saved last; **Like the selected one** (also **Draw a symbol like this one…** on a symbol's right-click), which Save puts in place
-of the selected symbol; **Go on with the drawing in hand**. See [Drawing a symbol](../symbol-editor.md).
+of the selected symbol; **Continue the current drawing**. See [Drawing a symbol](../symbol-editor.md).
 
 ### Auto-fill rail…
 

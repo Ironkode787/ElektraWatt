@@ -242,7 +242,7 @@ saveerr-generation-limit = this project has reached the maximum number of saves.
 saveerr-other = the project could not be written
 props-position-number = Type a valve position, such as 2.
 props-position-no-terminal = The valve is not on a valve terminal. Place it inside the box of a valve terminal, or use Add valve in the menu of the valve terminal.
-props-supply-no-mark = The point has no supply mark. Right-click it and choose Supply comes in here… first.
+props-supply-no-mark = The point has no supply mark. Right-click it and choose Mark incoming supply… first.
 refusal-layout-length = Type a length in millimetres, such as 158.5.
 refusal-variant-no-part = The device has no part with variants.
 refusal-variant-unknown = { $p0 } has no variant { $p1 }. Choose one from the list.
@@ -275,7 +275,7 @@ refusal-layout-choose-yes-no = Choose yes or no.
 refusal-layout-choose-hinge = Choose Left or Right.
 refusal-layout-choose-corner = Choose the corner the holes are measured from, or the project default.
 surface-alike = { $p0 } ({ $p1 })
-surface-datum-project = The project's: { $p0 }
+surface-datum-project = Project default: { $p0 }
 refusal-layout-choose-labels = Choose Tags, Item numbers, Both or Tags or numbers.
 refusal-layout-choose-label-mode = Choose Abbreviated or Full.
 refusal-layout-row-not-here = This row cannot be changed here.
@@ -618,8 +618,8 @@ symbol-anchor-slot = The anchor refers to a missing text slot in { $p0 }.
 symbol-graphic-invalid = Graphic { $p0 } is empty or uses an unsupported drawing type.
 symbol-geometry-limit = The symbol geometry exceeds the supported coordinate or complexity limit.
 symbol-slot-arrangement = Text arrangement { $p0 } refers to a missing slot.
-symbol-function-changed = The setting What it is has changed in the library of the symbol. Choose What it is again before saving.
-symbol-function-required = Choose What it is first, such as a contact, a coil or a device box.
+symbol-function-changed = The setting Function has changed in the library of the symbol. Choose Function again before saving.
+symbol-function-required = Choose a function first, such as a contact, a coil or a device box.
 symbol-input-object = The symbol document is not valid.
 symbol-import-review = Review the imported geometry, connections and source terms before saving.
 symbol-graphics-required = Draw at least one graphic before saving.
@@ -1036,8 +1036,8 @@ place-along-rail-brackets = Measured along { $p0 } from the { $p1 } to the termi
 place-not-free-rail = Centre X and Centre Y are only for items placed freely on a face. Of these { $p0 }, { $p1 } is mounted on { $p2 }. Set its Position along the rail instead.
 place-not-free-carrier = Centre X and Centre Y are only for items placed freely on a face. Of these { $p0 }, { $p1 } is placed with its own rows.
 place-select-free = { $count ->
-        [one] Select the one that stands free
-       *[other] Select the { $n } that stand free
+        [one] Select the one placed freely
+       *[other] Select the { $n } placed freely
     }
 # What a column of a list holds, under List columns…'s table (doc 13 §3.7).
 list-column-part-field = The { $p0 } of the part, entered in Parts under { $p1 }. { $p2 } of the { $p3 } rows in this list have none.
@@ -1101,7 +1101,7 @@ note-no-supply = This wire has no supply, so it is not sized by a protective dev
 # Under Type in Properties of several wires or potentials that cannot be changed together.
 note-potentials-apart = One of these potentials has no definition yet. Select only its wire to set the name, type or voltage.
 note-colour-untyped = The potential has no type, so this is the default colour.
-note-action-supply-in = Supply comes in here…
+note-action-supply-in = Mark incoming supply…
 note-wire-number-stays = The number stays with this wire. Use Renumber wires… to number a page in drawing order again.
 note-tube-number-own = Entered manually and kept as entered. Clear the field to use the numbering from Fluid settings… again.
 note-medium-also-at = Also applies to { $p0 }. The pressure changes there too.
@@ -1263,8 +1263,8 @@ label-file-csv-other = CSV with { $p0 }
 label-file-change = Change…
 # The name a label file of a change ends with (doc 13 §5.4), and why a label belongs to the change, as Labels… groups them.
 label-file-changed-since = changed since { $p0 }
-label-why-new = What goes in new
-label-why-replaced = What is replaced: laid or mounted anew in place of the old
+label-why-new = Newly installed
+label-why-replaced = Replaced: laid or mounted again in place of the old
 
 label-misfit = { $set } on { $part }, { $lines ->
         [0] a line
@@ -1284,8 +1284,8 @@ label-misfit = { $set } on { $part }, { $lines ->
            *[many] lines
         }
     }
-label-why-text = Their text changed
-label-why-moved = What moved: the label beside it stays behind
+label-why-text = Text changed
+label-why-moved = Moved: the label beside it does not move with it
 
 ## The package for the workshop (doc 13-package §8). A `$count` is `one` or `many`, `$n` its number; `$count2` and `$m`
 ## a second count.
@@ -1565,7 +1565,7 @@ package-no-length-line = { $p0 }.
 package-contents-every-length = The wire list shows the length of every wire. A cable core has the length of its cable.
 package-contents-other-lengths = The wire list shows the length of every other wire. A cable core has the length of its cable.
 package-contents-lacks = For the workshop stock, the check only tests whether there is a part for every wire. Stock and part data missing from the files:
-package-contents-what = What is in it
+package-contents-what = Contents
 package-about-label-columns = The columns have the names that the label program expects: { $p0 }.
 package-label-column = { $p0 } ({ $p1 })
 label-column-holds-set = the kind of label
@@ -1669,7 +1669,7 @@ where-edited-company-standard = New company standard… (Project)
 where-edited-check-level = Check level… (Project ▸ Setup)
 where-edited-text-styles = Text styles… (Project ▸ Setup)
 where-edited-route = Route (Draw ▸ Connect)
-where-edited-supply-in = Supply comes in here… on the point
+where-edited-supply-in = Mark incoming supply… on the point
 where-edited-stock = Workshop stock in Parts (Project ▸ Edit stock…)
 where-edited-label-file = Label file… (Output)
 # Why Properties shows a row read-only that a command could set (the narrowing table), and where a human-only
@@ -1707,13 +1707,13 @@ where-edited-safety-data = Safety data…, on the module's row in the PLC naviga
 where-edited-plc-import = Import from PLC software… (PLC)
 where-edited-new-station = New station… (PLC)
 where-edited-title-block = Title block fields… (Page)
-where-edited-own-fields = the rows of your own fields, and New field of your own…
+where-edited-own-fields = the rows of your custom fields, and New custom field…
 where-edited-tech-data = the rows of the device's technical data
 where-edited-strip-editor = Strip editor (Edit)
 where-edited-cp-rows = the connection point rows in the Properties of the device
-where-edited-text-slots = Hide text and Put the text back, on a symbol's text on the canvas
+where-edited-text-slots = Hide text and Reset text position, on a symbol's text on the canvas
 where-edited-list-columns = List columns… (Output)
-where-edited-own-rows = Rows of your own… (Output)
+where-edited-own-rows = Custom rows… (Output)
 
 # The labels of the rows the program makes in the property grid (a derived row, a layout row): one key per row, worded where
 # the row is drawn. Their explanations (`field-help-...`) stay with the shell's field texts.
@@ -1814,7 +1814,7 @@ field-word-wire = Wire
 field-word-potential = Potential
 field-word-voltage = Voltage
 field-word-fed-from = Fed from
-field-word-gives = Gives
+field-word-gives = Output voltage
 field-word-protected-by = Protected by
 field-word-channel = Channel
 field-word-tag = Tag

@@ -1240,11 +1240,7 @@ fn a_path_typed_key_by_key_is_written_once_by_its_last_part() {
             json!({"field": "company_name", "value": "Example Panels"}),
         );
         let logo = cabinet.join("logo.svg");
-        type_into(
-            h,
-            "Logo file (SVG; PNG or JPEG print rasterised)",
-            &logo.to_string_lossy(),
-        );
+        type_into(h, "Logo file (SVG, PNG or JPEG)", &logo.to_string_lossy());
         // The field left: the logo goes.
         h.get_by_label("Company name").focus();
         h.run_ok();

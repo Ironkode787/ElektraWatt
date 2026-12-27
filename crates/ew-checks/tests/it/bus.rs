@@ -184,7 +184,7 @@ fn ew_bus_001_offers_the_next_free_address_for_a_tbd_port() {
         [(
             NAME_B.to_owned(),
             json!({"value": {"profibus": 4}}),
-            "Give it the next free address, 4".to_owned()
+            "Use the next free address, 4".to_owned()
         )]
     );
     let mut ports = consistent();

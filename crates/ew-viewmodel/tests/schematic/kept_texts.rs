@@ -3,7 +3,7 @@
 
 //! The texts of a page stay where they stand while a person works on it (doc 06a §5.5), through the shell on a
 //! temporary copy of the sample: a drag of a text moves no other, a text that steps aside for another symbol is said
-//! in a toast and Put the text back gives it back, and an imported project holds its texts as any other.
+//! in a toast and Reset text position gives it back, and an imported project holds its texts as any other.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -240,7 +240,7 @@ fn a_text_that_steps_aside_is_said_and_can_be_put_back() {
     );
     let back = (canvas_menu(&shell, MenuSpot::Object, None).into_iter())
         .find(|i| i.id == "rep.reset_texts")
-        .expect("Put the text back");
+        .expect("Reset text position");
     assert!(back.enabled, "{:?}", back.reason);
     done(&mut shell, "rep.reset_texts", json!({}));
     assert_eq!(kept(&shell), 0);

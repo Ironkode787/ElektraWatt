@@ -26,7 +26,7 @@ form-sensor = Sensor
 form-sensor-input = Ingang
 form-plc-format = Formaat
 form-plc-stations = Stations (leeg: alle)
-form-plc-date = Documentdatum (leeg: die van het project)
+form-plc-date = Documentdatum (leeg: datum van het project)
 form-name = Naam
 form-medium-pressure = Druk (bar)
 form-medium-preset = Beginnen met
@@ -131,7 +131,7 @@ form-cable-length-note = U kunt het nu leeg laten. Project controleren meldt dan
 form-hint-cable-from-wires-pre-assembled = Vink dit aan voor een kabel met uiteinden uit de fabriek, zoals een kabel die aan de sensor is gespoten of een kabel met een stekker. De kabel wordt dan niet geknipt en krijgt geen wartel en geen adereindhulzen bij de sensor. Laat het uit voor een kabel van de haspel.
 form-locate-location = Locatie
 form-locate-devices = Apparaten op de schemapagina's zonder locatie. De locatie wordt in het kenmerk afgedrukt als de pagina een andere locatie heeft.
-form-locate-tick = Krijgt de locatie
+form-locate-tick = Locatie toewijzen
 form-enclosure-new-location = Code van de nieuwe locatie
 # $p0: the locations with an enclosure ("+CAB1, +CAB2").
 form-enclosure-location-several = Kies een locatie. Deze hebben een kast: { $p0 }.
@@ -224,9 +224,9 @@ form-accessory-where-end = aan het eind
 form-accessory-ok = Toevoegen
 
 # What it is… of an imported element (doc 14 §4.18).
-form-element-what = Wat het is
+form-element-what = Functie
 form-element-applies = Geldt voor
-form-element-points = De punten
+form-element-points = Punten
 form-element-point = Punt
 form-element-pin = Pen
 form-element-no-pin = geen pen
@@ -237,7 +237,7 @@ form-element-all = { $p0 ->
     }
 form-template-folder = Map
 form-template-pages = Ook de pagina's en hun apparaten bewaren
-form-template-use = Nieuwe projecten beginnen ermee
+form-template-use = Gebruiken voor nieuwe projecten
 form-hint-project-save-as-template-folder = De bedrijfsstandaard komt in een nieuwe map met deze naam in de gekozen map.
 form-cable-type-new = Nieuw kabeltype…
 form-cable-shielded = afgeschermd

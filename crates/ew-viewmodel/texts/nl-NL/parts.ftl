@@ -9,7 +9,7 @@
 card-type = Type
 card-order-number = Bestelnummer
 card-size = Afmetingen
-card-gives = Levert
+card-gives = Functies
 card-from = Herkomst
 card-interface-ports = { $p0 }, { $p1 } poorten
 card-cps = { $p0 ->
@@ -142,8 +142,8 @@ part-card-lost = Een buslijn eindigt op een aansluiting die het artikel niet mee
 part-card-box = Opnieuw getekend: { $p0 } op pagina { $p1 }, met de huidige pennen van het artikel
 part-card-box-moved = Opnieuw getekend: { $p0 } op pagina { $p1 }, teruggezet binnen het tekengebied
 part-card-undrawn = { $p0 ->
-    [one] { $p1 }: de nieuwe pen van het artikel staat nog niet op een pagina. Gebruik De rest op eigen pagina's tekenen om deze te tekenen
-   *[other] { $p1 }: de { $p0 } nieuwe pennen van het artikel staan nog niet op een pagina. Gebruik De rest op eigen pagina's tekenen om ze te tekenen
+    [one] { $p1 }: de nieuwe pen van het artikel staat nog niet op een pagina. Gebruik De rest op aparte pagina's tekenen om deze te tekenen
+   *[other] { $p1 }: de { $p0 } nieuwe pennen van het artikel staan nog niet op een pagina. Gebruik De rest op aparte pagina's tekenen om ze te tekenen
     }.
 part-card-symbol = Opnieuw getekend: { $p0 } op pagina { $p1 }, met de aansluitingen van het bussymbool bijgewerkt naar de huidige poorten van het artikel
 part-card-symbol-added = Opnieuw getekend: { $p0 } op pagina { $p1 }, met { $p2 } toegevoegd aan het bussymbool
@@ -174,7 +174,7 @@ part-form-message = { $p0 }: { $p1 }
 part-needed-for = Nodig voor: { $p0 }
 part-uses-default = Gebruikt een standaardwaarde: { $p0 }
 part-says-line = { $p0 } · { $p1 }
-part-placeholder-description = Wat het is
+part-placeholder-description = Beschrijving
 part-placeholder-note = In de stuklijst staat het als TBD met deze tekst. Als u later voor een van de apparaten het echte artikel kiest, krijgen alle apparaten met deze plaatsvervanger dat artikel.
 part-placeholder-use = Als plaatsvervanger gebruiken
 part-placeholder-empty = Typ eerst wat het artikel is

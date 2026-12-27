@@ -158,7 +158,7 @@ fn every_row_has_one_place_and_every_line_names_a_real_field() {
         if mark {
             let facts = ew_viewmodel::properties::fact_line(sheet, face_of(sheet));
             assert!(
-                facts.iter().any(|f| f.text.starts_with("Mark of the cable")),
+                facts.iter().any(|f| f.text.starts_with("Cable mark")),
                 "{items:?}: what it is in its fact line: {facts:?}"
             );
         }

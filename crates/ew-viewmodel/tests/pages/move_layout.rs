@@ -152,7 +152,7 @@ fn the_cabinet_offers_its_move_and_a_new_location_is_one_undo_step() {
     );
     let at = notices
         .iter()
-        .position(|n| n == "What prints otherwise")
+        .position(|n| n == "Changes in print")
         .expect("the section");
     let prints = &notices[at + 1..];
     assert!(

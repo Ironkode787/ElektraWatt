@@ -603,7 +603,7 @@ fn an_update_keeps_wired_sensors_and_the_port_a_tube_is_on() {
     };
     let lines: Vec<String> = rows.iter().map(|l| l.words()).collect();
     let says = |text: &str| lines.iter().filter(|l| l.contains(text)).count();
-    assert_eq!(says("What it is: "), 0, "{lines:#?}");
+    assert_eq!(says("Function: "), 0, "{lines:#?}");
     assert_eq!(says("other value"), 0, "none is a count of others: {lines:#?}");
     assert_eq!(says("take their names from the file"), 2, "{lines:#?}");
     assert_eq!(says("double-acting"), 1, "{lines:#?}");

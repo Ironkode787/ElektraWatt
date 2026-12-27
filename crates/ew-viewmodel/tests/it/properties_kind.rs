@@ -236,7 +236,7 @@ fn an_air_supplys_menu_offers_its_medium_and_no_potential() {
     assert!(
         menu(&mut s, &valve)
             .iter()
-            .any(|(l, id, _)| l.starts_with("No medium: go to the air supply") && *id == "nav.goto")
+            .any(|(l, id, _)| l.starts_with("Go to air supply") && *id == "nav.goto")
     );
     s.shutdown();
 }

@@ -43,8 +43,7 @@ The sample project has its mounting plate on page 902, its door on page 904 and 
 7. To move one of these holes, type another place into its row: the chip then says "moved", and **Reset** puts the
    hole back. Tick **Leave out** below a hole you do not make; it is then drawn and listed nowhere.
 8. Your shop's way of making holes is set once, in **Project properties ▸ Workshop**: **Fixing holes** (Tapped,
-   Self-tapping screws, or Through, with a nut), **Rail fixing** and **Duct fixing** (**Screw**, **Holes at most …
-   apart** and **From each end**), **Web between holes** and **Measured from**, the corner every surface's holes are
+   Self-tapping screws, or Through, with a nut), **Rail fixing** and **Duct fixing** (**Screw**, **Maximum hole spacing** and **From each end**), **Web between holes** and **Measured from**, the corner every surface's holes are
    measured from. The command search finds each of these rows by its words, such as "rail fixing", and opens it. When a new Rail fixing or Duct fixing puts a rail's or a duct's holes elsewhere, a hole you moved
    or left out there is reset, and the card of the change says how many and on which rails and ducts before you apply
    it.
@@ -79,8 +78,8 @@ The sample project has its mounting plate on page 902, its door on page 904 and 
     of the project into Gland to choose it; an empty Gland takes the proposal back. Select a placed gland itself: its
     Properties are a hole's, and **Made** says "For the gland of -101W1" with **Select the cable**.
 15. Check project names a gland that waits (**Cable gland**, EW-LAY-018, an error when you release) with **Place on
-    the bottom**. A cable whose gland changes keeps the hole you made, and the finding offers **Take** with the new
-    size, such as **Take M32**. A gland hole whose cable is gone offers **Remove the hole**; to keep it as a spare
+    the bottom**. A cable whose gland changes keeps the hole you made, and the finding offers **Use** with the new
+    size, such as **Use M32**. A gland hole whose cable is gone offers **Remove the hole**; to keep it as a spare
     entry, right-click the hole and choose **Keep it as a hole**.
 
 ## The hole table

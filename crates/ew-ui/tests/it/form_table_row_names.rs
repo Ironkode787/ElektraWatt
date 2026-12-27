@@ -42,7 +42,7 @@ fn a_wide_tables_headers_stand_in_their_own_columns() {
     dispatch(&mut h, "report_block.rows", json!({}));
     settle(&mut h);
     let Some(Dialog::Form(form)) = h.state().shell().dialog() else {
-        panic!("the Rows of your own form");
+        panic!("the Custom rows form");
     };
     let table = form.table.as_ref().expect("its table");
     let columns: Vec<String> = table.columns.iter().map(|(name, _)| name.clone()).collect();

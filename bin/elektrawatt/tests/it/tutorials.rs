@@ -622,17 +622,17 @@ fn tutorial_6_importing_a_qelectrotech_project_runs_as_its_page_says() {
         [
             "label \"Choose Create project to create a new project in the folder lamp-circuit.ew, with 1 page, 4 devices and 3 connections.\"",
             "label \"The file was imported. Check 8 points. You can continue working in the meantime.\"",
-            "group \"Worth a look\"",
+            "group \"To be checked\"",
             "kind \"4 × Device without part\"",
             "kind \"2 × Connection point without a wire\"",
-            "kind \"1 × Element that came in as a box\"",
+            "kind \"1 × Element imported as a box\"",
             "kind \"1 × No wire part for a wire\"",
             "group \"For your information\"",
-            "kind \"2 × Label kept as the drawing had it\"",
+            "kind \"2 × Label kept from the drawing\"",
             "kind \"2 × Tag deviates from the scheme\"",
             "kind \"1 × Font substituted\"",
             "kind \"1 × Default folio-index formula\"",
-            "kind \"1 × Unlabelled element, tag synthesised\"",
+            "kind \"1 × Element without a label, tag created\"",
         ]
     );
     let report = ["messages scheme", "row level 2 rule"];
@@ -640,14 +640,14 @@ fn tutorial_6_importing_a_qelectrotech_project_runs_as_its_page_says() {
         lines_of(&imported, &report),
         [
             "messages scheme \"Migration report\" errors 0 warnings 8 infos 7 waived 0 pending 0",
-            "row level 2 rule \"EW-IMP-119 Element that came in as a box\" badge \"1\" expanded",
+            "row level 2 rule \"EW-IMP-119 Element imported as a box\" badge \"1\" expanded",
             "row level 2 rule \"EW-CORE-041 Device without part\" badge \"4\" expanded",
             "row level 2 rule \"EW-MFG-023 No wire part for a wire\" badge \"1\" expanded",
             "row level 2 rule \"EW-POT-009 Connection point without a wire\" badge \"2\" badge \"fix all\" expanded",
             "row level 2 rule \"EW-IMP-006 Font substituted\" badge \"1\" expanded",
-            "row level 2 rule \"EW-IMP-103 Label kept as the drawing had it\" badge \"2\" badge \"fix all\" expanded",
+            "row level 2 rule \"EW-IMP-103 Label kept from the drawing\" badge \"2\" badge \"fix all\" expanded",
             "row level 2 rule \"EW-IMP-117 Default folio-index formula\" badge \"1\" expanded",
-            "row level 2 rule \"EW-IMP-122 Unlabelled element, tag synthesised\" badge \"1\" expanded",
+            "row level 2 rule \"EW-IMP-122 Element without a label, tag created\" badge \"1\" expanded",
             "row level 2 rule \"EW-NUM-001 Tag deviates from the scheme\" badge \"2\" expanded",
         ]
     );
@@ -660,13 +660,13 @@ fn tutorial_6_importing_a_qelectrotech_project_runs_as_its_page_says() {
         lines_of(&end, &report),
         [
             "messages scheme \"Migration report\" errors 0 warnings 4 infos 7 waived 0 pending 0",
-            "row level 2 rule \"EW-IMP-119 Element that came in as a box\" badge \"1\" expanded",
+            "row level 2 rule \"EW-IMP-119 Element imported as a box\" badge \"1\" expanded",
             "row level 2 rule \"EW-POT-009 Connection point without a wire\" badge \"2\" badge \"fix all\" expanded",
             "row level 2 rule \"EW-POT-023 No supply\" badge \"1\" expanded",
             "row level 2 rule \"EW-IMP-006 Font substituted\" badge \"1\" expanded",
-            "row level 2 rule \"EW-IMP-103 Label kept as the drawing had it\" badge \"2\" badge \"fix all\" expanded",
+            "row level 2 rule \"EW-IMP-103 Label kept from the drawing\" badge \"2\" badge \"fix all\" expanded",
             "row level 2 rule \"EW-IMP-117 Default folio-index formula\" badge \"1\" expanded",
-            "row level 2 rule \"EW-IMP-122 Unlabelled element, tag synthesised\" badge \"1\" expanded",
+            "row level 2 rule \"EW-IMP-122 Element without a label, tag created\" badge \"1\" expanded",
             "row level 2 rule \"EW-NUM-001 Tag deviates from the scheme\" badge \"2\" expanded",
         ]
     );

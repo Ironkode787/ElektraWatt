@@ -169,7 +169,7 @@ fn every_station_kinds_todo_runs_to_its_end() {
     d.input(&Input::Hover { at: (1000, 600) });
     d.settle();
     assert!(
-        d.find("Draw each card on a page of its own").is_some(),
+        d.find("Draw each card on its own page").is_some(),
         "{:?}",
         sides(&mut d)
     );

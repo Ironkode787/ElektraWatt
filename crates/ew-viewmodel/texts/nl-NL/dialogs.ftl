@@ -172,7 +172,7 @@ form-field-new-title = Nieuw eigen veld
 dialog-create-field = Veld maken
 form-field-name = Naam
 form-field-for = Eén waarde voor
-form-field-value = Waarde nu
+form-field-value = Huidige waarde
 
 ## Output ▸ Workshop ▸ Rework list… (doc 13 §3.5)
 
@@ -369,7 +369,7 @@ labels-generic = Algemene kolommen
 package-title = Pakket voor de werkplaats
 package-text = Eén bestand voor de werkplaats: de tekeningen, de werkplaatslijsten, de labelbestanden en de boortekeningen.
 package-text-rework = Eén bestand voor de werkplaats: de tekeningen, de werkplaatslijsten, de labelbestanden, de boortekeningen en de wijzigingslijst sinds de vrijgave.
-package-goes-in = Wat erin gaat
+package-goes-in = Inhoud
 package-before = Voordat het naar de werkplaats gaat
 package-ready = Klaar. Er zijn geen open punten.
 package-stood = { $p0 ->

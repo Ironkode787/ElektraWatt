@@ -980,8 +980,7 @@ mod choice_word_tests {
     /// its `choice-<value>` in en-GB and nl-NL: every `enum(…)` and `bool` of an `ACTIONS` signature, whatever its
     /// form plan, the form dialogs' choices (New page's types, New structure node's aspects, the yes-or-no fields,
     /// Renumber devices…' scopes and schemes, Save as macro's kinds, the revision forms' roles), the sheet's
-    /// kinds and every page type of the format (the Properties pane's Kind). The en-GB words are the ones derived
-    /// before; the Dutch ones their own.
+    /// kinds and every page type of the format (the Properties pane's Kind). Both languages have their own words.
     #[test]
     fn every_closed_choice_has_its_words_in_both_locales() {
         let mut values: Vec<String> = Vec::new();
@@ -1033,29 +1032,6 @@ mod choice_word_tests {
             }
             if !nl.contains(key.as_str()) {
                 missing.insert(format!("nl-NL: {key}"));
-            }
-            // The accessory has one English word, "End bracket" (16a §8 item 4); the connection
-            // grids read as the status bar writes them, "4 mm" and "2.65 mm"; a drawing's unit is its symbol, "mm";
-            // Supply's systems name their conductors, "Single phase: L, N, PE"; a file's form reads "Excel" and "CSV";
-            // a tag scheme of page and counter shows its example, "Page and counter (203.1)".
-            if !matches!(
-                v.as_str(),
-                "end_clamp"
-                    | "mm4"
-                    | "qet_10px"
-                    | "mm"
-                    | "cm"
-                    | "dm"
-                    | "um"
-                    | "in"
-                    | "ft"
-                    | "yd"
-                    | "xlsx"
-                    | "csv"
-                    | "page_counter"
-            ) && !v.starts_with("supply_")
-            {
-                assert_eq!(choice_text(v), choice_words(v), "{v}");
             }
         }
         assert_eq!(missing, std::collections::BTreeSet::new());

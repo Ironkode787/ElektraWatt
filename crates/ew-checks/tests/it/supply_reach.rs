@@ -135,12 +135,12 @@ fn a_breaker_no_supply_reaches_is_reported_until_a_mark_does() {
     assert_eq!(targets(&f[0]), vec![dev_key(0x2_1001)]);
     assert_eq!(
         f[0].message(),
-        "No supply is connected to -1K4097. Its rating is not used to size the wires, and the voltage there is not checked. Define the supply with Supply comes in here… at the terminals that feed it."
+        "No supply is connected to -1K4097. Its rating is not used to size the wires, and the voltage there is not checked. Define the supply with Mark incoming supply… at the terminals that feed it."
     );
     assert_eq!(
         dutch(&m, "EW-POT-023"),
         [
-            "Er is geen voeding aangesloten op -1K4097. De nominale stroom ervan wordt niet gebruikt voor de draaddoorsnede, en de spanning daar wordt niet gecontroleerd. Leg de voeding vast met Voeding komt hier binnen… op de klemmen die het voeden."
+            "Er is geen voeding aangesloten op -1K4097. De nominale stroom ervan wordt niet gebruikt voor de draaddoorsnede, en de spanning daar wordt niet gecontroleerd. Leg de voeding vast met Binnenkomende voeding markeren… op de klemmen die het voeden."
         ]
     );
     assert!(findings_of(&breaker(true).build(), "EW-POT-023").is_empty());

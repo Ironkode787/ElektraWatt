@@ -112,7 +112,7 @@ announce-item = { $p0 }, { $p1 }
 announce-item-graphic = Graphic
 announce-item-free_text = Text
 announce-item-wire_marker = Wire annotation
-announce-item-cable_mark = Mark of the cable
+announce-item-cable_mark = Cable mark
 announce-item-image = Image
 announce-item-surface_view = Surface view
 announce-item-unknown = Page item
@@ -313,8 +313,8 @@ toast-ip-placed-source-lone = { $p0 } at { $p1 } has no target yet. Place one wh
 toast-ip-placed-source-lone-no-cell = { $p0 } has no target yet. Place one.
 toast-ip-placed-target = { $p0 } at { $p1 } continues from { $p2 }.
 toast-ip-placed-target-no-cell = { $p0 } continues from { $p2 }.
-toast-ip-placed-target-lone = { $p0 } at { $p1 } has no source yet. Right-click it for Supply comes in here…, or place one where the potential leaves.
-toast-ip-placed-target-lone-no-cell = { $p0 } has no source yet. Right-click it for Supply comes in here…, or place one.
+toast-ip-placed-target-lone = { $p0 } at { $p1 } has no source yet. Right-click it for Mark incoming supply…, or place one where the potential leaves.
+toast-ip-placed-target-lone-no-cell = { $p0 } has no source yet. Right-click it for Mark incoming supply…, or place one.
 toast-undo = Undo
 toast-close = Close
 # A toast that says again what the visible toast of its key says, with the times in a row (it ran again).
@@ -509,7 +509,7 @@ toast-load-warning = Warning above a load share of { $p1 } %. { $p0 ->
 toast-bind-displaced = { $p0 } was bound there and is now unbound.
 job-kind-table = Table export
 job-kind-import = Drawing import
-job-kind-read = Import read
+job-kind-read = Read import file
 job-done-table = { $p0 } KiB
 job-kind-package = Package
 job-done-package = { $p0 ->
@@ -560,7 +560,7 @@ note-action-use-now = Use it now
 note-action-use-for = Use it for { $p0 }…
 history-redo-to = Redo to here
 # An entry's origin in words.
-history-origin-gui = by hand
+history-origin-gui = manually
 history-origin-from = from { $p0 }
 history-origin-external = changed on disk
 history-origin-import = import
@@ -795,10 +795,10 @@ toast-arrange-none-left = Nothing to apply. All changes in this preview are unti
 toast-list-columns = The list { $p0 } is printed with the selected columns.
 toast-legend-columns = The legend on { $p0 } is printed with the selected columns.
 toast-list-rows = { $p0 ->
-        [one] The list { $p1 } has 1 row of your own
-       *[other] The list { $p1 } has { $p0 } rows of your own
+        [one] The list { $p1 } has 1 custom row
+       *[other] The list { $p1 } has { $p0 } custom rows
     }.
-toast-list-rows-none = The list { $p0 } has no rows of your own.
+toast-list-rows-none = The list { $p0 } has no custom rows.
 toast-drilling-written = { $p0 ->
         [one] Wrote 1 file to { $p1 }: { $p2 } for { $p3 }
        *[other] Wrote { $p0 } files to { $p1 }: { $p2 } for { $p3 }

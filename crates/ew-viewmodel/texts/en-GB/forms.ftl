@@ -27,7 +27,7 @@ form-sensor = Sensor
 form-sensor-input = Input
 form-plc-format = Format
 form-plc-stations = Stations (empty: all)
-form-plc-date = Document date (empty: the project's)
+form-plc-date = Document date (empty: date of the project)
 form-name = Name
 form-medium-pressure = Pressure (bar)
 form-medium-preset = Start from
@@ -133,7 +133,7 @@ form-cable-length-note = You can leave it empty for now. Check project then list
 form-hint-cable-from-wires-pre-assembled = Tick this for a cable with factory-made ends, such as a cable moulded on the sensor or one with a plug. The cable is then not cut and gets no gland or ferrules at the sensor. Leave it off for a cable from the reel.
 form-locate-location = Location
 form-locate-devices = Devices on the wiring pages without a location. The location is printed in the tag if the page has a different location.
-form-locate-tick = Takes it
+form-locate-tick = Assign location
 form-enclosure-new-location = Code of the new location
 # $p0: the locations with an enclosure ("+CAB1, +CAB2").
 form-enclosure-location-several = Choose a location. These have an enclosure: { $p0 }.
@@ -230,9 +230,9 @@ form-accessory-where-end = at the end
 form-accessory-ok = Add
 
 # What it is… of an imported element (doc 14 §4.18).
-form-element-what = What it is
+form-element-what = Function
 form-element-applies = Applies to
-form-element-points = Its points
+form-element-points = Points
 form-element-point = Point
 form-element-pin = Pin
 form-element-no-pin = no pin
@@ -243,7 +243,7 @@ form-element-all = { $p0 ->
     }
 form-template-folder = Folder
 form-template-pages = Also keep its pages and their devices
-form-template-use = New projects start from it
+form-template-use = Use for new projects
 form-hint-project-save-as-template-folder = The company standard is created in a new folder with this name inside the selected folder.
 form-cable-type-new = New cable type…
 form-cable-shielded = shielded

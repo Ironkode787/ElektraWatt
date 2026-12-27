@@ -8,7 +8,7 @@
 card-type = Type
 card-order-number = Order number
 card-size = Size
-card-gives = Gives
+card-gives = Functions
 card-from = From
 card-interface-ports = { $p0 }, { $p1 } ports
 card-cps = { $p0 ->
@@ -151,8 +151,8 @@ part-card-lost = A bus line ends at a socket the part no longer has: { $p0 }. Th
 part-card-box = Redrawn: { $p0 } on page { $p1 }, with the current pins of the part
 part-card-box-moved = Redrawn: { $p0 } on page { $p1 }, moved back inside the drawing area
 part-card-undrawn = { $p0 ->
-    [one] { $p1 }: the new pin of the part is not on a page yet. Use Draw the rest on pages of their own to draw it
-   *[other] { $p1 }: the { $p0 } new pins of the part are not on a page yet. Use Draw the rest on pages of their own to draw them
+    [one] { $p1 }: the new pin of the part is not on a page yet. Use Draw the rest on separate pages to draw it
+   *[other] { $p1 }: the { $p0 } new pins of the part are not on a page yet. Use Draw the rest on separate pages to draw them
     }.
 part-card-symbol = Redrawn: { $p0 } on page { $p1 }, with the sockets of the bus symbol updated to the current ports of the part
 part-card-symbol-added = Redrawn: { $p0 } on page { $p1 }, with { $p2 } added to the bus symbol
@@ -183,7 +183,7 @@ part-form-message = { $p0 }: { $p1 }
 part-needed-for = Needed for: { $p0 }
 part-uses-default = Uses a default: { $p0 }
 part-says-line = { $p0 } · { $p1 }
-part-placeholder-description = What it is
+part-placeholder-description = Description
 part-placeholder-note = The parts list shows it as TBD with this text. When you later choose the real part for one of its devices, all devices with this placeholder get that part.
 part-placeholder-use = Use as placeholder
 part-placeholder-empty = Type what the part is first

@@ -85,12 +85,12 @@ plc-import-tab-changed = Changed ({ $p0 })
 plc-import-tab-conflicts = Conflicts ({ $p0 })
 plc-import-tab-removed = Removed ({ $p0 })
 plc-import-tab-parking = Parking ({ $p0 })
-plc-import-keep-ours = Keep the project's
-plc-import-take-theirs = Take the file's
+plc-import-keep-ours = Keep the project value
+plc-import-take-theirs = Use the file value
 plc-import-ambiguous = several objects match
 plc-import-unmatched = no object matches
 plc-import-create = Create unplaced
-plc-import-complete = The file is complete: what it lacks is removed
+plc-import-complete = The file is complete. Remove what is not in it
 plc-import-sides = project: { $p0 } → file: { $p1 }
 plc-import-no-value = nothing
 plc-import-empty = Nothing in this tab.
@@ -140,8 +140,8 @@ import-card-verdict-errors = { $p0 ->
         [one] The file was imported, but 1 point must be corrected before the drawings are correct.
        *[other] The file was imported, but { $p0 } points must be corrected before the drawings are correct.
     }
-import-card-group-errors = Needs a fix
-import-card-group-warnings = Worth a look
+import-card-group-errors = To be corrected
+import-card-group-warnings = To be checked
 import-card-group-infos = For your information
 import-card-row = { $p0 } × { $p1 }
 import-card-more-kinds = { $p0 ->
@@ -171,7 +171,7 @@ import-card-findings = { $p0 ->
        *[other] { $p0 } findings
     }
 import-confirm-create = Create project
-reimport-match-title = Re-import it into that import?
+reimport-match-title = Re-import into the earlier import?
 reimport-match-text = { $p0 } matches the earlier import of { $p1 } ({ $p2 } % of its items).
 reimport-match-accept = Re-import
 reimport-card-title = Re-import { $p0 }

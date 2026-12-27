@@ -311,7 +311,7 @@ fn the_pack_definition_text_is_pinned() {
     let text = pack_definition("EW-REL").expect("shipped");
     let want = format!(
         "pack EW-REL {}\n\
-         rule EW-REL-001 190001 integrity g error - project MVP [] Four eyes\n\
+         rule EW-REL-001 190001 integrity g error - project MVP [] Four-eyes principle\n\
          rule EW-REL-004 190004 integrity pg error - project MVP [] Revision label order\n",
         env!("CARGO_PKG_VERSION")
     );

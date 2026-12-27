@@ -3,7 +3,7 @@
 
 //! A rack run: the open working ports of the valves on a terminal were plugged one at a time from a right-click
 //! menu found by chance, the Fluid tab's Draw plug stayed greyed, and two valves set spare still warned. Plug ports on
-//! the bar plugs the selected valve's open ports, EW-FL-001's fix plugs a valve's, and Set spare plugs them with it.
+//! the bar plugs the selected valve's open ports, EW-FL-001's fix plugs a valve's, and Set as spare plugs them with it.
 
 use crate::common;
 
@@ -117,8 +117,8 @@ fn plug_ports_the_findings_fix_and_set_spare_leave_no_port_open() {
     select_valve(&mut s, valves[1]);
     let spare = canvas_menu(&s, MenuSpot::Object, None)
         .into_iter()
-        .find(|i| i.label == "Set spare")
-        .expect("Set spare on the valve's menu");
+        .find(|i| i.label == "Set as spare")
+        .expect("Set as spare on the valve's menu");
     assert_eq!(s.dispatch(spare.id, &spare.params), Outcome::Done);
     assert_eq!(
         open_port_findings(&mut s).len(),
@@ -133,7 +133,7 @@ fn plug_ports_the_findings_fix_and_set_spare_leave_no_port_open() {
     s.shutdown();
 }
 
-/// The station view's State sets a valve spare as its menu's Set spare does, in the cell, over a range and by Fill down:
+/// The station view's State sets a valve spare as its menu's Set as spare does, in the cell, over a range and by Fill down:
 /// its open working ports are plugged in the same undo step, and any other state plugs nothing.
 #[test]
 fn a_valve_set_spare_in_the_station_view_leaves_no_port_open() {

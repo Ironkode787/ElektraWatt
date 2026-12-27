@@ -748,7 +748,7 @@ fn ruling1_the_revision_refusals_read_in_words() {
     done(&mut s, "revision.approve", json!({}));
     assert_eq!(
         dialog_text(&mut s),
-        "dialog \"Approve revision V1.0\"\n  label \"The release gate cannot run: the project has unsaved changes and must be saved first.\"\n  button \"Save and go on\"\n  button \"Close\""
+        "dialog \"Approve revision V1.0\"\n  label \"The release gate cannot run: the project has unsaved changes and must be saved first.\"\n  button \"Save and continue\"\n  button \"Close\""
     );
     done(&mut s, "revision.approve", json!({ "cancel": true }));
     done(&mut s, "file.save", json!({}));
@@ -1082,7 +1082,7 @@ fn revision_field(shell: &ShellModel) -> String {
 
 /// The window says where the revision stands and where its commands are: the status bar names it ("V1.0 open",
 /// "V1.0 released …", "V2.0 open · … since V1.0"), the Check tab holds its group, the first change after the release
-/// says once that it opens the next revision, and a release refused for unsaved changes offers Save and go on.
+/// says once that it opens the next revision, and a release refused for unsaved changes offers Save and continue.
 #[test]
 fn the_window_says_where_the_revision_stands_and_offers_its_steps() {
     let tmp = Tmp::new("revision-stands");
@@ -1154,7 +1154,7 @@ fn the_window_says_where_the_revision_stands_and_offers_its_steps() {
     done(&mut s, "revision.release", json!({}));
     let d = s.dialog().cloned().unwrap();
     let r = spec(&d, &s);
-    assert_eq!(r.primary.label, "Save and go on");
+    assert_eq!(r.primary.label, "Save and continue");
     assert_eq!(
         r.primary.answer,
         DialogAnswer::Action("revision.release", json!({ "save": true }))
@@ -1164,7 +1164,7 @@ fn the_window_says_where_the_revision_stands_and_offers_its_steps() {
     assert_eq!(form(&s).0, "revision.release", "the release's dialog again");
     assert_ne!(
         spec(&s.dialog().cloned().unwrap(), &s).primary.label,
-        "Save and go on"
+        "Save and continue"
     );
     s.shutdown();
 }
@@ -1246,7 +1246,7 @@ static CHAIN: ew_api::Migrations = ew_api::Migrations {
     }],
 };
 
-/// Save and go on on a project of an older format: the upgrade question comes first and stays in front (the revision's
+/// Save and continue on a project of an older format: the upgrade question comes first and stays in front (the revision's
 /// dialog never covers it); answered, the project is saved, and Approve then opens without a step before it.
 #[test]
 fn save_and_go_on_asks_the_upgrade_first() {
@@ -1277,7 +1277,7 @@ fn save_and_go_on_asks_the_upgrade_first() {
     assert_eq!(form(&s).0, "revision.approve");
     assert_ne!(
         spec(&s.dialog().cloned().unwrap(), &s).primary.label,
-        "Save and go on"
+        "Save and continue"
     );
     s.shutdown();
 }

@@ -124,7 +124,7 @@ fn a_station_is_made_as_a_rack_and_filled() {
         view.rows.iter().all(|r| r.module.is_none() || !r.drawn),
         "drawn nowhere yet"
     );
-    h.get_by_label("Draw each card on a page of its own");
+    h.get_by_label("Draw each card on its own page");
     assert!(
         h.query_by_label("Put it on a new bus page").is_none(),
         "a CPU alone in the project has nothing on its bus"
@@ -209,7 +209,7 @@ fn a_bus_device_is_given_to_a_plc_from_its_properties() {
         .shell_mut()
         .shown_rows(ew_viewmodel::navigators::NavKind::Bus);
     assert!(
-        rows.iter().any(|r| r.badges.iter().any(|b| b == "in no PLC")),
+        rows.iter().any(|r| r.badges.iter().any(|b| b == "not in a PLC")),
         "{:?}",
         rows.iter().map(|r| &r.text).collect::<Vec<_>>()
     );
@@ -483,7 +483,7 @@ fn the_station_view_names_its_station_and_holds_still() {
     h.get_by_label("EW-GEN-CPU-1 · rack");
     let columns = |h: &egui_kittest::Harness<'static, ew_ui::app::App>| {
         // The view's own texts, not the command bar's buttons of the same name.
-        ["Gives", "Addresses", "Drawn on", "Catalogue"].map(|l| {
+        ["Channels", "Addresses", "Drawn on", "Catalogue"].map(|l| {
             h.get_all_by_label(l)
                 .filter(|n| n.accesskit_node().role() == egui::accesskit::Role::Label)
                 .map(|n| n.rect().left())
@@ -667,7 +667,7 @@ fn draw_on_a_page_draws_the_station_and_its_modules() {
     dispatch(&mut h, "plc.rack_editor", json!({"station": station.to_string()}));
     settle(&mut h);
     assert!(
-        h.query_by_label("Draw each card on a page of its own").is_none(),
+        h.query_by_label("Draw each card on its own page").is_none(),
         "nothing is left to draw"
     );
     assert_eq!(
@@ -1160,7 +1160,7 @@ fn a_new_stations_tag_says_where_its_number_comes_from() {
             .ends_with("A tag gets its number when it is drawn on a page.")),
         "{todo:?}"
     );
-    h.get_by_label("Draw each card on a page of its own");
+    h.get_by_label("Draw each card on its own page");
     let card = h
         .get_all_by_role(egui::Role::Button)
         .find(|n| {

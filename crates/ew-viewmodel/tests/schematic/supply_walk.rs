@@ -52,7 +52,7 @@ fn systems() -> Vec<(String, Vec<String>)> {
             .fields
             .iter()
             .find(|f| f.name == "system")
-            .expect("What comes in");
+            .expect("Supply system");
         system.choices.iter().map(|c| (*c).to_owned()).collect()
     };
     let mut out = Vec::new();

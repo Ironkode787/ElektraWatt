@@ -628,7 +628,7 @@ fn online(s: &Session) -> Vec<ew_api::checks::Finding> {
 /// FR-CHK-012's acceptance: two branches each added a device on
 /// folio 102 that numbers as -102F2 (the sample's breaker there is -102F1). Without merge evidence only EW-RDS-004
 /// reports; in a merged copy (`merged: true`) EW-CORE-013 reports the group with the older UUIDv7 as keeper and the
-/// fix "Renumber the newer", which gives the other the next free counter, -102F3, in one undo step.
+/// fix "Renumber the newer device", which gives the other the next free counter, -102F3, in one undo step.
 #[test]
 fn ew_core_013_renumbers_the_newer_after_a_merge() {
     let vfs = project();
@@ -733,8 +733,8 @@ fn ew_core_013_renumbers_the_newer_after_a_merge() {
         render(rds, "nl-NL"),
         "“+CAB-102F2” wordt gebruikt door 2 apparaten"
     );
-    let fix = f.fix.clone().expect("renumber the newer");
-    assert_eq!(fix.label.english(), "Renumber the newer");
+    let fix = f.fix.clone().expect("renumber the newer device");
+    assert_eq!(fix.label.english(), "Renumber the newer device");
     assert_eq!(
         (fix.command.as_str(), fix.params.clone()),
         (

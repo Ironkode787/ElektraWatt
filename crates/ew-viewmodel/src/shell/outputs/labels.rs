@@ -52,7 +52,7 @@ pub struct LabelFileRow {
     /// Whether Export writes it.
     pub on: bool,
     /// The labels it will print, by name ("101.1 at -X1011:L1 · -101Q1:1"), each group under why it belongs to the
-    /// change ("Their text changed"; one group without words for every label), in the file's order ([`label_groups`]).
+    /// change ("Text changed"; one group without words for every label), in the file's order ([`label_groups`]).
     pub groups: Vec<LabelGroup>,
 }
 
@@ -597,7 +597,7 @@ mod tests {
                 Vec::new()
             } else {
                 vec![(
-                    "Their text changed".to_owned(),
+                    "Text changed".to_owned(),
                     labels.iter().map(|l| (*l).to_owned()).collect(),
                 )]
             },
@@ -627,7 +627,7 @@ mod tests {
         assert_eq!(
             printed[0].1,
             [(
-                "Their text changed".to_owned(),
+                "Text changed".to_owned(),
                 vec!["101.1 at -X1011:L1".to_owned(), "101.1 at -101Q1:1".to_owned()]
             )]
         );

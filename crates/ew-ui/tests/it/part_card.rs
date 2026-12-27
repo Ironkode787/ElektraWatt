@@ -54,7 +54,7 @@ fn the_device_browser_shows_a_parts_data_and_a_placed_device_links_them() {
     );
     d.input(&Input::Wait { ms: 100 });
     let texts = d.texts();
-    for heading in ["Size", "Gives", "From"] {
+    for heading in ["Size", "Functions", "From"] {
         assert!(texts.iter().any(|t| t == heading), "the detail shows {heading}");
     }
     // Placed, the device's sheet links Part details.
@@ -88,7 +88,7 @@ fn the_device_browser_shows_a_parts_data_and_a_placed_device_links_them() {
     d.input(&Input::Wait { ms: 100 });
     let texts = d.texts();
     assert!(
-        texts.iter().any(|t| t == "Size") && texts.iter().any(|t| t == "Gives"),
+        texts.iter().any(|t| t == "Size") && texts.iter().any(|t| t == "Functions"),
         "the part card opened under the Part row"
     );
     let row_y = |d: &mut ew_ui::visual::Driver| {

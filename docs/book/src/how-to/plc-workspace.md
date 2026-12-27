@@ -58,7 +58,7 @@ The exchange of the hardware and the tags with the PLC software is at the end of
 1. Choose **New station** on the PLC tab (**PLC ▸ New station…**), or **+** in the PLC panel. A tab **New station**
    opens beside the page tabs; the rest of the window keeps working.
 2. Choose what it is: **PLC (CPU)**, **Remote I/O**, **Valve terminal** or **Compact device** (a hover says each in
-   full), and the PLC it belongs to (a remote station: the PLC it serves), or **New PLC**.
+   full), and the PLC this station belongs to, or **New PLC**.
 3. Double-click its head in the **Catalogue** at the right: the CPU, the interface module of a remote station, the
    valve terminal. **New part…** under the catalogue opens Parts on a new part of that kind; the part you save is
    in the catalogue when you come back, and it is the head when you clicked the empty **Head** first.
@@ -68,7 +68,7 @@ The exchange of the hardware and the tags with the PLC software is at the end of
    before; closing the tab before Create asks first.
 6. **To do** under the table says what is left, one line for each side of the station that is on no page of its kind
    yet: its boxes on an electrical page, its bus ports on a bus page, a valve terminal's valves on their positions on a
-   fluid page. **Draw each card on a page of its own** makes a new page for each module in the section of the
+   fluid page. **Draw each card on its own page** makes a new page for each module in the section of the
    schematic pages, after the page the view was opened from when that page stands there, titled from the module
    (**PLC 8 DI**), the station's head on the first, in one Undo step; **All on one
    page…** beside it lists the electrical pages and **New page…**, and the one you pick takes them all. Each other
@@ -100,7 +100,7 @@ and the tab stays beside it.
 A page holds a card's channels in one row up to eight at a time. A card of more channels goes on over pages of its own:
 eight channels a page, each page made straight after the one before in the same section, the box at the same place,
 titled from the card and its channels (**PLC 32 DI I2.0–I2.7**, then **I3.0–I3.7**, and so on). It is the same
-whichever way you draw the card: **Draw each card on a page of its own**, **All on one page…**, **Place here**, or the
+whichever way you draw the card: **Draw each card on its own page**, **All on one page…**, **Place here**, or the
 part placed with the Device tool or the Black box tool. Before you click, the hint over the page says where the
 channels go: a card of a station by its addresses (**I2.0–I2.7 here, I3.0–I5.7 on 3 new pages after 108.**), a card
 placed from its part, which has no addresses yet, by its count (**8 channels here, 24 on 3 new pages after 108.**);
@@ -109,7 +109,7 @@ after it, a toast names the pages, and one
 outputs at the head of each page.
 
 If you delete one of those pages or boxes, its channels are no longer drawn: the card's row in the PLC panel reads
-**8 of 32 drawn**, and its menu and its line under **To do** offer **Draw the rest on pages of their own**, which
+**8 of 32 drawn**, and its menu and its line under **To do** offer **Draw the rest on separate pages**, which
 puts them on new pages after the card's last page.
 
 A card of your own whose box you arranged is drawn as you arranged it where it fits the page; a wider one is drawn

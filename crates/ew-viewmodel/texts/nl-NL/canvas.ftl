@@ -44,7 +44,7 @@ picker-badge-library = bibliotheek
 picker-part-function = { $p0 } van { $p1 } { $p2 }
 picker-main = hoofd
 picker-variant = Variant
-picker-comes-with = Komt met
+picker-comes-with = Toebehoren
 picker-accessory = Toebehoren
 picker-comes-with-line = { $p0 } { $p1 }, { $p2 } { $p3 }
 picker-places = Plaatst { $p0 }
@@ -64,7 +64,7 @@ picker-terminal-modules = { $p0 ->
        *[other] tot { $p0 } modules
     }
 picker-empty = Niets voldoet aan het filter
-picker-nobody-has-it = Heeft niemand het?
+picker-nobody-has-it = Niet gevonden?
 picker-new-symbol = Nieuw symbool…
 picker-open-in-parts = Openen in Artikelen
 picker-empty-parts = Nog geen artikelen in dit project
@@ -373,7 +373,7 @@ sensor-entry-draw = Op een elektrische pagina tekenen…
 sensor-entry-plug = In een ingang steken…
 sensor-entry-plug-all = Alle sensoren van het ventieleiland insteken…
 sensor-entry-go-input = Naar de ingang
-sensor-entry-go-symbol = Naar zijn symbool
+sensor-entry-go-symbol = Naar het symbool
 sensor-entry-plug-another = In een andere ingang steken…
 sensor-entry-wire-instead = In plaats daarvan met draden aansluiten…
 sensor-entry-unplug = Uitnemen
@@ -387,7 +387,7 @@ canvas-plug-draw = De stekker van { $p0 } op een elektrische pagina tekenen…
 canvas-position = Positie { $p0 }: { $p1 }
 canvas-position-empty = leeg
 canvas-position-blank = blindplaat
-canvas-medium-none-go = Geen medium: ga naar de persluchtvoeding { $p0 } en kies er daar een
+canvas-medium-none-go = Ga naar persluchtvoeding { $p0 } om een medium te kiezen
 canvas-plug-go = Naar de stekker van { $p0 } op { $p1 }
 canvas-place-port = Poort { $p0 } plaatsen
 canvas-plc-unlock-module-starts = Modulestarts ontgrendelen
@@ -399,8 +399,8 @@ canvas-cell-fill = Positie { $p0 } vullen…
 canvas-cell-replace = Vervangen op positie { $p0 }…
 canvas-cell-empty = Positie { $p0 } leegmaken
 canvas-cell-blank = Blindplaat op positie { $p0 }
-canvas-valve-used = In gebruik zetten
-canvas-valve-spare = Reserve zetten
+canvas-valve-used = Als gebruikt instellen
+canvas-valve-spare = Als reserve instellen
 canvas-valve-blank = Positie { $p0 } afdekken
 canvas-port-plug = Poort { $p0 } afdoppen
 canvas-port-open = Poort { $p0 } openen
@@ -476,7 +476,7 @@ preview-move-layout-boxes = Verplaatste structuurkaders
 preview-move-layout-devices = Verplaatste apparaten
 # Move layout's card: what prints otherwise after the move. {0} the count, {1} the folios or the tags, {2} the new
 # location.
-preview-move-layout-prints = Wat anders wordt gedrukt
+preview-move-layout-prints = Wijzigingen in de afdruk
 preview-move-layout-prints-pages = { $p0 ->
         [one] Pagina { $p1 } toont { $p2 } als locatie in het titelblok.
        *[other] Pagina's { $p1 } tonen { $p2 } als locatie in het titelblok.
@@ -666,9 +666,9 @@ hud-list-page = Pagina { $p0 } van { $p1 } van deze lijst
 hud-list-next = Volgende pagina
 hud-list-previous = Vorige pagina
 hud-layout-locate-first = Volgende stap: stel de locatie van de apparaten in de kast in op { $p0 } en sleep ze dan uit Ongeplaatste apparaten op de plaat
-hud-layout-give-location = Locatie { $p0 } geven…
-locate-title = Apparaten hun locatie geven
-locate-ok = Locatie geven
+hud-layout-give-location = Locatie { $p0 } instellen…
+locate-title = Locatie van apparaten instellen
+locate-ok = Locatie instellen
 hud-layout-start = Begin met een kast. Gebruik Kast op het tabblad Tekenen om een kast met montageplaat op deze pagina te plaatsen
 tool-rail_draw = Rail
 tool-duct_draw = Kabelgoot
@@ -890,7 +890,7 @@ wires-renumber-scope = Hernummeren
 wires-renumber-selection = De geselecteerde draden
 wires-renumber-page = Deze pagina, { $p0 }
 wires-renumber-project = Het hele project
-wires-renumber-typed = Ook de met de hand getypte nummers
+wires-renumber-typed = Ook de handmatig ingevoerde nummers
 wires-renumber-released = { $p0 } is met deze nummers uitgegeven. De markeringen in een gebouwde kast hebben dezelfde nummers. De aanpassingslijst toont elke draad die een nieuwe markering nodig heeft.
 wires-renumber-per-potential = De pagina's tonen de code van elke potentiaal. De nummers die u hier wijzigt, zijn weer zichtbaar als Nummeren per potentiaal uit staat.
 wires-renumber-lead = { $p0 } van { $p1 } { $p1 ->
@@ -912,9 +912,9 @@ wires-renumber-lead = { $p0 } van { $p1 } { $p1 ->
     }
 cabinet-route-ducts = Per kabelgoot
 cabinet-route-lengths = Lengtes
-cabinet-route-typed = Met de hand getypt
+cabinet-route-typed = Handmatig ingevoerd
 cabinet-route-site-heading = Ter plaatse gemaakt
-cabinet-route-without = Zonder loop
+cabinet-route-without = Zonder route
 cabinet-route-duct-wires = { $p0 ->
         [one] 1 draad · volste stuk { $p1 }
        *[other] { $p0 } draden · volste stuk { $p1 }

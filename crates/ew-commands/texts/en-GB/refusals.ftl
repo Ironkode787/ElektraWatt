@@ -422,7 +422,7 @@ refusal-settings-value = not a valid “{ $p0 }” setting: { $p1 }
 refusal-fluid-cut-allowance = The cut allowance must be 0 mm or more, such as 15.
 refusal-fluid-estimate-length = The estimate must be greater than 0 mm, such as 500.
 refusal-fluid-leakage = The leakage allowance must be from 0 to 100 %, such as 10.
-refusal-fluid-load-warning = The warning share must be above 0 and at most 100 %, such as 70.
+refusal-fluid-load-warning = The warning limit must be above 0 and at most 100 %, such as 70.
 refusal-fluid-estimate-pair = { $p0 } and { $p1 } already have an estimate in row { $p2 }. Change that one.
 # What is wrong with a settings member's value: numbering, xref_format, the wire profiles, process_tag_scheme.
 refusal-settings-issue-default = the default “{ $p0 }” is not in `schemes`. Tags would use the default scheme of the profile instead.
@@ -1013,7 +1013,7 @@ refusal-words-section-titled = Section “{ $p0 }”
 refusal-words-section-number = Section { $p0 }
 # library.embed and library.update.
 refusal-library-embed-held = { $p0 } is already in the project. Use update from library to get another version.
-refusal-symbol-function-not-imported = What it is… only works for an element imported from a drawing of another program. Change this symbol in Parts.
+refusal-symbol-function-not-imported = Set function… only works for an element imported from a drawing of another program. Change this symbol in Parts.
 refusal-symbol-function-terminal = A terminal cannot be changed into something else here, and something else cannot be changed into a terminal. Set this in a symbol-map.csv next to the drawing file and import the file again.
 refusal-symbol-function-pin-twice = Pin { $p0 } is used for two points. Choose a different pin for each point.
 refusal-symbol-function-pins = the pins do not match. Each point of the element needs one pin of the function.
@@ -1329,7 +1329,7 @@ refusal-drive-exhaust-tube = a tube is already connected to port { $p0 } of { $p
 refusal-drive-no-working-port = { $p0 } has no working port. A cylinder must be driven from a directional valve.
 refusal-drive-not-upright = the working ports of { $p0 } point { $p1 }. Turn the valve so that they point up.
 refusal-drive-one-working-port = { $p0 } has one working port and { $p1 } needs two. Choose a single-acting actuator or a 5/2 or 5/3 valve.
-refusal-drive-not-drawn = { $p0 } is not drawn on a fluid page. Draw it first with Draw its valves in the valve terminal.
+refusal-drive-not-drawn = { $p0 } is not drawn on a fluid page. Draw it first with Draw the valves in the valve terminal.
 refusal-drive-room = the column of { $p0 } needs { $p1 } grid steps above the valve, but the drawing area has only { $p2 }. Move the terminal down, or draw the actuator manually on another page.
 refusal-drive-room-valve = the column of { $p0 } needs { $p1 } grid steps above the valve, but the drawing area has only { $p2 }. Move the valve down, or draw the actuator manually on another page.
 refusal-drive-past-left-one = the column of { $p0 } reaches 1 grid step past the left edge of the drawing area

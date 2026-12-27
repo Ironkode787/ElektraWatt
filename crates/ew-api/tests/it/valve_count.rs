@@ -646,7 +646,7 @@ fn a_valve_without_a_symbol_for_its_cell_is_put_undrawn_and_named() {
         notices(r).iter().any(|n| {
             n.starts_with(&format!("{name}-"))
                 && n.ends_with(
-                    " is not drawn in its cell because the project has no symbol for it, so use Draw its valves in the valve terminal to draw it",
+                    " is not drawn in its cell because the project has no symbol for it, so use Draw the valves in the valve terminal to draw it",
                 )
         })
     };

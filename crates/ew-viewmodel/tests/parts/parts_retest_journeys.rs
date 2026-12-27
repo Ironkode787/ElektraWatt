@@ -413,7 +413,7 @@ fn a_terminal_and_a_ferrule_say_what_the_lists_need_of_them() {
     s.shutdown();
 }
 
-/// A part opened lately is one row of the list: under Lately opened, and not again under its kind.
+/// A part opened lately is one row of the list: under Recently opened, and not again under its kind.
 #[test]
 fn a_part_opened_lately_is_one_row_of_the_list() {
     let tmp = Tmp::new("retest-recent");
@@ -434,7 +434,7 @@ fn a_part_opened_lately_is_one_row_of_the_list() {
         .filter(|(_, rows, _)| rows.contains(&at))
         .map(|(g, _, _)| g.id().to_owned())
         .collect();
-    assert_eq!(shown, ["recent"], "once, under Lately opened");
+    assert_eq!(shown, ["recent"], "once, under Recently opened");
     // Among the starter's accessories, his end plate is left out of their rows and counted at their heading.
     done(&mut s, "parts.find", json!({"scope": "all"}));
     let place = s.parts_place().expect("Parts");
@@ -443,7 +443,7 @@ fn a_part_opened_lately_is_one_row_of_the_list() {
         .find(|(g, _, _)| *g == group)
         .expect("the accessories");
     let kind = place.found.iter().filter(|f| f.offer.kind == "accessory").count();
-    assert_eq!(rows.len() + 1, kind, "his end plate stands under Lately opened");
+    assert_eq!(rows.len() + 1, kind, "his end plate stands under Recently opened");
     assert_eq!(
         place.group_count(&group, rows.len()),
         kind,
@@ -527,7 +527,7 @@ fn lacks_something_says_what_each_part_lacks_and_opens_it_there() {
     let row = (place.found.iter())
         .find(|f| f.offer.part_number == "SM-PB-1")
         .expect("his part");
-    assert_eq!(place.lack_line(row), None, "no line without Lacks something");
+    assert_eq!(place.lack_line(row), None, "no line without Incomplete");
     done(&mut s, "parts.find", json!({"scope": "all", "lacking": true}));
     let place = s.parts_place().expect("Parts");
     let row = (place.found.iter())

@@ -999,7 +999,7 @@ fn a_complete_imports_apply_removes_what_its_preview_listed() {
 
 /// doc 10 §4.5: a conflict shows the side Apply takes without a choice, and offers the file's value only where
 /// it can be taken. The file gives a channel's plain comment a comment in a language, which never replaces it: the
-/// conflict's row has "Keep the project's" chosen and, in place of "Take the file's", the reason; Apply keeps it.
+/// conflict's row has "Keep the project value" chosen and, in place of "Use the file value", the reason; Apply keeps it.
 #[test]
 fn a_conflict_shows_its_default_and_never_offers_what_cannot_be_taken() {
     use ew_viewmodel::shell::Dialog;
@@ -1064,14 +1064,14 @@ fn a_conflict_shows_its_default_and_never_offers_what_cannot_be_taken() {
     support::finish_jobs(&mut h);
     h.get_by_label_contains("Conflicts (1)").click();
     settle(&mut h);
-    let keep = h.get_by_label("Keep the project's");
+    let keep = h.get_by_label("Keep the project value");
     assert_eq!(
         keep.accesskit_node().toggled(),
         Some(egui::accesskit::Toggled::True),
         "the default side is chosen"
     );
     assert!(
-        h.query_by_label("Take the file's").is_none(),
+        h.query_by_label("Use the file value").is_none(),
         "no side that cannot be taken"
     );
     h.get_by_label_contains("Comment (de-DE) of TA05_V_15 cannot be taken from the file");
@@ -1299,7 +1299,7 @@ fn the_plc_export_form_refuses_a_bad_date_before_the_file() {
     settle(&mut h);
     h.get_by_label("Export to PLC software…").click();
     settle(&mut h);
-    type_into(&mut h, "Document date (empty: the project's)", "tomorrow");
+    type_into(&mut h, "Document date (empty: date of the project)", "tomorrow");
     h.get_by_label("Export").click();
     settle(&mut h);
     match h.state().shell().dialog() {

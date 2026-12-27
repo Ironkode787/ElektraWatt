@@ -848,7 +848,7 @@ fn a_gland_of_ones_own_names_its_locknut_and_the_parts_list_counts_it() {
             s.set_draft_field(&mut d, f, v).expect(f);
         }
         if !rows.is_empty() {
-            assert!(d.shows("accessories"), "Goes with it has its rows");
+            assert!(d.shows("accessories"), "Related parts has its rows");
             assert!(d.add_table_row("accessories"), "a row is added");
         }
         for (f, v) in rows {

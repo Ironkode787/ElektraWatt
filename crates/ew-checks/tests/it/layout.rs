@@ -411,7 +411,7 @@ fn removing_the_other_part_changes_nothing_removing_the_placed_one_is_reported()
     );
 }
 
-/// When the device has a primary part, EW-LAY-003 offers "Realise the primary part":
+/// When the device has a primary part, EW-LAY-003 offers "Place the primary part again":
 /// `layout.move` of the placement at its own pose with the primary part's copy (`ew-api`'s
 /// `layout_assembly.rs` runs it and the finding clears).
 #[test]
@@ -422,7 +422,7 @@ fn the_quick_fix_realises_the_primary_part() {
     let found = findings_of(&m, "EW-LAY-003");
     assert_eq!(found.len(), 1, "{found:#?}");
     let fix = found[0].fix.as_ref().expect("the quick fix");
-    assert_eq!(fix.label.english(), "Realise the primary part");
+    assert_eq!(fix.label.english(), "Place the primary part again");
     assert_eq!(fix.command, "layout.move");
     assert_eq!(
         fix.params,

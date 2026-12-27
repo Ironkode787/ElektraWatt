@@ -7,12 +7,12 @@
 
 supply-in-remove = Voedingsmarkering verwijderen
 supply-in-location = Komt van (locatie)
-supply-in-device = Apparaat daar
+supply-in-device = Apparaat op die locatie
 supply-varies-new = { $p0 }, nieuw: { $p1 }
 supply-in-location-proposal = Voeding
 supply-place-ok = Plaatsen
-supply-place-system = Wat binnenkomt
-supply-form-title = Wat hier binnenkomt
+supply-place-system = Voedingssysteem
+supply-form-title = Inkomende voeding
 supply-names = Namen
 supply-names-hint = Scheid de namen met komma's: L1, N, PE.
 supply-no-names = Typ eerst de namen, gescheiden door komma's: L1, N, PE.
@@ -20,7 +20,7 @@ supply-voltage-phases = Tussen de fasen, zoals 400 V AC.
 supply-voltage-hint = Zoals 230 V AC of 24 V DC.
 supply-voltage-untaken = Deze spanning geldt voor geen van de geleiders hieronder. Vul de spanning in de rij van de geleider in.
 supply-conductors = Geleiders
-supply-column-at = Staat bij
+supply-column-at = Geplaatst bij
 supply-column-name = Naam
 supply-column-conductor = Geleider
 supply-column-voltage = Spanning

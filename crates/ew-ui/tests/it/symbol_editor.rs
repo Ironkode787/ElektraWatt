@@ -267,7 +267,7 @@ fn new_symbol_in_parts_opens_the_drawing_at_once() {
     d.input(&click(d.find("New symbol").expect("New symbol in Parts")));
     d.settle();
     assert!(d.shell_mut().symbol_editor().is_some());
-    for name in ["Line", "Pin", "What it is of New symbol"] {
+    for name in ["Line", "Pin", "Function of New symbol"] {
         assert!(d.find(name).is_some(), "{name}: {:?}", d.labels());
     }
     // Its version and terms wait in a group of their own under its things, closed until opened.

@@ -191,7 +191,7 @@ fn a_parts_list_that_runs_on_says_where() {
 /// leaves a device wired only to the terminals' field side unticked; then Unplaced devices opens the panel, whose rail
 /// icon's tooltip has that very name.
 ///
-/// After Give location every tag of the wiring page printed "+Supply-" in front,
+/// After Set location every tag of the wiring page printed "+Supply-" in front,
 /// as the field devices beside them had no location. A drawn tag stays as it was.
 #[test]
 fn a_layout_page_gives_the_cabinets_devices_their_location_in_one_step() {
@@ -202,12 +202,12 @@ fn a_layout_page_gives_the_cabinets_devices_their_location_in_one_step() {
         let hud = ew_viewmodel::command_bar::hud(d.shell_mut());
         hud.buttons.into_iter().map(|b| b.label).collect()
     };
-    assert_eq!(buttons(&mut d), ["Give location +CAB1…", "Unplaced devices"]);
+    assert_eq!(buttons(&mut d), ["Set location +CAB1…", "Unplaced devices"]);
     let before = tags_on(&mut d, "1");
     let back = json!({"folio": "301"});
     assert_eq!(d.shell_mut().dispatch("page.goto", &back), Outcome::Done);
     d.input(&ew_ui::visual::Input::Wait { ms: 50 });
-    press(&mut d, "Give location +CAB1…");
+    press(&mut d, "Set location +CAB1…");
     let rows = preview_rows(&mut d);
     for (tag, ticked) in [("-1A1", true), ("-1A2", false), ("-1X1", true)] {
         assert!(
@@ -215,10 +215,10 @@ fn a_layout_page_gives_the_cabinets_devices_their_location_in_one_step() {
             "{tag} {ticked}: {rows:?}"
         );
     }
-    press(&mut d, "Give location");
+    press(&mut d, "Set location");
     assert!(
         d.shell_mut().dialog().is_none(),
-        "Give location closes the preview"
+        "Set location closes the preview"
     );
     assert_eq!(tags_on(&mut d, "1"), before, "every drawn tag as it was");
     assert_eq!(d.shell_mut().dispatch("page.goto", &back), Outcome::Done);
@@ -279,7 +279,7 @@ fn cabinet_project(tmp: &Tmp) -> Driver {
     d
 }
 
-/// The rows of the open Give location preview: each row's words and whether it is ticked.
+/// The rows of the open Set location preview: each row's words and whether it is ticked.
 fn preview_rows(d: &mut Driver) -> Vec<(String, bool)> {
     let Some(Dialog::Form(form)) = d.shell_mut().dialog().cloned() else {
         panic!("the preview");

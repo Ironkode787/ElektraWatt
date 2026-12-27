@@ -1496,7 +1496,7 @@ mod tests {
             (
                 unacknowledged.clone(),
                 Some(waived("device -K1", WAIVER)),
-                "The revision cannot be approved: the safety waivers in force are not acknowledged in the sign-off: Four eyes on device -K1.",
+                "The revision cannot be approved: the safety waivers in force are not acknowledged in the sign-off: Four-eyes principle on device -K1.",
             ),
             (
                 unacknowledged,
@@ -1534,7 +1534,7 @@ mod tests {
         assert!(strings::set_locale("en"));
         assert_eq!(
             words,
-            "De revisie kan niet worden goedgekeurd: de geldende veiligheidsvrijstellingen zijn niet erkend in de goedkeuring: Vier-ogenprincipe op -K1."
+            "De revisie kan niet worden goedgekeurd: de geldende veiligheidsvrijstellingen zijn niet erkend in de goedkeuring: Vierogenprincipe op -K1."
         );
     }
 

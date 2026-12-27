@@ -131,9 +131,9 @@ fn route_on_902_opens_the_cabinets_card_and_apply_stores_the_ways() {
             vec!["Ducts".to_owned()],
             vec!["Lengths".to_owned()],
             vec![
-                "Typed by hand".to_owned(),
+                "Entered manually".to_owned(),
                 "Made on site".to_owned(),
-                "Without a way".to_owned(),
+                "Without a route".to_owned(),
                 String::new()
             ]
         ]

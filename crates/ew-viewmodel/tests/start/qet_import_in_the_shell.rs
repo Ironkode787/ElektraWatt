@@ -65,7 +65,7 @@ fn the_import_card_names_a_missing_library_and_groups_its_findings() {
         panic!("the import card");
     };
     // The headings in the order of what they ask, each kind as "<count> × <rule's title>".
-    let known = ["Needs a fix", "Worth a look", "For your information"];
+    let known = ["To be corrected", "To be checked", "For your information"];
     let headings: Vec<&str> = groups.iter().map(|g| g.heading()).collect();
     assert!(!headings.is_empty(), "the tutorial's file has findings");
     let order: Vec<usize> = headings
@@ -402,7 +402,7 @@ fn a_qelectrotech_file_is_re_imported_into_the_open_project() {
     let rev = shell.revision();
     done(&mut shell, "file.reimport_qet", json!({ "file": path(&qet) }));
     let spec = ew_viewmodel::dialogs::spec(shell.dialog().expect("the proposal"), &shell);
-    assert_eq!(spec.title, "Re-import it into that import?");
+    assert_eq!(spec.title, "Re-import into the earlier import?");
     assert_eq!(
         spec.body,
         ["example.qet matches the earlier import of example.qet (100 % of its items)."]

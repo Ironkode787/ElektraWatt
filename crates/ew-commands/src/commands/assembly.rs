@@ -991,7 +991,7 @@ impl Command for DrawSlots {
     }
 }
 
-/// `valve_terminal.draw_valves` (`DrawValves`, doc 11 §3.2): Draw its valves in the terminal. A valve terminal
+/// `valve_terminal.draw_valves` (`DrawValves`, doc 11 §3.2): Draw the valves in the valve terminal. A terminal
 /// drawn as its positions whose valves were put on their positions without a symbol (from the rack, the PLC list, a
 /// project made before the cells drew their valves) has them drawn in their cells, and its supply in its supply end ([`seat_reps`]); `copies`
 /// embeds their symbols first, as `part.assign` embeds. A valve drawn on another page stays there. Refused, in words: a

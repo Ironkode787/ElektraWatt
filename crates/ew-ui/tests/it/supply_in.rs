@@ -118,7 +118,7 @@ fn supply_comes_in_here_marks_the_points_and_their_findings_go() {
         ew_viewmodel::shell::Outcome::Done
     );
     let at = points(&mut d, &pixel);
-    menu(&mut d, at[0], "Supply comes in here");
+    menu(&mut d, at[0], "Mark incoming supply");
     assert_eq!(d.shell_mut().selection().items.len(), 2, "both points");
     assert!(d.shell_mut().dialog().is_some(), "its form");
     d.input(&click(d.find("Apply").expect("Apply")));
@@ -142,7 +142,7 @@ fn supply_comes_in_here_marks_the_points_and_their_findings_go() {
     let at = points(&mut d, &pixel);
     d.input(&key("escape"));
     d.settle();
-    menu(&mut d, at[0], "Supply comes in here");
+    menu(&mut d, at[0], "Mark incoming supply");
     let place = match d.shell_mut().dialog() {
         Some(ew_viewmodel::shell::Dialog::Form(f)) => {
             let place = f.fields.iter().find(|f| f.name == "location");
@@ -240,7 +240,7 @@ fn supply_points_that_stand_together_print_their_place_once() {
         Outcome::Done
     );
     let top = *at.iter().min_by_key(|p| p.1).unwrap();
-    menu(&mut d, top, "Take out of its group");
+    menu(&mut d, top, "Remove from the group");
     assert_eq!(printed(&mut d), 2, "the point taken out prints its own");
     // Its Properties: where it comes from, changed in the row.
     let sheet = d

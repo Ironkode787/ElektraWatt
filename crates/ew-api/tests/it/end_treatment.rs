@@ -227,7 +227,7 @@ fn an_end_set_by_hand_prints_as_set_and_a_misfit_is_reported() {
             .ends_with("does not fit: a twin ferrule without a second wire"),
         "{found:?}"
     );
-    let (command, params) = found[0].1.clone().expect("Reset to the rule");
+    let (command, params) = found[0].1.clone().expect("Reset to default");
     run(&mut s, &command, params).expect("the quick fix");
     assert_eq!(cells(&s, "103.8", &keys[..1]), ["ring lug M6"]);
     assert_eq!(misfits(&s), Vec::new());

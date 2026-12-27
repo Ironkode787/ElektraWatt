@@ -80,7 +80,7 @@ and formats, reports and checks, and a review. Each step says what it is, and un
 what your choices make, such as the name of the third contactor on page 102, and where you can change it later. The
 **Example** in the rest of the window shows a cover page, the wire colour and size table or a schematic page with
 your choices, large enough to read the title block; the colour and size steps turn it to the table. The logo of the first step is a file: **Browse…** beside it chooses an SVG, PNG or JPEG file. Your choices are kept until you finish: **Close** asks first, and keeps them unless you
-choose **Close and drop my answers**; **New company standard…** then opens the wizard where you left off.
+choose **Close and discard my answers**; **New company standard…** then opens the wizard where you left off.
 
 A new company standard's texts print readably: no style is lower than 1.2 mm. Their heights and typefaces are on
 **Text styles…** in the company standard (see [Text styles](#text-styles)).
@@ -102,7 +102,7 @@ start like it:
 1. Type the company standard's **Name** and the **Folder** it is made in.
 2. **Also keep its pages and their devices** is off: the company standard takes the project's settings, frames and title
    blocks, text styles, sections and structure, and no pages. Tick it to take the pages too.
-3. **New projects start from it** is ticked: the New project dialog then chooses this company standard first.
+3. **Use for new projects** is ticked: the New project dialog then chooses this company standard first.
 4. Press **Save as company standard**. The company standard is in your list.
 
 ## Change a company standard

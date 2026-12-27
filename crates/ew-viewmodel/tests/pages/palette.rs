@@ -153,7 +153,7 @@ fn the_supply_point_is_found_by_supply_incoming_feed_and_mains_in_both_languages
     let supply = entries
         .iter()
         .find(|e| e.id == "ip.supply_in")
-        .expect("Supply comes in here");
+        .expect("Mark incoming supply");
     assert!(!supply.enabled, "nothing selected");
     assert!(
         supply

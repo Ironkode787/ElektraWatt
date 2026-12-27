@@ -314,7 +314,7 @@ fn an_end_that_goes_in_and_meets_no_port_is_said() {
     let off = findings_of(&fx.build(), "EW-FL-031");
     let off = (off.iter().filter_map(|f| f.fix.clone())).find(|f| f.command == "fields.set");
     assert_eq!(
-        off.expect("Take the fitting off").params,
+        off.expect("Remove the fitting").params,
         json!({"kind": "connection", "path": "fitting_a", "targets": [us(0x4002)], "value": null})
     );
 

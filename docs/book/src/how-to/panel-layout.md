@@ -56,7 +56,7 @@ the parts list and the enclosure legend read it from there.
 5. Show **View ▸ Panels ▸ Navigators ▸ Unplaced devices**. It lists the devices of the page's location that have no
    place yet. A device without a location is not listed: give it the location in Properties, under Structure, or
    give many at once: in the Devices list, mark their rows (or their group "(none)"), right-click and choose
-   **Location…**. On the layout page itself **Give location…** lists the devices of the wiring pages without a
+   **Location…**. On the layout page itself **Set location…** lists the devices of the wiring pages without a
    location, the cabinet's ticked for the cabinet's location and those of the field for any other: a guess, so look the
    ticks over. In both forms **New location**, last in the list, makes the location whose code you type under it.
    A wiring page without a location of its own shows that of the one cabinet whose devices it draws: the cabinet's tags
@@ -128,8 +128,7 @@ click it to see the rows.
     choose **Move layout to another location…** (also in **Enclosure**'s menu, or type "move cabinet" in the command
     search). Under **To**, choose a location without a layout of its own, or **New location** and type its code: the
     new location is made beside the old one.
-14. Before anything changes, the card lists the sections, pages and devices that move, and under **What prints
-    otherwise** the pages whose title block prints the new location, the devices whose tag prints it, and whether the
+14. Before anything changes, the card lists the sections, pages and devices that move, and under **Changes in print** the pages whose title block prints the new location, the devices whose tag prints it, and whether the
     old location is left empty. **Apply** moves the whole cabinet in one step of Undo; the placements keep their places.
     An empty old location stays until you delete it on its row; **Merge into…** on its row instead moves what it holds
     into another location and deletes it, after a card that says so.

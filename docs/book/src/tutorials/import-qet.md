@@ -19,7 +19,7 @@ symbol wired to the supply's PE terminal. One conductor is missing on purpose: t
    folder `lamp-circuit.ew`.
    The import's card says what it will make: "Choose Create project to create a new project in the folder
    lamp-circuit.ew, with 1 page, 4 devices and 3 connections." Its verdict follows: "The file was imported. Check 8
-   points. You can continue working in the meantime." Under **Worth a look** and **For your information** it lists the
+   points. You can continue working in the meantime." Under **To be checked** and **For your information** it lists the
    kinds of findings, each with its count. Nothing is written yet.
 2. Choose **Create project**.
    EW creates the project and opens it. The folio looks as it did in QElectroTech: the frame and the title block,
@@ -46,10 +46,10 @@ symbol wired to the supply's PE terminal. One conductor is missing on purpose: t
    The lamp has its part.
 6. Click the switch S1, choose **Edit ▸ Choose part…**, type `on/off` and choose **EW-GEN-SW-1**.
 7. Click the supply G1. No power supply can stand there while EW takes it for a box: choose
-   **Draw ▸ Connect ▸ What it is…**, also a button in its Properties, set **What it is** to "Power supply, AC to DC"
+   **Draw ▸ Connect ▸ Set function…**, also a button in its Properties, set **Function** to "Power supply, AC to DC"
    and choose **Apply**. EW proposes the pin of each point.
    Then choose **Edit ▸ Choose part…**, type `power supply` and choose **EW-GEN-PSU-1**.
-8. Click the earth and say with **Draw ▸ Connect ▸ What it is…** that it is "Earth (PE), protective: the cabinet's
+8. Click the earth and say with **Draw ▸ Connect ▸ Set function…** that it is "Earth (PE), protective: the cabinet's
    earth". Then choose **Edit ▸ Choose part…**, type `earth` and choose **EW-GEN-EST-6**.
    Every device has its part, and EW-CORE-041 is gone.
 9. Click the wire from the supply to the earth. It is green-yellow (GNYE) now that EW knows the earth: set its
@@ -81,7 +81,7 @@ symbol wired to the supply's PE terminal. One conductor is missing on purpose: t
 
 EW reads what each element is from what QElectroTech says of it: a coil, a contact, a terminal, a lamp, a fuse, a switch
 or a breaker comes in as one of EW's own functions and takes a part of its kind. For an element that comes in as a box,
-**What it is…** in its Properties says it. A symbol map says it at the import, for a coil, a contact, a terminal or an
+**Set function…** in its Properties says it. A symbol map says it at the import, for a coil, a contact, a terminal or an
 interruption point, and names the texts that print the tag, the number and the cross-reference, so that these follow
 the project; the element keeps its drawing and its place.
 

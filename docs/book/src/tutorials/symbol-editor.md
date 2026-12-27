@@ -16,7 +16,7 @@ with a test copy, ready to wire.
 2. Choose **Project ▸ Parts** (`F9`). Parts takes the place of the page.
 3. Choose **New symbol** on the Part tab (**Draw ▸ Place ▸ New symbol** (`Ctrl+I`) in the app menu). The drawing
    opens at once on the Drawing tab, on the 4 mm connection grid, with the device tag's text at the upper left. On
-   the short sheet at the left, type **Power block** as its **Name** and choose **Device box** as **What it is**.
+   the short sheet at the left, type **Power block** as its **Name** and choose **Device box** as **Function**.
 4. Choose **Rectangle** and draw the body from `(4, 0)` to `(24, 28)` mm: drag from corner to corner, or click both
    corners. The rectangle is selected, and its rows in **Properties** (x, y, width, height) take exact numbers.
 5. Choose **Pin**. The card at the drawing's top left holds its **Designation** and **Direction**: set the direction to
@@ -45,7 +45,7 @@ with a test copy, ready to wire.
 - A drawing keeps its own undo history; saving it does not change placed copies. A changed symbol is saved as the
   next version, 1.0.1 after 1.0.0.
 - Pins must lie on the connection grid; Save refuses a pin off it, and says which.
-- **Back** keeps the drawing and its undo history: New symbol's **Go on with the drawing in hand** returns to it. In a
+- **Back** keeps the drawing and its undo history: New symbol's **Continue the current drawing** returns to it. In a
   later session, open the symbol from the **Symbols** shelf of Parts, or import `power.symbol.json`.
 - What you know from a page works on the drawing: a click selects, a dragged rectangle selects several things, the
   arrow keys move them a grid step, and `Delete`, `Ctrl+C`, `Ctrl+V` and `Ctrl+D` do what they do on a page.

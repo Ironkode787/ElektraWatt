@@ -192,7 +192,7 @@ fn a_share_outside_its_range_is_refused_in_the_rules_words() {
         (
             "load_warning",
             "0 %",
-            "The warning share must be above 0 and at most 100 %, such as 70.",
+            "The warning limit must be above 0 and at most 100 %, such as 70.",
         ),
         (
             "leakage",

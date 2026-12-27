@@ -30,7 +30,7 @@ use crate::tx::TxBuilder;
 /// The smallest width and height of a title block's cell: 2 mm (doc 09 §3.9).
 pub const MIN_CELL: Nm = Nm(2_000_000);
 
-/// A field of the project's own made from a cell (New field of your own… under Shows), in the same undo step.
+/// A field of the project's own made from a cell (New custom field… under Shows), in the same undo step.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FieldFromCell {

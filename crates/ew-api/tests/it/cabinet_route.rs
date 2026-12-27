@@ -1051,7 +1051,7 @@ fn a_typed_wire_without_a_way_for_a_reason_a_person_mends_stays_without_a_way() 
     assert_eq!(row.reason_key(), Some("no_location"));
     assert!(
         !card.typed.iter().any(|x| x.number == "101.8"),
-        "not under Typed by hand"
+        "not under Entered manually"
     );
 }
 

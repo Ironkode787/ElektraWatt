@@ -21,13 +21,13 @@ You need the cabinet's panel layout page with its devices placed and its ducts d
    wires made on site, where there are any):
    - **Ducts**: each duct with its wires, its fullest piece and the fill limit ("limit 60 %");
    - **Lengths**: each wire with its ends and its length;
-   - **Typed by hand**: each wire that keeps the length typed for it, with the length Route would give it, such as
+   - **Entered manually**: each wire that keeps the length typed for it, with the length Route would give it, such as
      103.8 to the earth stud -103W2, typed longer than its way for the loop to the stud's ring lug ("keeps 800 mm ·
      Route calculates …"), or, for a wire to a device that mounts on no surface of its own, "keeps … mm · Route finds no
      route";
    - **Made on site**: each wire with an end outside the cabinet, in the field or in another cabinet, such as "its
      end … is in +FLD";
-   - **Without a way**: each wire Route cannot lay, with what to do, such as "-102S1 is not placed. Place it, then route
+   - **Without a route**: each wire Route cannot lay, with what to do, such as "-102S1 is not placed. Place it, then route
      again." or "there is no duct at …. Draw a duct above or below …, or enter the length." An unfinished wire stands
      here too, with its reason: "the end at interruption point … is open. Connect the interruption point to its
      counterpart, or enter the length.", or "end … is on a device without a location. Set the location of the device,

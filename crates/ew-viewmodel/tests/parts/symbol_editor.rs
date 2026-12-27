@@ -1781,7 +1781,7 @@ fn editing_cp_designation_on_standalone_symbol_autoforks_and_resets() {
     done(&mut shell, "symbol.prop", json!({ "key": "name", "value": "1" }));
     let ed = shell.symbol_editor().unwrap();
     assert_eq!(ed.draft.function.internal, internal, "the internal links stay");
-    let (line, back) = ed.own_pins_line().expect("the line under What it is");
+    let (line, back) = ed.own_pins_line().expect("the line under Function");
     assert!(line.contains("with its own pin numbers (1, 14)"), "{line}");
     assert!(
         line.contains("This symbol is not used for the normally open contact of a part"),

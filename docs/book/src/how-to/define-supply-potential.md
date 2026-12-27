@@ -38,18 +38,18 @@ potential is electrical: on a fluid port (an air supply's) it is greyed out too,
 
 ## The supply that comes in
 
-The supply (L1, N, PE from another drawing) gets its potentials in the form that places it, **What comes in here**:
+The supply (L1, N, PE from another drawing) gets its potentials in the form that places it, **Incoming supply**:
 
-1. Select the terminals where it comes in, right-click and choose **Supply comes in here…**, or choose
+1. Select the terminals where it comes in, right-click and choose **Mark incoming supply…**, or choose
    **Draw ▸ Supply…**. Without a terminal, choose **Draw ▸ Supply…** with nothing selected.
-2. Check **What comes in**, the **Voltage** and the row of each conductor. They are filled in already, from the
+2. Check **Supply system**, the **Voltage** and the row of each conductor. They are filled in already, from the
    terminals' names and the project's supply voltage. A conductor without a terminal reads "not placed".
 3. Press Enter. Each terminal gets its mark with a wire, and each mark its potential, in one step to undo. Without
    terminals the marks follow the pointer: click where they come in.
 
 Until a supply is drawn, a line above the tools under the page says which breaker or fuse none reaches, since such a
 device gives its wires no size yet. Its button **Supply…** opens the form at the terminals that lead there. The same
-form changes marks that stand: select them and choose **Supply comes in here…** again.
+form changes marks that stand: select them and choose **Mark incoming supply…** again.
 
 ### A second supply with a common conductor
 
@@ -57,7 +57,7 @@ A potential may come in at more than one place. The PE of a UPS that stands else
 
 1. Join the terminal of the second supply to the PE that you have: by a wire, a bridge, or an interruption point `PE` on
    each page.
-2. Select the terminals of the second supply and choose **Supply comes in here…**. The row of the joined terminal reads
+2. Select the terminals of the second supply and choose **Mark incoming supply…**. The row of the joined terminal reads
    `PE` already, and a line under the rows says where PE comes in and from what.
 3. Give the other conductors names of their own (`L1.2`, `N.2`), type where this supply comes from, and press Enter. PE
    gets a mark here with its own origin, and the potential stays as it is. **Fed from** in its Properties names both.

@@ -38,7 +38,7 @@ title block's form holds itself (the fixed texts of an imported QElectroTech tem
 says so under its fields. The fields of the project's own that the title block prints stand by their names, the
 page's first; the line under each says whether it has one value for the project or one for each page.
 
-Project ▸ New field of your own…, also the last row of Project properties ▸ Fields of your own, makes a value the
+Project ▸ New custom field…, also the last row of Project properties ▸ Custom fields, makes a value the
 title block prints that the program does not know, such as an order number: its name, whether it has one value for
 the whole project or one for each page, and its value now. Project properties then hold each field of the whole
 project with its value, Page properties each field of each page; a field's row menu has Rename… and Remove, which is
@@ -50,7 +50,7 @@ The revision dialogs of **Check ▸ Revision**, the Check tab's Revision group (
 them too). A revision is one issue of the drawing set. **Set revision author…**
 names who drew it, **Approve revision…** is the checker's sign-off of the saved project, and **Release revision…**
 issues it: the release gate first runs the checks of the project's check level on the saved project and lists what
-blocks the release. Where the project has unsaved changes, Approve and Release offer **Save and go on**, which
+blocks the release. Where the project has unsaved changes, Approve and Release offer **Save and continue**, which
 saves it (after the upgrade question of a project of an older version) and opens the dialog again; where the revision
 has no author, Approve offers **Set revision author…**. **Withdraw revision…** takes a released revision back, with a reason. **Settle the incomplete
 release…** completes or discards a release that stopped half way.

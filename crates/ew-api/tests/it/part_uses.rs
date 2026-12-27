@@ -477,7 +477,7 @@ fn a_placement_naming_a_use_the_device_lacks_realises_nothing() {
     };
     assert_eq!(text, "EW-GEN-MCB-4 \u{b7} 7");
     let fix = found.fix.clone().expect("its quick fix");
-    assert_eq!(fix.label.english(), "Realise the primary part");
+    assert_eq!(fix.label.english(), "Place the primary part again");
     assert_eq!(fix.params["part"], json!(own_part.to_string()));
     assert_eq!(fix.params.get("added"), None, "the own part has no number");
     s = blocks.s;

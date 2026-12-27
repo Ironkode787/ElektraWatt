@@ -98,8 +98,8 @@ A supply point is an interruption point where the supply comes in from another d
 from a main distribution, say. It prints where the supply comes from instead of a partner on another page. Supply
 points that stand together, in a row or one under the other, print that place once.
 
-To make them: select the terminals where the supply comes in, right-click and choose **Supply comes in here…**. The
-form **What comes in here** is filled in already: what comes in (three phases with or without N; single phase L, N, PE;
+To make them: select the terminals where the supply comes in, right-click and choose **Mark incoming supply…**. The
+form **Incoming supply** is filled in already: the supply system (three phases with or without N; single phase L, N, PE;
 24 V DC; your own names), its voltage, a row per terminal with the conductor's name, its kind (L1, L2, L3, L, N, PE,
 L+, M, …) and its voltage, and where the supply comes from. **Place** sets a mark at each terminal, joined by a wire,
 and gives each its potential, in one step to undo. A terminal with a wire on both sides has no room for a mark and is
@@ -125,8 +125,8 @@ While a project has no supply, a line above the tools under the page names the b
 its button **Supply…** opens the form at the terminals that lead to them, and its cross hides the line until the program
 closes.
 
-To change them: select them and choose **Supply comes in here…** again, which shows what they say; the place and the
-device are also rows in Properties, where a typed value moves the point and its group. A right click offers **Group these supply points**, **Take out of its group** and **Remove the supply mark**.
+To change them: select them and choose **Mark incoming supply…** again, which shows what they say; the place and the
+device are also rows in Properties, where a typed value moves the point and its group. A right click offers **Group these supply points**, **Remove from the group** and **Remove the supply mark**.
 Its rows are explained under [Function](../properties.md#function).
 
 ## PLC cards and stations
@@ -212,7 +212,7 @@ To change one: change the drawing; the Report blocks navigator lists the lists (
 
 What a list prints, on one of its pages: **Output ▸ List columns…** ticks the columns to print and gives each its order,
 a heading of its own and its width (a share of the table's width), with a caption above the table and a legend under
-it; **Output ▸ Rows of your own…** adds rows the drawing does not hold, which the list keeps and sorts with its own.
+it; **Output ▸ Custom rows…** adds rows the drawing does not hold, which the list keeps and sorts with its own.
 A list prints in the project's language (its Languages row in **Project ▸ Project properties**), and on the set's
 paper: a set whose frame is A3 prints its lists on A3. A script sets the same with `fields.set` on the report block
 (paths `columns`, `caption`, `legend` and `added_rows`).

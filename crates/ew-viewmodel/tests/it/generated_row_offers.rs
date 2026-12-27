@@ -3,7 +3,7 @@
 
 //! A list page's rows say where they are changed:
 //! an edit is refused under the row with a button that runs the way there: the
-//! printed columns List columns… on the Output tab, the rows of one's own Rows of your own…, any other row the list's
+//! printed columns List columns… on the Output tab, the rows of one's own Custom rows…, any other row the list's
 //! report block. The sample's parts list 901.
 
 use crate::common;
@@ -25,7 +25,7 @@ fn a_list_pages_rows_offer_where_they_are_changed() {
         ),
         (
             "report_block/added_rows",
-            "Rows of your own… on the Output tab",
+            "Custom rows… on the Output tab",
             "report_block.rows",
         ),
         ("report_block/title", "Show report block", "select.set"),

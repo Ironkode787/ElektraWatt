@@ -321,7 +321,7 @@ fn a_long_followed_customer_is_cut_before_its_label() {
 }
 
 /// Close with answers in the wizard asks before it goes:
-/// Back to the wizard stays, Close keeps the answers for the next time, and Close and drop my answers drops them.
+/// Back to the wizard stays, Close keeps the answers for the next time, and Close and discard my answers drops them.
 #[test]
 fn closing_the_wizard_with_answers_asks_and_keeps_them() {
     let tmp = Tmp::new();
@@ -359,7 +359,7 @@ fn closing_the_wizard_with_answers_asks_and_keeps_them() {
     );
     h.get_by_label("Close").click();
     settle(&mut h);
-    h.get_by_label("Close and drop my answers").click();
+    h.get_by_label("Close and discard my answers").click();
     settle(&mut h);
     assert!(h.state().shell().wizard().is_none());
     assert!(!draft.exists(), "the answers are dropped");

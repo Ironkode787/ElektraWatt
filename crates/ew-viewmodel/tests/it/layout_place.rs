@@ -1499,10 +1499,10 @@ fn several_things_of_a_face_are_measured_together() {
         .map(ew_viewmodel::strings::render)
         .unwrap_or_default();
     assert!(words.contains("-101F1 is mounted on Rail 1"), "{words}");
-    let link = rows[0].link.clone().expect("Select the one that stands free");
+    let link = rows[0].link.clone().expect("Select the one placed freely");
     assert_eq!(
         ew_viewmodel::strings::render(&link.label),
-        "Select the one that stands free"
+        "Select the one placed freely"
     );
     assert_eq!(link.actions, [("select.set", json!({"ids": [stud.to_string()]}))]);
     shell.shutdown();

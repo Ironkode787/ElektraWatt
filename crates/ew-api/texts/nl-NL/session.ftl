@@ -233,7 +233,7 @@ saveerr-generation-limit = dit project heeft het maximale aantal keren opslaan b
 saveerr-other = het project kon niet worden geschreven
 props-position-number = Typ een ventielpositie, zoals 2.
 props-position-no-terminal = Het ventiel staat niet op een ventieleiland. Plaats het in het kader van een ventieleiland, of gebruik Ventiel toevoegen in het menu van het ventieleiland.
-props-supply-no-mark = Het punt heeft geen voedingsmarkering. Klik er met rechts op en kies eerst Voeding komt hier binnen…
+props-supply-no-mark = Het punt heeft geen voedingsmarkering. Klik er met rechts op en kies eerst Binnenkomende voeding markeren…
 refusal-layout-length = Typ een lengte in millimeters, zoals 158.5.
 refusal-variant-no-part = Het apparaat heeft geen artikel met varianten.
 refusal-variant-unknown = { $p0 } heeft geen variant { $p1 }. Kies er een uit de lijst.
@@ -266,7 +266,7 @@ refusal-layout-choose-yes-no = Kies ja of nee.
 refusal-layout-choose-hinge = Kies Links of Rechts.
 refusal-layout-choose-corner = Kies de hoek waarvandaan de gaten gemeten worden, of de standaard van het project.
 surface-alike = { $p0 } ({ $p1 })
-surface-datum-project = Die van het project: { $p0 }
+surface-datum-project = Standaard van het project: { $p0 }
 refusal-layout-choose-labels = Kies Kenmerken, Positienummers, Beide of Kenmerken of nummers.
 refusal-layout-choose-label-mode = Kies Afgekort of Volledig.
 refusal-layout-row-not-here = Deze rij kan hier niet worden gewijzigd.
@@ -597,8 +597,8 @@ symbol-anchor-slot = Het anker verwijst naar een ontbrekende tekstpositie in { $
 symbol-graphic-invalid = Grafisch element { $p0 } is leeg of gebruikt een niet-ondersteund tekentype.
 symbol-geometry-limit = De symboolgeometrie overschrijdt de toegestane coördinaten of complexiteit.
 symbol-slot-arrangement = Tekstindeling { $p0 } verwijst naar een ontbrekende tekstpositie.
-symbol-function-changed = De instelling Wat het is, is in de bibliotheek van het symbool gewijzigd. Kies Wat het is opnieuw voordat u opslaat.
-symbol-function-required = Kies eerst Wat het is, zoals een contact, een spoel of een apparaatkast.
+symbol-function-changed = De instelling Functie is in de bibliotheek van het symbool gewijzigd. Kies de functie opnieuw voordat u opslaat.
+symbol-function-required = Kies eerst een functie, zoals een contact, een spoel of een apparaatkast.
 symbol-input-object = Het symbooldocument is ongeldig.
 symbol-import-review = Controleer de geïmporteerde geometrie, verbindingen en bronvoorwaarden voordat u opslaat.
 symbol-graphics-required = Teken ten minste één grafisch element voordat u opslaat.
@@ -1007,8 +1007,8 @@ place-along-rail-brackets = Gemeten langs { $p0 } vanaf het { $p1 } tot de klemm
 place-not-free-rail = Midden X en Midden Y zijn alleen voor elementen die vrij op een vlak zijn geplaatst. Van deze { $p0 } zit { $p1 } op { $p2 }. Stel daarvoor de Positie langs de rail in.
 place-not-free-carrier = Midden X en Midden Y zijn alleen voor elementen die vrij op een vlak zijn geplaatst. Van deze { $p0 } wordt { $p1 } met eigen rijen geplaatst.
 place-select-free = { $count ->
-        [one] Selecteer het ene dat vrij staat
-       *[other] Selecteer de { $n } die vrij staan
+        [one] Selecteer het vrij geplaatste element
+       *[other] Selecteer de { $n } vrij geplaatste elementen
     }
 # What a column of a list holds, under List columns…'s table (doc 13 §3.7).
 list-column-part-field = Het { $p0 } van het artikel, ingevuld in Artikelen onder { $p1 }. { $p2 } van de { $p3 } regels in deze lijst hebben er geen.
@@ -1072,7 +1072,7 @@ note-no-supply = Deze draad heeft geen voeding, dus de doorsnede wordt niet door
 # Under Type in Properties of several wires or potentials that cannot be changed together.
 note-potentials-apart = Een van deze potentialen heeft nog geen definitie. Selecteer alleen de draad ervan om naam, type of spanning in te stellen.
 note-colour-untyped = De potentiaal heeft geen type, dus dit is de standaardkleur.
-note-action-supply-in = Voeding komt hier binnen…
+note-action-supply-in = Binnenkomende voeding markeren…
 note-wire-number-stays = Het nummer blijft bij deze draad. Gebruik Draden hernummeren… om een pagina weer in tekenvolgorde te nummeren.
 note-tube-number-own = Handmatig ingevoerd en blijft ongewijzigd. Maak het veld leeg om de nummering uit Instellingen fluïdtechniek… weer te gebruiken.
 note-medium-also-at = Geldt ook voor { $p0 }. De druk wijzigt daar ook.
@@ -1234,8 +1234,8 @@ label-file-csv-other = CSV met { $p0 }
 label-file-change = Wijzigen…
 # The name a label file of a change ends with (doc 13 §5.4), and why a label belongs to the change, as Labels… groups them.
 label-file-changed-since = gewijzigd sinds { $p0 }
-label-why-new = Wat nieuw wordt ingebouwd
-label-why-replaced = Wat vervangen wordt: opnieuw gelegd of gemonteerd in plaats van het oude
+label-why-new = Nieuw ingebouwd
+label-why-replaced = Vervangen: opnieuw gelegd of gemonteerd in plaats van het oude
 
 label-misfit = { $set } op { $part }, { $lines ->
         [0] een regel
@@ -1255,8 +1255,8 @@ label-misfit = { $set } op { $part }, { $lines ->
            *[many] regels
         }
     } nodig
-label-why-text = Hun tekst is gewijzigd
-label-why-moved = Wat verplaatst is: het label ernaast blijft achter
+label-why-text = Tekst gewijzigd
+label-why-moved = Verplaatst: het label ernaast gaat niet mee
 
 ## The package for the workshop (doc 13-package §8). A `$count` is `one` or `many`, `$n` its number; `$count2` and `$m`
 ## a second count.
@@ -1528,7 +1528,7 @@ package-no-length-line = { $p0 }.
 package-contents-every-length = De draadlijst toont de lengte van elke draad. Een kabelader heeft de lengte van de kabel.
 package-contents-other-lengths = De draadlijst toont de lengte van elke andere draad. Een kabelader heeft de lengte van de kabel.
 package-contents-lacks = Voor de werkplaatsvoorraad wordt alleen gecontroleerd of er voor elke draad een artikel is. Voorraad- en artikelgegevens die in de bestanden ontbreken:
-package-contents-what = Wat erin zit
+package-contents-what = Inhoud
 package-about-label-columns = De kolommen hebben de namen die het labelprogramma verwacht: { $p0 }.
 package-label-column = { $p0 } ({ $p1 })
 label-column-holds-set = de soort label
@@ -1632,7 +1632,7 @@ where-edited-company-standard = Nieuwe bedrijfsstandaard… (Project)
 where-edited-check-level = Controleniveau… (Project ▸ Inrichting)
 where-edited-text-styles = Tekststijlen… (Project ▸ Inrichting)
 where-edited-route = Routeren (Tekenen ▸ Verbinden)
-where-edited-supply-in = Voeding komt hier binnen… op het punt
+where-edited-supply-in = Binnenkomende voeding markeren… op het punt
 where-edited-stock = Werkplaatsvoorraad in Artikelen (Project ▸ Voorraad bewerken…)
 where-edited-label-file = Labelbestand… (Uitvoer)
 # Why Properties shows a row read-only that a command could set (the narrowing table), and where a human-only
@@ -1674,7 +1674,7 @@ where-edited-own-fields = de rijen van de eigen velden, en Nieuw eigen veld…
 where-edited-tech-data = de rijen van de technische gegevens van het apparaat
 where-edited-strip-editor = Klemmenstrookeditor (Bewerken)
 where-edited-cp-rows = de rijen van de aansluitpunten in de Eigenschappen van het apparaat
-where-edited-text-slots = Tekst verbergen en Tekst terugzetten, op de tekst van een symbool op het tekenvlak
+where-edited-text-slots = Tekst verbergen en Tekstpositie herstellen, op de tekst van een symbool op het tekenvlak
 where-edited-list-columns = Lijstkolommen… (Uitvoer)
 where-edited-own-rows = Eigen rijen… (Uitvoer)
 
@@ -1776,7 +1776,7 @@ field-word-wire = Draad
 field-word-potential = Potentiaal
 field-word-voltage = Spanning
 field-word-fed-from = Gevoed uit
-field-word-gives = Levert
+field-word-gives = Uitgangsspanning
 field-word-protected-by = Beveiligd door
 field-word-channel = Kanaal
 field-word-tag = Kenmerk

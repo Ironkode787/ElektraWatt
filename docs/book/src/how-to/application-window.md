@@ -20,7 +20,7 @@ bar is its tab row: **Project** and **View** show their commands when you click 
 - **Open…** opens a project folder, and **New project…** opens the New project dialog: the name, the folder, and
   what the project starts from (see [Start a project and use company standards](start-a-project.md)).
 - On the first start the list holds three first steps instead: **Open the sample project**, **Follow the first
-  tutorial** and **Start a project of your own**.
+  tutorial** and **Start your own project**.
 - **New projects start from** names the company standard the New project dialog chooses first, with **Edit**; without one
   it offers **Set up your company standard…**. **Company standards…** under it lists your company standards (see
   [Your company standards](start-a-project.md#your-company-standards)).
@@ -79,7 +79,7 @@ and it prints its own tag again.
 
 To say otherwise for one symbol, select it: **Properties ▸ On page** lists each **Text not printed here** with the
 reason, and **Show it here** prints it at this symbol. **Hide text** in the menu of a right click on a text hides it,
-for a row of poles at all of them but those where you placed or showed it yourself. **Put the text back** gives the
+for a row of poles at all of them but those where you placed or showed it yourself. **Reset text position** gives the
 texts back to the program.
 
 ## Sample project

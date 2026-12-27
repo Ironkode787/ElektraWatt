@@ -11,7 +11,7 @@ The project was checked before it went to the workshop. 2 points were open. An e
 
 The wire list shows the length of every wire. A cable core has the length of its cable.
 
-How to read these papers
+How to read these documents
   Length mm is the length to cut: routed along the ducts, plus 50 mm at each end and 300 mm across a door hinge; entered manually, used as entered.
   The marker of a wire shows the far end. Cable cores and wires with both ends on one device have no marker.
   Colours: BK black, BN brown, BU blue, DBU dark blue, GNYE green-yellow, GY grey, WH white.
@@ -21,7 +21,7 @@ How to read these papers
   A tube with an end outside the cabinet, at an external point (ext.) or in another location, is cut, laid and connected on site, also at the cabinet end. It is not in the cut list.
   Work in this order: drill (drawings for drilling, hole table), mount (assembly lists), cut (cut list), wire (wire list), mark (label files).
 
-What is in it
+Contents
 
   SAMPLE-E V1.0 drawings.pdf                          All pages of the drawings in page order, including the list pages.
   Lists/                                              The workshop lists, each as the list's Excel export.

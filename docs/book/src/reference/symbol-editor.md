@@ -2,7 +2,7 @@
 
 A symbol is drawn in **Parts**, on its **Drawing** tab, and kept with your parts in My parts. The ways in:
 
-- **Draw ▸ Place ▸ New symbol** (`Ctrl+I`), the symbol picker's foot (**Nobody has it? New symbol…**) and a placed
+- **Draw ▸ Place ▸ New symbol** (`Ctrl+I`), the symbol picker's foot (**Not found? New symbol…**) and a placed
   symbol's **Draw a symbol like this one…**: a new drawing for the page in front, at once, with no question first.
 - **New symbol** on the Part tab of Parts: a symbol of your own, for no page.
 - The **Symbols** shelf of Parts, and **Open in Parts** under a symbol in the symbol picker: a symbol you have.
@@ -27,8 +27,8 @@ your drawing grid, **Snap to grid** and the tool you left the last time.
   the **Drawing grid** and **Snap to grid**, **Test on a page** and **Export draft**, and at its right end the next step:
   **Save and place on 102** for a page, **Save and use for -102S1** for a drawing like a placed symbol, **Done** for a
   piece, else **Save** (`Ctrl+Enter`). Each tool's tooltip says what it does and how.
-- <a id="the-outline"></a>**The short sheet**, on the left: **Name** and **What it is**, typed and chosen where they stand,
-  and what follows from them: where the symbol is **Listed under** and the grid its pins stand on. A new symbol from a
+- <a id="the-outline"></a>**The short sheet**, on the left: **Name** and **Function**, typed and chosen where they stand,
+  and what follows from them: where the symbol is under **Category** and the grid its pins stand on. A new symbol from a
   page starts without a name: To do asks for one first. A symbol that is not yours (a starter
   symbol, one of a library you cannot write, one only in this project) reads as it is, with a line that says why and
   **Make my own from it**. A saved symbol of yours offers **New part drawn with it…**. Under it **the outline** lists
@@ -85,12 +85,12 @@ saved.
 
 ## What the symbol is
 
-**What it is** asks what the symbol stands for, in a panel builder's words: a device box with pins of its own, or any
+**Function** asks what the symbol stands for, in a panel builder's words: a device box with pins of its own, or any
 function of the starter set with pins (a normally open contact, a coil, a power supply, a terminal, a bus port, a
 valve), whatever the page, by the names the pieces table uses. A function chosen is the one the symbol draws: its pins
 stand for the function's in the order they are drawn, and a part on that function (the starter's power supply, say)
 is drawn with your symbol. It decides how the program lists and checks the symbol's device (a contact is listed with
-its coil, a terminal in the terminal diagram) and where the browsers list it, which **Listed under** follows; the
+its coil, a terminal in the terminal diagram) and where the browsers list it, which **Category** follows; the
 discipline follows from it and the page, and is not asked. A first symbol on an electrical page is a normally open
 contact, elsewhere a device box. In **Other marks** on the Drawing tab, *Cross-reference point at the drawing's
 centre* keeps that point at the centre whatever the drawing holds.
@@ -108,7 +108,7 @@ the next free one (`user.power-block-2`). Later saves of a symbol update it: cha
 version (1.0.1 after 1.0.0). A save says where the symbol went; one refused says why above the drawing and under
 **To do**. Embedded copies stay at their version until you update them.
 
-**Back** leaves the drawing in hand with its history: New symbol's **Go on with the drawing in hand** returns to it.
+**Back** leaves the drawing in hand with its history: New symbol's **Continue the current drawing** returns to it.
 A new drawing over one with changes not saved first asks whether to save the symbol; so does quitting. While the
 drawing shows, `Ctrl+S` saves the symbol and the File menu's **Save project** saves the project. **Export draft** writes
 portable JSON to a new file, including incomplete work; an existing file is never overwritten.
@@ -260,7 +260,7 @@ primitives/pins per symbol; archive names, CRCs, decompression ratio and XML dep
 
 ## The function types
 
-Each function **What it is** offers has one of these function types. The type decides how its device is listed and
+Each function that **Function** offers has one of these function types. The type decides how its device is listed and
 checked.
 
 | Function type | For |

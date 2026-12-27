@@ -31,8 +31,8 @@ selection.
 - On a symbol of a device: Join device… (any device but a terminal, a strip or a cable takes it; the list says first
   what goes along), Choose part… or Replace part…, Add part… (an auxiliary block added to the device, its own part
   kept: [Add an auxiliary block to a device](../../how-to/add-auxiliary-block.md)), Edit symbol and Copy and edit.
-- On an interruption point: Supply comes in here…, Go to partner, Direction: Source or Target, and Continue on page….
-  Supply comes in here… says that the supply enters here from another drawing set (L1, L2, L3, N, PE from another
+- On an interruption point: Mark incoming supply…, Go to partner, Direction: Source or Target, and Continue on page….
+  Mark incoming supply… says that the supply enters here from another drawing set (L1, L2, L3, N, PE from another
   drawing): its form asks what each selected point carries, where it comes from and the device there; the points then
   print where they come from and are no longer reported as unpaired. On a marked point the form changes what it says,
   and Remove the supply mark takes the mark off. The same link stands under the point's name in Properties. On a
@@ -460,7 +460,7 @@ Changes the page's frame and its title block on the page. Open it with Page ▸ 
 the title block or on the column numbers or row letters, or Edit frame in the title block's menu; Done or Esc ends
 it. The page's drawing fades, and the HUD says on which frame and title block the page prints: every change shows on
 each page that prints them. A click chooses a cell (Shift adds one); Properties then shows its Text, what it Shows
-(a value of the project, the page, the revision or a person, a field of your own, New field of your own…, Company
+(a value of the project, the page, the revision or a person, a custom field, New custom field…, Company
 logo, A picture… or Text only), its Text size and its Alignment; a double click on the cell opens its text in the
 field Edit text has, Enter takes it and Esc keeps the cell as it was. The HUD splits the chosen cell side by side or one
 above the other, joins the chosen cells when together they make a rectangle, and puts a picture into the cell. A line

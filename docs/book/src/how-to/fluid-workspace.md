@@ -113,7 +113,7 @@ station on PROFIBUS DP", "Valve terminal · multipin, wired"):
    terminal grows to the right, and the valves beside it move with their tubes. A valve without a symbol is not
    offered, with the reason.
    A valve drawn on another page stays there, and its cell names the place, a link to it. In a project made before
-   that shows valves only by their tags, right-click the terminal and choose **Draw its valves in the valve terminal**.
+   that shows valves only by their tags, right-click the terminal and choose **Draw the valves in the valve terminal**.
 3. Right-click a held cell for **Replace at position 2…**, **Empty position 2** and **Blanking plate at position 2**
    (an empty cell's device browser lists **Blanking plate** first; the check's warning on an empty position offers it
    as its fix, and **Fix all** blanks every empty position at once);
@@ -121,7 +121,7 @@ station on PROFIBUS DP", "Valve terminal · multipin, wired"):
    A valve dragged onto another cell moves there; onto a held cell the two swap. A valve's **Valve position** in
    Properties moves it too. A valve whose working ports 2 and 4 lead nowhere is plugged with **Plug ports** on the
    Fluid tab (the selected valves), with the check's fix **Plug the open ports**, or one port at a time from its menu;
-   **Set spare** on a valve's menu plugs its open ports with it, and the page prints "Spare" at the valve. See
+   **Set as spare** on a valve's menu plugs its open ports with it, and the page prints "Spare" at the valve. See
    [Closed ports](#closed-ports).
 4. A valve for a valve terminal dropped onto a cell takes that position on either kind of terminal, and the toast
    says which. A stand-alone valve, a coil or a cylinder dropped into the box is not taken as a position: it stays a
@@ -152,7 +152,7 @@ click on it goes there.
 1. Place the terminal as any other. Where it does not fit, the prompt line says in how many parts it comes: the click
    places the first part, and the others go onto new pages after it, in one step.
 2. Its view (**Positions…**) names the parts. Right-click a position there and choose **Start a part here** to cut the
-   drawing before it, or **Move to the part before** and **Move to the next part** to move a cut. **Move part to page**
+   drawing before it, or **Move to the previous part** and **Move to the next part** to move a cut. **Move part to page**
    puts a part on another fluid page or on a new one. Each shows its preview first; the valves and their tubes move
    along.
 3. To draw it in one box again, right-click the head in its view and choose **Join the drawing**. It is greyed, with
@@ -179,8 +179,7 @@ socket, unless the module has a card on an electrical page, whose place it then 
 A port closed with a plug is drawn closed, with the bars of the plug at its end, and one closed with a silencer with a
 small silencer.
 
-1. Close a valve's ports with **Plug ports** on the Fluid tab, with **Plug port 2** on the valve's menu or with **Set
-   spare**. The program chooses the plug that fits the port's thread or its push-in size, and the message names it.
+1. Close a valve's ports with **Plug ports** on the Fluid tab, with **Plug port 2** on the valve's menu or with **Set as spare**. The program chooses the plug that fits the port's thread or its push-in size, and the message names it.
 2. Where no plug fits, the port is closed without a part and the message says why. Make the plug in **Parts** (its **Function**
    **Plug**, its port with a thread or a push-in size), then choose **Propose fittings…** on the Fluid tab: it gives a
    plug to every closed port without one. Messages names such a device (EW-FL-027).
@@ -238,7 +237,7 @@ cylinder's port, and only its other port takes a tube.
 3. Drawn before the part said so, a flow control may stand the wrong way round. Messages names it (EW-FL-031) and
    **Turn it round**, there or in the menu of the symbol, turns it on its place: no line moves. A tube with a part or a
    length of its own stays a tube until **Screw it in**. Fittings you set before stay in the lists until you take them
-   off: Messages names each one that does not go on its port any more, with **Take the fitting off**.
+   off: Messages names each one that does not go on its port any more, with **Remove the fitting**.
 
 A gauge, a pressure switch or a part of any other kind says it the same way.
 

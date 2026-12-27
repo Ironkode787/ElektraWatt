@@ -124,7 +124,7 @@ rule-ew-core-023 = folio { $page } overschrijft de projectomschrijving in zijn t
     .hint = Verwijder de overschrijving om de gekoppelde projectwaarde weer af te drukken, of behoud die als de pagina een eigen tekst nodig heeft.
 
 rule-ew-core-025 = het aantal pagina's van de inhoudsopgave kon niet worden bepaald. De inhoudsopgave gebruikt { $pages } pagina's, en alle overige regels staan op de laatste pagina.
-    .title = Inhoudsopgave stabiliseert niet
+    .title = Inhoudsopgave zonder vast aantal pagina's
     .hint = Verkort de gegenereerde inhoudsopgave of de paginaregels daarin.
 
 rule-ew-core-026 = { $family ->
@@ -400,7 +400,7 @@ rule-ew-core-075 = { $owner ->
         [off-grid] op folio { $page }
        *[cell] in { $cell }
     }, zodat geen van beide te lezen is. Verplaats een van beide.
-    .title = Tekst op een tekst
+    .title = Overlappende teksten
     .hint = Sleep een van de teksten naar een vrije plek, of verplaats het symbool. Draadnummers en kabelteksten kunt u niet slepen. Verplaats dan de draad of de andere tekst. Een draadnummer heeft een draad nodig die langer is dan het nummer. Zet de onderdelen verder uit elkaar, of gebruik Schikken en routeren.
 
 rule-ew-core-076 = { $owner ->
@@ -421,7 +421,7 @@ rule-ew-core-076 = { $owner ->
         [mark] Verplaats het symbool of de draad.
        *[text] Verplaats de tekst of het symbool.
     }
-    .title = Tekst op een symbool
+    .title = Tekst over een symbool
     .hint = Sleep de tekst naar een vrije plek, of verplaats het symbool. Draadnummers en kabelteksten kunt u niet slepen. Verplaats dan het symbool of de draad. Een draadnummer heeft een draad nodig die langer is dan het nummer. Zet de onderdelen verder uit elkaar, of gebruik Schikken en routeren.
 
 rule-ew-core-077 = { $symbol ->
@@ -449,7 +449,7 @@ rule-ew-core-077 = { $symbol ->
            *[device] Verplaats een van beide.
         }
     }
-    .title = Symbool op een symbool
+    .title = Overlappende symbolen
     .hint = Open de melding om de symbolen te selecteren. Sleep een van beide naar een vrije plek.
 
 rule-ew-core-081 = vrijstelling { $waiver } voor { $rule } { $form ->
@@ -487,7 +487,7 @@ rule-ew-core-086 = { $form ->
         }
        *[device] { $device } heeft geen locatie. Het staat niet in een kastlayout, en de controle op { $rules } is voor dit apparaat niet mogelijk. Vul een locatie in bij Eigenschappen, of gebruik Locatie… in de lijst Apparaten.
     }
-    .title = Niet beoordeeld
+    .title = Niet gecontroleerd
     .hint = Vul de ontbrekende gegevens in: een locatie voor de pagina of het apparaat, of een spanning voor de potentiaal.
 
 rule-ew-fl-001 = { $form ->
@@ -598,18 +598,18 @@ rule-ew-fl-017 = { $form ->
     .hint = Steek de sensor in een vrije ingang met de link op de rij Ingang, of teken het elektrische symbool op een elektrische pagina en sluit het met draden op een ingang aan.
 
 rule-ew-fl-018 = { $actuator } beweegt { DECIMAL($load) } N. Dat is { $share } % van de { $force } N bij uitschuiven op { DECIMAL($pressure) } bar, boven de projectgrens van { DECIMAL($warn) } %. Kies een grotere zuiger of een hogere druk.
-    .title = Last boven het waarschuwingsaandeel
+    .title = Last boven de waarschuwingsgrens
     .hint = Gebruik Artikel vervangen… om een cilinder met een grotere zuiger te kiezen. De waarschuwingsgrens staat in Instellingen fluïdtechniek….
 
 rule-ew-fl-019 = { $unit } laat { $approx ->
         [yes] ≈ { DECIMAL($passes) }
        *[no] { DECIMAL($passes) }
     } Nl/min door inclusief { DECIMAL($leakage) } % lektoeslag, meer dan het nominale debiet van { DECIMAL($qn) } l/min. Kies een eenheid met een groter nominaal debiet, of verlaag de cycli.
-    .title = Eenheid te klein voor haar lucht
+    .title = Eenheid te klein voor het luchtdebiet
     .hint = Het debiet is de gemiddelde vraag bij de cycli die in de actuatorentabel zijn ingevuld. Het tabblad Luchtverbruik en kracht toont waaruit het bestaat.
 
 rule-ew-fl-020 = { $actuator } heeft { $need } Nl/min nodig om met { DECIMAL($speed) } mm/s te bewegen bij { DECIMAL($pressure) } bar, maar ventiel { $valve } heeft een nominaal debiet van { DECIMAL($qn) } l/min. Kies een ventiel met een groter debiet, of een lagere snelheid.
-    .title = Ventieldebiet onder de behoefte van de snelheid
+    .title = Ventieldebiet te laag voor de snelheid
     .hint = Vergelijk het benodigde debiet met het nominale debiet van het ventiel in de actuatorentabel. De werkelijke snelheid wordt niet berekend.
 
 rule-ew-fl-021 = { $form ->
@@ -638,7 +638,7 @@ rule-ew-fl-021 = { $form ->
            *[some] . { $after }
         }
     }
-    .title = Ventieleiland niet heel getekend
+    .title = Ventieleiland niet volledig getekend
     .hint = Teken elk deel van een ventieleiland op een eigen fluïdumpagina. Gebruik Hier een deel beginnen op een positie in de weergave van het ventieleiland om vast te leggen waar een deel begint.
 
 rule-ew-fl-022 = slangnummer { $number } staat op { $count } slangen: { $tubes }
@@ -653,7 +653,7 @@ rule-ew-fl-024 = { $form ->
         [itself] { $sensor } is op zichzelf gemonteerd, dus de montage heeft geen effect. Verwijder die
        *[round] { $sensor } is gemonteerd op { $actuator }, dat zelf van { $sensor } afhangt, dus de montage heeft geen effect. Verwijder die
     }.
-    .title = Montage in een kring
+    .title = Circulaire montage
     .hint = Verwijder de montage met de snelle oplossing. Gebruik Sensoren toevoegen… op de cilinder om een sensor te monteren.
 
 rule-ew-fl-025 = { $device } heeft geen ingestelde druk, dus erachter wordt gerekend met de ingangsdruk van { DECIMAL($pressure) } bar. Vul de ingestelde druk in bij de eigenschappen.
@@ -682,7 +682,7 @@ rule-ew-fl-029 = { $form ->
         [one] { $valve }: het eigen artikel heeft { $own } voor poort { $ports }, maar het artikel van { $terminal } heeft { $base }. De lijsten gebruiken de gegevens van het ventieleiland
        *[more] { $valve }: het eigen artikel heeft { $own } voor poorten { $ports }, maar het artikel van { $terminal } heeft { $base }. De lijsten gebruiken de gegevens van het ventieleiland
     }.
-    .title = Ventiel en ventieleiland zijn het oneens over een poort
+    .title = Poortgegevens van ventiel en ventieleiland verschillen
     .hint = Kijk in de gegevensbladen of de poort op het ventiel zit of op het ventieleiland eronder. Maak in Artikelen de Aansluiting en de maat van die poort leeg bij het artikel dat de poort niet heeft.
 
 rule-ew-fl-030 = { $form ->
@@ -735,11 +735,11 @@ rule-ew-fl-031 = { $form ->
         }
        *[air] Poort { $port } van { $device } gaat in een poort, maar is nergens op aangesloten.
     }
-    .title = Een einde past niet bij wat ertegenover zit
+    .title = Aansluitingen passen niet op elkaar
     .hint = Controleer de kolom Aansluiting bij Poorten van het artikel in Artikelen. Een buitendraad of een steeknippel gaat in de poort van een ander artikel. De andere aansluitingen zijn voor een slang of een koppeling.
 
 rule-ew-fl-032 = { $part } ({ $uses }) telt als een onderdeel in de leiding, met een slang en een koppeling aan beide poorten. Wordt het in de cilinder geschroefd, kies dan in Artikelen Buitendraad voor die poort. Kies anders Binnendraad.
-    .title = Smoorventiel in de leiding getekend, zijn artikel zegt niet hoe het aansluit
+    .title = Smoorventiel in de leiding zonder soort aansluiting
     .hint = Bewerk het artikel en kies bij Poorten een waarde onder Aansluiting. De slangenlijst, de stuklijst en de koppelingen kloppen dan.
 
 rule-ew-lay-001 = { $form ->
@@ -907,7 +907,7 @@ rule-ew-lay-011 = { $form ->
         [end_changed] De route van { $at } klopt niet meer omdat het einde is gewijzigd. Gebruik Routeren om de draad opnieuw te leggen.
        *[end] De route van { $at } klopt niet meer omdat het einde is verplaatst van { $from } naar { $to }. Gebruik Routeren om de draad opnieuw te leggen.
     }
-    .title = Verouderde loop
+    .title = Verouderde draadroute
     .hint = Gebruik Routeren op de paneelpagina van de kast. De draden worden opnieuw gelegd en de lengtes worden bijgewerkt.
 
 rule-ew-num-001 = { $frozen } is een vastgezet kenmerk en wordt niet hernummerd. Volgens het nummeringsschema zou het { $derived } zijn.
@@ -1023,7 +1023,7 @@ rule-ew-plc-014 = { $subject }: { $form ->
         [group] de belastingvoedingsgroep
        *[module] de module
     } voert { $load } mA, meer dan de nominale waarde van { $limit } mA. Verdeel de belastingen of gebruik een sterkere uitgang.
-    .title = Uitgangsbelasting boven de waarde
+    .title = Uitgangsbelasting boven de nominale waarde
     .hint = Verdeel de belastingen over meer uitgangen, of gebruik een sterkere uitgang of module.
 
 rule-ew-plc-017 = { $device } staat als module in de PLC, maar artikel { $part } is geen PLC-module. Haal het uit het rek.
@@ -1142,7 +1142,7 @@ rule-ew-bus-011 = { $form ->
         [extra] op het eigen bussymbool van { $part } staat { $extra }, dat de netwerkpoorten niet meer hebben. Verwijder het, of gebruik weer het standaardsymbool
        *[both] op het eigen bussymbool van { $part } ontbreekt { $missing } en staat { $extra }, dat de netwerkpoorten niet meer hebben. Corrigeer het symbool, of gebruik weer het standaardsymbool
     }.
-    .title = Eigen bussymbool loopt niet gelijk
+    .title = Eigen bussymbool komt niet overeen met de poorten
     .hint = Open de melding om naar het artikel te gaan, of gebruik de snelle oplossing Het bussymbool openen.
 
 rule-ew-iol-001 = { $form ->
@@ -1262,8 +1262,8 @@ rule-ew-mfg-009 = Het handmatig ingestelde einde van { $wire } op { $at } past n
         [twin] een twin-adereindhuls zonder tweede draad
        *[colour] een adereindhuls in de kleur { $colour }, maar die uit de voorraad is { $stock }
     }
-    .title = Met de hand gezet einde past niet
-    .hint = Gebruik Terugzetten op de regel, kies een artikel voor de doorsnede van de draad, of gebruik ook voor de andere draad op de klem een twin-adereindhuls.
+    .title = Handmatig ingesteld einde past niet
+    .hint = Gebruik Terugzetten op de standaardwaarde, kies een artikel voor de doorsnede van de draad, of gebruik ook voor de andere draad op de klem een twin-adereindhuls.
 
 rule-ew-mfg-020 = { $strip } heeft geen eindplaat na de laatste klem { $terminal }
     .title = Klemmenstrook zonder eindplaat
@@ -1415,11 +1415,11 @@ rule-ew-pot-021 = { $cp_shared ->
         [yes] { $cp_tag } pen { $cp_pin } ({ $cp_nth }e)
        *[no] { $cp }
     } ligt op { $potential }, dat niet met een voeding is verbonden, dus de belasting heeft geen retour. Sluit de pen aan op de retourgeleider (0 V, N).
-    .title = Belasting niet teruggevoerd
+    .title = Belasting zonder retour
     .hint = Verbind de retourzijde van de belasting met de retourgeleider van de voeding (0 V, N), of met de retourpin van de module.
 
 rule-ew-pot-022 = De doorsnede van draad { $wire } is handmatig ingesteld op { DECIMAL($size) }, kleiner dan de { DECIMAL($needed) } die nodig is voor de nominale stroom van { DECIMAL($current) } A van { $device } (IEC 60204-1 tabel 6, methode B2). Gebruik de voorgestelde doorsnede.
-    .title = Doorsnede kleiner dan de beveiliging vraagt
+    .title = Doorsnede te klein voor de beveiliging
     .hint = Gebruik de voorgestelde doorsnede of een grotere, of beveilig de draad met een apparaat met een lagere nominale stroom.
 
 rule-ew-pot-023 = Er is geen voeding aangesloten op { $devices }{ $more ->
@@ -1428,18 +1428,18 @@ rule-ew-pot-023 = Er is geen voeding aangesloten op { $devices }{ $more ->
     }. { $count ->
         [one] De nominale stroom ervan
        *[many] Hun nominale stroom
-    } wordt niet gebruikt voor de draaddoorsnede, en de spanning daar wordt niet gecontroleerd. Leg de voeding vast met Voeding komt hier binnen… op de klemmen die { $count ->
+    } wordt niet gebruikt voor de draaddoorsnede, en de spanning daar wordt niet gecontroleerd. Leg de voeding vast met Binnenkomende voeding markeren… op de klemmen die { $count ->
         [one] het
        *[many] ze
     } voeden.
     .title = Geen voeding
-    .hint = Klik met rechts op de klemmen die het apparaat voeden en kies Voeding komt hier binnen…, of plaats de voeding met Tekenen ▸ Voeding….
+    .hint = Klik met rechts op de klemmen die het apparaat voeden en kies Binnenkomende voeding markeren…, of plaats de voeding met Tekenen ▸ Voeding….
 
 rule-ew-pot-024 = Kabel { $cable } heeft { $count ->
         [one] ader { $cores }
        *[many] aders { $cores }
     } van { DECIMAL($size) }, kleiner dan de { DECIMAL($needed) } die nodig is voor de nominale stroom van { DECIMAL($current) } A van { $device } (IEC 60204-1 tabel 6, methode B2). Kies een kabel met dikkere aders, of beveilig hem met een apparaat met een lagere nominale stroom.
-    .title = Kabeladers kleiner dan de beveiliging vraagt
+    .title = Kabeladers te dun voor de beveiliging
     .hint = Kies een ander artikel voor de kabel, of beveilig de kabel met een apparaat met een lagere nominale stroom. Heeft de kabel geen artikel, gebruik dan Kabel… om een grotere doorsnede in te vullen.
 
 rule-ew-pot-025 = { $protection ->
@@ -1513,7 +1513,7 @@ rule-ew-rds-003 = { $device }: de letter { $letter } past niet bij het soort app
         [yes] {""}
        *[no] {" "}(de set is niet getoetst aan de norm)
     }.
-    .title = Lettercode tegen functie
+    .title = Lettercode past niet bij de functie
     .hint = Vul de voorgestelde letter in de naam van het apparaat in bij Eigenschappen, of behoud de naam als de letter zo bedoeld is.
 
 rule-ew-rds-004 = “{ $tag }” wordt gebruikt door { $count } apparaten
@@ -1562,7 +1562,7 @@ rule-ew-rel-001 = revisie { $revision }: { $form ->
         [sign-off] de goedkeuring ontbreekt. De controleur moet de opgeslagen revisie goedkeuren
        *[stale] de inhoud is gewijzigd na de goedkeuring. Keur de revisie opnieuw goed
     }.
-    .title = Vier-ogenprincipe
+    .title = Vierogenprincipe
     .hint = Stel de auteur in en laat daarna een ander de opgeslagen revisie goedkeuren. Keur de revisie opnieuw goed na een inhoudelijke wijziging.
 
 rule-ew-rel-004 = revisie { $revision }: { $form ->
@@ -1614,7 +1614,7 @@ rule-ew-term-005 = { $terminal } is met de rail verbonden maar heeft geen PE-aan
     .hint = Wis de railverbinding, of maak de klem een PE-klem.
 
 rule-ew-term-006 = { $terminal } ligt op draad { $wire } maar is er niet op aangesloten. Sluit de klem op de draad aan of verplaats de klem.
-    .title = Klem op een draad die zij niet verbindt
+    .title = Klem op een draad maar niet aangesloten
     .hint = Sluit de klem op de draad aan, of verplaats de klem zodat die niet meer op de draad ligt.
 
 rule-ew-term-007 = { $count ->
@@ -1642,11 +1642,11 @@ rule-ew-core-013 = { $collision } na samenvoegen. { $keeper ->
 ## EW-IMP: de importbevindingen van het migratierapport
 
 rule-ew-imp-001 =
-    .title = Invoerlimiet overschreden; item of bestand geweigerd
+    .title = Invoerlimiet overschreden, item of bestand niet geïmporteerd
     .hint = Splits de bron in kleinere bestanden, of verwijder de items boven de limiet, en importeer opnieuw.
 
 rule-ew-imp-002 =
-    .title = Onleesbaar of geweigerd item overgeslagen
+    .title = Onleesbaar of ongeldig item overgeslagen
     .hint = Corrigeer het item in de bron, of teken het opnieuw in dit project.
 
 rule-ew-imp-003 =
@@ -1658,7 +1658,7 @@ rule-ew-imp-004 =
     .hint = Er is geen actie nodig. Deze inhoud heeft geen tegenhanger in een project. Teken die opnieuw als dat nodig is.
 
 rule-ew-imp-005 =
-    .title = Object afgeleid, controleren
+    .title = Afgeleid object controleren
     .hint = Controleer het afgeleide object en bevestig of splits het.
 
 rule-ew-imp-006 =
@@ -1674,7 +1674,7 @@ rule-ew-imp-008 =
     .hint = Volg de aanwijzing in de melding, of kies een waarde die in het project bekend is. Sommige meldingen hebben een snelle oplossing.
 
 rule-ew-imp-009 =
-    .title = Afwijking in de afdruk
+    .title = Afgedrukte tekst wijkt af van de bron
     .hint = Vergelijk de berekende tekst met de afgedrukte tekst van de bron en corrigeer de verkeerde.
 
 rule-ew-imp-010 = { $record } is in { $file } verwijderd maar blijft hier behouden. Verwijder het als het niet meer nodig is.
@@ -1690,7 +1690,7 @@ rule-ew-imp-101 =
     .hint = Gebruik het berekende kenmerk, of behoud het opgeslagen label als Vastgezet kenmerk in de eigenschappen.
 
 rule-ew-imp-103 =
-    .title = Label gehouden zoals de tekening het had
+    .title = Label uit de tekening behouden
     .hint = Behoud het label, of gebruik de snelle oplossing om het kenmerk automatisch te nummeren.
 
 rule-ew-imp-104 =
@@ -1718,19 +1718,19 @@ rule-ew-imp-118 =
     .hint = Zet de bedrading van de aftakking op Keten als die in de bron zo bedraad was.
 
 rule-ew-imp-119 =
-    .title = Element dat als apparaatkast is binnengekomen
-    .hint = Klik op de apparaatkast op de pagina en kies Wat het is… bij de eigenschappen, of behoud de apparaatkast.
+    .title = Element geïmporteerd als apparaatkast
+    .hint = Klik op de apparaatkast op de pagina en kies Functie instellen… bij de eigenschappen, of behoud de apparaatkast.
 
 rule-ew-imp-120 =
-    .title = Gedeelde element-UUID onderscheiden
+    .title = Dubbele element-UUID opgelost
     .hint = Er is geen actie nodig. Elke kopie heeft een eigen record.
 
 rule-ew-imp-122 =
-    .title = Element zonder label, kenmerk gemaakt
+    .title = Element zonder label, kenmerk aangemaakt
     .hint = Geef het apparaat een label. Tot die tijd wordt het kenmerk afgedrukt als "?".
 
 rule-ew-imp-124 = { $device } is getekend met { $drawn }, maar in de lijsten staan de pennen van het artikel: { $printed }. Gebruik Symbool wisselen… om het te tekenen zoals het artikel.
-    .title = Tekening drukt andere pennen af dan het artikel
+    .title = Tekening en artikel hebben verschillende pennen
     .hint = Het element is met deze tekening geïmporteerd. Kies Symbool wisselen… in het menu van het symbool en selecteer een symbool met de pennen van het artikel. Kruisen de draden dan in het symbool, spiegel het dan boven-onder. U kunt de tekening ook laten zoals die is.
 
 rule-ew-imp-102 =
@@ -1746,25 +1746,25 @@ rule-ew-imp-114 =
     .hint = Pas de tekststijl toe die bij de slotsoort hoort.
 
 # De labels van de snelle oplossingen, per sleutel (`QuickFix::key`).
-fix-take-proposed-size = De voorgestelde doorsnede nemen
+fix-take-proposed-size = De voorgestelde doorsnede gebruiken
 fix-drop-override = Overschrijving verwijderen
 fix-variant-own = Het eigen nummer van het artikel gebruiken
 fix-route = Routeren
-fix-next-free-address = Het volgende vrije adres geven, { $p0 }
+fix-next-free-address = Het volgende vrije adres gebruiken, { $p0 }
 fix-anchor-graphics-centre = Anker op het midden van de grafische elementen
-fix-renumber-newer = De nieuwere hernummeren
+fix-renumber-newer = Het nieuwere apparaat hernummeren
 fix-unfreeze-tag = Kenmerk losmaken
 fix-realise-primary-part = Het primaire artikel opnieuw plaatsen
-fix-rebind-map-channel = Koppelen aan het kanaal van de kaart
+fix-rebind-map-channel = Koppelen aan het kanaal uit de artikelkaart
 fix-declare-pelv-bond = 0 V–PE-verbinding (PELV) vastleggen
 fix-mark-cp-unused = Markeren als niet gebruikt
-fix-reset-end = Terugzetten op de regel
+fix-reset-end = Terugzetten op de standaardwaarde
 fix-add-end-plate = Eindplaat { $p0 } toevoegen na { $p1 }
 fix-plug-sensor = In { $p0 } van { $p1 } steken
 fix-remove-mount = Montage verwijderen
 fix-join-mark = Pen en markering verbinden
 fix-plc-take-out = Uit het rek halen
-fix-plc-part-use-clear = De PLC-gegevens nemen van het eerste artikel dat ze heeft
+fix-plc-part-use-clear = De PLC-gegevens gebruiken van het eerste artikel dat ze heeft
 plc-part-use-none = { $p0 } staat als module in de PLC, maar de PLC-gegevens komen van een artikel dat het apparaat niet heeft
 fix-plc-bind-pins = De kanalen aan hun pinnen koppelen
 fix-blank-position = Blindplaat op positie { $p0 }
@@ -1775,7 +1775,7 @@ fix-place-gland-bottom = Op de onderkant plaatsen
 fix-choose-gland = Wartel kiezen…
 fix-open-cable = De kabel openen…
 fix-junction-sequence = Volgorde van aftakking…
-fix-say-supply = Opgeven wat er binnenkomt…
+fix-say-supply = Binnenkomende voeding markeren…
 fix-open-project-supply = Projecteigenschappen openen
 fix-type-output-current = Uitgangsstroom invullen…
 fix-type-rated-current = Nominale stroom invullen…
@@ -1783,20 +1783,20 @@ fix-edit-stock = Voorraad bewerken…
 fix-add-generic-stock = Algemene voorraad toevoegen
 fix-make-cable = Maak er een kabel van…
 fix-make-cable-one = Maak er een kabel van…
-fix-take-gland = { $p0 } nemen
+fix-take-gland = { $p0 } gebruiken
 fix-remove-hole = Het gat verwijderen
 fix-swap-sides = Zijden wisselen
 fix-workshop-stock = Werkplaatsvoorraad…
 fix-field-side = De veldzijde van { $p1 } op zijde { $p0 } zetten
-fix-drop-lost-choices = De keuzes zonder gat laten vallen
+fix-drop-lost-choices = De keuzes zonder gat verwijderen
 fix-draw-valves = De ventielen in het ventieleiland tekenen
 fix-continue-drawing = De tekening voortzetten
 fix-number-by-potential = Draden nummeren per potentiaal
 fix-turn-round = Omdraaien
 fix-screw-in = Inschroeven
-fix-take-fitting-off = Koppeling weghalen
-fix-number-tubes-anew = De andere opnieuw nummeren
-fix-take-tube-number-off = Het nummer bij de andere weghalen
+fix-take-fitting-off = Koppeling verwijderen
+fix-number-tubes-anew = De andere hernummeren
+fix-take-tube-number-off = Het nummer bij de andere verwijderen
 terminal-parts-no-folio = De sectie heeft na { $p0 } geen vrij paginanummer.
 fix-plug-open-ports = Blindstoppen op de open poorten zetten
 fix-text-style-minimum = Op 1,2 mm zetten
@@ -1872,7 +1872,7 @@ rule-ew-imp-251 =
     .hint = Controleer de afmetingen van de tekening. Kloppen die niet, importeer de tekening dan opnieuw in de juiste eenheid.
 
 rule-ew-imp-252 =
-    .title = SHX-lettertype in een meegeleverd lettertype getekend
+    .title = SHX-lettertype vervangen door een meegeleverd lettertype
     .hint = Controleer de teksten. De breedte kan afwijken van het oorspronkelijke SHX-lettertype.
 
 rule-ew-imp-253 =
@@ -1884,7 +1884,7 @@ rule-ew-imp-254 =
     .hint = Plaats het externe bestand handmatig als het op de pagina nodig is.
 
 rule-ew-imp-255 =
-    .title = Arceerpatroon tot zijn omtrek teruggebracht
+    .title = Arceerpatroon teruggebracht tot de omtrek
     .hint = Teken de vulling van de arcering handmatig als die op de pagina nodig is.
 
 rule-ew-imp-257 =
@@ -1905,14 +1905,14 @@ rule-ew-plc-016 = configuratieproject { $cfg } is gewijzigd sinds de { $format -
         [none] {""}
        *[other] {" "}en nog { $more }
     }). Exporteer het opnieuw, of importeer het bestand van de PLC-software.
-    .title = Uitwisseling gewijzigd
+    .title = Project gewijzigd sinds de laatste uitwisseling
     .hint = Exporteer het configuratieproject opnieuw, of importeer het bestand van de PLC-software.
 
 rule-ew-prc-002 = { $form ->
         [device] instrumentkenmerk { $tag } heeft geen apparaat meer. Pas de instrumentenlijst opnieuw toe, of verwijder het kenmerk uit de lijst
        *[channel] instrumentkenmerk { $tag } ({ $signal }) heeft geen kanaal omdat er geen reserve-{ $signal }-kanaal vrij was. Voeg een module toe of maak een kanaal vrij, en pas de instrumentenlijst dan opnieuw toe
     }.
-    .title = Open instrumentkenmerk
+    .title = Instrumentkenmerk niet toegewezen
     .hint = Gebruik Instrumentenlijst importeren… om de lijst opnieuw toe te passen.
 
 rule-ew-imp-206 =

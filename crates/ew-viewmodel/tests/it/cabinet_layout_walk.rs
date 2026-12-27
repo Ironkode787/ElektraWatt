@@ -200,7 +200,7 @@ pub(crate) fn ticks(s: &mut ShellModel, action: &str) -> Vec<(String, bool)> {
         .collect()
 }
 
-/// A device that only a cable reaches from the cabinet stands outside it, as a motor does: Give location… leaves it
+/// A device that only a cable reaches from the cabinet stands outside it, as a motor does: Set location… leaves it
 /// unticked, and so does Auto-fill rail… though its part goes on a rail. The devices at the cable's other end, which have
 /// wires of their own, are ticked.
 #[test]
@@ -222,7 +222,7 @@ fn a_device_at_the_far_end_of_a_cable_starts_unticked() {
     s.shutdown();
 }
 
-/// The bottom of a cabinet no cable leaves says how one comes to leave it, with Give location… as its button while a
+/// The bottom of a cabinet no cable leaves says how one comes to leave it, with Set location… as its button while a
 /// device has no location; with every device in the cabinet it names Properties, without a button.
 #[test]
 fn a_bottom_that_no_cable_leaves_leads_to_give_location() {
@@ -240,7 +240,7 @@ fn a_bottom_that_no_cable_leaves_leads_to_give_location() {
         "{summary}"
     );
     let cure = cure.expect("The button");
-    assert_eq!(cure.label, "Give location\u{2026}");
+    assert_eq!(cure.label, "Set location\u{2026}");
     done(&mut s, cure.action, cure.params);
     for i in 0..common::form(&s).table.expect("the devices").rows.len() {
         s.set_form_table_cell(i, Some(0), ew_viewmodel::shell::TICKED);

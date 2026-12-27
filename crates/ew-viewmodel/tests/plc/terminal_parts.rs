@@ -124,7 +124,7 @@ fn a_terminal_too_wide_for_its_page_is_placed_in_parts() {
 }
 
 /// Rules 12 and 13: the station view's right click on a position of a terminal placed in parts holds Start a part
-/// here and Move part to page, on a part's edge Move to the next part and Move to the part before, greyed with rule 8's
+/// here and Move part to page, on a part's edge Move to the next part and Move to the previous part, greyed with rule 8's
 /// sentence where a full part would take more, and on the head Join the drawing, greyed as its positions do not fit
 /// on 102. Start a part here previews its step and Apply draws it, one undo step. Valves too wide for their part are
 /// listed under To do with Continue the drawing, which mends it.
@@ -162,7 +162,7 @@ fn the_station_view_changes_the_parts() {
     assert!(
         at_start
             .iter()
-            .any(|(l, on, _)| l == "Move to the part before" && !on),
+            .any(|(l, on, _)| l == "Move to the previous part" && !on),
         "{at_start:?}"
     );
     assert!(

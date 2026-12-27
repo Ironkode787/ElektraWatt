@@ -449,7 +449,7 @@ fn a_new_symbol_from_a_page_asks_a_name_keeps_the_last_and_warns_of_another_grid
     // The next: What it is and the tool as left.
     done(&mut s, "parts.new_symbol", json!({}));
     let editor = s.symbol_editor().unwrap();
-    assert!(editor.kept_what, "What it is as for the symbol drawn last");
+    assert!(editor.kept_what, "Function as for the symbol drawn last");
     assert_eq!(editor.tool, "line");
     // Its connection grid made another (an import on the QET grid): the strip names both.
     let mut doc = serde_json::to_value(&editor.draft).unwrap();
@@ -613,8 +613,8 @@ fn the_ways_into_parts_drawing_work_from_a_page() {
     let menu = canvas_menu(&s, MenuSpot::Object, None);
     let arrange = menu
         .iter()
-        .find(|i| i.label == "Arrange its box…")
-        .expect("Arrange its box…");
+        .find(|i| i.label == "Arrange box…")
+        .expect("Arrange box…");
     assert!(arrange.enabled, "{:?}", arrange.reason);
     done(&mut s, arrange.id, arrange.params.clone());
     assert!(
@@ -1188,7 +1188,7 @@ fn his_own_symbol_of_the_supply_s_function_is_offered_beside_the_starter_s() {
         .symbol_rows()
         .into_iter()
         .find(|r| r.key == "what")
-        .expect("What it is");
+        .expect("Function");
     let ew_viewmodel::shell::symbol_document::RowValue::Choice { options, .. } = what.value else {
         panic!("a choice: {:?}", what.value);
     };

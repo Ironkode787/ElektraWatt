@@ -542,10 +542,10 @@ fn valves_ports_and_positions_are_set_from_the_fluid_navigator() {
     dispatch(&mut h, "view.workspace_load", json!({"name": "Fluid"}));
     settle(&mut h);
     row_menu(&mut h, "-201K1-Q1");
-    support::menu_node(&h, "Set spare").click();
+    support::menu_node(&h, "Set as spare").click();
     settle(&mut h);
     row_menu(&mut h, "-201K1-Q1");
-    assert!(!items(&h, "Set used").is_empty(), "the valve is spare now");
+    assert!(!items(&h, "Set as used").is_empty(), "the valve is spare now");
     support::menu_node(&h, "Blank position 1").click();
     settle(&mut h);
     row_menu(&mut h, "-201K1");

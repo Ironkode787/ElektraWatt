@@ -1181,7 +1181,7 @@ fn the_quick_fix_label_follows_the_ui_language() {
     let fixed = table(&shell)
         .nodes
         .iter()
-        .find(|n| n.role == NavRole::Finding && n.cells[5] == "Drop override")
+        .find(|n| n.role == NavRole::Finding && n.cells[5] == "Remove override")
         .expect("a finding with the drop-override fix")
         .clone();
     let fix = |shell: &mut ShellModel| {
@@ -1192,7 +1192,7 @@ fn the_quick_fix_label_follows_the_ui_language() {
         );
         shell.messages_detail().unwrap().fix
     };
-    assert_eq!(fix(&mut shell).as_deref(), Some("Drop override"));
+    assert_eq!(fix(&mut shell).as_deref(), Some("Remove override"));
     done(&mut shell, "view.language", json!({"value": "nl"}));
     assert_eq!(fix(&mut shell).as_deref(), Some("Overschrijving verwijderen"));
     let row = table(&shell)
@@ -1203,7 +1203,7 @@ fn the_quick_fix_label_follows_the_ui_language() {
         .unwrap();
     assert_eq!(row.cells[5], "Overschrijving verwijderen");
     done(&mut shell, "view.language", json!({"value": "en"}));
-    assert_eq!(fix(&mut shell).as_deref(), Some("Drop override"));
+    assert_eq!(fix(&mut shell).as_deref(), Some("Remove override"));
     shell.shutdown();
 }
 

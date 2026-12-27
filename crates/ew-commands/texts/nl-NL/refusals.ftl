@@ -419,7 +419,7 @@ refusal-settings-value = geen geldige instelling “{ $p0 }”: { $p1 }
 refusal-fluid-cut-allowance = De kniptoeslag moet 0 mm of meer zijn, zoals 15.
 refusal-fluid-estimate-length = De schatting moet groter zijn dan 0 mm, zoals 500.
 refusal-fluid-leakage = De lektoeslag moet van 0 tot 100 % zijn, zoals 10.
-refusal-fluid-load-warning = Het waarschuwingsaandeel moet groter zijn dan 0 en ten hoogste 100 %, zoals 70.
+refusal-fluid-load-warning = De waarschuwingsgrens moet groter zijn dan 0 en ten hoogste 100 %, zoals 70.
 refusal-fluid-estimate-pair = { $p0 } en { $p1 } hebben al een schatting in rij { $p2 }. Wijzig die.
 # What is wrong with a settings member's value: numbering, xref_format, the wire profiles, process_tag_scheme.
 refusal-settings-issue-default = de standaard “{ $p0 }” staat niet in `schemes`. Kenmerken zouden dan het standaardschema van het profiel gebruiken.
@@ -1010,7 +1010,7 @@ refusal-words-section-titled = Sectie „{ $p0 }”
 refusal-words-section-number = Sectie { $p0 }
 # library.embed and library.update.
 refusal-library-embed-held = { $p0 } staat al in het project. Gebruik bijwerken vanuit de bibliotheek voor een andere versie.
-refusal-symbol-function-not-imported = Wat het is… werkt alleen voor een element dat uit een tekening van een ander programma is geïmporteerd. Wijzig dit symbool in Artikelen.
+refusal-symbol-function-not-imported = Functie instellen… werkt alleen voor een element dat uit een tekening van een ander programma is geïmporteerd. Wijzig dit symbool in Artikelen.
 refusal-symbol-function-terminal = Een klem kan hier niet in iets anders worden veranderd, en iets anders niet in een klem. Leg dit vast in een symbooltabel naast het tekeningbestand en importeer het bestand opnieuw.
 refusal-symbol-function-pin-twice = Pen { $p0 } wordt voor twee punten gebruikt. Kies voor elk punt een andere pen.
 refusal-symbol-function-pins = de pennen kloppen niet. Elk punt van het element heeft één pen van de functie nodig.

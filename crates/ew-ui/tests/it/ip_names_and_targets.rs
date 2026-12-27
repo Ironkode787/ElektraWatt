@@ -276,7 +276,7 @@ fn a_mark_dropped_on_a_pin_joins_it_and_one_left_beside_it_is_told_and_joined_by
         "{:?}",
         row.cells
     );
-    assert_eq!(row.cells[5], "Join the pin and the mark");
+    assert_eq!(row.cells[5], "Connect the pin and the mark");
     assert_eq!(
         d.shell_mut().dispatch("messages.fix", &json!({"key": row.key})),
         Outcome::Done

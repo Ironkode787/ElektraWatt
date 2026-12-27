@@ -40,7 +40,7 @@ fn the_tool_offers_the_partner_of_a_waiting_point() {
     done(&mut s, "canvas.activate", json!({}));
     assert!(
         toast(&s).starts_with(&format!("{name} at "))
-            && toast(&s).contains("has no source yet. Right-click it for Supply comes in here…, or place one where the potential leaves"),
+            && toast(&s).contains("has no source yet. Right-click it for Mark incoming supply…, or place one where the potential leaves"),
         "{}",
         toast(&s)
     );

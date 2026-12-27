@@ -76,7 +76,7 @@ fn the_cables_mark_shows_the_cable_and_the_cable_is_drawn() {
     assert_eq!(sheet.header.title, "-1W1");
     assert_eq!(
         what_words(sheet.header.what.as_ref().expect("what it is")),
-        "Mark of the cable"
+        "Cable mark"
     );
     assert!(find_row(&sheet, "device/parts").is_some(), "the cable's rows");
     assert_eq!(

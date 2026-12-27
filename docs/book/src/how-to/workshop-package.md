@@ -51,7 +51,7 @@ holes of the cabinet's surfaces ([Place devices in the door, and make holes and 
 
 9. Choose **Output ▸ Workshop ▸ Package…** (the command bar's button reads Package). The dialog "Package for the
    workshop" has two panes.
-10. On the left, **What goes in**: the drawings, the wire list, the assembly lists, the cut list, the consumables, the
+10. On the left, **Contents**: the drawings, the wire list, the assembly lists, the cut list, the consumables, the
     hole table, the label files and the drawings for drilling, each ticked and with what it holds, such as "54 wires,
     2 bridges". Untick what the shop does not need. A member without content has no tick, such as the drawings for
     drilling of a cabinet without holes. A line says what a member lacks of a part or of the workshop stock, such as
@@ -87,7 +87,7 @@ holes of the cabinet's surfaces ([Place devices in the door, and make holes and 
     the marker it is printed on and where a label of its kind goes; and the drawings as one PDF, every page in page order.
 17. In `Lists`, each workshop list as an Excel file with the columns its page prints; in `Labels`, the label files; in `Drilling`, the template and the
     DXF of each surface with holes; and `manifest.json`, the same list for a program, with a SHA-256 of each file.
-18. After a release, the package of a change holds the rework list too: under **What goes in** the row **Rework list**,
+18. After a release, the package of a change holds the rework list too: under **Contents** the row **Rework list**,
     ticked, says "the work since V1.0: 8 rows in the order of work, 12 labels of the change". `Lists` then holds
     `SAMPLE-E Rework list since V1.0.xlsx`, the work in the built cabinet in the order a fitter does it, and `Labels`
     the label files of the change beside the whole ones, each ending with "changed since V1.0". `Contents.txt` says

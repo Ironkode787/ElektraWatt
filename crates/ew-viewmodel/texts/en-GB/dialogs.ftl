@@ -15,7 +15,7 @@ confirm-export-dxf-replace-text = { $p0 ->
 dialog-replace = Replace
 dialog-close = Close
 dialog-save = Save
-dialog-save-go-on = Save and go on
+dialog-save-go-on = Save and continue
 dialog-discard = Discard
 dialog-cancel = Cancel
 dialog-go = Go
@@ -174,11 +174,11 @@ dialog-structure-delete-impact = { $p3 } ({ $p0 ->
     })
 dialog-structure-move-layout-title = Move panel layout
 dialog-structure-move-layout-ok = Move
-form-field-new-title = New field of your own
+form-field-new-title = New custom field
 dialog-create-field = Create field
 form-field-name = Name
 form-field-for = One value for
-form-field-value = Value now
+form-field-value = Current value
 
 ## Output ▸ Workshop ▸ Rework list… (doc 13 §3.5)
 
@@ -190,7 +190,7 @@ rework-release = { $p0 }, released { $p1 }
 rework-export = Export…
 rework-step-nothing = nothing
 rework-nothing = There is no rework. The compared items are the same as in the archive.
-rework-because-line = Because: { $p0 }
+rework-because-line = Reason: { $p0 }
 rework-count-make-holes = { $p0 ->
         [one] holes to make for 1 item
        *[other] holes to make for { $p0 } items
@@ -375,7 +375,7 @@ labels-generic = Generic columns
 package-title = Package for the workshop
 package-text = One file for the shop: the drawings, the workshop lists, the label files and the drawings for drilling.
 package-text-rework = One file for the shop: the drawings, the workshop lists, the label files, the drawings for drilling and the rework list since the release.
-package-goes-in = What goes in
+package-goes-in = Contents
 package-before = Before it goes to the workshop
 package-ready = Ready. There are no open items.
 package-stood = { $p0 ->

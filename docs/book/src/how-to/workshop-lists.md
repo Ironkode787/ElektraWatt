@@ -69,7 +69,7 @@ the Output tab.
     that stays, the pin it leaves and the pin it goes to, and whether it keeps its ferrule and its marker; where the
     wire is too short for its new way, it is a Replace that says by how much. Mount device and Remove device say where
     the device goes or stood, in the words of the assembly lists. A row that follows from another change says why under
-    **Because**, such as "101.16 at -101G1:+1, in the same twin ferrule, changed size", or "no wire part in the workshop
+    **Reason**, such as "101.16 at -101G1:+1, in the same twin ferrule, changed size", or "no wire part in the workshop
     stock matches 4 mm² DBU. The lists show no part for it." A device with the same tag and another part is a row,
     Replace device, with a row Take off and connect again for each wire end that stays on it, and the tubes have their
     rows as the wires do: Add tube, Pull tube, Replace tube, and Re-mark for a tube with another number. Move device
@@ -90,7 +90,7 @@ the Output tab.
     such row while the wires still lie where they lay. Check setting names a value to set on a device, such as a set
     pressure or a bus address, before and after. A hole that only got another number is no work and has no row.
 
-    Work the list from top to bottom. Where something still stands on the spot, **Because** says what to take off first,
+    Work the list from top to bottom. Where something still stands on the spot, **Reason** says what to take off first,
     such as "-104E2 is still there. Take it off first."
 
     The line under the rows, which the exports have too, says what the list does not compare: "Not on this list, so see

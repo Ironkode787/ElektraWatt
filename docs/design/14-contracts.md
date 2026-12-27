@@ -425,15 +425,15 @@ no live counterpart until the assembly exists; EW-CORE-046 (FR-CHK-022) takes ov
 
 | Code | Finding | Sev. | Defect class | Proposal / quick fix |
 |---|---|---|---|---|
-| EW-IMP-001 | Input limit exceeded; item or file refused | error | — | — |
+| EW-IMP-001 | Input limit exceeded, item or file not imported | error | — | — |
 | EW-IMP-002 | Malformed or refused item skipped (NaN, overflow, unparsable node; in a strict import, a value that a prevent rule refuses, the message naming the rule, for example EW-CORE-031 for a foreign colour code) | error | — | — |
-| EW-IMP-003 | Unresolvable reference dropped (conductor end, link UUID) | error | — | — |
-| EW-IMP-004 | Content dropped by design (QET custom SQL, `.ema` geometry, `.e3d`, DXF 3D solids, a parts table's unmapped column), and a parts table's mapped column that is not in the table or filled cell of a row that its part does not hold | info; warning for the last two | — | — |
-| EW-IMP-005 | Object inferred (strip, cable, section, junction), review | warning | — | confirm / split |
+| EW-IMP-003 | Unresolved reference left out (conductor end, link UUID) | error | — | — |
+| EW-IMP-004 | Content intentionally left out (QET custom SQL, `.ema` geometry, `.e3d`, DXF 3D solids, a parts table's unmapped column), and a parts table's mapped column that is not in the table or filled cell of a row that its part does not hold | info; warning for the last two | — | — |
+| EW-IMP-005 | Inferred object to be checked (strip, cable, section, junction) | warning | — | confirm / split |
 | EW-IMP-006 | Font substituted | info | — | — |
 | EW-IMP-007 | Value mapped through an alias table (manufacturer, colour code, structure alias) | info | D-17, D-18 | revert / choose |
 | EW-IMP-008 | Value ElektraWatt does not have, kept as text | warning | D-17, D-18 | map |
-| EW-IMP-009 | Print-equivalence deviation: EW's derived text differs from the source's printed text | warning | — | per case |
+| EW-IMP-009 | Printed text differs from the source: ElektraWatt derives another text | warning | — | per case |
 | EW-IMP-010 | Removed in the source, kept here: a re-import's removed record (§3.4) | warning | — | — |
 | EW-IMP-011 | Changed in the source and here, kept here: a re-import's conflict (§3.4) | warning | — | — |
 | EW-IMP-101 | Stored label differs from the formula result | warning | D-01 | use derived tag |
@@ -455,7 +455,7 @@ no live counterpart until the assembly exists; EW-CORE-046 (FR-CHK-022) takes ov
 | EW-IMP-117 | Project uses QET's default `%f` folio-index formula | info | — | switch to folio label |
 | EW-IMP-118 | Junction wiring assumed (Star) at a QET junction element | info | D-20 | set Chain |
 | EW-IMP-119 | Element that came in as a box: its file does not say what it is | warning | — | What it is… |
-| EW-IMP-120 | Shared element UUID disambiguated | info | — | — |
+| EW-IMP-120 | Duplicate element UUID resolved | info | — | — |
 | EW-IMP-121 | Several interruption-point names on one potential | info | D-24 | — |
 | EW-IMP-122 | Unlabelled element, tag synthesised: the device keeps its `prefix` letter (else "A") without counter and prints "?" | info | — | label (hiding the synthesised tag) |
 | EW-IMP-123 | Cross-section mark differs from the derived wire property: the mark is dropped, the wire keeps the derived value, the mark's value is in the finding | warning | D-08 | set the override to the mark's value |

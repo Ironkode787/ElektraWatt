@@ -301,7 +301,7 @@ fn a_cable_without_a_part_offers_its_cable_types_the_misfits_greyed() {
         .expect("the cable has no length");
     assert_eq!(row.cells[0], "warning");
     let offer = d.shell_mut().finding_offer(&row.key).expect("an offer");
-    assert_eq!(offer.label, "Type the length…");
+    assert_eq!(offer.label, "Enter the length…");
     assert_eq!(d.shell_mut().dispatch(offer.id, &offer.params), Outcome::Done);
     assert_eq!(
         d.shell_mut().property_grid().edit().map(|e| e.row.as_str()),

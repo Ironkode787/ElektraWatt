@@ -78,7 +78,7 @@ Three words of the program, in the trade's meaning:
 ## What you learnt
 
 - **New station** builds a station the way TIA Portal does: its head part first, then its modules slot by slot
-  from the catalogue, and **Create** makes them all in one step. **Draw each card on a page of its own** draws each
+  from the catalogue, and **Create** makes them all in one step. **Draw each card on its own page** draws each
   module on a new page, **All on one page…** draws them all on the page you pick, bound to their pins.
 - The slot order gives the addresses, and the PLC grid shows them channel by channel, where you type the symbols.
 - The PLC overview is a report page, made by a report block and kept up to date by EW.

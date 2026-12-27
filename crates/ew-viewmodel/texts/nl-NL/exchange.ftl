@@ -78,12 +78,12 @@ plc-import-tab-changed = Gewijzigd ({ $p0 })
 plc-import-tab-conflicts = Conflicten ({ $p0 })
 plc-import-tab-removed = Verwijderd ({ $p0 })
 plc-import-tab-parking = Geparkeerd ({ $p0 })
-plc-import-keep-ours = Die van het project houden
-plc-import-take-theirs = Die van het bestand nemen
+plc-import-keep-ours = Waarde van het project houden
+plc-import-take-theirs = Waarde uit het bestand gebruiken
 plc-import-ambiguous = meerdere objecten passen
 plc-import-unmatched = geen object past
 plc-import-create = Ongeplaatst aanmaken
-plc-import-complete = Het bestand is volledig: wat erin ontbreekt, wordt verwijderd
+plc-import-complete = Het bestand is volledig. Verwijder wat er niet in staat
 plc-import-sides = project: { $p0 } → bestand: { $p1 }
 plc-import-no-value = niets
 plc-import-empty = Niets op dit tabblad.
@@ -133,8 +133,8 @@ import-card-verdict-errors = { $p0 ->
         [one] Het bestand is geïmporteerd, maar 1 punt moet worden hersteld voordat de tekeningen kloppen.
        *[other] Het bestand is geïmporteerd, maar { $p0 } punten moeten worden hersteld voordat de tekeningen kloppen.
     }
-import-card-group-errors = Herstellen
-import-card-group-warnings = Het bekijken waard
+import-card-group-errors = Te herstellen
+import-card-group-warnings = Te controleren
 import-card-group-infos = Ter informatie
 import-card-row = { $p0 } × { $p1 }
 import-card-more-kinds = { $p0 ->
@@ -164,7 +164,7 @@ import-card-findings = { $p0 ->
        *[other] { $p0 } bevindingen
     }
 import-confirm-create = Project maken
-reimport-match-title = Opnieuw importeren in die import?
+reimport-match-title = Opnieuw importeren in de eerdere import?
 reimport-match-text = { $p0 } komt overeen met de eerdere import van { $p1 } ({ $p2 } % van de items).
 reimport-match-accept = Opnieuw importeren
 reimport-card-title = { $p0 } opnieuw importeren

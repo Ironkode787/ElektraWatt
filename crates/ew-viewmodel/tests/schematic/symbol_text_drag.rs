@@ -4,7 +4,7 @@
 //! A symbol's text moved on its own on a schematic page (doc 06 §2.5), through the shell on a temporary copy of the
 //! sample: with the symbol
 //! selected its tag drags alone on the fine grid, the Rotate key turns it while it is dragged, Undo takes the move
-//! back, its menu hides a text, and Put the text back puts the texts back.
+//! back, its menu hides a text, and Reset text position puts the texts back.
 
 use crate::common;
 
@@ -90,7 +90,7 @@ fn a_selected_symbols_text_drags_alone_turns_hides_and_goes_back() {
         Some((tag.at, false))
     );
     done(&mut shell, "edit.redo", json!({}));
-    // The menu over the text hides it; Put the text back puts the moved one back.
+    // The menu over the text hides it; Reset text position puts the moved one back.
     let over = middle(&shell, &slot(&shell, tag.slot).unwrap());
     let menu = canvas_menu(&shell, MenuSpot::Object, Some(over));
     let hide = menu
@@ -100,7 +100,7 @@ fn a_selected_symbols_text_drags_alone_turns_hides_and_goes_back() {
     assert_eq!(hide.params, json!({"slot": tag.slot}));
     assert!(
         menu.iter().any(|i| i.id == "rep.reset_texts"),
-        "Put the text back"
+        "Reset text position"
     );
     done(&mut shell, "rep.reset_texts", json!({}));
     assert_eq!(
@@ -124,7 +124,7 @@ fn a_selected_symbols_text_drags_alone_turns_hides_and_goes_back() {
 
 /// A rack run: dragging at a tag of a symbol that was not selected grabbed the symbol under it, and the menu
 /// over a text offered only Hide text. The tag under the pointer wins over a symbol's body: it drags alone, its symbol
-/// stays; a click on it selects its symbol, whose menu over the text offers Put the text back, greyed with its reason
+/// stays; a click on it selects its symbol, whose menu over the text offers Reset text position, greyed with its reason
 /// while the texts stand where the symbol puts them.
 #[test]
 fn a_tag_drags_alone_without_its_symbol_selected_and_its_menu_puts_it_back() {
@@ -147,14 +147,14 @@ fn a_tag_drags_alone_without_its_symbol_selected_and_its_menu_puts_it_back() {
     let grab = page
         .snapper
         .page_to_sheet(((r.min().x.0 + r.max().x.0) / 2, (r.min().y.0 + r.max().y.0) / 2));
-    // A click on the tag selects its symbol; its menu over the tag offers Put the text back, greyed.
+    // A click on the tag selects its symbol; its menu over the tag offers Reset text position, greyed.
     done(&mut shell, "canvas.press", at(grab, json!({})));
     done(&mut shell, "canvas.release", at(grab, json!({})));
     assert_eq!(shell.selected_rep_texts().map(|(r, _)| r), Some(rep.id));
     let back = canvas_menu(&shell, MenuSpot::Object, Some(grab))
         .into_iter()
         .find(|i| i.id == "rep.reset_texts")
-        .expect("Put the text back over the text");
+        .expect("Reset text position over the text");
     assert!(!back.enabled);
     assert_eq!(
         back.reason.as_deref(),
@@ -404,7 +404,7 @@ fn every_text_beside_a_symbol_drags_alone() {
 }
 
 /// Hide text over a line of a row hides it at every symbol of the row in one undo step, else the next one printed it. A
-/// text that does not print is a row of Properties with the way to show it, and Put the text back takes that back.
+/// text that does not print is a row of Properties with the way to show it, and Reset text position takes that back.
 #[test]
 fn a_row_hides_a_text_as_one_and_properties_shows_it_again() {
     let tmp = Tmp::new("symbol-text-row");
