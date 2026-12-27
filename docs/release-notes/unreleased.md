@@ -94,8 +94,6 @@ change here.
 - behaviour-change: Pasting a cut image a second time (or duplicating an image alone) now says that the image was not copied instead of failing with an empty-fragment error.
 - behaviour-change: Pasting a cut onto another page shows only the tag changes on the ghost and on the preview card, without repeating each new interruption point's reference.
 - behaviour-change: In Dutch, the Properties header now shows "Onderbrekingspunt" (and the localized kind word for other deviceless functions, an uncabled bus line, and a multi-stretch unnumbered wire) instead of English.
-- behaviour-change: Messages, the open items list and the package's Contents.txt name a cable's core as the wire list does, such as `-106W1 BU`. They wrote `-106W1/BU`. The warning of a ring that a core closes names that core. It named the two ends.
-- behaviour-change: Messages and the package's Contents.txt name a cable's core as the wire list does, such as `-106W1 BU`. They wrote `-106W1/BU`. The warning of a ring that a core closes names that core. It named the two ends.
 - behaviour-change: Messages and the package's Contents.txt name a cable's core as the wire list does, such as `-106W1 BU`. They wrote `-106W1/BU`, and the message after a paste wrote `-106W1:BU`. The warning of a ring that a core closes names that core. It named the two ends.
 - behaviour-change: The potential overview and the Potentials table give the Type and Voltage of a potential behind a breaker, a contact or a sensor, as its Properties do. These cells were blank. A project's potential overview gains these values. No row comes or goes.
 - behaviour-change: The rework list says "length missing" for a new cable without a length, and "from part" where the part gives its length. The cell was blank.
