@@ -801,15 +801,18 @@ impl Area<State> {
     }
 
     /// Before `action`, called with `p`, puts something else in place of the open part or parts, and with `set` in place
-    /// of all that Parts holds: asks about what [`Self::part_unsaved`] names, as a way out does (its answer then runs
-    /// `action` again, [`crate::shell::Whole::answer_confirm`]); a script is refused in words. `None` where `action`
-    /// goes on.
+    /// of all that Parts holds: asks about the texts its fields refused (T10), then about what [`Self::part_unsaved`]
+    /// names, as a way out does (its answer then runs `action` again, [`crate::shell::Whole::answer_confirm`]); a script
+    /// is refused in words. `None` where `action` goes on.
     pub(super) fn parts_ask(
         &mut self,
         action: &'static str,
         p: &Map<String, Value>,
         set: bool,
     ) -> Option<Outcome> {
+        if let Some(out) = self.leave_parts_typed(action) {
+            return Some(out);
+        }
         let number = self.part_unsaved()?;
         // The set of an import, and a part that waits under one made in passing, stay where a part opens over them.
         if !set && self.parts_place.as_deref().and_then(unsaved).is_none() {

@@ -14,6 +14,7 @@ use egui::{Event, Key, Modifiers, MouseWheelUnit, Role, Vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::NodeT as _;
 use ew_ui::app::App;
+use ew_viewmodel::ew_api::parts::PartFound;
 use ew_viewmodel::actions::{ACTIONS, ActionMeta, parse_signature};
 use ew_viewmodel::navigators::NavKind;
 use ew_viewmodel::shell::parts::dialogs::PartsDialog;
@@ -478,6 +479,7 @@ fn walk(kind: FieldKind) {
         refused_stops_once(&mut h, kind, &way, refused, &files);
     }
     discard_and_back(&mut h, kind, &way);
+    leaving_asks(&mut h, kind, &way, &tmp);
     h.state_mut().shell_mut().shutdown();
 }
 
@@ -565,6 +567,89 @@ fn discard_and_back(h: &mut Window, kind: FieldKind, way: &Way) {
             !toast.contains(text),
             "{at}: the stop's toast went with it: {toast}"
         );
+    }
+}
+
+/// Every act that leaves a drawing or a box of Parts for another (T10): it stops once at a refused text of its fields
+/// and, chosen again, goes on without it; Done, which saves the box, lets the text go with it.
+fn leaving_asks(h: &mut Window, kind: FieldKind, way: &Way, tmp: &Tmp) {
+    let refused = match kind {
+        FieldKind::DrawingNumber => "1,500",
+        FieldKind::PinPlace => "bad_place",
+        _ => return,
+    };
+    let table = tmp.0.join("parts.csv");
+    std::fs::write(&table, "Part number;Manufacturer\nX-1;Example\n").expect("the table");
+    let held = |h: &Window| h.state().shell().typed().map(|t| t.text.clone());
+    let new = ("parts.new", json!({"start": "device"}));
+    let mut acts = vec![("parts.new_symbol", json!({})), new];
+    let mut own = None;
+    if kind == FieldKind::DrawingNumber {
+        // A part with a piece of its own, to draw it and to open it.
+        dispatch(h, "parts.new", json!({"start": "device"}));
+        for (field, value) in [
+            ("manufacturer", "Example"),
+            ("part_number", "LEAVE-1"),
+            ("pieces[0].what", "ew.fn.coil"),
+            ("pieces[0].pins", "A1, A2"),
+        ] {
+            if field == "pieces[0].what" {
+                dispatch(h, "parts.row", json!({"table": "pieces"}));
+            }
+            dispatch(h, "parts.field", json!({"field": field, "value": value}));
+        }
+        dispatch(h, "parts.save", json!({}));
+        let shell = h.state().shell();
+        let listed: Vec<String> = (shell.parts_place().expect("shown").found.iter())
+            .take(2)
+            .map(PartFound::param)
+            .collect();
+        let saved = shell.parts_place().and_then(|p| p.sheet.as_ref());
+        own = saved.map(|o| json!({"part": format!("id:{}", o.sheet.copy)}));
+        acts.extend([
+            ("parts.draw", json!({"piece": 0, "from": "new"})),
+            ("parts.open", json!({"symbol": "ew.iec.coil@qet10"})),
+            ("parts.open", json!({"part": listed[0]})),
+            ("parts.open", json!({"part": listed[1], "add": true})),
+            ("parts.import", json!({"path": path(&table)})),
+            ("parts.find", json!({"scope": "import"})),
+        ]);
+    }
+    for (action, params) in acts {
+        let at = format!("{kind:?} {action} {params}");
+        match &own {
+            Some(own) => {
+                if action == "parts.draw" {
+                    dispatch(h, "parts.open", own.clone());
+                }
+                a_drawing(h);
+            }
+            None => {
+                // Out of Parts, the sheet of the last box dropped, and a box again.
+                while h.state().shell().parts_place().is_some() {
+                    dispatch(h, "parts.back", json!({"discard": true}));
+                }
+                a_box(h);
+            }
+        }
+        hold(h, way, true, refused, &at);
+        let out = h.state_mut().shell_mut().dispatch(action, &params);
+        h.run_ok();
+        assert!(matches!(out, Outcome::Refused { .. }), "{at}: it stops: {out:?}");
+        assert_eq!(held(h).as_deref(), Some(refused), "{at}: it stays");
+        let out = h.state_mut().shell_mut().dispatch(action, &params);
+        h.run_ok();
+        assert_eq!(held(h), None, "{at}: chosen again it goes without it: {out:?}");
+        if h.state().shell().dialog().is_some() {
+            h.state_mut().shell_mut().answer_confirm(ConfirmAnswer::Cancel);
+            h.run_ok();
+        }
+    }
+    if kind == FieldKind::PinPlace {
+        hold(h, way, true, refused, "Done");
+        dispatch(h, "parts.save", json!({}));
+        h.run_ok();
+        assert_eq!(held(h), None, "{kind:?} Done: the text goes with the box");
     }
 }
 
@@ -1076,7 +1161,7 @@ pub(crate) fn a_box(h: &mut Window) {
 /// Parts on the drawing of a new symbol: a rectangle and a text.
 pub(crate) fn a_drawing(h: &mut Window) {
     dispatch(h, "parts.open", json!({}));
-    dispatch(h, "parts.new_symbol", json!({}));
+    dispatch(h, "parts.new_symbol", json!({"discard": true}));
     dispatch(h, "symbol.select", json!({"items": "all"}));
     dispatch(h, "symbol.delete", json!({}));
     for shape in [

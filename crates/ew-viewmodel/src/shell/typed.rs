@@ -912,21 +912,47 @@ impl Whole {
         !(meta.leaves_project && self.dialog.is_some() && self.dialog_gen != dialog)
     }
 
-    /// No text of Parts outlives Parts (T10): where an action closed it, what its fields still hold is let go, a
-    /// refusal nobody has read said first.
+    /// No text of Parts outlives what it was typed on (T10): where an action let that sheet or drawing go, or closed
+    /// Parts, what its fields still hold is let go, a refusal nobody has read said first.
     pub(super) fn end_parts_typed(&mut self) {
-        if !self.parts_typed() || self.parts_place().is_some() {
+        if !self.parts_typed() {
             return;
         }
-        let unread: Vec<String> = (self.typed.iter())
-            .filter(|t| t.field.in_parts() && !t.said)
-            .filter_map(Typed::not_taken)
+        let gone: Vec<&Typed> = (self.typed.iter())
+            .filter(|t| t.field.in_parts() && !self.parts_holds(t))
             .collect();
+        let unread: Vec<String> = (gone.iter())
+            .filter(|t| !t.said)
+            .filter_map(|t| t.not_taken())
+            .collect();
+        let gone: Vec<Field> = gone.into_iter().map(|t| t.field.clone()).collect();
         if !unread.is_empty() {
             self.notes
                 .push(Note::new("typed", unread.join(" ")).toned(NoteTone::Warning));
         }
-        self.forget_typed(Field::in_parts);
+        self.forget_typed(|f| gone.contains(f));
+    }
+
+    /// Whether Parts still has what `typed` was typed on: a sheet in front or one that waits under it, the drawing it
+    /// shows (with its box, for how far a pin stands), the set of an import.
+    fn parts_holds(&self, typed: &Typed) -> bool {
+        let Some(place) = self.parts_place() else {
+            return false;
+        };
+        let sheet = || {
+            let waiting = place.under.iter().map(|(open, _)| open);
+            (place.sheet.iter().chain(waiting)).any(|o| typed.on == Some(o.opened.to_string()))
+        };
+        let drawing = self.kept_symbol_editor().filter(|e| e.shown);
+        match typed.field {
+            Field::PinName { .. } | Field::PinGives { .. } => sheet(),
+            Field::PinPlace { .. } => drawing.is_some_and(|e| e.device_box.is_some()) && sheet(),
+            Field::DrawingText { .. }
+            | Field::DrawingLines { .. }
+            | Field::DrawingNumber { .. }
+            | Field::DrawnText { .. } => drawing.is_some_and(|e| typed.on == Some(e.generation.to_string())),
+            _ => typed.on == self.surface_of(&typed.field),
+        }
     }
 
     /// The field whose text `action` puts away instead of running (T9): Undo, chosen as a command of its own and not

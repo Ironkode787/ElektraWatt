@@ -707,15 +707,21 @@ impl Area<State> {
         Outcome::Done
     }
 
-    /// Before a way in replaces the drawing in hand that has changes not saved: the window asks Save symbol, Discard
-    /// or Cancel (the action then runs with `discard`), a script is refused in words; `None` where the action goes on.
+    /// Before a way in replaces the drawing in hand, or covers the open part with another: asks about the texts Parts'
+    /// fields refused (T10), then, where the drawing has changes not saved, the window asks Save symbol, Discard or Cancel
+    /// (the action then runs with `discard`), a script is refused in words; `None` where the action goes on.
     pub(in crate::shell::parts) fn in_hand_asks(
         &mut self,
         action: &'static str,
         p: &Map<String, Value>,
     ) -> Option<Outcome> {
-        let unsaved = self.symbol_editor.as_ref().is_some_and(SymbolEditor::dirty);
-        if !unsaved || crate::shell::flag(p, "discard") {
+        if crate::shell::flag(p, "discard") {
+            return None;
+        }
+        if let Some(out) = self.leave_parts_typed(action) {
+            return Some(out);
+        }
+        if !self.symbol_editor.as_ref().is_some_and(SymbolEditor::dirty) {
             return None;
         }
         Some(match self.mode {
