@@ -46,8 +46,8 @@ A chapter of [Interoperability: import, export and migration](14-interop.md), wh
 
 **The parts import** (row "Parts CSV/XLSX") is in
 `ew-import-catalog` behind `ew-interop-api`, which re-exports `ew_schema` and `ew_ids` so the importer keeps its one
-edge. It reads CSV (UTF-8 with or without a BOM, comma or semicolon from the header line, RFC 4180 quoting) and XLSX
-with an **own bounded reader** on `miniz_oxide` and `quick-xml`, not calamine, whose zip would change the PDF bytes
+edge. It reads CSV (UTF-8 with or without a BOM, comma or semicolon, RFC 4180 quoting; rows, header and separator
+as [14](14-eplan-dxf-step.md) §5.4) and XLSX with an **own bounded reader** on `miniz_oxide` and `quick-xml`, not calamine, whose zip would change the PDF bytes
 through flate2's backend. A saved column map per source key turns rows into part copies with item IDs
 `v5(lineage(catalog, library), parts|<maker key>|<pn_norm>)` ([07](07-symbols-parts-macros.md) §3.6).
 `ew import parts --map` writes into a project, `ew lib import parts` (`--bump`, `--take-over`) into a user or company library; every row

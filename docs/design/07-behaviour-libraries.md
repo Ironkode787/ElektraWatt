@@ -543,8 +543,8 @@ A row over a held part lays its values over it and leaves its pieces and pins as
 command line alike ([14](14-eplan-dxf-step.md) §5.2.3 rule 10).
 
 **The table reader** is `ew-import-catalog`: the column map (`member ← header`, saved as TOML per source key), a
-CSV reader (UTF-8 with or without a BOM, comma or semicolon from the header line, RFC 4180 quoting), an own bounded
-XLSX reader, and rows into part copies with item IDs `v5(lineage(catalog, library), parts|<maker key>|<pn_norm>)`,
+CSV reader (UTF-8 with or without a BOM, comma or semicolon, RFC 4180 quoting), an own bounded
+XLSX reader (rows, header and separator as [14](14-eplan-dxf-step.md) §5.4), and rows into part copies with item IDs `v5(lineage(catalog, library), parts|<maker key>|<pn_norm>)`,
 deduplicated on manufacturer and normalised part number, so reading the same table again changes its parts in
 place. 0.5.0 made those IDs from the number without its dots and slashes: where the ID of a number holds such a part
 of another number, the name and `meta.key` end in `|`. Manufacturers resolve through the libraries' master list (every tier's, the starter parts' "Generic"

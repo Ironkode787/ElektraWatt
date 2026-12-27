@@ -337,7 +337,8 @@ schematics from such a list is IDEA-025 in [07](07-symbols-parts-macros.md) and 
 `ew import instrument-list <file>` reads a CSV or the first sheet of a workbook with the
 columns `tag` and `signal type` (DI, DO, AI, AO) and, when present, `description`, `range`, `field location` and
 `preferred station` (found by header, without regard to case, also by the Dutch names `signaaltype`, `omschrijving`,
-`bereik`, `veldlocatie` and `voorkeursstation`; a column `signal type` goes before one called `type`, unless only the latter holds signal types), and
+`bereik`, `veldlocatie` and `voorkeursstation`; a column `signal type` goes before one called `type`, unless only the latter holds signal types. The header row is found by these names
+([14](14-eplan-dxf-step.md) §5.4), so a title may stand above it, and a refused row is named by its line in the file), and
 `plc.apply_instrument_list` (Bulk) applies the rows: a placeholder device per tag (a device that carries the process
 tag is reused) with the description as its function text, and the first spare channel of the row's kind, of the preferred station first, then in station, slot
 and channel order. The channel is reserved (`state: reserved`) and, where they are empty, takes the tag as its symbol

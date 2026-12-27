@@ -448,7 +448,6 @@ mapper**:
 [mapping.eplan-terminal-diagram-de]
 target = "terminals"              # devices | terminals | connections
 sheet = "Klemmenplan"             # XLSX sheet; a CSV source sets delimiter and decimal instead
-header_row = 3
 row_key = ["strip", "designation", "level"]
 
 [mapping.eplan-terminal-diagram-de.csv]
@@ -465,9 +464,18 @@ target_a = "Ziel 1"
 target_b = "Ziel 2"
 ```
 
-- Header row and CSV dialect (delimiter, decimal mark, encoding) are auto-detected on the first 20 rows; the user
-  confirms or edits the mapping, which is saved in the company basic project for the next file. Column names are
-  localised in EPLAN, so presets per UI language ship as data.
+- **Rows and header.** Every table file (the parts list, these reports, the PLC tag table and the instrument list of
+  [10](10-exchange.md), an exported list read back) is read by one reader of `ew-import-catalog`. Each row that holds
+  something keeps the line a person finds it on (a CSV's line in an editor, a workbook's row), and every finding names
+  that line. The header is the row of the first 20 that holds most of the names the reader knows (a mapping's headers,
+  the reader's own column names, `id` for an exported list), the earliest on a tie. Where no row holds one, it is the
+  first with more than half as many filled cells as the fullest of them, which passes over a title; a parts list
+  without a saved map whose header names half or fewer of its filled columns therefore shows a data row as its header
+  in the mapping step. A later row that repeats the header is no row. A CSV's separator is `,` or `;`, whichever
+  stands in more of the first 20 lines outside quotes, `;` on a tie; a file separated by tabs is not read. An error
+  cell reads as its text (`#N/A`), in the parts list it refuses its row. A workbook's `_xHHHH_` escapes are decoded.
+- The user confirms or edits the mapping, which is saved in the company basic project for the next file. Column names
+  are localised in EPLAN, so presets per UI language ship as data.
 - **What a name says.** Every importer splits a foreign designation and letters it by one rule (`split_designation`,
   `tag_letters` and `TagSpec::written` of `ew-schema`). A designation that begins with `=` or `+` has its place before
   its last `-`. Any other is the tag, whole (`-A1-K1`). Its letters are those of the last level that has any, after
@@ -531,16 +539,16 @@ a user added); `--project <dir>` writes no library: it previews the update of th
 part copies of the same manufacturer and normalised part number (§5.2.2 rule 3; `Session::update_parts_from_import`: the held copy with the file's
 description, numbers, pins, template, free properties, size and provenance laid over it, as its next patch version, what
 the file lacks kept; the plan is `library.update`'s, the card's field diff and devices) and `--apply` commits it
-(AC-38). **Reports (§5.4).** `ew_import_eplan::read_report` takes the table (`ew-import-catalog`'s readers: CSV with
-its delimiter found, an XLSX sheet; the header row detected in the first 20 or given) and a `ReportMap` (`target`,
-`sheet`, `header_row`, `[columns]`; shipped German and English presets, a user's saved `eplan-report-<key>.toml`) and
+(AC-38). **Reports (§5.4).** `ew_import_eplan::read_report` takes the table (the header row and the rows with their
+lines, as the reader above gives them) and a `ReportMap` (`target`, `sheet`, `[columns]`; a `header_row` that an earlier
+version saved is read and not used; shipped German and English presets, a user's saved `eplan-report-<key>.toml`) and
 emits a project without drawings: unplaced devices with a black-box function, strips and terminals (rising levels of one
 designation folded, EW-IMP-207), connections between terminals only (at the levels the map's `from_level` and
 `to_level` columns name, above), since a device's connection points need its part
 (an end that no terminal answers is EW-IMP-003); an unmapped column is EW-IMP-206, and so is an optional mapped column
-the table lacks (a required one refuses the file, and so does a mapped column that stands twice); a row that repeats the
-header is no row; a terminal listed twice in a diagram, and a level that is no number
-(taken as 1), are said; the part column of a terminal diagram is read (`eplan.part`, as a device's); the lineage is `eplan` anchored on the
+the table lacks (a required one refuses the file, and so does a mapped column that stands twice); a designation listed twice in a device list or a terminal
+diagram is said, a warning where the second row says something else, and so is a level that is no number
+(taken as 1); the part column of a terminal diagram is read (`eplan.part`, as a device's); the lineage is `eplan` anchored on the
 mapping's key, so a newer export keeps the IDs. EW-IMP-206 and -207 are rules of the EW-IMP pack. `ew import
 eplan-report` writes the new project; the window's File ▸ Import… offers the mappings that fit the file's headers and
 has the column mapper: the detected columns (the header row found below a title), a kind of report and a member per column, saved under the file's source key as `eplan-report-<key>.toml` in the configuration directory, which the next file of the scheme is offered first; the new project opens on its migration report, as a QElectroTech import and a re-import do (`show_import_findings`), and the toast counts the findings; a file with more than 1,000 findings ends with one EW-IMP-001 line that counts the rest; `File ▸ Import…` is the one entry for every file: a csv or xlsx that no mapping fits and that reads as no parts table asks for the mapper or the parts import. **Not built:** the picture and the drilling positions
