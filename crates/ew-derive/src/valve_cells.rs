@@ -935,7 +935,7 @@ pub fn tapping_function(q: &Q, device: Id<Device>) -> Option<Id<ew_schema::Funct
 
 /// The [`tapping_function`] with which `device` feeds the valve terminal it belongs to; `None` for a numbered valve,
 /// which holds a position. A supply plate with a valve of its own (a shut-off valve) feeds it.
-pub(crate) fn feeding_function(q: &Q, device: Id<Device>) -> Option<Id<ew_schema::Function>> {
+pub fn feeding_function(q: &Q, device: Id<Device>) -> Option<Id<ew_schema::Function>> {
     let numbered = q.devices().get(device)?.position.is_some();
     if numbered && !crate::fluid::valve_functions(q, device).is_empty() {
         return None;

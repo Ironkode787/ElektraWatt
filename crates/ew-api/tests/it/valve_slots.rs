@@ -1467,6 +1467,64 @@ fn a_valve_given_fewer_ports_says_which_tubes_went() {
     assert_eq!(kept, ["1", "2", "3"], "the 3/2 valve's ports");
 }
 
+/// A supply plate of a person's own with a valve of its own (a shut-off valve, no coil), dropped into a cell of a
+/// terminal, joins it as the supply and takes no position.
+#[test]
+fn a_supply_plate_with_a_valve_of_its_own_joins_as_the_supply_when_dropped() {
+    let mut s = project(2140);
+    let at = |x: i64, y: i64| (x * 1_000_000, y * 1_000_000);
+    let t = place_drawn_terminal(&mut s, at(40, 40));
+    let starter = library_part(&s, "EW-GEN-VTS-1");
+    let held = (s.library_parts().into_iter()).find(|c| c.id.as_uuid() == starter);
+    let held = held.expect("the starter plate");
+    let of = s.library_part_draft(held.library_id.as_uuid(), held.item_id.as_uuid());
+    let mut sheet = s
+        .new_part_draft_copying(&of.expect("its sheet"))
+        .expect("a sheet like it");
+    sheet.add_piece();
+    let typed = [
+        ("manufacturer", "Example"),
+        ("part_number", "OWN-PLATE"),
+        ("pieces[1].what", "ew.fn.valve-3-2-lever"),
+    ];
+    for (field, text) in typed {
+        s.set_draft_field(&mut sheet, field, text)
+            .unwrap_or_else(|e| panic!("{field}: {e:?}"));
+    }
+    let new = s.new_part_command(&sheet).expect("it saves").command;
+    bulk(&mut s, &new.name, new.params).expect("the own part");
+    let part = (s.query().parts().iter())
+        .find(|(_, c)| c.item.part_number.as_str() == "OWN-PLATE")
+        .map(|(id, _)| id.as_uuid())
+        .expect("the project holds it");
+
+    let page = fluid_page(&s);
+    let key = edition(&s, "ew.iso.valve-supply-plate");
+    let symbol = s.starter_symbol_copy(&key).expect("the symbol");
+    // The valve's function definition comes with its symbol, as the window embeds what a part's pieces are.
+    let lever = edition(&s, "ew.iso.valve-3-2-lever");
+    let copies: Vec<Value> = [&key, &lever]
+        .into_iter()
+        .filter_map(|k| s.starter_embed(k))
+        .flat_map(|e| e.copies)
+        .collect();
+    let cell = centre(&cells(&s, t)[2]);
+    let pos = s.slot_box(page, cell, 1).expect("a point").0;
+    let made = new_devices(&mut s, |s| {
+        let params = json!({"page": page.to_string(), "symbol": symbol.to_string(), "pos": [pos.0, pos.1],
+            "target": {"from_part": {"part": part.to_string(), "template": 0, "letter": "Q"}}, "copies": copies,
+            "into": t.to_string()});
+        run(s, "device.place", params).expect("placed");
+    });
+    let plate = made[0];
+    assert_eq!(device(&s, plate).parent.map(|p| p.as_uuid()), Some(t));
+    assert_eq!(device(&s, plate).position, None, "the supply holds no position");
+    assert!(cells(&s, t).iter().all(|c| c.holder.is_none()), "every cell free");
+    let supply = ew_derive::terminal_supply(&s.query(), Id::from_uuid(t)).expect("a supply");
+    let drawn_by = s.query().functions().get(supply).and_then(|f| f.device);
+    assert_eq!(drawn_by.map(|d| d.as_uuid()), Some(plate));
+}
+
 /// Doc 11 §5.6: a supply plate holds no position of its terminal, whatever its number (an older project holds one: its
 /// Position row took it). The position reads empty, but the blanking plate EW-FL-013 offers, a valve filled or pasted
 /// there and a count below it are no way to lose the plate and its tube: what needs the number is refused by the

@@ -810,7 +810,7 @@ pub(crate) fn seat_after_lost_parts(tx: &mut TxBuilder<'_>) -> Result<(), CmdErr
 /// valve of the terminal at another position swaps with the cell's holder; with `replace` the holder is removed with its
 /// delete plan; any other valve onto a held cell is refused in words), else keeps its position when it is the terminal's already, else takes the terminal's first free valve
 /// position (1 … n, n its `fluid.positions` or `plc.positions.count`); a supply plate (a device that is no terminal and
-/// has a port that taps a gallery, `ew_derive::tapping_function`) joins without a position. The terminal itself, any
+/// feeds it, `ew_derive::feeding_function`: one with a valve of its own too) joins without a position. The terminal itself, any
 /// other device (a stand-alone valve with a coil of its own, a coil, a cylinder), and a valve when no position is free,
 /// are left as they are: the window says so. Refused: a `terminal` that is no valve terminal.
 pub(crate) fn seat_on_terminal(
@@ -831,9 +831,9 @@ pub(crate) fn seat_on_terminal(
     if device == terminal {
         return Ok(());
     }
-    if !fits_terminal(tx, device) {
-        let plate =
-            !is_terminal(tx, device) && ew_derive::tapping_function(&views_of(tx, device)?, device).is_some();
+    let plate =
+        !is_terminal(tx, device) && ew_derive::feeding_function(&views_of(tx, device)?, device).is_some();
+    if plate || !fits_terminal(tx, device) {
         if plate && d.parent != Some(terminal) {
             AttachChildren {
                 parent: terminal,
