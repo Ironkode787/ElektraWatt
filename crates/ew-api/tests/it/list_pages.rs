@@ -585,8 +585,8 @@ fn how_to_read_the_papers_says_what_holds_for_the_sample() {
     let s = common::sample();
     let notes = reading(&s, true);
     for words in [
-        "routed along the ducts, plus 50 mm at each end and 300 mm across a door hinge",
-        "entered manually, used as entered",
+        "Routed wires follow the ducts, plus 50 mm at each end and 300 mm across a door hinge.",
+        "Manually entered lengths are used as entered.",
         "separated here by /",
         "is cut, laid and connected on site, also at the cabinet end. It is not in",
         "Work in this order",

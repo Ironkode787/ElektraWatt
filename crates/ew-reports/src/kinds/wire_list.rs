@@ -415,7 +415,7 @@ pub fn reading_notes(q: &Q, markers: bool, name: &ew_derive::Naming) -> Vec<Text
         lengths.push(text!("read-length-typed"));
     }
     if !lengths.is_empty() {
-        out.push(text!("read-length", sentences(lengths, "; ")));
+        out.push(text!("read-length", sentences(lengths, " ")));
     }
     let mut marks = Vec::new();
     marks.extend(stale_note(any(&|r| !r.length.exact())));

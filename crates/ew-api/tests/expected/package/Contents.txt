@@ -12,7 +12,7 @@ The project was checked before it went to the workshop. 2 points were open. An e
 The wire list shows the length of every wire. A cable core has the length of its cable.
 
 How to read these documents
-  Length mm is the length to cut: routed along the ducts, plus 50 mm at each end and 300 mm across a door hinge; entered manually, used as entered.
+  Length mm is the length to cut. Routed wires follow the ducts, plus 50 mm at each end and 300 mm across a door hinge. Manually entered lengths are used as entered.
   The marker of a wire shows the far end. Cable cores and wires with both ends on one device have no marker.
   Colours: BK black, BN brown, BU blue, DBU dark blue, GNYE green-yellow, GY grey, WH white.
   On -X1011, -X1031 and -X1041 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field.
