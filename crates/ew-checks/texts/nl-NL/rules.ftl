@@ -248,11 +248,11 @@ rule-ew-core-044 = { $form ->
     .hint = Open de melding om naar de waarde te gaan die nog TBD is.
 
 rule-ew-core-045 = { $form ->
-        [pins] { $device } heeft { $count } contacten met dezelfde pinnen { $pins }. Een draad op het ene contact staat in de lijsten ook bij het andere. Geef elk contact eigen pinnen.
+        [pins] { $device } heeft { $count } contacten met dezelfde aansluitingen { $pins }. Een draad op het ene contact staat in de lijsten ook bij het andere. Geef elk contact eigen aansluitingen.
        *[count] { $device } gebruikt { $need_no } maakcontacten, { $need_nc } verbreekcontacten en { $need_co } wisselcontacten. De artikelen hebben er { $have_no }, { $have_nc } en { $have_co }
     }
     .title = Meer hulpcontacten dan het artikel heeft
-    .hint = Verwijder contacten uit de tekening, of kies een artikel met genoeg hoofd- en hulpcontacten. Hebben twee contacten dezelfde pinnen, kies dan een artikel met eigen pinnen voor elk contact, of vul andere pinnen in bij Eigenschappen ▸ Aansluitpunten.
+    .hint = Verwijder contacten uit de tekening, of kies een artikel met genoeg hoofd- en hulpcontacten. Hebben twee contacten dezelfde aansluitingen, kies dan een artikel met eigen aansluitingen voor elk contact, of vul andere aansluitingen in bij Eigenschappen ▸ Aansluitpunten.
 
 rule-ew-core-047 = { $form ->
         [cable] { $device } heeft geen draden op de aders, maar telt nog mee in de lijsten. Leg draden op de aders, of verwijder de kabel.
@@ -307,7 +307,7 @@ rule-ew-core-062 = De tekst “{ $text }” van { $device } is te lang voor zijn
        *[cell] in { $cell }
     }. De tekst wordt kleiner afgedrukt dan de kleinste leesbare hoogte van { DECIMAL($minimum) } mm, of loopt buiten de cel. Maak de tekst korter, of zet een spatie in het lange woord.
     .title = Tekst te lang voor zijn cel
-    .hint = Kort de functietekst in van het apparaat dat op die in- of uitgang is aangesloten, of zet een spatie waar het lange woord mag worden afgebroken. U kunt de pinnen van de kaart ook meer ruimte geven.
+    .hint = Kort de functietekst in van het apparaat dat op die in- of uitgang is aangesloten, of zet een spatie waar het lange woord mag worden afgebroken. U kunt de aansluitingen van de kaart ook meer ruimte geven.
 
 rule-ew-core-063 = een tekst op folio { $page } heeft de grootte { $style }, die niet bij een tekststijl hoort. Geef de tekst een tekststijl.
     .title = Tekstgrootte zonder tekststijl
@@ -482,7 +482,7 @@ rule-ew-core-086 = { $form ->
             [one] heeft
            *[many] hebben
         } geen spanning, dus de controle op { $rules } is voor het project niet mogelijk. { $how ->
-            [gives] Vul in Artikelen bij de pennen van de kaart de uitgangsspanning in.
+            [gives] Vul in Artikelen bij de aansluitingen van de kaart de uitgangsspanning in.
             [both] Vul die in bij Spanning in de Eigenschappen van de potentiaal, of vul in Artikelen de uitgangsspanning in.
            *[voltage] Vul die in bij Spanning in de Eigenschappen van de potentiaal.
         }
@@ -1002,22 +1002,22 @@ rule-ew-plc-011 = { $form ->
 
 rule-ew-plc-013 = { $form ->
         [fe] { $cp_shared ->
-            [yes] { $cp_tag } pen { $cp_pin } ({ $cp_nth }e)
+            [yes] { $cp_tag } aansluiting { $cp_pin } ({ $cp_nth }e)
            *[no] { $cp }
-        } is de FE-pen van een PLC-kaart en wordt gevoed uit de PE-potentiaal { $potential }. Sluit hem aan op functionele aarde, of declareer een FE–PE-verbinding
-        [unconnected] { $cp }, de { $role }-pen van de { $group ->
+        } is de FE-aansluiting van een PLC-kaart en wordt gevoed uit de PE-potentiaal { $potential }. Sluit die aan op functionele aarde, of declareer een FE–PE-verbinding
+        [unconnected] { $cp }, de { $role }-aansluiting van de { $group ->
             [electronics] elektronica-
             [load] belasting
            *[other] {""}
         }voedingsgroep, is niet aangesloten. Sluit de voeding van de kaart aan
-       *[wrong] { $cp }, de { $role }-pen van de { $group ->
+       *[wrong] { $cp }, de { $role }-aansluiting van de { $group ->
             [electronics] elektronica-
             [load] belasting
            *[other] {""}
-        }voedingsgroep, wordt gevoed uit een potentiaal van type { $type }. Voed hem uit { $role }
+        }voedingsgroep, wordt gevoed uit een potentiaal van type { $type }. Voed die uit { $role }
     }.
     .title = Kaartvoeding onjuist
-    .hint = Sluit elke voedingspen van de kaart aan op een potentiaal van het juiste type, en de FE-pen op functionele aarde.
+    .hint = Sluit elke voedingsaansluiting van de kaart aan op een potentiaal van het juiste type, en de FE-aansluiting op functionele aarde.
 
 rule-ew-plc-014 = { $subject }: { $form ->
         [channel] de uitgang
@@ -1031,9 +1031,9 @@ rule-ew-plc-017 = { $device } staat als module in de PLC, maar artikel { $part }
     .title = Geen PLC-module
     .hint = Wilt u een busapparaat in de PLC houden, voeg het dan vanuit het menu van het apparaat als eigen station toe.
 
-rule-ew-plc-018 = { $device } is getekend, maar de kanalen zijn niet aan de pinnen gekoppeld. De adressen staan niet bij de pinnen, en aangesloten apparaten zijn niet aan een kanaal gekoppeld. Koppel de kanalen.
+rule-ew-plc-018 = { $device } is getekend, maar de kanalen zijn niet aan de aansluitingen gekoppeld. De adressen staan niet bij de aansluitingen, en aangesloten apparaten zijn niet aan een kanaal gekoppeld. Koppel de kanalen.
     .title = Module getekend met ongekoppelde kanalen
-    .hint = Koppel de kanalen met de snelle oplossing aan de pinnen.
+    .hint = Koppel de kanalen met de snelle oplossing aan de aansluitingen.
 
 rule-ew-saf-001 = { $form ->
         [missing] { $module } is een F-module zonder F-doeladres. Vul het adres in
@@ -1050,9 +1050,9 @@ rule-ew-saf-002 = { $form ->
     .title = 1oo2-paar
     .hint = Open de melding om naar de kanalen van het paar te gaan.
 
-rule-ew-saf-003 = { $channel }: de sensor { $sensor } wordt niet gevoed uit de testpulspen van de module. Sluit de voeding van de sensor met een draad op die pen aan.
+rule-ew-saf-003 = { $channel }: de sensor { $sensor } wordt niet gevoed uit de testpulsaansluiting van de module. Sluit de voeding van de sensor met een draad op die aansluiting aan.
     .title = Testpuls
-    .hint = Open de melding om naar het kanaal te gaan en teken de voeding van de sensor vanaf de testpulspen van de module.
+    .hint = Open de melding om naar het kanaal te gaan en teken de voeding van de sensor vanaf de testpulsaansluiting van de module.
 
 rule-ew-prc-001 = { $form ->
         [scheme] { $device }: het proceskenmerk { $tag } past niet in het schema { $scheme } van het project. Corrigeer het kenmerk
@@ -1181,8 +1181,8 @@ pot-conflict-voltage = { $p0 } ({ DECIMAL($p1) }) is verbonden met { $p2 } ({ DE
 pot-conflict-voltage-more = Ook { $p0 } ({ DECIMAL($p1) }) is verbonden met { $p2 } ({ DECIMAL($p3) }).
 pot-conflict-environment = { $p0 } ({ $p1 }) is verbonden met { $p2 } ({ $p3 }){ $p4 }, maar één geleider kan niet allebei zijn. Is een van de instellingen verkeerd, corrigeer die dan. Verplaats of verwijder anders de draad.
 pot-conflict-class = { $p0 } ({ $p1 }) is verbonden met { $p2 } ({ $p3 }){ $p4 }, maar één geleider kan niet in twee stroomkringklassen zitten. Is een van de klassen verkeerd, corrigeer die dan. Verplaats of verwijder anders de draad.
-pot-conflict-role = { $p0 } ({ $p1 }) is verbonden met { $p2 } ({ $p3 }){ $p4 }, maar dit zijn verschillende potentialen. Zit de pen op de verkeerde geleider, verplaats dan de draad. Heeft { $p2 } het verkeerde type, corrigeer dan het type.
-pot-conflict-roles = { $p0 } ({ $p1 }) is verbonden met { $p2 } ({ $p3 }){ $p4 }, maar dit zijn verschillende potentialen. Een van beide pennen zit op de verkeerde geleider. Verplaats die draad naar de juiste geleider, of verwijder hem.
+pot-conflict-role = { $p0 } ({ $p1 }) is verbonden met { $p2 } ({ $p3 }){ $p4 }, maar dit zijn verschillende potentialen. Zit de aansluiting op de verkeerde geleider, verplaats dan de draad. Heeft { $p2 } het verkeerde type, corrigeer dan het type.
+pot-conflict-roles = { $p0 } ({ $p1 }) is verbonden met { $p2 } ({ $p3 }){ $p4 }, maar dit zijn verschillende potentialen. Een van beide aansluitingen zit op de verkeerde geleider. Verplaats die draad naar de juiste geleider, of verwijder hem.
 pot-conflict-earth = { $p0 } (0 V) is verbonden met de beschermingsaarde { $p2 }{ $p4 }, maar niet met een draad die rechtstreeks van de 0 V naar een aardpunt loopt. Selecteer de draad die ze verbindt en kies Tekenen ▸ Verbinden ▸ Potentiaalverbinding, of verwijder die draad.
 pot-conflict-on-page = {" "}op pagina { $p0 }
 
@@ -1202,11 +1202,11 @@ rule-ew-pot-002 = { $form ->
     .hint = Verbind de 0 V van een PELV-stroomkring op precies één punt met de beschermingsaarde, met een draad van de 0 V naar een aardpunt. Verbind de 0 V van een SELV-stroomkring niet met aarde.
 
 rule-ew-pot-003 = { $cp_shared ->
-        [yes] { $cp_tag } pen { $cp_pin } ({ $cp_nth }e)
+        [yes] { $cp_tag } aansluiting { $cp_pin } ({ $cp_nth }e)
        *[no] { $cp }
-    } is een pen voor functionele aarde (FE) en is aangesloten op de beschermingsaarde { $potential }. Sluit hem aan op functionele aarde. Moet hij met de beschermingsaarde verbonden zijn, selecteer dan de draad en kies Tekenen ▸ Verbinden ▸ Potentiaalverbinding (FE–PE).
-    .title = FE-pen op PE
-    .hint = Open de melding om naar de pagina met de geselecteerde pen te gaan.
+    } is een aansluiting voor functionele aarde (FE) en is aangesloten op de beschermingsaarde { $potential }. Sluit die aan op functionele aarde. Moet die met de beschermingsaarde verbonden zijn, selecteer dan de draad en kies Tekenen ▸ Verbinden ▸ Potentiaalverbinding (FE–PE).
+    .title = FE-aansluiting op PE
+    .hint = Open de melding om naar de pagina met de geselecteerde aansluiting te gaan.
 
 rule-ew-mfg-004 = De merker van { $wire } op { $at } past niet op het merkerartikel. { $text } heeft { $form ->
         [chars] { $needs } tekens nodig, maar een regel heeft er { $limit }
@@ -1327,7 +1327,7 @@ rule-ew-pot-008 = { $form ->
     .hint = Elke beschermingsaarde moet met de inkomende PE verbonden zijn. Verbind elke PE-geleider met de PE-rail of met een aardsymbool, of zet de PE-klemmen op een geaarde rail.
 
 rule-ew-pot-009 = { $cp_shared ->
-        [yes] { $cp_tag } pen { $cp_pin } ({ $cp_nth }e)
+        [yes] { $cp_tag } aansluiting { $cp_pin } ({ $cp_nth }e)
        *[no] { $cp }
     } heeft geen draad{ $unused ->
         [yes] {" "}(gemarkeerd als niet gebruikt)
@@ -1413,11 +1413,11 @@ rule-ew-pot-017 = { $first } heeft meer dan één naam omdat { $names } met elka
     .hint = Open de melding om naar de pagina te gaan en wijzig de potentiaaldefinities of de namen van de onderbrekingspunten.
 
 rule-ew-pot-021 = { $cp_shared ->
-        [yes] { $cp_tag } pen { $cp_pin } ({ $cp_nth }e)
+        [yes] { $cp_tag } aansluiting { $cp_pin } ({ $cp_nth }e)
        *[no] { $cp }
-    } ligt op { $potential }, dat niet met een voeding is verbonden, dus de belasting heeft geen retour. Sluit de pen aan op de retourgeleider (0 V, N).
+    } ligt op { $potential }, dat niet met een voeding is verbonden, dus de belasting heeft geen retour. Sluit de aansluiting aan op de retourgeleider (0 V, N).
     .title = Belasting zonder retour
-    .hint = Verbind de retourzijde van de belasting met de retourgeleider van de voeding (0 V, N), of met de retourpin van de module.
+    .hint = Verbind de retourzijde van de belasting met de retourgeleider van de voeding (0 V, N), of met de retouraansluiting van de module.
 
 rule-ew-pot-022 = De doorsnede van draad { $wire } is handmatig ingesteld op { DECIMAL($size) }, kleiner dan de { DECIMAL($needed) } die nodig is voor de nominale stroom van { DECIMAL($current) } A van { $device } (IEC 60204-1 tabel 6, methode B2). Gebruik de voorgestelde doorsnede.
     .title = Doorsnede te klein voor de beveiliging
@@ -1719,8 +1719,8 @@ rule-ew-imp-118 =
     .hint = Zet de bedrading van de aftakking op Keten als die in de bron zo bedraad was.
 
 rule-ew-imp-119 =
-    .title = Element geïmporteerd als apparaatkast
-    .hint = Klik op de apparaatkast op de pagina en kies Functie instellen… bij de eigenschappen, of behoud de apparaatkast.
+    .title = Element geïmporteerd als apparaatkader
+    .hint = Klik op het apparaatkader op de pagina en kies Functie instellen… bij de eigenschappen, of behoud het kader.
 
 rule-ew-imp-120 =
     .title = Dubbele element-UUID opgelost
@@ -1730,9 +1730,9 @@ rule-ew-imp-122 =
     .title = Element zonder label, kenmerk aangemaakt
     .hint = Geef het apparaat een label. Tot die tijd wordt het kenmerk afgedrukt als "?".
 
-rule-ew-imp-124 = { $device } is getekend met { $drawn }, maar in de lijsten staan de pennen van het artikel: { $printed }. Gebruik Symbool wisselen… om het te tekenen zoals het artikel.
-    .title = Tekening en artikel hebben verschillende pennen
-    .hint = Het element is met deze tekening geïmporteerd. Kies Symbool wisselen… in het menu van het symbool en selecteer een symbool met de pennen van het artikel. Kruisen de draden dan in het symbool, spiegel het dan boven-onder. U kunt de tekening ook laten zoals die is.
+rule-ew-imp-124 = { $device } is getekend met { $drawn }, maar in de lijsten staan de aansluitingen van het artikel: { $printed }. Gebruik Symbool wisselen… om het te tekenen zoals het artikel.
+    .title = Tekening en artikel hebben verschillende aansluitingen
+    .hint = Het element is met deze tekening geïmporteerd. Kies Symbool wisselen… in het menu van het symbool en selecteer een symbool met de aansluitingen van het artikel. Kruisen de draden dan in het symbool, spiegel het dan boven-onder. U kunt de tekening ook laten zoals die is.
 
 rule-ew-imp-102 =
     .title = Spellingsvarianten van een structuurcode
@@ -1764,11 +1764,11 @@ fix-reset-end = Terugzetten op de standaardwaarde
 fix-add-end-plate = Eindplaat { $p0 } toevoegen na { $p1 }
 fix-plug-sensor = In { $p0 } van { $p1 } steken
 fix-remove-mount = Montage verwijderen
-fix-join-mark = Pen en markering verbinden
+fix-join-mark = Aansluiting en markering verbinden
 fix-plc-take-out = Uit het rek halen
 fix-plc-part-use-clear = De PLC-gegevens gebruiken van het eerste artikel dat ze heeft
 plc-part-use-none = { $p0 } staat als module in de PLC, maar de PLC-gegevens komen van een artikel dat het apparaat niet heeft
-fix-plc-bind-pins = De kanalen aan hun pinnen koppelen
+fix-plc-bind-pins = De kanalen aan hun aansluitingen koppelen
 fix-blank-position = Blindplaat op positie { $p0 }
 fix-edit-part = Artikel bewerken…
 fix-open-bus-symbol = Het bussymbool openen

@@ -18,14 +18,14 @@ note-wire-number-hidden = Niet op de pagina's getoond.
 toast-first-wire = Draad { $p0 } is de eerste draad van dit project. Het nummer wordt niet getoond omdat draadnummers in dit project uit staan.
 note-import-numbers = In dit bestand hebben alle draden van een potentiaal hetzelfde nummer. Nummer de draden per potentiaal om die nummers te behouden. Anders heeft elke draad een eigen nummer nodig.
 note-action-show-wire-numbers = Draadnummers tonen
-toast-box-pin-part = De aansluitingen van de kast van een artikel worden geschikt in Artikelen. Dat is nu geopend.
-toast-box-pin-not-yours = De aansluitingen van deze kast horen bij het artikel, en dit is geen eigen artikel van u. Gebruik Mijn eigen ervan maken en daarna Schikken… om ze te wijzigen.
-toast-box-pin-side-full = Deze zijde van de box heeft geen vrij punt voor nog een aansluiting. Maak de box groter of zet de aansluiting op een andere zijde.
-toast-drawn-as-box = { $p0 } heeft geen symbool en wordt als kader getekend met het gereedschap Black box. Klik op de eerste hoek en dan op de tegenoverliggende hoek.
-toast-drawn-as-box-click = { $p0 } heeft geen symbool en wordt getekend als een box op maat van de aansluitingen. Klik om de box te plaatsen. Sleep daarna aan de randen om de maat te wijzigen.
+toast-box-pin-part = De aansluitingen van het apparaatkader van een artikel worden geschikt in Artikelen. Dat is nu geopend.
+toast-box-pin-not-yours = De aansluitingen van dit apparaatkader horen bij het artikel, en dit is geen eigen artikel van u. Gebruik Mijn eigen ervan maken en daarna Schikken… om ze te wijzigen.
+toast-box-pin-side-full = Deze zijde van het apparaatkader heeft geen vrij punt voor nog een aansluiting. Maak het kader groter of zet de aansluiting op een andere zijde.
+toast-drawn-as-box = { $p0 } heeft geen symbool en wordt als apparaatkader getekend met het gereedschap Black box. Klik op de eerste hoek en dan op de tegenoverliggende hoek.
+toast-drawn-as-box-click = { $p0 } heeft geen symbool en wordt getekend als een apparaatkader op maat van de aansluitingen. Klik om het kader te plaatsen. Sleep daarna aan de randen om de maat te wijzigen.
 toast-accessory-left-off = { $p0 } weggelaten op { $p1 }. Bij de artikelen van de klemmen staat het nog vermeld voor de andere klemmenstroken.
 notice-ip-not-placed = Niet geplaatst: { $p0 }
-notice-ip-on-ip = Niet geplaatst: het onderbrekingspunt { $p0 } staat hier al. Plaats het nieuwe op een pin of een vrij rasterpunt.
+notice-ip-on-ip = Niet geplaatst: het onderbrekingspunt { $p0 } staat hier al. Plaats het nieuwe op een aansluiting of een vrij rasterpunt.
 notice-supply-mark-refused = { $p1 } (voedingsmarkering { $p0 }, geteld vanaf boven)
 notice-supply-one-terminal = { $p0 } en { $p1 } zouden allebei bij { $p2 } staan. Wijs de vrije kant van een klem aan om elke markering een eigen klem te geven.
 notice-supply-one-potential = { $p0 } en { $p1 } zouden op één potentiaal staan omdat { $p2 } en { $p3 } al verbonden zijn. Plaats ze waar elk een eigen potentiaal heeft.
@@ -34,10 +34,10 @@ notice-supply-other-name = { $p0 } zou binnenkomen bij { $p1 }, en die klem zit 
 notice-supply-other-type = { $p0 } komt binnen als { $p1 }, maar { $p2 } bij { $p3 } is { $p4 }. Dat zou twee geleiders verbinden. Laat { $p0 } bij een andere klem binnenkomen, of kies de juiste geleider.
 notice-supply-other-voltage = { $p0 } komt binnen met { $p1 }, maar { $p2 } bij { $p3 } heeft { $p4 }. Eén geleider kan geen twee spanningen voeren. Laat { $p0 } bij een andere klem binnenkomen, of voer de juiste spanning in.
 notice-ip-too-close = Niet geplaatst: te dicht bij het onderbrekingspunt { $p0 }. Houd verticaal { $p1 } rasterstappen ({ $p2 } mm) afstand, of houd Alt ingedrukt om het toch te plaatsen.
-toast-ip-beside-pin = { $p0 } staat naast { $p1 } maar is er niet mee verbonden. Plaats het op de pin, of trek er een draad naartoe.
-notice-ip-on-wire = Niet geplaatst: het punt zou op een draad liggen zonder verbinding. Plaats het op een pin of een vrij rasterpunt.
-notice-ip-into-box-source = Niet geplaatst: de pijl van een bron zou bij { $p0 } in de box liggen. Maak er een doel van, of houd Alt ingedrukt om het naast de box te plaatsen en trek dan de draad.
-notice-ip-into-box-target = Niet geplaatst: de pijl van een doel zou bij { $p0 } in de box liggen. Maak er een bron van, of houd Alt ingedrukt om het naast de box te plaatsen en trek dan de draad.
+toast-ip-beside-pin = { $p0 } staat naast { $p1 } maar is er niet mee verbonden. Plaats het op de aansluiting, of trek er een draad naartoe.
+notice-ip-on-wire = Niet geplaatst: het punt zou op een draad liggen zonder verbinding. Plaats het op een aansluiting of een vrij rasterpunt.
+notice-ip-into-box-source = Niet geplaatst: de pijl van een bron zou bij { $p0 } in het apparaatkader liggen. Maak er een doel van, of houd Alt ingedrukt om het naast het kader te plaatsen en trek dan de draad.
+notice-ip-into-box-target = Niet geplaatst: de pijl van een doel zou bij { $p0 } in het apparaatkader liggen. Maak er een bron van, of houd Alt ingedrukt om het naast het kader te plaatsen en trek dan de draad.
 notice-ip-second-source = Niet geplaatst: { $p0 } heeft al een bron op pagina { $p1 }. Druk op { $p2 } voor een doel, of markeer één bron als de ster.
 notice-ip-second-source-unbound = Niet geplaatst: { $p0 } heeft al een bron op pagina { $p1 }. Gebruik { $p2 } voor een doel, of markeer één bron als de ster.
 toast-strip-inserted = { $p0 ->
@@ -239,7 +239,7 @@ toast-placed = { $p0 } geplaatst op { $p1 }.
 toast-placed-no-cell = { $p0 } geplaatst.
 toast-one-symbol = { $p0 } is als één symbool getekend.
 toast-one-symbol-many = { $p0 } apparaten zijn elk als één symbool getekend.
-toast-retagged = { $p0 }: het kenmerk van een apparaat komt van de pagina met het eigen kader, niet van een buspagina.
+toast-retagged = { $p0 }: het kenmerk van een apparaat komt van de pagina met het eigen apparaatkader, niet van een buspagina.
 toast-place-retagged = { $p0 }: een kenmerk volgt de pagina waarop zijn apparaat getekend staat.
 toast-terminals-to-strip = { $p0 ->
         [one] { $p1 } is nu { $p2 }
@@ -263,8 +263,8 @@ toast-more-cables-cored = { $p0 ->
     }.
 # After the first few pins that stand on a pin of another symbol, each named in a sentence of its own.
 toast-more-pins-on-one-point = { $p0 ->
-        [one] Nog 1 pin ligt op dezelfde manier op een andere pin
-       *[other] Nog { $p0 } pinnen liggen op dezelfde manier op andere pinnen
+        [one] Nog 1 aansluiting ligt op dezelfde manier op een andere aansluiting
+       *[other] Nog { $p0 } aansluitingen liggen op dezelfde manier op andere aansluitingen
     }.
 toast-placed-and-moved = { $p0 }, { $p1 }.
 toast-ip-connected = { $p0 } geplaatst op { $p1 }. Alt+klik of { $p2 } plaatst het los.
@@ -427,10 +427,10 @@ toast-sensors-plugged = Ingestoken: { $p0 }.
 toast-sensors-unmounted = { $p0 } is niet meer op een actuator gemonteerd. De sensor en de draden blijven behouden.
 toast-zoom-way-back = Ver ingezoomd. Gebruik { $p0 }, of Pagina passend rechtsonder op de pagina, om de hele pagina weer te tonen.
 toast-plug-draw = Klik waar de stekker van { $p0 } komt op pagina { $p1 }.
-toast-bind-off-card = { $p0 } zit niet op de module { $p1 }. Verbind { $p0 } eerst met een pen van { $p1 }.
-toast-bind-off-card-untagged = Het aansluitpunt zit niet op de module { $p0 }. Kies een pen van de module, of de spoel van een ventiel erop.
-toast-bind-module-undrawn = { $p0 } staat nog niet op een schemapagina. Klik in het PLC-paneel met rechts op { $p0 } en kies Hier plaatsen op een schemapagina. Zet het kanaal daarna op de pen.
-toast-bind-wired-pins = { $p0 } is met { $p2 } pennen van { $p1 } verbonden ({ $p3 }). Zet het kanaal op de juiste pen van de module.
+toast-bind-off-card = { $p0 } zit niet op de module { $p1 }. Verbind { $p0 } eerst met een aansluiting van { $p1 }.
+toast-bind-off-card-untagged = Het aansluitpunt zit niet op de module { $p0 }. Kies een aansluiting van de module, of de spoel van een ventiel erop.
+toast-bind-module-undrawn = { $p0 } staat nog niet op een schemapagina. Klik in het PLC-paneel met rechts op { $p0 } en kies Hier plaatsen op een schemapagina. Zet het kanaal daarna op de aansluiting.
+toast-bind-wired-pins = { $p0 } is met { $p2 } aansluitingen van { $p1 } verbonden ({ $p3 }). Zet het kanaal op de juiste aansluiting van de module.
 toast-bind-no-position = { $p0 } kan niet op het ventieleiland { $p1 } worden geplaatst. Er is geen ventielpositie vrij, of { $p0 } zit op een andere samenstelling.
 toast-bind-done = { $p0 } gekoppeld aan { $p1 }.
 toast-bind-wired = { $p0 } gekoppeld aan { $p1 }, waarop { $p2 } is aangesloten.
@@ -717,10 +717,10 @@ toast-let-go = Niet langer op de plaats gehouden: { $p0 }.
 toast-plc-joined = { $p0 } hoort nu bij { $p1 }.
 toast-guide-page = Pagina in de handleiding: { $p0 }.
 toast-fix-all = { $p0 } bevindingen opgelost.
-toast-fix-all-fix-mark-cp-unused = { $p0 } pennen als niet gebruikt gemarkeerd.
+toast-fix-all-fix-mark-cp-unused = { $p0 } aansluitingen als niet gebruikt gemarkeerd.
 toast-fix-all-left = { $p0 } oplossingen zijn weggelaten omdat de items sinds de controle zijn gewijzigd.
-toast-card-redrawn = { $p0 } is in één rij getekend. Gebruik Schikken en routeren om de draden naar de nieuwe pinnen te tekenen.
-toast-card-terminals-faced = De draden van { $p0 } zitten nu op de pinnen van de klemmen aan de kant van de kaart. Gebruik Schikken en routeren om de draden te tekenen.
+toast-card-redrawn = { $p0 } is in één rij getekend. Gebruik Schikken en routeren om de draden naar de nieuwe aansluitingen te tekenen.
+toast-card-terminals-faced = De draden van { $p0 } zitten nu op de aansluitingen van de klemmen aan de kant van de kaart. Gebruik Schikken en routeren om de draden te tekenen.
 toast-rack-own-pages = Elke kaart staat op een eigen pagina: { $p0 }.
 toast-card-pages = { $p0 } staat op { $p1 }.
 toast-module-moved-new-page = { $p0 } staat op de nieuwe pagina { $p1 }.

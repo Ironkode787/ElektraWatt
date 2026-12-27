@@ -81,8 +81,8 @@ part-choose-show-cannot = { $p0 ->
         [one] Het ene tonen dat niet past, met de reden
        *[other] De { $p0 } tonen die niet passen, met de redenen
     }
-part-replace-stands-function = Het past hier. Het komt overeen met de functie van { $p0 }, de bedrade pennen en hun draden.
-part-replace-stands-category = Het past hier. Het is hetzelfde soort artikel als { $p0 } en komt overeen met de bedrade pennen en hun draden.
+part-replace-stands-function = Het past hier. Het komt overeen met de functie van { $p0 }, de bedrade aansluitingen en hun draden.
+part-replace-stands-category = Het past hier. Het is hetzelfde soort artikel als { $p0 } en komt overeen met de bedrade aansluitingen en hun draden.
 part-replace-stands-any = { $p0 } heeft nog geen functie. Elk artikel past hier.
 part-replace-stands-port = Hij past in { $p0 }.
 part-replace-stands-port-no-size = De maat van { $p0 } is niet bekend, dus de passing kan niet worden gecontroleerd.
@@ -139,11 +139,11 @@ part-card-added = Stuklijstregel toegevoegd: { $p0 }
 part-card-changed = Stuklijstregel gewijzigd: { $p0 }
 part-card-kept = Ook opgeslagen in Mijn artikelen en van daaruit in dit project gebruikt: { $p0 }.
 part-card-lost = Een buslijn eindigt op een aansluiting die het artikel niet meer heeft: { $p0 }. Het einde van de lijn blijft daar. Teken de lijn naar een andere aansluiting.
-part-card-box = Opnieuw getekend: { $p0 } op pagina { $p1 }, met de huidige pennen van het artikel
+part-card-box = Opnieuw getekend: { $p0 } op pagina { $p1 }, met de huidige aansluitingen van het artikel
 part-card-box-moved = Opnieuw getekend: { $p0 } op pagina { $p1 }, teruggezet binnen het tekengebied
 part-card-undrawn = { $p0 ->
-    [one] { $p1 }: de nieuwe pen van het artikel staat nog niet op een pagina. Gebruik De rest op aparte pagina's tekenen om deze te tekenen
-   *[other] { $p1 }: de { $p0 } nieuwe pennen van het artikel staan nog niet op een pagina. Gebruik De rest op aparte pagina's tekenen om ze te tekenen
+    [one] { $p1 }: de nieuwe aansluiting van het artikel staat nog niet op een pagina. Gebruik De rest op aparte pagina's tekenen om deze te tekenen
+   *[other] { $p1 }: de { $p0 } nieuwe aansluitingen van het artikel staan nog niet op een pagina. Gebruik De rest op aparte pagina's tekenen om ze te tekenen
     }.
 part-card-symbol = Opnieuw getekend: { $p0 } op pagina { $p1 }, met de aansluitingen van het bussymbool bijgewerkt naar de huidige poorten van het artikel
 part-card-symbol-added = Opnieuw getekend: { $p0 } op pagina { $p1 }, met { $p2 } toegevoegd aan het bussymbool
@@ -246,17 +246,17 @@ part-plc-kind2 = Tweede kanaalsoort
 part-plc-count2 = Tweede kanalen
 part-plc-data_type = Gegevenstype
 part-plc-designation = Kanaalnaam
-part-plc-pin_of = Penpatroon
-part-plc-pin_of-hint = De pen van kanaal n. Voorbeelden: {"{"}n+1{"}"} voor pennen 1, 2, 3 …, en X2:{"{"}n+1{"}"} voor X2:1, X2:2 …
-part-plc-l_plus = Voeding L+-pen
-part-plc-m = Voeding M-pen
+part-plc-pin_of = Aansluitingspatroon
+part-plc-pin_of-hint = De aansluiting van kanaal n. Voorbeelden: {"{"}n+1{"}"} voor aansluitingen 1, 2, 3 …, en X2:{"{"}n+1{"}"} voor X2:1, X2:2 …
+part-plc-l_plus = Voeding L+-aansluiting
+part-plc-m = Voeding M-aansluiting
 part-plc-slots = Toegestane slots
 part-plc-slots-hint = De slots waarin de module geplaatst mag worden, als getallen en reeksen, zoals 1-8, 10. Als dit leeg is, mag elk slot. Het aantal modules in een station vult u in bij Max. aantal modules.
-part-plc-supply-hint = Voer bij meerdere voedingen de pennen in, gescheiden door komma's of spaties, zoals 1L+, 2L+. Eén M-pen is genoeg voor alle L+-pennen.
+part-plc-supply-hint = Voer bij meerdere voedingen de aansluitingen in, gescheiden door komma's of spaties, zoals 1L+, 2L+. Eén M-aansluiting is genoeg voor alle L+-aansluitingen.
 part-plc-supply-pins = Voedingspennen: { $p0 }
 part-plc-max_modules = Max. aantal modules
-part-plc-pins = Kanaal { $p0 } → pen { $p1 } … kanaal { $p2 } → pen { $p3 }
-part-plc-pins-none = Pennen: vul eerst het aantal kanalen in
+part-plc-pins = Kanaal { $p0 } → aansluiting { $p1 } … kanaal { $p2 } → aansluiting { $p3 }
+part-plc-pins-none = Aansluitingen: vul eerst het aantal kanalen in
 part-plc-io-in = Neemt { $p0 } ingangsbits in
 part-plc-io-out = Neemt { $p0 } uitgangsbits in
 part-plc-io-none = Bits: vul eerst de soort en het aantal kanalen in
@@ -271,15 +271,15 @@ libraries-update-count = { $p0 ->
        *[other] { $p0 } bibliotheekitems bijwerken…
     }
 libraries-update-tip = Toont eerst de wijzigingen in het voorbeeld. Toepassen voert ze door.
-part-pins-and-box-how = De posities van de aansluitingen op de kast waarmee het apparaat wordt getekend
-part-pins = Pennen
-part-pin-add = Pen toevoegen
-part-pin-name = Naam van pen { $p0 }
-part-pin-role = Potentiaal van pen { $p0 }
-part-pin-remove = Pen { $p0 } verwijderen
-part-pin-gives = Uitgangsspanning van pen { $p0 }
-part-pins-gives-help = De spanning die de pen levert, zoals 24 V DC, of 0 V bij de retour. Een pen met een spanning voedt de draden eraan. Laat dit leeg bij alle andere pennen.
-part-pins-say = Potentialen en uitgangsspanningen van de pennen
+part-pins-and-box-how = De posities van de aansluitingen op het apparaatkader waarmee het apparaat wordt getekend
+part-pins = Aansluitingen
+part-pin-add = Aansluiting toevoegen
+part-pin-name = Naam van aansluiting { $p0 }
+part-pin-role = Potentiaal van aansluiting { $p0 }
+part-pin-remove = Aansluiting { $p0 } verwijderen
+part-pin-gives = Uitgangsspanning van aansluiting { $p0 }
+part-pins-gives-help = De spanning die de aansluiting levert, zoals 24 V DC, of 0 V bij de retour. Een aansluiting met een spanning voedt de draden eraan. Laat dit leeg bij alle andere aansluitingen.
+part-pins-say = Potentialen en uitgangsspanningen van de aansluitingen
 part-save-another = Opslaan en nog een maat
 part-cable-pe = Met beschermingsleiding (groen-geel)
 part-cable-marking = Aders gemerkt met
@@ -359,7 +359,7 @@ parts-strip-symbol-like = Een symbool zoals dat van { $p0 }, voor pagina { $p1 }
 parts-piece-words = { $p0 } (aansluitingen { $p1 })
 parts-strip-symbol-piece = U wijzigt het symbool van het deel { $p0 } van { $p1 }. Het oorspronkelijke symbool verandert niet. Uw symbool wordt bij uw artikelen bewaard en alleen voor dit deel gebruikt.
 parts-strip-bus-symbol = U tekent uw eigen bussymbool voor { $p0 }. Het wordt gebruikt voor elk apparaat met dit artikel op een buspagina. Artikelen zonder eigen symbool houden dat van het programma.
-parts-strip-box = De kast van { $p0 } schikken. Sleep een aansluiting langs de rand of naar een andere rand. Sleep een rand om de kast groter of kleiner te maken.
+parts-strip-box = Het apparaatkader van { $p0 } schikken. Sleep een aansluiting langs de rand of naar een andere rand. Sleep een rand om het kader groter of kleiner te maken.
 parts-symbol-lock-starter = Een startsymbool. Het kan hier niet worden gewijzigd.
 parts-symbol-lock-library = Een symbool uit { $p0 }. U kunt die bibliotheek niet wijzigen, dus het symbool kan hier niet worden gewijzigd.
 parts-symbol-lock-project = Een symbool dat alleen in dit project bestaat en niet in uw bibliotheken. Het kan hier niet worden gewijzigd.
@@ -463,8 +463,8 @@ parts-use-program-bus-symbol = Weer het symbool van het programma gebruiken
 parts-no-front = Vul een breedte en een hoogte in om de voorkant te zien.
 parts-saved-mine = { $p0 } is opgeslagen in Mijn artikelen.
 parts-saved-kept = Ook opgeslagen in Mijn artikelen: { $p0 }.
-parts-box-too-wide = De kast van { $p0 } is { $p1 } mm breed en past niet op een schemapagina. Het breedste tekengebied in dit project is { $p2 } mm. Gebruik Schikken… om de kast smaller te maken.
-parts-box-too-wide-card = De kast van { $p0 } is { $p1 } mm breed en past niet op een schemapagina. Het breedste tekengebied in dit project is { $p2 } mm. De kaart wordt getekend als { $p3 } kasten van { $p4 }, elk op een eigen pagina. Gebruik Schikken… om de kast smaller te maken.
+parts-box-too-wide = Het apparaatkader van { $p0 } is { $p1 } mm breed en past niet op een schemapagina. Het breedste tekengebied in dit project is { $p2 } mm. Gebruik Schikken… om het kader smaller te maken.
+parts-box-too-wide-card = Het apparaatkader van { $p0 } is { $p1 } mm breed en past niet op een schemapagina. Het breedste tekengebied in dit project is { $p2 } mm. De kaart wordt getekend als { $p3 } kaders van { $p4 }, elk op een eigen pagina. Gebruik Schikken… om het kader smaller te maken.
 parts-saved-project-refused = { $p0 } is nu opgeslagen in Mijn artikelen, maar dit project gebruikt nog de eigen kopieën: { $p1 }. Gebruik In mijn artikelen bewaren om het project bij te werken naar de kopieën in Mijn artikelen.
 reason-no-parts-place = Artikelen is niet open.
 reason-no-part-open = Er is geen artikel open in Artikelen.
@@ -479,7 +479,7 @@ reason-part-remove-used = { $p0 ->
     }
 
 ## Het blad van Artikelen (doc 16a §6.27): de ene regel van een groep naast zijn kop, en de ruimte die vrij blijft
-part-line-schematic = Hoe het op de pagina's wordt getekend: de delen of het blok, en de aansluitingen
+part-line-schematic = Hoe het op de pagina's wordt getekend: de delen of het apparaatkader, en de aansluitingen
 part-line-cabinet = Maten, montage, voorkant en gaten
 part-line-connections = Wat een draad bij elke aansluiting nodig heeft, deel voor deel. Een waarde op een rij geldt voor elke aansluiting van die rij
 part-line-ports = Eén rij per interface van het datablad
@@ -517,7 +517,7 @@ parts-piece-pin-of = Aansluiting { $p0 } van deel { $p1 }
 parts-pieces-note = Het kenmerk van het apparaat staat bij het eerste deel. Een lijn verbindt de twee aansluitingen van een contact.
 parts-pieces-note-clamps = De klem van elke aansluiting staat hieronder, bij Aansluitpunten.
 parts-pieces-note-greyed = Een grijs nummer is het gebruikelijke nummer, nog niet het nummer van dit artikel. Typ het nummer dat op het artikel staat.
-parts-pieces-coil-gone = Spoel { $p0 } en de pennen { $p1 } worden samen met de ventielfunctie verwijderd.
+parts-pieces-coil-gone = Spoel { $p0 } en de aansluitingen { $p1 } worden samen met de ventielfunctie verwijderd.
 parts-piece-symbol = Symbool
 parts-piece-choose = Kies een functie
 parts-piece-what-of = Functie van deel { $p0 }
@@ -545,7 +545,7 @@ parts-piece-found-by = { $p0 } · ook wel “{ $p1 }”
 parts-menu-where-used = Tonen waar het gebruikt wordt
 parts-menu-replace = In dit project vervangen…
 parts-menu-show-where-used = Tonen waar het gebruikt wordt
-part-replace-drawing-anew = { $p0 } wordt op de pagina's opnieuw getekend met “{ $p2 }” in plaats van “{ $p1 }”. De draden blijven op de pinnen met dezelfde naam.
+part-replace-drawing-anew = { $p0 } wordt op de pagina's opnieuw getekend met “{ $p2 }” in plaats van “{ $p1 }”. De draden blijven op de aansluitingen met dezelfde naam.
 part-replace-drawing-stays = { $p0 } is op de pagina's nog getekend met “{ $p1 }” en houdt de functie. Het nieuwe artikel wordt getekend met “{ $p2 }”. Om dat symbool te gebruiken, plaatst u het artikel opnieuw met Apparaat uit artikel… en verwijdert u het oude symbool.
 part-replace-drawing-kept = { $p0 } houdt de oorspronkelijke tekening.
 part-replace-drawing-numbers = { $p0 } houdt de oorspronkelijke tekening. In de lijsten wordt { $p1 } afgedrukt voor zijn { $p2 }.
@@ -687,7 +687,7 @@ save-part-pins = { $p0 ->
     [one] { $p1 } op pagina { $p2 }: { $p3 }
    *[other] { $p1 } op pagina's { $p2 }: { $p3 }
     }
-save-part-renamed = pin { $p0 } wordt { $p1 }
+save-part-renamed = aansluiting { $p0 } wordt { $p1 }
 save-part-pins-wires = { $p0 ->
     [one] de draad erop, { $p1 }, blijft verbonden
    *[other] de { $p0 } draden erop, { $p1 }, blijven verbonden

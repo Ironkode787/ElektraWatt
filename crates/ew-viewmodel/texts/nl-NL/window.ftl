@@ -14,7 +14,7 @@ status-handle-moves-up-down = Deze greep gaat alleen omhoog en omlaag. Druk op �
 status-handle-moves-sideways = Deze greep gaat alleen naar links en rechts. Druk op ← of →.
 status-handle-cannot-move = De greep kan niet in die richting bewegen. De uiteinden van de draad blijven op hun aansluitpunten en de hoeken blijven haaks.
 status-drawing = { $p0 } · { $p1 }
-status-box = { $p0 } · { $p1 } · de kast: { $p2 ->
+status-box = { $p0 } · { $p1 } · het apparaatkader: { $p2 ->
     [one] { $p2 } aansluiting
    *[other] { $p2 } aansluitingen
     }

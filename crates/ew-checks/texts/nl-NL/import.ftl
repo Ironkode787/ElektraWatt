@@ -295,7 +295,7 @@ import-qet-element-dropped-position = element weggelaten: plaats buiten het bere
 import-qet-element-dropped-definition = element weggelaten: elementdefinitie “{ $path }” niet gevonden of niet geïmporteerd
 import-qet-element-uuid-shared = element-UUID is gelijk aan die van een eerder element (kopiëren en plakken). De elementen worden onderscheiden door folio en volgnummer.
 import-qet-thumbnail-graphic = miniatuurelement is een afbeelding en wordt niet geïmporteerd
-import-qet-black-box = QElectroTech heeft geen soort voor dit element. Het is geïmporteerd als een apparaatkast met zijn pennen.
+import-qet-black-box = QElectroTech heeft geen soort voor dit element. Het is geïmporteerd als een apparaatkader met zijn aansluitingen.
 import-qet-pass-through-terminals = { $count } klemmen waar een doorgangspaar wordt verwacht. Er zijn geen interne koppelingen gemaakt.
 import-qet-project-findings-capped = { $count } verdere bevindingen niet vermeld (hoogstens { $limit } per project): { $per_code }
 import-qet-free-text-bad-position = vrije tekst overgeslagen: onjuiste x/y
@@ -375,8 +375,8 @@ import-qet-collection-element-twice = { $path }: hetzelfde element als in een ee
 ## EPLAN
 
 import-eplan-terms-notice-shown = de voorwaardenmelding van de EPLAN Data Portal is voor deze EDZ-import getoond
-import-eplan-fndef-not-mapped = de functiedefinitie “{ $definition }” van artikel “{ $part }” staat niet in de functiedefinitietabel. De pinnen zijn algemeen.
-import-eplan-pins-not-known = artikel “{ $part }” is geïmporteerd als kader. Het bestand geeft niet aan wat de aansluitingen { $pins } voeren. Vul dat in Artikelen in, onder Potentiaal.
+import-eplan-fndef-not-mapped = de functiedefinitie “{ $definition }” van artikel “{ $part }” staat niet in de functiedefinitietabel. De aansluitingen zijn algemeen.
+import-eplan-pins-not-known = artikel “{ $part }” is geïmporteerd als apparaatkader. Het bestand geeft niet aan wat de aansluitingen { $pins } voeren. Vul dat in Artikelen in, onder Potentiaal.
 import-eplan-valve-coils-kept = ventielartikel “{ $part }” heeft { $coils ->
         [one] 1 spoel
        *[other] { $coils } spoelen
@@ -418,14 +418,14 @@ import-eplan-edz-members-ignored =
        *[other] { $count } andere bestanden in de EDZ worden niet gelezen (bijvoorbeeld afbeeldingen)
     }
 import-eplan-length-unit-converted = lengten in “{ $file_unit }” worden omgerekend naar nanometers
-import-eplan-part-pins-limit = artikel “{ $part }” heeft meer pinnen dan is toegestaan voor één artikel of één bestand. { $skipped } pinnen zijn weggelaten.
+import-eplan-part-pins-limit = artikel “{ $part }” heeft meer aansluitingen dan is toegestaan voor één artikel of één bestand. { $skipped } aansluitingen zijn weggelaten.
 import-eplan-part-ident-not-valid = het { $ident } “{ $value }” van artikel “{ $part }” is geen geldige identificatie en is weggelaten
 import-eplan-part-description-language = “{ $value }” in de omschrijving van artikel “{ $part }” bestaat niet uit een taal en een tekst en is weggelaten
 import-eplan-part-length-bad = de { $dimension } “{ $value }” van artikel “{ $part }” is geen lengte en is weggelaten
 import-eplan-tube-colour = de kleur “{ $value }” van de slang “{ $part }” is geen kleurcode van ElektraWatt. Kies een kleur bij het artikel.
 import-eplan-part-free-property-name = de vrije eigenschap “{ $name }” van artikel “{ $part }” heeft geen bruikbare naam en is weggelaten
 import-eplan-part-free-property-twice = de vrije eigenschap “{ $name }” van artikel “{ $part }” komt twee keer voor. De laatste waarde is bewaard.
-import-eplan-part-variants = artikel “{ $part }” heeft { $count } varianten. De pinnen zijn uit de eerste gelezen, de andere zijn als tekst bewaard onder `eplan.variants`.
+import-eplan-part-variants = artikel “{ $part }” heeft { $count } varianten. De aansluitingen zijn uit de eerste gelezen, de andere zijn als tekst bewaard onder `eplan.variants`.
 import-eplan-part-drilling = artikel “{ $part }” heeft { $count } boorposities. Die kunnen nog niet worden geïmporteerd.
 import-eplan-part-picture = de afbeelding van artikel “{ $part }” is niet geïmporteerd. Afbeeldingen van artikelen worden nog niet ondersteund.
 import-eplan-level-not-number = de etage “{ $level }” van “{ $end }” is geen getal. Etage 1 wordt gebruikt.
