@@ -357,6 +357,9 @@ fn tab_of(ctx: &egui::Context, id: Id, response: &Response, frame: u64) -> Optio
         .map(|(back, _)| back)
 }
 
+/// The reader of a number field's text, to millionths of what the field counts in.
+pub(crate) type Reader = fn(&str, Option<bool>) -> Result<i128, TypedRefusal>;
+
 /// What a number field may hold and how fast a drag moves it.
 pub(crate) struct NumberLook<'a> {
     /// The value's step for each point of a drag.
@@ -366,7 +369,7 @@ pub(crate) struct NumberLook<'a> {
     /// What an empty field says: the values differ.
     pub(crate) varies: &'a str,
     /// The reader of what is typed in it, which the arrow keys step from.
-    pub(crate) read: fn(&str, Option<bool>) -> Result<i128, TypedRefusal>,
+    pub(crate) read: Reader,
 }
 
 /// A number that is typed in as a typed field, or dragged: a drag gives the number at its end, never per frame. `None`

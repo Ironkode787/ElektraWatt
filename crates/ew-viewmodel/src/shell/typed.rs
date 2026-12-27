@@ -10,7 +10,6 @@ use ew_api::output::{NavKind, Uuid};
 use serde_json::{Map, Value, json};
 
 use super::leave::Holder;
-use super::parts;
 use super::whole::Whole;
 use super::{Frame, Mode, Outcome, flag};
 use crate::actions;
@@ -916,7 +915,7 @@ impl Whole {
     /// No text of Parts outlives Parts (T10): where an action closed it, what its fields still hold is let go, a
     /// refusal nobody has read said first.
     pub(super) fn end_parts_typed(&mut self) {
-        if !self.parts_typed() || self.lens::<parts::State>().parts_place().is_some() {
+        if !self.parts_typed() || self.parts_place().is_some() {
             return;
         }
         let unread: Vec<String> = (self.typed.iter())

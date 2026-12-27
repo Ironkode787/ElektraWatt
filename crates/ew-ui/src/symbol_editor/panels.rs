@@ -8,7 +8,7 @@
 use super::label;
 use crate::app::Event;
 use crate::components::{self, Kind, Tip as _};
-use crate::fields::{NumberLook, TypedField, number_field};
+use crate::fields::{NumberLook, Reader, TypedField, number_field};
 use crate::icons::IconId;
 use crate::theme;
 use egui::{Align, Layout, Rect, Sense, Ui, Vec2};
@@ -297,7 +297,7 @@ fn sheet_row(
                 );
             }
             RowValue::Mm(v) | RowValue::Degrees(v) => {
-                let (speed, most, read): (f64, f64, fn(&str, Option<bool>) -> _) = match r.value {
+                let (speed, most, read): (f64, f64, Reader) = match r.value {
                     RowValue::Degrees(_) => (1.0, 360.0, ew_viewmodel::ew_api::output::read_degrees),
                     _ => (0.5, 1_000_000.0, ew_viewmodel::ew_api::output::read_mm),
                 };

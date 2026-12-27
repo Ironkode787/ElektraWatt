@@ -12,11 +12,11 @@ use serde_json::Value;
 use super::bus_rows::bus_address_input;
 use super::context::SheetCx;
 use crate::Session;
+use crate::output::asked;
 use crate::output::fields::{
     FieldChoice, FieldType, InputError, ParsedInput, catalogue_kind, choices, field_catalogue, spec_of,
 };
 use crate::output::table_edit::{Seg, segments};
-use crate::output::asked;
 
 impl Session {
     /// The parse rules of doc 16 §6.3 for the row `row_path` of `kind` (list indices allowed), of a text a person

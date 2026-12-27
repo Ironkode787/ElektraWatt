@@ -549,12 +549,23 @@ fn discard_and_back(h: &mut Window, kind: FieldKind, way: &Way) {
     if refuses {
         let out = h.state_mut().shell_mut().dispatch("parts.back", &json!({}));
         h.run_ok();
-        assert!(matches!(out, Outcome::Refused { .. }), "{at}: Back stops: {out:?}");
+        assert!(
+            matches!(out, Outcome::Refused { .. }),
+            "{at}: Back stops: {out:?}"
+        );
         assert_eq!(held(h).as_deref(), Some(text), "{at}: it stays");
     }
     dispatch(h, "parts.back", json!({}));
     h.run_ok();
     assert_eq!(held(h), None, "{at}: no text of Parts outlives it");
+    if refuses {
+        let toast = h.state().shell().toast().map(|t| t.text.clone());
+        let toast = toast.unwrap_or_default();
+        assert!(
+            !toast.contains(text),
+            "{at}: the stop's toast went with it: {toast}"
+        );
+    }
 }
 
 /// Undo puts a held text away, being typed or refused, and steps no history (T9): neither the project's nor a

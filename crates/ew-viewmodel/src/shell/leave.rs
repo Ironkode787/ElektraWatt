@@ -334,7 +334,7 @@ impl Whole {
             } else {
                 // The key of the toast that says a refused text (T5): the one takes the other's place.
                 let toast = self.notes.push(Note::new("typed", said).toned(NoteTone::Warning));
-                self.unfinished = (holder != Holder::Text).then_some((holder, toast));
+                self.unfinished = Some((holder, toast));
             }
             self.said_at(Said::Toast);
         }
