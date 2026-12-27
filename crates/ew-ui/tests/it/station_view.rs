@@ -212,6 +212,8 @@ fn a_valve_terminals_positions_are_filled_like_slots() {
         .filter(|n| n.accesskit_node().role() == egui::accesskit::Role::Label)
         .count();
     assert_eq!(in_table, 1, "its row says the part in words");
+    h.get_by_label("Function");
+    assert!(h.query_by_label("Channels").is_none(), "a valve is no channel");
     assert_eq!(
         h.state().shell().station_device(),
         first.holder,

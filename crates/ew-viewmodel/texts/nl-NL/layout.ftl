@@ -229,6 +229,7 @@ rack-new-part = Nieuw artikel…
 rack-plc = De PLC waar dit station bij hoort
 rack-new-plc = Nieuwe PLC
 rack-gives = Kanalen
+rack-function = Functie
 rack-addresses = Adressen
 rack-new-module = nieuw
 rack-no-part-fits = In dit slot is geen moduleartikel toegestaan

@@ -1354,12 +1354,18 @@ fn table(
     } else {
         &MODULE_COLUMNS
     };
+    // A module is told by its channels ("8 DI"), a valve by what it does ("5/2 valve, solenoid and spring").
+    let gives = if positions {
+        key!("rack-function")
+    } else {
+        key!("rack-gives")
+    };
     let widths = if ui.ctx().content_rect().width() >= crate::parts_place::WIDE {
         let mut heads = vec![
             key!("rack-slot"),
             key!("rack-module"),
             key!("rack-part"),
-            key!("rack-gives"),
+            gives,
             key!("rack-addresses"),
         ];
         if positions {
@@ -1427,7 +1433,7 @@ fn table(
         key!("rack-slot"),
         key!("rack-module"),
         key!("rack-part"),
-        key!("rack-gives"),
+        gives,
         key!("rack-addresses"),
     ];
     if positions {

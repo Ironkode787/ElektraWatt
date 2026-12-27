@@ -47,11 +47,11 @@ gone (deleted, its making undone) closes. The view shows, from `Session::rack_vi
   whose limits say no module, or a valve terminal whose part maps its valve positions and names no module limit, has
   no slot, its positions follow the head, and the catalogue greys the cards with "This station takes no modules";
 - **the same places as a table**: slot, module, part (number and description; the part that describes the module for
-  the PLC, else its first part; a module without a part says No part with Choose part…), gives, addresses, drawn on
+  the PLC, else its first part; a module without a part says No part with Choose part…), channels, addresses, drawn on
   (a link to the page, else Draw on a page…). For a valve terminal it is the **positions table**
   ([10](10-plc-behaviour.md) §3.7), with two more columns before Drawn on, **Drives** ("Stuurt") and **State**
   ("Status"), and a row per position: Module the valve's tag; Part its part, typed into (its list the cell
-  browser's, Blanking plate first); Gives what the position holds ("5/2 valve, solenoid and spring" as Properties
+  browser's, Blanking plate first); Function what the position holds ("5/2 valve, solenoid and spring" as Properties
   words the valve, "Blanking plate", "empty" in the secondary colour); Addresses its outputs by solenoid ("14 Q2.0 /
   12 Q2.1"), on a multipin terminal its plug pins ("14 pin 3 (Q0.3)" where an output is wired to the pin, else "14
   pin 3"); Drives the actuator it drives (its tracked target, a link to its drawing); State Used, Spare, Reserved or

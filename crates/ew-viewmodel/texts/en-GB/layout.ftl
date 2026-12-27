@@ -230,6 +230,7 @@ rack-new-part = New part…
 rack-plc = The PLC this station belongs to
 rack-new-plc = New PLC
 rack-gives = Channels
+rack-function = Function
 rack-addresses = Addresses
 rack-new-module = new
 rack-no-part-fits = No module part is allowed in this slot
