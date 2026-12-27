@@ -453,22 +453,28 @@ fn row_texts(picker: &Picker, row: PickerRow) -> RowTexts {
                 part.description.clone()
             };
             // What choosing it does, where the row would not say it ("Places the coil 14", "Drawn as a device box"),
-            // stands where its library would.
-            let library = if let Some(words) = picker.choosing_words(p) {
-                words
-            } else if part.library.is_none() {
-                strings::text(key!("picker-group-project")).to_owned()
-            } else if part.library_name.is_empty() {
-                strings::text(key!("picker-group-libraries")).to_owned()
-            } else {
-                part.library_name.clone()
-            };
+            // stands where its library would. A valve terminal's positions and inputs are ratings, not a library.
+            let terminal = picker.terminal_summary(p);
+            let library =
+                if let Some(words) = picker.choosing_words(p).filter(|w| Some(w) != terminal.as_ref()) {
+                    words
+                } else if part.library.is_none() {
+                    strings::text(key!("picker-group-project")).to_owned()
+                } else if part.library_name.is_empty() {
+                    strings::text(key!("picker-group-libraries")).to_owned()
+                } else {
+                    part.library_name.clone()
+                };
             // A part that opens says what its arrow holds, after its ratings.
-            let rating = [part.rating.clone(), picker.holds_words(p).unwrap_or_default()]
-                .into_iter()
-                .filter(|s| !s.is_empty())
-                .collect::<Vec<_>>()
-                .join(" · ");
+            let rating = [
+                part.rating.clone(),
+                terminal.unwrap_or_default(),
+                picker.holds_words(p).unwrap_or_default(),
+            ]
+            .into_iter()
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(" · ");
             RowTexts {
                 name,
                 number: part.part_number.clone(),

@@ -160,7 +160,12 @@ pub(super) fn pieces_section(
                         }
                         pin_cells(ui, open, (i, pins_end), events);
                     } else {
-                        ui.label(words(&row.what));
+                        match piece_kinds_ref().iter().find(|k| k.key == row.what) {
+                            Some(k) => {
+                                ui.label(strings::render(&k.words));
+                            }
+                            None => dash(ui),
+                        }
                         ui.label(row.pins_text());
                     }
                     piece_symbol_cell(ui, open, i, (editable, right), events);

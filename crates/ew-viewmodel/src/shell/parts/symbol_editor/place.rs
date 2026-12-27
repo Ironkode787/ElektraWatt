@@ -1018,7 +1018,7 @@ impl Area<State> {
                 let lives = if library.writable {
                     words(key!("parts-lives-mine"))
                 } else if library.id == schema::starter::LIBRARY {
-                    words(key!("parts-lives-starter"))
+                    words(key!("parts-lives-starter-symbol"))
                 } else {
                     library.name.clone()
                 };

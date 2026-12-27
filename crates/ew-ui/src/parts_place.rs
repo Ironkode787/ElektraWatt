@@ -397,7 +397,9 @@ impl PlaceView {
                 return;
             }
             // In the Workshop stock, where the stock is changed: in the list.
-            let none = if place.scope == PartScope::Stock {
+            let none = if place.shelf_symbols {
+                key!("parts-symbols-none-open")
+            } else if place.scope == PartScope::Stock {
                 key!("parts-stock-none-open")
             } else {
                 key!("parts-none-open")

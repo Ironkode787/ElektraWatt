@@ -116,9 +116,8 @@ pub(super) fn pictures_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlac
                     on_a_bus_page(ui, open, &bus, events);
                     ui.add_space(t.space_3);
                 }
-                // A pneumatic part whose kind leaves In the cabinet out has no front to picture (doc 07 §5.14 rule 8).
-                let in_cabinet =
-                    open.sheet.pneumatic_kind().is_none() || open.sheet.sections().contains(&Group::Cabinet);
+                // A part whose kind leaves In the cabinet out has no front to picture (doc 07 §5.14 rule 8).
+                let in_cabinet = open.sheet.sections().contains(&Group::Cabinet);
                 if in_cabinet {
                     picture_card(ui, key!("part-group-cabinet"), |ui| {
                         match open.sheet.front_preview() {
