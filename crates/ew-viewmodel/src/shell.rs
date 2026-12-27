@@ -1023,6 +1023,10 @@ mod choice_word_tests {
             if ew_api::output::page_report_kinds().contains(&v.as_str()) {
                 continue;
             }
+            // The QET grid is named by its pitch in the project's mark (`status::qet_grid_words`), not by a choice key.
+            if v == "qet_10px" {
+                continue;
+            }
             let key = format!("choice-{}", v.replace('_', "-"));
             if !strings::has_key(&key) {
                 missing.insert(format!("en-GB: {key}"));
@@ -1444,6 +1448,8 @@ impl ShellModel {
         // refused, it stays with the refusal in words (`run_said`).
         let answered = self.answered_dialog(action);
         let outcome = (meta.handler)(self, p);
+        // A command may have set the project's mark: what is said from here writes it.
+        self.sync_project_mark();
         self.keep_contexts(context);
         if outcome == Outcome::Done {
             self.close_answered(answered);

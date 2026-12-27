@@ -131,8 +131,8 @@ fn a_route_off_its_junction_is_refused_with_the_aftakking() {
     assert!(strings::set_locale("nl"));
     assert_eq!(
         refused(&mut shell, "connection.route", route.clone()),
-        "het einde van de draad op x 85,5, y 77,6 mm op pagina 102 sluit niet aan op de aftakking op x 85,5, y \
-         80,2 mm. Laat de draad op de aftakking eindigen."
+        "het einde van de draad op x 85.5, y 77.6 mm op pagina 102 sluit niet aan op de aftakking op x 85.5, y \
+         80.2 mm. Laat de draad op de aftakking eindigen."
     );
     assert!(strings::set_locale("en"));
     assert_eq!(

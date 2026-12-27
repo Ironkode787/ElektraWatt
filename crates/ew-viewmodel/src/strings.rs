@@ -185,6 +185,16 @@ struct Locale {
 /// names do ([`text_with_breaks`]); every other text is served without it.
 pub const SOFT_HYPHEN: char = '\u{ad}';
 
+/// The window's `DECIMAL`: a number in the open project's mark ([`set_project_mark`]), with no project open in the
+/// mark of the language `tag`.
+fn window_decimal(tag: &str, text: &str) -> String {
+    match *PROJECT_MARK.read().unwrap_or_else(PoisonError::into_inner) {
+        Some(true) => ew_l10n::render::decimal_with_comma(text),
+        Some(false) => text.to_owned(),
+        None => ew_l10n::render::decimal(tag, text),
+    }
+}
+
 impl Locale {
     /// The language `tag` from the Fluent sources `sources` of the shipped language `shipped` (`nl-NL` for `nl`: a
     /// name written in several languages reads in it), formatted for the keys of `en_gb` (its own keys when it is
@@ -199,13 +209,13 @@ impl Locale {
     ) -> Locale {
         // `IN_SENTENCE($p0)` puts a label mid-sentence ([`in_sentence`]), for a language whose
         // sentence lowers a name ("Voorbeeld: apparaat plaatsen") where en-GB keeps it; `DECIMAL($p0)` writes a
-        // measured value with the language's decimal separator, as the rule messages' catalogue does ("0,5 mm²").
+        // measured value with the mark the window writes it in ([`window_decimal`]).
         let language = Language::new(
             shipped,
             sources,
             &[
                 ("IN_SENTENCE", |_, label| in_sentence(label)),
-                ("DECIMAL", ew_l10n::render::decimal),
+                ("DECIMAL", window_decimal),
             ],
             false,
         );
@@ -311,6 +321,10 @@ static LOADED: RwLock<Vec<&'static Locale>> = RwLock::new(Vec::new());
 
 /// The UI language now; `None` is en-GB.
 static CURRENT: RwLock<Option<&'static Locale>> = RwLock::new(None);
+
+/// Whether the open project writes a decimal comma, which the measures of a sentence take ([`render_with`] and
+/// [`window_decimal`], doc 16 §12); `None` while no project is open, when they take the window's.
+static PROJECT_MARK: RwLock<Option<bool>> = RwLock::new(None);
 
 /// Counted up by every [`set_locale`] that selects a language: a cache of translated text keeps it beside what else
 /// it was built for, so a language change rebuilds it.
@@ -478,6 +492,13 @@ impl LengthOf {
     /// A length of the project `session`; with no project open, the window's mark.
     pub fn project(session: Option<&ew_api::Session>) -> LengthOf {
         session.map_or(LengthOf::Library, |s| LengthOf::Project(s.decimal_comma()))
+    }
+
+    /// A length of the open project where a sentence has no session at hand ([`set_project_mark`]); with no project
+    /// open, the window's mark.
+    pub fn open_project() -> LengthOf {
+        let comma = *PROJECT_MARK.read().unwrap_or_else(PoisonError::into_inner);
+        comma.map_or(LengthOf::Library, LengthOf::Project)
     }
 
     /// Whether the length writes a decimal comma.
@@ -902,6 +923,10 @@ pub fn discipline_words(d: &ew_api::symbols::schema::Discipline) -> String {
 /// (`_` as `-`) in the UI language, else [`choice_words`]. The parameter keeps the raw word; only the window shows
 /// this.
 pub fn choice_text(value: &str) -> String {
+    // QET's grid is named by its pitch, a number of the project.
+    if value == "qet_10px" {
+        return crate::status::qet_grid_words();
+    }
     match lookup(&format!("choice-{}", value.replace('_', "-"))) {
         Some(text) if !value.is_empty() => text.to_owned(),
         _ => choice_words(value),
@@ -1161,6 +1186,11 @@ impl PartialEq<Key<'_>> for ew_api::Text {
     }
 }
 
+/// Sets [`PROJECT_MARK`]: the shell's, as it opens, closes and changes a project.
+pub(crate) fn set_project_mark(comma: Option<bool>) {
+    *PROJECT_MARK.write().unwrap_or_else(PoisonError::into_inner) = comma;
+}
+
 /// `text` in the UI language ([`render_with`] with no words of the caller's own).
 pub fn render(text: &ew_api::Text) -> String {
     render_with(text, &|_| None)
@@ -1170,8 +1200,19 @@ pub fn render(text: &ew_api::Text) -> String {
 /// where the language has no words for its key; the pseudo-locale accents the en-GB words), with the words `own`
 /// gives for an argument that is a text in place of its pattern; `?` for a key without a text. A text of a crate whose
 /// files the window does not load, and an argument that is one, is rendered by the catalogue of its home
-/// (`ew_l10n::Text::home`).
+/// (`ew_l10n::Text::home`). A measured value and a `DECIMAL` of a pattern take the open project's mark
+/// ([`set_project_mark`]), with no project open the language's.
 pub fn render_with(text: &ew_api::Text, own: &dyn Fn(&ew_api::Text) -> Option<String>) -> String {
+    let marked = PROJECT_MARK
+        .read()
+        .unwrap_or_else(PoisonError::into_inner)
+        .map(|comma| {
+            text.with_measured(&|s| match comma {
+                true => ew_l10n::render::decimal_with_comma(s),
+                false => s.to_owned(),
+            })
+        });
+    let text = marked.as_ref().unwrap_or(text);
     let in_language = |l: &Locale| in_locale(l, text, own);
     let now = current();
     match &now.language {

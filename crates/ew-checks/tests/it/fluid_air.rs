@@ -201,7 +201,7 @@ fn ew_fl_019_names_the_unit_that_passes_more_than_its_flow() {
     assert_eq!(
         dutch(&fx.build(), "EW-FL-019"),
         [
-            "-1A1 laat ≈ 360,7 Nl/min door inclusief 10 % lektoeslag, meer dan het nominale debiet van 300 l/min. Kies een eenheid met een groter nominaal debiet, of verlaag de cycli."
+            "-1A1 laat ≈ 360.7 Nl/min door inclusief 10 % lektoeslag, meer dan het nominale debiet van 300 l/min. Kies een eenheid met een groter nominaal debiet, of verlaag de cycli."
         ]
     );
 }

@@ -650,7 +650,7 @@ fn profile_pose_footprint_strip_and_enclosure_limit() {
     );
     assert_eq!(
         dutch(&m, "EW-LAY-010")[3],
-        "+J-E-2416-X1031 beslaat 550,0 tot 574,8 mm op de rail bij (40.0, 480.0)–(610.0, 480.0) mm, buiten het bereik van 0,0 tot 570,0 mm. Maak het korter of verplaats het."
+        "+J-E-2416-X1031 beslaat 550.0 tot 574.8 mm op de rail bij (40.0, 480.0)–(610.0, 480.0) mm, buiten het bereik van 0.0 tot 570.0 mm. Maak het korter of verplaats het."
     );
 }
 

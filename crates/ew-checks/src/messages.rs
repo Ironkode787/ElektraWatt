@@ -107,7 +107,18 @@ pub fn text_style_name(key: &str, lang: &str) -> String {
 /// The finding's text rendered from the pattern of `lang`, when the language ships, the text's key has a pattern in it
 /// and the pattern resolves without an error; else `None`.
 pub fn format(f: &Finding, lang: &str) -> Option<String> {
-    bundle_with(lang, f.decimal_comma)?.text(&f.text, OnError::Miss)
+    bundle_with(lang, f.decimal_comma)?.text(&marked(f), OnError::Miss)
+}
+
+/// The finding's text with its measured arguments in the project's mark, as its `DECIMAL` ones are.
+fn marked(f: &Finding) -> std::borrow::Cow<'_, ew_l10n::Text> {
+    match f.decimal_comma {
+        Some(comma) => std::borrow::Cow::Owned(f.text.with_measured(&|s| match comma {
+            true => ew_l10n::render::decimal_with_comma(s),
+            false => s.to_owned(),
+        })),
+        None => std::borrow::Cow::Borrowed(&f.text),
+    }
 }
 
 /// The finding's message in `lang` (`ew check --lang`, the message panel): in en-GB the message itself; in another
@@ -116,7 +127,7 @@ pub fn format(f: &Finding, lang: &str) -> Option<String> {
 pub fn render(f: &Finding, lang: &str) -> String {
     format(f, lang)
         .or_else(|| format(f, DEFAULT_LANGUAGE))
-        .or_else(|| bundle_with(DEFAULT_LANGUAGE, f.decimal_comma)?.text(&f.text, OnError::Keep))
+        .or_else(|| bundle_with(DEFAULT_LANGUAGE, f.decimal_comma)?.text(&marked(f), OnError::Keep))
         .unwrap_or_else(|| f.text.english())
 }
 

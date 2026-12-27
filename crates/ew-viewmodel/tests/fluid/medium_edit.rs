@@ -448,3 +448,36 @@ fn an_unused_medium_is_left_off_air_and_can_be_deleted_from_media_and_fluid() {
     done(&mut s, "preview.apply", json!({}));
     assert_eq!(cells(&mut s, NavKind::Media, "medium"), ["Compressed air"]);
 }
+
+/// A Dutch window writes a medium's words, the typed pressure and the worked-out air in the project's decimal mark,
+/// whatever the window's language writes.
+#[test]
+fn a_dutch_window_writes_the_numbers_of_a_medium_and_its_air_in_the_project_s_mark() {
+    let tmp = Tmp::new("medium-mark");
+    let mut s = sample(&tmp);
+    done(
+        &mut s,
+        "props.set",
+        json!({"row": "medium/p_nom", "value": "5.5 bar"}),
+    );
+    done(&mut s, "view.language", json!({"value": "nl"}));
+    for (separator, pressure, words, other) in [
+        ("point", "5.5", "Perslucht, 5.5 bar", ','),
+        ("comma", "5,5", "Perslucht, 5,5 bar", '.'),
+    ] {
+        let languages = json!({"source": "en-GB", "decimal_separator": separator});
+        done(
+            &mut s,
+            "command.run",
+            json!({"cmd": "project.settings.set", "params": {"member": "languages", "value": languages}}),
+        );
+        done(&mut s, "select.set", json!({"refs": ["tag:-201X1"]}));
+        assert_eq!(row(&s, "device/derived.medium").as_deref(), Some(words));
+        assert_eq!(row(&s, "medium/p_nom").as_deref(), Some(pressure));
+        done(&mut s, "select.set", json!({"refs": ["tag:-201M1"]}));
+        for key in ["device/derived.air.cycle", "device/derived.air.minute"] {
+            let said = row(&s, key).expect(key);
+            assert!(!said.contains(other), "{separator} {key}: {said}");
+        }
+    }
+}

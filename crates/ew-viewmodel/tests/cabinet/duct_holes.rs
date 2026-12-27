@@ -223,14 +223,22 @@ fn holes_moved_by_hand_stay_while_the_duct_is_cut_to_the_same_pieces() {
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
-/// The sentence of a refused workshop value writes it with the window's decimal mark, as the fields do.
+/// The sentence of a refused workshop value writes it with the project's decimal mark, as the fields do, whatever the
+/// window's language: a point in a Dutch window over a project that writes one, a comma in an English window over a
+/// project that writes a comma.
 #[test]
-fn a_refused_workshop_value_reads_in_the_window_s_decimal_mark() {
+fn a_refused_workshop_value_reads_in_the_project_s_decimal_mark() {
     let tmp = Tmp::new("duct-refusal");
     let mut shell = tmp.sample_in(Mode::Headless, true, "902");
-    done(&mut shell, "view.language", json!({"value": "nl"}));
     let cmd = json!({"cmd": "project.settings.set",
                      "params": {"member": "workshop.min_web", "value": -1_500_000}});
+    done(&mut shell, "view.language", json!({"value": "nl"}));
+    let said = common::failed(&mut shell, "command.run", cmd.clone());
+    assert!(said.contains("-1.5 mm"), "{said}");
+    done(&mut shell, "view.language", json!({"value": "en"}));
+    let comma = json!({"cmd": "project.settings.set", "params": {"member": "languages",
+                       "value": {"source": "en-GB", "decimal_separator": "comma"}}});
+    done(&mut shell, "command.run", comma);
     let said = common::failed(&mut shell, "command.run", cmd);
     assert!(said.contains("-1,5 mm"), "{said}");
 }

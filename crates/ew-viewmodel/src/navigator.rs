@@ -9,9 +9,9 @@
 //! The model reads the rows of `Session::page_rows`, which the shell fetches once per revision; the trees are
 //! derived from them on demand. **Node keys** are path strings: `s:<n>` and `s:front` (front matter) in section mode;
 //! a page row is `<parent key>/p:<page uuid>`, or `p:<page uuid>` in flat mode. Nodes are ordered by their first page in
-//! the chosen sort. With a filter, a row matches as a row of the Pages table does: by words of its cells (folio,
-//! title, type, frame, generated, changed in), or by the filter, lower-cased, as a substring of its folio or title;
-//! parents of a match stay shown and are expanded.
+//! the chosen sort. With a filter, a row matches by words of what it shows (folio, title, badges) and of its page's
+//! type in words, or by the filter, lower-cased, as a substring of its folio or title; parents of a match stay shown
+//! and are expanded.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -20,6 +20,21 @@ use ew_api::output::PageRow;
 use crate::canvas::PageId;
 use crate::key;
 use crate::strings;
+
+/// The badges of a page row in words: `generated`, `not printed` and QET's grid.
+pub(crate) fn badge_words(row: &PageRow) -> Vec<String> {
+    let mut badges = Vec::new();
+    if row.generated {
+        badges.push(strings::text(key!("badge-generated")).to_owned());
+    }
+    if !row.printed {
+        badges.push(strings::text(key!("badge-not-printed")).to_owned());
+    }
+    if row.qet_grid {
+        badges.push(crate::status::qet_grid_words());
+    }
+    badges
+}
 
 /// The two views of the navigator.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -257,18 +272,15 @@ impl PageNavigator {
         order
     }
 
-    /// Whether a page row passes the filter: the framework's filter over the row's label `<folio> <title>`, the words
-    /// of its cells and its facets (`page:<folio>`, `kind:page`).
+    /// Whether a page row passes the filter: the framework's filter over what the row shows, its label
+    /// `<folio> <title>` and its badges, the page's type in words, and its facets (`page:<folio>`, `kind:page`).
     fn matches(&self, row: &PageRow, query: &crate::navigators::Query) -> bool {
         if self.filter.is_empty() {
             return true;
         }
         let label = format!("{} {}", row.folio, row.title);
-        let cells: Vec<String> = row
-            .cells
-            .iter()
-            .map(crate::shell::navigators::nav_words)
-            .collect();
+        let mut cells = badge_words(row);
+        cells.push(strings::choice_text(&ew_api::output::page_kind_name(&row.kind)));
         let mut tokens = ew_api::output::nav_tokens(&label);
         tokens.extend(cells.iter().flat_map(|c| ew_api::output::nav_tokens(c)));
         tokens.sort();
@@ -411,16 +423,7 @@ impl PageNavigator {
             }
             RowKind::Page(i) => {
                 let r = &rows[*i];
-                let mut badges = String::new();
-                if r.generated {
-                    badges.push_str(&format!(", {}", strings::text(key!("badge-generated"))));
-                }
-                if !r.printed {
-                    badges.push_str(&format!(", {}", strings::text(key!("badge-not-printed"))));
-                }
-                if r.qet_grid {
-                    badges.push_str(&format!(", {}", strings::text(key!("badge-qet-grid"))));
-                }
+                let mut badges: String = badge_words(r).iter().map(|b| format!(", {b}")).collect();
                 if current == Some(PageId::of(r)) {
                     badges.push_str(&format!(", {}", strings::text(key!("badge-current"))));
                 }
@@ -511,7 +514,6 @@ mod tests {
             section: section.map(|s| (s, format!("S{s}"))),
             qet_grid: true,
             changed_in: None,
-            cells: Vec::new(),
         }
     }
 

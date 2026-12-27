@@ -890,17 +890,14 @@ impl IpTool {
                     .all(|s| !footprints_meet(&footprint((at.0, at.1 + s * k * step)), &there))
             })
             .unwrap_or(12);
-        DropOn::Refused(crate::strings::format(
+        DropOn::Refused(crate::strings::render(&crate::strings::keyed(
             key!("notice-ip-too-close"),
-            &[
-                &other,
-                &steps.to_string(),
-                &crate::strings::mm_number(
-                    &crate::canvas::mm1(steps * step),
-                    crate::strings::LengthOf::Library,
-                ),
+            vec![
+                ew_api::TextArg::Plain(other),
+                ew_api::TextArg::Plain(steps.to_string()),
+                ew_api::TextArg::Measured(crate::canvas::mm1(steps * step)),
             ],
-        ))
+        )))
     }
 
     /// The pin a point whose CP stands at `c` is level with and faces, as the Place tool joins a symbol's connection

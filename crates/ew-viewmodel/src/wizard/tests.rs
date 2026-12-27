@@ -1078,3 +1078,22 @@ fn iec60445_pen_keeps_free_text_and_dutch_examples_have_no_english_words() {
         );
     }
 }
+
+#[test]
+fn a_dutch_window_writes_the_cross_sections_with_a_comma() {
+    assert!(strings::set_locale("nl"));
+    let mut d = Draft::default();
+    d.set("csa_mains", "2.5").unwrap();
+    assert_eq!(d.shown("csa_mains"), "2,5", "the field");
+    assert_eq!(d.get("csa_mains"), "2.5", "what the project stores");
+    let example = d.example(Step::Size).join("\n");
+    assert!(example.contains("0,75 mm²") && example.contains("2,5 mm²"), "{example}");
+    let review: Vec<String> = d
+        .review()
+        .into_iter()
+        .filter(|l| l.step == Step::Size)
+        .map(|l| l.value)
+        .collect();
+    assert!(review.contains(&"2,5".to_owned()), "{review:?}");
+    assert!(strings::set_locale("en"));
+}

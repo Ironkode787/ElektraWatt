@@ -377,7 +377,7 @@ impl Area<State> {
     fn size_under_words(&self, wire: Uuid) -> Option<String> {
         let sheet = self.project_session()?.property_sheet(&[wire]);
         let (_, csa_row) = crate::properties::find_row(&sheet, "connection/derived.csa")?;
-        let size = strings::measured(&crate::properties::value_text(csa_row));
+        let size = crate::properties::value_text(csa_row);
         let name = crate::properties::find_row(&sheet, "connection/derived.potential")
             .map(|(_, r)| crate::properties::value_text(r))
             .filter(|s| !s.is_empty())

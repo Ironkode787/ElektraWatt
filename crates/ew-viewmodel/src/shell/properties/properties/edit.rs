@@ -751,6 +751,11 @@ impl Area<State> {
                         }
                     }
                 }
+                // Kept with a point; the project's form writes them in the project's mark.
+                if strings::LengthOf::project(self.project_session()).comma() {
+                    control = ew_l10n::render::decimal_with_comma(&control);
+                    mains = ew_l10n::render::decimal_with_comma(&mains);
+                }
                 let profile_value = if json.is_some() { "sample" } else { "default" };
                 let options = [
                     ("sample", key!("choice-size-sample")),

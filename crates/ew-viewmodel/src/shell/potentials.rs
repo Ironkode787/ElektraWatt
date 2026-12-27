@@ -30,6 +30,7 @@ impl Frame {
     /// words and the count of the others; `None` where no wire changed. Without a potential, a part's change, it names
     /// none. A cable's cores are not counted: their cable says them (`Whole::say_aside`).
     pub(in crate::shell) fn wires_changed(&self, before: &[WireLook], potentials: &[Uuid]) -> Option<String> {
+        let mark = strings::LengthOf::project(self.project_session());
         let was: BTreeMap<Uuid, &WireLook> = before.iter().map(|w| (w.wire, w)).collect();
         let now = self.wire_looks();
         let mut changes: BTreeMap<(String, String), usize> = BTreeMap::new();
@@ -40,7 +41,7 @@ impl Frame {
             let said = |look: &WireLook| {
                 let mut parts = Vec::new();
                 if old.csa != w.csa {
-                    parts.push(look.csa.as_deref().map(strings::measured));
+                    parts.push(look.csa.as_deref().map(|csa| strings::mm_number(csa, mark)));
                 }
                 if old.colour != w.colour {
                     parts.push(look.colour.clone());

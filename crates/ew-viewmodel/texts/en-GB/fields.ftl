@@ -190,7 +190,6 @@ choice-view = View
 choice-mm4 = 4 mm
 choice-after = After
 choice-end = End
-choice-qet-10px = 2.65 mm
 choice-functional-assignment = Functional assignment
 choice-function = Function
 choice-installation-site = Installation site

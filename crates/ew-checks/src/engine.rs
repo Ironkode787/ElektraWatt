@@ -471,16 +471,12 @@ pub fn prevent(before: &Q, after: &Q, touched: &Touched) -> Vec<Finding> {
     out
 }
 
-/// Gives each finding the decimal separator the project sets ([`Finding::decimal_comma`]), which its message writes
-/// its measured values with in every language, as the lists and Properties do.
+/// Gives each finding the decimal mark the project writes ([`Finding::decimal_comma`]): the one it sets, else its
+/// print language's. Its message writes its measured values with it in every language, as the lists and Properties do.
 fn with_project_decimal(q: &Q, findings: &mut [Finding]) {
-    let comma = match q.project().settings.formatting.decimal_separator {
-        Some(ew_schema::DecimalSeparator::Comma) => Some(true),
-        Some(ew_schema::DecimalSeparator::Point) => Some(false),
-        Some(ew_schema::DecimalSeparator::Unknown(_)) | None => None,
-    };
+    let comma = ew_derive::text::writes_comma(q, ew_derive::print_language(q).as_ref());
     for f in findings {
-        f.decimal_comma = comma;
+        f.decimal_comma = Some(comma);
     }
 }
 

@@ -47,10 +47,10 @@ renderer's final pass, applied to the screen only. Thumbnails, PNG export, PDF a
   `{ $value }` in no quotes. The describe text and the command line's machine forms keep their own quoting.
 - **A number's decimal mark** follows whose the number is, and what reads it. A typed number is read with either
   mark, so a number shown can be typed back as it stands.
-  - A number of the project (on a page, in a list, a table, Properties or a finding, and in a workbook's text) takes
-    the project's mark (`settings.formatting.decimal_separator`, else its print language's), whatever the window's
-    language. A sentence of the window that names a measure (`TextArg::Measured`) takes the window's mark, and one
-    that compares a symbol's grid with a page's names both in it: one mark a sentence.
+  - A number of the project (on a page, in a list, a table, Properties, a finding or a sentence of the window, and in
+    a workbook's text) takes the project's mark (`settings.formatting.decimal_separator`, else its print language's),
+    whatever the window's language. A sentence passes such a number as a `TextArg::Measured`, or its pattern writes it
+    with `DECIMAL($x)`: the window writes both in the open project's mark (`strings::render`).
   - A number no project owns (Parts, a symbol, a form without a project) takes the window's (`strings::LengthOf`).
   - A file a program reads has a point: the `ew` CSV, `rfc4180`, parts files, SQL, SVG, DXF, PLC files, parameters,
     the describe text.

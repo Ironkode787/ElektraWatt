@@ -71,8 +71,6 @@ pub struct PageRow {
     /// The label of the revision that last changed the page (doc 15 §5.6, `last_changed_in`; the
     /// navigator's "Changed in" column); `None` without revisions.
     pub changed_in: Option<String>,
-    /// Its cells as the Pages table has them, in words: what the filter of the page list reads.
-    pub cells: Vec<crate::Text>,
 }
 
 impl PageRow {
@@ -690,13 +688,12 @@ impl Session {
         let order = q.get::<PageOrder>(());
         // A page's title as its pages print it, in the project's language (a list's title, doc 09 §3.8).
         let lang = ew_derive::print_language(&q);
-        let frames = super::navigators::libraries::frame_forms(&q);
         order
             .shown_entries()
             .into_iter()
             .map(|(e, printed)| {
                 let grid = *q.get::<PageGridOf>(e.page);
-                let mut row = PageRow {
+                PageRow {
                     id: page_uuid(e.page),
                     folio: e.folio.clone(),
                     title: ew_derive::text_in(&q.get::<PageTitle>(e.page), lang.as_ref()).to_owned(),
@@ -714,10 +711,7 @@ impl Session {
                         .map(|s| (u32::from(s.number), neutral(&s.title))),
                     qet_grid: (grid.num(), grid.den()) == QET_GRID,
                     changed_in: super::revisions::last_changed_in(&q, e.page),
-                    cells: Vec::new(),
-                };
-                row.cells = super::navigators::pages::cells(&q, &frames, e.page, &row);
-                row
+                }
             })
             .collect()
     }

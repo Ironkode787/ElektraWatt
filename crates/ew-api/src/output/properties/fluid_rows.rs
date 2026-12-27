@@ -897,10 +897,10 @@ pub(super) fn duty_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
         b.row.link = link;
         return vec![b];
     }
-    let plain = |d: ew_units::Dec3| crate::TextArg::Plain(d.to_string());
+    let plain = |d: ew_units::Dec3| crate::TextArg::Measured(d.to_string());
     // Litres of free air rounded to `n` places, printed with all of them as the lists print them (rule 15).
     let litres = |nl: i64, n: u8| {
-        crate::TextArg::Plain(ew_reports::render::fixed(
+        crate::TextArg::Measured(ew_reports::render::fixed(
             ew_derive::litres(nl, u32::from(n)),
             n,
             false,

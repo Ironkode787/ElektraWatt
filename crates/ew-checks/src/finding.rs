@@ -166,9 +166,10 @@ pub struct Finding {
     /// The import code a live finding stands for in the migration report as well (one row per
     /// condition, [`crate::rules::imp::fold`]); `None` for every other finding.
     pub origin: Option<&'static str>,
-    /// The decimal separator the project sets (`Some(true)` a comma, `Some(false)` a point), which the message writes
-    /// its measured values with in every language; `None` where the project sets none, and the reader's language
-    /// decides ([`crate::messages`]). A run and prevent mode set it from the project.
+    /// The decimal mark the project writes (`Some(true)` a comma, `Some(false)` a point), the one it sets or else its
+    /// print language's, which the message writes its measured values with in every language. A run and prevent mode
+    /// set it from the project; `None` on a finding no project's snapshot made, and the reader's language decides
+    /// ([`crate::messages`]).
     pub decimal_comma: Option<bool>,
     /// The fingerprint.
     pub fingerprint: Fingerprint,

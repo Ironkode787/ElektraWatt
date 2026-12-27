@@ -848,16 +848,17 @@ fn an_undrawn_contact_is_placed_from_its_row() {
     );
 }
 
-/// The Pages list's filter finds a page by any cell of its row, as the Pages table does: its type in words and the
-/// form it prints on, not its folio and title alone.
+/// The Pages list's filter finds a page by what its row shows (folio, title, badges) and by its type in words. A short
+/// word narrows the list: a cell the list does not show, a date or a revision, finds nothing.
 #[test]
-fn the_pages_filter_finds_a_page_by_its_type_and_its_frame() {
-    let tmp = Tmp::new("navigators-cells");
+fn the_pages_filter_finds_a_page_by_what_its_row_shows_and_by_its_type() {
+    let tmp = Tmp::new("navigators-filter");
     let shell = open(&tmp, false);
     let rows = shell.page_rows().to_vec();
     let mut nav = PageNavigator::new();
     nav.mode = NavMode::Flat;
-    let found = |nav: &PageNavigator| -> Vec<usize> {
+    let mut found = |typed: &str| -> Vec<usize> {
+        nav.filter = typed.to_owned();
         nav.visible(&rows)
             .iter()
             .filter_map(|r| match r.kind {
@@ -866,27 +867,42 @@ fn the_pages_filter_finds_a_page_by_its_type_and_its_frame() {
             })
             .collect()
     };
-    // The frame's name is a cell of the table that no folio and no title of the sample holds.
-    let frame = rows
-        .iter()
-        .find_map(|r| {
-            let name = ew_viewmodel::strings::render(&r.cells[3]);
-            (!name.is_empty()).then_some(name)
-        })
-        .expect("a page with a frame");
-    for typed in [frame.as_str(), "multi-line"] {
-        nav.filter = typed.to_owned();
-        let shown = found(&nav);
-        assert!(!shown.is_empty(), "filter {typed:?} finds no page");
-        assert!(
-            shown
-                .iter()
-                .all(|&i| !rows[i].title.to_lowercase().contains(&typed.to_lowercase())),
-            "filter {typed:?} found by a title"
-        );
+    let multi = found("multi-line");
+    assert!(!multi.is_empty());
+    assert!(
+        multi
+            .iter()
+            .all(|&i| rows[i].kind == ew_api::PageType::MultiLine)
+    );
+    // A badge of the row.
+    let grid = found("2.65 mm");
+    assert!(!grid.is_empty() && grid.len() < rows.len(), "{}", grid.len());
+    for typed in ["4", "v", "no"] {
+        let shown = found(typed);
+        assert!(shown.len() < rows.len(), "filter {typed:?} finds every page");
     }
-    nav.filter = "multi-line".into();
-    for i in found(&nav) {
-        assert_eq!(rows[i].kind, ew_api::PageType::MultiLine);
+}
+
+/// A Dutch window names QElectroTech's grid in the page list with the project's decimal mark, as the status bar does.
+#[test]
+fn the_grid_s_name_takes_the_project_s_decimal_mark_in_the_page_list_and_the_status_bar() {
+    let tmp = Tmp::new("navigators-grid");
+    let mut shell = open(&tmp, true);
+    done(&mut shell, "view.language", json!({"value": "nl"}));
+    for (separator, grid, other) in [("point", "2.65 mm", "2,65"), ("comma", "2,65 mm", "2.65")] {
+        let languages = json!({"source": "en-GB", "decimal_separator": separator});
+        done(
+            &mut shell,
+            "command.run",
+            json!({"cmd": "project.settings.set", "params": {"member": "languages", "value": languages}}),
+        );
+        let text = shell.describe();
+        assert!(text.contains(&format!("badge \"{grid}\"")), "{separator}");
+        let status = (text.lines())
+            .find(|l| l.starts_with("status bar:"))
+            .expect("a status bar");
+        assert!(status.contains(grid), "{separator}: {status}");
+        let badge = format!("badge \"{other}");
+        assert!(!text.contains(&badge), "{separator}");
     }
 }

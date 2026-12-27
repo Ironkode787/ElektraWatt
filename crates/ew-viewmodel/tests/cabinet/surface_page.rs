@@ -134,3 +134,43 @@ fn a_faces_page_takes_the_keys_from_the_list() {
     assert_eq!(s.shortcut_action("tool.place").0, "layout.place_next");
     s.shutdown();
 }
+
+/// A Dutch window writes a fixing hole's chip and a duct's share of its size in the project's decimal mark.
+#[test]
+fn a_hole_s_chip_and_a_duct_s_share_take_the_project_s_decimal_mark() {
+    use ew_viewmodel::ew_api::output::Provenance;
+    let tmp = Tmp::new("hole-chip");
+    let mut s = tmp.sample_in(Mode::Gui, true, "902");
+    assert!(ew_viewmodel::strings::set_locale("nl"));
+    let tables = s.panel_tables().expect("902's tables");
+    let carrier = |label: &str| {
+        let c = tables.carriers.iter().find(|c| c.label.english() == label);
+        c.unwrap_or_else(|| panic!("no {label}")).id.to_string()
+    };
+    let (rail, duct) = (carrier("Rail 1"), carrier("Duct 1"));
+    for (separator, other) in [("point", ','), ("comma", '.')] {
+        let languages = json!({"source": "en-GB", "decimal_separator": separator});
+        done(
+            &mut s,
+            "command.run",
+            json!({"cmd": "project.settings.set", "params": {"member": "languages", "value": languages}}),
+        );
+        done(&mut s, "select.set", json!({"ids": [rail]}));
+        let sheet = s.property_grid().sheet().expect("a sheet");
+        let chips: Vec<String> = sheet
+            .sections
+            .iter()
+            .flat_map(|x| &x.rows)
+            .filter_map(|r| match &r.provenance {
+                Provenance::Derived { via } => Some(ew_viewmodel::strings::render(via)),
+                _ => None,
+            })
+            .filter(|t| t.contains('\u{d8}'))
+            .collect();
+        assert!(!chips.is_empty(), "{separator}: no chip");
+        assert!(chips.iter().all(|c| !c.contains(other)), "{separator}: {chips:?}");
+        done(&mut s, "select.set", json!({"ids": [duct]}));
+        let area = row_text(&s, "carrier/derived.inner_area");
+        assert!(!area.contains(other), "{separator}: {area}");
+    }
+}

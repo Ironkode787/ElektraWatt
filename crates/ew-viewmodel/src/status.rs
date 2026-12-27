@@ -57,6 +57,14 @@ pub fn grid_words(num_nm: i64, den: i64, of: strings::LengthOf) -> String {
     strings::format(key!("status-grid-mm"), &[&strings::mm_number(&pitch, of)])
 }
 
+/// The QET grid as the page's tab, the page list and the choice of a grid name it: as the status bar does, in the open
+/// project's mark.
+pub fn qet_grid_words() -> String {
+    let grid = ew_units::Grid::QET_10PX;
+    let (num, den) = (grid.num(), grid.den());
+    grid_words(num as i64, den as i64, strings::LengthOf::open_project())
+}
+
 /// One end of a wire in words: its connection point's label (`-102F1:2`, the device's tag and the point), else what it
 /// is. Only a junction is "a junction".
 pub(crate) fn end_words(e: &WireEnd) -> String {

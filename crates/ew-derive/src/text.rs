@@ -1918,11 +1918,11 @@ pub fn template_band_sheet(
         of.to_string(),
         row.to_string(),
         col.to_string(),
-        x0,
-        x1,
+        TextArg::Measured(x0.to_owned()),
+        TextArg::Measured(x1.to_owned()),
         edge(x_edge),
-        y0,
-        y1,
+        TextArg::Measured(y0.to_owned()),
+        TextArg::Measured(y1.to_owned()),
         edge(y_edge)
     )
 }

@@ -1000,7 +1000,7 @@ impl Picker {
         }
         let [symbol, page] = self.catalogue.symbols.get(i)?.grid_mismatch?;
         let words = |(num, den): (u64, u64)| {
-            crate::status::grid_words(num as i64, den as i64, crate::strings::LengthOf::Library)
+            crate::status::grid_words(num as i64, den as i64, crate::strings::LengthOf::open_project())
         };
         Some(crate::strings::format(
             key!("picker-symbol-other-grid"),

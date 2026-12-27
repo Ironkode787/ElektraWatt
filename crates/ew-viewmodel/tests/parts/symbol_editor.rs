@@ -854,7 +854,7 @@ fn a_symbol_on_another_grid_is_placed_on_the_page_in_front_on_its_grid() {
     assert_eq!(
         dutch.as_deref(),
         Some(
-            "Dit symbool is getekend op het verbindingsraster 4 mm, en deze pagina gebruikt 2,65 mm. Kies Plaatsen om het met de aansluitpunten op het raster van deze pagina te plaatsen."
+            "Dit symbool is getekend op het verbindingsraster 4 mm, en deze pagina gebruikt 2.65 mm. Kies Plaatsen om het met de aansluitpunten op het raster van deze pagina te plaatsen."
         )
     );
     let key = shell.picker().unwrap().catalogue.symbols[i].key.clone();

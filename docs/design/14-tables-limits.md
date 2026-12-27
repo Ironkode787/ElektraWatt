@@ -44,7 +44,9 @@ Import table… on a table without one editable column refuses in words.
    exactly that prefix again and nothing else ([09](09-reports-forms-output.md) OQ 8). An `rfc4180` file is read
    unaltered.
 4. **Three-way per cell** against `_ew_base`: changed only in the file → apply; changed only in EW since the export
-   → keep, listed (EW-IMP-302); changed in both to different values → conflict, default keep EW (EW-IMP-304).
+   → keep, listed (EW-IMP-302); changed in both to different values → conflict, default keep EW (EW-IMP-304). Two
+   texts are one value where the column's reader reads them alike, so a file written with a point or a comma reads
+   back unchanged; a column the program works out also matches its value as the other mark writes it.
 5. **Derived columns** (tag, xref, potential, effective colour with provenance) are read-only; an edit there is
    reported with a hint ("rename through Renumber"; "set an override in the colour column") (EW-IMP-301).
 6. **Apply** as one command `table.apply_changes{table, changes}`: one transaction, one undo step, previewed with a

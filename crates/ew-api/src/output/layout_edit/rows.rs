@@ -770,10 +770,12 @@ enum HoleOwner {
 }
 
 /// The words of how a hole is made, for a row's chip: "Ø 22.3", "Ø 4.2 · tap M5", "92 × 92" (the chip puts "tap" in
-/// the window's language).
+/// the window's language); its sizes are measures.
 fn made_chip(m: &ew_derive::layout::Made) -> crate::Text {
     use ew_derive::layout::Made;
-    let d = |n: ew_units::Nm| format!("\u{d8} {}", ew_derive::mm_tenth(i128::from(n.0)));
+    let d = |n: ew_units::Nm| {
+        crate::TextArg::Measured(format!("\u{d8} {}", ew_derive::mm_tenth(i128::from(n.0))))
+    };
     match m {
         Made::Drill { d: n } | Made::Punch { d: n } => crate::Text::bare(d(*n)),
         Made::Tap { drill, screw } => text!(
@@ -781,11 +783,11 @@ fn made_chip(m: &ew_derive::layout::Made) -> crate::Text {
             d(*drill),
             screw.mm().unwrap_or_default().to_string()
         ),
-        Made::Cut { w, h, .. } => crate::Text::bare(format!(
+        Made::Cut { w, h, .. } => crate::Text::bare(crate::TextArg::Measured(format!(
             "{} \u{d7} {}",
             ew_derive::mm_tenth_short(i128::from(w.0)),
             ew_derive::mm_tenth_short(i128::from(h.0))
-        )),
+        ))),
     }
 }
 
@@ -1291,12 +1293,17 @@ pub(crate) fn duct_inner_words(
     let mm2 = ew_units::arith::div_round_ties_away(fill.inner.0, 1_000_000_000_000).to_string();
     match fill.inner.1 {
         ew_derive::layout::InnerFrom::Part => ew_derive::text!("duct-inner-area-part", mm2),
-        ew_derive::layout::InnerFrom::Share => ew_derive::text!(
-            "duct-inner-area-share",
-            mm2,
-            mm_sheet(i128::from(d.width.0), comma(q)),
-            mm_sheet(i128::from(d.height.0), comma(q))
-        ),
+        ew_derive::layout::InnerFrom::Share => {
+            let (num, den) = ew_derive::layout::INNER_SHARE;
+            let share = ew_units::Dec3((num * 1000 / den) as i64);
+            ew_derive::text!(
+                "duct-inner-area-share",
+                mm2,
+                mm_sheet(i128::from(d.width.0), comma(q)),
+                mm_sheet(i128::from(d.height.0), comma(q)),
+                crate::TextArg::Measured(share.to_string())
+            )
+        }
     }
 }
 

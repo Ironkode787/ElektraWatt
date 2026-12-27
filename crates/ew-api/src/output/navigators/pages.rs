@@ -8,8 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use ew_derive::{PageOrder, PageRef, Q};
-use ew_ids::Uuid;
+use ew_derive::{PageOrder, PageRef};
 use ew_schema::PageType;
 
 use super::{Builder, NavOpen, NavRole};
@@ -24,6 +23,8 @@ impl Session {
         let q = self.query();
         let order = q.get::<PageOrder>(());
         let rows: Vec<PageRow> = self.page_rows();
+        // The frames' names, numbered as the Form row's choices are (doc 09 §3.8).
+        let frames = super::libraries::frame_forms(&q);
         let mut sections: BTreeMap<String, u32> = BTreeMap::new();
         for (row, (entry, _)) in rows.iter().zip(order.shown_entries()) {
             let (skey, slabel) = match &row.section {
@@ -61,11 +62,22 @@ impl Session {
             if row.qet_grid {
                 badges.push("QET grid".to_owned());
             }
-            let mut cells = row.cells.clone();
-            // The command line and the table read back take the type's stored word.
-            if b.export {
-                cells[KIND] = plain(crate::output::navigation::page_kind_name(&row.kind));
-            }
+            // The frame by the name Properties' Form row gives it, never its key.
+            let frame = ew_derive::page_frame_form(&q, &entry.page)
+                .and_then(|id| frames.iter().find(|(f, _)| *f == id.as_uuid()))
+                .map_or_else(|| plain(""), |(_, name)| name.clone());
+            let cells = vec![
+                plain(row.folio.clone()),
+                plain(row.title.clone()),
+                // The command line and the table read back take the type's stored word.
+                match b.export {
+                    true => plain(crate::output::navigation::page_kind_name(&row.kind)),
+                    false => kind_words(&row.kind),
+                },
+                frame,
+                yes_no(&q, row.generated),
+                plain(row.changed_in.clone().unwrap_or_default()),
+            ];
             let records = match entry.page {
                 PageRef::Drawn(p) => vec![p.as_uuid()],
                 _ => Vec::new(),
@@ -91,32 +103,6 @@ impl Session {
             });
         }
     }
-}
-
-/// The column of the page's type among [`cells`].
-const KIND: usize = 2;
-
-/// The cells of page `entry`, the row `row` of the page list, as the Pages table shows them and the filter of the list
-/// reads them: folio, title, type, frame, generated and changed in, in words; `frames` are the project's frames by name
-/// (doc 09 §3.8).
-pub(crate) fn cells(
-    q: &Q,
-    frames: &[(Uuid, crate::Text)],
-    entry: PageRef,
-    row: &PageRow,
-) -> Vec<crate::Text> {
-    // The frame by the name Properties' Form row gives it, never its key.
-    let frame = ew_derive::page_frame_form(q, &entry)
-        .and_then(|id| frames.iter().find(|(f, _)| *f == id.as_uuid()))
-        .map_or_else(|| plain(""), |(_, name)| name.clone());
-    vec![
-        plain(row.folio.clone()),
-        plain(row.title.clone()),
-        kind_words(&row.kind),
-        frame,
-        yes_no(q, row.generated),
-        plain(row.changed_in.clone().unwrap_or_default()),
-    ]
 }
 
 /// A page's type in words; a type of a newer format by its own word.

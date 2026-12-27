@@ -1460,6 +1460,18 @@ impl Draft {
         }
     }
 
+    /// The value of the field `key` as the window shows it: a cross-section in the window's decimal mark (the new
+    /// project is nobody's yet), any other value as it is kept.
+    pub fn shown(&self, key: &str) -> String {
+        let v = self.get(key);
+        match key {
+            "csa_control" | "csa_mains" if strings::LengthOf::Library.comma() => {
+                ew_l10n::render::decimal_with_comma(v)
+            }
+            _ => v.to_owned(),
+        }
+    }
+
     /// The value as the review shows it: the label of a choice, the text otherwise, "-" when empty; the logo by its
     /// file name, with the note that a raster logo prints rasterised.
     pub fn display_value(&self, f: &FieldMeta) -> String {
@@ -1477,7 +1489,7 @@ impl Draft {
                     name
                 }
             }
-            _ => v.replace('\n', "; "),
+            _ => self.shown(f.key).replace('\n', "; "),
         }
     }
 }
@@ -1559,7 +1571,7 @@ impl Draft {
                 "default" => vec![strings::text(key!("wizard-example-size-none")).to_owned()],
                 _ => vec![f(
                     key!("wizard-example-size"),
-                    &[self.get("csa_control"), self.get("csa_mains")],
+                    &[&self.shown("csa_control"), &self.shown("csa_mains")],
                 )],
             },
             Step::Numbering => self.numbering_example(),

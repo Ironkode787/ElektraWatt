@@ -187,7 +187,6 @@ choice-view = Beeld
 choice-mm4 = 4 mm
 choice-after = Na
 choice-end = Einde
-choice-qet-10px = 2,65 mm
 choice-functional-assignment = Functietoewijzing
 choice-function = Functie
 choice-installation-site = Installatieplaats

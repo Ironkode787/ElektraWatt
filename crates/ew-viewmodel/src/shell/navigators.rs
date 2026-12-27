@@ -640,15 +640,7 @@ impl Frame {
                             }
                             RowKind::Page(i) => {
                                 let p = &rows[*i];
-                                if p.generated {
-                                    badges.push(strings::text(key!("badge-generated")).to_owned());
-                                }
-                                if !p.printed {
-                                    badges.push(strings::text(key!("badge-not-printed")).to_owned());
-                                }
-                                if p.qet_grid {
-                                    badges.push(strings::text(key!("badge-qet-grid")).to_owned());
-                                }
+                                badges.extend(crate::navigator::badge_words(p));
                                 let drag = is_record(p).then(|| DragSource::Page(p.folio.clone()));
                                 let label = format!("{} {}", p.folio, p.title);
                                 (label, "page", Some(PageId::of(p)) == current, true, drag)
@@ -2803,6 +2795,7 @@ pub(crate) fn nav_words(text: &ew_api::Text) -> String {
 /// severity, ...) and a strip's `<n> spare`; any other badge (a rule group's count) as given.
 pub(super) fn badge_word(code: &str) -> String {
     let text = match code {
+        "QET grid" => return crate::status::qet_grid_words(),
         "update_available" => strings::text(key!("badge-update-available")),
         "source_missing" => strings::text(key!("badge-source-missing")),
         "deprecated" => strings::text(key!("badge-deprecated")),

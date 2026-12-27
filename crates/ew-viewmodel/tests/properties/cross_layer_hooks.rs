@@ -250,6 +250,20 @@ fn standard_editors_preserve_unknown_members_and_extra_rules() {
     assert!(rows.iter().any(|r| r["class"] == "control" && r["csa"] == "0.75"));
     assert!(rows.iter().any(|r| r["class"] == "mains" && r["csa"] == "4"));
 
+    // A comma project's form writes the kept points as commas.
+    let comma = json!({ "source": "en-GB", "decimal_separator": "comma" });
+    done(
+        &mut shell,
+        "command.run",
+        json!({ "cmd": "project.settings.set", "params": { "member": "languages", "value": comma } }),
+    );
+    done(&mut shell, "project.size_profile", json!({}));
+    let ew_viewmodel::shell::Dialog::Form(form) = shell.dialog().expect("size form") else {
+        panic!("expected form");
+    };
+    assert_eq!(form.fields[1].value, "0,75");
+    done(&mut shell, "ui.dismiss", json!({}));
+
     // Size profile default option clears to null.
     done(
         &mut shell,

@@ -295,7 +295,7 @@ fn step_form(ui: &mut Ui, shell: &ShellModel, wizard: &Wizard, events: &mut Vec<
         return;
     }
     for meta in fields_of(step) {
-        let value = wizard.draft().get(meta.key).to_owned();
+        let value = wizard.draft().shown(meta.key);
         match meta.kind {
             FieldKind::Choice(choices) => choice_field(ui, events, meta, choices, &value),
             FieldKind::Text | FieldKind::Multiline => {

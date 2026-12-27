@@ -1421,7 +1421,7 @@ fn a_shared_returns_cabinet_size_sizes_no_cable_of_thinner_circuits() {
         let f_nl = form(&s);
         let note_nl = s.form_note(&f_nl, "type").unwrap_or_default();
         let want_nl =
-            "0V is 2,5 mm² in de kast, als retour van meerdere stroomkringen. De som is niet gecontroleerd.";
+            "0V is 2.5 mm² in de kast, als retour van meerdere stroomkringen. De som is niet gecontroleerd.";
         if !note_nl.contains(want_nl) {
             failures.push(format!(
                 "sensor 1/4/3 NL note missing under-drawn sentence: {note_nl:?}"

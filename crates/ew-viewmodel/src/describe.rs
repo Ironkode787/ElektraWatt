@@ -125,7 +125,7 @@ fn navigator_lines(model: &Frame, lines: &mut Vec<String>) {
                     line.push_str(" not-printed");
                 }
                 if r.qet_grid {
-                    line.push_str(&format!(" badge \"{}\"", strings::text(key!("badge-qet-grid"))));
+                    line.push_str(&format!(" badge \"{}\"", crate::status::qet_grid_words()));
                 }
                 // The "Changed in" column, the revision that last changed the page.
                 if let Some(label) = &r.changed_in {

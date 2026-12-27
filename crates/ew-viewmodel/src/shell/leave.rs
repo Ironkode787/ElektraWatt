@@ -435,12 +435,20 @@ impl Whole {
     pub(in crate::shell) fn put_project(&mut self, leave: &Leave, project: Project) {
         self.drop_waiting(leave);
         self.project = Some(project);
+        self.sync_project_mark();
     }
 
     /// Takes the open project out of the shell.
     pub(in crate::shell) fn take_project(&mut self, leave: &Leave) -> Option<Project> {
         self.drop_waiting(leave);
-        self.project.take()
+        let project = self.project.take();
+        self.sync_project_mark();
+        project
+    }
+
+    /// The window's words write a sentence's measures in the open project's mark ([`strings::set_project_mark`]).
+    pub(in crate::shell) fn sync_project_mark(&self) {
+        strings::set_project_mark(self.project_session().map(ew_api::Session::decimal_comma));
     }
 
     /// What the way out passed goes with the project: the texts, and the forms but the one whose button it is.
