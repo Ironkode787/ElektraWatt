@@ -208,16 +208,16 @@ fn cable_part(q: &Q, cable: Id<Device>) -> Option<(Id<Part>, std::sync::Arc<LibC
 }
 
 /// The members in which a conductor differs from its core definition, as the arguments of the rule's pattern: per member
-/// (`colour`, `csa`, `kind`, `pair`) `yes`, the two values (a value the part leaves unset as the word `none`), and the
-/// separator before it; empty when they agree. A member the conductor leaves unset (unknown) is not compared.
+/// (`colour`, `csa`, `kind`, `pair`) `yes`, the two values (an unset value as the word `none`), and the separator
+/// before it; empty when they agree. A colour or pair the conductor leaves unset (unknown) is not compared.
 fn core_differences(c: &Conductor, def: &CableCore) -> Vec<(&'static str, TextArg)> {
     let mut args: Vec<(&'static str, TextArg)> = Vec::new();
     let none = || TextArg::from(text!("word-none"));
-    let mut add = |names: [&'static str; 4], ours: String, part: TextArg| {
+    let mut add = |names: [&'static str; 4], ours: TextArg, part: TextArg| {
         let [member, sep, a, b] = names;
         args.push((sep, if args.is_empty() { "" } else { ", " }.into()));
         args.push((member, "yes".into()));
-        args.push((a, ours.into()));
+        args.push((a, ours));
         args.push((b, part));
     };
     if let Some(colour) = &c.colour
@@ -229,22 +229,20 @@ fn core_differences(c: &Conductor, def: &CableCore) -> Vec<(&'static str, TextAr
             .map_or_else(none, |p| ew_derive::colour_text(p).into());
         add(
             ["colour", "sep_colour", "colour_core", "colour_part"],
-            ew_derive::colour_text(colour),
+            ew_derive::colour_text(colour).into(),
             part,
         );
     }
-    if let Some(csa) = &c.csa
-        && def.csa.as_ref() != Some(csa)
-    {
-        let text = |x: &ew_schema::Csa| csa_with_unit(x).unwrap_or_else(|| "?".to_owned());
-        let part = def.csa.as_ref().map_or_else(none, |p| text(p).into());
-        add(["csa", "sep_csa", "csa_core", "csa_part"], text(csa), part);
+    if c.csa != def.csa {
+        let text = |x: &ew_schema::Csa| TextArg::from(csa_with_unit(x).unwrap_or_else(|| "?".to_owned()));
+        let [ours, part] = [&c.csa, &def.csa].map(|x| x.as_ref().map_or_else(none, text));
+        add(["csa", "sep_csa", "csa_core", "csa_part"], ours, part);
     }
     if c.shield != def.shield {
         let word = |s: bool| if s { "shield" } else { "core" };
         add(
             ["kind", "sep_kind", "kind_core", "kind_part"],
-            word(c.shield).to_owned(),
+            word(c.shield).into(),
             word(def.shield).into(),
         );
     }
@@ -254,7 +252,7 @@ fn core_differences(c: &Conductor, def: &CableCore) -> Vec<(&'static str, TextAr
         let part = def.pair.map_or_else(none, |p| p.to_string().into());
         add(
             ["pair", "sep_pair", "pair_core", "pair_part"],
-            pair.to_string(),
+            pair.to_string().into(),
             part,
         );
     }
@@ -262,10 +260,12 @@ fn core_differences(c: &Conductor, def: &CableCore) -> Vec<(&'static str, TextAr
 }
 
 /// EW-CORE-032: a core of a cable whose part defines cable cores (`sections.cable_cores`, FR-CBL-004) that differs
-/// from the part's core of the same identification: its colour, cross-section, shield flag or pair, where the core
-/// sets them, or a core identification the part does not define (FR-CHK-032, D-17). The cable part is the first part
-/// use of the cable whose copy defines cores; a cable without one is not judged. One finding per conductor: targets
-/// the conductor and the part copy, discriminator `core`.
+/// from the part's core of the same identification: its colour, shield flag or pair, where the core sets them, its
+/// cross-section, or a core identification the part does not define (FR-CHK-032, D-17); and a core of the part the
+/// cable lacks. The cable part is the cable's own part where it defines cores; a cable without one is not judged. One
+/// finding per conductor: targets the conductor and the part copy, discriminator `core`; one per lacking core: targets
+/// the cable and the part copy, discriminator the core's identification. Its fix gives the cable its part again, whose
+/// cores it then takes (`part.assign`).
 #[derive(Clone, Copy, Debug)]
 pub struct CoreDiffersFromPart;
 
@@ -282,14 +282,16 @@ impl Rule for CoreDiffersFromPart {
             return Vec::new();
         };
         let number = part.item.part_number.as_str().to_owned();
+        let fix = ew_derive::counts_cores(&part.item).then(|| cores_fix(q, cable, part_id));
+        let conductors = conductors_of(q, cable);
         let mut out = Vec::new();
-        for (id, c) in conductors_of(q, cable) {
-            let core = ew_derive::core_name(&c, &ew_derive::short_names(q));
+        for (id, c) in &conductors {
+            let core = ew_derive::core_name(c, &ew_derive::short_names(q));
             let def = part.item.sections.cable_cores.iter().find(|d| d.core == c.core);
             let words = match def {
                 None => vec![("form", "foreign".into())],
                 Some(def) => {
-                    let mut words = core_differences(&c, def);
+                    let mut words = core_differences(c, def);
                     if words.is_empty() {
                         continue;
                     }
@@ -300,7 +302,10 @@ impl Rule for CoreDiffersFromPart {
             };
             let mut f = Finding::new(
                 &CORE_DIFFERS_FROM_PART,
-                [Target::new(Kind::Conductor, id), Target::new(Kind::Part, part_id)],
+                [
+                    Target::new(Kind::Conductor, *id),
+                    Target::new(Kind::Part, part_id),
+                ],
                 "core",
                 core.clone(),
             )
@@ -312,9 +317,42 @@ impl Rule for CoreDiffersFromPart {
             for (name, value) in words {
                 f = f.arg(name, value);
             }
+            f.fix.clone_from(&fix);
+            out.push(f);
+        }
+        let lacking = (part.item.sections.cable_cores.iter())
+            .filter(|d| !conductors.iter().any(|(_, c)| c.core == d.core));
+        for def in lacking {
+            let core = format!("{} {}", ew_derive::short_names(q)(cable, None), def.core.as_str());
+            let mut f = Finding::new(
+                &CORE_DIFFERS_FROM_PART,
+                [Target::new(Kind::Device, cable), Target::new(Kind::Part, part_id)],
+                def.core.as_str(),
+                core.clone(),
+            )
+            .arg("core", core)
+            .arg("part", number.clone())
+            .arg("form", "lacking");
+            f.fix.clone_from(&fix);
             out.push(f);
         }
         out
+    }
+}
+
+/// The fix that gives `cable` the part it has again, as the cable's own use names it: the cable takes its cores.
+fn cores_fix(q: &Q, cable: Id<Device>, part: Id<Part>) -> QuickFix {
+    let variant = (q.devices().get(cable))
+        .and_then(|d| d.own_part()?.part.variant.as_ref().map(|v| v.as_str().to_owned()));
+    let mut params =
+        serde_json::json!({"devices": [cable.to_string()], "part": part.to_string(), "mode": "replace"});
+    if let Some(variant) = variant {
+        params["variant"] = variant.into();
+    }
+    QuickFix {
+        label: text!("fix-take-part-cores"),
+        command: "part.assign".to_owned(),
+        params,
     }
 }
 

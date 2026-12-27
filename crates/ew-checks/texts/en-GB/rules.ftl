@@ -154,6 +154,7 @@ rule-ew-core-031 = the colour { $colour } of core { $core } is not valid. { $cod
 
 rule-ew-core-032 = core { $core } { $form ->
         [foreign] is not a core of the cable part { $part }
+        [lacking] of the cable part { $part } is missing from the cable
        *[differs] differs from the core { $def } of the cable part { $part }: { $colour ->
             [yes] { $sep_colour }colour { $colour_core } ≠ { $colour_part }
            *[no] {""}
@@ -169,7 +170,7 @@ rule-ew-core-032 = core { $core } { $form ->
         }
     }
     .title = Core differs from the part
-    .hint = Use the core as the cable part defines it, or choose the part that has this core.
+    .hint = Take the cores of the cable part, or choose the part that has this core.
 
 rule-ew-core-033 = { $cable } has no length yet. Enter it in Properties, or route the cable in the layout.
     .title = Cable without length
@@ -1788,6 +1789,7 @@ rule-ew-imp-114 =
 # The quick fixes' labels: the window's text of a fix by its key (`QuickFix::key`); the en-GB
 # text is the fix's English label, which the CLI and the JSON print.
 fix-take-proposed-size = Use the proposed size
+fix-take-part-cores = Take the cores of the cable part
 fix-drop-override = Remove override
 fix-variant-own = Use the part's own number
 fix-route = Route

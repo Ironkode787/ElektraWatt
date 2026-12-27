@@ -52,7 +52,7 @@ pub(crate) mod bond_wires;
 mod bound_texts;
 mod bus_nets;
 pub(crate) mod bus_ports;
-mod cable_cores;
+pub(crate) mod cable_cores;
 pub(crate) mod channel_instantiation;
 mod connection_split;
 

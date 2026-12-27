@@ -13,6 +13,8 @@
 //!   ([`wires_room`], the count the part dialog greys a part by), and asked of the cores the wires are on now.
 //!   Else, where the part's own cores changed, a core whose name left while a new name joined at the same place
 //!   keeps its wires under the new name, and the cable takes the part's cores ([`cores_from_part`]).
+//!   `part.assign` of the part the cable has already takes them too ([`take`]): the way to mend a cable whose cores are
+//!   not its part's.
 //! - **Said.** One line per cable, against its cores before the step, whether the command wrote them or this does:
 //!   the cores under another name first, then by their names now those that take another size or colour, those that
 //!   get one or lose one, the new ones and those that go.
@@ -101,8 +103,13 @@ fn follow(tx: &mut TxBuilder<'_>, cable: Id<Device>) -> Result<bool, CmdError> {
         wires_room(tx, cable, &part)?;
         rename(tx, &held, &old.item.sections.cable_cores, cores)?;
     }
+    take(tx, cable, own)?;
+    Ok(conductors(tx, cable) != held)
+}
+
+/// `cable`'s cores made the part `own`'s, and the line that says what changed against the step's start.
+pub(crate) fn take(tx: &mut TxBuilder<'_>, cable: Id<Device>, own: Id<Part>) -> Result<(), CmdError> {
     cores_from_part(tx, cable, own)?;
-    let changed = conductors(tx, cable) != held;
     // Against the cores before the step: a Cable form writes the part's cores itself.
     let base: BTreeMap<Id<Conductor>, Conductor> = (ew_derive::Q::new(tx.base_model()).conductors())
         .iter()
@@ -110,7 +117,7 @@ fn follow(tx: &mut TxBuilder<'_>, cable: Id<Device>) -> Result<bool, CmdError> {
         .map(|(_, c)| (c.id, Conductor::clone(c)))
         .collect();
     tx.notice_named(move |tx| said(tx, cable, &base));
-    Ok(changed)
+    Ok(())
 }
 
 /// A core of `held` whose name the part's cores `now` no longer have, where a name new to them stands at its place in

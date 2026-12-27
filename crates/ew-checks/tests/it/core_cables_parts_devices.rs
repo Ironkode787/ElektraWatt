@@ -107,7 +107,8 @@ fn core031_prevent_refuses_a_new_invalid_colour_only() {
     assert_eq!(v.len(), 1, "{v:#?}");
 }
 
-fn cable_with_part_fx(c1: &Value, extra_core: bool) -> Fx {
+/// The cable `-W1` of a part of the cores 1, 2 and SH, without conductors.
+fn cable_of_a_part() -> Fx {
     let mut fx = Fx::new();
     fx.part(
         0x7200,
@@ -120,8 +121,20 @@ fn cable_with_part_fx(c1: &Value, extra_core: bool) -> Fx {
     );
     fx.cable(0x6000, 1);
     fx.with_parts(0x6000, &[0x7200]);
+    fx
+}
+
+fn cable_with_part_fx(c1: &Value, extra_core: bool) -> Fx {
+    let mut fx = cable_of_a_part();
     conductor(&mut fx, 0x6001, 0x6000, "1", c1);
-    conductor(&mut fx, 0x6002, 0x6000, "2", &json!({"colour": ["BU"]}));
+    conductor(
+        &mut fx,
+        0x6002,
+        0x6000,
+        "2",
+        &json!({"colour": ["BU"], "csa": "1.5"}),
+    );
+    conductor(&mut fx, 0x6004, 0x6000, "SH", &json!({"shield": true}));
     if extra_core {
         conductor(&mut fx, 0x6003, 0x6000, "3", &json!({}));
     }
@@ -160,10 +173,10 @@ fn core032_reports_cores_that_differ_from_the_cable_part() {
         targets(&f[0]),
         [(Kind::Conductor, uid(0x6001)), (Kind::Part, uid(0x7200))]
     );
-    assert!(findings_of(&cable_with_part(&json!({"colour": ["BK"]}), false), "EW-CORE-032").is_empty());
+    assert!(findings_of(&cable_with_part(&json!({"csa": "1.5"}), false), "EW-CORE-032").is_empty());
     // A pair the part's core does not have.
     let f = findings_of(
-        &cable_with_part(&json!({"colour": ["BK"], "pair": 1}), false),
+        &cable_with_part(&json!({"colour": ["BK"], "csa": "1.5", "pair": 1}), false),
         "EW-CORE-032",
     );
     assert_eq!(
@@ -173,6 +186,44 @@ fn core032_reports_cores_that_differ_from_the_cable_part() {
             "core -W1 1 differs from the core 1 of the cable part CAB-3G1.5: pair 1 ≠ none".to_owned()
         )]
     );
+}
+
+/// EW-CORE-032: a core of the part the cable lacks and a core without the cross-section the part gives it are warnings,
+/// each with the fix that gives the cable its part again.
+#[test]
+fn core032_reports_a_lacking_core_and_a_core_without_its_cross_section() {
+    let mut fx = cable_of_a_part();
+    conductor(&mut fx, 0x6001, 0x6000, "1", &json!({"colour": ["BK"]}));
+    conductor(
+        &mut fx,
+        0x6002,
+        0x6000,
+        "2",
+        &json!({"colour": ["BU"], "csa": "1.5"}),
+    );
+    let f = findings_of(&fx.build(), "EW-CORE-032");
+    assert_eq!(
+        texts(&f),
+        [
+            (
+                "-W1 1".to_owned(),
+                "core -W1 1 differs from the core 1 of the cable part CAB-3G1.5: cross-section none ≠ 1.5 mm²"
+                    .to_owned()
+            ),
+            (
+                "-W1 SH".to_owned(),
+                "core -W1 SH of the cable part CAB-3G1.5 is missing from the cable".to_owned()
+            ),
+        ]
+    );
+    for finding in &f {
+        let fix = finding.fix.as_ref().expect("a quick fix");
+        assert_eq!(fix.command, "part.assign");
+        assert_eq!(
+            fix.params,
+            json!({"devices": [us(0x6000)], "part": us(0x7200), "mode": "replace"})
+        );
+    }
 }
 
 /// An external interruption point `n` (pairing name `name`) at location `+J-E-206`, wired to CP 0 of the function

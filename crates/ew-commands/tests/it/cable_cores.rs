@@ -10,8 +10,8 @@ use crate::common;
 
 use common::*;
 use ew_commands::commands::{
-    AssignModeParam, AssignPart, ConductorSpec, CreateCable, DefinePotential, EditPartCopy, KeepPart,
-    KindName, SetBusCable, UpdateLibraryCopies,
+    AssignModeParam, AssignPart, ConductorSpec, CreateCable, DefinePotential, DeleteSelection, EditPartCopy,
+    KeepPart, KindName, SetBusCable, TargetRef, UpdateLibraryCopies,
 };
 use ew_commands::{CmdError, DynCommand, Engine, Receipt};
 use ew_format::library_copy_hash;
@@ -219,6 +219,8 @@ enum Before {
     Added,
     /// Its wires' potential said to be protective earth.
     Earthed,
+    /// A core of the part, unwired, deleted from it.
+    Lacking,
 }
 
 /// A route: its name, the cable's part, the cores on its wires, what is done first, the command, what it leaves.
@@ -392,6 +394,22 @@ fn a_cables_cores_follow_its_own_part_by_every_route() {
             Then::Refused(" cannot take CAB-5"),
         ),
         (
+            "part.assign, the part it has, chosen again",
+            THIN,
+            ["BN", "BU"],
+            Before::ByHand,
+            Box::new(|c| Box::new(assign(c, THIN, AssignModeParam::Replace))),
+            Then::Follow(RENAMED, ["BN", "BU"]),
+        ),
+        (
+            "part.assign, the part it has, on a cable that lacks a core",
+            THIN,
+            ["BN", "BU"],
+            Before::Lacking,
+            Box::new(|c| Box::new(assign(c, THIN, AssignModeParam::Replace))),
+            Then::Follow(RENAMED, ["BN", "BU"]),
+        ),
+        (
             "its added part replaced",
             THIN,
             ["BN", "BU"],
@@ -457,6 +475,19 @@ fn a_cables_cores_follow_its_own_part_by_every_route() {
             Before::Added => {
                 let add = assign(cable, ONE_CORE, AssignModeParam::Append);
                 run(&mut e, &add).expect("a part added");
+            }
+            Before::Lacking => {
+                let spare = (e.model().table::<Conductor>().iter())
+                    .find(|(_, c)| c.cable == cable && c.core.as_str() == "GNYE")
+                    .map(|(i, _)| i)
+                    .expect("the green-yellow core");
+                let delete = DeleteSelection {
+                    targets: vec![TargetRef {
+                        kind: KindName::Conductor,
+                        id: spare.cast(),
+                    }],
+                };
+                run(&mut e, &delete).expect("a core deleted");
             }
             Before::Earthed => {
                 let earth = DefinePotential {

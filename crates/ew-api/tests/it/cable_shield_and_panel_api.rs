@@ -516,6 +516,28 @@ fn a_part_number_in_the_cable_form_replaces_the_cables_part() {
     assert_eq!(cable_state(&s, cable), before, "one step");
 }
 
+/// EW-CORE-032's fix gives a cable that lacks a core's cross-section its part again, and the cable takes its cores.
+#[test]
+fn the_fix_of_a_cables_cores_gives_it_the_cores_of_its_part() {
+    const RULE: &str = "EW-CORE-032";
+    let mut s = common::sample();
+    let cable: Id<ew_schema::Device> = Id::from_uuid(s.resolve_reference("tag:-101W1").expect("-101W1"));
+    let (core, was) = (s.query().conductors().iter())
+        .find(|(_, c)| c.cable == cable && c.csa.is_some())
+        .map(|(id, c)| (id, serde_json::to_value(&c.csa).expect("a csa")))
+        .expect("a core with a cross-section");
+    common::run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "conductor", "targets": [core.to_string()], "path": "csa", "value": null}),
+    );
+    assert_eq!(crate::field_devices::fix(&mut s, RULE), "part.assign");
+    let now = serde_json::to_value(&s.query().conductors().get(core).expect("the core").csa).expect("a csa");
+    assert_eq!(now, was);
+    let left = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
+    assert!(!left.findings.iter().any(|f| f.rule == RULE));
+}
+
 /// A refusal at any step of `cable.apply` leaves the project as it was: the steps before it are not kept.
 #[test]
 fn a_refused_step_of_the_cable_forms_apply_keeps_the_cable_as_it_was() {

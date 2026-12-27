@@ -149,6 +149,7 @@ rule-ew-core-031 = de kleur { $colour } van ader { $core } is ongeldig. { $codes
 
 rule-ew-core-032 = ader { $core } { $form ->
         [foreign] is geen ader van het kabelartikel { $part }
+        [lacking] van het kabelartikel { $part } ontbreekt in de kabel
        *[differs] wijkt af van ader { $def } van het kabelartikel { $part }: { $colour ->
             [yes] { $sep_colour }kleur { $colour_core } ≠ { $colour_part }
            *[no] {""}
@@ -170,7 +171,7 @@ rule-ew-core-032 = ader { $core } { $form ->
         }
     }
     .title = Ader wijkt af van het artikel
-    .hint = Neem de gegevens van de ader over uit het kabelartikel, of kies het artikel dat deze ader heeft.
+    .hint = Neem de aders van het kabelartikel over, of kies het artikel dat deze ader heeft.
 
 rule-ew-core-033 = { $cable } heeft nog geen lengte. Vul die in bij de eigenschappen, of routeer de kabel in de layout.
     .title = Kabel zonder lengte
@@ -1747,6 +1748,7 @@ rule-ew-imp-114 =
 
 # De labels van de snelle oplossingen, per sleutel (`QuickFix::key`).
 fix-take-proposed-size = De voorgestelde doorsnede gebruiken
+fix-take-part-cores = De aders van het kabelartikel overnemen
 fix-drop-override = Overschrijving verwijderen
 fix-variant-own = Het eigen nummer van het artikel gebruiken
 fix-route = Routeren

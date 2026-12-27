@@ -1,8 +1,8 @@
 ## What it checks
 
 A core of a cable whose part defines its cores, where the core differs from the part's core of the same
-identification: its colour, cross-section, shield flag or pair, or an identification the part does not define. A cable
-without such a part is not judged. One finding per core.
+identification: its colour, cross-section, shield flag or pair, or an identification the part does not define. A core of
+the part that the cable does not have is found too. A cable without such a part is not judged. One finding per core.
 
 ## Why
 
@@ -19,7 +19,8 @@ In a copy of the sample project, change the colour of a core of a cable whose pa
 
 ## How to fix
 
-The cable part's cores are listed in the part's copy in the project. There is no quick fix.
+The cable part's cores are listed in the part's copy in the project. The quick fix "Take the cores of the cable part"
+gives the cable the cores of that part.
 
 ## Waiving
 
