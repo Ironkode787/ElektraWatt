@@ -131,11 +131,9 @@ change here.
 - behaviour-change: In the Symbols shelf of Parts, a long symbol name ends with an ellipsis before the mark at the right instead of painting over it, and the whole name and description show under the pointer.
 - text-change: In Dutch, the search hint in Parts is shortened so it fits in the list column at 1920×1080 without being cut.
 - behaviour-change: Empty columns of the Terminal strips table start at the minimum column width and grow only to their headings or content, so later columns such as Bridge stay in view.
-- behaviour-change: On printed list pages such as the Dutch I/O list, multi-word column headers wrap onto two lines and empty columns yield width so tags and part numbers stay whole without adding extra pages.
 - behaviour-change: In Choose part at 2560×1440, columns such as Lives take spare room from Description instead of staying fixed and cutting their text.
-- behaviour-change: In Parts at 2560×1440, Connection points uses the full sheet cell width instead of staying narrowed to 80 %.
-- behaviour-change: In Parts at 2560×1440, Comes with uses the full sheet cell width instead of staying narrowed to 65 %.
+- behaviour-change: In Parts at 2560×1440, Connection points widens columns whose cell text, including drawn faces, would otherwise be cut.
+- behaviour-change: In Parts at 2560×1440, Comes with uses the full sheet cell width and widens choice cells so Dutch labels such as per klemmenstrook fit whole.
 - behaviour-change: In Drive a cylinder… at 2560×1440, the two columns use the pane's width instead of stopping at 480 px each, so long choices such as Actuator have room.
 - behaviour-change: In a station view table at 2560×1440, columns such as Part and Gives take spare room from neighbours with shorter content.
-- behaviour-change: In Parts Workshop stock at 2560×1440 with no part sheet open, the list uses the empty centre column so wire colours and descriptions have room.
 - behaviour-change: The Rows of your own… dialog grows to the preview dialog width at 2560×1440 instead of staying at the field-form width.
