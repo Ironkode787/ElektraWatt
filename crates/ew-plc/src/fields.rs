@@ -212,9 +212,10 @@ pub fn device_name(designation: Option<&str>, name: &str) -> String {
         .into_iter()
         .chain([name])
         .map(|t| ew_schema::split_designation(t).1)
-        .find(|p| !p.trim_start_matches('-').is_empty())
+        .map(|p| p.trim_start_matches('-').trim())
+        .find(|p| !p.is_empty())
         .unwrap_or("PLC");
-    format!("-{}", product.trim_start_matches('-'))
+    format!("-{product}")
 }
 
 /// The exchanged objects of `image`: stations, their modules (at any depth) with their channels, the bus nodes,
@@ -225,13 +226,11 @@ pub fn objects(image: &ExchangeImage) -> Vec<Object> {
     let mut channels: BTreeMap<&str, (&str, String)> = BTreeMap::new();
     for station in &image.stations {
         let mut fields = BTreeMap::new();
-        if station.iec.designation.is_some() || !station.name.is_empty() {
-            put(
-                &mut fields,
-                "name",
-                Some(device_name(station.iec.designation.as_deref(), &station.name)),
-            );
-        }
+        put(
+            &mut fields,
+            "name",
+            Some(device_name(station.iec.designation.as_deref(), &station.name)),
+        );
         put(&mut fields, "type", station.type_identifier.as_ref());
         put(&mut fields, "location", station.iec.location.as_ref());
         put(&mut fields, "firmware", station.firmware.as_ref());
@@ -250,13 +249,11 @@ pub fn objects(image: &ExchangeImage) -> Vec<Object> {
         while let Some(item) = stack.pop() {
             stack.extend(item.children.iter().rev());
             let mut fields = BTreeMap::new();
-            if item.iec.designation.is_some() || !item.name.is_empty() {
-                put(
-                    &mut fields,
-                    "name",
-                    Some(device_name(item.iec.designation.as_deref(), &item.name)),
-                );
-            }
+            put(
+                &mut fields,
+                "name",
+                Some(device_name(item.iec.designation.as_deref(), &item.name)),
+            );
             put(&mut fields, "position", Some(item.position));
             put(&mut fields, "order_number", item.order_number.as_ref());
             put(&mut fields, "type_name", item.type_name.as_ref());

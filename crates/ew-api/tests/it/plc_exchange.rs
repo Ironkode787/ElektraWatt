@@ -605,7 +605,9 @@ fn a_station_the_project_lacks_is_created_under_its_whole_name() {
         ("Rack", "=A1+S1-K77", "-K77", "K"),
         ("Rack", "-77", "-77", "K"),
         ("Rack", "-101A1", "-101A1", "A"),
+        ("Rack", "- 101A2", "-101A2", "A"),
         ("IM 155", "=A1+S1", "-IM 155", "IM"),
+        ("", "", "-PLC", "PLC"),
     ];
     for (name, designation, tag, letter) in cases {
         let iec = if designation.is_empty() {
