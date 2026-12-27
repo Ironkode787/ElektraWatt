@@ -91,3 +91,4 @@ change here.
 - behaviour-change: Deleting a potential's row in the Potentials list removes every definition of that potential in one undo step. Before, only one of its definitions was removed.
 - behaviour-change: A refused or ambiguous table cell now shows its reason, the two readings of a number and Leave out directly on the Preview tab that comes to the front, instead of only behind it in the table's own tab.
 - behaviour-change: Dropping an interruption point on a pin now also says any error its wire causes, and both routes put the partner's place before the wire's error so a long error does not cut it off.
+- behaviour-change: Pasting a cut image a second time (or duplicating an image alone) now says that the image was not copied instead of failing with an empty-fragment error.

@@ -20,7 +20,9 @@ use super::navigation::bump;
 use super::said::Banner;
 use super::whole::run_handler;
 use super::{Mode, Outcome, failed, string_param};
-use crate::clipboard::{ClipKind, ClipboardState, Cut, copy_refusal, fragment_words, not_copied_words};
+use crate::clipboard::{
+    ClipKind, ClipboardState, Cut, copy_refusal, fragment_words, not_copied_text, not_copied_words,
+};
 use crate::key;
 use crate::properties::{Card, PasteChoice, PasteConflict, PendingEdit};
 use crate::shell::CardOrigin;
@@ -371,6 +373,13 @@ impl Whole {
         };
         // A cut that still stands is moved: it brings no library copy, so no version is chosen.
         let cut = self.standing_cut();
+        // A fragment with no records (such as an image cut alone and pasted a second time) cannot be pasted as a copy.
+        if cut.is_none() && f.records == 0 {
+            return match not_copied_text(self.clip.skipped()) {
+                Some(reason) => Outcome::Refused { reason },
+                None => Outcome::refused(key!("reason-clipboard-empty")),
+            };
+        }
         let conflicts: Vec<ew_api::VersionConflict> = match self.project.as_ref().filter(|_| cut.is_none()) {
             Some(project) => project
                 .session
@@ -604,6 +613,12 @@ impl Whole {
     /// two grid steps right and down of its anchor.
     pub(crate) fn act_duplicate(&mut self) -> Outcome {
         let copied = or_return!(self.copy_selection());
+        if copied.records == 0 {
+            return match not_copied_text(&copied.skipped) {
+                Some(reason) => Outcome::Refused { reason },
+                None => Outcome::refused(key!("reason-nothing-selected")),
+            };
+        }
         let parsed = parse_fragment(&copied.text);
         bump(&self.calls, |c| c.parse_fragment += 1);
         let f = match parsed {

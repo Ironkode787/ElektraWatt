@@ -725,3 +725,58 @@ fn a_copy_pasted_after_its_original_was_deleted_makes_a_new_device() {
     assert!(kept, "the deleted terminal stays in its strip");
     s.shutdown();
 }
+
+/// FT-3053: cutting an image alone moves it on the first paste; a second paste (which would be a copy) says that an
+/// image is not copied, in the words Copy uses, instead of failing with a technical empty-fragment error.
+#[test]
+fn a_second_paste_of_a_cut_image_says_that_an_image_is_not_copied() {
+    const SVG: &[u8] =
+        br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 10"><rect width="40" height="10" fill="#123456"/></svg>"##;
+    const SVG_HASH: &str = "sha256:ec57251790a327f9afde596a256f674c950610537531d4ed0b07bb248882a5d1";
+
+    let tmp = Tmp::new("cut-image-second-paste");
+    let mut s = tmp.sample_in(Mode::Headless, true, "102");
+    for logo in [ew_api::base64_encode(SVG), String::new()] {
+        done(
+            &mut s,
+            "command.run",
+            json!({"cmd": "project.company.set", "params": {"logo": logo}}),
+        );
+    }
+    let page = tables(&s).page.to_string();
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "item.place", "params": {
+            "page": page,
+            "kind": {"image": {"asset": SVG_HASH, "rect": [[40_000_000, 40_000_000], [80_000_000, 50_000_000]]}}
+        }}),
+    );
+    let image = tables(&s)
+        .items
+        .iter()
+        .find(|i| i.kind == "image")
+        .expect("the placed image")
+        .id;
+    cut(&mut s, &[image]);
+    // First paste moves the image.
+    paste_at(&mut s, 160.0, 100.0);
+    assert!(tables(&s).items.iter().any(|i| i.id == image), "moved");
+    // Second paste is a copy; an image is not copied, so Paste refuses in Copy's words.
+    match s.dispatch("edit.paste_clip", &json!({})) {
+        Outcome::Refused { reason } => {
+            assert_eq!(ew_viewmodel::strings::render(&reason), "Not copied: 1 image.");
+        }
+        other => panic!("expected refusal, got {other:?}"),
+    }
+    assert_eq!(s.tool().name(), "select", "no empty paste tool armed");
+    // Duplicate on an image alone says the same words.
+    done(&mut s, "select.set", json!({"ids": [image.to_string()]}));
+    match s.dispatch("edit.duplicate", &json!({})) {
+        Outcome::Refused { reason } => {
+            assert_eq!(ew_viewmodel::strings::render(&reason), "Not copied: 1 image.");
+        }
+        other => panic!("expected refusal, got {other:?}"),
+    }
+    s.shutdown();
+}

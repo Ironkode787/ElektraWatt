@@ -184,9 +184,9 @@ impl ClipboardState {
     }
 }
 
-/// The sentence of what a copy left behind, in words ("Not copied: 1 bond, 2 bridges."); `None` where it left nothing.
-pub(crate) fn not_copied_words(skipped: &[(String, usize)]) -> Option<String> {
-    let words: Vec<String> = skipped
+/// The keyed text of what a copy left behind ("Not copied: 1 bond, 2 bridges."); `None` where it left nothing.
+pub(crate) fn not_copied_text(skipped: &[(String, usize)]) -> Option<ew_api::Text> {
+    let items: Vec<ew_api::TextArg> = skipped
         .iter()
         .map(|(kind, n)| {
             let key = match kind.as_str() {
@@ -197,10 +197,20 @@ pub(crate) fn not_copied_words(skipped: &[(String, usize)]) -> Option<String> {
                 "wire_marker" => crate::count_key!("not-copied-annotations"),
                 _ => crate::count_key!("label-paste-other"),
             };
-            crate::strings::format_count(key, *n)
+            ew_api::TextArg::Text(crate::strings::counted(key, *n, Vec::new()))
         })
         .collect();
-    (!words.is_empty()).then(|| crate::strings::format(key!("toast-not-copied"), &[&words.join(", ")]))
+    (!items.is_empty()).then(|| {
+        crate::strings::keyed(
+            key!("toast-not-copied"),
+            vec![crate::strings::joined(items, ", ")],
+        )
+    })
+}
+
+/// The sentence of what a copy left behind, in words ("Not copied: 1 bond, 2 bridges."); `None` where it left nothing.
+pub(crate) fn not_copied_words(skipped: &[(String, usize)]) -> Option<String> {
+    not_copied_text(skipped).map(|t| crate::strings::render(&t))
 }
 
 /// The reason key of a copy refusal.
