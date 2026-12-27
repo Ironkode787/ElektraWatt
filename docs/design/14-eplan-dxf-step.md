@@ -467,7 +467,8 @@ target_b = "Ziel 2"
 - **Rows and header.** Every table file (the parts list, these reports, the PLC tag table and the instrument list of
   [10](10-exchange.md), an exported list read back) is read by one reader of `ew-import-catalog`. Each row that holds
   something keeps the line a person finds it on (a CSV's line in an editor, a workbook's row), and every finding names
-  that line. The header is the row of the first 20 that holds most of the names the reader knows (a mapping's headers,
+  that line; the migration report of an EPLAN report names it after the file ("terminals.csv, row 5"). The header is
+  the row of the first 20 that holds most of the names the reader knows (a mapping's headers,
   the reader's own column names, `id` for an exported list), the earliest on a tie. Where no row holds one, it is the
   first with more than half as many filled cells as the fullest of them, which passes over a title; a parts list
   without a saved map whose header names half or fewer of its filled columns therefore shows a data row as its header

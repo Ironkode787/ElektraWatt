@@ -107,6 +107,20 @@ fn an_eplan_report_says_what_it_left_out_in_both_languages() {
         .expect("a shipped preset");
     let input = ImportInput::new("terminals.csv", diagram.as_bytes().to_vec()).unwrap();
     let batch = eplan::report_batch(&input, &map, "terminals-en").unwrap();
+    // Messages says in which row of the report a finding is.
+    let session = ew_api::import::session_from_import(&batch, ImportMode::Lenient, Default::default())
+        .expect("the report opens");
+    let report = session.check(&ew_api::checks::MIGRATION, ew_api::checks::CheckMode::Release);
+    let level = (report.findings.iter())
+        .find(|f| f.rule == "EW-IMP-002")
+        .expect("the level");
+    for (lang, place) in [
+        ("en-GB", "terminals.csv, row 3"),
+        ("nl-NL", "terminals.csv, rij 3"),
+    ] {
+        let subject = level.subject_in(lang);
+        assert_eq!(subject, place);
+    }
     let entries = &batch.report.entries;
     reads(
         entries,

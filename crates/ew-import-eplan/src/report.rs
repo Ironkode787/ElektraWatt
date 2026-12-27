@@ -863,7 +863,7 @@ pub fn read_report(
             name: file.to_owned(),
             sha256,
             size,
-            format: "eplan-report".to_owned(),
+            format: ew_interop_api::REPORT_FORMAT.to_owned(),
             format_version: None,
             detail: Some(format!("{:?}", map.target)),
         },

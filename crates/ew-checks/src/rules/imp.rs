@@ -109,9 +109,15 @@ fn runs(q: &Q) -> Vec<std::sync::Arc<ImportRun>> {
         .collect()
 }
 
-/// A run entry's source location in words: its folio, cell and item, else its file. An item the source knows by an ID
-/// alone is named by the tag of the device it became (the first of `targets`), or not at all.
-fn place(q: &Q, location: Option<&ew_schema::RunLocation>, targets: &[Target]) -> ew_l10n::TextArg {
+/// A run entry's source location in words: its folio, cell and item, else its file, with the row where the source is
+/// a `table`. An item the source knows by an ID alone is named by the tag of the device it became (the first of
+/// `targets`), or not at all.
+fn place(
+    q: &Q,
+    location: Option<&ew_schema::RunLocation>,
+    table: bool,
+    targets: &[Target],
+) -> ew_l10n::TextArg {
     let Some(l) = location else {
         return String::new().into();
     };
@@ -137,10 +143,12 @@ fn place(q: &Q, location: Option<&ew_schema::RunLocation>, targets: &[Target]) -
     .into_iter()
     .flatten()
     .collect();
-    if parts.is_empty() {
-        l.file.clone().into()
-    } else {
-        crate::rules::listed(parts)
+    if !parts.is_empty() {
+        return crate::rules::listed(parts);
+    }
+    match l.line.filter(|_| table) {
+        Some(row) => text!("word-scope-row", l.file.clone(), row.to_string()).into(),
+        None => l.file.clone().into(),
     }
 }
 
@@ -359,7 +367,8 @@ impl Rule for ImportEntries {
                         })
                     })
                     .collect();
-                let place = place(q, e.location.as_ref(), &targets);
+                let table = run.source.format == ew_interop_api::REPORT_FORMAT;
+                let place = place(q, e.location.as_ref(), table, &targets);
                 let severity = match e.severity {
                     RunSeverity::Error => Severity::Error,
                     RunSeverity::Warning => Severity::Warning,

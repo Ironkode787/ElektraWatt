@@ -236,6 +236,9 @@ impl ReportEntry {
     }
 }
 
+/// The [`SourceInfo::format`] of an EPLAN report: a spreadsheet, whose findings are worded with their row.
+pub const REPORT_FORMAT: &str = "eplan-report";
+
 /// What was imported (doc 14 §2.4 `SourceInfo`).
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
 pub struct SourceInfo {

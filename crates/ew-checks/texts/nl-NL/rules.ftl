@@ -1826,6 +1826,7 @@ word-an-unknown-profile = een onbekend profiel
 word-a-connector = een connector
 # A scope of EW-CORE-083 by its name.
 word-scope-folio = folio { $p0 }
+word-scope-row = { $p0 }, rij { $p1 }
 word-scope-potential = potentiaal { $p0 }
 word-scope-configuration-project = configuratieproject { $p0 }
 word-scope-logical-net = logisch net { $p0 }

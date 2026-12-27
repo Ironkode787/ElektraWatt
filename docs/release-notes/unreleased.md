@@ -144,5 +144,6 @@ change here.
 - behaviour-change: An error cell of a spreadsheet such as #N/A shows as that text in an EPLAN report, an instrument list, a PLC tag table and an exported list read back. It read as empty.
 - behaviour-change: A parts list from a workbook reads a line break a cell stores as `_x000D_` as a line break. It showed those characters.
 - behaviour-change: An EPLAN report that lists a device or a terminal twice with other values gives a warning.
+- text-change: Messages names the row of an EPLAN report with each of its findings, such as "terminals.csv, row 5".
 - behaviour-change: A report mapping no longer holds `header_row`. The mapped column names find the header row. A saved mapping with `header_row` still reads.
 - text-change: An empty instrument list or PLC tag table is refused with "no header row found in the table".

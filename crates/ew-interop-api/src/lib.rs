@@ -72,8 +72,8 @@ pub use ew_ids;
 pub use importer::{ImportBatch, ImportContext, ImportError, ImportMode, Limits, LineageInfo};
 pub use input::{ArchiveNameError, ImportInput, InputNameError, check_archive_name, check_file_name};
 pub use report::{
-    Code, CodeParseError, DefectClass, ImportReport, ImportStats, QuickFixProposal, RecordKey, ReportEntry,
-    Severity, SourceInfo, SourceLocation,
+    Code, CodeParseError, DefectClass, ImportReport, ImportStats, QuickFixProposal, REPORT_FORMAT, RecordKey,
+    ReportEntry, Severity, SourceInfo, SourceLocation,
 };
 pub use say::{
     ArchiveNameWhy, Arg, ArgClass, ArgType, Arrow, Breach, CatalogSay, ColourWhy, Datum, DecimalWhy,
