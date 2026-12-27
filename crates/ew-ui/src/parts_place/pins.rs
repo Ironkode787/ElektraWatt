@@ -97,6 +97,31 @@ pub(super) fn levels_section(
 /// sheet at 1920 × 1080 in every language (doc 16a §6.27), its numbers a count of wires or a cross-section ("2", "2.5").
 const CELLS: f32 = 0.8;
 
+/// The text a Connection points cell displays for width checking, including a drawn face when its own text is empty.
+fn cell_display_text(
+    field: &str,
+    member: &str,
+    ty: &ew_viewmodel::ew_api::output::FieldType,
+    raw: &str,
+    drawn: Option<&str>,
+) -> String {
+    match ty.inner() {
+        ew_viewmodel::ew_api::output::FieldType::Enum { .. } => {
+            if !raw.is_empty() {
+                strings::field_choice_text("part", field, raw)
+            } else if member == "face"
+                && let Some(face) = drawn.filter(|f| !f.is_empty())
+            {
+                let words = strings::field_choice_text("part", field, face);
+                strings::format(key!("part-face-drawn"), &[&words])
+            } else {
+                String::new()
+            }
+        }
+        _ => raw.to_owned(),
+    }
+}
+
 /// The cell width scale for Connection points: `CELLS` below [`super::WIDE`] or when every cell fits; full at 2560 × 1440 when a cell would be cut.
 fn cells_scale(window_width: f32, cut: bool) -> f32 {
     if window_width >= super::WIDE && cut {
@@ -187,12 +212,10 @@ pub(super) fn connections_table(
             let cut = (0..table.rows.len()).any(|r| {
                 let raw = table.rows[r].get(c).map_or("", String::as_str);
                 let field = format!("{}[{r}].{member}", table.path);
-                let text = match ty.inner() {
-                    ew_viewmodel::ew_api::output::FieldType::Enum { .. } if !raw.is_empty() => {
-                        strings::field_choice_text("part", &field, raw)
-                    }
-                    _ => raw.to_owned(),
-                };
+                let drawn = (*member == "face")
+                    .then(|| d.drawn_faces.get(r).map(String::as_str))
+                    .flatten();
+                let text = cell_display_text(&field, member, ty, raw, drawn);
                 !text.is_empty() && components::text_width(ui, &text, body.clone()) > base - pad
             });
             cells_scale(window_w, cut)
@@ -464,5 +487,23 @@ mod tests {
         assert_eq!(cells_scale(1920.0, true), CELLS);
         assert_eq!(cells_scale(2560.0, false), CELLS);
         assert_eq!(cells_scale(2560.0, true), 1.0);
+    }
+
+    #[test]
+    fn drawn_face_uses_formatted_text_when_raw_is_empty() {
+        let ty = ew_viewmodel::ew_api::output::FieldType::Enum {
+            options: vec!["left".to_owned(), "right".to_owned()],
+        };
+        let shown = super::cell_display_text("cp_pattern[0].face", "face", &ty, "", Some("left"));
+        assert!(!shown.is_empty(), "expected formatted drawn face text");
+        let face_word = ew_viewmodel::strings::field_choice_text("part", "cp_pattern[0].face", "left");
+        assert!(
+            shown.contains(&face_word),
+            "{shown:?} should contain {face_word:?}"
+        );
+        assert_eq!(
+            super::cell_display_text("cp_pattern[0].face", "face", &ty, "", None),
+            ""
+        );
     }
 }
