@@ -1523,6 +1523,27 @@ fn a_supply_plate_with_a_valve_of_its_own_joins_as_the_supply_when_dropped() {
     let supply = ew_derive::terminal_supply(&s.query(), Id::from_uuid(t)).expect("a supply");
     let drawn_by = s.query().functions().get(supply).and_then(|f| f.device);
     assert_eq!(drawn_by.map(|d| d.as_uuid()), Some(plate));
+    let has_position = |s: &Session, d: Uuid| {
+        (s.property_sheet(&[d]).sections.iter().flat_map(|c| &c.rows))
+            .any(|r| r.key == "device/derived.position")
+    };
+    assert!(
+        !has_position(&s, plate),
+        "a supply plate with a valve has no Valve position row"
+    );
+    // Placed outside a terminal it is its own device, not a loose valve waiting for a position.
+    let outside = s.slot_box(page, at(200, 160), 1).expect("a point").0;
+    let loose = new_devices(&mut s, |s| {
+        let params = json!({"page": page.to_string(), "symbol": symbol.to_string(), "pos": [outside.0, outside.1],
+            "target": {"from_part": {"part": part.to_string(), "template": 0, "letter": "Q"}}});
+        run(s, "device.place", params).expect("placed outside");
+    })[0];
+    assert!(
+        matches!(s.terminal_seat(loose), Some(ew_api::output::TerminalSeat::Own { .. })),
+        "{:?}",
+        s.terminal_seat(loose)
+    );
+    assert!(!has_position(&s, loose), "no Valve position row outside a terminal either");
 }
 
 /// Doc 11 §5.6: a supply plate holds no position of its terminal, whatever its number (an older project holds one: its

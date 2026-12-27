@@ -609,9 +609,11 @@ impl ValveSlot {
 }
 
 /// Whether a position of a valve terminal can hold `device`: a valve or a blanking plate. No other device does, a supply
-/// plate with a number included.
+/// plate (even with a valve of its own, or with a number) included.
 pub fn holds_valve_position(q: &Q, device: &Device) -> bool {
-    device.kind == Some(DeviceKind::BlankingPlate) || !valve_functions(q, device.id).is_empty()
+    device.kind == Some(DeviceKind::BlankingPlate)
+        || (!valve_functions(q, device.id).is_empty()
+            && crate::valve_cells::feeding_function(q, device.id).is_none())
 }
 
 /// The value of [`ValveSlots`].

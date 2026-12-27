@@ -110,8 +110,12 @@ pub fn is_supply_def(def: &FnDef) -> bool {
     def.category.0.as_str() == "ValveTerminal"
 }
 
-/// [`fits_terminal`] of a device of the model.
+/// [`fits_terminal`] of a device of the model; `false` for a device that feeds a valve terminal ([`feeding_function`]),
+/// such as a supply plate with a valve of its own.
 pub fn device_fits_terminal(q: &Q, device: Id<Device>) -> bool {
+    if feeding_function(q, device).is_some() {
+        return false;
+    }
     let functions = q.functions();
     let fndefs = q.fndefs();
     let defs: Vec<_> = q
