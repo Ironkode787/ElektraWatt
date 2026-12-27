@@ -1101,15 +1101,15 @@ impl Session {
 
 /// A workbook as text, through the round trip's reader: for each sheet in workbook order (hidden
 /// ones included) a line `[<name>]`, then its rows as the reader gives them, the header row first, each row's cell
-/// texts joined by tabs (`\`, tab, LF and CR in a cell written `\\`, `\t`, `\n`, `\r`), LF line ends. The round trip's
-/// sheets `_ew` and `_ew_base` are read whole ([`ew_import_catalog::sheet::read_rows`]).
+/// texts joined by tabs (`\`, tab, LF and CR in a cell written `\\`, `\t`, `\n`, `\r`), LF line ends. A sheet's rows are
+/// as wide as its first; the round trip's sheets `_ew` and `_ew_base` are written as they are.
 ///
 /// # Errors
 ///
 /// The reader's [`ImportError`](ew_interop_api::ImportError) for bytes that are not a workbook or
 /// beyond its limits.
 pub fn workbook_dump(bytes: &[u8]) -> Result<String, ew_interop_api::ImportError> {
-    use ew_import_catalog::sheet::{read_rows, read_sheet, sheet_names};
+    use ew_import_catalog::sheet::{read_rows, sheet_names};
     let limits = ew_import_catalog::table_limits();
     let escape = |t: &str| {
         t.replace('\\', "\\\\")
@@ -1123,13 +1123,15 @@ pub fn workbook_dump(bytes: &[u8]) -> Result<String, ew_interop_api::ImportError
         out.push_str(&name);
         out.push_str("]\n");
         let format = ew_import_catalog::SourceFormat::Xlsx;
-        let rows: Vec<Vec<String>> =
-            if name == ew_reports::xlsx::EW_SHEET || name == ew_reports::xlsx::BASE_SHEET {
-                read_rows(bytes, format, &name, &limits)?
-            } else {
-                let table = read_sheet(bytes, format, Some(&name), &limits)?;
-                std::iter::once(table.headers).chain(table.rows).collect()
-            };
+        let mut rows: Vec<Vec<String>> = (read_rows(bytes, format, Some(&name), &limits)?.iter())
+            .map(|r| r.texts())
+            .collect();
+        if name != ew_reports::xlsx::EW_SHEET && name != ew_reports::xlsx::BASE_SHEET {
+            let width = rows.first().map_or(0, Vec::len);
+            for row in &mut rows {
+                row.resize(width, String::new());
+            }
+        }
         for row in &rows {
             let cells: Vec<String> = row.iter().map(|c| escape(c)).collect();
             out.push_str(&cells.join("\t"));

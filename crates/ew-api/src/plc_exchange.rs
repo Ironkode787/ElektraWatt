@@ -30,7 +30,7 @@ use ew_checks::Rule as _;
 use ew_derive::Q;
 use ew_ids::Id;
 use ew_import_catalog::SourceFormat;
-use ew_import_catalog::sheet::{read_rows, sheet_names};
+use ew_import_catalog::sheet::read_rows;
 use ew_interop_api::Limits;
 use ew_plc::{MergeOptions, Plan, Projection, Vocabulary};
 use ew_schema::{Device, ExchangeStamp, PlcConfigProject, Sha256};
@@ -629,15 +629,11 @@ impl Session {
             let limits = ew_import_catalog::table_limits();
             let format = SourceFormat::detect(bytes);
             let unreadable = |e: &ew_interop_api::ImportError| PlcExchangeError::Refused(e.clone());
-            let sheet = match format {
-                SourceFormat::Xlsx => sheet_names(bytes, &limits)
-                    .map_err(|e| unreadable(&e))?
-                    .into_iter()
-                    .next()
-                    .unwrap_or_default(),
-                _ => String::new(),
-            };
-            let table = read_rows(bytes, format, &sheet, &limits).map_err(|e| unreadable(&e))?;
+            let table: Vec<Vec<String>> = (read_rows(bytes, format, None, &limits)
+                .map_err(|e| unreadable(&e))?
+                .iter())
+            .map(|r| r.texts())
+            .collect();
             ew_plc::instrument::read_rows(&table).map_err(PlcExchangeError::InstrumentList)
         })?;
         Ok(ApplyInstrumentList {
@@ -669,8 +665,12 @@ fn read_exchange_file(
     let unreadable = |e: &ew_interop_api::ImportError| PlcExchangeError::Refused(e.clone());
     if SourceFormat::detect(bytes) == SourceFormat::Xlsx {
         let limits = ew_import_catalog::table_limits();
-        let rows =
-            read_rows(bytes, SourceFormat::Xlsx, ew_plc::tia::SHEET, &limits).map_err(|e| unreadable(&e))?;
+        let rows: Vec<Vec<String>> =
+            (read_rows(bytes, SourceFormat::Xlsx, Some(ew_plc::tia::SHEET), &limits)
+                .map_err(|e| unreadable(&e))?
+                .iter())
+            .map(|r| r.texts())
+            .collect();
         let image = ew_plc::tia::read_tags(&rows, lang).map_err(PlcExchangeError::TagTable)?;
         return Ok((composed(image), ExchangeFormat::TiaXlsx, None));
     }

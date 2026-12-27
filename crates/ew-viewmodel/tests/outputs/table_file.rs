@@ -104,7 +104,8 @@ fn first_difference(a: &[u8], b: &[u8]) -> Option<String> {
 fn column_letter(bytes: &[u8], header: &str) -> char {
     let limits = ew_api::catalog::table_limits();
     let sheet =
-        ew_api::output::sheet::read_sheet(bytes, ew_api::catalog::SourceFormat::Xlsx, None, &limits).unwrap();
+        ew_api::output::sheet::read_sheet(bytes, ew_api::catalog::SourceFormat::Xlsx, None, &[], &limits)
+            .unwrap();
     let c = sheet
         .headers
         .iter()
@@ -117,12 +118,11 @@ fn column_letter(bytes: &[u8], header: &str) -> char {
 fn column_cells(bytes: &[u8], header: &str) -> Vec<String> {
     let limits = ew_api::catalog::table_limits();
     let sheet =
-        ew_api::output::sheet::read_sheet(bytes, ew_api::catalog::SourceFormat::Xlsx, None, &limits).unwrap();
+        ew_api::output::sheet::read_sheet(bytes, ew_api::catalog::SourceFormat::Xlsx, None, &[], &limits)
+            .unwrap();
     let c = sheet.headers.iter().position(|h| h == header).unwrap();
-    sheet
-        .rows
-        .iter()
-        .map(|r| r.get(c).cloned().unwrap_or_default())
+    (sheet.rows.iter())
+        .map(|r| r.texts().get(c).cloned().unwrap_or_default())
         .collect()
 }
 
@@ -173,9 +173,10 @@ fn edited(bytes: &[u8], header: &str, edits: &[(usize, &str)]) -> Vec<u8> {
 /// The `_ew` sheet's value of `key` in workbook `bytes`.
 fn ew_value(bytes: &[u8], key: &str) -> String {
     let limits = ew_api::catalog::table_limits();
-    ew_api::output::sheet::read_rows(bytes, ew_api::catalog::SourceFormat::Xlsx, "_ew", &limits)
+    ew_api::output::sheet::read_rows(bytes, ew_api::catalog::SourceFormat::Xlsx, Some("_ew"), &limits)
         .unwrap()
         .into_iter()
+        .map(|r| r.texts())
         .find(|r| r.first().is_some_and(|c| c == key))
         .and_then(|r| r.get(1).cloned())
         .unwrap()
@@ -555,7 +556,7 @@ fn shown_rows(shell: &ShellModel) -> Vec<String> {
 /// The first sheet's column headers of workbook `bytes`.
 fn headers(bytes: &[u8]) -> Vec<String> {
     let limits = ew_api::catalog::table_limits();
-    ew_api::output::sheet::read_sheet(bytes, ew_api::catalog::SourceFormat::Xlsx, None, &limits)
+    ew_api::output::sheet::read_sheet(bytes, ew_api::catalog::SourceFormat::Xlsx, None, &[], &limits)
         .unwrap()
         .headers
 }
@@ -1022,6 +1023,7 @@ fn export_list_writes_the_list_on_show() {
             &std::fs::read(path).unwrap(),
             ew_api::catalog::SourceFormat::Xlsx,
             None,
+            &[],
             &ew_api::catalog::table_limits(),
         )
         .unwrap()
@@ -1120,7 +1122,7 @@ fn every_table_on_show_writes_its_rows() {
         );
         let bytes = std::fs::read(&path).unwrap();
         let sheet =
-            ew_api::output::sheet::read_sheet(&bytes, ew_api::catalog::SourceFormat::Csv, None, &limits)
+            ew_api::output::sheet::read_sheet(&bytes, ew_api::catalog::SourceFormat::Csv, None, &[], &limits)
                 .unwrap();
         let shown = {
             let n = s.nav(kind).unwrap_or_else(|| panic!("{word}"));

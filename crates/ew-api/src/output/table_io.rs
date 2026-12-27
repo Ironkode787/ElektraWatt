@@ -32,7 +32,7 @@ use ew_commands::Command as _;
 use ew_derive::DeviceTag;
 use ew_ids::Id;
 use ew_import_catalog::SourceFormat;
-use ew_import_catalog::sheet::{csv_separator, read_rows, read_sheet, sheet_names};
+use ew_import_catalog::sheet::{read_rows, read_sheet, sheet_names};
 use ew_interop_api::ImportError;
 use ew_reports::csv::Preset;
 use ew_reports::table::{Table, TableCell, TableColumn, TableRow};
@@ -601,12 +601,20 @@ impl Session {
         let (key, sheet, base) = match format {
             SourceFormat::Csv => {
                 let key = options.table.clone().ok_or(TableImportError::CsvNoTable)?;
-                (key, read_sheet(bytes, format, None, &limits).map_err(read)?, None)
+                (
+                    key,
+                    read_sheet(bytes, format, None, &[], &limits).map_err(read)?,
+                    None,
+                )
             }
             SourceFormat::Xlsx => {
                 let names = sheet_names(bytes, &limits).map_err(read)?;
                 let ew: Vec<Vec<String>> = if names.iter().any(|n| n == EW_SHEET) {
-                    read_rows(bytes, format, EW_SHEET, &limits).map_err(read)?
+                    (read_rows(bytes, format, Some(EW_SHEET), &limits)
+                        .map_err(read)?
+                        .iter())
+                    .map(|r| r.texts())
+                    .collect()
                 } else {
                     Vec::new()
                 };
@@ -626,10 +634,13 @@ impl Session {
                     .filter(|t| !t.is_empty())
                     .or_else(|| options.table.clone())
                     .ok_or(TableImportError::NoTable)?;
-                let first = names.first().map(String::as_str);
-                let sheet = read_sheet(bytes, format, first, &limits).map_err(read)?;
+                let sheet = read_sheet(bytes, format, None, &[], &limits).map_err(read)?;
                 let base = if names.iter().any(|n| n == BASE_SHEET) {
-                    let rows = read_rows(bytes, format, BASE_SHEET, &limits).map_err(read)?;
+                    let rows: Vec<Vec<String>> = (read_rows(bytes, format, Some(BASE_SHEET), &limits)
+                        .map_err(read)?
+                        .iter())
+                    .map(|r| r.texts())
+                    .collect();
                     let base = intact_base(&rows);
                     if base.is_none() {
                         notices.push(
@@ -650,11 +661,13 @@ impl Session {
             SourceFormat::Xlsx => ew_derive::print_language(&self.query()),
             SourceFormat::Csv => None,
         };
-        let preset = match (format, options.preset) {
-            (SourceFormat::Xlsx, _) => None,
-            (SourceFormat::Csv, Some(p)) => Some(p),
-            (SourceFormat::Csv, None) => Some(csv_preset(bytes)),
-        };
+        // A workbook has no separator and no preset; a CSV read without a preset takes its separator's.
+        let preset = sheet.separator.map(|separator| {
+            options.preset.unwrap_or(match separator {
+                ';' => Preset::ExcelNl,
+                _ => Preset::ExcelEn,
+            })
+        });
         let current = self
             .current_table(&key, lang.as_ref(), preset.map(Preset::decimal_comma))
             .map_err(TableImportError::Table)?;
@@ -747,15 +760,6 @@ impl Session {
                 .map(|(value, ts)| json!({"kind": kind, "targets": ts, "path": path, "value": value}))
                 .collect::<Vec<_>>() })),
         }
-    }
-}
-
-/// The preset of a CSV read without one: `excel-nl` when the reader separates its cells by `;`
-/// ([`csv_separator`]), else `excel-en`. Text that is not UTF-8 the reader refuses, whatever the preset.
-fn csv_preset(bytes: &[u8]) -> Preset {
-    match std::str::from_utf8(bytes).map(csv_separator) {
-        Ok(';') => Preset::ExcelNl,
-        _ => Preset::ExcelEn,
     }
 }
 
@@ -896,7 +900,8 @@ impl Merge<'_> {
         };
         let mut matched = vec![false; table.rows.len()];
         let mut pending: Vec<Pending> = Vec::new();
-        for (n, file_row) in sheet.rows.iter().enumerate() {
+        for (n, row) in sheet.rows.iter().enumerate() {
+            let file_row = row.texts();
             let id = id_col.map_or("", |c| file_row.get(c).map_or("", |s| s.trim()));
             let row = if id.is_empty() {
                 // A heading row; for `kind:io_list` a row matched by (station, slot, channel).
@@ -1291,19 +1296,6 @@ mod tests {
         assert!(!is_lossy("1.2", "1.10"));
         assert!(!is_lossy("x", "1.10"));
         assert!(!is_lossy("1.1", "1.1"));
-        assert_eq!(csv_preset(b"id;a,b;c\n"), Preset::ExcelNl);
-        assert_eq!(csv_preset(b"id,\"a;b;c\"\n"), Preset::ExcelEn);
-    }
-
-    /// A CSV whose header follows title lines (as an EPLAN export starts) takes the preset of the separator the reader
-    /// finds in the header, not of the first line.
-    #[test]
-    fn the_preset_of_a_csv_with_title_lines_is_its_headers() {
-        assert_eq!(
-            csv_preset(b"Terminal list\r\n\r\nid;label\r\ne:1;1,5\r\n"),
-            Preset::ExcelNl
-        );
-        assert_eq!(csv_preset(b"Terminal list\nid,label\ne:1;x\n"), Preset::ExcelEn);
     }
 
     /// An `_ew_base` sheet whose digest matches its rows is intact, an edited one is not.

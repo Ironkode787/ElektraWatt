@@ -17,7 +17,7 @@ use std::ffi::OsString;
 use std::path::Path;
 
 use ew_api::catalog::{SourceFormat, table_limits};
-use ew_api::output::sheet::{SheetTable, read_sheet, sheet_names};
+use ew_api::output::sheet::{read_rows, read_sheet, sheet_names};
 use ew_api::zip::{ZipLimits, read as unzip};
 
 use crate::support::{SAMPLE, Tmp, args, stderr, stdout};
@@ -101,14 +101,36 @@ fn block_id(first_folio: u32) -> String {
         .unwrap_or_else(|| panic!("no report block with the first folio {first_folio}"))
 }
 
+/// A table as its header and the texts of its rows.
+pub(crate) struct Texts {
+    pub(crate) headers: Vec<String>,
+    pub(crate) rows: Vec<Vec<String>>,
+}
+
+fn texts(bytes: &[u8], format: SourceFormat, name: Option<&str>) -> Texts {
+    let table = read_sheet(bytes, format, name, &[], &table_limits()).unwrap();
+    Texts {
+        rows: table.rows.iter().map(|r| r.texts()).collect(),
+        headers: table.headers,
+    }
+}
+
 /// The sheet `name` of a workbook (the first when `None`), read back through the round trip's reader.
-pub(crate) fn sheet(bytes: &[u8], name: Option<&str>) -> SheetTable {
-    read_sheet(bytes, SourceFormat::Xlsx, name, &table_limits()).unwrap()
+pub(crate) fn sheet(bytes: &[u8], name: Option<&str>) -> Texts {
+    texts(bytes, SourceFormat::Xlsx, name)
+}
+
+/// The texts of every row of the sheet `name` of a workbook: the key/value sheets have no header row.
+pub(crate) fn whole(bytes: &[u8], name: &str) -> Vec<Vec<String>> {
+    (read_rows(bytes, SourceFormat::Xlsx, Some(name), &table_limits()).unwrap())
+        .iter()
+        .map(|r| r.texts())
+        .collect()
 }
 
 /// A CSV read through the same reader.
-fn csv_table(text: &str) -> SheetTable {
-    read_sheet(text.as_bytes(), SourceFormat::Csv, None, &table_limits()).unwrap()
+fn csv_table(text: &str) -> Texts {
+    texts(text.as_bytes(), SourceFormat::Csv, None)
 }
 
 /// The standard output of a successful `ew` run.
@@ -220,11 +242,11 @@ fn the_wire_list_workbook_reads_back_as_the_wire_list() {
     );
     let first = part(&bytes, "xl/worksheets/sheet1.xml");
     assert!(first.contains("<col min=\"1\" max=\"1\" width=\"0\" hidden=\"1\" customWidth=\"1\"/>"));
-    let ew = sheet(&bytes, Some("_ew"));
-    assert_eq!(ew.headers, ["format", "ew-table/1"]);
-    let table = ew.rows.iter().find(|r| r[0] == "table").unwrap();
+    let ew = whole(&bytes, "_ew");
+    assert_eq!(ew[0], ["format", "ew-table/1"]);
+    let table = ew.iter().find(|r| r[0] == "table").unwrap();
     assert_eq!(table[1], format!("block:{}", block_id(907)));
-    // The reader keeps the cells under the first row's two headers, so the column rows are read from the part.
+    // The column rows' truth values, as the part writes them.
     let ew_xml = part(&bytes, "xl/worksheets/sheet2.xml");
     let columns = want.headers.len() - 1;
     assert_eq!(ew_xml.matches("<t>false</t>").count(), columns);
@@ -298,8 +320,8 @@ fn the_row_exports_and_sql_write_workbooks() {
     let got = sheet(&q, Some("sql"));
     assert_eq!(got.headers, ["id", "name", "n"]);
     assert_eq!(got.rows, [["", "a", "2"], ["", "b", "3"]]);
-    let ew = sheet(&q, Some("_ew"));
-    assert!(ew.rows.iter().any(|r| r[0] == "table" && r[1] == "sql"));
+    let ew = whole(&q, "_ew");
+    assert!(ew.iter().any(|r| r[0] == "table" && r[1] == "sql"));
 
     for run in [
         args([&"export", &"wires", &p, &"--format", &"xlsx"]),

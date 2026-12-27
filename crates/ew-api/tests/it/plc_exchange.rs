@@ -289,13 +289,7 @@ fn the_tag_table_and_the_gvl_hold_the_used_channels() {
         "{:?}",
         table.warnings
     );
-    let rows = read_rows(
-        &table.bytes,
-        SourceFormat::Xlsx,
-        ew_plc::tia::SHEET,
-        &ew_import_catalog::table_limits(),
-    )
-    .expect("the sheet PLC Tags");
+    let rows = tag_sheet(&table.bytes);
     assert_eq!(rows[0][..10], ew_plc::tia::COLUMNS.map(str::to_owned));
     let names: BTreeSet<String> = rows[1..].iter().map(|r| r[0].clone()).collect();
     let all = symbols(&["-"]);
@@ -821,8 +815,7 @@ fn a_tag_table_comes_back() {
     assert!(unchanged.plan.changes.is_empty(), "{:?}", unchanged.plan.changes);
     assert!(unchanged.plan.parking.is_empty());
 
-    let limits = ew_import_catalog::table_limits();
-    let mut rows = read_rows(&table, SourceFormat::Xlsx, ew_plc::tia::SHEET, &limits).unwrap();
+    let mut rows = tag_sheet(&table);
     for row in &mut rows {
         row.truncate(10);
     }
@@ -1720,10 +1713,18 @@ fn an_export_records_only_what_its_format_carries() {
     );
 }
 
+/// The texts of every row of a tag workbook's sheet.
+fn tag_sheet(bytes: &[u8]) -> Vec<Vec<String>> {
+    let limits = ew_import_catalog::table_limits();
+    (read_rows(bytes, SourceFormat::Xlsx, Some(ew_plc::tia::SHEET), &limits).expect("the sheet PLC Tags"))
+        .iter()
+        .map(|r| r.texts())
+        .collect()
+}
+
 /// The rows of a tag workbook, edited by `edit`, as a workbook again (the hidden ID column kept).
 fn edited_table(table: &[u8], edit: impl FnOnce(&mut Vec<Vec<String>>)) -> Vec<u8> {
-    let limits = ew_import_catalog::table_limits();
-    let mut rows = read_rows(table, SourceFormat::Xlsx, ew_plc::tia::SHEET, &limits).unwrap();
+    let mut rows = tag_sheet(table);
     edit(&mut rows);
     let date = ew_reports::xlsx::DateTime {
         year: 2026,
@@ -2105,13 +2106,7 @@ fn every_connected_channel_is_a_tag_named_by_its_symbol_else_its_address() {
         .plc_export(PlcFormat::TiaXlsx, &PlcOptions::default())
         .expect("the tag table");
     assert_eq!(table.by_address, used.len());
-    let rows = read_rows(
-        &table.bytes,
-        SourceFormat::Xlsx,
-        ew_plc::tia::SHEET,
-        &ew_import_catalog::table_limits(),
-    )
-    .expect("the sheet PLC Tags");
+    let rows = tag_sheet(&table.bytes);
     let named: BTreeSet<(String, String)> = rows[1..].iter().map(|r| (r[10].clone(), r[0].clone())).collect();
     for (channel, name) in &used {
         assert!(

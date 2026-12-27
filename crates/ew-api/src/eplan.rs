@@ -380,15 +380,9 @@ fn records_of(input: &ImportInput, sheet: Option<&str>) -> Result<Vec<Vec<String
     let limits = ew_import_catalog::table_limits();
     let bytes: &[u8] = input.bytes();
     let format = ew_import_catalog::SourceFormat::detect(bytes);
-    let name = match (sheet, format) {
-        (Some(s), _) => s.to_owned(),
-        (None, ew_import_catalog::SourceFormat::Xlsx) => reader::sheet_names(bytes, &limits)?
-            .into_iter()
-            .next()
-            .ok_or_else(|| ImportError::malformed(ew_interop_api::RefuseSay::WorkbookNoSheet, None))?,
-        (None, _) => String::new(),
-    };
-    reader::read_rows(bytes, format, &name, &limits)
+    Ok((reader::read_rows(bytes, format, sheet, &limits)?.iter())
+        .map(|r| r.texts())
+        .collect())
 }
 
 /// The table of `input` for `map`: the records of its sheet (the first when the map names none) and the header row.

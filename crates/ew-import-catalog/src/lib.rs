@@ -10,7 +10,7 @@
 //!   description per language, `tech_data.<key>`, `free_props.<key>` and `like`, and an XLSX sheet by name; saved per
 //!   source as a TOML file whose text this crate reads and prints ([`ColumnMap::from_toml`], [`ColumnMap::to_toml`],
 //!   [`check_source_key`]). A host that knows a part's fields builds each row's part ([`parse_parts_built`]).
-//! - **The tables**: CSV (UTF-8 with or without a byte-order mark, `,` or `;` found from the header line) and XLSX
+//! - **The tables**: CSV (UTF-8 with or without a byte-order mark, `,` or `;` found from the first lines) and XLSX
 //!   (its own reader over miniz_oxide and quick-xml: the first or the named sheet, each value as its displayed text, a
 //!   formula's cached value; every unpacked entry capped, the shared strings bounded by the loader limits),
 //!   told apart by content ([`SourceFormat::detect`]).
@@ -40,13 +40,11 @@ pub use parts::{
     Placer, RowCounts, RowOutcome, RowRefusal, RowStatus, is_maker, maker_in, maker_ref, manufacturer_item,
     namespace, parse_parts, parse_parts_built, part_item,
 };
-/// The readers of the parts import as the table round trip uses them: a
-/// table of a CSV or an XLSX sheet as header and cell texts ([`sheet::read_sheet`]), every record of one whole, without a
-/// header or a cut to its width ([`sheet::read_rows`], the round trip's key/value sheets), and a workbook's sheet names,
-/// hidden ones included ([`sheet::sheet_names`]), and a CSV's separator ([`sheet::csv_separator`]). No second reader:
-/// these are the readers [`parse_parts`] reads with.
+/// The readers of table files, which the parts import reads with too: the rows of a file with their lines
+/// ([`sheet::read_rows`]), a table below its header row ([`sheet::read_sheet`]) and a workbook's sheet names, hidden
+/// ones included ([`sheet::sheet_names`]).
 pub mod sheet {
-    pub use crate::table::{SheetTable, csv_separator, read_rows, read_sheet, sheet_names};
+    pub use crate::table::{Cell, SheetTable, TableRow, read_rows, read_sheet, sheet_names};
 }
 
 pub use table::{MAX_CELL_BYTES, SourceFormat, TableColumn, table_columns, table_limits};

@@ -332,8 +332,15 @@ impl Area<State> {
     fn import_table(&mut self, path: PathBuf, file: String, p: &Map<String, Value>) -> Outcome {
         let limits = catalog::table_limits();
         let read = catalog::read_input(&path, &limits).map_err(|e| catalog_error_words(&e));
+        let source = catalog::source_key_for(&file);
+        // The header row of a list whose map is saved is the one that holds the map's headers.
+        let saved =
+            (self.config.config_dir.as_deref()).and_then(|dir| catalog::load_column_map(dir, &source).ok());
+        let names: Vec<&str> = (saved.iter())
+            .flat_map(|(map, _)| map.columns().map(|(_, header)| header))
+            .collect();
         let (input, columns) = match read.and_then(|input| {
-            catalog::table_columns(&input, None, &limits)
+            catalog::table_columns(&input, None, &names, &limits)
                 .map(|c| (input, c))
                 .map_err(|e| ew_api::import::refusal_said(&e, strings::rule_language()))
         }) {
@@ -346,7 +353,7 @@ impl Area<State> {
         let mut map = PartsMap {
             kind: MapKind::Parts,
             header_row: 0,
-            source: catalog::source_key_for(&file),
+            source,
             file,
             path,
             saved: false,
@@ -725,7 +732,7 @@ impl Area<State> {
         path: &std::path::Path,
         input: &catalog::ImportInput,
     ) -> bool {
-        let Ok(columns) = catalog::table_columns(input, None, &catalog::table_limits()) else {
+        let Ok(columns) = catalog::table_columns(input, None, &[], &catalog::table_limits()) else {
             return false;
         };
         let file = path

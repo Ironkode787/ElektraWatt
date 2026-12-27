@@ -10,13 +10,13 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use ew_api::catalog::{SourceFormat, table_limits};
-use ew_api::output::sheet::{read_rows, sheet_names};
+use ew_api::catalog::table_limits;
+use ew_api::output::sheet::sheet_names;
 use ew_api::zip::{Method, ZipLimits, read as unzip, write as zip};
 use sha2::{Digest, Sha256};
 
 use crate::support::{Tmp, args, stderr, stdout};
-use crate::tables::{expected_file, sheet};
+use crate::tables::{expected_file, sheet, whole};
 
 /// The columns of the Terminal strips table, as `ew export table strips` heads them.
 const STRIP_HEADERS: [&str; 13] = [
@@ -340,7 +340,7 @@ fn the_strip_workbook_names_its_table_and_holds_its_base() {
         r[0].starts_with(&format!("strip:{strip}/terminal:"))
             || r[0].starts_with(&format!("strip:{strip}/derived:"))
     }));
-    let ew = read_rows(&bytes, SourceFormat::Xlsx, "_ew", &limits).unwrap();
+    let ew = whole(&bytes, "_ew");
     let table = ew.iter().find(|r| r[0] == "table").map(|r| r[1].clone());
     assert_eq!(table, Some(format!("nav:strips/{strip}")));
     let editable: BTreeMap<&str, &str> = ew
@@ -358,7 +358,7 @@ fn the_strip_workbook_names_its_table_and_holds_its_base() {
     for key in ["group", "bridge_part", "potential"] {
         assert_eq!(editable.get(key), Some(&"false"), "{key}");
     }
-    let base = read_rows(&bytes, SourceFormat::Xlsx, "_ew_base", &limits).unwrap();
+    let base = whole(&bytes, "_ew_base");
     // The header, a row per row of the sheet, the checksum.
     let n = main.rows.len();
     assert_eq!(base.len(), n + 2);
@@ -619,7 +619,7 @@ fn read_only_cells_numbers_and_refusals() {
     );
 
     // A workbook of another project.
-    let ew = read_rows(&bytes, SourceFormat::Xlsx, "_ew", &table_limits()).unwrap();
+    let ew = whole(&bytes, "_ew");
     let project = ew.iter().find(|r| r[0] == "project").unwrap()[1].clone();
     let other = "00000000-0000-4000-8000-000000000001";
     let foreign = put(
@@ -826,7 +826,7 @@ fn every_table_navigator_exports_and_the_others_are_refused() {
             t.written(&run, &file) == bytes,
             "{word}: a second run gives other bytes"
         );
-        let ew = read_rows(&bytes, SourceFormat::Xlsx, "_ew", &table_limits()).unwrap();
+        let ew = whole(&bytes, "_ew");
         let table = ew.iter().find(|r| r[0] == "table").map(|r| r[1].clone());
         assert_eq!(table, Some(format!("nav:{word}")), "{word}");
     }

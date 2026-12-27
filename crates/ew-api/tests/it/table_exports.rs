@@ -92,12 +92,12 @@ fn a_formula_function_text_stays_text() {
         &bytes,
         ew_api::catalog::SourceFormat::Xlsx,
         None,
+        &[],
         &ew_api::catalog::table_limits(),
     )
     .unwrap();
-    let row = table
-        .rows
-        .iter()
+    let row = (table.rows.iter())
+        .map(|r| r.texts())
         .find(|r| r[1] == "+CAB-101F1")
         .expect("the -101F1 row");
     assert_eq!(row[2], "=HYPERLINK(\"x\")");
@@ -185,6 +185,7 @@ fn a_dutch_projects_workbook_is_dutch_and_its_csv_has_english_headings() {
             bytes,
             ew_api::catalog::SourceFormat::Xlsx,
             None,
+            &[],
             &ew_api::catalog::table_limits(),
         )
         .unwrap()
@@ -198,13 +199,13 @@ fn a_dutch_projects_workbook_is_dutch_and_its_csv_has_english_headings() {
         );
     }
     assert!(!nl.headers.iter().any(|h| h == "Colour"), "{:?}", nl.headers);
-    let cells: Vec<&String> = nl.rows.iter().flatten().collect();
+    let cells: Vec<String> = nl.rows.iter().flat_map(|r| r.texts()).collect();
     assert!(
         cells.iter().any(|c| c.starts_with("huls ")),
         "the program's words in Dutch"
     );
     assert!(
-        cells.iter().any(|c| *c == "2.5") && !cells.iter().any(|c| *c == "2,5"),
+        cells.iter().any(|c| c == "2.5") && !cells.iter().any(|c| c == "2,5"),
         "numbers stay numbers"
     );
     let en = sheet(&workbook(&english, &wires));

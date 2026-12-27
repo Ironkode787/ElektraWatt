@@ -324,7 +324,7 @@ fn the_files_each_importer_refuses_are_refused_in_both_languages() {
     );
     // A workbook that is none, and a limit, whose word is the program's.
     let broken = ImportInput::new("list.xlsx", b"PK\x03\x04 not a workbook".to_vec()).unwrap();
-    let e = ew_api::catalog::table_columns(&broken, None, &ew_api::catalog::table_limits()).unwrap_err();
+    let e = ew_api::catalog::table_columns(&broken, None, &[], &ew_api::catalog::table_limits()).unwrap_err();
     refused(
         &e,
         "malformed input: not a readable XLSX workbook: no ZIP central directory",

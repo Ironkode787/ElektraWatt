@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The two table readers: CSV (UTF-8 with or without a byte-order mark, `,` or `;` found from the header line,
-//! RFC 4180 quoting) and XLSX ([`crate::xlsx`], the first or the named sheet, each cell as its displayed text; a formula's
-//! cached value is read and never evaluated). Both give a [`Sheet`]: the header row and the data rows with their
-//! 1-based line (CSV) or row number (XLSX).
+//! The two table readers: CSV (UTF-8 with or without a byte-order mark, `,` or `;` found from the first lines,
+//! RFC 4180 quoting) and XLSX ([`crate::xlsx`], the first or the named sheet, each cell as its displayed text; a
+//! formula's cached value is read and never evaluated). [`read_rows`] gives every row that holds something with its
+//! 1-based line (CSV) or row number (XLSX), as a person finds it in the file; [`read_sheet`] finds the header among
+//! them and gives the rows below it.
 
 use ew_interop_api::{ImportError, Limits};
 
@@ -48,36 +49,76 @@ impl SourceFormat {
     }
 }
 
+/// The rows of a file, from the first, among which the header is looked for; the lines among which the separator is.
+const HEADER_SEARCH: usize = 20;
+
 /// A cell: its text, or the error value a workbook stored (`#N/A`).
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub(crate) enum Cell {
+pub enum Cell {
+    /// The cell's displayed text.
     Text(String),
+    /// The error value.
     Error(String),
 }
 
 impl Cell {
+    /// The cell's text; empty for an error value, which is no text of a person's.
     pub(crate) fn text(&self) -> &str {
         match self {
             Cell::Text(t) => t,
             Cell::Error(_) => "",
         }
     }
+
+    /// What the cell shows: its text, or the error value.
+    pub fn shown(&self) -> &str {
+        match self {
+            Cell::Text(t) | Cell::Error(t) => t,
+        }
+    }
 }
 
-/// A data row: its line or row number and its cells, one per header column (missing cells are empty).
+/// A row of a table file that holds something.
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub(crate) struct Row {
+pub struct TableRow {
+    /// Where a person finds the row in the file: a CSV's line as a text editor counts it (the first of a row whose
+    /// quoted cell spans lines), a workbook's row number.
     pub line: u32,
+    /// The cells.
     pub cells: Vec<Cell>,
 }
 
-/// A table: the header row and the data rows.
+impl TableRow {
+    /// Each cell as it shows ([`Cell::shown`]).
+    pub fn texts(&self) -> Vec<String> {
+        self.cells.iter().map(|c| c.shown().to_owned()).collect()
+    }
+}
+
+/// The records of a file as its format reads them: (line, cells).
+type Records = Vec<(u32, Vec<Cell>)>;
+
+/// A table of a file: its header row and the rows below it.
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub(crate) struct Sheet {
+pub struct SheetTable {
+    /// The header row's line ([`TableRow::line`]).
+    pub header_line: u32,
+    /// The separator of a CSV; `None` for a workbook.
+    pub separator: Option<char>,
+    /// The header row, each cell trimmed (empty for a column without a name).
     pub headers: Vec<String>,
-    pub rows: Vec<Row>,
-    /// Data rows with cells beyond the last header (their values are not read).
+    /// The rows below it that hold something, one cell per header column: a missing cell is empty, one beyond the last
+    /// header is not read. A row that repeats the header, as a report prints it on each page, is not one of them.
+    pub rows: Vec<TableRow>,
+    /// Rows with cells beyond the last header (their values are not read).
     pub overhang: usize,
+}
+
+impl SheetTable {
+    /// The rows as (line, texts), as a reader of another crate takes them.
+    pub fn text_rows(&self) -> Vec<(u32, Vec<String>)> {
+        self.rows.iter().map(|r| (r.line, r.texts())).collect()
+    }
 }
 
 pub(crate) fn malformed(say: ew_interop_api::RefuseSay, line: Option<u32>) -> ImportError {
@@ -98,98 +139,54 @@ pub(crate) fn too_many(what: ew_interop_api::LimitWhat, limit: usize) -> ImportE
     ImportError::limit(what, limit as u64)
 }
 
-/// Turns raw records (line, cells) into a sheet: the first record with any text is the header row.
-fn sheet_of(records: Vec<(u32, Vec<Cell>)>, limits: &Limits) -> Result<Sheet, ImportError> {
-    let mut it = records.into_iter().filter(|(_, cells)| {
-        cells
-            .iter()
-            .any(|c| !c.text().trim().is_empty() || matches!(c, Cell::Error(_)))
-    });
-    let Some((line, header)) = it.next() else {
-        return Err(malformed(ew_interop_api::RefuseSay::NoHeaderRow, None));
-    };
-    let headers: Vec<String> = header.iter().map(|c| c.text().trim().to_owned()).collect();
-    if headers.len() > max_columns(limits) {
-        return Err(too_many(
-            ew_interop_api::LimitWhat::ColumnCount,
-            max_columns(limits),
-        ));
-    }
-    if headers.iter().all(String::is_empty) {
-        return Err(malformed(ew_interop_api::RefuseSay::HeaderRowEmpty, Some(line)));
-    }
-    let mut rows = Vec::new();
-    let mut overhang = 0;
-    for (line, mut cells) in it {
-        if rows.len() == max_rows(limits) {
-            return Err(too_many(ew_interop_api::LimitWhat::RowCount, max_rows(limits)));
-        }
-        for c in &cells {
-            if c.text().len() > limits.max_text_bytes as usize {
-                return Err(ImportError::LimitExceeded {
-                    say: ew_interop_api::RefuseSay::LimitCell {
-                        line: line.into(),
-                        limit: u64::from(limits.max_text_bytes).into(),
-                    }
-                    .into(),
-                });
-            }
-        }
-        if cells.len() > headers.len() {
-            if cells[headers.len()..].iter().any(|c| !c.text().trim().is_empty()) {
-                overhang += 1;
-            }
-            cells.truncate(headers.len());
-        }
-        cells.resize(headers.len(), Cell::Text(String::new()));
-        rows.push(Row { line, cells });
-    }
-    Ok(Sheet {
-        headers,
-        rows,
-        overhang,
-    })
-}
-
 // -------------------------------------------------------------------------------------------------------------------
 // CSV
 
-/// The separator of the header line: `;` when it has more semicolons than commas outside quotes, else `,`. A line
-/// without either (the title an EPLAN export starts with) is passed over, up to the first twenty lines.
-pub fn csv_separator(text: &str) -> char {
-    let (mut commas, mut semicolons, mut quoted, mut lines) = (0usize, 0usize, false, 0usize);
-    for c in text.chars() {
+/// The separator of a CSV: of its first [`HEADER_SEARCH`] lines, the mark (`;` or `,`) that stands in more of them
+/// outside quotes; `;` on a tie. A quote opens a quoted cell only at the cell's start, as the reader has it.
+fn csv_separator(text: &str) -> char {
+    let (mut commas, mut semicolons, mut lines) = (0usize, 0usize, 0usize);
+    let (mut comma, mut semicolon, mut quoted, mut starts) = (false, false, false, true);
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if quoted {
+            if c == '"' && chars.next_if_eq(&'"').is_none() {
+                quoted = false;
+            }
+            continue;
+        }
         match c {
-            '"' => quoted = !quoted,
-            ',' if !quoted => commas += 1,
-            ';' if !quoted => semicolons += 1,
-            '\n' | '\r' if !quoted => {
+            '"' => quoted = starts,
+            ',' => comma = true,
+            ';' => semicolon = true,
+            '\n' => {
+                commas += usize::from(std::mem::take(&mut comma));
+                semicolons += usize::from(std::mem::take(&mut semicolon));
                 lines += 1;
-                if commas + semicolons > 0 || lines >= 20 {
+                if lines == HEADER_SEARCH {
                     break;
                 }
             }
             _ => {}
         }
+        starts = matches!(c, ',' | ';' | '\n');
     }
-    if semicolons > commas { ';' } else { ',' }
+    commas += usize::from(comma);
+    semicolons += usize::from(semicolon);
+    if commas > semicolons { ',' } else { ';' }
 }
 
-/// Reads CSV text: UTF-8, an optional byte-order mark, `,` or `;`, fields quoted with `"` (a doubled `""` inside a
-/// quoted field is one quote; a quoted field may span lines), lines ended by LF or CR LF.
-pub(crate) fn read_csv(bytes: &[u8], limits: &Limits) -> Result<Sheet, ImportError> {
-    sheet_of(csv_records(bytes, limits)?, limits)
-}
-
-/// The records of CSV text as [`read_csv`] reads them (line, cells), before the header is found.
-fn csv_records(bytes: &[u8], limits: &Limits) -> Result<Vec<(u32, Vec<Cell>)>, ImportError> {
+/// The separator and the records (line, cells) of CSV text: UTF-8, an optional byte-order mark, `,` or `;`, fields
+/// quoted with `"` (a doubled `""` inside a quoted field is one quote; a quoted field may span lines), lines ended by
+/// LF or CR LF.
+fn csv_records(bytes: &[u8], limits: &Limits) -> Result<(char, Records), ImportError> {
     let text = std::str::from_utf8(bytes).map_err(|e| {
         let line = bytes[..e.valid_up_to()].iter().filter(|b| **b == b'\n').count() + 1;
         malformed(ew_interop_api::RefuseSay::TableNotUtf8, u32::try_from(line).ok())
     })?;
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let sep = csv_separator(text);
-    let mut records: Vec<(u32, Vec<Cell>)> = Vec::new();
+    let mut records: Records = Vec::new();
     let mut line: u32 = 1;
     let mut record_line = 1;
     let mut field = String::new();
@@ -268,17 +265,7 @@ fn csv_records(bytes: &[u8], limits: &Limits) -> Result<Vec<(u32, Vec<Cell>)>, I
         cells.push(Cell::Text(field));
         records.push((record_line, cells));
     }
-    Ok(records)
-}
-
-// -------------------------------------------------------------------------------------------------------------------
-// XLSX
-
-/// Reads the sheet `sheet` (the first when `None`) of an XLSX workbook ([`crate::xlsx`]: the archive's declared and
-/// actual unpacked sizes bounded by `limits.max_input_bytes`, the shared strings by the loader limits), at most
-/// `limits.max_table_columns` columns and `limits.max_table_rows` rows.
-pub(crate) fn read_xlsx(bytes: &[u8], sheet: Option<&str>, limits: &Limits) -> Result<Sheet, ImportError> {
-    sheet_of(crate::xlsx::read(bytes, sheet, limits)?, limits)
+    Ok((sep, records))
 }
 
 /// One column of a parts table as the column-mapping step shows it: its header and a sample value.
@@ -290,37 +277,28 @@ pub struct TableColumn {
     pub sample: String,
 }
 
-/// The columns of the table `input` (the window's column-mapping step), read by the readers
-/// [`crate::parse_parts`] uses, under the same limits: CSV, or the XLSX `sheet` (the first when `None`).
+/// The columns of the table `input` (the window's column-mapping step), read by the reader [`crate::parse_parts`]
+/// uses ([`read_sheet`]), under the same limits: CSV, or the XLSX `sheet` (the first when `None`). `names` are the
+/// headers of the column map saved for the file, none where no map is saved.
 ///
 /// # Errors
 ///
-/// As [`crate::parse_parts`] for a table that cannot be read: [`ImportError::LimitExceeded`] for an input above
-/// `limits.max_input_bytes` or too many rows, columns or too long a cell; [`ImportError::Malformed`] for a table
-/// without a header row, not UTF-8 or not a workbook; [`ImportError::Unsupported`] for a ZIP64 workbook.
+/// As [`read_sheet`].
 pub fn table_columns(
     input: &ew_interop_api::ImportInput,
     sheet: Option<&str>,
+    names: &[&str],
     limits: &Limits,
 ) -> Result<Vec<TableColumn>, ImportError> {
     let bytes = input.bytes();
-    if bytes.len() as u64 > limits.max_input_bytes {
-        return Err(ImportError::limit(
-            ew_interop_api::LimitWhat::InputSize,
-            limits.max_input_bytes,
-        ));
-    }
-    let sheet = match SourceFormat::detect(bytes) {
-        SourceFormat::Csv => read_csv(bytes, limits)?,
-        SourceFormat::Xlsx => read_xlsx(bytes, sheet, limits)?,
-    };
-    Ok(sheet
+    let table = read_sheet(bytes, SourceFormat::detect(bytes), sheet, names, limits)?;
+    Ok(table
         .headers
         .iter()
         .enumerate()
         .map(|(i, header)| TableColumn {
             header: header.clone(),
-            sample: sheet
+            sample: table
                 .rows
                 .iter()
                 .map(|r| r.cells.get(i).map_or("", Cell::text).trim())
@@ -329,16 +307,6 @@ pub fn table_columns(
                 .to_owned(),
         })
         .collect())
-}
-
-/// A table as the round trip reads it ([`crate::sheet`]): the header row and the data rows' cell texts.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct SheetTable {
-    /// The header row: the first record with any text, each cell trimmed.
-    pub headers: Vec<String>,
-    /// The data rows after it (records without any text left out), one cell per header column: a missing cell and an
-    /// error value (`#N/A`) read as empty, a cell beyond the last header is not read.
-    pub rows: Vec<Vec<String>>,
 }
 
 /// The input size check of every reader: an input above `limits.max_input_bytes` is refused unread.
@@ -350,30 +318,6 @@ fn check_size(bytes: &[u8], limits: &Limits) -> Result<(), ImportError> {
         ));
     }
     Ok(())
-}
-
-/// The records of a table in `format` (line or row number, cells) as both readers read them: CSV, or the XLSX sheet
-/// named `sheet` (the first when `None`), the input size checked first.
-fn records_of(
-    bytes: &[u8],
-    format: SourceFormat,
-    sheet: Option<&str>,
-    limits: &Limits,
-) -> Result<Vec<(u32, Vec<Cell>)>, ImportError> {
-    check_size(bytes, limits)?;
-    match format {
-        SourceFormat::Csv => csv_records(bytes, limits),
-        SourceFormat::Xlsx => crate::xlsx::read(bytes, sheet, limits),
-    }
-}
-
-/// A cell text of the sheet module: a workbook's `_xHHHH_` escapes decoded (`_x000D_` is a
-/// carriage return, `_x005F_` a literal `_`), a CSV's text as it is. The parts import reads its cells raw.
-fn sheet_text(text: &str, format: SourceFormat) -> String {
-    match format {
-        SourceFormat::Csv => text.to_owned(),
-        SourceFormat::Xlsx => decode_escapes(text),
-    }
 }
 
 /// `text` with every `_xHHHH_` (four hex digits naming a character) replaced by that character, left to right, so
@@ -403,61 +347,28 @@ fn decode_escapes(text: &str) -> String {
     out
 }
 
-/// Reads a table in `format` with the parts import's readers: CSV, or the XLSX sheet named `sheet`
-/// (the first when `None`; CSV has one table and takes no name). Cells are their displayed text as
-/// [`crate::parse_parts`] reads them: a number in its shortest form (`1.10` reads `1.1`), a date as its serial number;
-/// a workbook's `_xHHHH_` escapes are decoded (`_x000D_` a carriage return, `_x005F_` a `_`).
-///
-/// # Errors
-///
-/// As [`table_columns`]: [`ImportError::LimitExceeded`] for an input above `limits.max_input_bytes` or too many rows,
-/// columns or too long a cell; [`ImportError::Malformed`] for a table without a header row, not UTF-8, not a workbook or
-/// without the named sheet; [`ImportError::Unsupported`] for a ZIP64 or encrypted workbook.
-pub fn read_sheet(
+/// The separator of a CSV and the rows of a table that hold something. The limits are applied here: the input size
+/// before anything is read, then the cells of a row and the bytes of a cell. A workbook's `_xHHHH_` escapes are decoded
+/// (`_x000D_` a carriage return, `_x005F_` a `_`).
+fn rows_of(
     bytes: &[u8],
     format: SourceFormat,
     sheet: Option<&str>,
     limits: &Limits,
-) -> Result<SheetTable, ImportError> {
-    let read = sheet_of(records_of(bytes, format, sheet, limits)?, limits)?;
-    Ok(SheetTable {
-        headers: read.headers.iter().map(|h| sheet_text(h, format)).collect(),
-        rows: read
-            .rows
-            .into_iter()
-            .map(|r| r.cells.iter().map(|c| sheet_text(c.text(), format)).collect())
-            .collect(),
-    })
-}
-
-/// Reads every record of a table in `format` whole: no header row and no cut to a header's
-/// width, so the round trip's key/value sheets (`_ew`, `_ew_base`) read with every cell. CSV, or the XLSX sheet named
-/// `sheet` (CSV has one table and ignores the name). Records without any text are left out as [`read_sheet`] leaves
-/// them out; a record has its cells as read (a workbook row ends at its last cell), each as [`read_sheet`] gives it.
-///
-/// # Errors
-///
-/// As [`read_sheet`], under the same limits: [`ImportError::LimitExceeded`] for an input above
-/// `limits.max_input_bytes`, more than `limits.max_table_rows` records, more than `limits.max_table_columns` cells in one or too long a cell;
-/// [`ImportError::Malformed`] for a table that is not UTF-8, not a workbook or without the named sheet;
-/// [`ImportError::Unsupported`] for a ZIP64 or encrypted workbook.
-pub fn read_rows(
-    bytes: &[u8],
-    format: SourceFormat,
-    sheet: &str,
-    limits: &Limits,
-) -> Result<Vec<Vec<String>>, ImportError> {
-    let records = records_of(bytes, format, Some(sheet), limits)?;
-    let mut out = Vec::new();
-    for (line, cells) in records {
-        let any = cells
-            .iter()
-            .any(|c| !c.text().trim().is_empty() || matches!(c, Cell::Error(_)));
-        if !any {
-            continue;
+) -> Result<(Option<char>, Vec<TableRow>), ImportError> {
+    check_size(bytes, limits)?;
+    let (separator, records) = match format {
+        SourceFormat::Csv => {
+            let (separator, records) = csv_records(bytes, limits)?;
+            (Some(separator), records)
         }
-        if out.len() >= max_rows(limits) {
-            return Err(too_many(ew_interop_api::LimitWhat::RowCount, max_rows(limits)));
+        SourceFormat::Xlsx => (None, crate::xlsx::read(bytes, sheet, limits)?),
+    };
+    let mut rows = Vec::new();
+    for (line, mut cells) in records {
+        let holds = |c: &Cell| !c.text().trim().is_empty() || matches!(c, Cell::Error(_));
+        if !cells.iter().any(holds) {
+            continue;
         }
         if cells.len() > max_columns(limits) {
             return Err(too_many(
@@ -467,7 +378,7 @@ pub fn read_rows(
         }
         if cells
             .iter()
-            .any(|c| c.text().len() > limits.max_text_bytes as usize)
+            .any(|c| c.shown().len() > limits.max_text_bytes as usize)
         {
             return Err(ImportError::LimitExceeded {
                 say: ew_interop_api::RefuseSay::LimitCell {
@@ -477,9 +388,133 @@ pub fn read_rows(
                 .into(),
             });
         }
-        out.push(cells.iter().map(|c| sheet_text(c.text(), format)).collect());
+        if format == SourceFormat::Xlsx {
+            for cell in &mut cells {
+                let (Cell::Text(t) | Cell::Error(t)) = cell;
+                if t.contains("_x") {
+                    *t = decode_escapes(t);
+                }
+            }
+        }
+        rows.push(TableRow { line, cells });
     }
-    Ok(out)
+    Ok((separator, rows))
+}
+
+/// Every row of a table in `format` that holds something, with its line: CSV, or the XLSX sheet named `sheet` (the
+/// first when `None`; a CSV has one table and takes no name). No header and no cut to one, so the round trip's
+/// key/value sheets (`_ew`, `_ew_base`) read with every cell; a workbook row ends at its last cell.
+///
+/// # Errors
+///
+/// [`ImportError::LimitExceeded`] for an input above `limits.max_input_bytes`, more than `limits.max_table_rows` rows,
+/// more than `limits.max_table_columns` cells in one or too long a cell; [`ImportError::Malformed`] for a table that is
+/// not UTF-8, not a workbook or without the named sheet; [`ImportError::Unsupported`] for a ZIP64 or encrypted
+/// workbook.
+pub fn read_rows(
+    bytes: &[u8],
+    format: SourceFormat,
+    sheet: Option<&str>,
+    limits: &Limits,
+) -> Result<Vec<TableRow>, ImportError> {
+    let (_, rows) = rows_of(bytes, format, sheet, limits)?;
+    if rows.len() > max_rows(limits) {
+        return Err(too_many(ew_interop_api::LimitWhat::RowCount, max_rows(limits)));
+    }
+    Ok(rows)
+}
+
+/// Which of `rows` is the header: of the first [`HEADER_SEARCH`], the one that holds most of `names` (trimmed, case
+/// aside; the earliest on a tie); where none holds any, the first with more than half as many filled cells as the
+/// fullest of them, which passes over a title and still takes a header with an unnamed column.
+fn header_row(rows: &[TableRow], names: &[&str]) -> Option<usize> {
+    let head = &rows[..rows.len().min(HEADER_SEARCH)];
+    let fold = |t: &str| t.trim().to_lowercase();
+    let names: Vec<String> = names.iter().map(|n| fold(n)).filter(|n| !n.is_empty()).collect();
+    let held: Vec<usize> = head
+        .iter()
+        .map(|r| {
+            let cells: Vec<String> = r.cells.iter().map(|c| fold(c.shown())).collect();
+            names.iter().filter(|n| cells.contains(n)).count()
+        })
+        .collect();
+    let most = held.iter().copied().max()?;
+    if most > 0 {
+        return held.iter().position(|h| *h == most);
+    }
+    let filled: Vec<usize> = head
+        .iter()
+        .map(|r| r.cells.iter().filter(|c| !c.shown().trim().is_empty()).count())
+        .collect();
+    let fullest = filled.iter().copied().max()?;
+    filled.iter().position(|f| 2 * f > fullest)
+}
+
+/// Whether `row` is the header again.
+fn repeats(row: &TableRow, headers: &[String]) -> bool {
+    (0..row.cells.len().max(headers.len())).all(|i| {
+        row.cells.get(i).map_or("", |c| c.shown().trim()) == headers.get(i).map_or("", String::as_str)
+    })
+}
+
+/// Reads the table of a file: the rows [`read_rows`] reads, the header found among the first twenty and the rows below
+/// it. The header is the row that holds most of `names` (a column map's headers, or a reader's own column names); where
+/// no row holds one, or none is given, the first with more than half as many filled cells as the fullest, so that a
+/// title above the header is passed over. Cells are their displayed text: a number in its shortest form (`1.10` reads
+/// `1.1`), a date as its serial number.
+///
+/// # Errors
+///
+/// As [`read_rows`], the row limit for the rows below the header; [`ImportError::Malformed`] also for a table without a
+/// header row.
+pub fn read_sheet(
+    bytes: &[u8],
+    format: SourceFormat,
+    sheet: Option<&str>,
+    names: &[&str],
+    limits: &Limits,
+) -> Result<SheetTable, ImportError> {
+    let (separator, mut rows) = rows_of(bytes, format, sheet, limits)?;
+    let Some(at) = header_row(&rows, names) else {
+        return Err(malformed(ew_interop_api::RefuseSay::NoHeaderRow, None));
+    };
+    let below = rows.split_off(at + 1);
+    let header = &rows[at];
+    let headers: Vec<String> = header.cells.iter().map(|c| c.text().trim().to_owned()).collect();
+    if headers.iter().all(String::is_empty) {
+        return Err(malformed(
+            ew_interop_api::RefuseSay::HeaderRowEmpty,
+            Some(header.line),
+        ));
+    }
+    let mut data = Vec::new();
+    let mut overhang = 0;
+    for mut row in below {
+        if repeats(&row, &headers) {
+            continue;
+        }
+        if data.len() == max_rows(limits) {
+            return Err(too_many(ew_interop_api::LimitWhat::RowCount, max_rows(limits)));
+        }
+        if row.cells.len() > headers.len() {
+            if row.cells[headers.len()..]
+                .iter()
+                .any(|c| !c.text().trim().is_empty())
+            {
+                overhang += 1;
+            }
+            row.cells.truncate(headers.len());
+        }
+        row.cells.resize(headers.len(), Cell::Text(String::new()));
+        data.push(row);
+    }
+    Ok(SheetTable {
+        header_line: header.line,
+        separator,
+        headers,
+        rows: data,
+        overhang,
+    })
 }
 
 /// The names of the sheets of an XLSX workbook in workbook order, hidden sheets included.
@@ -497,95 +532,106 @@ pub fn sheet_names(bytes: &[u8], limits: &Limits) -> Result<Vec<String>, ImportE
 mod tests {
     use super::*;
 
-    /// A title line without a separator is passed over: the delimiter is the header line's.
-    #[test]
-    fn the_separator_skips_a_title_line() {
-        assert_eq!(csv_separator("Title\nA;B;C\n1;2;3\n"), ';');
-        assert_eq!(csv_separator("Title\nA,B,C\n"), ',');
-        assert_eq!(
-            csv_separator("A;B\n1,2,3,4\n"),
-            ';',
-            "the first line with a separator decides"
-        );
-    }
-
-    /// `read_rows` gives every record whole (no header, no cut to its width), text-free records
-    /// left out, under the same limits.
-    #[test]
-    fn read_rows_gives_every_record_whole() {
-        let rows = read_rows(
-            b"a,b\n\n1,2,3,4\n,\n5\n",
+    fn sheet(text: &str, names: &[&str]) -> Result<SheetTable, ImportError> {
+        read_sheet(
+            text.as_bytes(),
             SourceFormat::Csv,
-            "",
+            None,
+            names,
             &Limits::default(),
         )
-        .unwrap();
+    }
+
+    /// The header row and the lines of each shape of a file: the header's line and cells, and each row below it with its
+    /// line.
+    #[test]
+    fn the_header_row_and_the_lines_of_a_file() {
+        type Rows<'a> = &'a [(u32, &'a [&'a str])];
+        type Case<'a> = (&'a str, &'a str, &'a [&'a str], u32, &'a [&'a str], Rows<'a>);
+        let plain: Rows = &[(2, &["1", "2"])];
+        let below: Rows = &[(3, &["1", "2"])];
+        #[rustfmt::skip]
+        let cases: &[Case] = &[
+            ("the header on line 1", "a;b\n1;2\n", &[], 1, &["a", "b"], plain),
+            ("a title", "Parts list\na;b\n1;2\n", &[], 2, &["a", "b"], below),
+            ("a title with a comma", "Cabinet A, hall 2\na;b\n1;2\n", &[], 2, &["a", "b"], below),
+            ("a title with an inch mark", "Rack 19\" left\na;b\n1;2\n", &[], 2, &["a", "b"], below),
+            ("a title with a semicolon", "Hall 1; east\na,b\n1,2\n", &[], 2, &["a", "b"], below),
+            ("Excel's separator line", "sep=;\na;b\n1;2\n", &[], 2, &["a", "b"], below),
+            ("blank lines", "\na;b\n\n1;2\n\n3;4\n", &[], 2, &["a", "b"], &[(4, &["1", "2"]), (6, &["3", "4"])]),
+            ("a quoted line break", "a;b\n\"two\nlines\";1\n3;4\n", &[], 1, &["a", "b"],
+                &[(2, &["two\nlines", "1"]), (4, &["3", "4"])]),
+            ("a byte-order mark and commas", "\u{feff}a,b\r\n\"x; y\",\"say \"\"hi\"\"\"\r\n", &[], 1, &["a", "b"],
+                &[(2, &["x; y", "say \"hi\""])]),
+            ("a decimal comma", "a;b,c;d\n1;2,5;3\n", &[], 1, &["a", "b,c", "d"], &[(2, &["1", "2,5", "3"])]),
+            ("the header again", "a;b\n1;2\na;b\n3;4\n", &[], 1, &["a", "b"], &[(2, &["1", "2"]), (4, &["3", "4"])]),
+            ("trailing empty columns", "a;b;;\n1;2;;\n", &[], 1, &["a", "b", "", ""], &[(2, &["1", "2", "", ""])]),
+            ("a column without a name", "a;;c\n1;2;3\n", &[], 1, &["a", "", "c"], &[(2, &["1", "2", "3"])]),
+            ("only a header", "a;b\n", &[], 1, &["a", "b"], &[]),
+            ("a fuller title and the names", "List;-X1;;\nStrip;Terminal\n-X1;1\n", &["strip", "TERMINAL", ""], 2,
+                &["Strip", "Terminal"], &[(3, &["-X1", "1"])]),
+        ];
+        for (what, text, names, line, headers, rows) in cases {
+            let t = sheet(text, names).unwrap();
+            assert_eq!(
+                (t.header_line, &t.headers[..]),
+                (*line, &headers.map_owned()[..]),
+                "{what}"
+            );
+            let got: Vec<(u32, Vec<String>)> = t.text_rows();
+            let want: Vec<(u32, Vec<String>)> = rows.iter().map(|(l, c)| (*l, c.map_owned())).collect();
+            assert_eq!(got, want, "{what}");
+        }
         assert_eq!(
-            rows,
-            vec![
-                vec!["a".to_owned(), "b".to_owned()],
-                vec!["1".to_owned(), "2".to_owned(), "3".to_owned(), "4".to_owned()],
-                vec!["5".to_owned()],
-            ]
-        );
-        let small = Limits {
-            max_text_bytes: 2,
-            ..Limits::default()
-        };
-        assert_eq!(
-            read_rows(b"a\n123\n", SourceFormat::Csv, "", &small),
-            Err(ImportError::LimitExceeded {
-                say: ew_interop_api::RefuseSay::LimitCell {
-                    line: 2u32.into(),
-                    limit: 2u64.into()
-                }
-                .into()
-            })
+            sheet("\n\n;;\n", &[]),
+            Err(malformed(ew_interop_api::RefuseSay::NoHeaderRow, None))
         );
     }
 
-    /// `max_table_rows` records pass (there is no header row), the next one is refused.
+    trait Owned {
+        fn map_owned(&self) -> Vec<String>;
+    }
+
+    impl Owned for [&str] {
+        fn map_owned(&self) -> Vec<String> {
+            self.iter().map(|t| (*t).to_owned()).collect()
+        }
+    }
+
+    /// `max_table_rows` records pass (there is no header row), the next one is refused; too long a cell names its line,
+    /// and too large an input is refused unread.
     #[test]
     fn read_rows_takes_max_rows_records_and_refuses_one_more() {
         let limits = Limits {
             max_table_rows: 3,
             ..Limits::default()
         };
-        let read = |csv: &[u8]| read_rows(csv, SourceFormat::Csv, "", &limits).map(|rows| rows.len());
+        let read = |csv: &[u8]| read_rows(csv, SourceFormat::Csv, None, &limits).map(|rows| rows.len());
         assert_eq!(read(b"x\nx\nx\n"), Ok(3));
         assert_eq!(
             read(b"x\nx\nx\nx\n"),
             Err(ImportError::limit(ew_interop_api::LimitWhat::RowCount, 3))
         );
-    }
-
-    /// The workbook escapes decode left to right; a CSV keeps them.
-    #[test]
-    fn workbook_escapes_decode() {
-        assert_eq!(decode_escapes("a_x000D_\nb"), "a\r\nb");
-        assert_eq!(decode_escapes("_x005F_x0041_ and _x"), "_x0041_ and _x");
-        assert_eq!(decode_escapes("_x00zz_ _x0041"), "_x00zz_ _x0041");
-        assert_eq!(sheet_text("_x000D_", SourceFormat::Csv), "_x000D_");
-    }
-
-    /// A CSV reads as its header and its rows; an error value of a workbook reads empty (the `Cell` rule).
-    #[test]
-    fn read_sheet_gives_headers_and_cell_texts() {
-        let t = read_sheet(b"a;b\n1;\n\n3;x\n", SourceFormat::Csv, None, &Limits::default()).unwrap();
-        assert_eq!(
-            t,
-            SheetTable {
-                headers: vec!["a".into(), "b".into()],
-                rows: vec![vec!["1".into(), String::new()], vec!["3".into(), "x".into()]],
-            }
-        );
-        assert_eq!(Cell::Error("#N/A".into()).text(), "");
         let small = Limits {
+            max_text_bytes: 2,
+            ..Limits::default()
+        };
+        assert_eq!(
+            read_rows(b"a\n\n123\n", SourceFormat::Csv, None, &small),
+            Err(ImportError::LimitExceeded {
+                say: ew_interop_api::RefuseSay::LimitCell {
+                    line: 3u32.into(),
+                    limit: 2u64.into()
+                }
+                .into()
+            })
+        );
+        let tiny = Limits {
             max_input_bytes: 3,
             ..Limits::default()
         };
         assert_eq!(
-            read_sheet(b"a,b\n", SourceFormat::Csv, None, &small),
+            read_sheet(b"a,b\n", SourceFormat::Csv, None, &[], &tiny),
             Err(ImportError::limit(ew_interop_api::LimitWhat::InputSize, 3))
         );
         assert!(matches!(
@@ -594,8 +640,18 @@ mod tests {
         ));
     }
 
-    fn csv(text: &str) -> Result<Sheet, ImportError> {
-        read_csv(text.as_bytes(), &Limits::default())
+    /// The workbook escapes decode left to right; a CSV keeps them.
+    #[test]
+    fn workbook_escapes_decode() {
+        assert_eq!(decode_escapes("a_x000D_\nb"), "a\r\nb");
+        assert_eq!(decode_escapes("_x005F_x0041_ and _x"), "_x0041_ and _x");
+        assert_eq!(decode_escapes("_x00zz_ _x0041"), "_x00zz_ _x0041");
+        let rows = read_rows(b"_x000D_\n", SourceFormat::Csv, None, &Limits::default()).unwrap();
+        assert_eq!(rows[0].texts(), ["_x000D_"]);
+    }
+
+    fn csv(text: &str) -> Result<SheetTable, ImportError> {
+        sheet(text, &[])
     }
 
     /// The columns are the header row with the first non-empty value below each header.
@@ -606,7 +662,7 @@ mod tests {
             b"Hersteller; Artikel ;Notiz\nSchneider;;\n;A9F74210;x\n".to_vec(),
         )
         .unwrap();
-        let cols = table_columns(&input, None, &Limits::default()).unwrap();
+        let cols = table_columns(&input, None, &[], &Limits::default()).unwrap();
         let got: Vec<(&str, &str)> = cols
             .iter()
             .map(|c| (c.header.as_str(), c.sample.as_str()))
@@ -621,33 +677,9 @@ mod tests {
         );
         let empty = ew_interop_api::ImportInput::new("e.csv", b"\n\n".to_vec()).unwrap();
         assert!(matches!(
-            table_columns(&empty, None, &Limits::default()),
+            table_columns(&empty, None, &[], &Limits::default()),
             Err(ImportError::Malformed { .. })
         ));
-    }
-
-    fn texts(s: &Sheet) -> Vec<Vec<&str>> {
-        s.rows
-            .iter()
-            .map(|r| r.cells.iter().map(Cell::text).collect())
-            .collect()
-    }
-
-    #[test]
-    fn the_separator_comes_from_the_header_line() {
-        let s = csv("a;b,c;d\n1;2,5;3\n").unwrap();
-        assert_eq!(s.headers, ["a", "b,c", "d"]);
-        assert_eq!(texts(&s), [["1", "2,5", "3"]]);
-        let s = csv("\u{feff}a,b\r\n\"x, y\",\"say \"\"hi\"\"\"\r\n").unwrap();
-        assert_eq!(s.headers, ["a", "b"]);
-        assert_eq!(texts(&s), [["x, y", "say \"hi\""]]);
-    }
-
-    #[test]
-    fn quoted_fields_span_lines_and_rows_keep_their_line() {
-        let s = csv("a,b\n\n1,\"two\nlines\"\n3\n").unwrap();
-        assert_eq!(texts(&s), [vec!["1", "two\nlines"], vec!["3", ""]]);
-        assert_eq!(s.rows.iter().map(|r| r.line).collect::<Vec<_>>(), [3, 5]);
     }
 
     #[test]
@@ -666,7 +698,7 @@ mod tests {
             ))
         );
         assert_eq!(
-            read_csv(b"a,b\n\xff,1\n", &Limits::default()),
+            read_rows(b"a,b\n\xff,1\n", SourceFormat::Csv, None, &Limits::default()),
             Err(malformed(ew_interop_api::RefuseSay::TableNotUtf8, Some(2)))
         );
         assert_eq!(
@@ -678,7 +710,10 @@ mod tests {
     #[test]
     fn cells_beyond_the_header_are_counted_not_read() {
         let s = csv("a,b\n1,2,3\n4\n").unwrap();
-        assert_eq!(texts(&s), [["1", "2"], ["4", ""]]);
+        assert_eq!(
+            s.rows.iter().map(TableRow::texts).collect::<Vec<_>>(),
+            [["1", "2"], ["4", ""]]
+        );
         assert_eq!(s.overhang, 1);
     }
 
@@ -687,7 +722,12 @@ mod tests {
         assert_eq!(SourceFormat::detect(b"PK\x03\x04rest"), SourceFormat::Xlsx);
         assert_eq!(SourceFormat::detect(b"a,b\n"), SourceFormat::Csv);
         assert!(matches!(
-            read_xlsx(b"PK\x03\x04 not a zip", None, &Limits::default()),
+            read_rows(
+                b"PK\x03\x04 not a zip",
+                SourceFormat::Xlsx,
+                None,
+                &Limits::default()
+            ),
             Err(ImportError::Malformed { .. })
         ));
     }

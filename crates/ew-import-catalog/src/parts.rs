@@ -24,7 +24,7 @@ use serde_json::{Map, Value, json};
 use sha2::Digest;
 
 use crate::map::{ColumnMap, Member};
-use crate::table::{self, Cell, Sheet, SourceFormat};
+use crate::table::{self, Cell, SheetTable, SourceFormat};
 
 /// What a source knows of a part laid over the part the target holds of its maker and number ([`Lay`]).
 #[derive(Clone, PartialEq, Debug)]
@@ -901,7 +901,7 @@ fn candidates(pn: &str) -> Vec<String> {
 
 /// The columns of the sheet each mapped member reads, with the report entries of unmapped and missing columns.
 fn bind(
-    sheet: &Sheet,
+    sheet: &SheetTable,
     map: &ColumnMap,
     file: &str,
     report: &mut ImportReport,
@@ -1011,7 +1011,7 @@ fn bind(
 
 /// One row's values by member, cleaned; an error cell of a mapped column rejects the row.
 fn values(
-    row: &table::Row,
+    row: &table::TableRow,
     bound: &[(Member, usize)],
     headers: &[String],
 ) -> Result<BTreeMap<Member, String>, RowRefusal> {
@@ -1211,17 +1211,9 @@ pub fn parse_parts_built(
 ) -> Result<PartsImport, ImportError> {
     let bytes = input.bytes();
     let size = bytes.len() as u64;
-    if size > target.limits.max_input_bytes {
-        return Err(ImportError::limit(
-            ew_interop_api::LimitWhat::InputSize,
-            target.limits.max_input_bytes,
-        ));
-    }
     let format = SourceFormat::detect(bytes);
-    let sheet = match format {
-        SourceFormat::Csv => table::read_csv(bytes, &target.limits)?,
-        SourceFormat::Xlsx => table::read_xlsx(bytes, map.sheet.as_deref(), &target.limits)?,
-    };
+    let names: Vec<&str> = map.columns().map(|(_, header)| header).collect();
+    let sheet = table::read_sheet(bytes, format, map.sheet.as_deref(), &names, &target.limits)?;
     let file = input.name().to_owned();
     let mut report = ImportReport::new(
         IMPORTER_ID,
