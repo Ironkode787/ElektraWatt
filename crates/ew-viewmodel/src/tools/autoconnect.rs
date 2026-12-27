@@ -851,6 +851,9 @@ mod tests {
             ("24V", typed("230VAC", false, PotentialType::L), false),
             ("24VDC", named("24VAC", false), false),
             ("24V", named("0V", false), false),
+            // Above 60 V a V alone is a phase: a transformer's primary pin goes on L1 and not on a DC pole.
+            ("230V", named("L1", false), true),
+            ("230V", named("L+", false), false),
         ] {
             let mut t = tables();
             let mut target = cp(1, (0, 10 * G), Dir::Up, "-F1:1");

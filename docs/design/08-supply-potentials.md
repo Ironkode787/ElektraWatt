@@ -311,12 +311,13 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
    name of a type and a voltage. Every name the second makes, the first reads as the type it was made of. A voltage is a
    conductor's where nothing or digits follow the V and no minus stands before it (`24V1` and `0V1` are read, `-24V` and
    `24V/102S2:14` are not). An earth's word before a conductor's name (`PE-0VDC`, `PE-N`) names what runs between the
-   two and says nothing.
+   two and says nothing. A voltage with a V alone, without AC, DC or a sign, is direct current up to and including
+   60 V and a phase's alternating current above it (`48V` is L+, `230V` is L).
 
    | Type | The name made, with a voltage | without one | Names read as it |
    |---|---|---|---|
-   | L+ | `<n>V`: `24V`, `12V` | `L+` | `L+`, `<n>V`, `+<n>V`, `<n>VDC` |
-   | L | `<n>VAC`: `24VAC`, `230VAC` | `L` | `L`, `<n>VAC` |
+   | L+ | `<n>V` up to 60 V, `<n>VDC` above: `24V`, `110VDC` | `L+` | `L+`, `<n>V` up to 60 V, `+<n>V`, `<n>VDC` |
+   | L | `<n>VAC`: `24VAC`, `230VAC` | `L` | `L`, `<n>VAC`, `<n>V` above 60 V |
    | M | `0V` | `0V` | `M`, `0V`, `0VDC`, a 0 V not said to be AC |
    | L− | `L-` | `L-` | `L-` |
    | L1, L2, L3, N, PE, PEN, FE | the type's word | the same | the type's word |

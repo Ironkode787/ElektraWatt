@@ -56,6 +56,9 @@ pub(crate) fn output_voltage(q: &Q, device: Id<Device>) -> Option<Dec3> {
 /// A voltage in V, and its AC or DC where that is said.
 type Stated = (Dec3, Option<AcDc>);
 
+/// The highest voltage in V that names a conductor of direct current by a V alone (`24V`, `60V`; `230V` is a phase).
+const HIGHEST_BARE_DC: Dec3 = Dec3(60_000);
+
 /// The voltage `word` states: its number in V, AC or DC where it says one (a sign says DC), and what is left after them.
 /// The one reader of a voltage in a name. `None` where it states none.
 fn voltage_in(word: &str) -> Option<(Dec3, Option<AcDc>, &str)> {
@@ -131,11 +134,13 @@ fn conductor_of_word(word: &str) -> Option<(PotentialType, Option<(Dec3, AcDc)>)
             if word.starts_with('-') || !rest.bytes().all(|b| b.is_ascii_digit()) {
                 return None;
             }
-            return match (value == Dec3::ZERO, current) {
-                (true, Some(AcDc::Ac)) => None,
-                (true, _) => Some((M, None)),
-                (false, Some(AcDc::Ac)) => Some((L, Some((value, AcDc::Ac)))),
-                (false, _) => Some((LPlus, Some((value, AcDc::Dc)))),
+            // A V alone says no current: direct up to the highest such voltage, alternating (a phase) above it.
+            let mains = current.is_none() && value > HIGHEST_BARE_DC;
+            return match (value == Dec3::ZERO, mains || current == Some(AcDc::Ac)) {
+                (true, true) => None,
+                (true, false) => Some((M, None)),
+                (false, true) => Some((L, Some((value, AcDc::Ac)))),
+                (false, false) => Some((LPlus, Some((value, AcDc::Dc)))),
             };
         }
     };
@@ -148,6 +153,7 @@ pub fn name_of_conductor(ptype: &PotentialType, voltage: Option<Dec3>) -> Option
     use PotentialType::{Fe, L, L1, L2, L3, LMinus, LPlus, M, N, Pe, Pen};
     let voltage = voltage.filter(|v| *v > Dec3::ZERO);
     let word = match (ptype, voltage) {
+        (LPlus, Some(v)) if v > HIGHEST_BARE_DC => return Some(format!("{v}VDC")),
         (LPlus, Some(v)) => return Some(format!("{v}V")),
         (L, Some(v)) => return Some(format!("{v}VAC")),
         (LPlus, None) => "L+",
@@ -668,6 +674,15 @@ mod tests {
                 Some((LPlus, Some((Dec3(3300), AcDc::Dc)))),
             ),
             ("230VAC", pin_ac(230), ac(230)),
+            // A V alone is direct current up to 60 V and a phase above it; a sign, AC and DC still say which.
+            ("60V", pin(60), dc(60)),
+            ("61V", pin(61), ac(61)),
+            ("110V", pin(110), ac(110)),
+            ("230V", pin(230), ac(230)),
+            ("400V-2", pin(400), ac(400)),
+            ("+230V", pin_dc(230), dc(230)),
+            ("230 V DC", pin_dc(230), dc(230)),
+            ("24VAC", pin_ac(24), ac(24)),
             // A pin states a voltage here, and no type of a conductor fits.
             ("24V'", pin(24), None),
             ("24V~", pin(24), None),
@@ -707,7 +722,15 @@ mod tests {
         for (ptype, voltage, made, states) in [
             (LPlus, Some(v(24)), "24V", Some((v(24), AcDc::Dc))),
             (LPlus, Some(Dec3(3300)), "3.3V", Some((Dec3(3300), AcDc::Dc))),
+            (LPlus, Some(v(48)), "48V", Some((v(48), AcDc::Dc))),
+            (LPlus, Some(v(60)), "60V", Some((v(60), AcDc::Dc))),
+            (LPlus, Some(v(61)), "61VDC", Some((v(61), AcDc::Dc))),
+            (LPlus, Some(v(110)), "110VDC", Some((v(110), AcDc::Dc))),
+            (LPlus, Some(v(230)), "230VDC", Some((v(230), AcDc::Dc))),
             (LPlus, None, "L+", None),
+            (L, Some(v(24)), "24VAC", Some((v(24), AcDc::Ac))),
+            (L, Some(v(60)), "60VAC", Some((v(60), AcDc::Ac))),
+            (L, Some(v(110)), "110VAC", Some((v(110), AcDc::Ac))),
             (L, Some(v(230)), "230VAC", Some((v(230), AcDc::Ac))),
             (L, None, "L", None),
             (M, Some(v(24)), "0V", None),

@@ -336,6 +336,26 @@ fn own_names_fill_the_rows_and_what_is_typed_stays() {
     s.shutdown();
 }
 
+/// A name with a V alone is direct current up to 60 V and a phase above it; a name that says DC keeps saying it.
+#[test]
+fn a_name_of_a_mains_voltage_is_read_as_alternating_current() {
+    let tmp = Tmp::new("supply-mains");
+    let mut s = project(&tmp);
+    done(&mut s, "supply.place", json!({}));
+    s.set_form_field("system", "supply_own");
+    s.set_form_field("names", "230V, 400V, 60V, 110VDC");
+    assert_eq!(
+        rows(&s),
+        [
+            ["230V", "l", "230 V AC"],
+            ["400V", "l", "400 V AC"],
+            ["60V", "l_plus", "60 V DC"],
+            ["110VDC", "l_plus", "110 V DC"],
+        ]
+    );
+    s.shutdown();
+}
+
 /// A pole of a direct current alone (0 V, the only conductor of a supply that comes in on another page) starts with a
 /// direct voltage, by the terminal's designation, by Names and by a name typed in the row; beside a phase or with a
 /// voltage typed the form's stays.
