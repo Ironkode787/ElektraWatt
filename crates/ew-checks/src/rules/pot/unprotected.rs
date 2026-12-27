@@ -25,7 +25,6 @@ pub const UNPROTECTED_INFEED: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-POT-025: the wires of a mains or a control circuit that a supply reaches before any protective device, over a device

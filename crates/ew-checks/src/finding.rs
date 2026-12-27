@@ -317,16 +317,8 @@ impl Finding {
     /// The canonical order (doc 15 §3.9): the code, then the printed subject in natural order (then by
     /// bytes), then the message, and only then the fingerprint and the rule. Findings of one code thus print in an
     /// order that follows the project's content: the fingerprint follows record IDs, which are random in a new
-    /// project, so it decides only between two findings that print alike.
-    pub fn order_cmp(&self, other: &Finding) -> std::cmp::Ordering {
-        self.order_by(
-            &(self.subject_english(), self.message()),
-            other,
-            &(other.subject_english(), other.message()),
-        )
-    }
-
-    /// [`order_cmp`](Self::order_cmp) with the two subjects and messages rendered in en-GB.
+    /// project, so it decides only between two findings that print alike. The caller gives both subjects and
+    /// messages rendered in en-GB.
     fn order_by(
         &self,
         (subject, message): &(String, String),
@@ -344,7 +336,7 @@ impl Finding {
     }
 }
 
-/// Sorts findings in the canonical order ([`Finding::order_cmp`]), each subject and message rendered once, and drops
+/// Sorts findings in the canonical order (doc 15 §3.9), each subject and message rendered once, and drops
 /// exact duplicates.
 pub fn sort_findings(findings: &mut Vec<Finding>) {
     let mut keyed: Vec<((String, String), Finding)> = findings

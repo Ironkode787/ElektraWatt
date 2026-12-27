@@ -318,7 +318,7 @@ type SlottedBox = (Arc<Representation>, ew_derive::SlotFrame, std::ops::Range<us
 
 /// The slotted boxes of valve terminal `terminal` (`BoxSpec.slots`) in ID order: each representation with its frame
 /// on its page and the cells its part holds (`ew_derive::part_cells`: a terminal drawn in parts), each cell as wide
-/// as the valve drawn in it on that page needs (`ew_derive::box_frame`, as the transaction holds it).
+/// as the valve drawn in it on that page needs (`ew_derive::box_part_frame`, as the transaction holds it).
 pub(super) fn slotted_boxes(
     tx: &mut TxBuilder<'_>,
     terminal: Id<Device>,

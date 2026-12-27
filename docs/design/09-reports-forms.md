@@ -439,8 +439,8 @@ whatever row the page starts with, so that its tab and the contents read it.
   902.2 and 902.3 where a drawn page is 902.1. A drawn page made later at one of its folios is not refused; the legend
   moves on to the next free run. Another block's pages at the same folios collide as any two blocks' do (EW-CORE-022).
   A legend whose layout page is gone has no pages (the link cascades, so only a file edited by hand holds one).
-- **Page counts.** `{block.page_count}` is filled after the block is paginated, since row heights do not depend on
-  it. Only the TOC's row count depends on its own page count; that fixpoint is settled inside `page_order` (§3.1).
+- **Page counts.** Row heights do not depend on the page count. Only the TOC's row count depends on its own page
+  count; that fixpoint is settled inside `page_order` (§3.1).
 - Generated pages are `GeneratedPage { id: v5(block, index), block, folio, title, rows: Range, group, form, note,
   printed }`. They are read-only on the canvas (FR-PAG-002).
 - **Placeholders, layouts and form chains**. A

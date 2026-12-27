@@ -80,19 +80,6 @@ impl LibraryInfo {
     }
 }
 
-/// A fault-injection point of [`Registry::write`] (doc 05 §5.6's harness for the library writer): the write stops
-/// there as a killed process would, leaving the files as they are, the lock included.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum WriteFault {
-    /// After every changed shard is in place, before the manifest is written.
-    AfterShards,
-    /// After the new manifest's temporary file is written, before its rename.
-    BeforeManifestRename,
-    /// After the manifest's rename (the write has committed), the search index's update fails; the write reports it
-    /// in [`WriteReport::index_error`] and releases the lock as usual.
-    Reindex,
-}
-
 /// The lines a write brings, by shard and item: the item's version and line, `None` for an item taken out.
 type Incoming = BTreeMap<ShardKey, BTreeMap<Uuid, Option<(String, String)>>>;
 
@@ -202,9 +189,7 @@ pub struct Registry {
     starter: BTreeMap<Uuid, LibDocument>,
     index: Mutex<Index>,
     me: Identity,
-    policy: LockPolicy,
     limits: Limits,
-    fault: Option<WriteFault>,
     findings: Vec<String>,
     held_locks: BTreeSet<PathBuf>,
     /// The records files read so far, by library and path, with the manifest hash they were read under
@@ -692,9 +677,7 @@ impl Registry {
             starter: starter_docs,
             index: Mutex::new(index),
             me: Identity::current(concat!("ElektraWatt ", env!("CARGO_PKG_VERSION"))),
-            policy: LockPolicy::default(),
             limits,
-            fault: None,
             findings,
             held_locks: BTreeSet::new(),
             parsed: Mutex::new(BTreeMap::new()),
@@ -929,16 +912,6 @@ impl Registry {
         self.index().counts()
     }
 
-    /// Sets the lock timing (`lock.stale_after`, the takeover's settle wait).
-    pub fn set_lock_policy(&mut self, policy: LockPolicy) {
-        self.policy = policy;
-    }
-
-    /// Arms (or, with `None`, disarms) a fault of the next writes: the fault-injection harness of IX-2.
-    pub fn set_write_fault(&mut self, fault: Option<WriteFault>) {
-        self.fault = fault;
-    }
-
     fn lib(&self, id: Uuid) -> Option<&Lib> {
         self.libs.iter().find(|l| l.info.id == id)
     }
@@ -1094,7 +1067,7 @@ impl Registry {
             return Err(LibraryError::ReadOnly);
         }
         let dir = lib.dir().ok_or(LibraryError::ReadOnly)?.to_path_buf();
-        lock::take_over(&dir, &self.me, &self.policy)?;
+        lock::take_over(&dir, &self.me, &LockPolicy::default())?;
         self.held_locks.insert(dir);
         Ok(())
     }
@@ -1170,13 +1143,11 @@ impl Registry {
     /// [`Registry::write`]'s and [`Registry::remove`]'s step under the library's lock.
     fn write_lines(&mut self, i: usize, dir: &Path, incoming: Incoming) -> Result<WriteReport, LibraryError> {
         let dir = dir.to_path_buf();
-        lock::acquire(&dir, &self.me, &self.policy)?;
+        lock::acquire(&dir, &self.me, &LockPolicy::default())?;
         self.held_locks.insert(dir.clone());
         let result = self.write_locked(i, &dir, incoming);
-        if !matches!(result, Err(LibraryError::Io(ref m)) if m.starts_with("injected fault")) {
-            let _ = lock::release(&dir, &self.me);
-            self.held_locks.remove(&dir);
-        }
+        let _ = lock::release(&dir, &self.me);
+        self.held_locks.remove(&dir);
         result
     }
 
@@ -1284,9 +1255,6 @@ impl Registry {
             write_replacing(&full, bytes).map_err(io)?;
             report.written.push(path.clone());
         }
-        if self.fault == Some(WriteFault::AfterShards) {
-            return Err(LibraryError::Io("injected fault after the shards".into()));
-        }
         let mut manifest = base.clone();
         manifest.generation = generation;
         for p in &replaced {
@@ -1303,11 +1271,6 @@ impl Registry {
             &std::fs::OpenOptions::new(),
         )
         .map_err(io)?;
-        if self.fault == Some(WriteFault::BeforeManifestRename) {
-            return Err(LibraryError::Io(
-                "injected fault before the manifest's rename".into(),
-            ));
-        }
         staged.commit().map_err(io)?;
         report.generation = generation;
         report.written.push(MANIFEST.to_owned());
@@ -1317,13 +1280,8 @@ impl Registry {
         lib.info.generation = generation;
         lib.manifest = Some(manifest);
         // The write has committed: an index failure is reported with it, not as the write's error.
-        let indexed = if self.fault == Some(WriteFault::Reindex) {
-            Err(LibraryError::Index("injected fault in the reindex".into()))
-        } else {
-            let state = self.index().state(self.libs[i].info.id);
-            state.and_then(|state| self.reindex_lib(i, state, &BTreeMap::new()))
-        };
-        if let Err(e) = indexed {
+        let state = self.index().state(self.libs[i].info.id);
+        if let Err(e) = state.and_then(|state| self.reindex_lib(i, state, &BTreeMap::new())) {
             report.index_error = Some(e.to_string());
         }
         Ok(report)

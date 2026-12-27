@@ -12,7 +12,7 @@ use ew_ids::Id;
 use ew_schema::{AddrValue, BusPort, BusSystem, Function, FunctionKind, Kind, NetAddress, OnOff, PortRole};
 
 use crate::finding::{Finding, QuickFix, Severity, Target};
-use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
+use crate::rule::{Modes, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 use crate::rules::Named;
 use crate::rules::term::full_tag;
 
@@ -91,7 +91,6 @@ pub const BUS_ADDRESS: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Lnet,
     supersedes: &["EW-CORE-044"],
-    release: Release::Mvp,
 };
 
 /// EW-BUS-001: over the ports of the logical net (`net_members(lnet)`), one finding per port whose station address
@@ -303,7 +302,6 @@ pub const TERMINATION: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Pnet,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// The terminating element an end claims, walking inward from it: the index into the segment's functions.
@@ -473,7 +471,6 @@ pub const OWN_BUS_SYMBOL: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-BUS-011: a part the project holds whose own bus symbol (`Part.bus_symbol`, held too) lacks a socket of its network

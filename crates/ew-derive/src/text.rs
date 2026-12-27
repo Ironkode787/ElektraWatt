@@ -133,12 +133,6 @@ pub fn iec_colour_named(word: &str) -> Option<ew_schema::IecColour> {
     })
 }
 
-/// The localisation key of an IEC 60757 colour code (`"BK"` → `"colour-bk"`), or `None` for any other code.
-pub fn iec_colour_key(code: &str) -> Option<&'static str> {
-    let c: ew_schema::IecColour = code.parse().ok()?;
-    Some(iec_colour_word(c).key())
-}
-
 /// A company colour code's declaration: its IEC 60757 base and its shade (`dark`, `light`).
 type Declared = (ew_schema::IecColour, Option<String>);
 
@@ -1351,13 +1345,6 @@ pub fn record_name(kind: Kind) -> Text {
     name
 }
 
-/// A record kind's name in the plural (`devices`, `structure nodes`): what a heading of many shows, with the capital it
-/// needs.
-pub fn record_names(kind: Kind) -> Text {
-    let [_, _, names] = record_words(Some(kind));
-    names
-}
-
 /// The words of the record kind named `name` (`potential_def`), as [`record_words`] holds them; a name no kind has is
 /// an item.
 pub fn record_words_named(name: &str) -> [Text; 3] {
@@ -1365,7 +1352,7 @@ pub fn record_words_named(name: &str) -> [Text; 3] {
 }
 
 /// The three forms of a record kind's words, with its article, its name and its plural: the one table ([`record`],
-/// [`record_name`], [`record_names`]).
+/// [`record_name`], [`record_words_named`]).
 fn record_words(kind: Option<Kind>) -> [Text; 3] {
     match kind {
         Some(Kind::Project) => [

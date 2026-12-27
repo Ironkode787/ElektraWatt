@@ -25,7 +25,7 @@ use ew_rds::Aspect;
 use ew_schema::{ConnectionKind, Device, Function, Kind, Page, TagScheme};
 
 use crate::finding::{Finding, Severity, Target};
-use crate::rule::{Modes, Need, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind, Touched};
+use crate::rule::{Modes, Need, Rule, RuleKind, RuleMeta, Scope, ScopeKind, Touched};
 use crate::rules::Named;
 use crate::rules::term::full_tag;
 
@@ -40,7 +40,6 @@ pub const RULE_NOT_EVALUATED: RuleMeta = RuleMeta {
     release_severity: Some(Severity::Error),
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-CORE-083: a rule that could not be evaluated (FR-CHK-047). The shipped Rust rules have no operation limit, no
@@ -76,7 +75,6 @@ pub const NOT_JUDGED: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-CORE-086: where the check cannot judge for want of a datum of the project ([`Need`]), it says so, with what to

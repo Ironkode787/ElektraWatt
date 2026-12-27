@@ -1407,11 +1407,7 @@ fn a_wider_valve_chosen_on_its_device_is_seated_and_its_neighbours_move() {
     s.undo(&ew_api::Origin::Gui).expect("undo the 5/2 valve");
     s.undo(&ew_api::Origin::Gui).expect("undo the 5/3 valve");
     let now = s.world().model;
-    assert!(
-        now.content_eq(&start),
-        "two Undos give the start back: {:?}",
-        now.content_diff(&start)
-    );
+    assert!(now.content_eq(&start), "two Undos give the start back");
 }
 
 /// N-FL-1 (d) on a stand-alone valve: a 5/2 valve with a tube at every port, given a 3/2 valve on its device (Choose

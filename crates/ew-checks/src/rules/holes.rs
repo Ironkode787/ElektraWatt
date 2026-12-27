@@ -16,7 +16,7 @@ use ew_units::Nm;
 
 use super::layout::{device_name, mount_of, part_name, realised_part, shown, surface_words};
 use crate::finding::{Finding, QuickFix, Severity, Target};
-use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
+use crate::rule::{Modes, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 
 /// The web between two holes when the workshop sets none (doc 12 §10.5; the program's assumption): 5 mm.
 pub const DEFAULT_WEB: Nm = Nm(5_000_000);
@@ -113,7 +113,6 @@ pub const HOLES_TOO_CLOSE: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-LAY-012: on every surface, two holes whose edges are closer than the workshop's web between holes (form
@@ -207,7 +206,6 @@ pub const HOLES_NOT_KNOWN: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-LAY-017: a part placed in a cut-out or screwed to a surface whose `mech.holes` is empty, once per part with its
@@ -351,7 +349,6 @@ pub const CABLE_GLAND: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-LAY-018: a cable that leaves a cabinet whose gland is not placed (form `unplaced`), whose gland is not known

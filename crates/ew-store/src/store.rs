@@ -231,8 +231,6 @@ pub struct OpenReport {
     pub removed: Vec<String>,
     /// A leftover journal of another session (doc 05 §8.3).
     pub recovery: Option<RecoveryInfo>,
-    /// Whether unsaved changes are crash-protected (a journal is open).
-    pub journaled: bool,
     /// The older format the project was migrated from in memory ([`FormatAccess::Migrate`]); its first
     /// save needs [`Store::confirm_upgrade`].
     pub migrated_from: Option<String>,

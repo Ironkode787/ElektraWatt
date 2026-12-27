@@ -106,11 +106,6 @@ impl HistoryEntry {
         self.tx.exposure
     }
 
-    /// The number of ops of the step.
-    pub fn op_count(&self) -> usize {
-        self.tx.ops.len()
-    }
-
     /// The records the step changes: change kind, key and changed member paths (no row values, F9).
     pub fn changes(&self) -> Result<ModelDiff, CmdError> {
         ModelDiff::of_ops(&self.tx.ops)

@@ -8,7 +8,7 @@ use ew_derive::{AirRows, Q, litres, newtons};
 use ew_schema::Kind;
 
 use crate::finding::{Finding, Severity, Target};
-use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
+use crate::rule::{Modes, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 use crate::rules::device_tag;
 use crate::rules::term::full_tag;
 
@@ -31,7 +31,6 @@ pub const LOAD_SHARE: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-FL-018 (doc 11 §5.7 rule 5): an actuator whose load is above the project's warning share of its advancing force,
@@ -82,7 +81,6 @@ pub const UNIT_FLOW: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-FL-019 (doc 11 §5.7 rule 10): an air-preparation unit that passes more air than its nominal flow, the leakage
@@ -136,7 +134,6 @@ pub const VALVE_FLOW: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-FL-020 (doc 11 §5.7 rule 12): a valve that drives an actuator whose nominal flow is below the flow the actuator's

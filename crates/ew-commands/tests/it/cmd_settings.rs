@@ -178,12 +178,12 @@ fn settings_set_null_removes_and_equal_values_change_nothing() {
     assert!(stored(&e, "numbering").is_some());
     // the same value again: nothing to do
     let p = e.preview(&set("numbering", numbering())).unwrap();
-    assert_eq!(p.op_count(), 0);
+    assert!(p.diff().is_empty());
     commit(&mut e, &set("numbering", Value::Null));
     assert_eq!(stored(&e, "numbering"), None);
     // null on an absent member: nothing to do
     let p = e.preview(&set("numbering", Value::Null)).unwrap();
-    assert_eq!(p.op_count(), 0);
+    assert!(p.diff().is_empty());
 }
 
 /// `text_styles` replaces the typed member as a whole in one undo step, `{}`

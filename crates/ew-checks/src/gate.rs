@@ -95,7 +95,7 @@ pub struct PackVersion {
 }
 
 /// The canonical text of a shipped pack's definition: one line per registered rule of the pack, in rule-ID order, with
-/// every member of its metadata (ID, code, kind, modes, severities, scope, release, supersessions, title), then each
+/// every member of its metadata (ID, code, kind, modes, severities, scope, supersessions, title), then each
 /// data table the pack's rules read, as a `data <file> <bytes>` line followed by the file's text. `None` for a pack
 /// this build does not ship.
 pub fn pack_definition(pack: &str) -> Option<String> {
@@ -120,14 +120,13 @@ pub fn pack_definition(pack: &str) -> Option<String> {
         .filter_map(|(on, c)| on.then_some(*c))
         .collect();
         out.push_str(&format!(
-            "rule {} {} {} {letters} {} {} {} {} [{}] {}\n",
+            "rule {} {} {} {letters} {} {} {} [{}] {}\n",
             m.id,
             m.code,
             m.kind.name(),
             m.severity.name(),
             m.release_severity.map_or("-", Severity::name),
             m.scope.name(),
-            m.release.name(),
             m.supersedes.join(","),
             m.title(),
         ));

@@ -98,7 +98,6 @@ fn the_sample_page_order_includes_the_generated_pages_with_three_toc_pages() {
     assert_eq!(order.generated(toc3).map(|g| g.rows.clone()), Some(46..n));
     let g = order.generated(toc1).unwrap();
     assert_eq!(g.id, v5::report_page_id(toc, 0));
-    assert_eq!(g.page_count, 3);
 
     // Prev/Next run through the generated pages (FR-PAG-013): 1 has no Prev, the valve terminal's configuration 933
     // no Next.
@@ -167,8 +166,7 @@ fn the_toc_pages_take_the_structure_all_drawn_pages_share() {
 #[test]
 fn a_q_without_the_report_engine_has_no_generated_pages() {
     let s = common::sample();
-    let mut q = Q::new(&s.world().model);
-    assert!(!q.has_report_pages());
+    let q = Q::new(&s.world().model);
     let order = q.get::<PageOrder>(());
     assert!(order.entries.iter().all(|e| e.origin != Origin::Generated));
     // One TOC page would suffice.
@@ -247,7 +245,6 @@ impl ReportPagesProvider for Scripted {
                 rows: 0..0,
                 group: None,
                 form: b.form,
-                page_count: count,
                 note: None,
                 printed: true,
             })
@@ -337,7 +334,6 @@ fn installing_the_report_engine_discards_values_cached_without_it() {
     assert_eq!(q.get::<PageOrder>(()).len(), PAGES_WITHOUT_REPORTS);
     // The provider is configuration: installing it late must not leave the provider-less order cached.
     let mut q = q.with_report_pages(ew_reports::engine());
-    assert!(q.has_report_pages());
     assert_eq!(q.diagnostics().cached("page_order"), 0);
     assert_eq!(*q.get::<PageOrder>(()), *s.query().get::<PageOrder>(()));
 }
@@ -352,8 +348,7 @@ fn the_page_order_reads_only_through_tracked_queries() {
     let reads = rec.reads();
     assert!(!reads.is_empty());
     // Every model read of the evaluation, the provider's included, is attributed to a query, so a memo
-    // engine can verify it (ADR-0002 decision 1); whether a provider is installed is configuration that no
-    // query body can observe (`Q::has_report_pages` takes `&mut Q`, see its compile_fail doctest).
+    // engine can verify it (ADR-0002 decision 1).
     assert!(reads.iter().all(|r| r.query.is_some()), "an untracked read");
     let evaluated = rec.evaluated();
     assert_eq!(evaluated.iter().filter(|(f, _)| *f == "page_order").count(), 1);

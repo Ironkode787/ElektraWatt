@@ -198,11 +198,6 @@ impl Laid {
     pub fn push(&mut self, line: LayLine) {
         self.lines.push(line);
     }
-
-    /// The part with its pieces and pins laid, for the caller to lay its other values on.
-    pub fn into_part(self) -> Part {
-        self.part
-    }
 }
 
 /// `new` laid over `held`, whose word it is by `word`; `used` are the pins of the held copy something is attached to

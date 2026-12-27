@@ -20,7 +20,7 @@ use ew_units::Rect;
 use serde_json::json;
 
 use crate::finding::{Finding, QuickFix, Severity, Target};
-use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
+use crate::rule::{Modes, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 use crate::rules::layout::device_name;
 use ew_derive::text::mm_words;
 
@@ -52,7 +52,6 @@ pub const CLEARANCE: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// The four sides of a footprint in the surface's frame, by the word the message prints.
@@ -254,7 +253,6 @@ pub const FILL_OVER: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-LAY-008: a duct whose fullest piece, on the stored ways, is over the shop's fill limit (`duct_fill`, doc 12
@@ -327,7 +325,6 @@ pub const STALE_WAY: RuleMeta = RuleMeta {
     release_severity: Some(Severity::Error),
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-LAY-011: the stored ways that no longer hold (doc 12 §8.5), one finding per cause and cabinet: a device that moved
@@ -475,7 +472,6 @@ pub const NO_LENGTH: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-MFG-001: in a project with a panel layout, one finding per cabinet while wires Route lays (no core, no field wire)

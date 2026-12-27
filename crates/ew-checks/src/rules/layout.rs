@@ -49,7 +49,7 @@ use ew_schema::{
 use ew_units::{Pt2, Rect};
 
 use crate::finding::{Finding, QuickFix, Severity, Target};
-use crate::rule::{Modes, Need, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
+use crate::rule::{Modes, Need, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 use crate::rules::Named;
 use crate::rules::term::{full_tag, location_text};
 use ew_derive::text::mm_words;
@@ -245,7 +245,6 @@ pub const UNPLACED_DEVICE: RuleMeta = RuleMeta {
     release_severity: Some(Severity::Error),
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-LAY-001: a mountable device of a location that has a layout space, without a place there, and a part use to place
@@ -339,7 +338,6 @@ pub const PART_NOT_ON_DEVICE: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-LAY-003: a placement left without a part use of its device (`ew_derive::layout::realises_nothing`: the one
@@ -432,7 +430,6 @@ pub const LOCATION_MISMATCH: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-LAY-004: a placed device whose own location (its resolved `+` aspect) is not the location of the layout space
@@ -505,7 +502,6 @@ pub const COLLISION: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// One footprint of the overlap sweep.
@@ -1123,7 +1119,6 @@ pub const CARRIER_INCOMPATIBLE: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-LAY-010, one finding per case, each with its discriminator (the `form` argument):
@@ -1586,7 +1581,6 @@ pub const ASSEMBLY_ORDER: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// An assembly member placed on the rail: its full designation (for the texts) and its device. The wanted order is

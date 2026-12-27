@@ -122,7 +122,7 @@ valves in the terminal: the terminal's menu, its station view's To do, and the q
 a terminal drawn as its positions) draws what is missing and moves valves an earlier build seated lower;
 `valve_terminal.draw_slots` takes `copies` too. A position is as wide as its valve needs: a cell is the pitch wide, and
 a valve whose symbol on the box's page is wider (a 5/3 valve, fifteen steps) takes its width and a step to spare
-(`SlotFrame::with_cells`, `ew_derive::box_frame`); `seat_reps` gives the box the outline of those cells, its corner kept,
+(`SlotFrame::with_cells`, `ew_derive::box_part_frame`); `seat_reps` gives the box the outline of those cells, its corner kept,
 so it grows to the right, and the valves of the cells to its right move with their tubes; the sub-base and the cell
 numbers follow. Every way a valve on a position gets wider ends the same, in one function (`seat_with_room`): the
 positions table, its one-row form, the terminal's part and a part chosen on the valve's device (Choose part…, N-FL-1

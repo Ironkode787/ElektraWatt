@@ -20,7 +20,7 @@ use ew_schema::{
 };
 
 use crate::finding::{Finding, Severity, Target};
-use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind, Touched};
+use crate::rule::{Modes, Rule, RuleKind, RuleMeta, Scope, ScopeKind, Touched};
 use crate::rules::plc::{cfg_modules, cfg_name, channel_name, kind_word, new_findings, touched_devices};
 use crate::rules::pot::{PinWords, final_type, potential_name};
 use crate::rules::term::full_tag;
@@ -77,7 +77,6 @@ pub const KIND_MISMATCH: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Module,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-PLC-004: an output channel (DO, AO) whose target is a contact (a sensor, `no`, `nc`, `co`), or an input channel
@@ -152,7 +151,6 @@ pub const INVALID_SYMBOL: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Cfg,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-PLC-005: under the configuration project's strict IEC policy (the default; `SymbolPolicy.strict_iec`) a
@@ -219,7 +217,6 @@ pub const WITHOUT_CONNECTION: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Module,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-PLC-009: a channel that carries a manual address or a symbol but reaches nothing (no target, and not used
@@ -293,7 +290,6 @@ pub const WIDTH_MISMATCH: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Module,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// The width in bits of an IEC 61131-3 elementary data type (compared without regard to case); `None` for any other
@@ -388,7 +384,6 @@ pub const SLOT_RULES: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Station,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-PLC-011: over the modules of a station, two modules in one slot (a rack slot of rack 0 and a positional module's
@@ -560,7 +555,6 @@ pub const CARD_SUPPLY: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Station,
     supersedes: &["EW-POT-003"],
-    release: Release::V1_0,
 };
 
 /// EW-PLC-013 over the devices of a station's tree (FR-PLC-048, D-16):
@@ -705,7 +699,6 @@ pub const OUTPUT_LOAD: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Station,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// The load current of a device in milliamperes from its parts' technical data: `i_load` in A, else `power` in W (a

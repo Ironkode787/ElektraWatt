@@ -21,7 +21,7 @@ use ew_units::Pt2;
 
 use crate::engine::touched_ids;
 use crate::finding::{Finding, Fingerprint, QuickFix, Severity, Target};
-use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind, Touched};
+use crate::rule::{Modes, Rule, RuleKind, RuleMeta, Scope, ScopeKind, Touched};
 use crate::rules::{Named, and_listed, device_tag, listed};
 use ew_l10n::TextArg;
 
@@ -113,7 +113,6 @@ pub const TERMINAL_WITHOUT_DESIGNATION: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Strip,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-TERM-001: a terminal of a strip whose designation is empty. `Ident` is non-empty, so a model built
@@ -208,7 +207,6 @@ pub const DUPLICATE_DESIGNATION: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Strip,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-TERM-002: a designation used by more than one terminal of a strip (FR-TRM-002, D-12; doc 08 §6.8).
@@ -345,7 +343,6 @@ pub const RAIL_BONDING_ON_NON_PE: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Strip,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-TERM-005: a terminal with `rail_bonded` set that has no PE connection point (doc 08 §6.8). The
@@ -410,7 +407,6 @@ pub const SPARE_WIRED_ON_FIELD_SIDE: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Strip,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-TERM-003: a spare terminal (`Device.state = Spare`, FR-TRM-009) with a wire or a cable core at a CP of its
@@ -485,7 +481,6 @@ pub const BRIDGE_GROUP_INVALID: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Strip,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// The EW-TERM-004 findings of one strip (see [`BridgeGroupInvalid`]).
@@ -709,7 +704,6 @@ pub const TERMINAL_ON_UNJOINED_WIRE: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Page,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// The axis-parallel segments of the page's wires on one line (the y of a horizontal one, the x of a vertical one):
@@ -949,7 +943,6 @@ pub const TURNED_THE_WRONG_WAY: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Strip,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-TERM-007: the terminals of a strip a wire of which asks for the field side (`ew_derive::told_side`: its far end

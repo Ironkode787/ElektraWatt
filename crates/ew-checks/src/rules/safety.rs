@@ -13,7 +13,7 @@ use ew_ids::Id;
 use ew_schema::{Channel, ChannelKind, Device, Endpoint, Evaluation, Kind};
 
 use crate::finding::{Finding, Severity, Target};
-use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
+use crate::rule::{Modes, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 use crate::rules::plc::channel_name;
 use crate::rules::term::full_tag;
 use crate::rules::{Named, listed};
@@ -32,7 +32,6 @@ pub const F_ADDRESS: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-SAF-001 over every F-module (a `plc_module` with `safety`): an F-destination address that is missing
@@ -126,7 +125,6 @@ pub const PAIR: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Module,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-SAF-002 over the 1oo2 channels of a module: a channel without a pair, paired with itself, or whose pair is not a
@@ -229,7 +227,6 @@ pub const TEST_PULSE: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Module,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-SAF-003: an F-DI channel whose safety data names a test-pulse pin (`SafetyChannel.test_pulse`, the module's

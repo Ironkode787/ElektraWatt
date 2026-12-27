@@ -231,8 +231,7 @@ cleaned symbol, so "TA05-V-15" and "TA05_V_15" on two channels collide.
 leaves the channel without a symbol, and under `strict_iec` the result passes through `iec_ident`. The tokens are the
 seven above; `fields.set` refuses another. The process-tag scheme of FR-PLC-049 is the project setting
 `process_tag_scheme`, a regular expression with named groups that the whole tag matches, set with
-`project.settings.set` (refused when it does not compile); `process_tag_parts` gives the parts, and EW-PRC-001
-reports a tag outside it. Sorting by the parts and tokens over them are not built.
+`project.settings.set` (refused when it does not compile); EW-PRC-001 reports a tag outside it. Sorting by the parts and tokens over them are not built.
 
 **Function texts** are never typed at the channel. The function-text column of the PLC overview and the I/O list
 prints the target's function text, else the tracked process tag of the device the target drives

@@ -368,7 +368,6 @@ pub fn number(slices: &[Slice], set: &RowSet, spec: &BlockSpec, layouts: &Layout
                 rows: s.rows.clone(),
                 group,
                 form: layouts.page(idx(s.sub)).form,
-                page_count: count,
                 note: s.note.clone(),
                 printed: s.printed,
             }

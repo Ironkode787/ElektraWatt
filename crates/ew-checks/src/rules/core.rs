@@ -15,7 +15,7 @@ use ew_schema::{
 use ew_units::{Nm, Pt2};
 
 use crate::finding::{Finding, Fingerprint, QuickFix, Severity, Target};
-use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind, Touched};
+use crate::rule::{Modes, Rule, RuleKind, RuleMeta, Scope, ScopeKind, Touched};
 use crate::rules::Named;
 use crate::rules::term::full_tag;
 use ew_l10n::TextArg;
@@ -33,7 +33,6 @@ pub const CABLE_WITHOUT_LENGTH: RuleMeta = RuleMeta {
     release_severity: Some(Severity::Error),
     scope: ScopeKind::Cable,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-CORE-033: a fitted cable whose length source is `missing` (FR-CBL-009). A manual length and a length from
@@ -82,7 +81,6 @@ pub const DEVICE_NOT_IN_SCHEMATIC: RuleMeta = RuleMeta {
     release_severity: Some(Severity::Error),
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-CORE-047: a device with functions none of which has a representation on any page (FR-REV-007). A terminal or a
@@ -207,7 +205,6 @@ pub const UNPAIRED_INTERRUPTION_POINT: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-CORE-051: an interruption point without a partner (FR-CHK-017, doc 08 §3.5), read from the typed
@@ -290,7 +287,6 @@ pub const AMBIGUOUS_INTERRUPTION_POINT: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-CORE-052: a star-mode pairing group that violates "at most one star source per name and scope"
@@ -397,7 +393,6 @@ pub const WAIVER_MATCHES_NOTHING: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-CORE-081: a waiver whose fingerprint matches no finding. The finding depends on the findings of every
@@ -427,7 +422,6 @@ pub const TITLE_BLOCK_OVERRIDE: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Page,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-CORE-023: a title-block value overridden on one page (FR-REP-036, D-06). The page's
@@ -498,7 +492,6 @@ pub const XREF_CELL_INVALID: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Page,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-CORE-053: a printed cross-reference whose target cell lies outside the frame or contains no graphics
@@ -684,7 +677,6 @@ pub const DESCRIPTION_LINT: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-CORE-065: the descriptions of the project's parts (the BOM description, `Part.description`, "a noun
@@ -874,7 +866,6 @@ const fn integrity(
         release_severity: None,
         scope: ScopeKind::Project,
         supersedes: &[],
-        release: Release::Mvp,
     }
 }
 

@@ -1851,11 +1851,7 @@ fn a_wider_valve_chosen_on_a_full_part_is_found_and_its_drawing_continued() {
     s.undo(&Origin::Gui).expect("undo Continue the drawing");
     s.undo(&Origin::Gui).expect("undo the 5/3 valve");
     let now = s.world().model;
-    assert!(
-        now.content_eq(&start),
-        "two Undos give the start back: {:?}",
-        now.content_diff(&start)
-    );
+    assert!(now.content_eq(&start), "two Undos give the start back");
 }
 
 /// A wider valve chosen through Choose part… on a part that has room (doc 11 §3.2, *A terminal over several pages*,

@@ -931,7 +931,7 @@ fn an_instrument_list_reserves_spare_channels() {
         .expect("the list is read")
         .apply;
     let preview = s.preview(&again).expect("the preview");
-    assert_eq!(preview.op_count(), 0, "the same list changes nothing");
+    assert!(preview.diff().is_empty(), "the same list changes nothing");
 }
 
 /// The columns of an instrument list by their Dutch names as by the English ones; where two columns could be one, the
@@ -1669,7 +1669,7 @@ fn an_import_freezes_the_starts_so_an_inserted_module_moves_nothing() {
     let modules = modules.map(|(m, _)| m);
     let again = import(&s, exported.as_bytes());
     let preview = s.preview(&again.apply).expect("the preview");
-    assert_eq!(preview.op_count(), 0, "the same file again writes nothing");
+    assert!(preview.diff().is_empty(), "the same file again writes nothing");
 
     let before: Vec<Vec<String>> = modules.iter().map(|m| printed(&s.query(), *m)).collect();
     // A second output module, of -104A1-A2's part, in front of the input module.

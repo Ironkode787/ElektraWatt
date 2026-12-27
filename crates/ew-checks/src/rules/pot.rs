@@ -34,7 +34,7 @@ use ew_units::Dec3;
 pub(crate) use ew_derive::final_type;
 
 use crate::finding::{Finding, QuickFix, Severity, Target};
-use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
+use crate::rule::{Modes, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 use crate::rules::term::{full_tag, location_text};
 use crate::rules::{Named, listed, sentences, wire_ends};
 use ew_l10n::{Text, TextArg};
@@ -407,7 +407,6 @@ pub const TYPE_OR_VOLTAGE_CONFLICT: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Potential,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-POT-001: two definitions or member roles of one potential disagree on type, voltage, environment or
@@ -843,7 +842,6 @@ pub const WIRE_PART_MISMATCH: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Potential,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-MFG-022: a wire whose part (the one its chain names: the wire, its potential's definition, the project default)
@@ -926,7 +924,6 @@ pub const NO_WIRE_PART: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-MFG-023: the wires the shop cuts whose size and colour no wire part of the workshop stock has, and that name no
@@ -1010,7 +1007,6 @@ pub const GNYE_ON_NON_PE: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Potential,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// Whether a colour is exactly the IEC code(s) `codes`.
@@ -1097,7 +1093,6 @@ pub const BU_ON_NON_N: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Potential,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-POT-005: a wire or core whose effective colour is exactly the IEC code BU (not a company code such as DBU) on a
@@ -1184,7 +1179,6 @@ pub const UNCONNECTED_CP: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Page,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-POT-009: an electrical connection point of a placed function with no connection (doc 08 §8.2, FR-CHK-018,
@@ -1418,7 +1412,6 @@ pub const JUNCTION_FEED_AMBIGUOUS: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Potential,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-POT-011: the arm between two junctions feeds both or neither, or a source feeds a star without a
@@ -1451,7 +1444,6 @@ pub const RING_IN_DRAWING_GRAPH: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Potential,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-POT-012: the connections of a potential form a ring; the highest connection of the ring forms no
@@ -1486,7 +1478,6 @@ pub const N_SWITCHING: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Potential,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// The line types of the N-switching rule (doc 08 §8.2).
@@ -1761,7 +1752,6 @@ pub const PHYSICAL_WIRE_CONFLICT: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Potential,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-POT-014: the constituents of one physical wire name different conductors or carry different
@@ -1797,7 +1787,6 @@ pub const WIRE_NUMBER_CONFLICT: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-POT-015: one printed wire number on two numbering units, or two numbers within one unit (doc 08 §5.3,
@@ -1905,7 +1894,6 @@ pub const REDUNDANT_OVERRIDE: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Potential,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-POT-016: a wire override (level 7, CDP) equal to the value below it in the inheritance chain (doc 08 §4.1,
@@ -2012,7 +2000,6 @@ pub const TWO_POTENTIAL_NAMES: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Potential,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-POT-017: definitions with different names in one potential (doc 08 §3.5, FR-CON-012, D-24); the first in
@@ -2068,7 +2055,6 @@ pub const LOAD_NOT_RETURNED: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Potential,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// Whether a type is a protective or functional earth (PEN is a return conductor): an earth potential is never a
@@ -2262,7 +2248,6 @@ pub const CSA_BELOW_PROTECTION: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Potential,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-POT-022: a wire whose cross-section set by hand (level 7, in any unit, by its area) is below what the rating of its protecting
@@ -2357,7 +2342,6 @@ pub const NO_SUPPLY: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-POT-023: the protective devices and the sources (a power supply, a transformer) that have a wire and that no

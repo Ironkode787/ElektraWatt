@@ -163,7 +163,7 @@ one with a core for each wire besides), and the line under the part chosen says 
 that any part can stand there. The fit says what can
 stand at the device on the schematic; what follows for the cabinet (a wider part on its rail, another way of
 mounting) is no misfit: it is shown with the offer and made by the Replace (§5.11). The fit reads
-the part itself (a library part's document, a held part's copy; `ew_derive::part_fit`) and the device's wires through
+the part itself (a library part's document, a held part's copy; `ew_derive::fit_report`) and the device's wires through
 `wire_props_of`; nothing is stored.
 
 ### 4.4 Quality level derivation

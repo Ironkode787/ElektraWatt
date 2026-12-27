@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 
 use common::*;
 use ew_checks::messages::{
-    self, DEFAULT_LANGUAGE, LANGUAGES, format, has, hint, render, resource_errors, title,
+    self, DEFAULT_LANGUAGE, LANGUAGES, format, has, hint, render, title,
 };
 use ew_checks::rules;
 use ew_checks::rules::core::INTEGRITY;
@@ -34,7 +34,10 @@ fn ids(source: &str) -> Vec<&str> {
 /// as warnings until 1.0, never a failure.
 #[test]
 fn every_rule_has_its_message_title_and_hint_in_en_gb() {
-    assert!(resource_errors().is_empty(), "{:#?}", resource_errors());
+    for (lang, source) in SOURCES {
+        let errors = ew_l10n::render::parse_errors(source);
+        assert!(errors.is_empty(), "{lang}: {errors:#?}");
+    }
     let mut missing = Vec::new();
     for m in rules().iter().map(|r| r.meta()).chain(INTEGRITY) {
         assert_eq!(

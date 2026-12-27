@@ -361,11 +361,6 @@ impl Partition {
         })
     }
 
-    /// The number of signals.
-    pub fn signal_count(&self) -> usize {
-        self.signal_of.len()
-    }
-
     /// The components in key order.
     pub fn components(&self) -> impl Iterator<Item = &Component> + '_ {
         self.comps.values().map(Arc::as_ref)

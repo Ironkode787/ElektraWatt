@@ -12,7 +12,7 @@ use ew_ids::Id;
 use ew_schema::{Device, Kind};
 
 use crate::finding::{Finding, Severity, Target};
-use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
+use crate::rule::{Modes, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 use crate::rules::term::full_tag;
 use crate::rules::{Named, listed};
 
@@ -27,7 +27,6 @@ pub const PROCESS_TAG: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-PRC-001 over the devices' process tags: a tag that does not match the project's process-tag scheme

@@ -208,8 +208,6 @@ pub fn release_scheme_of(q: &Q) -> &'static Scheme {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rule::Release;
-    use crate::rules::core::{DESCRIPTION_LINT, TITLE_BLOCK_OVERRIDE};
 
     /// A scheme switches off only rules that exist: an ID that names no rule switches nothing off and hides a typing
     /// error (the pre-delivery level named EW-CORE-055, a rule not built).
@@ -219,21 +217,6 @@ mod tests {
             for id in s.off {
                 assert!(crate::registry::rule(id).is_some(), "{}: {id} is no rule", s.name);
             }
-        }
-    }
-
-    #[test]
-    fn a_shipped_scheme_runs_a_rule_of_either_release() {
-        assert_eq!(DESCRIPTION_LINT.release, Release::V1_0);
-        assert_eq!(TITLE_BLOCK_OVERRIDE.release, Release::Mvp);
-        for s in SCHEMES {
-            assert!(s.enabled(&DESCRIPTION_LINT, CheckMode::Release), "{}", s.name);
-            assert!(s.enabled(&TITLE_BLOCK_OVERRIDE, CheckMode::Release), "{}", s.name);
-            assert!(
-                !s.enabled(&DESCRIPTION_LINT, CheckMode::Online),
-                "{}: the modes still apply",
-                s.name
-            );
         }
     }
 }

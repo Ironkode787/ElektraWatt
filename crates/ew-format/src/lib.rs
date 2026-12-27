@@ -32,7 +32,7 @@
 //!   ([`Finding`]), under the hostile-input [`Limits`] of §3.6.
 //! - **Migrating** ([`Migrations`], [`load_migrated`]): the chain of steps on `serde_json::Value` that an older
 //!   format's project runs through before its typed reading (§10.2), empty as shipped
-//!   ([`MIGRATIONS`]), and the steward's check of a released format ([`steward_problems`]). A library copy whose item a
+//!   ([`MIGRATIONS`]). A library copy whose item a
 //!   step changed takes the hash of its migrated item ([`rehash_migrated_copy`]): the loader and a pasted fragment's
 //!   copies share it, so a copy reads with one hash wherever it was migrated. A stored part loses the list of contacts
 //!   an earlier version wrote in every reader by one function ([`drop_part_contacts`]).
@@ -107,14 +107,11 @@ pub use manifest::{FileHash, MAX_GENERATION, Manifest, ManifestError, hash_text,
 pub use merge::{
     FileMerge, MergeSide, RecordMerge, holds_newer_records, merge_file, merge_record, newer_than_reader,
 };
-pub use migrate::{
-    FormatStep, KindStep, MIGRATIONS, Migration, MigrationError, Migrations, Step, StewardProblem,
-    steward_problems,
-};
+pub use migrate::{FormatStep, KindStep, MIGRATIONS, Migration, MigrationError, Migrations, Step};
 pub use order::LineKey;
 pub use path::{
-    FilePath, LIB_JSON_DIRS, LOCK, MANIFEST, MAX_INTERNAL_PATH, MAX_PATH, OpaqueKind, PathClass, PathError,
-    ROOT_FILES, RecordFile, STALE_LOCK_PREFIX, TEMP_INFIX, classify, is_device_name, is_plain_file_name,
+    FilePath, LIB_JSON_DIRS, LOCK, MANIFEST, MAX_PATH, OpaqueKind, PathClass, PathError, ROOT_FILES,
+    RecordFile, STALE_LOCK_PREFIX, TEMP_INFIX, classify, is_device_name, is_plain_file_name,
 };
 pub use read::{
     EntryKind, Kept, KeptDocument, KeptLine, Loaded, ReadPlan, crlf_to_lf, drop_part_contacts,

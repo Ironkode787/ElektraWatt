@@ -19,7 +19,7 @@ use ew_schema::{Channel, ContactKind, Device, DeviceState, Function, Kind};
 
 use crate::engine::touched_ids;
 use crate::finding::{Finding, QuickFix, Severity, Target};
-use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind, Touched};
+use crate::rule::{Modes, Rule, RuleKind, RuleMeta, Scope, ScopeKind, Touched};
 use crate::rules::term::full_tag;
 use crate::rules::{and_listed, device_tag, listed};
 
@@ -65,7 +65,6 @@ pub const WORKING_PORT_OPEN: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-FL-001 (FR-FLU-018): per placed valve function (a function on a FnDef of contact kind `valve`
@@ -148,7 +147,6 @@ pub const COIL_BINDINGS: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-FL-002 (FR-FLU-017, FI-03): per valve whose valve part declares solenoids and that has internal
@@ -278,7 +276,6 @@ pub const SPARE_POSITIONS: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-FL-004 (FR-FLU-017): one finding per position of a module that holds a spare valve or a blanking
@@ -342,7 +339,6 @@ pub const DRIVES_MISMATCH: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-FL-011 (FR-FLU-029): a valve with a `drives` link whose target differs from the device its
@@ -394,7 +390,6 @@ pub const OCCUPANCY: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// The modules among a device's children, by position: position → modules in ID order.
@@ -625,7 +620,6 @@ pub const SENSOR_WITHOUT_INPUT: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-FL-017 (doc 11 §3.4 rule 8): a sensor mounted on an actuator (a `senses` link from it) whose signal reaches no
@@ -707,7 +701,6 @@ pub const MOUNT_GOES_ROUND: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-FL-024 (ADR-0009 amendment 11, doc 11 §3.4 rule 14): a `senses` link that closes a round, which a file edited by
@@ -764,7 +757,6 @@ pub const PLUG_WITHOUT_PART: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-FL-027 (doc 11 §8.4 rule 12): a device with ports closed by a plug that has no part, so that no parts list has the
@@ -818,7 +810,6 @@ pub const PORT_DISAGREES: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-FL-029 (doc 11 §2.6 rule 7): a valve at a position of a terminal whose own part says a port to be another thing
@@ -884,7 +875,6 @@ pub const PORT_WITHOUT_FITTING: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-FL-030 (doc 11 §2.4 rule 8): a tube that ends at a threaded port without a fitting there
@@ -950,7 +940,6 @@ pub const NO_MAGNET: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-FL-028 (doc 11 §8.4 rule 20): a cylinder sensor mounted on a cylinder whose function is the plain double-acting one
@@ -1004,7 +993,6 @@ pub const TERMINAL_NOT_WHOLE: RuleMeta = RuleMeta {
     release_severity: Some(Severity::Error),
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-FL-021 (FR-FLU-047, doc 11 §3.2, *A terminal over several pages*, rule 13): a valve terminal drawn as its

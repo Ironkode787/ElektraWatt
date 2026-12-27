@@ -65,7 +65,6 @@ fn a_dirty_session_exports_its_saved_generation_and_says_so() {
         assert_eq!(report.access, Access::ReadOnly(ReadOnlyReason::Requested));
         assert_eq!(report.generation, 1);
         assert!(report.findings.is_empty(), "{:?}", report.findings);
-        assert!(!report.journaled, "no journal");
         assert_eq!(opened.export_ewz().unwrap().bytes, clean.bytes);
     }
     assert_eq!(

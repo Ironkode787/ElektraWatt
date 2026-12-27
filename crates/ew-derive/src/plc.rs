@@ -1351,16 +1351,6 @@ impl Query for AddressIndex {
     }
 }
 
-/// The derived (`auto`) address of channel `number` of `module` with the module's current start, whatever the
-/// channel's own address specification: the value a `Manual` address is compared against (EW-PLC-012 `manual`,
-/// `plc.convert_manual_to_auto`). `None` when the channel or the address does not resolve.
-pub fn auto_address(q: &Q, module: Id<Device>, channel: Id<Channel>) -> Option<ew_plcaddr::PlcAddress> {
-    q.get::<ChannelAddresses>(module)
-        .iter()
-        .find(|e| e.channel == channel)
-        .and_then(|e| e.auto)
-}
-
 /// What renders a module's channel addresses: the configuration project's profile, the module's station name and
 /// slot under a tag-based profile, and the module's starts.
 struct Render<'a> {
@@ -2058,19 +2048,6 @@ pub fn symbol_from_template(
 /// The regular-expression parser's message for a text that does not compile.
 pub fn process_tag_scheme(text: &str) -> Result<regex::Regex, String> {
     regex::Regex::new(&format!("^(?:{text})$")).map_err(|e| e.to_string())
-}
-
-/// The named parts of `tag` under the scheme (FR-PLC-049), in the scheme's group order; `None` when the tag does not
-/// match. A group that matched nothing is left out.
-pub fn process_tag_parts(scheme: &regex::Regex, tag: &str) -> Option<Vec<(String, String)>> {
-    let caps = scheme.captures(tag)?;
-    Some(
-        scheme
-            .capture_names()
-            .flatten()
-            .filter_map(|n| caps.name(n).map(|m| (n.to_owned(), m.as_str().to_owned())))
-            .collect(),
-    )
 }
 
 /// A channel kind in English as the PLC lists and the navigator print it (`DO`, `AI`, `multi-function`): the English

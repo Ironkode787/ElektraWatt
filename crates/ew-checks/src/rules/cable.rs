@@ -28,7 +28,7 @@ use ew_units::Dec3;
 
 use crate::engine::touched_ids;
 use crate::finding::{Finding, QuickFix, Severity, Target};
-use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind, Touched};
+use crate::rule::{Modes, Rule, RuleKind, RuleMeta, Scope, ScopeKind, Touched};
 use crate::rules::pot::{final_type, wire_text};
 use crate::rules::term::location_text;
 use crate::rules::{Named, and_listed, device_tag, listed, wire_ends};
@@ -75,7 +75,6 @@ pub const INVALID_CORE_COLOUR: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Cable,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// The codes of a conductor's colour that are neither IEC 60757 codes nor company codes the project's colour
@@ -197,7 +196,6 @@ pub const CORE_DIFFERS_FROM_PART: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Cable,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// The cable part of a cable device: its own part (`Device::own_part`, the one its cores follow) as its use prints it,
@@ -334,7 +332,6 @@ pub const EXTERNAL_WITHOUT_CABLE: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Page,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// The device an inside wire end belongs to as the message prints it: a terminal's strip, else the device.
@@ -677,7 +674,6 @@ pub const CORE_ASSIGNED_TWICE: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Cable,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// The physical wires that use conductor `core`: the IDs of the wires whose constituents include a connection of
@@ -836,7 +832,6 @@ pub const SHIELD_NOT_CONNECTED: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Cable,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-CORE-037: a shield conductor (`Conductor.shield`) that no connection assigns, so it is connected at neither
@@ -909,7 +904,6 @@ pub const PRE_ASSEMBLED_BY_THE_METRE: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Cable,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-CORE-038: a pre-assembled cable ([`ew_derive::pre_assembled`]: ticked, or its length its part's) whose part is sold
@@ -969,7 +963,6 @@ pub const CORES_BELOW_PROTECTION: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Cable,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// What a core falls short of: its size, the size needed, the current and the device that protects its wire.

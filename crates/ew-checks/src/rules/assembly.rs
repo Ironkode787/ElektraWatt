@@ -9,7 +9,7 @@ use ew_derive::{Q, accessory_part, bridge_groups};
 use ew_schema::{AccessoryKind, AccessoryPer, Kind};
 
 use crate::finding::{Finding, QuickFix, Severity, Target};
-use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
+use crate::rule::{Modes, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 use crate::rules::term::full_tag;
 
 // ---------------------------------------------------------------------------------------------------------
@@ -26,7 +26,6 @@ pub const NO_END_PLATE: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-MFG-020: a fitted strip whose terminals have parts and after whose last terminal (`strip_layout`) no end plate
@@ -143,7 +142,6 @@ pub const BRIDGE_WITHOUT_PART: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-MFG-021: a bridge group of a fitted strip whose carrier connection names no part (`BridgeGroup::part`), so the parts

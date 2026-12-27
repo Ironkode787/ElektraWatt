@@ -829,15 +829,11 @@ impl PartFlow {
     }
 }
 
-/// The frame of box representation `rep` of a valve terminal drawn as its positions (`BoxSpec.slots`) on its page:
-/// the cells its part holds ([`terminal_parts`], [`SlotFrame::part`]), each as wide as the valve drawn in it there
-/// needs ([`SlotFrame::with_cells`]: the widest symbol of the cell's valve on the box's page), counted from the part's
+/// The frame of box representation `rep` of a valve terminal drawn as its positions (`BoxSpec.slots`) on its page,
+/// with the cells of the terminal the box holds (0-based, of [`terminal_cells`]): the cells its part holds
+/// ([`terminal_parts`], [`SlotFrame::part`]), each as wide as the valve drawn in it there needs
+/// ([`SlotFrame::with_cells`]: the widest symbol of the cell's valve on the box's page), counted from the part's
 /// first; `None` for a representation that is no such box or a page that is gone.
-pub fn box_frame(q: &Q, rep: &ew_schema::Representation) -> Option<SlotFrame> {
-    box_part_frame(q, rep).map(|(frame, _)| frame)
-}
-
-/// [`box_frame`] with the cells of the terminal the box holds (0-based, of [`terminal_cells`]).
 pub fn box_part_frame(q: &Q, rep: &ew_schema::Representation) -> Option<(SlotFrame, Range<usize>)> {
     let slots = rep.box_.as_ref()?.slots.as_ref()?;
     let grid = q.pages().get(rep.page)?.grid;

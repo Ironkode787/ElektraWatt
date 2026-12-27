@@ -6,7 +6,6 @@
 
 mod assembly_links;
 mod assets;
-mod content_diff;
 mod field_mask;
 mod invariants;
 mod layout_links;

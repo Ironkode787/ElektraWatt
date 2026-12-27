@@ -134,7 +134,6 @@ impl Store {
             rolled_forward: o.rolled_forward,
             removed: o.removed,
             recovery: self.recovery.clone(),
-            journaled: self.journal.is_some(),
             migrated_from: self.migrated_from().map(str::to_owned),
         };
         Ok((model, report))

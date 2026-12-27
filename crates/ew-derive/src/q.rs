@@ -453,18 +453,6 @@ impl Q {
         self
     }
 
-    /// Whether a report engine is installed. It takes `&mut self`, so a query body (which holds `&Q`)
-    /// cannot branch on this untracked configuration:
-    ///
-    /// ```compile_fail
-    /// fn run(q: &ew_derive::Q) -> bool {
-    ///     q.has_report_pages()
-    /// }
-    /// ```
-    pub fn has_report_pages(&mut self) -> bool {
-        self.report_pages.0.is_some()
-    }
-
     /// The diagnostics handle: the evaluated keys. It takes `&mut self`, so only the owner of the
     /// `Q` reaches it, never a query body:
     ///

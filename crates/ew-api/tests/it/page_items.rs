@@ -277,7 +277,7 @@ fn memory_store(vfs: &Arc<MemVfs>) -> StoreOptions {
 /// `fuzz/regressions/command_sequence/structure-box-dropped-by-save`): the structure box of the finding, with a
 /// location assignment and an external reference on page 201 of a copy of the sample, survives `Session::create` and
 /// a reload, then a later save of its page's file by the reopened session and a second reload; each reload equals
-/// the saving session's model (`Model::content_eq`; a failure prints `Model::content_diff`).
+/// the saving session's model (`Model::content_eq`).
 #[test]
 fn a_structure_box_with_a_location_and_an_external_reference_survives_save_and_reload() {
     let mut s = sample();
@@ -318,11 +318,7 @@ fn a_structure_box_with_a_location_and_an_external_reference_survives_save_and_r
     .expect("the copy reopens");
     assert!(report.findings.is_empty(), "{:#?}", report.findings);
     let back = r.world().model.clone();
-    assert!(
-        live.content_eq(&back),
-        "after create and a reload: {:?}",
-        live.content_diff(&back)
-    );
+    assert!(live.content_eq(&back), "after create and a reload");
     // A later edit on the same page: the reopened session's save rewrites the page's file from the store's index.
     run(
         &mut r,
@@ -346,11 +342,7 @@ fn a_structure_box_with_a_location_and_an_external_reference_survives_save_and_r
     .expect("the copy reopens after the later save");
     assert!(report.findings.is_empty(), "{:#?}", report.findings);
     let back = again.world().model.clone();
-    assert!(
-        live.content_eq(&back),
-        "after a later save of the page: {:?}",
-        live.content_diff(&back)
-    );
+    assert!(live.content_eq(&back), "after a later save of the page");
     again.close();
 }
 

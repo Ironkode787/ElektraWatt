@@ -248,19 +248,12 @@ pub struct StitchGraph {
     /// The connections cut as a bond's `via` (doc 08 §3.7).
     pub cut: BTreeSet<Id<Connection>>,
     node_of: BTreeMap<EndpointKey, usize>,
-    /// Every interruption point's pair partners, sorted and deduplicated, built once from `ip_groups`.
-    partners: BTreeMap<Id<Function>, Vec<Id<Function>>>,
 }
 
 impl StitchGraph {
     /// The node holding `at`.
     pub fn node_of(&self, at: EndpointKey) -> Option<usize> {
         self.node_of.get(&at).copied()
-    }
-
-    /// The pair partners of an interruption point, in ID order (empty when it has none).
-    pub fn ip_partners(&self, ip: Id<Function>) -> &[Id<Function>] {
-        self.partners.get(&ip).map_or(&[], Vec::as_slice)
     }
 }
 
@@ -419,12 +412,6 @@ pub(crate) fn build(q: &Q, inputs: &StitchInputs) -> StitchBuild {
 
     b.edges.sort();
     b.edges.dedup();
-    let partners = ip
-        .ips
-        .keys()
-        .map(|f| (*f, ip.partners(*f).to_vec()))
-        .filter(|(_, p)| !p.is_empty())
-        .collect();
     let graph = StitchGraph {
         nodes: b.nodes,
         edges: b.edges,
@@ -432,7 +419,6 @@ pub(crate) fn build(q: &Q, inputs: &StitchInputs) -> StitchBuild {
         ip_groups: ip.groups.clone(),
         cut: b.cut,
         node_of: b.node_of,
-        partners,
     };
     StitchBuild { graph, pages, links }
 }

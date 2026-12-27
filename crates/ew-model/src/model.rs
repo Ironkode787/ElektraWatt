@@ -22,7 +22,6 @@ use crate::index::BaseIndexes;
 use crate::invariants::{self, Scope};
 use crate::links::{LINKS, LinkDecl, LinkId, Policy, links_to};
 use crate::op::Op;
-use crate::prevent::Strictness;
 use crate::rev::{Rev, Row, Table};
 
 /// One immutable snapshot of a project in memory. `Clone` is O(1): every table and index is a persistent
@@ -399,11 +398,6 @@ impl Model {
             }
             named
         }
-    }
-
-    /// The project's strictness for prevent rules ([`Strictness::of`]).
-    pub fn strictness(&self) -> Strictness {
-        Strictness::of(&self.project.value)
     }
 
     /// Whether both models hold the same records, unknown records and index entries (`rev` and

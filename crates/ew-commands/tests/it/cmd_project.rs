@@ -731,7 +731,7 @@ fn assets_purge_is_a_transparent_non_undoable_marker() {
     let p = e
         .preview(&any("project.assets.purge", json!({ "assets": [listed] })))
         .unwrap();
-    assert_eq!(p.op_count(), 0);
+    assert!(p.diff().is_empty());
     assert_eq!(
         p.outcome()
             .notices

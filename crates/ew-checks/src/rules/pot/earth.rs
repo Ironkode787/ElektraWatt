@@ -24,7 +24,6 @@ pub const PELV_SELV_BONDING: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Potential,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-POT-002: a PELV potential without exactly one 0 V–PE bond, a SELV potential with any (FR-CHK-028,
@@ -145,7 +144,6 @@ pub const FE_PIN_ON_PE: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Potential,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-POT-003: a connection point with the role FE on a PE (or PEN) potential without an FE–PE bond at it (doc 08
@@ -219,7 +217,6 @@ pub const PE_UNDERSIZED: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Potential,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// The rule data of EW-POT-006 (`data/pe_sizing.toml`).
@@ -513,7 +510,6 @@ pub const PE_ISLAND: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-POT-008 (doc 08 §8.1, FR-CHK-055), both halves:
@@ -715,7 +711,6 @@ pub const EARTH_THROUGH_DEVICE: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Potential,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-POT-026 (doc 08 §3.7): a clamp of a device with two protective wires or more, over which alone the earth reaches

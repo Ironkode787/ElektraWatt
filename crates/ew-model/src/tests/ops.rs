@@ -1080,11 +1080,10 @@ fn strictness_reads_project_settings() {
     let with = |checks: serde_json::Value| {
         let mut p = project.clone();
         p.settings.extra.insert("checks".into(), checks);
-        Model::from_records(p, records.clone(), lib.clone())
-            .unwrap()
-            .strictness()
+        let m = Model::from_records(p, records.clone(), lib.clone()).unwrap();
+        Strictness::of(m.project())
     };
-    assert_eq!(mini_project().strictness(), Strictness::Strict);
+    assert_eq!(Strictness::of(mini_project().project()), Strictness::Strict);
     assert_eq!(
         with(json!({"strictness": {"lenient": {"since": "2026-10-01"}}})),
         Strictness::Lenient {

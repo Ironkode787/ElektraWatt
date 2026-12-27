@@ -6,9 +6,8 @@
 //! opened again by a reader (no lock, one generation, the way `ew check` opens a project), and
 //!
 //! - the reader's open report holds no integrity finding (a saved project passes the checks of loading);
-//! - the reloaded model equals the live one record for record (`Model::content_eq`; on a mismatch
-//!   `Model::content_diff` names the first difference: a row, an unknown record or library document, or an
-//!   index entry);
+//! - the reloaded model equals the live one record for record (`Model::content_eq`; on a mismatch the first row
+//!   line of each side that the other lacks);
 //! - the derived families agree: a sample of tags, the potential partition and the page order always, every
 //!   family at every key (`ew_api::verify::sweep` of the live memoised read against the reader's cold one) on
 //!   the deep cadence.
@@ -23,8 +22,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use ew_api::{MemoMode, Session, StoreOptions};
 use ew_derive::{DeviceTag, PageOrder, PotentialPartition};
-use ew_model::{AnyKey, ContentDiff, Model};
-use ew_schema::Kind;
+use ew_model::Model;
 
 /// How much of the derived data a round trip compares.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -170,36 +168,26 @@ impl Drop for Disk {
 }
 
 /// `Model::content_eq` between `first` (named `name` in the text: the live model, or the initial one at the closing
-/// round trip) and the reloaded model; on a mismatch, the first difference `Model::content_diff` names (a row, an
-/// unknown record or library document, an index entry), with the row's lines (or the project row's) where
-/// `model_lines` renders its kind.
+/// round trip) and the reloaded model; on a mismatch, the first row line of each side that the other lacks, of the
+/// kinds `model_lines` renders.
 pub fn same_model(name: &str, first: &Model, back: &Model) -> Result<(), String> {
     if first.content_eq(back) {
         return Ok(());
     }
-    let Some(diff) = first.content_diff(back) else {
-        return Err(format!(
-            "the models differ (first: {name}, second: reloaded), but Model::content_diff names no difference"
-        ));
-    };
-    let mut text = format!("the models differ (first: {name}, second: reloaded): {diff}");
-    let wanted = |k: &AnyKey| match &diff {
-        ContentDiff::Row { key, .. } => k == key,
-        ContentDiff::Project => k.0 == Kind::Project,
-        _ => false,
-    };
-    if matches!(diff, ContentDiff::Row { .. } | ContentDiff::Project) {
-        for (side, model) in [(name, first), ("reloaded", back)] {
-            match ew_commands::rows::model_lines(model) {
-                Ok(lines) => {
-                    if let Some((_, line)) = lines.into_iter().find(|(k, _)| wanted(k)) {
-                        let _ = write!(text, "\n {side}: {line}");
-                    }
-                }
-                Err(e) => {
-                    let _ = write!(text, "\n {side}: model_lines failed: {e:?}");
+    let mut text = format!("the models differ (first: {name}, second: reloaded)");
+    match (
+        ew_commands::rows::model_lines(first),
+        ew_commands::rows::model_lines(back),
+    ) {
+        (Ok(a), Ok(b)) => {
+            for (side, lines, other) in [(name, &a, &b), ("reloaded", &b, &a)] {
+                if let Some((_, line)) = lines.iter().find(|l| !other.contains(l)) {
+                    let _ = write!(text, "\n {side}: {line}");
                 }
             }
+        }
+        (a, b) => {
+            let _ = write!(text, "\n model_lines failed: {:?} {:?}", a.err(), b.err());
         }
     }
     Err(text)

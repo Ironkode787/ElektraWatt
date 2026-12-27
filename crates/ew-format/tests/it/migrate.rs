@@ -6,12 +6,14 @@
 //! `"0.1"`; every shipped kind is at `$v` 1, so its kind steps go from `$v` 0.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
+use std::path::Path;
 
 use ew_format::{
-    FilePath, FormatStep, KindStep, Limits, MIGRATIONS, Manifest, MigrationError, Migrations, StewardProblem,
-    lib_document_text, lib_file, load_migrated, sha256, steward_problems,
+    FilePath, FormatStep, KindStep, Limits, MIGRATIONS, Manifest, MigrationError, Migrations, lib_document_text,
+    lib_file, load_migrated, sha256,
 };
-use ew_schema::{Kind, LibDocument, Sha256};
+use ew_schema::{FORMAT, Kind, LibDocument, RELEASED_FORMATS, Sha256};
 use serde_json::{Value, json};
 
 use crate::{PROJECT, project};
@@ -536,6 +538,72 @@ impl Corpus {
     }
 }
 
+/// A problem the steward's check finds.
+#[derive(Clone, PartialEq, Eq, Debug)]
+enum StewardProblem {
+    /// The format a build writes is not released, and the chain has no way to it from a released format (from
+    /// each, not from the last one only).
+    NoStep {
+        /// The released format.
+        from: String,
+        /// The format the build writes.
+        to: String,
+    },
+    /// A released format has no folder in the fixture corpus (`fixtures/format/<format>/`).
+    NoCorpus {
+        /// The released format.
+        format: String,
+    },
+}
+
+impl fmt::Display for StewardProblem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            StewardProblem::NoStep { from, to } => write!(
+                f,
+                "format {to} is not released and the migration chain has no step from the released format {from} \
+                 towards it: add the steps with the format change"
+            ),
+            StewardProblem::NoCorpus { format } => write!(
+                f,
+                "the released format {format} has no fixture folder fixtures/format/{format}/: add its fixtures"
+            ),
+        }
+    }
+}
+
+/// The steward's check: for the formats `released` so far
+/// (oldest first), the format `format` a build writes, its migration `chain` and the fixture corpus at `corpus`
+/// (`fixtures/format/`): every released format without its folder `<corpus>/<format>/`, and, when `format` is not
+/// released, the missing way from each released format to `format`. Empty while
+/// nothing is released.
+fn steward_problems(
+    released: &[&str],
+    format: &str,
+    chain: &Migrations,
+    corpus: &Path,
+) -> Vec<StewardProblem> {
+    let mut problems: Vec<StewardProblem> = released
+        .iter()
+        .filter(|f| !corpus.join(f).is_dir())
+        .map(|f| StewardProblem::NoCorpus {
+            format: (*f).to_owned(),
+        })
+        .collect();
+    if !released.contains(&format) {
+        problems.extend(
+            released
+                .iter()
+                .filter(|from| chain.towards(from, format).is_err())
+                .map(|from| StewardProblem::NoStep {
+                    from: (*from).to_owned(),
+                    to: format.to_owned(),
+                }),
+        );
+    }
+    problems
+}
+
 /// The steward's check on injected lists; with two released formats, a way from each.
 #[test]
 fn the_steward_check_bites_at_the_first_format_change() {
@@ -577,4 +645,14 @@ fn the_steward_check_bites_at_the_first_format_change() {
         }]
     );
     assert_eq!(steward_problems(&["0.0", "0.1"], "0.1", &TOWARDS_0_2, root), []);
+}
+
+/// The steward half of the release: the shipped chain, the released formats and the repository's corpus
+/// `fixtures/format/` have no problem.
+#[test]
+fn the_shipped_chain_and_corpus_pass_the_steward_check() {
+    let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/format");
+    let problems = steward_problems(RELEASED_FORMATS, FORMAT, &MIGRATIONS, &corpus);
+    let words: Vec<String> = problems.iter().map(ToString::to_string).collect();
+    assert!(words.is_empty(), "{words:#?}");
 }

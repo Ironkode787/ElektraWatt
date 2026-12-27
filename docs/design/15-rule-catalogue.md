@@ -62,8 +62,8 @@ When a finding has several primary targets, `finding_node` breaks the tie on the
 FR-CHK-004 (MVP packs) and FR-CHK-005 (domain packs: their MVP subsets at MVP, complete at 1.0) are satisfied by
 this table. EW-LIB is not a project pack: the library linter runs it (§4.11), and no project scheme enables it.
 
-`RuleMeta.release` (`Release::Mvp`, `Release::V1_0`) is a built rule's release column and gates nothing: a rule
-that is built runs in every shipped scheme that its modes allow and that does not switch it off.
+The catalogue's release column gates nothing: a rule that is built runs in every shipped scheme that its modes allow
+and that does not switch it off.
 
 ### 4.2 EW-CORE
 

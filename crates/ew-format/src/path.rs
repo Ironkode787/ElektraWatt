@@ -15,9 +15,6 @@ pub const LOCK: &str = ".~ew.lock";
 pub const STALE_LOCK_PREFIX: &str = ".~ew.lock.stale-";
 /// The infix of a temporary file: `<name>.tmp-<generation>` (doc 05 §5.2 step 4).
 pub const TEMP_INFIX: &str = ".tmp-";
-
-/// The longest internal path the writer produces (NFR-PLAT-05: ≤ 120 characters below the root).
-pub const MAX_INTERNAL_PATH: usize = 120;
 /// The longest path a reader accepts in a manifest (paths of a newer format are kept, not produced).
 pub const MAX_PATH: usize = 1024;
 
@@ -228,11 +225,6 @@ impl FilePath {
     /// The last segment.
     pub fn file_name(&self) -> &str {
         self.0.rsplit_once('/').map_or(&self.0, |(_, n)| n)
-    }
-
-    /// Whether the path is short enough for an internal name (NFR-PLAT-05).
-    pub fn is_portable(&self) -> bool {
-        self.0.len() <= MAX_INTERNAL_PATH
     }
 }
 
@@ -527,7 +519,7 @@ mod tests {
                 panic!("{p} is not a record file");
             };
             assert_eq!(rf.path(), p);
-            assert!(p.is_portable());
+            assert!(p.as_str().len() <= 120, "NFR-PLAT-05: {p}");
         }
         assert_eq!(
             classify(FilePath::lib("parts", id).as_str()),
@@ -553,7 +545,7 @@ mod tests {
                 assert_eq!(classify(moved.as_str()), PathClass::Stray, "{moved}");
                 assert_eq!(FilePath::new(moved.as_str()), Ok(moved.clone()));
                 assert_eq!(moved.dir(), path.dir());
-                assert!(moved.is_portable(), "{moved}");
+                assert!(moved.as_str().len() <= 120, "NFR-PLAT-05: {moved}");
             }
         }
     }

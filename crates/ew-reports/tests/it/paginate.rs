@@ -163,12 +163,6 @@ fn house_layout_page_counts() {
         let pages = paged(&data_set(c.rows), &spec(c.first), &house());
         assert_eq!(labels(&pages), c.labels, "case {}", c.name);
         assert_eq!(ranges(&pages), c.ranges, "case {}", c.name);
-        let count = u32::try_from(c.labels.len()).unwrap();
-        assert!(
-            pages.iter().all(|p| p.page_count == count),
-            "case {}: page_count",
-            c.name
-        );
         if let Some(titles) = c.titles {
             let t: Vec<&str> = pages.iter().map(title).collect();
             assert_eq!(t, titles, "case {}", c.name);
@@ -193,7 +187,6 @@ fn every_page_carries_its_identity() {
         let id: Id<GeneratedPage> = v5::report_page_id(block(), k);
         assert_eq!(p.id, id);
         assert_eq!(p.index, k);
-        assert_eq!(p.page_count, 3);
         assert_eq!(p.block, block());
         assert_eq!(p.section, Some(section()));
         assert_eq!(p.form, form(1));
@@ -317,7 +310,6 @@ fn empty_set_cases() {
         );
         assert_eq!(pages[0].printed, empty.is_some(), "case {name}");
         assert_eq!(pages[0].label, "901", "case {name}");
-        assert_eq!(pages[0].page_count, 1, "case {name}");
         assert_eq!(title(&pages[0]), "Partlist 1", "case {name}");
     }
 }

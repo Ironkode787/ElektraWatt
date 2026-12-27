@@ -150,18 +150,18 @@ fn star_group_derives(targets: u128) {
     }
     let m = fx.build();
     let q = Q::new(&m);
-    let g = q.get::<StitchGraphQ>(());
+    let pairing = q.get::<ew_derive::IpPairingQ>(());
     let source: Id<Function> = id(SOURCE_IP);
-    assert_eq!(g.ip_partners(source).len(), targets as usize);
+    assert_eq!(pairing.partners(source).len(), targets as usize);
     assert!(
-        g.ip_partners(source).windows(2).all(|w| w[0] < w[1]),
+        pairing.partners(source).windows(2).all(|w| w[0] < w[1]),
         "sorted and unique"
     );
     for i in 0..targets {
-        assert_eq!(g.ip_partners(id(target(i))), [source]);
+        assert_eq!(pairing.partners(id(target(i))), [source]);
     }
     assert!(
-        g.ip_partners(id(SOURCE_FN)).is_empty(),
+        pairing.partners(id(SOURCE_FN)).is_empty(),
         "a plain function has no partners"
     );
     let part = q.get::<PotentialPartition>(());

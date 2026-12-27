@@ -14,7 +14,7 @@ use ew_l10n::TextArg;
 use ew_schema::{Csa, Kind};
 
 use crate::finding::{Finding, QuickFix, Severity, Target};
-use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
+use crate::rule::{Modes, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 use crate::rules::pot::{owns_wire, wire_text};
 
 // ---------------------------------------------------------------------------------------------------------
@@ -31,7 +31,6 @@ pub const MARKER_DOES_NOT_FIT: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Potential,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-MFG-004: a wire end's marker whose text does not fit the wire markers' part of the workshop stock after the
@@ -115,7 +114,6 @@ pub const LABELS_DO_NOT_FIT: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// How many of the labels a finding is about it names; the others it counts.
@@ -209,7 +207,6 @@ pub const END_CANNOT_BE_MADE: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Potential,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-MFG-008: an end of a wire the rule table cannot decide (doc 13 §4.2 row 3: a fine-stranded wire into an
@@ -285,7 +282,6 @@ pub const END_SET_BY_HAND_MISFITS: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Potential,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-MFG-009: an end set by hand (doc 13 §4.5) that does not fit: its ferrule part takes another size than the wire's,
@@ -417,7 +413,6 @@ pub const CLAMP_CAPACITY: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-POT-010: a clamp on which more conductors land than its part says it takes (`max_conductors`, doc 13 §4.3): the

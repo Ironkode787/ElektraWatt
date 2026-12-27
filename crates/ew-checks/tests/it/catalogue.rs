@@ -60,7 +60,6 @@ fn generated() -> String {
                 "release_severity": m.release_severity.map(|s| s.name()),
                 "scope": m.scope.name(),
                 "supersedes": m.supersedes,
-                "release": m.release.name(),
                 "waivable": m.waivable(),
                 "schemes": schemes,
                 // `\"open_item\": null` or

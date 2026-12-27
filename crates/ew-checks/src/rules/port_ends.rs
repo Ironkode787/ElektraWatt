@@ -16,7 +16,7 @@ use ew_l10n::TextArg;
 use ew_schema::{Connection, ContactKind, Device, FluidPortRole, Function, Kind, Part, Representation};
 
 use crate::finding::{Finding, QuickFix, Severity, Target};
-use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
+use crate::rule::{Modes, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 use crate::rules::term::full_tag;
 use crate::rules::{device_tag, listed};
 
@@ -31,7 +31,6 @@ pub const END_MISFIT: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-FL-031 (doc 11 §2.8 rule 22): two ends that both go in; a joint the wrong way round at a valve, of an end and a
@@ -371,7 +370,6 @@ pub const FLOW_CONTROL_SILENT: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-FL-032 (doc 11 §2.8 rule 23): a part of a flow control that says at none of its ports what the port is, names a

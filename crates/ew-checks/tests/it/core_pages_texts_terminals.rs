@@ -226,7 +226,6 @@ impl ew_derive::ReportPagesProvider for WholeFolios {
                 rows: 0..0,
                 group: None,
                 form: b.form,
-                page_count: self.pages,
                 note: None,
                 printed: true,
             })

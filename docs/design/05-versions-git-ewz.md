@@ -143,7 +143,7 @@ Implementing a reserved kind changes how an older build's lines read: an earlier
 
 A save writes `unstable: true` when the released list
 (`RELEASED_FORMATS`) is not empty and lacks the format it writes; the warning on every such save is not built. The
-steward check is `ew_format::migrate::steward_problems`, run as a test in `ew-format` and `ew-store`; the corpus test
+steward check is a test of `ew-format` (`tests/it/migrate.rs`); the corpus test of `ew-store`
 opens, saves and compares each `fixtures/format/<format>/<project>/`.
 
 ---

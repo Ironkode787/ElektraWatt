@@ -151,3 +151,4 @@ change here.
 - text-change: Messages names the row of each finding of an EPLAN report imported with this version, such as "terminals.csv, row 5".
 - behaviour-change: A report mapping no longer holds `header_row`. The mapped column names find the header row. A saved mapping with `header_row` still reads.
 - text-change: An empty instrument list or PLC tag table is refused with "no header row found in the table".
+- text-change: The guide's page of a check rule no longer has the row "Pack content".

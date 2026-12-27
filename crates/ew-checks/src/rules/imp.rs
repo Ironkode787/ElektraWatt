@@ -17,7 +17,7 @@ use ew_l10n::Text;
 use ew_schema::{ImportLineage, ImportRun, Kind, RunSeverity};
 
 use crate::finding::{Finding, QuickFix, Severity, Target};
-use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
+use crate::rule::{Modes, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 use crate::rules::term::full_tag;
 
 /// The metadata of `EW-IMP-<n>` with its code `160<n>`.
@@ -38,7 +38,6 @@ const fn imp(
         release_severity: None,
         scope: ScopeKind::Project,
         supersedes: &[],
-        release: Release::Mvp,
     }
 }
 

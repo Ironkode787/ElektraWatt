@@ -6,7 +6,7 @@
 //!
 //! Pure string functions: no [`Q`](crate::Q), no model access. A format string is parsed once into
 //! [`XrefToken`]s (`{page}`-style variables and the QET `%F`-style variables are both understood),
-//! rendered per target with [`render_item`], laid out as the matrix with [`render_list`] and wrapped
+//! rendered per target with [`render_item`], laid out as the matrix and wrapped
 //! with [`render_wrapper`] (for example `"∞ {list}"`). The byte range of every shown item is kept so
 //! that a renderer can make each item a hit target.
 
@@ -362,13 +362,7 @@ pub struct Rendered {
 ///
 /// `per_row == 0` means unlimited per row, `max == 0` unlimited in total. Items are joined by `", "`
 /// within a row and rows by `"\n"`; when items were cut, `", "` and the overflow mark follow the last
-/// shown item (the mark is not an item range).
-#[must_use]
-pub fn render_list(items: &[String], matrix: &XrefMatrix) -> Rendered {
-    render_list_more(items, false, matrix)
-}
-
-/// [`render_list`] for items cut by the caller: `more` says that further items exist beyond `items`, which
+/// shown item (the mark is not an item range). `more` says that further items exist beyond `items`, which
 /// the overflow mark then stands for. A caller that formats only the first `matrix.max` items of a long
 /// list passes `more = true` and never formats the rest.
 #[must_use]
@@ -699,7 +693,7 @@ mod tests {
             ("1 per row, no max", 3, 1, 0, "a\nb\nc", None, 3),
         ];
         for (name, n, per_row, max, text, items, count) in cases {
-            let r = render_list(&strings(n), &matrix(per_row, max));
+            let r = render_list_more(&strings(n), false, &matrix(per_row, max));
             assert_eq!(r.text, text, "case {name}");
             assert_eq!(r.items.len(), count, "case {name}");
             if let Some(items) = items {
@@ -800,7 +794,7 @@ d"
             max in prop_oneof![0u8..12, Just(255u8)],
             wrapper in "[^{}%]{0,5}",
         ) {
-            let r = render_list(&items, &matrix(per_row, max));
+            let r = render_list_more(&items, false, &matrix(per_row, max));
             let shown = if max == 0 { items.len() } else { items.len().min(usize::from(max)) };
             prop_assert_eq!(r.items.len(), shown);
             let mut last_end = 0;

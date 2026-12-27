@@ -138,7 +138,7 @@ pub struct CheckReport {
     /// The rules the run evaluated, in ID order.
     pub rules: Vec<&'static RuleMeta>,
     /// The findings: open and waived (superseded findings are hidden), in canonical order (code, printed
-    /// subject, message, fingerprint; [`Finding::order_cmp`]).
+    /// subject, message, fingerprint; [`sort_findings`](crate::sort_findings)).
     pub findings: Vec<Finding>,
     /// The totals.
     pub counts: Counts,
@@ -261,7 +261,7 @@ fn supersede(findings: Vec<Finding>) -> Vec<Finding> {
 /// Runs `scheme` in `mode` over the snapshot of `q` (doc 15 §3): every enabled shipped rule in every
 /// scope of its kind, through the memo family [`CheckOf`]; then the effective severities (§3.2),
 /// supersession (§3.6), waivers (§2.5) and EW-CORE-081 for waivers that match nothing; the findings sorted
-/// in canonical order ([`Finding::order_cmp`], §3.9). [`run_with`] joins evidence the snapshot does not hold.
+/// in canonical order (§3.9). [`run_with`] joins evidence the snapshot does not hold.
 ///
 /// A rule that panics in a scope yields EW-CORE-083 there and leaves every other finding as it is.
 ///
@@ -492,7 +492,7 @@ pub(crate) fn touched_ids<T>(touched: &Touched, kind: Kind) -> impl Iterator<Ite
 mod tests {
     use super::*;
     use crate::FULL;
-    use crate::rule::{Modes, Release, RuleKind};
+    use crate::rule::{Modes, RuleKind};
     use ew_ids::Uuid;
     use ew_model::Model;
     use ew_schema::{Project, Record};
@@ -536,7 +536,6 @@ mod tests {
         release_severity: None,
         scope: ScopeKind::Strip,
         supersedes: &[],
-        release: Release::Mvp,
     };
 
     /// A rule that panics in every scope, in `run` and in `prevent`.

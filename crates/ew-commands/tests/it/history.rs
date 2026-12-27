@@ -209,7 +209,7 @@ fn a_transparent_human_only_marker_does_not_block_a_scripted_undo() {
     assert!(!marker.is_step());
     assert!(!marker.is_barrier());
     assert_eq!(marker.exposure(), Exposure::HumanOnly);
-    assert_eq!(marker.op_count(), 0);
+    assert!(marker.changes().unwrap().is_empty());
     assert_eq!(e.history().cursor(), 2);
     let script = Origin::Script { name: "s".into() };
     let restored = e.undo(&script).expect("the marker is passed over");

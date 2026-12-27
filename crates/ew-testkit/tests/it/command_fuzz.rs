@@ -2247,32 +2247,7 @@ fn layout_command_sequences_save_incrementally_as_a_full_save() {
     }
 }
 
-/// The round-trip oracle names a differing row of any kind from the model's own tables, also a kind that
-/// `model_lines` does not render: the sample with the structure box of the `fuzz-smoke` finding against the sample.
-#[test]
-fn the_round_trip_oracle_names_a_row_of_any_kind() {
-    let mut session = open_session(7);
-    let initial = session.world().model.clone();
-    let log = ew_api::CmdLog::parse(&format!(
-        "{}\n{}\n",
-        r#"{"$schema":"ew.cmdlog/1","label":"FT-468"}"#,
-        serde_json::json!({"cmd": "box.structure", "params": structure_box(&session)})
-    ))
-    .expect("the log parses");
-    session
-        .run_script(&log, "FT-468")
-        .expect("box.structure commits on the sample");
-    let err = roundtrip::same_model("live", &session.world().model, &initial)
-        .expect_err("a structure box more is a difference");
-    assert!(
-        err.starts_with("the models differ (first: live, second: reloaded): the structure_box row "),
-        "{err}"
-    );
-    assert!(err.contains(" is in the first model only"), "{err}");
-    roundtrip::same_model("live", &initial, &initial.clone()).expect("a model equals its clone");
-}
-
-/// When only the project row differs, the oracle names it and prints both project lines.
+/// When only the project row differs, the oracle prints both project lines.
 #[test]
 fn the_round_trip_oracle_prints_the_project_row_lines() {
     let initial = sample_model().clone();
@@ -2290,9 +2265,7 @@ fn the_round_trip_oracle_prints_the_project_row_lines() {
         .expect("the sample with a description loads");
     let err = roundtrip::same_model("live", &live, &initial).expect_err("the project rows differ");
     assert!(
-        err.starts_with(
-            "the models differ (first: live, second: reloaded): the project rows differ\n live: {"
-        ),
+        err.starts_with("the models differ (first: live, second: reloaded)\n live: {"),
         "{err}"
     );
     assert!(err.contains("\n reloaded: {"), "{err}");

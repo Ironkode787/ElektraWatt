@@ -81,19 +81,8 @@ fn bundle_with(lang: &str, comma: Option<bool>) -> Option<&'static Language> {
     catalogue.language(resolved)
 }
 
-/// The parse errors of the shipped resources, per language (empty when every resource parses): for the tests.
-pub fn resource_errors() -> Vec<(&'static str, String)> {
-    let mut out = Vec::new();
-    for (tag, source) in crate::SOURCES {
-        for e in ew_l10n::render::parse_errors(source) {
-            out.push((*tag, e));
-        }
-    }
-    out
-}
-
 /// The name of the record kind named `kind` ([`ew_derive::text::record_name`], `device`), or in the plural
-/// ([`ew_derive::text::record_names`], `devices`), in `lang`, falling back to en-GB; a name no kind has is an item.
+/// (`devices`), in `lang`, falling back to en-GB; a name no kind has is an item.
 pub fn record_kind_name(kind: &str, plural: bool, lang: &str) -> String {
     let [_, one, many] = ew_derive::text::record_words_named(kind);
     text(if plural { &many } else { &one }, lang)

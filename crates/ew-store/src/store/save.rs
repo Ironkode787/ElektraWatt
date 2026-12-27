@@ -91,7 +91,6 @@ impl Store {
                 rolled_forward: None,
                 removed: Vec::new(),
                 recovery: None,
-                journaled: false,
                 migrated_from: None,
             },
         })

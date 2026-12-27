@@ -1186,7 +1186,7 @@ fn set_module_part_may_change_nothing_and_checks_its_references() {
     make_module(&mut e, MODULE_H1);
     for parts in [None, Some(MODULE_H1)] {
         let preview = e.preview(&set_part(parts)).expect("preview");
-        assert_eq!(preview.op_count(), 0, "{parts:?}");
+        assert!(preview.diff().is_empty(), "{parts:?}");
         let rev = e.model().rev();
         e.commit(preview).expect("commit");
         assert_eq!(e.model().rev(), rev, "an empty transaction commits nothing");

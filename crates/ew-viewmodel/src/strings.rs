@@ -1081,7 +1081,7 @@ pub fn kind_heading(kind: &str) -> String {
 }
 
 /// A record kind in the plural as a heading in the UI language (`Devices`, `Apparaten`): its plural of the
-/// derivation's table (`ew_derive::text::record_names`) with a capital.
+/// derivation's table (`ew_derive::text::record_words_named`) with a capital.
 pub fn kinds_heading(kind: &str) -> String {
     let name = ew_api::checks::messages::record_kind_name(kind, true, rule_language());
     sentence_start(&name).into_owned()

@@ -305,8 +305,6 @@ pub struct GeneratedPage {
     pub group: Option<String>,
     /// The form of this page: the block's form for the first page, then its `continuation` chain.
     pub form: Id<FormDef>,
-    /// The number of pages of the block (`{block.page_count}`), filled after pagination.
-    pub page_count: u32,
     /// A text the page shows instead of rows: the block's `OnePage` text when it has no rows, the sentence of
     /// what gives the list its rows on a block's place, or the placeholder of a row source that is not derived
     /// yet. `None` on ordinary pages.

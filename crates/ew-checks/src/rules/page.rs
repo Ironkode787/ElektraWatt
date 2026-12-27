@@ -31,7 +31,7 @@ use ew_units::Pt2;
 
 use crate::engine::touched_ids;
 use crate::finding::{Finding, QuickFix, Severity, Target};
-use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind, Touched};
+use crate::rule::{Modes, Rule, RuleKind, RuleMeta, Scope, ScopeKind, Touched};
 use crate::rules::term::full_tag;
 use crate::rules::{Named, listed};
 use ew_l10n::{List, TextArg};
@@ -59,7 +59,6 @@ pub const FOLIO_OUTSIDE_SECTION: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Page,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-CORE-021: a drawn page whose folio number lies outside the folio range of its section (FR-CHK-038; doc 09
@@ -126,7 +125,6 @@ pub const FOLIO_COLLISION: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// One page of the page order as EW-CORE-022 reads it: the record it comes from and how it is printed.
@@ -255,7 +253,6 @@ pub const TOC_FIXPOINT: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-CORE-025: the confirming round of the table of contents' page count needed more pages than the closed form
@@ -310,7 +307,6 @@ pub const REPORT_COVERAGE_GAP: RuleMeta = RuleMeta {
     release_severity: Some(Severity::Warning),
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// The report families of EW-CORE-026: the entity, its report kind, the kind's name as printed and the
@@ -442,7 +438,6 @@ pub const LIST_OUTSIDE_SECTION: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-CORE-027: a list's printed pages whose folio numbers lie outside the folio range of its section: a list that
@@ -520,7 +515,6 @@ pub const TITLE_PAGE_EMPTY: RuleMeta = RuleMeta {
     release_severity: Some(Severity::Warning),
     scope: ScopeKind::Page,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// A field of a title-block cell: the path its cell prints and its name.
@@ -623,7 +617,6 @@ pub const TEXT_BELOW_MINIMUM: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-CORE-061: a text style the project prints with ([`used_text_styles`]) whose cap height (the ISO 3098 nominal
@@ -810,7 +803,6 @@ pub const UNSTYLED_TEXT_SIZE: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Page,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-CORE-063: a free text whose style is an explicit size that no text style binds (FR-SYM-013; D-29): a key
@@ -877,7 +869,6 @@ pub const GRAPHIC_LINE_ON_CP: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Page,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-CORE-071: a graphic line or polyline (a page item) whose first or last point lies exactly on a connection point
@@ -993,7 +984,6 @@ const fn layout_rule(
         release_severity,
         scope: ScopeKind::Page,
         supersedes: &[],
-        release: Release::Mvp,
     }
 }
 

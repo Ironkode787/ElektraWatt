@@ -24,7 +24,7 @@ use ew_schema::{
 use ew_units::Dec3;
 
 use crate::finding::{Finding, QuickFix, Severity, Target};
-use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
+use crate::rule::{Modes, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 use crate::rules::term::full_tag;
 use crate::rules::{and_listed, device_tag};
 use ew_l10n::{Text, TextArg};
@@ -70,7 +70,6 @@ macro_rules! meta {
             release_severity: None,
             scope: ScopeKind::$scope,
             supersedes: &[],
-            release: Release::V1_0,
         };
     };
 }
@@ -367,7 +366,6 @@ pub const NO_TUBE_LENGTH: RuleMeta = RuleMeta {
     release_severity: Some(Severity::Error),
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-FL-016 (FR-FLU-046, doc 11 §2.4 rule 5): a tube whose length is missing (form `missing`, or `no_location` where

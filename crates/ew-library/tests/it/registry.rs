@@ -10,8 +10,8 @@ use std::time::Duration;
 use ew_ids::Uuid;
 use ew_library::lock::LOCK;
 use ew_library::{
-    FnCompat, INDEX_FILE, IndexState, ItemQuery, LibManifest, LibraryError, LibraryTiers, LockPolicy,
-    PartHit, PartQuery, Registry, Tier, WriteFault, starter,
+    FnCompat, INDEX_FILE, IndexState, ItemQuery, LibManifest, LibraryError, LibraryTiers, PartHit, PartQuery,
+    Registry, Tier, starter,
 };
 use ew_schema::{ContactKind, ItemStatus, Kind, LibDocument, LibRef, PartKind};
 use ew_store::lock::Identity;
@@ -39,12 +39,7 @@ impl Fixture {
     }
 
     fn open(&self) -> Registry {
-        let mut r = Registry::open(&self.tiers).unwrap();
-        r.set_lock_policy(LockPolicy {
-            stale_after: Duration::from_secs(60),
-            settle: Duration::from_millis(10),
-        });
-        r
+        Registry::open(&self.tiers).unwrap()
     }
 }
 
@@ -328,26 +323,22 @@ fn writes_are_canonical_and_a_killed_writer_leaves_the_old_generation() {
     // Every other shard is untouched.
     let m3 = LibManifest::parse(&std::fs::read(dir.join("library.json")).unwrap()).unwrap();
     assert_eq!(m3.files.len(), manifest.files.len());
-    // Killed after the shards: the old generation stays readable, the new shard is a leftover.
+    // A write killed before the manifest's rename leaves a shard and the manifest's temporary file that
+    // library.json does not name: the old generation stays readable.
     let newer = P {
         version: "1.0.2",
         ..changed
     };
-    for fault in [WriteFault::AfterShards, WriteFault::BeforeManifestRename] {
-        let mut crashing = f.open();
-        crashing.set_write_fault(Some(fault));
-        let e = crashing.write(lib, &[newer.doc(lib)]).unwrap_err();
-        assert!(matches!(e, LibraryError::Io(_)), "{e:?}");
-        assert!(dir.join("parts/10.4.jsonl").is_file(), "the new shard is on disk");
-        drop(crashing);
-        let reader = f.open();
-        let doc = reader
-            .resolve(&serde_json::from_value::<LibRef>(libref(lib, id(A9P52610), "*")).unwrap())
-            .unwrap();
-        let LibDocument::Part(c) = doc else { panic!() };
-        assert_eq!(c.version, "1.0.1", "{fault:?}: the old generation");
-        assert_eq!(reader.libraries()[2].generation, 3);
-    }
+    std::fs::write(dir.join("parts/10.9.jsonl"), after.replace("\"1.0.1\"", "\"1.0.2\"")).unwrap();
+    std::fs::write(dir.join("library.json.tmp-1"), "half").unwrap();
+    let reader = f.open();
+    let doc = reader
+        .resolve(&serde_json::from_value::<LibRef>(libref(lib, id(A9P52610), "*")).unwrap())
+        .unwrap();
+    let LibDocument::Part(c) = doc else { panic!() };
+    assert_eq!(c.version, "1.0.1", "the old generation");
+    assert_eq!(reader.libraries()[2].generation, 3);
+    drop(reader);
     // The next write removes the leftovers.
     let report = reg.write(lib, &[newer.doc(lib)]).unwrap();
     assert_eq!(report.generation, 4);
@@ -555,35 +546,6 @@ fn an_untyped_line_of_an_item_being_written_refuses_the_write() {
     );
     assert_eq!(reg.libraries()[2].generation, 3, "nothing written");
     assert_eq!(std::fs::read_to_string(&shard).unwrap(), text);
-}
-
-/// A search-index failure after the manifest's rename does not make the committed write an error; it
-/// is reported with the write, the lock is released, and the next open brings the index up to date.
-#[test]
-fn an_index_failure_after_the_commit_is_reported_with_the_write() {
-    let f = Fixture::new("ew-library-reindex-fault");
-    let mut reg = f.open();
-    let lib = company(&f, &mut reg);
-    let dir = f.root.join("company").join("company-std.ewlib");
-    reg.set_write_fault(Some(WriteFault::Reindex));
-    let newer = P {
-        version: "2.0.0",
-        ..P::new(id(A9P52616), "A9P52616", id(SE), "Reindexed circuit breaker")
-    };
-    let report = reg.write(lib, &[newer.doc(lib)]).unwrap();
-    assert_eq!(report.generation, 3);
-    assert_eq!(report.updated, [id(A9P52616)]);
-    assert!(
-        report
-            .index_error
-            .as_deref()
-            .is_some_and(|m| m.contains("injected")),
-        "{report:?}"
-    );
-    assert!(!dir.join(LOCK).exists(), "the lock is released");
-    drop(reg);
-    let reg = f.open();
-    assert_eq!(numbers(&search(&reg, "Reindexed")), ["A9P52616"]);
 }
 
 /// IX-3: a deleted index is rebuilt with the same results; a truncated one is replaced; a changed library reindexes

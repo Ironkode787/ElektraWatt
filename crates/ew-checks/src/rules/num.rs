@@ -7,7 +7,7 @@ use ew_derive::{Q, rule_product};
 use ew_schema::Kind;
 
 use crate::finding::{Finding, Severity, Target};
-use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
+use crate::rule::{Modes, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 use crate::rules::term::full_tag;
 
 /// EW-NUM-001 "Tag deviates from the scheme" (doc 15 §4.3): hygiene, o r, warning (frozen: info), device;
@@ -22,7 +22,6 @@ pub const TAG_DEVIATES: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Device,
     supersedes: &["EW-RDS-001"],
-    release: Release::Mvp,
 };
 
 /// EW-NUM-001: a tag that does not match the active numbering scheme (FR-CHK-025).

@@ -36,7 +36,7 @@ use ew_plcaddr::{Area, Size};
 use ew_schema::{AddrSpec, Channel, ChannelKind, Device, IoDir, Kind, PlcConfigProject};
 
 use crate::finding::{Finding, QuickFix, Severity, Target};
-use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind, Touched};
+use crate::rule::{Modes, Rule, RuleKind, RuleMeta, Scope, ScopeKind, Touched};
 use crate::rules::Named;
 use crate::rules::term::full_tag;
 
@@ -235,7 +235,6 @@ pub const ADDRESS_OVERLAP: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Cfg,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-PLC-001: channel addresses of one configuration project whose bit ranges overlap in one area (`IW0` against
@@ -343,7 +342,6 @@ pub const OUTSIDE_MODULE: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Module,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-PLC-002: a channel address outside its module's I/O range in the channel's direction: another area, or bytes
@@ -464,7 +462,6 @@ pub const BIT_OUT_OF_RANGE: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Module,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-PLC-003: a stored manual address whose bit index is not below the profile's unit width (`I4.9` in an 8-bit
@@ -550,7 +547,6 @@ pub const DUPLICATE_SYMBOL: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Cfg,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-PLC-007: a determined symbol (manual, else the template's) that two or more channels of one configuration project
@@ -646,7 +642,6 @@ pub const USED_WITHOUT_ADDRESS: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Module,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-PLC-008: a used channel (effective state `used`, A3) that resolves to no address: an excluded address or
@@ -715,7 +710,6 @@ pub const DIFFERS_FROM_MAP: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Module,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-PLC-012 (doc 10 §3.10, D-26): a binding or an address that differs from the part's address map, by
@@ -880,7 +874,6 @@ pub const TBD_ADDRESS: RuleMeta = RuleMeta {
     release_severity: Some(Severity::Error),
     scope: ScopeKind::Cfg,
     supersedes: &["EW-CORE-044"],
-    release: Release::Mvp,
 };
 
 /// EW-PLC-015: a `Tbd` module start or channel address of a module of the configuration project (D-15), one finding
@@ -960,7 +953,6 @@ pub const PINS_UNBOUND: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Module,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-PLC-018: a module that is drawn, whose part maps its channels to pins, while none of its channels is bound to a
@@ -1025,7 +1017,6 @@ pub const NOT_A_MODULE: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Module,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-PLC-017: a device that carries `plc_module` while nothing of it describes a module

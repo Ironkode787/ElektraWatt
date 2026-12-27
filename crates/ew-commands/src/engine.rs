@@ -157,11 +157,6 @@ impl Preview {
         &self.ops
     }
 
-    /// The number of prepared ops (one per changed key).
-    pub fn op_count(&self) -> usize {
-        self.ops.len()
-    }
-
     /// The base reads of the command and the normalisers.
     pub fn read_set(&self) -> &ReadSet {
         &self.read_set

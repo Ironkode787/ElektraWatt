@@ -6,9 +6,9 @@
 
 use crate::common;
 
-use ew_derive::{Misfit, part_fit};
+use ew_derive::{Misfit, fit_report};
 use ew_ids::Id;
-use ew_schema::{CpData, Device, KeyedList, Part};
+use ew_schema::{CpData, Device, KeyedList, LibRef, Part};
 
 /// The part's CP pattern with `edit` applied to each CP.
 fn pattern(part: &Part, edit: impl Fn(&mut CpData)) -> KeyedList<CpData> {
@@ -30,16 +30,20 @@ fn the_reasons_a_part_does_not_fit_102f1() {
     let device = s.resolve_reference("tag:-102F1").expect("-102F1");
     let q = s.query();
     let id: Id<Device> = Id::from_uuid(device);
+    let held = |r: &LibRef| {
+        let copy = ew_ids::v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
+        q.fndefs().get(copy).map(|c| c.item.clone())
+    };
     let own: Part = q
         .parts()
         .iter()
         .find(|(_, c)| c.item.part_number.as_str() == "EW-GEN-MCB-1")
         .map(|(_, c)| c.item.clone())
         .expect("the breaker");
-    assert_eq!(part_fit(&q, id, &own, true), None, "its own breaker fits");
+    assert_eq!(fit_report(&q, id, &own, true, &held).0, None, "its own breaker fits");
     // Its clamps have sizes; the same breaker without them fits, and says that its clamp sizes are not given.
     assert_eq!(
-        ew_derive::fit_report(&q, id, &own, true, &|_| None),
+        fit_report(&q, id, &own, true, &|_| None),
         (None, false)
     );
     let mut bare = own.clone();
@@ -48,7 +52,7 @@ fn the_reasons_a_part_does_not_fit_102f1() {
         cp.csa_max = None;
     });
     assert_eq!(
-        ew_derive::fit_report(&q, id, &bare, true, &|_| None),
+        fit_report(&q, id, &bare, true, &|_| None),
         (None, true)
     );
     // A part of another kind names both kinds.
@@ -58,7 +62,7 @@ fn the_reasons_a_part_does_not_fit_102f1() {
         .find(|(_, c)| c.item.part_number.as_str() == "EW-GEN-CON-1")
         .map(|(_, c)| c.item.clone())
         .expect("the contactor");
-    let Some(m @ Misfit::Function { .. }) = part_fit(&q, id, &contactor, false) else {
+    let Some(m @ Misfit::Function { .. }) = fit_report(&q, id, &contactor, false, &held).0 else {
         panic!("another kind")
     };
     let text = s.misfit_text(device, &m).english();
@@ -70,10 +74,10 @@ fn the_reasons_a_part_does_not_fit_102f1() {
         cp.csa_max = Some("0.2".parse().unwrap());
     });
     assert!(
-        !ew_derive::fit_report(&q, id, &small, true, &|_| None).1,
+        !fit_report(&q, id, &small, true, &|_| None).1,
         "its clamps have sizes"
     );
-    let Some(m @ Misfit::ClampTooSmall { .. }) = part_fit(&q, id, &small, true) else {
+    let Some(m @ Misfit::ClampTooSmall { .. }) = fit_report(&q, id, &small, true, &held).0 else {
         panic!("a clamp too small")
     };
     let text = s.misfit_text(device, &m).english();
@@ -86,7 +90,7 @@ fn the_reasons_a_part_does_not_fit_102f1() {
     renamed.cp_pattern = pattern(&own, |cp| {
         cp.designation = format!("X{}", cp.designation.as_str()).parse().unwrap();
     });
-    let Some(m @ Misfit::MissingPin { .. }) = part_fit(&q, id, &renamed, true) else {
+    let Some(m @ Misfit::MissingPin { .. }) = fit_report(&q, id, &renamed, true, &held).0 else {
         panic!("a pin it lacks")
     };
     let text = s.misfit_text(device, &m).english();
@@ -187,10 +191,14 @@ fn an_offer_for_several_devices_is_judged_on_each() {
 fn the_part_in_use_fits_its_own_device() {
     let s = common::sample();
     let q = s.query();
+    let held = |r: &LibRef| {
+        let copy = ew_ids::v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
+        q.fndefs().get(copy).map(|c| c.item.clone())
+    };
     let misfits: Vec<String> = (q.devices().iter())
         .filter_map(|(id, _)| Some((id, ew_derive::main_part(&q, id)?)))
         .filter_map(|(id, part)| {
-            let m = part_fit(&q, id, &part.item, true)?;
+            let m = fit_report(&q, id, &part.item, true, &held).0?;
             Some(s.misfit_text(id.as_uuid(), &m).english())
         })
         .collect();

@@ -22,7 +22,7 @@ use ew_schema::{Device, Kind, Open, StructureNode};
 
 use crate::engine::touched_ids;
 use crate::finding::{Finding, Severity, Target};
-use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind, Touched};
+use crate::rule::{Modes, Rule, RuleKind, RuleMeta, Scope, ScopeKind, Touched};
 use crate::rules::Named;
 use crate::rules::core::{keeper_order, renumber_newer};
 use crate::rules::term::{case_setting, full_tag};
@@ -39,7 +39,6 @@ pub const DUPLICATE_DESIGNATION: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-RDS-004: two devices print the same full designation (FR-NUM-016). Terminals are excluded: their
@@ -177,7 +176,6 @@ pub const DESIGNATION_DOES_NOT_PARSE: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-RDS-001: a device whose derived full designation does not parse under the strict IEC 81346 grammar
@@ -261,7 +259,6 @@ pub const SEPARATOR_IN_CODE: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-RDS-002: a structure node code that contains a prefix or separator character (`ew_rds::code_has_separators`),
@@ -321,7 +318,6 @@ pub const LETTER_AGAINST_FUNCTION: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-RDS-003's parameter `frozen_severity` (doc 15 §4.3, ADR-0026 decision 6): the severity for a frozen tag. The
@@ -438,7 +434,6 @@ pub const RESERVED_LETTERS: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-RDS-007: a device's letter code with `I` or `O` in it, or whose class letter the project's identifier set
@@ -534,7 +529,6 @@ pub const CONFUSABLE_CHARACTER: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// The confusable characters of `text` by Unicode Technical Standard #39 ([`ew_mltext::ident_findings`]): each
@@ -672,7 +666,6 @@ pub const STRUCTURE_CODE_VARIANTS: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-RDS-010: two or more structure nodes of one aspect whose codes differ only in separators or case

@@ -22,7 +22,7 @@ use ew_schema::{
 };
 
 use crate::finding::{Finding, QuickFix, Severity, Target};
-use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
+use crate::rule::{Modes, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 use crate::rules::core::DANGLING_REFERENCE;
 use crate::rules::term::full_tag;
 use crate::rules::{Named, listed};
@@ -60,7 +60,6 @@ pub const DEVICE_WITHOUT_PART: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-CORE-041: a device without a part use (FR-CHK-024; D-04, EF-04, EF-19). The device half only: a device that
@@ -125,7 +124,6 @@ pub const INCOMPLETE_PART_DATA: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// What a part copy lacks for EW-CORE-042, in a fixed order: `description`, `manufacturer`. A placeholder (part
@@ -204,7 +202,6 @@ pub const PLACEHOLDER_PART: RuleMeta = RuleMeta {
     release_severity: Some(Severity::Error),
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-CORE-043: a placeholder part: a part copy whose part number is `TBD` (FR-CHK-034, D-04, EF-17;
@@ -325,7 +322,6 @@ pub const OPEN_TBD_VALUE: RuleMeta = RuleMeta {
     release_severity: Some(Severity::Error),
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-CORE-044: a typed `Tbd` value of a fitted device (FR-CHK-034, D-15): a PLC module's input or output start, the
@@ -429,7 +425,6 @@ pub const CONTACTS_EXCEED_PART: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// Counts of normally open, normally closed and change-over contacts.
@@ -599,7 +594,6 @@ pub const VARIANT_NOT_IN_PART: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-CORE-085: a part use that names a variant key its part does not hold (FR-PRT-003, doc 07 §2.5); the lists print
@@ -683,7 +677,6 @@ pub const ORDER_CODES_COVER: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Device,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-CORE-048: an assembly with `bom_basis = assembly` whose order codes do not cover each of its descendants with

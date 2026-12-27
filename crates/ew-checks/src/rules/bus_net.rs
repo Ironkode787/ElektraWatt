@@ -18,7 +18,7 @@ use ew_schema::{
 };
 
 use crate::finding::{Finding, Severity, Target};
-use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
+use crate::rule::{Modes, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 use crate::rules::bus::end_words;
 use crate::rules::term::full_tag;
 
@@ -82,7 +82,6 @@ pub const ADDRESS_RANGE: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Lnet,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// The PROFIBUS DP station addresses (0–125, doc 10 §3.8), unverified: a warning at most.
@@ -146,7 +145,6 @@ pub const PROFINET: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Lnet,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// Whether `name` is a DNS-compatible PROFINET device name (IEC 61158-6-10, unverified): at most 240 characters, labels
@@ -278,7 +276,6 @@ pub const RATE: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Lnet,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-BUS-005: the logical net's rate is not among the rates a port's part supports (`PartBusPort.rates`, the GSD
@@ -335,7 +332,6 @@ pub const SEGMENT_LIMITS: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Pnet,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// The most stations of an RS-485 PROFIBUS segment (unverified).
@@ -482,7 +478,6 @@ pub const NO_MASTER: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Lnet,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-BUS-007: a logical net that names no master and has no port with role master or controller. An external
@@ -533,7 +528,6 @@ pub const WRONG_CABLE: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Pnet,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-BUS-009 over the `Bus` connections at the ports of a physical net: a cable whose part is made for other bus
@@ -670,7 +664,6 @@ pub const NET_MISMATCH: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Pnet,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-BUS-010 over the segments of a physical net: the ports of one segment (joined by `Bus` connections) that name

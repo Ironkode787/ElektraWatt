@@ -160,9 +160,7 @@ pub use enclosure_part::EnclosurePartPlan;
 pub use ew_derive::ValvePort;
 /// The one text of a length in millimetres (`ew_derive::text`), which the shell's lengths read, and the one a sheet's
 /// row shows (`mm_sheet`).
-pub use ew_derive::text::{
-    iec_colour_key, in_languages, mm_sheet, mm_with_unit, mm_words, profile_colour_words,
-};
+pub use ew_derive::text::{in_languages, mm_sheet, mm_with_unit, mm_words, profile_colour_words};
 pub use ew_export::{
     DXF_SET_EXTENSIONS, DxfFile, DxfLayers, Parallelism, PdfDate, PdfReport, SvgFile, dxf_file_name,
     svg_file_name,

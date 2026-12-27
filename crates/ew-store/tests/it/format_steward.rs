@@ -1,10 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The steward's check and the fixture corpus job (the
-//! check runs on the shipped constants and the repository's corpus `fixtures/format/`, and the corpus job opens, saves
-//! and compares each `fixtures/format/<format>/<project>/` with `<project>.expected/`. Both pass while nothing is
-//! released and the corpus is absent; the first release adds `fixtures/format/0.1/`.
+//! The fixture corpus job: it opens, saves and compares each `fixtures/format/<format>/<project>/` with
+//! `<project>.expected/`. The steward's check of the migration chain and the corpus is a test of `ew-format`.
 
 // The corpus is read from the repository directly, ADR-0001 amendment 2.
 #![allow(clippy::disallowed_methods)]
@@ -15,8 +13,6 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use common::{options, project_files, tree};
-use ew_format::{MIGRATIONS, steward_problems};
-use ew_schema::{FORMAT, RELEASED_FORMATS};
 use ew_store::mem::DirSync;
 use ew_store::{Changes, Opened, Store};
 
@@ -35,14 +31,6 @@ fn folders(dir: &Path) -> Vec<PathBuf> {
         .collect();
     out.sort();
     out
-}
-
-/// The steward half: the shipped chain, the released formats and the repository's corpus have no problem.
-#[test]
-fn the_shipped_chain_and_corpus_pass_the_steward_check() {
-    let problems = steward_problems(RELEASED_FORMATS, FORMAT, &MIGRATIONS, &corpus());
-    let words: Vec<String> = problems.iter().map(ToString::to_string).collect();
-    assert!(words.is_empty(), "{words:#?}");
 }
 
 /// ADR-0011 amendment 1, doc 05 §10.3: a project of this format whose record lines

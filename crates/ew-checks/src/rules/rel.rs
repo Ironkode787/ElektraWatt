@@ -14,7 +14,7 @@ use ew_derive::Q;
 use ew_schema::{Kind, LabelFormat, PartyRole, Revision, Sha256};
 
 use crate::finding::{Finding, Severity, Target};
-use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
+use crate::rule::{Modes, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 use crate::rules::Named;
 
 /// What the gate knows besides the snapshot.
@@ -36,7 +36,6 @@ pub const FOUR_EYES: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// EW-REL-004 "Revision label order" (doc 15 §4.8): integrity, p g, error, project.
@@ -50,7 +49,6 @@ pub const LABEL_ORDER: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::Mvp,
 };
 
 /// The role's name as the file writes it (`checker`).

@@ -12,7 +12,7 @@ use ew_schema::{
 };
 
 use crate::finding::{Finding, Severity, Target};
-use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
+use crate::rule::{Modes, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 use crate::rules::plc::{cfg_name, channel_name};
 use crate::rules::term::full_tag;
 
@@ -30,7 +30,6 @@ pub const EXCHANGE_DRIFT: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Cfg,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-PLC-016: a configuration project whose exchange image differs from the snapshot of its last exchange (doc 10
@@ -131,7 +130,6 @@ pub const OPEN_INSTRUMENT_TAG: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Project,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-PRC-002: a row of an instrument list (an `exchange_record` of object `instrument`, doc 10 §4.7) whose

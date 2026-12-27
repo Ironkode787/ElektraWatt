@@ -179,7 +179,7 @@ pub use drawn_path::{
     stored_path,
 };
 pub use imported_drawing::{DrawnNumber, imported_numbers, keeps_imported_drawing, names_and};
-pub use part_fit::{Misfit, counts_cores, fit_report, kind_misfit, kind_stands, kind_stands_many, part_fit};
+pub use part_fit::{Misfit, counts_cores, fit_report, kind_misfit, kind_stands, kind_stands_many};
 pub use part_pins::{OwnFunction, PartPin, TakenPiece, own_function, part_pins, piece_owners};
 pub use piece_symbol::{piece_symbol_copy, placed_symbol};
 // The derived-index families of the connectivity (ARCH §6.3 rule 5) and the interruption-point
@@ -269,13 +269,13 @@ pub use plc::{
     AddressIndex, AddressUse, ChannelAddr, ChannelAddresses, ChannelStates, ChannelTargets, ChannelTexts,
     ChannelsByTarget, EffectiveState, ModuleOrder, ModuleStart, ModuleStartOf, ModuleStarts, PlcAddressText,
     PlcAddressTexts, PlcRow, PlcRows, Slot, SolenoidPositions, SolenoidSlot, Start, address_example,
-    address_profile, address_profile_named, auto_address, builtin_profiles, canonical, channel_area,
-    channel_data_type, channel_kind_word, channel_pin, coil_host, default_profile, driven_device,
-    driven_text, iec_ident, iolink_device, is_iec_ident, module_io, module_part, module_slot,
-    module_start_text, not_a_module, outputs_text, parse_plc_address, parse_plc_start, pin_pattern_error,
-    pinned_profile, port_windows, position_outputs, process_tag_parts, process_tag_scheme, profile_of,
-    profiles_at_hand, solenoid_channel, solenoid_coil, start_address_example, start_example, station_of,
-    station_tree, stations, stored, symbol_template_error, unreadable_profile, valve_solenoids,
+    address_profile, address_profile_named, builtin_profiles, canonical, channel_area, channel_data_type,
+    channel_kind_word, channel_pin, coil_host, default_profile, driven_device, driven_text, iec_ident,
+    iolink_device, is_iec_ident, module_io, module_part, module_slot, module_start_text, not_a_module,
+    outputs_text, parse_plc_address, parse_plc_start, pin_pattern_error, pinned_profile, port_windows,
+    position_outputs, process_tag_scheme, profile_of, profiles_at_hand, solenoid_channel, solenoid_coil,
+    start_address_example, start_example, station_of, station_tree, stations, stored, symbol_template_error,
+    unreadable_profile, valve_solenoids,
 };
 pub use port_ends::{
     Joint, JointMisfit, NoTurn, PortEnd, both_go_in, could_be_joint, end_form, joint_misfit, joint_words,
@@ -371,7 +371,7 @@ pub use treatment::{
     Undecided, clamp_conductors, end_connection, end_through, rule_for, stock_part,
 };
 pub use valve_cells::{
-    BREAK_ZIGZAG, CELL_STEPS, GALLERY_PORTS, PartFlow, PartRoom, PlugPin, SlotFrame, TerminalPart, box_frame,
+    BREAK_ZIGZAG, CELL_STEPS, GALLERY_PORTS, PartFlow, PartRoom, PlugPin, SlotFrame, TerminalPart,
     box_part_frame, cell_extents, cell_part, cell_place, device_fits_terminal, drawn_at, drawn_parts,
     first_slotted_box, fits_terminal, flow_parts, graphics_x_extent, is_fluid_terminal, is_multipin_terminal,
     is_split, is_supply_def, part_cells, part_fits_terminal, part_positions, plug_pin, plug_pins,
@@ -404,4 +404,4 @@ pub use xref::{
     TargetRole, XrefKind, XrefRelationOf, XrefSettingsOf, XrefTarget, XrefText, XrefTextOf,
     page_reference_room,
 };
-pub use xref_format::{ItemOptions, ItemValues, Rendered, XrefToken, parse_format, render_item, render_list};
+pub use xref_format::{ItemOptions, ItemValues, Rendered, XrefToken, parse_format, render_item};

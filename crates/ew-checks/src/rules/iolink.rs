@@ -9,7 +9,7 @@ use ew_derive::{ChannelTargets, Q, iolink_device, module_part, part_confidence, 
 use ew_schema::{Channel, ConnectionKind, Endpoint, Kind, LengthSource, PortClass, PortMode};
 
 use crate::finding::{Finding, Severity, Target};
-use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
+use crate::rule::{Modes, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 use crate::rules::plc::channel_name;
 use crate::rules::term::full_tag;
 
@@ -45,7 +45,6 @@ pub const PORT_CLASS: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Module,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-IOL-001 over the ports of an IO-Link master: a connected IO-Link device of class B on a class-A port (`class`),
@@ -133,7 +132,6 @@ pub const LIMITS: RuleMeta = RuleMeta {
     release_severity: None,
     scope: ScopeKind::Module,
     supersedes: &[],
-    release: Release::V1_0,
 };
 
 /// EW-IOL-002 over the ports of an IO-Link master: a connected device whose process data is larger than the part's

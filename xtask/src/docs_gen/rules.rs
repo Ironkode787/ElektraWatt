@@ -37,7 +37,6 @@ struct Rule {
     release_severity: Option<String>,
     scope: String,
     supersedes: Vec<String>,
-    release: String,
     waivable: bool,
     schemes: Vec<RuleScheme>,
     /// Whether the rule's open findings are open items: `null` when not.
@@ -253,7 +252,6 @@ fn rule_page_text(r: &Rule, notes: &str) -> String {
          | Modes | {modes} |\n\
          | Scope | {scope} |\n\
          | Waivable | {waivable_cell} |\n\
-         | Pack content | {release} |\n\
          | Supersedes | {supersedes} |\n\
          | Open item | {open_item} |\n\
          | Runs in schemes, online mode | {online} |\n\
@@ -299,7 +297,6 @@ fn rule_page_text(r: &Rule, notes: &str) -> String {
         },
         scope = r.scope,
         waivable_cell = if r.waivable { "yes" } else { "no" },
-        release = r.release,
         supersedes = if supersedes.is_empty() {
             "none".to_owned()
         } else {
@@ -469,7 +466,6 @@ mod tests {
             release_severity: None,
             scope: "strip".into(),
             supersedes: vec![],
-            release: "MVP".into(),
             waivable: true,
             schemes: vec![
                 RuleScheme {

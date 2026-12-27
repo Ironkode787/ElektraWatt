@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What fits a device (doc 07 §4.3 "What fits", FR-PRT-015, FR-DEV-033): [`part_fit`] judges a part for a device by the
-//! pins and clamps the device has wired, and [`fit_report`] says too whether a wired clamp has no size given; the part
-//! dialog (`ew-api`'s `part_offers`) asks it for every offer and words the first reason found. Whether the part's function is the device's is the caller's (it ranks the offers by it
-//! already) and comes in as `function_fits`. Nothing is stored.
+//! What fits a device (doc 07 §4.3 "What fits", FR-PRT-015, FR-DEV-033): [`fit_report`] judges a part for a device by
+//! the pins and clamps the device has wired, and says too whether a wired clamp has no size given; the part dialog
+//! (`ew-api`'s `part_offers`) asks it for every offer and words the first reason found. Whether the part's function is
+//! the device's is the caller's (it ranks the offers by it already) and comes in as `function_fits`. Nothing is stored.
 
 use std::collections::BTreeMap;
 
@@ -49,19 +49,6 @@ pub enum Misfit {
         /// The wire's effective cross-section as given (mm², AWG or kcmil).
         csa: Csa,
     },
-}
-
-/// `part_fit(device, part)`: `None` when `part` fits `device`, else the first reason it does not ([`Misfit`]): its
-/// function (`function_fits` false), a pin the device's own functions have wired that the part lacks ([`part_pins`]), a clamp of the pattern with a cross-section range that a wire on it lies outside of (its
-/// effective cross-section, doc 08 §4). A part without a CP pattern has its pins from its functions and is not judged
-/// by pins; a clamp without a range takes any wire. A function whose pins no pattern describes is not judged
-/// ([`beside_the_pattern`]).
-pub fn part_fit(q: &Q, device: Id<Device>, part: &Part, function_fits: bool) -> Option<Misfit> {
-    let held = |r: &LibRef| {
-        let copy = ew_ids::v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
-        q.fndefs().get(copy).map(|c| c.item.clone())
-    };
-    fit_report(q, device, part, function_fits, &held).0
 }
 
 /// The pin of a part a connection point of a device is, once the part stands there.
@@ -315,9 +302,14 @@ fn beside_the_pattern(q: &Q, f: Id<Function>) -> bool {
         || f.role != FnRole::Main && (q.fndefs().get(f.def)).is_some_and(|d| crate::is_supply_def(&d.item))
 }
 
-/// [`part_fit`], and whether a clamp the device has wired has no cross-section range in the part (doc 07 §4.3: such a
-/// clamp takes any wire, and the offer says that its clamp sizes are not given). `def_of` gives the definition an entry
-/// of the part's template names, which the project may not hold.
+/// Why `part` does not fit `device`, `None` when it does: the first reason found ([`Misfit`]), in this order: its
+/// function (`function_fits` false), a pin the device's own functions have wired that the part lacks ([`part_pins`]),
+/// a clamp of the pattern with a cross-section range that a wire on it lies outside of (its effective cross-section,
+/// doc 08 §4). A part without a CP pattern has its pins from its functions and is not judged by pins; a clamp without a
+/// range takes any wire. A function whose pins no pattern describes is not judged ([`beside_the_pattern`]). The second
+/// value says whether a clamp the device has wired has no cross-section range in the part (doc 07 §4.3: such a clamp
+/// takes any wire, and the offer says that its clamp sizes are not given). `def_of` gives the definition an entry of the
+/// part's template names, which the project may not hold.
 pub fn fit_report(
     q: &Q,
     device: Id<Device>,
