@@ -742,8 +742,7 @@ fn decimal(s: &str) -> Option<String> {
         Some(rest) => (true, rest),
         None => (false, s),
     };
-    let digits = digits.replace(',', ".");
-    let (int, frac) = digits.split_once('.').unwrap_or((&digits, ""));
+    let (int, frac) = digits.split_once(['.', ',']).unwrap_or((digits, ""));
     let ok = |p: &str| p.bytes().all(|b| b.is_ascii_digit());
     if int.is_empty() && frac.is_empty() || !ok(int) || !ok(frac) || frac.len() > 3 {
         return None;
@@ -771,6 +770,18 @@ fn tech_value(column: &str, key: &str, cell: &str) -> Result<Value, CatalogSay> 
         .find(|c: char| !(c.is_ascii_digit() || matches!(c, '.' | ',' | '-')))
         .unwrap_or(cell.len());
     let (number, unit) = cell.split_at(split);
+    // Nobody typed a file's cell, so either mark can group thousands: a number that reads two ways is never read as
+    // one of the two (doc 16 §6.3).
+    if let Some((as_decimal, as_thousands)) = Dec3::two_ways(number, None) {
+        let with_unit =
+            |d: Dec3| ew_interop_api::Datum::from_importer(format!("{d}{}", &cell[number.len()..]));
+        return Err(CatalogSay::RejectTwoReadings {
+            column: ew_interop_api::Datum::from_file(column),
+            value: ew_interop_api::Datum::from_file(cell),
+            thousands: with_unit(as_thousands),
+            decimal: with_unit(as_decimal),
+        });
+    }
     let unit = unit.trim();
     let value = match decimal(number) {
         Some(n) if !unit.is_empty() => {

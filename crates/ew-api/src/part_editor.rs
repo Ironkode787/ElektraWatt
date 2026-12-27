@@ -1639,7 +1639,10 @@ impl Session {
         }
         let parsed = self
             .parse_quantity_text(&format!("{number} {unit}"), comma)
-            .map_err(|_| not_in())?;
+            .map_err(|why| match why {
+                crate::output::InputError::Ambiguous { .. } => TechRefusal::TwoWays(why.why(t)),
+                _ => not_in(),
+            })?;
         let mut q: ew_schema::Quantity = serde_json::from_value(parsed).map_err(|_| not_in())?;
         if q.unit.symbol() != unit {
             return Err(not_in());

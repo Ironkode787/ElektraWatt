@@ -487,6 +487,7 @@ import-catalog-reject-unit-unknown = column “{ $column }”: unknown order uni
 import-catalog-reject-gtin = column “{ $column }”: “{ $value }” is not a GTIN (8, 12, 13 or 14 digits)
 import-catalog-reject-tech-unit = column “{ $column }”: “{ $value }”: “{ $symbol }” is not a unit of the format
 import-catalog-reject-tech-value = column “{ $column }”: “{ $value }” is not a technical value: { $reason }
+import-catalog-reject-two-readings = column “{ $column }”: “{ $value }” can mean { DECIMAL($thousands) } or { DECIMAL($decimal) }. Type the one you mean.
 import-catalog-reject-tech-number = column “{ $column }”: the number in “{ $value }” is not valid: { $number_why }
 import-catalog-reject-not-ident = column “{ $column }”: “{ $value }” is not an identifier: { $ident_why }
 import-catalog-reject-number-not-ident = the part number “{ $number }” is not an identifier: { $ident_why }

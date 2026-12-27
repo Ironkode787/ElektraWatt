@@ -153,6 +153,24 @@ impl Dec3 {
         value(&p).map(Dec3)
     }
 
+    /// The two numbers `number` (without its unit, with a sign or without) can mean, where it has two: exactly three
+    /// digits after one mark, behind a group that a thousands mark can follow (`1,500`, `1.500`; never `0,205`),
+    /// where that mark is not the decimal mark of who wrote it. First with the mark as a decimal mark, then as a
+    /// thousands mark. `comma` is their mark; `None` for a text no person typed into the program, such as a file's
+    /// cell, where either mark can group thousands.
+    pub fn two_ways(number: &str, comma: Option<bool>) -> Option<(Dec3, Dec3)> {
+        let digits = number.trim_start_matches(['+', '-']);
+        let (int, frac) = digits.split_once(['.', ','])?;
+        let all = |p: &str| p.bytes().all(|c| c.is_ascii_digit());
+        let group = (1..=3).contains(&int.len()) && !int.starts_with('0') && all(int);
+        if !group || frac.len() != 3 || !all(frac) || comma == Some(digits.contains(',')) {
+            return None;
+        }
+        let sign = if number.starts_with('-') { "-" } else { "" };
+        let read = |point: &str| Dec3::parse_lenient(&format!("{sign}{int}{point}{frac}")).ok();
+        read(".").zip(read(""))
+    }
+
     /// `self + rhs`, or `None` on overflow.
     pub const fn checked_add(self, rhs: Dec3) -> Option<Dec3> {
         match self.0.checked_add(rhs.0) {

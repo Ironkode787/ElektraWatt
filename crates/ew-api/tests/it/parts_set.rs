@@ -492,7 +492,7 @@ fn a_cross_section_that_reads_two_ways_is_said_to_where_nothing_asks() {
         };
         assert_eq!(
             m.text.key(),
-            "refusal-input-ambiguous",
+            "refusal-input-two-readings",
             "{size}: {}",
             m.text.english()
         );
@@ -509,6 +509,47 @@ fn a_cross_section_that_reads_two_ways_is_said_to_where_nothing_asks() {
             s.parse_field_input("connection", "overrides.csa", size),
             Err(ew_api::output::InputError::Ambiguous { .. })
         ));
+    }
+    // Every number of a row is asked before its unit is read, whichever mark stands in it: a length, and a technical
+    // value with a declared unit and without one.
+    let cells = [
+        ("Width", "1,500", "1500 or 1.5"),
+        ("Width", "1.500", "1500 or 1.5"),
+        ("In", "1,500 A", "1500 A or 1.5 A"),
+        ("In", "1.500 kA", "1500 kA or 1.5 kA"),
+        ("Voltage", "1,500 V", "1500 V or 1.5 V"),
+    ];
+    let mut table = String::from("Maker;Article;Kind;Width;In;Voltage\n");
+    for (i, (column, text, _)) in cells.iter().enumerate() {
+        let filled = ["Width", "In", "Voltage"].map(|c| if c == *column { *text } else { "" });
+        table.push_str(&format!("Example;N-{i};device;{}\n", filled.join(";")));
+    }
+    let input = ImportInput::new("numbers.csv", table.into_bytes()).expect("an input");
+    let map = ColumnMap::new(
+        None,
+        [
+            ("manufacturer", "Maker"),
+            ("part_number", "Article"),
+            ("kind", "Kind"),
+            ("width", "Width"),
+            ("tech_data.rated_current", "In"),
+            ("tech_data.rated_voltage", "Voltage"),
+        ],
+    )
+    .expect("the map");
+    let set = s.table_set(&input, &map).expect("the set");
+    for (row, (column, text, both)) in set.rows.iter().zip(cells) {
+        let SetStatus::Refused(SetRefusal::Field { column: said, why }) = &row.status else {
+            panic!("{text} is refused: {row:?}");
+        };
+        assert_eq!(said.as_deref(), Some(column), "{text}");
+        let PartDraftError::Field(m) = why.as_ref() else {
+            panic!("{text}: {why:?}");
+        };
+        assert_eq!(
+            m.text.english(),
+            format!("\u{201c}{text}\u{201d} can mean {both}. Type the one you mean.")
+        );
     }
 }
 

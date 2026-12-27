@@ -222,11 +222,8 @@ fn parse_dec3(
         })
 }
 
-/// Refuses a number that reads two ways (doc 16 §6.3): exactly three digits after one mark, behind a group that a
-/// thousands mark can follow (`1,500`, `1.500`; never `0,205`), where that mark is not the decimal mark of who typed
-/// it. `comma` is their mark, which always reads as the decimal mark; `None` for a text no person typed, where either
-/// mark can group thousands. The two readings are written, and worded, with the mark `written`; `None` for a reader
-/// that has no words for them.
+/// Refuses a number that reads two ways ([`Dec3::two_ways`], doc 16 §6.3), `comma` the mark of who typed it. The two
+/// readings are written, and worded, with the mark `written`; `None` for a reader that has no words for them.
 fn one_reading(
     number: &str,
     typed: &str,
@@ -234,23 +231,9 @@ fn one_reading(
     comma: Option<bool>,
     written: Option<bool>,
 ) -> Result<(), InputError> {
-    let digits = number.trim_start_matches(['+', '-']);
-    let b = digits.as_bytes();
-    // `^[1-9][0-9]{0,2}[.,][0-9]{3}$`
-    let two = (5..=7).contains(&b.len())
-        && b[0] != b'0'
-        && matches!(b[b.len() - 4], b'.' | b',')
-        && comma != Some(b[b.len() - 4] == b',')
-        && b[..b.len() - 4].iter().all(u8::is_ascii_digit)
-        && b[b.len() - 3..].iter().all(u8::is_ascii_digit);
-    if !two {
+    let Some((decimal, thousands)) = Dec3::two_ways(number, comma) else {
         return Ok(());
-    }
-    let sign = if number.starts_with('-') { "-" } else { "" };
-    let (int, frac) = (&digits[..digits.len() - 4], &digits[digits.len() - 3..]);
-    let refused = |_| invalid(text!("refusal-input-decimal", typed));
-    let decimal = Dec3::parse_lenient(&format!("{sign}{int}.{frac}")).map_err(refused)?;
-    let thousands = Dec3::parse_lenient(&format!("{sign}{int}{frac}")).map_err(refused)?;
+    };
     // Written with their mark and the unit they typed, as they would type it (`1500 m`, never a bare `1500`).
     let unit = typed.trim().strip_prefix(number).unwrap_or_default();
     let shown = |d: Dec3| {

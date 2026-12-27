@@ -1710,6 +1710,8 @@ says! {
         RejectTechUnit { column, value, symbol } = "catalog-reject-tech-unit",
         /// A technical value cell does not read (`reason` is the reader's own text).
         RejectTechValue { column, value, reason: ReaderSaid } = "catalog-reject-tech-value",
+        /// The number of a cell reads two ways (`1,500`): the two readings, with the cell's unit.
+        RejectTwoReadings { column, value, thousands, decimal } = "catalog-reject-two-readings",
         /// The number of a technical value cell is no decimal of the format.
         RejectTechNumber { column, value, number_why: NumberWhy } = "catalog-reject-tech-number",
         /// A cell whose value the format stores as an identifier (a part number, a type designation, an order number,

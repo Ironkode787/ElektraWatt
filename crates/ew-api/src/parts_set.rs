@@ -25,6 +25,7 @@ use crate::catalog::{
     table_limits,
 };
 use crate::eplan::FndefMap;
+use crate::output::asked_of_a_file;
 use crate::part_cable::{PRE_ASSEMBLED, TickAndUnit};
 use crate::part_editor::{DraftMessage, PartDraftError, PartSheet};
 use crate::part_store::{Functions, Word, put};
@@ -665,12 +666,12 @@ impl Session {
                 ("cable.shield", "false"),
                 ("cable.cores", n),
             ] {
-                self.set_draft_field(&mut sheet, f, v)
+                self.set_file_cell(&mut sheet, f, v)
                     .map_err(|e| refused(&cores, e))?;
             }
         }
         if cable && let Some(c) = csa {
-            self.set_draft_field(&mut sheet, "cable.csa", c)
+            self.set_file_cell(&mut sheet, "cable.csa", c)
                 .map_err(|e| refused(&Member::field(CABLE_CORES[1]), e))?;
         }
         // A filled cell the part does not hold is said of the row, never dropped without a word: a field the row's
@@ -744,7 +745,7 @@ impl Session {
                 }
                 continue;
             }
-            self.set_draft_field(&mut sheet, field, text)
+            self.set_file_cell(&mut sheet, field, text)
                 .map_err(|e| refused(m, e))?;
         }
         // A cable by the metre is not pre-assembled: the row's tick gave way to its unit (doc 08 §7.3).
@@ -814,6 +815,28 @@ impl Session {
             Value::Object(o) => Ok((o, left_out)),
             _ => unreachable!("a part's JSON form is an object"),
         }
+    }
+
+    /// Types the cell `text` of a parts table into field `field` of `sheet`. Nobody typed a file's cell, so either mark
+    /// can group thousands, as for Import table… (doc 16 §6.3). Where the cell's number reads two ways and the field
+    /// takes it from a writer of one decimal mark and not of the other, it is refused with both readings, in the
+    /// project's mark.
+    fn set_file_cell(&self, sheet: &mut PartSheet, field: &str, text: &str) -> Result<(), PartDraftError> {
+        if let Err(two) = asked_of_a_file(text, self.decimal_comma()) {
+            // Tried on a copy: the field's own reader says whether it reads a number there.
+            let [point, comma] = [false, true].map(|comma| {
+                let mut trial = sheet.clone();
+                trial.comma = Some(comma);
+                self.set_draft_field(&mut trial, field, text).is_ok()
+            });
+            if point != comma {
+                return Err(PartDraftError::Field(DraftMessage {
+                    field: field.to_owned(),
+                    text: two.why(text),
+                }));
+            }
+        }
+        self.set_draft_field(sheet, field, text)
     }
 
     /// Whether every cell of a row reads as the table Export writes of part `other` (held by the project where

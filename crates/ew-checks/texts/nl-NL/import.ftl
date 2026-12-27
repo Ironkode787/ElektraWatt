@@ -488,6 +488,7 @@ import-catalog-reject-unit-unknown = kolom “{ $column }”: onbekende bestelee
 import-catalog-reject-gtin = kolom “{ $column }”: “{ $value }” is geen GTIN (8, 12, 13 of 14 cijfers)
 import-catalog-reject-tech-unit = kolom “{ $column }”: “{ $value }”: “{ $symbol }” is geen eenheid van het formaat
 import-catalog-reject-tech-value = kolom “{ $column }”: “{ $value }” is geen technische waarde: { $reason }
+import-catalog-reject-two-readings = kolom “{ $column }”: “{ $value }” kan { DECIMAL($thousands) } of { DECIMAL($decimal) } betekenen. Typ wat u bedoelt.
 import-catalog-reject-tech-number = kolom “{ $column }”: het getal in “{ $value }” is ongeldig: { $number_why }
 import-catalog-reject-not-ident = kolom “{ $column }”: “{ $value }” is geen identificatie: { $ident_why }
 import-catalog-reject-number-not-ident = het artikelnummer “{ $number }” is geen identificatie: { $ident_why }

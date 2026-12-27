@@ -1539,6 +1539,38 @@ fn lib_import_parts_and_import_parts_with_a_map() {
     ]);
     assert_eq!(o.status.code(), Some(2));
     assert!(stderr(&o).contains("no library `nope`"), "{}", stderr(&o));
+    // A number that reads two ways is refused with both readings, never written as 1.5.
+    let numbers = tmp.0.join("numbers.csv");
+    std::fs::write(
+        &numbers,
+        "Maker,Order code,Category,Voltage\nExample,N-1,device,\"1,500 V\"\nExample,N-2,device,1.500\n",
+    )
+    .unwrap();
+    let numbers_map = tmp.0.join("numbers.toml");
+    std::fs::write(
+        &numbers_map,
+        format!("{SUPPLIER_MAP}\"tech_data.rated_voltage\" = \"Voltage\"\n"),
+    )
+    .unwrap();
+    let o = run(&[
+        "lib".as_ref(),
+        "import".as_ref(),
+        "parts".as_ref(),
+        "std".as_ref(),
+        numbers.as_os_str(),
+        "--map".as_ref(),
+        numbers_map.as_os_str(),
+        "--as-of".as_ref(),
+        "2026-10-29".as_ref(),
+    ]);
+    assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
+    for said in [
+        "\u{201c}1,500 V\u{201d} can mean 1500 V or 1.5 V",
+        "\u{201c}1.500\u{201d} can mean 1500 or 1.5",
+        "0 new, 0 updated, 0 unchanged, 0 duplicate, 2 rejected",
+    ] {
+        assert!(stdout(&o).contains(said), "{said}: {}", stdout(&o));
+    }
 
     // Into a project: the manufacturers resolve through the library written above.
     let project = parts_target(&tmp, "mapped.ew");

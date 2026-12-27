@@ -174,7 +174,7 @@ pub use fields::{
     STANDARD_EDITORS, catalogue_kinds, edit_offered, field_catalogue, field_catalogue_for, form_place,
     format_field_value, json_words, place_reasons, typed_reader,
 };
-pub(crate) use fields::{FieldSpec, asked, csa_reads_two_ways, library_fields};
+pub(crate) use fields::{FieldSpec, asked, asked_of_a_file, csa_reads_two_ways, library_fields};
 pub use fields::{given_csa, two_readings};
 pub use job::{DxfExportJob, ExportJob, PrintSetJob};
 pub use layers::{
