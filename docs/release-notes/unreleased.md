@@ -172,3 +172,4 @@ change here.
 - behaviour-change: Import table… refuses a number in a table file that reads two ways, such as a cable length `1,500` or a potential's voltage `1.500`, and gives both readings, whatever the project's decimal mark, as it did for a cross-section. It took such a length or voltage without a word, or left the stored one unchanged.
 - text-change: The Dutch window, lists, starter content and user guide now use one term for each concept (such as "aansluiting", "apparaatkader", "fluïdtechniek", "magneetspoel", "omschrijving" and "voorblad"). Parts tables and scripts written with the earlier Dutch column and choice names still import and run.
 - behaviour-change: The rework list no longer adds a Re-label row (such as `-X1041 → -X?1`) for a terminal strip whose terminals are all removed or that is newly populated.
+- behaviour-change: The rework list no longer adds a Slide row for a rail-mounted device that only loses or gains a part size without moving.

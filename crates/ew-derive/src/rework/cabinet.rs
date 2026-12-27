@@ -470,7 +470,13 @@ impl<'a> Cabinet<'a> {
                     .filter_map(|i| {
                         let b = self.placed.get(&i.placement)?;
                         let k = was.iter().position(|w| w.placement == *b)?;
-                        Some((k, i.from - was[k].from, i))
+                        // Losing or gaining a known footprint shifts its edge without moving the device.
+                        let by = if (i.unknown || was[k].unknown) && self.same_pose(*b, i.placement) {
+                            0
+                        } else {
+                            i.from - was[k].from
+                        };
+                        Some((k, by, i))
                     })
                     .collect();
                 let order: Vec<_> = kept.iter().map(|(k, by, _)| (*k, by.abs() <= MEET)).collect();
@@ -497,6 +503,16 @@ impl<'a> Cabinet<'a> {
                 self.slides.extend(run);
             }
         }
+    }
+
+    /// Whether the placements `b` of the release and `a` of now stand at the same pose coordinate.
+    fn same_pose(&self, b: Id<Placement>, a: Id<Placement>) -> bool {
+        let at = |q: &Q, p| {
+            q.table::<Placement>()
+                .get(p)
+                .map(|x| Pt2::new(x.pose.t[0], x.pose.t[1]))
+        };
+        matches!((at(self.base, b), at(self.now, a)), (Some(x), Some(y)) if meet(x, y))
     }
 
     /// Whether the placement `a` of now is turned since the release.
@@ -652,12 +668,7 @@ impl<'a> Cabinet<'a> {
             }
         } else if rail_b.is_none() && rail_a.is_none() && was.surface == is.surface {
             // A part of another size on the same place is not moved: its placement says so.
-            let at = |q: &Q, p| {
-                q.table::<Placement>()
-                    .get(p)
-                    .map(|x| Pt2::new(x.pose.t[0], x.pose.t[1]))
-            };
-            let same_pose = matches!((at(self.base, b), at(self.now, a)), (Some(x), Some(y)) if meet(x, y));
+            let same_pose = self.same_pose(b, a);
             let (cb, ca) = (centre(was.footprint), centre(is.footprint));
             if !meets(cb, ca) && !(same_pose && was.part != is.part && was.turn == is.turn) {
                 out.push(words::across_face(self.now, &to, cb, &self.names(self.now)));

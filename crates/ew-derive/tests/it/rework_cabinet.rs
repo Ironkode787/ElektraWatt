@@ -2218,3 +2218,10 @@ fn a_strip_whose_terminals_are_all_gone_is_not_relabelled() {
     assert_eq!(of(&rows, A::Relabel), Vec::<&str>::new(), "{rows:?}");
     assert_eq!(of(&rows, A::RemoveDevice).len(), 1, "{rows:?}");
 }
+
+/// A device on a rail that only loses its part does not move, so it gets no Slide row.
+#[test]
+fn a_device_that_only_loses_its_part_does_not_slide() {
+    let rows = work(|fx| fx.record(F1)["parts"] = json!([]));
+    assert_eq!(of(&rows, A::Slide), Vec::<&str>::new(), "{rows:?}");
+}
