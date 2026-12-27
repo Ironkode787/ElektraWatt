@@ -14,7 +14,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use ew_ids::Uuid;
-use ew_interop_api::pn_norm;
+use ew_interop_api::pn_search;
 use ew_schema::{ItemStatus, Kind, LibDocument, Part, PartKind};
 use rusqlite::config::DbConfig;
 use rusqlite::types::Value as Sql;
@@ -39,6 +39,7 @@ pub const INDEX_FILE: &str = "library-index-v1.sqlite";
 /// open, so no earlier answer stays.
 const SCHEMA_VERSION: i64 = 6;
 
+/// The columns named `pn_norm` hold the number as it is looked for ([`pn_search`]).
 const SCHEMA: &str = "
 CREATE TABLE library(lib TEXT PRIMARY KEY, generation INTEGER NOT NULL, path TEXT NOT NULL);
 CREATE TABLE file(lib TEXT NOT NULL, path TEXT NOT NULL, sha256 BLOB NOT NULL, PRIMARY KEY(lib, path));
@@ -417,7 +418,7 @@ impl Index {
         q: &PartQuery,
         tier_of: &dyn Fn(Uuid) -> Option<Tier>,
     ) -> Result<Vec<PartHit>, LibraryError> {
-        let norm = pn_norm(&q.text);
+        let norm = pn_search(&q.text);
         let fts = fts_query(&q.text);
         let mut found: BTreeMap<i64, RawPart> = BTreeMap::new();
         let compat = q.compatible_with.as_ref();
@@ -1165,7 +1166,7 @@ fn insert_part(
             part.manufacturer.item.as_uuid().hyphenated().to_string(),
             fallback,
             pn,
-            pn_norm(&pn),
+            pn_search(&pn),
             type_designation,
             json_text(&part.kind),
             own_category,
@@ -1200,7 +1201,7 @@ fn insert_part(
     .map_err(|x| x.to_string())?;
     tx.execute(
         "INSERT INTO part_pn(rowid, pn_norm) VALUES (?1, ?2)",
-        params![id, pn_norm(&pn)],
+        params![id, pn_search(&pn)],
     )
     .map_err(|x| x.to_string())?;
     for (i, t) in part.function_template.iter().enumerate() {

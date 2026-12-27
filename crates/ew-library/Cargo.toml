@@ -24,7 +24,7 @@ ew-store = { path = "../ew-store" }
 ew-ids = { path = "../ew-ids" }
 # A part hit's description in its languages.
 ew-mltext = { path = "../ew-mltext" }
-# The part number's normal form of the index (`pn_norm`, doc 07 §4.3), which the parts import dedupes on too.
+# The part number's form that the index finds it by (`pn_search`, doc 07 §4.3).
 ew-interop-api = { path = "../ew-interop-api" }
 # ARCH §3 rule 2: the derived per-user search index (FTS5 with the trigram tokenizer, doc 07 §4.3). The same pin as
 # ew-sqlview; `bundled` compiles the vendored SQLite with FTS5.

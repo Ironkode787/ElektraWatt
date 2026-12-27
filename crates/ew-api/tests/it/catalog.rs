@@ -150,21 +150,73 @@ fn statuses(i: &LibraryImport) -> Vec<(String, String)> {
         .collect()
 }
 
-/// The part `item` of `library` as the registry resolves it at any version: (version, description JSON).
-fn held(reg: &Registry, library: Uuid, item: Uuid) -> (String, serde_json::Value) {
-    let r = LibRef {
+fn any_version(library: Uuid, item: Uuid) -> LibRef {
+    LibRef {
         library: ew_ids::Id::from_uuid(library),
         item: ew_ids::Id::from_uuid(item),
         version_req: "*".into(),
         extra: Default::default(),
-    };
-    match reg.resolve(&r).unwrap() {
+    }
+}
+
+/// The part `item` of `library` as the registry resolves it at any version: (version, description JSON).
+fn held(reg: &Registry, library: Uuid, item: Uuid) -> (String, serde_json::Value) {
+    match reg.resolve(&any_version(library, item)).unwrap() {
         LibDocument::Part(p) => (
             p.version.clone(),
             serde_json::to_value(&p.item).unwrap()["description"].clone(),
         ),
         other => panic!("not a part: {:?}", other.kind()),
     }
+}
+
+/// The part `item` of `library`, at version 1.0.0, with its number changed to `number` as the next version.
+fn renumber(reg: &mut Registry, library: Uuid, item: Uuid, number: &str) {
+    let Ok(LibDocument::Part(mut part)) = reg.resolve(&any_version(library, item)) else {
+        panic!("the library holds the part");
+    };
+    part.item.part_number = number.parse().unwrap();
+    part.version = "1.0.1".into();
+    reg.write(library, &[LibDocument::Part(part)]).unwrap();
+}
+
+/// A dot or a slash between two digits is part of a number: a list's `DT 25` is a part of its own beside `DT 2.5`, and a
+/// list with both keeps both. So too in a library of 0.5.0, which gave `TB 2.5` the item ID of `TB 25`. A part that has
+/// another number since its import is still found by the number it came with.
+#[test]
+fn a_list_keeps_apart_numbers_that_differ_by_a_dot_or_a_slash() {
+    let root = Dir(ew_testdir::fresh_dir("ew-api-catalog-digits"));
+    std::fs::create_dir_all(&root.0).unwrap();
+    let mut reg = Registry::open(&tiers(&root.0)).unwrap();
+    let lib = company_library(&mut reg, &root.0);
+    let row = |number: &str, text: &str| format!("Schneider,{number},,{text},terminal,\n");
+    let import = |reg: &mut Registry, rows: &str| {
+        let text = format!("Maker,Order code,Type,Text,Category,Rated current\n{rows}");
+        let input = read_input(&write_file(&root.0, "list.csv", &text), &Limits::default()).unwrap();
+        import_into_library(reg, lib, &input, &map(), date("2026-10-29"), true, false).unwrap()
+    };
+    let said = |i: &LibraryImport| statuses(i).into_iter().map(|(_, s)| s).collect::<Vec<_>>();
+    let item = |i: &LibraryImport| i.import.rows[0].item.unwrap();
+
+    let narrow = item(&import(&mut reg, &row("DT 2.5", "Narrow")));
+    assert_eq!(said(&import(&mut reg, &row("DT 25", "Wide"))), ["new"]);
+    assert_eq!(held(&reg, lib, narrow).1, json!("Narrow"));
+    let both = row("QX-1/2-8", "Thread") + &row("QX-12-8", "Metric");
+    assert_eq!(said(&import(&mut reg, &both)), ["new", "new"]);
+
+    let old = item(&import(&mut reg, &row("TB25", "Narrow")));
+    renumber(&mut reg, lib, old, "TB 2.5");
+    let wide = import(&mut reg, &row("TB 25", "Wide"));
+    assert_eq!(said(&wide), ["new"]);
+    assert_ne!(item(&wide), old);
+    let both = import(&mut reg, &(row("TB 2.5", "Narrow") + &row("TB 25", "Wide")));
+    assert_eq!(said(&both), ["unchanged", "unchanged"]);
+    assert_eq!((item(&both), both.import.rows[1].item), (old, Some(item(&wide))));
+    assert_eq!(held(&reg, lib, old).1, json!("Narrow"));
+
+    let renamed = item(&import(&mut reg, &row("GP-100", "Panel")));
+    renumber(&mut reg, lib, renamed, "GP-300");
+    assert_eq!(item(&import(&mut reg, &row("GP-100", "Panel"))), renamed);
 }
 
 /// A list with other headers imports into a project through the map saved for its source; `parts.import`

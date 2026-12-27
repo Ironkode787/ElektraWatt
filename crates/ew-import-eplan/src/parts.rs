@@ -17,7 +17,7 @@ use ew_interop_api::ew_ids::v5;
 use ew_interop_api::ew_schema::{PotentialType, starter};
 use ew_interop_api::{
     Code, EplanSay, ImportError, ImportInput, Limits, PartDraft, RefuseSay, ReportEntry, Severity,
-    SourceLocation, pn_norm,
+    SourceLocation, pn_search,
 };
 use ew_mltext::{Ident, LangTag};
 use quick_xml::events::{BytesStart, Event};
@@ -412,7 +412,7 @@ fn maker(a: &BTreeMap<String, String>) -> Option<Item> {
 /// `.`, where that is the order number or what stands before it is the maker's `code`. A number that is the order
 /// number whole keeps its first part.
 fn bare_number<'a>(pn: &'a str, order: &str, code: &str) -> &'a str {
-    let same = |a: &str, b: &str| !b.trim().is_empty() && pn_norm(a) == pn_norm(b);
+    let same = |a: &str, b: &str| !b.trim().is_empty() && pn_search(a) == pn_search(b);
     match pn.split_once('.') {
         Some((before, rest))
             if !rest.trim().is_empty()

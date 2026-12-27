@@ -89,21 +89,24 @@ It also applies `unused` and alias overrides ([03](03-domain-model.md) §7).
 
 ### 4.3 Part search, ranking and compatibility
 
-**Normalisation.** `pn_norm(s)` upper-cases `s` and removes spaces, `-`, `.`, `/` and `_`:
-- "SK 3110.000" becomes "SK3110000";
-- "5SY4 204-7" and "5SY4204-7" both become "5SY42047".
+**Normalisation.** `pn_norm(s)` upper-cases `s` and removes spaces, `-` and `_`, and every `.` and `/` that does not
+stand between two digits, where it is part of the number:
+- "SK 3110.000" becomes "SK3110.000";
+- "5SY4 204-7" and "5SY4204-7" both become "5SY42047";
+- "TB 2.5" and "TB 25" stay two numbers, as do "1/2" and "12".
 
-The stored part number stays verbatim. Duplicate detection uses (manufacturer, `pn_norm`).
+The stored part number stays verbatim. Duplicate detection uses (manufacturer, `pn_norm`). The search reads
+`pn_search(s)`, `pn_norm(s)` without any `.` or `/`, so that "SK3110000" finds "SK 3110.000".
 
 **Index tables** (per user, rebuilt from libraries): the SQL schema `SCHEMA` of `crates/ew-library/src/index.rs`.
 A part is a row of `part`, its words a row of the full-text table `part_text` (every language of its description),
-its normalised number a row of the trigram table `part_pn` (substring hits on numbers) and its template functions
+its `pn_search` number a row of the trigram table `part_pn` (substring hits on numbers) and its template functions
 rows of `part_fn`. Symbols, FnDefs and the other library items are rows of `item`, with their words in
 `item_text`. A table of part properties (`Dec3` as a scaled integer) is specified; not built.
 
 **Ranking.** Results are ordered by tier, then by score:
-1. exact `pn_norm` match;
-2. `pn_norm` prefix;
+1. exact `pn_search` match;
+2. `pn_search` prefix;
 3. trigram match (queries of three or more characters; the trigram tokenizer cannot match shorter ones);
 4. FTS5 `bm25` over `part_text`, with column weights in column order pn 10, type 6, manufacturer 3, aliases 3,
    descr 1, keywords 2, class_names 1: every word typed starts a word of the part;

@@ -213,6 +213,22 @@ fn a_number_written_another_way_is_the_same_part() {
     refused(s.keep_in_my_parts(&[here]).map(drop), "AB 4", "ab-4");
 }
 
+/// A dot or a slash between two digits is part of a number: New part makes `TB 25` beside `TB 2.5` and `QX-12-8` beside
+/// `QX-1/2-8`, and Keep in my parts keeps both of a pair.
+#[test]
+fn a_dot_or_a_slash_between_digits_tells_two_parts_apart() {
+    let tmp = ew_testdir::Tmp::new("parts-place-digits");
+    let mut s = project(&tmp.0);
+    for numbers in [["TB 2.5", "TB 25"], ["QX-1/2-8", "QX-12-8"]] {
+        for number in numbers {
+            terminal(&mut s, number, false);
+        }
+        let copies = numbers.map(|n| copy_of(&s, n));
+        s.keep_in_my_parts(&copies)
+            .unwrap_or_else(|e| panic!("{numbers:?} are both kept: {e:?}"));
+    }
+}
+
 /// Make my own from a starter part (and so Another like it): the new part keeps where its data came from and its licence,
 /// takes its own number as its key, and starts with the status of a new part; nothing else of the starter part's
 /// facts (its confidence) is carried.

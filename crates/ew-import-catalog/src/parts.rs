@@ -14,11 +14,11 @@ use ew_interop_api::ew_schema::{
     normalize_nfc,
 };
 use ew_interop_api::ew_units::Dec3;
-use ew_interop_api::pn_norm;
 use ew_interop_api::{
     CatalogSay, Code, ImportError, ImportInput, ImportReport, Limits, PartDraft, ReportEntry, Severity,
     SourceInfo, SourceLocation,
 };
+use ew_interop_api::{pn_norm, pn_search};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 use sha2::Digest;
@@ -75,6 +75,13 @@ pub fn manufacturer_item(library: Uuid, key: &str) -> Uuid {
 
 fn no_existing(_: Uuid) -> Option<LibCopy<Part>> {
     None
+}
+
+/// Whether `held`, found by an item ID, is another part than the one numbered `number`: 0.5.0 minted an ID from a number
+/// without its dots and slashes ([`pn_search`]), so the ID of `TB 25` may be the one it gave `TB 2.5`.
+fn another(held: &LibCopy<Part>, number: &str) -> bool {
+    let held = held.item.part_number.as_str();
+    pn_norm(held) != pn_norm(number) && pn_search(held) == pn_search(number)
 }
 
 /// Where the parts go, and what is there already.
@@ -564,7 +571,7 @@ impl<'m> Makers<'m> {
         let mut keys: Vec<String> = Vec::new();
         for key in (hits.into_iter().flatten())
             .map(|i| self.master[*i].item.key.to_string())
-            .chain([pn_norm(&clean(text))])
+            .chain([pn_search(&clean(text))])
         {
             if !key.is_empty() && !keys.contains(&key) {
                 keys.push(key);
@@ -688,7 +695,7 @@ impl<'m> Makers<'m> {
     fn made(&mut self, text: &str, code: Option<&str>) -> Result<(Maker, bool), RowRefusal> {
         let library = self.library;
         let name = clean(text);
-        let key = pn_norm(&name);
+        let key = pn_search(&name);
         if key.is_empty() {
             return Err(RowRefusal::MakerWithoutLetters(text.to_owned()));
         }
@@ -1133,7 +1140,8 @@ fn same_content(new: &Part, held: &Part) -> bool {
 /// Reads a mapped parts table (CSV or XLSX, told apart by content) into part documents of `target.library`
 /// (FR-PRT-016).
 ///
-/// Every part is `LibCopy<Part>` with the item ID [`part_item`]`(library, manufacturer key, pn_norm)`, the copy ID
+/// Every part is `LibCopy<Part>` with the item ID [`part_item`]`(library, manufacturer key, pn_norm)` (where that ID
+/// holds another number, one of 0.5.0, the name ends in `|`), the copy ID
 /// `v5(NS_LIBCOPY, library ‖ item)`, `meta.key = "<manufacturer key>.<pn_norm>"` in lower case, `meta.sources` the
 /// file's name and `meta.as_of` the target's date. The manufacturer cell resolves through `master` (key or name;
 /// aliases and brands, reported EW-IMP-007); a name no record knows becomes a new manufacturer of the target
@@ -1407,8 +1415,11 @@ impl<'a> Placer<'a> {
             }
             _ => Vec::new(),
         };
-        let held_as = (forms.iter())
-            .find_map(|(k, n)| (target.existing)(part_item(library, k, n)).map(|h| (k.clone(), h)));
+        let held_as = (forms.iter()).find_map(|(k, n)| {
+            (target.existing)(part_item(library, k, n))
+                .filter(|h| !another(h, n))
+                .map(|h| (k.clone(), h))
+        });
         let code = src.known_as.as_ref().map(|(code, _)| code.as_str());
         let (maker_key, manufacturer) = match &held_as {
             // Held under the source's code alone: it keeps that maker, and no other is made for it.
@@ -1449,7 +1460,10 @@ impl<'a> Placer<'a> {
                 self.reject(line, &name, split, RowRefusal::NumberWithoutLetters(name.clone()));
                 continue;
             }
-            let item = part_item(library, &maker_key, &norm);
+            let mut item = part_item(library, &maker_key, &norm);
+            if (target.existing)(item).is_some_and(|h| another(&h, &norm)) {
+                item = part_item(library, &maker_key, &format!("{norm}|"));
+            }
             let mut meta = src.meta.clone();
             meta.insert(
                 "key".into(),
@@ -1462,7 +1476,9 @@ impl<'a> Placer<'a> {
             // A built part lays the row over the held part, whose identity (its facts, maker and number) it keeps.
             let find = || {
                 (held_as.as_ref().map(|(_, h)| h.clone())).or_else(|| {
-                    (held_keys.iter()).find_map(|key| (target.existing)(part_item(library, key, &norm)))
+                    (held_keys.iter()).find_map(|key| {
+                        (target.existing)(part_item(library, key, &norm)).filter(|h| !another(h, &norm))
+                    })
                 })
             };
             let held_first = built.and_then(|_| find());

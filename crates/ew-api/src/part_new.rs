@@ -370,8 +370,8 @@ impl Session {
     }
 
     /// The one of `parts` that is part `number` of manufacturer `maker`, where one is: of that maker
-    /// ([`Session::names_maker`]) and of a number [`pn_norm`] reads alike, so without regard to capitals, spaces and
-    /// dashes. Every place that asks whether two are the same part asks here.
+    /// ([`Session::names_maker`]) and of a number [`pn_norm`] reads alike. Every place that asks whether two are the
+    /// same part asks here.
     pub(crate) fn same_part<'a>(
         &self,
         parts: impl IntoIterator<Item = &'a Part>,
