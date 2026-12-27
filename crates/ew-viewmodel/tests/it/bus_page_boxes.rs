@@ -161,7 +161,7 @@ fn a_device_placed_on_a_bus_page_is_one_symbol_inside_the_page_and_off_another_d
     assert!(
         toast
             .text
-            .ends_with(" is drawn on this bus page. Use Rack… to fill the slots."),
+            .ends_with(" is drawn on this bus page. Use Station view… to fill the slots."),
         "{}",
         toast.text
     );

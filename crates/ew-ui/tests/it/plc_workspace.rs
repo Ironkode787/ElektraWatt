@@ -503,7 +503,7 @@ fn modules_are_added_in_the_station_view() {
         .expect("the CPU's row");
     h.get_by_label(&station.name).click_secondary();
     settle(&mut h);
-    support::menu_node(&h, "Rack…").click();
+    support::menu_node(&h, "Station view…").click();
     settle(&mut h);
     let id = station_of(&h);
     assert!(h.state().shell().dialog().is_none(), "the view is no dialog");
@@ -561,7 +561,7 @@ fn a_long_station_stays_usable_and_a_taken_slot_is_refused() {
         .expect("the CPU's row");
     h.get_by_label(&station.name).click_secondary();
     settle(&mut h);
-    support::menu_node(&h, "Rack…").click();
+    support::menu_node(&h, "Station view…").click();
     settle(&mut h);
     let id = station_of(&h);
     for _ in 1..=22 {
@@ -1564,7 +1564,7 @@ fn a_module_is_dragged_to_another_slot_in_the_station_view() {
         .expect("the CPU's row");
     h.get_by_label(&station.name).click_secondary();
     settle(&mut h);
-    support::menu_node(&h, "Rack…").click();
+    support::menu_node(&h, "Station view…").click();
     settle(&mut h);
     let id = station_of(&h);
     take(&mut h, "EW-GEN-DO-1");

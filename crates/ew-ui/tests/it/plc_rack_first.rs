@@ -175,7 +175,7 @@ fn a_bus_device_is_given_to_a_plc_from_its_menu() {
         .map(|i| i.label)
         .collect();
     assert!(
-        menu.iter().any(|l| l == "Rack…") && menu.iter().any(|l| l.starts_with("PLC: PLC")),
+        menu.iter().any(|l| l == "Station view…") && menu.iter().any(|l| l.starts_with("PLC: PLC")),
         "{menu:?}"
     );
     assert!(!menu.iter().any(|l| l.starts_with("Add to")), "{menu:?}");
@@ -235,7 +235,7 @@ fn a_bus_device_is_given_to_a_plc_from_its_properties() {
         .into_iter()
         .map(|i| i.label)
         .collect();
-    assert!(!menu.iter().any(|l| l == "Rack…"), "{menu:?}");
+    assert!(!menu.iter().any(|l| l == "Station view…"), "{menu:?}");
 
     let reps = |h: &egui_kittest::Harness<'static, ew_ui::app::App>| {
         h.state()

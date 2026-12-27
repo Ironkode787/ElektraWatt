@@ -308,7 +308,7 @@ action-tool-image = Image…
 action-image-file = Image file
 
 # The Wire marker tool, the Structure box tool and the marker mode.
-submenu-wire-markers = Wire markers
+submenu-wire-markers = Wire annotations
 submenu-wire-numbers = Wire numbers
 wire-numbers-show = Show on the pages
 wire-numbers-by-potential = Number by potential
@@ -639,7 +639,7 @@ action-fluid-drive = Drive a cylinder…
 action-fluid-drive-set = Drive a cylinder: set a field
 action-fluid-drive-next = Next position
 action-fluid-drive-part-new = Drive a cylinder: new part for a list
-action-plc-rack-editor = Rack…
+action-plc-rack-editor = Station view…
 action-plc-positions = Positions…
 action-plc-rack-add = Put a part into the rack
 action-plc-rack-move = Move module to a slot

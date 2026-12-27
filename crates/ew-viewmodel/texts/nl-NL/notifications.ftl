@@ -677,7 +677,7 @@ toast-terminal-draw = Klik waar { $p0 } komt op pagina { $p1 }. Alle posities wo
 toast-terminal-valves-drawn = De ventielen van { $p0 } staan in hun vakken, met de voedingspoorten 1, 3 en 5 aan de linkerkant.
 toast-fluid-page-made = Fluïdpagina { $p0 } is ervoor gemaakt.
 toast-card-joined = { $p0 } is in slot { $p2 } van { $p1 } gezet.
-toast-station-on-bus-page = { $p0 } staat op deze buspagina. Gebruik Rek… om de slots te vullen.
+toast-station-on-bus-page = { $p0 } staat op deze buspagina. Gebruik Stationweergave… om de slots te vullen.
 toast-positions-filled = { $p0 ->
         [one] Positie { $p1 } van { $p3 } gevuld
        *[other] Posities { $p1 } tot { $p2 } van { $p3 } gevuld

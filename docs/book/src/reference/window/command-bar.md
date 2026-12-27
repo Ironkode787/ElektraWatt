@@ -195,7 +195,7 @@ arranges its box (**Arrange…**); a part that is not yours opens as it is, wher
 Makes a PLC station: a CPU or a head station with its rack, chosen from the catalogue. See
 [Make a station](../../how-to/plc-workspace.md#make-a-station).
 
-### Rack…
+### Station view…
 
 Opens the selected station's view: its rack with a card per slot, the catalogue beside it, and the module's channels.
 See [Read and change a rack](../../how-to/plc-workspace.md#read-and-change-a-rack).

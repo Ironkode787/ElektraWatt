@@ -419,8 +419,8 @@ reason-bind-module-undrawn = The channel's module is not on a schematic page yet
 
 # FX38d: a CP off the channel's card, refused in words before the commit.
 reason-bind-off-card = The connection point is not on the channel's module. A channel is bound to a pin of the module, or to the coil of a valve on it.
-reason-no-cards-without-cpu = All PLC modules are already in a station. To add a module to a station, use Rack on the PLC tab.
-reason-rack-closed = The rack of a station is not open. Open one with Rack on the PLC tab.
+reason-no-cards-without-cpu = All PLC modules are already in a station. To add a module to a station, use Station view on the PLC tab.
+reason-rack-closed = The station view is not open. Open one with Station view on the PLC tab.
 reason-no-positions-field = Type the number of positions while you are placing the valve terminal. For a placed valve terminal, change it at the top of the station view (Positions… on its menu).
 error-positions-placed = { $p0 } is already placed. Change the positions at the top of its station view (Positions… on its menu).
 reason-rack-no-part = There are no module parts. Import parts with PLC module data or install a parts library.

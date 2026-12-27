@@ -738,7 +738,7 @@ toast-terminal-draw = Click where { $p0 } goes on page { $p1 }. All positions ar
 toast-terminal-valves-drawn = The valves of { $p0 } are drawn in the cells, with the supply ports 1, 3 and 5 at the left end.
 toast-fluid-page-made = Created fluid page { $p0 } for it.
 toast-card-joined = Placed { $p0 } in slot { $p2 } of { $p1 }.
-toast-station-on-bus-page = { $p0 } is drawn on this bus page. Use Rack… to fill the slots.
+toast-station-on-bus-page = { $p0 } is drawn on this bus page. Use Station view… to fill the slots.
 toast-positions-filled = { $p0 ->
         [one] Filled position { $p1 } of { $p3 }
        *[other] Filled positions { $p1 } to { $p2 } of { $p3 }

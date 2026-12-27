@@ -813,8 +813,8 @@ fn rack_typed_into_the_palette_and_enter_open_the_selected_station_s_rack() {
     h.key_press_modifiers(egui::Modifiers::COMMAND, Key::K);
     settle(&mut h);
     assert!(h.state().shell().palette().is_some(), "Ctrl+K opened the palette");
-    for key in ["r", "a", "c", "k"] {
-        h.event(egui::Event::Text(key.to_owned()));
+    for key in "station view".chars() {
+        h.event(egui::Event::Text(key.to_string()));
         h.run_ok();
     }
     settle(&mut h);

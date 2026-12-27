@@ -636,15 +636,15 @@ fn no_action_started_bare_from_the_command_search_answers_missing_parameter_shar
     );
 }
 
-/// "rack" lists Rack… first: its name starts with the query, where Rotate clockwise only holds its letters (doc 16
-/// §15.1). With a station selected Rack… runs on it, where it was greyed "use its menu"; without one it stays greyed
+/// "station view" lists Station view… first: its name starts with the query (doc 16
+/// §15.1). With a station selected Station view… runs on it, where it was greyed "use its menu"; without one it stays greyed
 /// with that reason.
 #[test]
 fn rack_leads_its_query_and_runs_on_the_selected_station() {
     use ew_viewmodel::command_bar::{MenuSpot, canvas_menu};
     let tmp = Tmp::new("pal-rack");
     let mut s = tmp.sample_in(Mode::Gui, true, "104");
-    let entries = query(&mut s, "rack");
+    let entries = query(&mut s, "station view");
     assert_eq!(entries[0].id, "plc.rack_editor", "{:?}", ids(&entries));
     assert!(!entries[0].enabled, "no station selected");
     assert_eq!(
@@ -669,7 +669,7 @@ fn rack_leads_its_query_and_runs_on_the_selected_station() {
             .any(|i| i.id == "plc.rack_editor")
     });
     assert!(station.is_some(), "the CPU's symbol on 104");
-    let entries = query(&mut s, "rack");
+    let entries = query(&mut s, "station view");
     assert_eq!(entries[0].id, "plc.rack_editor", "{:?}", ids(&entries));
     assert!(entries[0].enabled, "{:?}", entries[0].reason);
     assert_eq!(s.run_palette_selection(), Outcome::Done);
@@ -691,7 +691,7 @@ fn rack_runs_on_the_station_however_it_is_selected() {
     use ew_viewmodel::ew_api::output::NavRole;
     use ew_viewmodel::navigators::NavKind;
     fn rack_runs(s: &mut ShellModel, how: &str) {
-        let entries = query(s, "rack");
+        let entries = query(s, "station view");
         assert_eq!(entries[0].id, "plc.rack_editor", "{how}: {:?}", ids(&entries));
         assert!(entries[0].enabled, "{how}: {:?}", entries[0].reason);
         assert_eq!(s.run_palette_selection(), Outcome::Done, "{how}");

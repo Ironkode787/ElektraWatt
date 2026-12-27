@@ -251,7 +251,7 @@ fn every_greyed_button_says_why() {
     assert_eq!(
         attach.reason.as_deref(),
         Some(
-            "All PLC modules are already in a station. To add a module to a station, use Rack on the PLC tab."
+            "All PLC modules are already in a station. To add a module to a station, use Station view on the PLC tab."
         )
     );
     s.shutdown();

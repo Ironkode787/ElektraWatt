@@ -70,7 +70,7 @@ props-example-voltage = Such as 230 V AC or 24 V DC.
 props-topic-medium = Medium { $p0 }
 props-topic-ends = Ends
 props-topic-wire-type = Wire type
-props-topic-way = Way
+props-topic-way = Route
 props-topic-sheet = Sheet
 props-topic-sorting = Sorting and grouping
 props-topic-added-rows = Custom rows
@@ -82,7 +82,7 @@ props-topic-workshop = Workshop
 props-topic-fill = Fill
 props-topic-fixing-holes = Fixing holes
 props-topic-holes = Holes
-props-topic-ways = Ways
+props-topic-ways = Routes
 props-topic-advanced = Advanced
 # A closed topic that names no values for its line: how many rows it holds.
 props-topic-rows = { $p0 ->

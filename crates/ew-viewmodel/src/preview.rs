@@ -369,8 +369,8 @@ mod tests {
     /// The importer's own member of a part (`eplan.accessories`, `eplan.variants`) reads in words, not as
     /// the name of the importer.
     #[test]
-    fn the_eplan_member_of_a_part_reads_as_accessories_and_variants() {
-        assert_eq!(words(&["eplan"]), ["accessories and variants"]);
+    fn the_eplan_member_of_a_part_reads_as_related_parts() {
+        assert_eq!(words(&["eplan"]), ["related parts"]);
     }
 
     /// A command's notice is lower-case, to stand after a title in a toast; on the row of its own the Preview pane draws
