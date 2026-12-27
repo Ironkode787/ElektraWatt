@@ -134,3 +134,4 @@ change here.
 - behaviour-change: On printed list pages such as the Dutch I/O list, multi-word column headers wrap onto two lines and empty columns yield width so tags and part numbers stay whole without adding extra pages.
 - behaviour-change: In Choose part at 2560×1440, columns such as Lives take spare room from Description instead of staying fixed and cutting their text.
 - behaviour-change: In Parts at 2560×1440, Connection points uses the full sheet cell width instead of staying narrowed to 80 %.
+- behaviour-change: In Parts at 2560×1440, Comes with uses the full sheet cell width instead of staying narrowed to 65 %.

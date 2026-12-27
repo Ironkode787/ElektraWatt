@@ -23,6 +23,15 @@ const PORTS: &str = "sections.fluid.ports";
 /// table's, so its columns, its Choose… and New part… and its remove button fit the middle column.
 pub(super) const COMPACT_CELLS: f32 = 0.65;
 
+/// The cell width scale for Comes with: compact below [`super::WIDE`], full at 2560 × 1440.
+fn accessories_scale(window_width: f32) -> f32 {
+    if window_width >= super::WIDE {
+        1.0
+    } else {
+        COMPACT_CELLS
+    }
+}
+
 /// The controls a free-text cell is wide in a sheet table, where its table has the room.
 const TEXT_CONTROLS: f32 = 7.0;
 
@@ -204,7 +213,7 @@ pub(super) fn declared_table(
         ui.label(RichText::new(strings::text(key!("part-table-empty"))).color(t.text_secondary.color32()));
     } else {
         let scale = if table.path == "accessories" {
-            COMPACT_CELLS
+            accessories_scale(ui.ctx().content_rect().width())
         } else {
             1.0
         };
@@ -397,5 +406,16 @@ pub(super) fn declared_table(
             events.push(Event::Action("parts.row", json!({ "table": table.path })));
             super::ask_added_row(ui.ctx(), table.path, table.rows.len());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{COMPACT_CELLS, accessories_scale};
+
+    #[test]
+    fn accessories_use_full_width_at_2560() {
+        assert_eq!(accessories_scale(1920.0), COMPACT_CELLS);
+        assert_eq!(accessories_scale(2560.0), 1.0);
     }
 }
