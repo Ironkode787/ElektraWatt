@@ -388,9 +388,18 @@ fn cell_width(adv: i64, sheet: SheetMap) -> i64 {
 }
 
 /// `edges` with the columns narrower than their widest text or header (`need`) widened from the room the others spare,
-/// shared in proportion to what each lacks where it is not enough. A header never breaks, so the columns get the width
-/// of theirs (`header_need`) first, from the columns that break their texts too where the others spare too little.
-fn widened(columns: &[TableColumn], mut edges: Vec<Nm>, need: &[i64], header_need: &[i64]) -> Vec<Nm> {
+/// shared in proportion to what each lacks where it is not enough. A header keeps one line first (`header_need`), from
+/// the columns that break their texts too where the others spare too little. Where a column still breaks a single
+/// unbreakable token (`token_need`), a multi-word header yields room down to its widest line on two lines
+/// (`header_min`).
+fn widened(
+    columns: &[TableColumn],
+    mut edges: Vec<Nm>,
+    need: &[i64],
+    header_need: &[i64],
+    token_need: &[i64],
+    header_min: &[i64],
+) -> Vec<Nm> {
     let over = |edges: &[Nm], target: &[i64], sign: i64| -> Vec<i64> {
         (0..columns.len())
             .map(|c| {
@@ -409,7 +418,31 @@ fn widened(columns: &[TableColumn], mut edges: Vec<Nm>, need: &[i64], header_nee
     }
     edges = redistribute_widths(edges, &lacking, &spare);
     let (lacking, spare) = (over(&edges, need, -1), over(&edges, need, 1));
-    redistribute_widths(edges, &lacking, &spare)
+    edges = redistribute_widths(edges, &lacking, &spare);
+    let lacking = over(&edges, token_need, -1);
+    if lacking.iter().any(|&l| l > 0) {
+        let floor: Vec<i64> = (0..columns.len())
+            .map(|c| token_need[c].max(header_min[c]))
+            .collect();
+        let spare = over(&edges, &floor, 1);
+        edges = redistribute_widths(edges, &lacking, &spare);
+    }
+    // If unbreakable tokens still lack room (e.g. single-word translated headers on empty columns),
+    // empty columns yield the remainder so tags and part numbers stay whole.
+    let lacking = over(&edges, token_need, -1);
+    if lacking.iter().any(|&l| l > 0) {
+        let empty_spare: Vec<i64> = (0..columns.len())
+            .map(|c| {
+                if columns[c].weight > 0 && token_need[c] == 0 {
+                    (edges[c + 1].0 - edges[c].0 - 2 * CELL_PADDING.0).max(0)
+                } else {
+                    0
+                }
+            })
+            .collect();
+        edges = redistribute_widths(edges, &lacking, &empty_spare);
+    }
+    edges
 }
 
 /// Whether a cell's text may break onto its next line at the space at byte `at` of `s`: the one rule of where a list's
@@ -773,6 +806,40 @@ impl<'f> MeasuredTable<'f> {
         widest
     }
 
+    /// The width in font units of the widest single unbreakable token in `text`.
+    fn widest_token_units(&self, text: &str) -> i64 {
+        let em = self.style.with_size(Nm(i64::from(self.upem)));
+        let mut max_u = 0_i64;
+        let mut start = 0;
+        for (i, ch) in text.char_indices() {
+            if ch == ' ' && breaks_at(text, i) {
+                if i > start {
+                    max_u = max_u.max(self.fonts.shape(&text[start..i], &em, None).advance().0);
+                }
+                start = i + 1;
+            }
+        }
+        if start < text.len() {
+            max_u = max_u.max(self.fonts.shape(&text[start..], &em, None).advance().0);
+        }
+        max_u
+    }
+
+    /// The narrowest width in font units that holds `header` on at most two lines split at a space.
+    fn header_min_units(&self, header: &MeasuredCell) -> i64 {
+        let whole = self.units(header);
+        let em = self.style.with_size(Nm(i64::from(self.upem)));
+        let mut best = whole;
+        for (i, ch) in header.text.char_indices() {
+            if ch == ' ' && breaks_at(&header.text, i) {
+                let first = self.fonts.shape(&header.text[..i], &em, None).advance().0;
+                let second = self.fonts.shape(&header.text[i + 1..], &em, None).advance().0;
+                best = best.min(first.max(second));
+            }
+        }
+        best
+    }
+
     /// The column edges of a page that prints the rows `range` on `area` (sheet coordinates): the weights' edges, where
     /// a header or a text of those rows is wider than its column the columns with room to spare give some of it to that
     /// one ([`widened`]).
@@ -794,7 +861,28 @@ impl<'f> MeasuredTable<'f> {
         let need: Vec<i64> = (0..n)
             .map(|c| header_need[c].max(width(self.widest(Self::column(rows, c)))))
             .collect();
-        widened(&self.columns, edges, &need, &header_need)
+        let token_need: Vec<i64> = (0..n)
+            .map(|c| {
+                let max_u = Self::column(rows, c)
+                    .map(|cell| self.widest_token_units(&cell.text))
+                    .max()
+                    .unwrap_or(0);
+                if max_u == 0 { 0 } else { width(max_u) }
+            })
+            .collect();
+        let header_min: Vec<i64> = self
+            .headers
+            .iter()
+            .map(|h| width(self.header_min_units(h)))
+            .collect();
+        widened(
+            &self.columns,
+            edges,
+            &need,
+            &header_need,
+            &token_need,
+            &header_min,
+        )
     }
 
     /// Whether a header is wider than its column between `edges`.
@@ -1157,15 +1245,51 @@ pub fn lower_table(
     }
     for (c, col) in view.columns.iter().enumerate() {
         if col.weight > 0 {
-            text(
-                &mut out,
-                &col.header,
-                edges[c],
-                edges[c + 1],
-                row_y(0),
-                (None, c),
-                &[],
-            );
+            let avail = avail_page_width(edges[c], edges[c + 1], sheet);
+            let single_fits = fonts.shape(&col.header, &style, None).advance().0 <= avail;
+            let split = if !single_fits && col.header.contains(' ') {
+                col.header
+                    .char_indices()
+                    .filter(|(i, ch)| *ch == ' ' && breaks_at(&col.header, *i))
+                    .map(|(i, _)| {
+                        let a = &col.header[..i];
+                        let b = &col.header[i + 1..];
+                        let wa = fonts.shape(a, &style, None).advance().0;
+                        let wb = fonts.shape(b, &style, None).advance().0;
+                        (wa.max(wb), a, b)
+                    })
+                    .min_by_key(|(w, _, _)| *w)
+            } else {
+                None
+            };
+            if let Some((_, a, b)) = split {
+                let y0 = row_y(0);
+                let half = Nm(ROW_HEIGHT.0 / 2);
+                let top_cell = rect(
+                    edges[c],
+                    Nm(y0.0 + ROW_HEIGHT.0 / 50),
+                    edges[c + 1],
+                    Nm(y0.0 + half.0 + ROW_HEIGHT.0 / 50),
+                );
+                let bot_cell = rect(
+                    edges[c],
+                    Nm(y0.0 + half.0 - ROW_HEIGHT.0 / 50),
+                    edges[c + 1],
+                    Nm(y0.0 + ROW_HEIGHT.0 - ROW_HEIGHT.0 / 50),
+                );
+                push_text(&mut out, fonts, &style, sheet, top_cell, a, (None, c), &[], false);
+                push_text(&mut out, fonts, &style, sheet, bot_cell, b, (None, c), &[], false);
+            } else {
+                text(
+                    &mut out,
+                    &col.header,
+                    edges[c],
+                    edges[c + 1],
+                    row_y(0),
+                    (None, c),
+                    &[],
+                );
+            }
         }
     }
     if let Some(note) = &view.note {

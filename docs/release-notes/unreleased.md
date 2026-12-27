@@ -131,3 +131,4 @@ change here.
 - behaviour-change: In the Symbols shelf of Parts, a long symbol name ends with an ellipsis before the mark at the right instead of painting over it, and the whole name and description show under the pointer.
 - text-change: In Dutch, the search hint in Parts is shortened so it fits in the list column at 1920×1080 without being cut.
 - behaviour-change: Empty columns of the Terminal strips table start at the minimum column width and grow only to their headings or content, so later columns such as Bridge stay in view.
+- behaviour-change: On printed list pages such as the Dutch I/O list, multi-word column headers wrap onto two lines and empty columns yield width so tags and part numbers stay whole without adding extra pages.
