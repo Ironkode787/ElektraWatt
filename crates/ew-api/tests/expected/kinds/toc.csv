@@ -40,9 +40,9 @@ data,908,PLC Overview 1,,+CAB
 data,908.1,PLC Overview 2,,+CAB
 data,909,Potential Overview,,+CAB
 data,909.1,Potential Overview (continued),,+CAB
-data,910,Device Tag Overview 1,,+CAB
-data,910.1,Device Tag Overview 2,,+CAB
-data,910.2,Device Tag Overview 3,,+CAB
+data,910,Structure overview 1,,+CAB
+data,910.1,Structure overview 2,,+CAB
+data,910.2,Structure overview 3,,+CAB
 data,911,Revision Overview,,+CAB
 data,912,Assembly lists,,+CAB
 data,912.1,Assembly lists (continued),,+CAB

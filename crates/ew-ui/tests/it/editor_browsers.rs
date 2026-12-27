@@ -398,11 +398,11 @@ fn terminal_asks_its_strip_kind_and_count_and_one_click_lays_the_row() {
         "the form: {:?}",
         d.texts()
     );
-    // The first text field, How many, has the focus; Tab goes to First name, or all names; Enter presses Place.
+    // The first text field, First name, or all names, has the focus; Tab goes to How many; Enter presses Place.
     d.input(&key("ctrl+a"));
-    d.input(&Input::Type { text: "3".to_owned() });
-    d.input(&key("tab"));
     d.input(&Input::Type { text: "5".to_owned() });
+    d.input(&key("tab"));
+    d.input(&Input::Type { text: "3".to_owned() });
     d.input(&key("enter"));
     d.settle();
     assert_eq!(d.shell_mut().tool().name(), "place", "the first terminal floats");
