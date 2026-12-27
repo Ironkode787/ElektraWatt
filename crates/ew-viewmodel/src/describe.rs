@@ -1319,11 +1319,7 @@ fn ghost_lines(model: &Whole, lines: &mut Vec<String>) {
             line.push_str(&format!(" dropped {dropped}"));
             lines.push(line);
         }
-        Some(crate::tools::Ghost::Exchange {
-            symbol,
-            name: _,
-            unmapped,
-        }) => {
+        Some(crate::tools::Ghost::Exchange { symbol, unmapped }) => {
             let list = if unmapped.is_empty() {
                 "none".to_owned()
             } else {

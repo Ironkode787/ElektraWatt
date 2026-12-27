@@ -1511,12 +1511,13 @@ pub fn hud(model: &Whole) -> HudModel {
             .chain([hint()])
             .collect::<Vec<_>>()
             .join(" \u{b7} "),
-        Some(Ghost::Exchange {
-            symbol,
-            name,
-            unmapped,
-        }) => {
-            let shown = if name.is_empty() { symbol } else { name };
+        Some(Ghost::Exchange { symbol, unmapped }) => {
+            let shown = model
+                .lens::<schematic::State>()
+                .symbol_title(&symbol)
+                .unwrap_or_else(|| {
+                    strings::choice_words(&crate::tools::symbol_name(&symbol).replace('-', "_"))
+                });
             let mut parts = vec![shown];
             parts.extend(unmapped);
             parts.join(" \u{b7} ")

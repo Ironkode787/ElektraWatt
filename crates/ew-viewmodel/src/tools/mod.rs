@@ -326,8 +326,6 @@ pub enum Ghost {
     Exchange {
         /// The new symbol's key.
         symbol: String,
-        /// The new symbol's name as the picker shows it.
-        name: String,
         /// The designations of the function CPs left unmapped.
         unmapped: Vec<String>,
     },

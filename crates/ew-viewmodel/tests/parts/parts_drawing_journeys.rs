@@ -734,6 +734,11 @@ fn a_part_drawn_with_a_symbol_of_his_own_is_placed_on_a_page_of_another_grid() {
     done(&mut s, "rep.exchange", json!({}));
     done(&mut s, "picker.filter", json!({"text": "MY-CON-7"}));
     done(&mut s, "picker.choose", json!({}));
+    let bar = ew_viewmodel::command_bar::hud(&s);
+    assert!(
+        bar.prompt.contains("MY-CON-7") && !bar.prompt.contains(&his),
+        "exchange tool bar shows the project-only symbol's name, not its bare ID: {bar:?}"
+    );
     let centre = (
         (coil.body[0] + coil.body[2]) / 2,
         (coil.body[1] + coil.body[3]) / 2,
