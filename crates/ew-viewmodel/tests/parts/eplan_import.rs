@@ -417,7 +417,7 @@ fn a_part_only_the_project_holds_stays_one_part_and_what_changes_names_its_piece
     assert_eq!(row.status, SetStatus::Changed);
     let changes = ew_viewmodel::shell::parts::row_changes(&row);
     let piece = (changes.iter())
-        .find(|(what, _, _)| what == "What it is")
+        .find(|(what, _, _)| what == "Function")
         .expect("the piece");
     assert_eq!(piece.1, "", "it had none");
     assert!(piece.2.contains("5/2"), "{piece:?}");
@@ -437,7 +437,7 @@ fn a_part_only_the_project_holds_stays_one_part_and_what_changes_names_its_piece
     done(&mut s, "parts.save", json!({}));
     let row = read(&mut s);
     let changes = ew_viewmodel::shell::parts::row_changes(&row);
-    let drawn = |(what, old, new): &(String, String, String)| what == "What it is" && old != new;
+    let drawn = |(what, old, new): &(String, String, String)| what == "Function" && old != new;
     assert!(
         !changes.iter().any(|c| drawn(c) && !c.2.starts_with(&c.1)),
         "{changes:?}"
@@ -656,7 +656,7 @@ fn what_changes_names_no_source_and_the_programs_own_mark_by_its_name() {
         ew_viewmodel::shell::parts::row_changes(&set.rows[0])
     };
     let first = read("first.xml", "7");
-    let (_, was, is) = (first.iter().find(|(what, _, _)| what == "What it is")).expect("the mark comes in");
+    let (_, was, is) = (first.iter().find(|(what, _, _)| what == "Function")).expect("the mark comes in");
     assert_eq!(*is, format!("{was}; Cylinder sensor mark"));
     let second = read("second.xml", "8");
     assert_eq!(

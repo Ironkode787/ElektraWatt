@@ -56,7 +56,7 @@ and the bus lines between the sockets. The power and the I/O wiring of the same 
     The line carries the cable's mark: its tag with its type under it, which you can move as any tag; the cable and its
     two plugs go into the parts list. The lists of cables and plugs end in **New bus cable…** and **New plug…**: a
     new part of your own for the bus opens in Parts (a cable's cores come as the bus has them) and chooses it at once.
-11. Choose **Edit ▸ New part…** and, under **What is it?**, **Device drawn as a box**. Type the **Maker** `Example`,
+11. Choose **Edit ▸ New part…** and, under **What is it?**, **Device drawn as a box**. Type the **Manufacturer** `Example`,
     the **Part number** `FC-PN-2` and the **Description** `Frequency converter with PROFINET, 2 ports`. Under
     **Network ports** choose **Add interface**: it proposes the interface `X1` on **PROFINET** with the role
     **Device**; type **Ports** `2`. Choose **Save**. The toast says "Added part FC-PN-2 to the project and to My parts":

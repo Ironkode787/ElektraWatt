@@ -29,7 +29,7 @@ error-part-row = Row { $p0 }, { $p1 }: { $p2 }.
 error-parts-written-partly = { $p0 } saved. { $p1 } not saved because the library could not be written: { $p2 }
 error-part-gland-incomplete = Enter the thread of the gland and the smallest and largest cable it seals.
 error-part-gland-range = The largest cable a gland seals cannot be smaller than the smallest.
-error-part-range-end = A range of positions needs both Fewest positions and Most positions. Fill in both, or clear both for a valve terminal of one size.
+error-part-range-end = A range of positions needs both Min. positions and Max. positions. Fill in both, or clear both for a valve terminal of one size.
 error-order-code-names-part = Order code { $p0 } is used to order { $p1 } in the parts list. Remove it under Order codes in Properties.
 error-order-code-text = { $p0 } cannot be an order code. An order code is one line of text.
 label-order-code = Order code { $p0 }
@@ -39,7 +39,7 @@ error-part-outline-locked = The front view of a library part cannot be changed. 
 error-part-outline-unreadable = { $p0 } cannot be read: { $p1 }
 error-part-accessory = There is no part with number { $p0 }
 # A number typed for a part: $p0 the number, $p1 the makers that have it, $p2 the first of them before the number.
-error-part-several-makers = Several makers have the number { $p0 }: { $p1 }. Write the maker before the number: { $p2 }.
+error-part-several-makers = Several manufacturers have the number { $p0 }: { $p1 }. Write the manufacturer before the number: { $p2 }.
 error-stock-kind = { $p0 } is not a wire, ferrule, marker or cable gland. Only those can be in the stock.
 error-stock-gone = The part is no longer in its library and cannot be added to the stock
 # What followed from a change of the workshop stock, a sentence each: $p0 a part number, $p1 the cables' tags.
@@ -61,10 +61,10 @@ refusal-accessory-unsaid-end-plate = No part in Parts is marked as an end plate.
 refusal-accessory-unsaid-partition = No part in Parts is marked as a partition plate. Specify a part, or set the Accessory kind of a part in Parts.
 refusal-accessory-unsaid-cover = No part in Parts is marked as a cover. Specify a part, or set the Accessory kind of a part in Parts.
 refusal-accessory-unsaid-marker = No part in Parts is marked as a marker carrier. Specify a part, or set the Accessory kind of a part in Parts.
-note-accessory-unsaid-end-plate = No part in Parts is marked as an end plate. Choose one under Kind not said, or set the Accessory kind of a part in Parts.
-note-accessory-unsaid-partition = No part in Parts is marked as a partition plate. Choose one under Kind not said, or set the Accessory kind of a part in Parts.
-note-accessory-unsaid-cover = No part in Parts is marked as a cover. Choose one under Kind not said, or set the Accessory kind of a part in Parts.
-note-accessory-unsaid-marker = No part in Parts is marked as a marker carrier. Choose one under Kind not said, or set the Accessory kind of a part in Parts.
+note-accessory-unsaid-end-plate = No part in Parts is marked as an end plate. Choose one under Kind not given, or set the Accessory kind of a part in Parts.
+note-accessory-unsaid-partition = No part in Parts is marked as a partition plate. Choose one under Kind not given, or set the Accessory kind of a part in Parts.
+note-accessory-unsaid-cover = No part in Parts is marked as a cover. Choose one under Kind not given, or set the Accessory kind of a part in Parts.
+note-accessory-unsaid-marker = No part in Parts is marked as a marker carrier. Choose one under Kind not given, or set the Accessory kind of a part in Parts.
 # $p0 a part number, $p1 the kind the part says, $p2 the kind it is named for (accessory-kind-a-*).
 refusal-accessory-other-kind = { $p0 } is { $p1 }, not { $p2 }.
 accessory-kind-a-end-plate = an end plate
@@ -444,10 +444,10 @@ replace-added-devices = { $count ->
         [one] 1 device
        *[many] { $n } devices
     }
-replace-added-named = It is listed under Goes with it for { $p0 }.
+replace-added-named = It is listed under Accessories and variants for { $p0 }.
 replace-added-unnamed = It was added manually and is not listed for { $p0 } either. Check that it fits.
-replace-added-came-with = It is listed under Goes with it for { $p0 }, but not for { $p1 }.
-replace-added-came-with-check = It is listed under Goes with it for { $p0 }, but not for { $p1 }. Check that it fits.
+replace-added-came-with = It is listed under Accessories and variants for { $p0 }, but not for { $p1 }.
+replace-added-came-with-check = It is listed under Accessories and variants for { $p0 }, but not for { $p1 }. Check that it fits.
 replace-added-held-drawn = { $p0 }'s { $p1 } is drawn at { $p2 }. Delete that symbol first.
 replace-added-held-wired = { $p0 }'s { $p1 } has { $p2 } on it. Remove that first.
 replace-added-held-more = { $count ->
@@ -655,8 +655,8 @@ refusal-input-date = “{ $p0 }” is not a date. Type it as { $p1 }.
 # The Libraries pane's states and its Update button in words.
 library-state-current = Current
 library-state-update = Update available ({ $p0 })
-error-part-pin-gives-return = { $p0 } carries { $p1 }, which is a return at 0 V. Type 0 V, or set Carries to the correct conductor.
-error-part-pin-gives-current = { $p0 } carries { $p1 }, which is { $p2 }, but { $p3 } was typed. Type the voltage as { $p2 }, or set Carries to the correct conductor.
+error-part-pin-gives-return = { $p0 } carries { $p1 }, which is a return at 0 V. Type 0 V, or set Potential to the correct conductor.
+error-part-pin-gives-current = { $p0 } carries { $p1 }, which is { $p2 }, but { $p3 } was typed. Type the voltage as { $p2 }, or set Potential to the correct conductor.
 error-part-pin-unknown = The part has no pin { $p0 }
 error-part-pin-name = Enter the name of the pin as printed on the device, such as 13 or L+
 error-part-pin-role = { $p0 } is not a potential a pin can carry
@@ -665,7 +665,7 @@ error-cable-section-cores = “{ $p0 }” is not a number of cores. Type a whole
 error-cable-section-pe = A cable with one core cannot also have a protective conductor. Enter two cores or more, or untick the protective conductor.
 error-cable-section-no-csa = The cores have no cross-section. Type it in mm², such as 1.5, or type a size such as AWG20 or 250 kcmil.
 # A parts table's row: $p0 the count of its cores, $p1 the member that gives their size ("Cable ▸ Cross-section").
-error-cable-row-no-size = { $p0 } cores need a size. Enter it in the column for { $p1 }, or enter a cable that has a size under Like.
+error-cable-row-no-size = { $p0 } cores need a size. Enter it in the column for { $p1 }, or enter a cable that has a size under Based on.
 error-cable-section-csa = “{ $p0 }” is not a cross-section. Type it in mm², such as 1.5, or type a size such as AWG20 or 250 kcmil.
 error-cable-section-core = Core { $p0 } needs its own name (“{ $p1 }”), such as 1 or BN
 error-cable-section-colour = Core { $p0 }: “{ $p1 }” is not a colour code. Type one such as BK, BN or GNYE, or leave it empty.

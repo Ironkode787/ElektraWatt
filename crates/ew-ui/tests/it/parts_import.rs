@@ -101,7 +101,7 @@ fn the_entry_prompts_and_save_writes_the_set_into_my_parts() {
     assert_eq!(platform.asked.borrow().as_slice(), [Prompt::OpenImport]);
     // Parts shows the set, which column is what first, a drop-down per column.
     assert_eq!(h.state().shell().screen(), Screen::Parts);
-    assert!(h.query_by_label("Which column is what").is_some(), "the mapping");
+    assert!(h.query_by_label("Column mapping").is_some(), "the mapping");
     assert!(
         h.query_by_label("Goes to part_number").is_some(),
         "a field drop-down per column"
@@ -212,10 +212,7 @@ fn the_set_and_the_closed_menu_arrive_in_the_frame_after_the_pick() {
     }
     assert!(answered, "the pick was answered");
     h.step();
-    assert!(
-        h.query_by_label("Which column is what").is_some(),
-        "the set is painted"
-    );
+    assert!(h.query_by_label("Column mapping").is_some(), "the set is painted");
     h.get_by_label("Save 2 to My parts").click();
     h.step();
     h.step();
@@ -298,10 +295,7 @@ fn an_answer_from_the_dialog_thread_shows_the_set_in_the_next_frame() {
         "the set is in the shell in the frame after the answer"
     );
     h.step();
-    assert!(
-        h.query_by_label("Which column is what").is_some(),
-        "the set is painted"
-    );
+    assert!(h.query_by_label("Column mapping").is_some(), "the set is painted");
     h.state_mut().shell_mut().shutdown();
 }
 

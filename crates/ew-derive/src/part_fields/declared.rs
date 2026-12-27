@@ -216,7 +216,8 @@ pub static PART_FIELDS: &[PartField] = &[
         Has::Every,
         F(Form::Maker),
         IDENTITY,
-    ),
+    )
+    .called(key!("part-sheet-manufacturer")),
     f(
         "part_number",
         key!("part-field-part-number"),

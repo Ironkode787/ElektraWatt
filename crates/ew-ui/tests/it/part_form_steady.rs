@@ -56,7 +56,7 @@ fn the_fields_under_the_channels_stay_while_the_channels_are_typed() {
     press(&mut d, "Second channel kind");
     press(&mut d, "DO");
     let before = y_of(&d, "Supply L+ pin");
-    fill(&mut d, "Its channels", "4");
+    fill(&mut d, "Second channels", "4");
     assert!(
         d.texts().iter().any(|t| t == "Occupies 4 output bits"),
         "the second way's bits: {:?}",
@@ -80,7 +80,7 @@ const FIELDS: [&str; 9] = [
     "Supply L+ pin",
     "Supply M pin",
     "Allowed slots",
-    "Most modules",
+    "Max. modules",
 ];
 
 /// A step of typing into the form: a field and its text, or a kind chosen.
@@ -160,7 +160,7 @@ fn the_form_opened_again_starts_at_its_top_on_its_first_field() {
     };
     let first = |h: &H| {
         let node = h
-            .query_all_by_label("Maker")
+            .query_all_by_label("Manufacturer")
             .last()
             .expect("the form's first field");
         (node.rect().min.y, node.accesskit_node().is_focused())

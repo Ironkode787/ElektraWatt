@@ -241,19 +241,19 @@ fn the_part_editor_by_keyboard() {
         "the copy's functions: {functions}"
     );
     // Every field is named by its label.
-    for label in ["Maker", "Part number", "Description"] {
+    for label in ["Manufacturer", "Part number", "Description"] {
         let _ = field(&h, label);
     }
     // Sold by is a choice of its words.
     assert!(
-        h.get_all_by_role_and_label(egui::Role::ComboBox, "Sold by")
+        h.get_all_by_role_and_label(egui::Role::ComboBox, "Sales unit")
             .next()
             .is_some()
     );
     // The first text field has the focus; Tab moves to Description (after Part number, Type, Order number and GTIN),
     // End to its end, where " C4" is typed.
     assert!(
-        field(&h, "Maker").accesskit_node().is_focused(),
+        field(&h, "Manufacturer").accesskit_node().is_focused(),
         "the first field has the focus"
     );
     for _ in 0..5 {

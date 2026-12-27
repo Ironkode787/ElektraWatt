@@ -255,9 +255,9 @@ fn sheet_lines(s: &ShellModel) -> Vec<String> {
         .expect("where it comes from");
     lines[from + 1..to]
         .iter()
-        .filter(|l| !l.starts_with("  field \"Part number\"") && !l.starts_with("  field \"Maker\""))
+        .filter(|l| !l.starts_with("  field \"Part number\"") && !l.starts_with("  field \"Manufacturer\""))
         .filter(|l| {
-            **l != "  lacks \"Without maker and part number, the part cannot be identified in the parts list.\""
+            **l != "  lacks \"Without manufacturer and part number, the part cannot be identified in the parts list.\""
         })
         // A variant without its number, which stands between its name and its order number, and without its description,
         // its last cell.

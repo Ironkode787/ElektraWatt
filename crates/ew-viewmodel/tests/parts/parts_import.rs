@@ -720,8 +720,8 @@ fn a_like_cell_names_a_part_of_any_maker_by_its_number() {
     assert_eq!(
         refused(&shell),
         [
-            "\"Row 3 cannot be imported: the Like column contains FT-9, a number that several makers use: Other, Walk. Enter the maker before the number: Other FT-9.\"",
-            "\"Row 5 cannot be imported: the Like column contains NONE-1, which is not a part in My parts, in this project or in a library.\"",
+            "\"Row 3 cannot be imported: the Based on column contains FT-9, a number that several manufacturers use: Other, Walk. Enter the manufacturer before the number: Other FT-9.\"",
+            "\"Row 5 cannot be imported: the Based on column contains NONE-1, which is not a part in My parts, in this project or in a library.\"",
         ]
     );
     let rows = &shell
@@ -743,7 +743,7 @@ fn a_like_cell_names_a_part_of_any_maker_by_its_number() {
     assert!(ew_viewmodel::strings::set_locale("en"));
     assert_eq!(
         dutch[0],
-        "\"Rij 3 kan niet worden geïmporteerd: de kolom Zoals bevat FT-9, een nummer dat meerdere fabrikanten gebruiken: Other, Walk. Zet de fabrikant voor het nummer: Other FT-9.\""
+        "\"Rij 3 kan niet worden geïmporteerd: de kolom Gebaseerd op bevat FT-9, een nummer dat meerdere fabrikanten gebruiken: Other, Walk. Zet de fabrikant voor het nummer: Other FT-9.\""
     );
     done(&mut shell, "parts.save", json!({}));
     shell.shutdown();

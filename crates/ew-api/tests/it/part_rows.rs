@@ -221,7 +221,7 @@ fn an_accessory_two_makers_number_alike_is_named_with_its_maker() {
     let said = |lang: &str| ew_derive::text_in(&words, lang.parse().ok().as_ref()).to_owned();
     assert_eq!(
         said("en-GB"),
-        "Several makers have the number ft 4: Acme, Borealis. Write the maker before the number: Acme ft 4."
+        "Several manufacturers have the number ft 4: Acme, Borealis. Write the manufacturer before the number: Acme ft 4."
     );
     assert_eq!(
         said("nl-NL"),

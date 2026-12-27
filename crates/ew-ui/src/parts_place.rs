@@ -461,6 +461,8 @@ impl PlaceView {
                             egui::Layout::top_down(egui::Align::Min),
                             |ui| {
                                 ui.set_width(CONTENTS_WIDTH);
+                                // A name longer than the list wraps: it never widens the list and pushes the sheet aside.
+                                ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
                                 ui.add_space(t.space_7);
                                 self.contents(ui, open, &groups, false, events);
                             },

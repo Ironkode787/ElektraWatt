@@ -424,9 +424,9 @@ fn replace_part_on_a_bracket_row_says_the_overlap_before_it() {
 }
 
 /// Add accessory's form in the window (doc 16 §5.2): with a cover of his own, Part for a cover offers it first and
-/// takes it; the bridge that says no kind stands under "Kind not said" and is not the default; his end plate and the
+/// takes it; the bridge that says no kind stands under "Kind not given" and is not the default; his end plate and the
 /// starter's are not offered for a cover. With no partition plate in Parts, Part has no default and points to the
-/// parts under Kind not said, and OK without a choice is refused asking for a part, nothing added.
+/// parts under Kind not given, and OK without a choice is refused asking for a part, nothing added.
 #[test]
 fn add_accessorys_form_offers_the_kind_first_and_says_when_there_is_none() {
     let tmp = Tmp::new("strip-acc-form-kind");
@@ -462,7 +462,7 @@ fn add_accessorys_form_offers_the_kind_first_and_says_when_there_is_none() {
         .expect("the bridge, which says no kind");
     assert_eq!(
         s.form_option_heading(&f, "part", &bridge.0).as_deref(),
-        Some("Kind not said")
+        Some("Kind not given")
     );
     assert!(
         !words
@@ -480,7 +480,7 @@ fn add_accessorys_form_offers_the_kind_first_and_says_when_there_is_none() {
         "the bridge is still offered"
     );
     // Parts holds the bridge, which says no kind: the line never denies it.
-    let none = "No part in Parts is marked as a partition plate. Choose one under Kind not said, or set the Accessory kind of a part in Parts.";
+    let none = "No part in Parts is marked as a partition plate. Choose one under Kind not given, or set the Accessory kind of a part in Parts.";
     assert_eq!(s.form_note(&f, "part").as_deref(), Some(none));
     let n = steps(&s);
     let out = s.submit_form();

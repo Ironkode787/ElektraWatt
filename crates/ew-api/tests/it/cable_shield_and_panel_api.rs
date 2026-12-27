@@ -162,7 +162,7 @@ fn library_update_plan_exposes_clamp_max_conductors_summary_and_device_tags() {
         .collect();
     assert!(
         en.iter()
-            .any(|s| s.starts_with("Pin 1, wires: ") && s.ends_with(" → 2")),
+            .any(|s| s.starts_with("Pin 1, wires per clamp: ") && s.ends_with(" → 2")),
         "{en:?}"
     );
     assert!(

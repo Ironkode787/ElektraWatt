@@ -23,7 +23,7 @@ fn a_new_part_takes_its_size_and_a_saved_one_changes_it_in_one_step() {
     d.settle();
     press(&mut d, "New part…");
     press(&mut d, "Device with symbols");
-    fill(&mut d, "Maker", "Acme");
+    fill(&mut d, "Manufacturer", "Acme");
     fill(&mut d, "Part number", "RL-22");
     fill(&mut d, "Description", "Interface relay, 1 changeover");
     press(&mut d, "In the cabinet section");
@@ -103,7 +103,7 @@ fn the_maker_typed_moves_no_field_and_every_side_kept_free_has_its_field() {
             .1
     };
     let before = at(&d, "Part number");
-    fill(&mut d, "Maker", "Acme");
+    fill(&mut d, "Manufacturer", "Acme");
     assert_eq!(at(&d, "Part number"), before, "the maker moves no field");
     press(&mut d, "In the cabinet section");
     for side in ["above", "below", "left", "right", "in front"] {
@@ -128,7 +128,7 @@ fn a_message_of_a_new_part_moves_no_field() {
             .unwrap_or_else(|| panic!("no widget named {name:?}"))
             .1
     };
-    fill(&mut d, "Maker", "Acme");
+    fill(&mut d, "Manufacturer", "Acme");
     press(&mut d, "In the cabinet section");
     let before = at(&d, "Width");
     fill(&mut d, "Width", "six");

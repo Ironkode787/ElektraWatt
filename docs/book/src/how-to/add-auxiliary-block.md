@@ -51,7 +51,7 @@ delete first.
 
 When you replace the device's own part with **Replace part…**, the block stays on the device unless you tick **Take
 off** on its row under **Added parts**: the right side says why it stands as it does, and the box starts ticked when
-the device's old part names the block under **Goes with it** and the new part does not. The sentence at the top of
+the device's old part names the block under **Accessories and variants** and the new part does not. The sentence at the top of
 the right side counts everything the change does. The new part and the block's removal are one step, which one Undo
 takes back.
 

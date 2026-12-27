@@ -284,7 +284,7 @@ fn the_new_part_dialog_holds_still_while_one_types_and_adds_rows() {
             .1
     };
     let before = (at(&mut d, "Part number"), at(&mut d, "Save"));
-    fill(&mut d, "Maker", "Acme");
+    fill(&mut d, "Manufacturer", "Acme");
     fill(&mut d, "Part number", "SW-8");
     let after = (at(&mut d, "Part number"), at(&mut d, "Save"));
     assert_eq!(before, after, "the fields and Save keep their place");

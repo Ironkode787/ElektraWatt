@@ -779,7 +779,7 @@ fn opener(tmp: &Tmp, kind: FieldKind) -> (Window, On, Way) {
             a_box(&mut h);
             let way = Way {
                 open: Box::new(|_, _| {}),
-                name: |_| Some("Voltage pin"),
+                name: |_| Some("Output voltage of pin"),
                 good: ["24 V DC", "12 V DC"],
                 // The sheet keeps a voltage the pin cannot give, its reason on the form's line.
                 refused: None,
@@ -798,7 +798,7 @@ fn opener(tmp: &Tmp, kind: FieldKind) -> (Window, On, Way) {
             };
             let way = Way {
                 open: Box::new(open),
-                name: |_| Some("From the corner"),
+                name: |_| Some("Distance from the corner"),
                 good: ["16 mm", "20 mm"],
                 // Refused as a number of a drawing is: by the drawing, which keeps the pin where it stands.
                 refused: None,

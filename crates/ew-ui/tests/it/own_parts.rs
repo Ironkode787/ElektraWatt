@@ -107,7 +107,7 @@ fn a_new_part_with_a_bus_interface_is_made_in_the_window_and_kept_in_my_parts() 
     press(&mut d, "New part…");
     press(&mut d, "Device drawn as a box");
     assert!(draft(&mut d).new, "New part… opens the editor on a new part");
-    fill(&mut d, "Maker", "Acme");
+    fill(&mut d, "Manufacturer", "Acme");
     fill(&mut d, "Part number", "SW-5");
     fill(&mut d, "Description", "Ethernet switch, unmanaged, 5 ports");
     press(&mut d, "Network ports section");
@@ -187,7 +187,7 @@ fn what_it_is_narrows_to_what_is_typed_in_its_list() {
         let open = d.shell_mut().parts_place().and_then(|p| p.sheet.as_ref());
         open.and_then(|o| o.piece_filter.clone())
     };
-    press(&mut d, "What piece 1 is");
+    press(&mut d, "Function of piece 1");
     d.input(&typed("coil"));
     d.settle();
     assert_eq!(filter(&mut d), Some((0, "coil".to_owned())));
@@ -387,7 +387,7 @@ pub(crate) fn make_port_device(d: &mut Driver, number: &str, description: &str, 
     d.settle();
     press(d, "New part…");
     press(d, "Device drawn as a box");
-    fill(d, "Maker", "Acme");
+    fill(d, "Manufacturer", "Acme");
     fill(d, "Part number", number);
     fill(d, "Description", description);
     press(d, "Network ports section");
@@ -487,7 +487,7 @@ pub(crate) fn make_card(d: &mut Driver, number: &str, slots: &str) {
     d.settle();
     press(d, "New part…");
     press(d, "PLC card or station");
-    fill(d, "Maker", "Acme");
+    fill(d, "Manufacturer", "Acme");
     fill(d, "Part number", number);
     fill(d, "Description", "Digital input card, 8 × 24 V DC");
     press(d, "PLC section");
@@ -619,7 +619,7 @@ pub(crate) fn make_head_station(d: &mut Driver, number: &str) {
     d.settle();
     press(d, "New part…");
     press(d, "PLC card or station");
-    fill(d, "Maker", "Acme");
+    fill(d, "Manufacturer", "Acme");
     fill(d, "Part number", number);
     fill(d, "Description", "Head station, PROFIBUS DP");
     press(d, "PLC section");
@@ -635,7 +635,7 @@ pub(crate) fn make_head_station(d: &mut Driver, number: &str) {
         mods: egui::Modifiers::NONE,
     });
     d.settle();
-    fill(d, "Most modules", "32");
+    fill(d, "Max. modules", "32");
     press(d, "Network ports section");
     press(d, "Add interface");
     press(d, "Interface 1");
@@ -725,7 +725,7 @@ fn a_saved_symbol_makes_a_part_drawn_with_it() {
     press(&mut d, "New part drawn with it…");
     let drawn = draft(&mut d).drawn_with;
     assert!(drawn.is_some(), "the new part names the symbol it is drawn with");
-    fill(&mut d, "Maker", "Acme");
+    fill(&mut d, "Manufacturer", "Acme");
     fill(&mut d, "Part number", "RLY-24");
     // Enter in a field saves, as Save does.
     d.input(&key("Enter"));
@@ -826,7 +826,7 @@ fn a_starter_part_is_copied_as_a_part_of_ones_own() {
     assert!(copy.new, "a new part");
     assert_eq!(copy.bus[0].ports, "5", "with the starter part's interface");
     assert_eq!(copy.text("manufacturer"), "", "the maker is the person's to give");
-    fill(&mut d, "Maker", "Example");
+    fill(&mut d, "Manufacturer", "Example");
     press(&mut d, "Part number");
     d.input(&key("Ctrl+A"));
     d.input(&typed("ESW-5-OWN"));

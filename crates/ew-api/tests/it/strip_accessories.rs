@@ -447,7 +447,7 @@ fn add_accessory_offers_the_kind_own_first_then_the_starter_then_the_unsaid() {
 
 /// With no part that says it is a partition plate, Add accessory has no default: `strip.add_accessory` without a part
 /// is refused in words that never deny the accessory parts Parts holds (en-GB and nl-NL), and the accessory part that
-/// says no kind is offered under Kind not said; choosing it takes it and writes no kind into it.
+/// says no kind is offered under Kind not given; choosing it takes it and writes no kind into it.
 #[test]
 fn add_accessory_with_no_part_of_the_kind_asks_for_one() {
     let mut s = common::sample();

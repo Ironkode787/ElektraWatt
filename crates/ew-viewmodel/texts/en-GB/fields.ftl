@@ -888,7 +888,7 @@ field-help-word-route = The corners of the wire on the page, as grid cells. Drag
 field-help-potential-def-name = The name of the potential (L1, 24VDC). It identifies the potential on wires and points.
 field-help-potential-def-ptype = The type of the potential: a phase, neutral, PE, DC plus or minus, or a signal. The colour profile uses it to choose the wire colour.
 field-help-potential-def-voltage = The voltage of the potential in volts. It is used by the colour and size profiles and by the checks.
-field-help-potential-def-derived-gives = The part of a device on this potential does not state what the pin supplies. If that device is the source, set Gives at the pin in Parts. The voltage then feeds the potential. If it is a load, leave it as it is.
+field-help-potential-def-derived-gives = The part of a device on this potential does not state what the pin supplies. If that device is the source, set Output voltage at the pin in Parts. The voltage then feeds the potential. If it is a load, leave it as it is.
 field-help-potential-def-derived-fed-from = The supply of the potential: a supply mark, the output of a power supply, or another potential through a device. It shows “nothing” if the potential has no supply.
 field-help-potential-def-derived-protected-by = The protective device upstream of the potential. Its rating determines the size of the wires.
 field-help-potential-def-env = Whether the potential is AC or DC, its frequency and its earthing.
@@ -1397,7 +1397,7 @@ choice-part-cp-pattern-item-clamp-type-spring = Spring
 choice-part-cp-pattern-item-clamp-type-push-in = Push-in
 choice-part-cp-pattern-item-clamp-type-idc = Insulation displacement (IDC)
 choice-part-cp-pattern-item-clamp-type-ring-stud = Ring stud
-# Sold by: the order units of a part.
+# Sales unit: the order units of a part.
 choice-part-unit-piece = Piece
 choice-part-unit-m = Metre
 choice-part-unit-set = Set

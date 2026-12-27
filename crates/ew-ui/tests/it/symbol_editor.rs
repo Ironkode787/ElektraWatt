@@ -697,7 +697,7 @@ fn the_pins_table_reads_a_pin_s_place_as_a_length() {
     let (_, pins) = box_now(&mut d);
     let (name, _, at) = pins[0].clone();
     assert_eq!(
-        d.value(&format!("From the corner {name}")),
+        d.value(&format!("Distance from the corner {name}")),
         Some(format!("{} mm", at * 4))
     );
 }

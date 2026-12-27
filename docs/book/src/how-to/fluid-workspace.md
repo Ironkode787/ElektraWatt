@@ -181,7 +181,7 @@ small silencer.
 
 1. Close a valve's ports with **Plug ports** on the Fluid tab, with **Plug port 2** on the valve's menu or with **Set
    spare**. The program chooses the plug that fits the port's thread or its push-in size, and the message names it.
-2. Where no plug fits, the port is closed without a part and the message says why. Make the plug in **Parts** (What it is
+2. Where no plug fits, the port is closed without a part and the message says why. Make the plug in **Parts** (its **Function**
    **Plug**, its port with a thread or a push-in size), then choose **Propose fittings…** on the Fluid tab: it gives a
    plug to every closed port without one. Messages names such a device (EW-FL-027).
 3. To take another plug, select the valve and choose **Choose plug…** from the "⋯" of the port's row in Properties. The

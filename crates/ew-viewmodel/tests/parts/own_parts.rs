@@ -96,7 +96,7 @@ fn a_new_cable_s_tick_and_sold_by_follow_each_other_and_say_so() {
         shown(&s),
         is(
             "piece",
-            Some("Sold by is now Piece. A pre-assembled cable is bought whole, not cut from the reel.")
+            Some("Sales unit is now Piece. A pre-assembled cable is bought whole, not cut from the reel.")
         )
     );
     set(&mut s, "unit", "m");

@@ -251,7 +251,7 @@ fn a_voltage_the_sheet_keeps_is_mended_by_what_the_pin_carries() {
     a_box(&mut h);
     dispatch(&mut h, "part.pin", json!({"pin": 1, "role": "m"}));
     settle(&mut h);
-    let gives = "Voltage pin M gives";
+    let gives = "Output voltage of pin M";
     let shown = |h: &Window| {
         let field = off_chrome(h, gives).expect("the field");
         field.accesskit_node().value().unwrap_or_default()

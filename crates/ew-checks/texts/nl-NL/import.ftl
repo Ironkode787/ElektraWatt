@@ -376,7 +376,7 @@ import-qet-collection-element-twice = { $path }: hetzelfde element als in een ee
 
 import-eplan-terms-notice-shown = de voorwaardenmelding van de EPLAN Data Portal is voor deze EDZ-import getoond
 import-eplan-fndef-not-mapped = de functiedefinitie “{ $definition }” van artikel “{ $part }” staat niet in de functiedefinitietabel. De pinnen zijn algemeen.
-import-eplan-pins-not-known = artikel “{ $part }” is geïmporteerd als kader. Het bestand geeft niet aan wat de aansluitingen { $pins } voeren. Vul dat in Artikelen in, onder Voert.
+import-eplan-pins-not-known = artikel “{ $part }” is geïmporteerd als kader. Het bestand geeft niet aan wat de aansluitingen { $pins } voeren. Vul dat in Artikelen in, onder Potentiaal.
 import-eplan-valve-coils-kept = ventielartikel “{ $part }” heeft { $coils ->
         [one] 1 spoel
        *[other] { $coils } spoelen
@@ -386,8 +386,8 @@ import-eplan-valve-coils-kept = ventielartikel “{ $part }” heeft { $coils ->
     }. Er is niet precies één ventielfunctie met dit aantal wegen die hierbij past. De functie van de regel is behouden, met spoelnummers voor de aanwezige spoelen. Kies de ventielfunctie in Artikelen, of vul die in een eigen regel in.
 import-eplan-macro-read = de delen en poorten van artikel “{ $part }” zijn gelezen uit de schemamacro “{ $macro_file }”. Het artikelbestand heeft geen functiesjabloon.
 import-eplan-macro-read-not-fluid = de delen en poorten van artikel “{ $part }” zijn gelezen uit de eerste variant van de schemamacro “{ $macro_file }”, die geen fluïdumvariant heeft. Controleer ze in Artikelen.
-import-eplan-macro-absent = de schemamacro “{ $macro_file }” van artikel “{ $part }” zit niet in het bestand. Het artikel is geïmporteerd zonder delen. Kies in Artikelen wat het is.
-import-eplan-macro-unreadable = de schemamacro “{ $macro_file }” van artikel “{ $part }” kan niet worden gelezen. Het artikel is geïmporteerd zonder delen. Kies in Artikelen wat het is.
+import-eplan-macro-absent = de schemamacro “{ $macro_file }” van artikel “{ $part }” zit niet in het bestand. Het artikel is geïmporteerd zonder delen. Kies in Artikelen de functie.
+import-eplan-macro-unreadable = de schemamacro “{ $macro_file }” van artikel “{ $part }” kan niet worden gelezen. Het artikel is geïmporteerd zonder delen. Kies in Artikelen de functie.
 import-eplan-sensor-mark-only = sensorartikel “{ $part }” is geïmporteerd als cilindersensormarkering, alleen ingestoken. Het bestand geeft niet aan welk elektrisch deel bij de draden { $pins } hoort (PNP of NPN, maakcontact of verbreekcontact). Kies het elektrische deel in Artikelen. De draden worden er dan op naam aan toegewezen.
 import-eplan-left-as-made = artikel “{ $part }” behoudt de gegevens uit Artikelen waar het bestand afwijkt: { $line }
 import-part-piece-comes-in = Deel { $piece } wordt toegevoegd
@@ -397,7 +397,7 @@ import-part-typed-pin-goes = Aansluiting { $pin } wordt verwijderd, met de gegev
 import-part-pin-waits = Aansluiting { $pin } wordt toegevoegd maar is niet aan een deel toegewezen. Wijs de aansluiting in Artikelen aan een deel toe, of verwijder die.
 import-part-piece-named = De aansluitingen van { $piece } krijgen hun namen uit het bestand: { $pins }
 import-part-pins-described = Aansluitingen { $pins } krijgen hun beschrijving uit het bestand
-import-part-piece-read-as = Deel { $piece } blijft zoals het in Artikelen is gemaakt. In het bestand is het { $theirs }. Kies dat bij Wat het is om het over te nemen.
+import-part-piece-read-as = Deel { $piece } blijft zoals het in Artikelen is gemaakt. In het bestand is het { $theirs }. Kies dat bij Functie om het over te nemen.
 import-part-piece-read-pins = Deel { $piece } blijft zoals het in Artikelen is gemaakt. In het bestand heten de aansluitingen { $pins }.
 import-part-piece-not-known = Deel { $piece } blijft zoals het in Artikelen is gemaakt. Het bestand geeft niet aan wat het is en vermeldt de aansluitingen { $pins }.
 import-part-kind-stays = Het artikel blijft onder { $kind }, omdat de delen ervan in Artikelen zijn gemaakt. In het bestand staat het onder { $theirs }.
@@ -478,8 +478,8 @@ import-catalog-reject-maker-no-letters = de fabrikant “{ $maker }” heeft gee
 import-catalog-reject-number-no-letters = het artikelnummer “{ $number }” heeft geen letters of cijfers
 import-catalog-reject-repeats = zelfde fabrikant en artikelnummer als regel { $line }, met andere inhoud
 import-catalog-reject-field-refused = kolom “{ $column }”: de waarde is ongeldig
-import-catalog-reject-like-unknown = het artikel “{ $part }” in de kolom Zoals is niet bekend
-import-catalog-reject-like-several = meerdere fabrikanten hebben het artikelnummer “{ $part }” uit de kolom Zoals: { $makers }
+import-catalog-reject-like-unknown = het artikel “{ $part }” in de kolom Gebaseerd op is niet bekend
+import-catalog-reject-like-several = meerdere fabrikanten hebben het artikelnummer “{ $part }” uit de kolom Gebaseerd op: { $makers }
 import-catalog-reject-not-his = “{ $number }” hoort niet bij uw eigen artikelen
 import-catalog-reject-same-as-readable = is gelijk aan een artikel dat al beschikbaar is
 import-catalog-reject-no-next-version = de bewaarde versie “{ $version }” kan niet worden verhoogd

@@ -84,12 +84,12 @@ fn cases() -> Vec<Case> {
             cell: "Colour of core 20".to_owned(),
         },
         Case {
-            name: "an accessory's part, in a device's Comes with",
+            name: "an accessory's part, in a device's accessories",
             start: "device",
             fields: accessories,
             rows: Some(("accessories", 28)),
             words: "NOPE-X",
-            cell: "Comes with 28".to_owned(),
+            cell: "Accessory 28".to_owned(),
         },
         Case {
             name: "a hole's kind, in the holes of a front of 28",
@@ -288,9 +288,9 @@ fn a_cell_that_cuts_its_text_says_it_whole_in_its_tooltip() {
         dispatch(&mut h, "parts.field", json!({"field": field, "value": value}));
     }
     settle(&mut h);
-    h.get_by_label("Goes with it section").click();
+    h.get_by_label("Accessories and variants section").click();
     settle(&mut h);
-    let (short, cut) = ("Name of the variant 1", "Its description 1");
+    let (short, cut) = ("Name of the variant 1", "Description 1");
     let at = |h: &Harness<'_, App>, cell: &str| h.get_by_label(cell).rect().center();
     let place = at(&h, short);
     assert!(!tip_at(&mut h, place, "Blue"), "a text that is seen whole");

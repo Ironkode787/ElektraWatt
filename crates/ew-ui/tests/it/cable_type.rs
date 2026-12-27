@@ -56,7 +56,7 @@ fn a_cable_form_under_parts_is_back_when_another_row_saves_the_new_type() {
     };
     d.shell_mut().set_form_field("part", &entry.0);
     shown(&mut d);
-    fill(&mut d, "Maker", "Generic");
+    fill(&mut d, "Manufacturer", "Generic");
     fill(&mut d, "Part number", "CTRL-2X1");
     let numbers: Vec<String> = (d.shell_mut().parts_place().expect("Parts").found.iter())
         .map(|f| f.offer.part_number.clone())
@@ -109,7 +109,7 @@ fn a_cable_type_is_made_in_the_cable_form_and_chosen_there() {
     assert!(matches!(d.shell_mut().dialog(), Some(Dialog::Form(f)) if f.action == "cable.from_wires"));
     d.shell_mut().set_form_field("part", &entry.0);
     shown(&mut d);
-    fill(&mut d, "Maker", "Generic");
+    fill(&mut d, "Manufacturer", "Generic");
     fill(&mut d, "Type", "CTRL");
     fill(&mut d, "Part number", "CTRL-4G1.5");
     fill(&mut d, "Number of cores", "4");
@@ -496,7 +496,7 @@ fn sensor_lead_offers_sensor_cable_reopens_on_second_sensor_and_refuses_too_few_
     };
     d.shell_mut().set_form_field("part", &new_entry);
     shown(&mut d);
-    fill(&mut d, "Maker", "Example");
+    fill(&mut d, "Manufacturer", "Example");
     fill(&mut d, "Part number", "OWN-SENS-3C");
     fill(&mut d, "Number of cores", "3");
     assert_eq!(
@@ -600,7 +600,7 @@ fn sensor_lead_offers_sensor_cable_reopens_on_second_sensor_and_refuses_too_few_
     };
     d2.shell_mut().set_form_field("part", &new_entry2);
     shown(&mut d2);
-    fill(&mut d2, "Maker", "Example");
+    fill(&mut d2, "Manufacturer", "Example");
     fill(&mut d2, "Part number", "OWN-2C-UNFIT");
     fill(&mut d2, "Number of cores", "2");
     assert_eq!(

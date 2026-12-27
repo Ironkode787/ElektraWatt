@@ -760,7 +760,7 @@ fn his_own_terminal_takes_its_positions_and_range_in_parts() {
     let (at, said) = refused(&mut s, &own);
     assert_eq!(at, max);
     assert!(
-        said[0].starts_with("A range of positions needs both Fewest positions and Most"),
+        said[0].starts_with("A range of positions needs both Min. positions and Max."),
         "{said:?}"
     );
     for (f, v) in typed {

@@ -19,16 +19,16 @@ You need an open project.
    card or station**, **Pushbutton or lamp in a door**, **Terminal**, **Cable**, **Wire**, **Ferrule or lug**,
    **Marker**, **Cable gland**, **Enclosure**, **Mounting plate**, **Rail**, **Wiring duct**, **End bracket or
    accessory**, or one of the pneumatic cards ([A pneumatic part](#a-pneumatic-part)).
-3. The sheet shows what that kind needs and nothing else. Type the **Maker**, the **Part number** and a
-   **Description**: these are all a part needs to be saved. A maker your libraries do not have yet is made with the
-   part.
+3. The sheet shows what that kind needs and nothing else. Type the **Manufacturer**, the **Part number** and a
+   **Description**: these are all a part needs to be saved. A manufacturer your libraries do not have yet is made with
+   the part.
 4. Type what the data sheet gives: a terminal's clamps and width, a cable's cores and outer diameter, a cabinet's size,
    plate and doors. A field that names another part, such as a cabinet's mounting plate or the end plate a terminal
    comes with, takes its number, or **Choose…** beside it (**Choose a plate…** under the Mounting plate field) lists
    the parts it can name, yours first. One you have not made yet is made in passing: **New plate…** under the Mounting
-   plate field, **New part…** in a **Comes with** row;
+   plate field, **New part…** in an **Accessory** row;
    **Save** on that part brings you back with it named. A terminal's cross-sections and kind of clamp are given per pin
-   under **Connection points**, as the line under **Technical data** says. In a long list such as **What it is**, type
+   under **Connection points**, as the line under **Technical data** says. In a long list such as **Function**, type
    to narrow it. **Ready for** on the right says, per feature and per list, what the part still lacks and what follows
    from it (for the cabinet layout, a part without its size stands on the layout as a 20 × 20 mm square marked unknown
    size; for the assembly list, a terminal without its width leaves its strip without a length); a group of the sheet
@@ -52,7 +52,7 @@ beside Save: the next size opens with everything but the number and the cross-se
 2. The **Pin pattern** gives the pin of channel n: `{n+1}` gives the pins 1 to 8, `X2:{n+1}` gives X2:1 to X2:8. The
    line under it shows the first and the last pin ("Channel 0 → pin 1 … channel 7 → pin 8"), so that a wrong pattern
    shows before you save, and the next line the input or output bits the card occupies.
-3. For outputs, type at **Gives** in the table of the pins what each output switches, such as `24 V DC`: its wires then
+3. For outputs, type at **Output voltage** in the table of the pins what each output switches, such as `24 V DC`: its wires then
    take the colour of a signal of that voltage.
 4. Type the supply pins (**Supply L+ pin**, **Supply M pin**) when the card has them, and the **Allowed slots**
    (`1-8, 10`) when the data sheet restricts them. **Save**.
@@ -64,7 +64,7 @@ A part has channels of one kind: a card with 16 inputs and 16 outputs is two par
 
 ## A head station such as an IM 152
 
-1. Choose **PLC card or station**, then **PLC role ▸ Station**; type the supply pins and **Most modules** (`32`).
+1. Choose **PLC card or station**, then **PLC role ▸ Station**; type the supply pins and **Max. modules** (`32`).
 2. Under **Network ports**, choose **Add interface**: type the interface `DP`, choose **Bus ▸ PROFIBUS DP** and
    **Role ▸ Slave**. Its PROFINET sister has the interface `X1`, **Bus ▸ PROFINET**, **Role ▸ Device** and **Ports**
    `2`. **Save**.
@@ -102,7 +102,7 @@ switch, 8 ports) and EW-GEN-PND-1 (a PROFINET device, 2 ports).
 
 ## Change a part
 
-1. Open the part in Parts: from the list (type a part of its number, maker or description), or select a device and
+1. Open the part in Parts: from the list (type a part of its number, manufacturer or description), or select a device and
    choose **Project ▸ Parts**, which opens on the device's part.
 2. A part of your own, in My parts or only in this project, opens ready to change. A starter part or a part of another
    library is not yours to change: its fields show what it is, and **Make my own from it** starts a part of your own with its
@@ -141,18 +141,18 @@ copy. **Back** returns to where you came from.
 
 - **A table** (CSV or Excel), such as a maker's list or a family of your own parts. The first row holds
   the column names. A title may stand above them once the map of that source is saved, and Parts then says how many rows
-  above the column names it did not read. A finding names the line of the file. Parts shows **Which column is what**,
+  above the column names it did not read. A finding names the line of the file. Parts shows **Column mapping**,
   each column of the file with its first value and the field it **Goes to**, chosen from the fields by their
   words (**Identity ▸ Part number**, **Width**, **Technical data ▸ Rated current**). A column whose header names a field
   is mapped already; a column no field keeps stays **Not imported**. **Width**, **Height** and **Depth** go to the
   field of that name the row's kind has: a cabinet's outer size, a plate's size, a device's size in the cabinet. A
-  column mapped to **Like** names a part by its number, whoever makes it, a starter part too: a new row starts as that
+  column mapped to **Based on (part number)** names a part by its number, whoever makes it, a starter part too: a new row starts as that
   part (its pins, what it is drawn as, its clamps, what it comes with) and takes its own columns over it, so that a
-  family is one part made on its sheet and a table of the others. Where several makers have the number, write the maker
-  before it ("Example FT-4"). A column mapped to **Cable ▸ Number of cores** (a column named Cores is mapped already)
+  family is one part made on its sheet and a table of the others. Where several manufacturers have the number, write the
+  manufacturer before it ("Example FT-4"). A column mapped to **Cable ▸ Number of cores** (a column named Cores is mapped already)
   gives a cable that many numbered cores, of the cross-section a column mapped to **Cable ▸ Cross-section** gives; an
   empty cell leaves its cores as they are. Map a column to each value the lists need where the table has one: a
-  terminal's or a device's **Width** for the assembly list, a ferrule's **Takes from** and **Takes up to** for the wire
+  terminal's or a device's **Width** for the assembly list, a ferrule's **Min. cross-section** and **Max. cross-section** for the wire
   list, a wire's **Cross-section** and **Colour** for the stock. The map is saved under the name in **Saved as**, and the
   next table of that source is read the same way.
 - **An EPLAN parts file** (an EDZ, or a parts XML): before the first EDZ of a session a notice says that the EPLAN Data
@@ -197,7 +197,7 @@ changed rows as changes. A table imported as it was exported brings every row as
 Start from **Terminal** and choose its **Levels** (1 to 3). The Levels grid shows a row per level with its deck and
 its clamps, a on side 1 and b on side 2: you type no clamp names. On the strip the levels are numbered on: a block of
 three is 1, 2, 3, the next 4, 5, 6, and a wire end prints the level and the clamp, such as -X1:2/a. The end plate and
-the end bracket a terminal comes with go under **Comes with**; an end plate, a cover or an end bracket of your own
+the end bracket a terminal comes with go under **Accessories and variants**; an end plate, a cover or an end bracket of your own
 starts from **End bracket or accessory**, and you choose it on the strip's rows in the Terminal strips table.
 
 ## A pneumatic part
@@ -214,16 +214,16 @@ cylinder, whichever card it began from.
   tube and a fitting: say so for a flow control that screws into a cylinder. A row with nothing but its port is not
   saved. A port takes
   a tube, not a wire: it has no row under Connection points.
-- **A fitting** says the thread it screws in with, the tube it takes, and under **Thread is** whether that thread is
-  external or internal. Type further tube sizes under **And for tubes of**, with a space between them, for a union
+- **A fitting** says the thread it screws in with, the tube it takes, and under **Internal or external** which of the two
+  that thread is. Type further tube sizes under **Further tube sizes**, with a space between them, for a union
   (one more) or a T (two more): it needs no thread.
-- **A valve's coils follow its function.** Choose the valve function under **What it is** (its row shows its symbol);
+- **A valve's coils follow its function.** Choose the valve function under **Function** (its row shows its symbol);
   a bistable valve gets a second coil, with pins B1 and B2 waiting greyed, and **Solenoids** under Pneumatics reads
   14, 12.
 - **A cylinder's piston and stroke are read from its type.** A type written series-piston-stroke, such as
   CY-32-100-PPV-A, fills Piston diameter 32 and Stroke 100, each marked "The type … is read as the same." A value you
   type instead stays. **Mode of operation** shows greyed what the cylinder piece draws until you choose one.
-- **A valve terminal** has its **Kind** (Bus node or Multipin), its **Positions**, **Fewest positions** and **Most
+- **A valve terminal** has its **Kind** (Bus node or Multipin), its **Positions**, **Min. positions** and **Max.
   positions**, and **Solenoids per position**, which writes the outputs or the plug pins of every position.
 
 After **Save**, the message offers **Use it now** for a part a page places by itself: Parts closes and the part hangs
@@ -236,15 +236,15 @@ tube's end.
 A circuit protector, a power supply, a drive: a device the program has no symbol for is drawn as a box with its pins on
 the edges. The part says which pins it has and where they stand.
 
-1. Under **On the schematic**, **Pins** lists the part's pins, each with its name, the potential it carries and the
-   voltage it gives. **Add pin** adds one, the cross at a row's end removes it; each pin has its row under **Connection
+1. Under **On the schematic**, **Pins** lists the part's pins, each with its name, its potential and its output
+   voltage. **Add pin** adds one, the cross at a row's end removes it; each pin has its row under **Connection
    points** for its clamp. A PLC card's pins come from its channels and a part drawn with a symbol takes that symbol's
    connections: the group lists them and says so.
 
-   **Gives** makes the pin an output, such as those of a power supply, a transformer or a UPS: type `24 V DC` or
+   **Output voltage** makes the pin an output, such as those of a power supply, a transformer or a UPS: type `24 V DC` or
    `230 V AC`, and `0 V` at the return. The wires on it are then fed from this device and have that voltage, each
-   output its own. Leave it empty at every other pin. A part drawn with symbols has the same two columns under **What
-   the pins carry and give**.
+   output its own. Leave it empty at every other pin. A part drawn with symbols has the same two columns under
+   **Potentials and output voltages of the pins**.
 2. Choose **Arrange…**. The box opens as the drawing of Parts: drag each pin along its edge or onto another edge, drag
    the box's edges to size it, choose **Done**, then **Save** the part
    ([The box of a part](../reference/symbol-editor.md#the-box-of-a-part)).

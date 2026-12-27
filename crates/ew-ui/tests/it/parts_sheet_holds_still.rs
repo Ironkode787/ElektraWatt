@@ -150,7 +150,7 @@ fn add_a_piece_leaves_the_pieces_where_they_stand_and_gives_the_new_one_the_keys
         }
     }
     settle(&mut h);
-    let rows = ["What piece 1 is", "What piece 2 is"];
+    let rows = ["Function of piece 1", "Function of piece 2"];
     let before: Vec<f32> = rows.iter().map(|r| top(&h, r)).collect();
     crate::support::off_chrome(&h, "+ Add a piece")
         .expect("Add a piece")
@@ -158,7 +158,7 @@ fn add_a_piece_leaves_the_pieces_where_they_stand_and_gives_the_new_one_the_keys
     settle(&mut h);
     let after: Vec<f32> = rows.iter().map(|r| top(&h, r)).collect();
     assert_eq!(after, before, "the pieces stand where they stood");
-    let new = crate::support::off_chrome(&h, "What piece 3 is").expect("the new piece");
+    let new = crate::support::off_chrome(&h, "Function of piece 3").expect("the new piece");
     assert!(new.accesskit_node().is_focused(), "the new piece has the keys");
 }
 
@@ -203,7 +203,7 @@ fn a_pins_fields_show_a_name_and_a_voltage_whole() {
     dispatch(&mut h, "parts.new", json!({"start": "box"}));
     dispatch(&mut h, "part.pin", json!({"add": true, "name": "+24V"}));
     settle(&mut h);
-    for label in ["Name of pin +24V", "Voltage pin +24V gives"] {
+    for label in ["Name of pin +24V", "Output voltage of pin +24V"] {
         let field = crate::support::off_chrome(&h, label).unwrap_or_else(|| panic!("no {label}"));
         let width = field.rect().width();
         assert!(width >= 100.0, "{label}: {width} points");

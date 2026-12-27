@@ -331,7 +331,7 @@ fn remove_part_takes_a_block_off_and_refuses_while_its_contact_is_drawn() {
     s.shutdown();
 }
 
-/// His contactor MY-K placed on folio 101, whose part names his block MY-AUX under Goes with it, as a person enters it
+/// His contactor MY-K placed on folio 101, whose part names his block MY-AUX under Accessories and variants, as a person enters it
 /// on its sheet, with the block added by Add part…; his contactor MY-K2 names nothing. The coil's representation.
 fn contactor_with_its_block(s: &mut ShellModel) -> TableRep {
     own_part(s, "MY-AUX", &[("ew.fn.contact-no", "53, 54")]);
@@ -363,7 +363,7 @@ fn add_block(s: &mut ShellModel, rep: &TableRep) {
     done(s, "part.pick", json!({"index": idx + 1}));
 }
 
-/// Replace part… on his contactor, whose part names his block under Goes with it, by a contactor of his own that does
+/// Replace part… on his contactor, whose part names his block under Accessories and variants, by a contactor of his own that does
 /// not: the right side lists the block with Take off ticked and says why; cleared by its box, it says the block stays;
 /// ticked again, Apply takes the block off with its contact in the same step, the toast says both, and one Undo brings
 /// back the part and the block.
@@ -389,7 +389,7 @@ fn replace_part_asks_about_the_block_and_takes_it_off_in_one_step() {
     assert!(
         row.line.starts_with("MY-AUX is removed with its ")
             && row.line.ends_with(
-                "which is not drawn. It is listed under Goes with it for MY-K, but not for MY-K2."
+                "which is not drawn. It is listed under Accessories and variants for MY-K, but not for MY-K2."
             ),
         "{}",
         row.line
@@ -515,7 +515,7 @@ fn the_lead_folds_its_unmarked_lines_and_shows_every_marked_one() {
     assert_eq!(folded.as_deref(), Some("and 4 more changes below"));
 }
 
-/// Save of his contactor without the block under Goes with it: the block already on the device stays, and the toast says
+/// Save of his contactor without the block under Accessories and variants: the block already on the device stays, and the toast says
 /// so with how many devices carry it and the way to take one off.
 #[test]
 fn save_of_a_part_that_no_longer_names_a_block_says_the_blocks_stay() {

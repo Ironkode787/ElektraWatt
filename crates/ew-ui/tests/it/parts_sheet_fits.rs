@@ -372,7 +372,7 @@ fn every_table_stays_in_its_column_at_2560() {
             [
                 "On the schematic",
                 "Connection points",
-                "Goes with it",
+                "Accessories and variants",
                 "In the cabinet",
             ]
             .contains(&label.as_str())
@@ -412,12 +412,12 @@ fn clicking_a_late_contents_link_scrolls_its_group_to_the_top() {
             .any(|(l, _)| l == "About section" || l == "About"),
         "a new part has no About"
     );
-    press(&mut d, "Goes with it section");
+    press(&mut d, "Accessories and variants section");
     d.settle();
     let (_, last_y) = d
         .labels()
         .into_iter()
-        .rfind(|(l, _)| l == "Goes with it")
+        .rfind(|(l, _)| l == "Accessories and variants")
         .expect("the last heading visible after clicking its Contents link");
     assert!(
         last_y.1 <= sheet_top.1 + 48,
@@ -626,7 +626,7 @@ fn the_all_row_of_a_valve_writes_its_coils_pins_alone() {
     assert!(!painted(&h, "All 7 pins"));
     // The All row's Wires cell is the first of its name: the coil's row below it names the same pins.
     for typing in [false, true] {
-        let cell = (h.get_all_by_label("Wires A1, A2").next()).expect("the All row's Wires");
+        let cell = (h.get_all_by_label("Wires per clamp A1, A2").next()).expect("the All row's Wires");
         if typing {
             cell.type_text("2");
         } else {
@@ -705,14 +705,14 @@ fn a_fitting_and_a_sensor_with_its_cable_moulded_on_are_asked_what_they_have() {
 }
 
 /// A read-only starter part whose piece is a pinned starter symbol (not in `piece_kinds_ref`, such as the AC-to-DC
-/// power supply) shows its kind's name in `What it is` rather than a dash or "Choose what it is", in both languages.
+/// power supply) shows its kind's name in `Function` rather than a dash or "Choose a function", in both languages.
 #[test]
 fn read_only_starter_symbol_piece_shows_its_kind_name() {
     use crate::support::{Scripted, dispatch, harness, settle};
     let tmp = Tmp::new();
     for (lang, expected, choose) in [
-        ("en", "Power supply, AC to DC", "Choose what it is"),
-        ("nl", "Voeding, AC naar DC", "Kies wat het is"),
+        ("en", "Power supply, AC to DC", "Choose a function"),
+        ("nl", "Voeding, AC naar DC", "Kies een functie"),
     ] {
         let mut h = harness(&tmp, Scripted::default(), None);
         settle(&mut h);

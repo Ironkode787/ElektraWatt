@@ -30,7 +30,7 @@ error-part-row = Rij { $p0 }, { $p1 }: { $p2 }.
 error-parts-written-partly = { $p0 } opgeslagen. { $p1 } niet opgeslagen omdat de bibliotheek niet geschreven kon worden: { $p2 }
 error-part-gland-incomplete = Vul de schroefdraad van de wartel in, en de kleinste en grootste kabel die hij afdicht.
 error-part-gland-range = De grootste kabel die een wartel afdicht kan niet kleiner zijn dan de kleinste.
-error-part-range-end = Een bereik van posities heeft zowel Minste posities als Meeste posities nodig. Vul beide in, of maak beide leeg voor een ventieleiland van één maat.
+error-part-range-end = Een bereik van posities heeft zowel Min. aantal posities als Max. aantal posities nodig. Vul beide in, of maak beide leeg voor een ventieleiland van één maat.
 error-order-code-names-part = Bestelcode { $p0 } wordt in de stuklijst gebruikt om { $p1 } te bestellen. Verwijder die bij Bestelcodes in Eigenschappen.
 error-order-code-text = { $p0 } kan geen bestelcode zijn. Een bestelcode is één regel tekst.
 label-order-code = Bestelcode { $p0 }
@@ -423,10 +423,10 @@ replace-added-devices = { $count ->
         [one] 1 apparaat
        *[many] { $n } apparaten
     }
-replace-added-named = Het staat bij { $p0 } onder Hoort erbij.
+replace-added-named = Het staat bij { $p0 } onder Toebehoren en varianten.
 replace-added-unnamed = Het is handmatig toegevoegd en staat ook niet bij { $p0 }. Controleer of het past.
-replace-added-came-with = Het staat bij { $p0 } onder Hoort erbij, maar niet bij { $p1 }.
-replace-added-came-with-check = Het staat bij { $p0 } onder Hoort erbij, maar niet bij { $p1 }. Controleer of het past.
+replace-added-came-with = Het staat bij { $p0 } onder Toebehoren en varianten, maar niet bij { $p1 }.
+replace-added-came-with-check = Het staat bij { $p0 } onder Toebehoren en varianten, maar niet bij { $p1 }. Controleer of het past.
 replace-added-held-drawn = Op { $p2 } staat { $p1 } van { $p0 }. Verwijder eerst dat symbool.
 replace-added-held-wired = Op { $p1 } van { $p0 } zit { $p2 }. Verwijder dat eerst.
 replace-added-held-more = { $count ->
@@ -634,8 +634,8 @@ refusal-input-date = “{ $p0 }” is geen datum. Typ de datum als { $p1 }.
 # The Libraries pane's states and its Update button in words.
 library-state-current = Actueel
 library-state-update = Update beschikbaar ({ $p0 })
-error-part-pin-gives-return = { $p0 } voert { $p1 }, een retour van 0 V. Typ 0 V, of zet Voert op de juiste geleider.
-error-part-pin-gives-current = { $p0 } voert { $p1 }, en dat is { $p2 }, maar er is { $p3 } getypt. Typ de spanning als { $p2 }, of zet Voert op de juiste geleider.
+error-part-pin-gives-return = { $p0 } voert { $p1 }, een retour van 0 V. Typ 0 V, of zet Potentiaal op de juiste geleider.
+error-part-pin-gives-current = { $p0 } voert { $p1 }, en dat is { $p2 }, maar er is { $p3 } getypt. Typ de spanning als { $p2 }, of zet Potentiaal op de juiste geleider.
 error-part-pin-unknown = Het artikel heeft geen pen { $p0 }
 error-part-pin-name = Vul de naam van de pen in zoals die op het apparaat staat, bijvoorbeeld 13 of L+
 error-part-pin-role = { $p0 } is geen potentiaal die een pen kan voeren
@@ -643,7 +643,7 @@ rack-channel-no-device = Op dit kanaal is nog geen apparaat aangesloten, dus er 
 error-cable-section-cores = “{ $p0 }” is geen aantal aders. Typ een geheel getal van 1 tot en met { $p1 }, zoals 3.
 error-cable-section-pe = Een kabel met één ader kan niet ook een beschermingsleiding hebben. Vul twee aders of meer in, of zet de beschermingsleiding uit.
 error-cable-section-no-csa = De aders hebben geen doorsnede. Typ die in mm², zoals 1,5, of typ een maat zoals AWG20 of 250 kcmil.
-error-cable-row-no-size = { $p0 } aders hebben een doorsnede nodig. Vul die in de kolom voor { $p1 } in, of vul bij Zoals een kabel in die er een heeft.
+error-cable-row-no-size = { $p0 } aders hebben een doorsnede nodig. Vul die in de kolom voor { $p1 } in, of vul bij Gebaseerd op een kabel in die er een heeft.
 error-cable-section-csa = “{ $p0 }” is geen doorsnede. Typ die in mm², zoals 1,5, of typ een maat zoals AWG20 of 250 kcmil.
 error-cable-section-core = Ader { $p0 } heeft een eigen naam nodig (“{ $p1 }”), zoals 1 of BN
 error-cable-section-colour = Ader { $p0 }: “{ $p1 }” is geen kleurcode. Typ er een zoals BK, BN of GNYE, of laat het leeg.

@@ -359,10 +359,10 @@ fn a_save_that_changes_wires_says_so() {
     );
     let asked = common::save_asked(&mut s).join(" ");
     assert!(
-        asked.contains("P24 \u{b7} Gives: 24 V DC \u{2192} 12 V DC"),
+        asked.contains("P24 \u{b7} Output voltage: 24 V DC \u{2192} 12 V DC"),
         "{asked}"
     );
-    assert!(!asked.contains("Carries"), "{asked}");
+    assert!(!asked.contains("Potential"), "{asked}");
     while s.parts_place().is_some() {
         done(&mut s, "parts.back", json!({}));
     }

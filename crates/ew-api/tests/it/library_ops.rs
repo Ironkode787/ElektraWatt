@@ -987,13 +987,15 @@ fn the_update_plan_says_each_changed_member_by_its_declared_word() {
     }
     assert!(
         en.iter()
-            .any(|l| l.starts_with("Pin 1, takes from: ") && l.ends_with(" → 0.5")),
+            .any(|l| l.starts_with("Pin 1, minimum wire cross-section: ") && l.ends_with(" → 0.5")),
         "{en:#?}"
     );
     assert!(en.iter().any(|l| l.ends_with(": GY → BU")), "{en:#?}");
     assert!(
         nl.iter().any(|l| l.starts_with("Beschrijving: "))
-            && nl.iter().any(|l| l.starts_with("Aansluiting 1, neemt vanaf: ")),
+            && nl
+                .iter()
+                .any(|l| l.starts_with("Aansluiting 1, minimale draaddoorsnede: ")),
         "{nl:#?}"
     );
     // A technical value by its name in each language, a key of the maker's own by the words it is made of.

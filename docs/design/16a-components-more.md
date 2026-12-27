@@ -356,7 +356,8 @@ The place for parts and symbols ([07](07-place.md) §5) is built from the compon
   In two columns a group whose table is wider than a column holds (the pieces, Connection points) spans both; the
   others between them stand side by side (one alone spans both too), and a group's buttons keep their own width.
   A contents list of 168 px stands at its left edge, its rows `size.row` in `type.small`, the group in view marked
-  as a Selected tree row (§6.6), a 7-px `color.warning` dot at the right of a group that lacks something. The
+  as a Selected tree row (§6.6), a 7-px `color.warning` dot at the right of a group that lacks something; a name longer
+  than the list wraps onto a second line. The
   heading is the part number in `type.title` over the description in `color.text.secondary`, with state chips
   (§6.16) at its right. A group is a `type.body.strong` heading over its fields, a `color.border.subtle` hairline
   and `space.4` above it. **A column of the sheet never wraps by the character.** Where the sheet's card is too narrow

@@ -375,7 +375,7 @@ import-qet-collection-element-twice = { $path }: same element as in an earlier f
 
 import-eplan-terms-notice-shown = the EPLAN Data Portal terms notice was shown before this EDZ import
 import-eplan-fndef-not-mapped = the function definition “{ $definition }” of part “{ $part }” is not in the function-definition table. The pins are generic.
-import-eplan-pins-not-known = part “{ $part }” is imported as a box. The file does not specify what the pins { $pins } carry. Enter this in Parts, under Carries.
+import-eplan-pins-not-known = part “{ $part }” is imported as a box. The file does not specify what the pins { $pins } carry. Enter this in Parts, under Potential.
 import-eplan-valve-coils-kept = valve part “{ $part }” has { $coils ->
         [one] 1 coil
        *[other] { $coils } coils
@@ -385,8 +385,8 @@ import-eplan-valve-coils-kept = valve part “{ $part }” has { $coils ->
     }. Not exactly one valve function with its number of ways matches this. The function of the row is kept, with solenoids for the available coils. Choose the valve function in Parts, or enter it in your own row.
 import-eplan-macro-read = the pieces and ports of part “{ $part }” are read from the schematic macro “{ $macro_file }”. The part file has no function template.
 import-eplan-macro-read-not-fluid = the pieces and ports of part “{ $part }” are read from the first variant of the schematic macro “{ $macro_file }”, which has no fluid variant. Check them in Parts.
-import-eplan-macro-absent = the schematic macro “{ $macro_file }” of part “{ $part }” is not in the file. The part is imported without pieces. Choose what it is in Parts.
-import-eplan-macro-unreadable = the schematic macro “{ $macro_file }” of part “{ $part }” cannot be read. The part is imported without pieces. Choose what it is in Parts.
+import-eplan-macro-absent = the schematic macro “{ $macro_file }” of part “{ $part }” is not in the file. The part is imported without pieces. Choose its function in Parts.
+import-eplan-macro-unreadable = the schematic macro “{ $macro_file }” of part “{ $part }” cannot be read. The part is imported without pieces. Choose its function in Parts.
 import-eplan-sensor-mark-only = sensor part “{ $part }” is imported as a cylinder sensor mark, plugged only. The file does not specify the electrical piece for the wires { $pins } (PNP or NPN, normally open or closed). Choose the electrical piece in Parts. The wires are then assigned to it by name.
 import-eplan-left-as-made = part “{ $part }” keeps the data entered in Parts where the file differs: { $line }
 import-part-piece-comes-in = Piece { $piece } is added
@@ -396,7 +396,7 @@ import-part-typed-pin-goes = Pin { $pin } is removed, with the data entered for 
 import-part-pin-waits = Pin { $pin } is added but is not assigned to a piece. Assign it to a piece in Parts, or remove it.
 import-part-piece-named = The pins of { $piece } take their names from the file: { $pins }
 import-part-pins-described = Pins { $pins } get their descriptions from the file
-import-part-piece-read-as = Piece { $piece } stays as it was created in Parts. In the file it is { $theirs }. Choose that under What it is to use it.
+import-part-piece-read-as = Piece { $piece } stays as it was created in Parts. In the file it is { $theirs }. Choose that under Function to use it.
 import-part-piece-read-pins = Piece { $piece } stays as it was created in Parts. In the file the pins are named { $pins }.
 import-part-piece-not-known = Piece { $piece } stays as it was created in Parts. The file does not specify what it is and lists the pins { $pins }.
 import-part-kind-stays = The part stays under { $kind }, because its pieces were created in Parts. In the file it is under { $theirs }.
@@ -477,8 +477,8 @@ import-catalog-reject-maker-no-letters = the manufacturer “{ $maker }” has n
 import-catalog-reject-number-no-letters = the part number “{ $number }” has no letters or digits
 import-catalog-reject-repeats = same manufacturer and part number as line { $line }, with other content
 import-catalog-reject-field-refused = column “{ $column }”: the value is not valid
-import-catalog-reject-like-unknown = the part “{ $part }” in the Like column is not known
-import-catalog-reject-like-several = several manufacturers have the part number “{ $part }” from the Like column: { $makers }
+import-catalog-reject-like-unknown = the part “{ $part }” in the Based on column is not known
+import-catalog-reject-like-several = several manufacturers have the part number “{ $part }” from the Based on column: { $makers }
 import-catalog-reject-not-his = “{ $number }” is not one of your own parts
 import-catalog-reject-same-as-readable = the same as a part that is already available
 import-catalog-reject-no-next-version = the stored version “{ $version }” cannot be increased

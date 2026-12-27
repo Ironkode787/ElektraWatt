@@ -580,9 +580,9 @@ fn the_part_editor_refuses_with_a_message() {
     );
     let n = steps(&s);
     let cases: [(&str, &str, &str, &str); 4] = [
-        ("manufacturer", "", "Maker", "A part needs a manufacturer"),
+        ("manufacturer", "", "Manufacturer", "A part needs a manufacturer"),
         ("part_number", "", "Part number", "A part needs a part number"),
-        ("unit", "pcs", "Sold by", ""),
+        ("unit", "pcs", "Sales unit", ""),
         (
             "tech:rated_current",
             "4 Amp",

@@ -1088,7 +1088,7 @@ fn a_re_import_repairs_the_black_boxes_an_earlier_import_left() {
         .expect("its row");
     let said: Vec<String> = row.laid.iter().map(ew_api::import::said_by_default).collect();
     assert!(
-        (said.iter()).any(|l| l.contains("Pin BU is removed, with the data entered for it (gives)")),
+        (said.iter()).any(|l| l.contains("Pin BU is removed, with the data entered for it (output voltage)")),
         "the pin that went with what it gives: {said:?}"
     );
     // The function a person chose stays on the wires.
@@ -1811,7 +1811,7 @@ fn an_import_keeps_what_a_person_made_a_part_and_names_what_the_file_reads() {
         let plan = update.plan.expect("its order number comes in");
         let lines: Vec<String> = plan.copies[0].summary.iter().map(ew_api::Text::english).collect();
         assert!(
-            !lines.iter().any(|l| l.starts_with("What it is: ")),
+            !lines.iter().any(|l| l.starts_with("Function: ")),
             "{key}: {lines:?}"
         );
         assert!(
