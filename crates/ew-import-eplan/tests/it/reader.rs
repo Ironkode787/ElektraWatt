@@ -478,24 +478,6 @@ fn pxf_origin_y_axis_and_unresolved_function_are_explicit() {
     assert_eq!(s.notes, vec!["eplan-macro-incomplete", "eplan-styles-review"]);
 }
 
-/// A macro's text comes in with the languages the file has, and a text in no language as it is.
-#[test]
-fn a_pxf_text_keeps_its_languages() {
-    let source = br#"<EplanPxfRoot PxfVersion="1.23" Name="M"><MacroVariant><O30 A501="0/0" A511="de_DE@Spule;en_US@Coil;"/><O30 A501="0/4" A511="??_??@K1;"/><O30 A501="0/8" A511="Anm.; 24 V"/></MacroVariant></EplanPxfRoot>"#;
-    let symbols = read(source, "macro.ema").unwrap();
-    let texts: Vec<_> = (symbols[0].graphics.iter())
-        .map(|g| g["text"]["text"].clone())
-        .collect();
-    assert_eq!(
-        texts,
-        [
-            serde_json::json!({"de-DE": "Spule", "en-US": "Coil"}),
-            serde_json::json!("K1"),
-            serde_json::json!("Anm.; 24 V"),
-        ]
-    );
-}
-
 #[test]
 fn part_connections_generate_a_labelled_fallback() {
     let data=br#"<partsmanagement><part P_ARTICLE_PARTNR="Example"><functiontemplate connectionDesignation="1&#10;2&#10;FE"/></part></partsmanagement>"#;

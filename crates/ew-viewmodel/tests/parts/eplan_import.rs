@@ -3,7 +3,8 @@
 
 //! EPLAN parts files through the doors of Parts (doc 07 §3.6, doc 14 §5) on a writable copy of the sample: the Data
 //! Portal terms notice cannot be skipped, whichever door; past it the file's parts stand in Parts as a set against My
-//! parts, and Save writes them there. Not here: the window's steps (`ew-ui`'s `eplan_import.rs`).
+//! parts, and Save writes them there. A macro file opens in the drawing. Not here: the window's steps (`ew-ui`'s
+//! `eplan_import.rs`).
 
 use crate::common::{SAMPLE, Tmp, copy_dir, done, library_tiers};
 
@@ -664,4 +665,54 @@ fn what_changes_names_no_source_and_the_programs_own_mark_by_its_name() {
     );
     assert_eq!(read("the-third.xml", "8"), [], "the same part from another file");
     s.shutdown();
+}
+
+/// A text of an imported macro is changed in the drawing, and the page prints what was typed, whatever languages the
+/// file gave the text; made-up macro.
+#[test]
+fn a_macro_text_changed_in_the_drawing_prints_as_typed() {
+    let tmp = Tmp::new("eplan-macro-text");
+    let mut s = on_sample(&tmp);
+    let file = tmp.0.join("macro.ema");
+    std::fs::write(
+        &file,
+        r#"<EplanPxfRoot PxfVersion="1.23" Name="M"><MacroVariant><O30 A501="0/0" A511="de_DE@Spule;en_US@Coil;"/></MacroVariant></EplanPxfRoot>"#,
+    )
+    .unwrap();
+    done(&mut s, "parts.open", json!({}));
+    done(&mut s, "parts.new_symbol", json!({}));
+    done(&mut s, "parts.import", json!({"path": file.to_string_lossy()}));
+    for (field, value) in [
+        ("symbol.licence", "CC0-1.0"),
+        ("symbol.source", "Own drawing"),
+        ("symbol.reviewed", "true"),
+    ] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "symbol.select", json!({"items": ["graphic:0"]}));
+    done(
+        &mut s,
+        "symbol.prop",
+        json!({"key": "text", "value": "Motor 24 V"}),
+    );
+    done(&mut s, "symbol.scratch", json!({}));
+    let mut printed = Vec::new();
+    texts(&s.canvas().unwrap().page().list.items, &mut printed);
+    assert!(printed.iter().any(|t| t == "Motor 24 V"), "{printed:?}");
+    assert!(
+        !printed.iter().any(|t| t == "Coil" || t == "Spule"),
+        "{printed:?}"
+    );
+    s.shutdown();
+}
+
+/// The texts `items` print, groups opened.
+fn texts(items: &[ew_dl::Item], out: &mut Vec<String>) {
+    for item in items {
+        match &item.kind {
+            ew_dl::ItemKind::Glyphs(run) => out.push(run.text.clone()),
+            ew_dl::ItemKind::Group(group) => texts(&group.items, out),
+            _ => {}
+        }
+    }
 }

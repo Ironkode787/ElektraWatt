@@ -138,4 +138,3 @@ change here.
 - behaviour-change: A QElectroTech file imported again keeps the cables it made before. A cable mark labelled like `-A1-W5` now makes a cable too, and the wires it crosses become its cores.
 - behaviour-change: An EPLAN connection list brings in the strip `1X1`, which it left out, and reads `-X1:5:a` as terminal `5:a` of strip `-X1`. A device list refuses a designation that is only a place, such as `=A1+S1`, and the import says how many designations began with a place.
 - behaviour-change: A symbol read from a DXF file keeps the size of its texts.
-- behaviour-change: A text in an EPLAN macro file comes in with the languages the file has. A German text stood as English.

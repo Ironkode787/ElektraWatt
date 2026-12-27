@@ -264,7 +264,8 @@ fn numbered_pins_sort_naturally_and_lettered_pins_keep_their_order() {
     assert_eq!(part.body["kind"], "terminal");
 }
 
-/// `;;` inside a text is a `;`; a field without a language is neutral; a language that is none is reported.
+/// `;;` inside a text is a `;`; a field without a language, or with EPLAN's tag for none, is neutral; a language that is
+/// none is reported.
 #[test]
 fn multilingual_fields_are_split_at_single_semicolons() {
     let xml = r#"<part P_ARTICLE_PARTNR="D1" P_ARTICLE_MANUFACTURER="Acme"
@@ -274,11 +275,15 @@ fn multilingual_fields_are_split_at_single_semicolons() {
         part.body["description"],
         serde_json::json!({"de-DE": "Relais 5;6 V", "en-US": "Relay 5;6 V"})
     );
-    let plain = r#"<part P_ARTICLE_PARTNR="D2" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_DESCR1="Relay"/>"#;
-    assert_eq!(
-        read("d.xml", plain.as_bytes()).unwrap().drafts[0].body["description"],
-        "Relay"
-    );
+    for field in ["Relay", "??_??@Relay;"] {
+        let plain = format!(
+            r#"<part P_ARTICLE_PARTNR="D2" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_DESCR1="{field}"/>"#
+        );
+        assert_eq!(
+            read("d.xml", plain.as_bytes()).unwrap().drafts[0].body["description"],
+            "Relay"
+        );
+    }
     // A plain description may hold an `@`; it is no language and no finding.
     let at =
         r#"<part P_ARTICLE_PARTNR="D3" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_DESCR1="Relay 24 V@50 Hz"/>"#;
