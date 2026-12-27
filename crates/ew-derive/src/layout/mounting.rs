@@ -104,6 +104,8 @@ pub struct Mounted {
     pub from: i128,
     /// Where it ends.
     pub to: i128,
+    /// Where its clip point stands, in nanometres from the rail's start.
+    pub(crate) clip: i128,
     /// Whether the interval holds end brackets beside the terminals.
     pub brackets: bool,
     /// Its footprint is unknown (its part has no width): the interval is the placeholder's, not the device's.
@@ -233,6 +235,7 @@ pub(crate) fn mounted_from(q: &Q, rail: Id<Carrier>, start: RailStart) -> Vec<Mo
 /// What is mounted on the rail `rail` measured by `m`, by where it starts, then its placement.
 fn mounted(q: &Q, rail: Id<Carrier>, m: &Measure) -> Vec<Mounted> {
     let geometry = |p: Id<Placement>| q.get::<PlacementGeometry>(p);
+    let placements = q.table::<Placement>();
     let mut items: Vec<Mounted> = q
         .get::<RailOccupancy>(rail)
         .iter()
@@ -240,6 +243,10 @@ fn mounted(q: &Q, rail: Id<Carrier>, m: &Measure) -> Vec<Mounted> {
         .map(|o| {
             let (s0, s1) = with_brackets(q, rail, o);
             let (from, to) = m.span(s0, s1);
+            let s_clip = placements
+                .get(o.placement)
+                .map_or(s0, |p| i128::from(p.pose.t[0].0));
+            let clip = m.span(s_clip, s_clip).0;
             Mounted {
                 device: o.device,
                 placement: o.placement,
@@ -249,6 +256,7 @@ fn mounted(q: &Q, rail: Id<Carrier>, m: &Measure) -> Vec<Mounted> {
                     .and_then(|g| g.part.clone()),
                 from,
                 to,
+                clip,
                 brackets: (s0, s1) != (o.s0, o.s1),
                 unknown: o.unknown,
             }

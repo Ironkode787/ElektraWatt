@@ -2219,11 +2219,92 @@ fn a_strip_whose_terminals_are_all_gone_is_not_relabelled() {
     assert_eq!(of(&rows, A::RemoveDevice).len(), 1, "{rows:?}");
 }
 
-/// A device on a rail that only loses its part does not move, so it gets no Slide row.
+/// A device on a rail that only loses its part does not move, so it gets no Slide row; one that also moves, or whose
+/// rail is reversed, gets its row with the true distance; a neighbour moved for a wider part still slides.
 #[test]
 fn a_device_that_only_loses_its_part_does_not_slide() {
     let rows = work(|fx| fx.record(F1)["parts"] = json!([]));
     assert_eq!(of(&rows, A::Slide), Vec::<&str>::new(), "{rows:?}");
+    assert_eq!(of(&rows, A::MoveDevice), Vec::<&str>::new(), "{rows:?}");
+
+    // A 36 mm device on the rail, clear of its neighbours.
+    const P_WIDE: u128 = 0xa2b;
+    let wide = || {
+        let mut base = release();
+        base.lib_item(
+            "part",
+            P_WIDE,
+            json!({"meta": {}, "kind": "device", "part_number": "BRK-36",
+                "mech": {"width": 36 * MM, "height": 90 * MM, "mount_kind": "ts35x7_5"},
+                "manufacturer": {"library": uid(LIBRARY), "item": uid(0x9000), "version_req": "^1", "key": "Maker A"}}),
+        );
+        base.record(F1)["parts"] = json!([{"part": {"copy": uid(P_WIDE)}, "qty": "1"}]);
+        put(&mut base, F2, 200, 0, 0);
+        put(&mut base, F3, 218, 0, 0);
+        base
+    };
+
+    // Input 1: 36 mm device moved 8 mm left while losing its part (its left edge stays at 82 mm, its clip moves -8 mm).
+    let (_, left) = work_on(&wide(), |fx| {
+        put(fx, F1, 92, 0, 0);
+        fx.record(F1)["parts"] = json!([]);
+    });
+    assert_eq!(
+        of(&left, A::Slide),
+        ["Mounting plate of +CAB1 · 8 mm nearer to its left end: -F1 now from 82 mm"],
+        "{left:?}"
+    );
+
+    // Input 2: 500 mm rail reversed while its lone device loses its part (pose.t[0] stays 100 mm, clip moves +300 mm).
+    let mut solo = release();
+    take_out(&mut solo, F2);
+    take_out(&mut solo, F3);
+    let (_, reversed) = work_on(&solo, |fx| {
+        let path = fx.record(RAIL)["path"].as_array().expect("a path").clone();
+        fx.record(RAIL)["path"] = json!([path[1], path[0]]);
+        fx.record(F1)["parts"] = json!([]);
+    });
+    assert_eq!(
+        of(&reversed, A::MoveDevice),
+        [
+            "take off part BRK-18; Rail 1 · Mounting plate of +CAB1 · 91–109 → 390–410 mm from its left end; turn it 180°"
+        ],
+        "{reversed:?}"
+    );
+
+    // Input 3: 36 mm device moved 10 mm right while losing its part (edge moves +18 mm, clip moves +10 mm).
+    let (_, right) = work_on(&wide(), |fx| {
+        put(fx, F1, 110, 0, 0);
+        fx.record(F1)["parts"] = json!([]);
+    });
+    assert_eq!(
+        of(&right, A::Slide),
+        ["Mounting plate of +CAB1 · 10 mm further from its left end: -F1 now from 100 mm"],
+        "{right:?}"
+    );
+
+    // A neighbour that must slide aside because a wider part took the place beside it is still told.
+    let mut narrow = release();
+    narrow.lib_item(
+        "part",
+        P_WIDE,
+        json!({"meta": {}, "kind": "device", "part_number": "BRK-36",
+            "mech": {"width": 36 * MM, "height": 90 * MM, "mount_kind": "ts35x7_5"},
+            "manufacturer": {"library": uid(LIBRARY), "item": uid(0x9000), "version_req": "^1", "key": "Maker A"}}),
+    );
+    let (_, pushed) = work_on(&narrow, |fx| {
+        fx.record(F1)["parts"] = json!([{"part": {"copy": uid(P_WIDE)}, "qty": "1"}]);
+        put(fx, F1, 109, 0, 0);
+        put(fx, F2, 136, 0, 0);
+        put(fx, F3, 154, 0, 0);
+    });
+    assert_eq!(
+        of(&pushed, A::Slide),
+        [
+            "Mounting plate of +CAB1 · 18 mm further from its left end: -F2 now from 127 mm, -F3 now from 145 mm"
+        ],
+        "{pushed:?}"
+    );
 }
 
 /// A new strip with neither a location nor a cabinet place still tells the workshop where it goes.

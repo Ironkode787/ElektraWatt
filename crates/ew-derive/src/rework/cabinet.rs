@@ -470,9 +470,10 @@ impl<'a> Cabinet<'a> {
                     .filter_map(|i| {
                         let b = self.placed.get(&i.placement)?;
                         let k = was.iter().position(|w| w.placement == *b)?;
-                        // Losing or gaining a known footprint shifts its edge without moving the device.
-                        let by = if (i.unknown || was[k].unknown) && self.same_pose(*b, i.placement) {
-                            0
+                        // Where either side has an unknown width, compare clip points from the rail's start
+                        // rather than the placeholder's edge.
+                        let by = if i.unknown || was[k].unknown {
+                            i.clip - was[k].clip
                         } else {
                             i.from - was[k].from
                         };
