@@ -62,9 +62,10 @@ impl Normaliser for BondWires {
                 continue;
             }
             if let Some(bond) = ran(tx, id)
-                && bond
-                    .via
-                    .is_some_and(|w| tx.get::<Connection>(w).is_none_or(|c| !joins(&c, &bond.a, &bond.b)))
+                && bond.via.is_some_and(|w| {
+                    tx.get::<Connection>(w)
+                        .is_none_or(|c| !joins(&c, &bond.a, &bond.b))
+                })
             {
                 say_lost(tx, &bond);
             }

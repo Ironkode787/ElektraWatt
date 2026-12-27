@@ -592,8 +592,7 @@ impl Session {
             // A function told which piece of its part it is, and nothing else, changes nothing a person sees (nor does
             // the open revision normaliser #18 adds for that alone on a released project).
             .is_some_and(|p| {
-                (p.diff().changes.iter())
-                    .any(|c| c.key.0 != Kind::Revision && c.fields != ["template_entry"])
+                (p.diff().changes.iter()).any(|c| c.key.0 != Kind::Revision && c.fields != ["template_entry"])
             })
     }
 

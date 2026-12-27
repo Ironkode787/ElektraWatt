@@ -1576,9 +1576,9 @@ fn a_device_placed_on_a_bond_s_wire_ends_the_bond() {
         "a bond is its wire"
     );
     assert!(
-        r.outcome.notices.iter().any(|n| n
-            .english()
-            .contains("is removed. The wire no longer connects them. Use Check project to see whether a bond is missing")),
+        r.outcome.notices.iter().any(|n| n.english().contains(
+            "is removed. The wire no longer connects them. Use Check project to see whether a bond is missing"
+        )),
         "{:?}",
         r.outcome.notices
     );

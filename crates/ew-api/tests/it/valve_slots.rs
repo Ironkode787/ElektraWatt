@@ -1539,11 +1539,17 @@ fn a_supply_plate_with_a_valve_of_its_own_joins_as_the_supply_when_dropped() {
         run(s, "device.place", params).expect("placed outside");
     })[0];
     assert!(
-        matches!(s.terminal_seat(loose), Some(ew_api::output::TerminalSeat::Own { .. })),
+        matches!(
+            s.terminal_seat(loose),
+            Some(ew_api::output::TerminalSeat::Own { .. })
+        ),
         "{:?}",
         s.terminal_seat(loose)
     );
-    assert!(!has_position(&s, loose), "no Valve position row outside a terminal either");
+    assert!(
+        !has_position(&s, loose),
+        "no Valve position row outside a terminal either"
+    );
 }
 
 /// Doc 11 §5.6: a supply plate holds no position of its terminal, whatever its number (an older project holds one: its
