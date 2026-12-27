@@ -4,7 +4,7 @@
   "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
   "item_id": "2a045907-d86b-5cb1-8606-6546a7a9470b",
   "version": "0.4.0",
-  "sha256": "sha256:ec4d453dd3102d40a9a16d8786a9a509ce7ab01e6d9e9699bb5c8235b04c369b",
+  "sha256": "sha256:5dd0f7b2f9e28ee2f3b716684c3469d105aed16ba7ab853f75bafb24a6853bf9",
   "meta": {
     "key": "ew.iso.valve-5-2-sol-sol",
     "licence": "CC-BY-SA-4.0",
@@ -15,7 +15,7 @@
   },
   "name": {
     "en": "5/2 valve, bistable, two solenoids",
-    "nl": "5/2-ventiel, bistabiel, twee magneten"
+    "nl": "5/2-ventiel, bistabiel, twee magneetspoelen"
   },
   "keywords": [
     "5/2",

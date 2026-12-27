@@ -4,7 +4,7 @@
   "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
   "item_id": "2e2b943b-94b7-541d-ac9f-d985874a1cdf",
   "version": "0.3.0",
-  "sha256": "sha256:6fe55a0bab8fbeabfe4e4b27fd2f3f6f16dd1f328449301b2b0ae17f157dafe4",
+  "sha256": "sha256:a158cecb472828411112c78d7e4d881e93d5345a521bd448b58fb6f2ab1d922a",
   "meta": {
     "key": "ew.iso.valve-2-2-nc-sol-spring@qet10",
     "licence": "CC-BY-SA-4.0",
@@ -15,7 +15,7 @@
   },
   "name": {
     "en": "2/2 valve, normally closed, solenoid and spring",
-    "nl": "2/2-ventiel, normaal gesloten, magneet en veer"
+    "nl": "2/2-ventiel, normaal gesloten, magneetspoel en veer"
   },
   "keywords": [
     "2/2",

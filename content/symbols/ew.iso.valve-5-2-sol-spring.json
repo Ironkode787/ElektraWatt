@@ -4,7 +4,7 @@
   "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
   "item_id": "d32db5ff-36ed-53d6-9cf2-f82c50e7ad74",
   "version": "0.5.0",
-  "sha256": "sha256:5f5d9220adb34c7b6c482d1dbca3e002e65df97b1706673bc4caf7d590b12ee8",
+  "sha256": "sha256:2664866af8a2bbca9d5a246b2d891b8710f8dc636ba89c4cbe78a1eeb43d3f73",
   "meta": {
     "key": "ew.iso.valve-5-2-sol-spring",
     "licence": "CC-BY-SA-4.0",
@@ -15,7 +15,7 @@
   },
   "name": {
     "en": "5/2 valve, solenoid and spring",
-    "nl": "5/2-ventiel, magneet en veer"
+    "nl": "5/2-ventiel, magneetspoel en veer"
   },
   "keywords": [
     "5/2",

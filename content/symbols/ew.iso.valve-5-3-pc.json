@@ -4,7 +4,7 @@
   "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
   "item_id": "0aafae2f-c514-5f41-a79e-5b857fcbd3f0",
   "version": "0.4.0",
-  "sha256": "sha256:2ddb40f67c3544fdb697fd6730c2cf0bab2ff4ad623b4802e8eaf6e7d00c27fe",
+  "sha256": "sha256:d75a62733c1343d7902d60624b520e5c7fd923a82f81814c127d4ee1035cb0f2",
   "meta": {
     "key": "ew.iso.valve-5-3-pc",
     "licence": "CC-BY-SA-4.0",
@@ -15,7 +15,7 @@
   },
   "name": {
     "en": "5/3 valve, pressurised centre, two solenoids",
-    "nl": "5/3-ventiel, middenstand belucht, twee magneten"
+    "nl": "5/3-ventiel, middenstand belucht, twee magneetspoelen"
   },
   "keywords": [
     "5/3",

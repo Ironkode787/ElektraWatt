@@ -3,8 +3,8 @@
   "id": "17e9fbe6-58d1-5edc-b650-ea60b0b465f4",
   "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
   "item_id": "77235998-a7da-593b-95f3-5d3209fbf852",
-  "version": "0.1.1",
-  "sha256": "sha256:3a6e276530d9c7c3cf4025d9c3a93b4a2c27fafca5639e72a870a8e69584db36",
+  "version": "0.1.2",
+  "sha256": "sha256:5e8009e3857452cfe5c0ebad6ec428b057306eb591e01bd7178169963c6dbcc8",
   "meta": {"key": "EW-GEN-CYS-1", "licence": "CC0-1.0", "sources": ["ew.original"]},
   "manufacturer": {
     "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
@@ -14,7 +14,7 @@
   "part_number": "EW-GEN-CYS-1",
   "description": {
     "en": "Cylinder sensor, magnetic, PNP, three-wire, normally open, M8 plug",
-    "nl": "Cilindersensor, magnetisch, PNP, driedraads, maakcontact, M8-steker"
+    "nl": "Cilindersensor, magnetisch, PNP, driedraads, maakcontact, M8-stekker"
   },
   "category": ["SensingPosition", "CylinderSensor", "Mark"],
   "tech_data": [{"key": "rated_voltage", "value": {"value": "24", "unit": "V"}}],

@@ -4,7 +4,7 @@
   "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
   "item_id": "034fce98-687b-508b-8f57-d72a6e94f107",
   "version": "0.2.0",
-  "sha256": "sha256:a53d70d051b35541b6b93bc49f1e7136844d3a6df1a7ddccaab54b7c9ebf05c8",
+  "sha256": "sha256:d3a285477529bdef8a1aacb5826e0420ea2477fad527a234338649726a50bf6a",
   "meta": {
     "key": "ew.iso.pressure-switch@qet10",
     "licence": "CC-BY-SA-4.0",
@@ -15,7 +15,7 @@
   },
   "name": {
     "en": "Pressure switch, fluid side",
-    "nl": "Drukschakelaar, fluïdumzijde"
+    "nl": "Drukschakelaar, fluïdzijde"
   },
   "keywords": [
     "pneumatic",

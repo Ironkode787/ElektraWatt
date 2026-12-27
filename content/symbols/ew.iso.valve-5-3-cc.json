@@ -4,7 +4,7 @@
   "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
   "item_id": "e6f33a91-30b3-56ac-8f50-e9350aa01986",
   "version": "0.4.0",
-  "sha256": "sha256:57ca67c30db60b37d40d4f112f79688588091b49d610f341ffbc640ec9dec7bc",
+  "sha256": "sha256:bfcbf902d41c1a90d6e55eb226d61038503c18af4e4bc5e249004f825ab2c0bd",
   "meta": {
     "key": "ew.iso.valve-5-3-cc",
     "licence": "CC-BY-SA-4.0",
@@ -15,7 +15,7 @@
   },
   "name": {
     "en": "5/3 valve, closed centre, two solenoids",
-    "nl": "5/3-ventiel, middenstand gesloten, twee magneten"
+    "nl": "5/3-ventiel, middenstand gesloten, twee magneetspoelen"
   },
   "keywords": [
     "5/3",

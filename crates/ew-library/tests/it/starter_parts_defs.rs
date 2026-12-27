@@ -1441,7 +1441,7 @@ pub(crate) fn defs() -> Vec<Def> {
             kind: None,
             description: [
                 "Cylinder sensor, magnetic, PNP, three-wire, normally open, M8 plug",
-                "Cilindersensor, magnetisch, PNP, driedraads, maakcontact, M8-steker",
+                "Cilindersensor, magnetisch, PNP, driedraads, maakcontact, M8-stekker",
             ],
             cps: cps(&["BN", "BK", "BU"]),
             template: vec![
@@ -1501,7 +1501,7 @@ pub(crate) fn defs() -> Vec<Def> {
             "EW-GEN-VLV-6",
             [
                 "Solenoid valve 5/2, double solenoid",
-                "Magneetventiel 5/2, twee magneten",
+                "Magneetventiel 5/2, twee magneetspoelen",
             ],
             "ew.fn.valve-5-2-sol-sol",
             5,
@@ -1511,7 +1511,7 @@ pub(crate) fn defs() -> Vec<Def> {
             "EW-GEN-VLV-7",
             [
                 "Solenoid valve 5/3, closed centre, double solenoid",
-                "Magneetventiel 5/3, middenstand gesloten, twee magneten",
+                "Magneetventiel 5/3, middenstand gesloten, twee magneetspoelen",
             ],
             "ew.fn.valve-5-3-cc",
             5,
@@ -1521,7 +1521,7 @@ pub(crate) fn defs() -> Vec<Def> {
             "EW-GEN-VLV-8",
             [
                 "Solenoid valve 5/3, exhausted centre, double solenoid",
-                "Magneetventiel 5/3, middenstand ontlucht, twee magneten",
+                "Magneetventiel 5/3, middenstand ontlucht, twee magneetspoelen",
             ],
             "ew.fn.valve-5-3-ec",
             5,

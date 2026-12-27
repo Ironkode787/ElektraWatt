@@ -114,7 +114,9 @@ const VERSION: &str = "0.1.0";
 /// 0.35.1 since the output card EW-GEN-DO-1 says what its outputs carry and give, as a supply does: their wires had
 /// neither a type nor a voltage and took the default colour.
 /// 0.35.2 since the IO-Link sensor cable EW-GEN-CBL-29 states its cores' cross-section (3 × 0.25 mm²).
-const LIBRARY_VERSION: &str = "0.35.2";
+/// 0.35.3 since the Dutch descriptions of EW-GEN-CYS-1 and EW-GEN-VLV-6 to -8 use the standard Dutch terms
+/// (stekker, magneetspoelen).
+const LIBRARY_VERSION: &str = "0.35.3";
 /// The version of a part not in [`BUMPED`]: 0.1.1 since every part gained its Dutch description.
 const PART_VERSION: &str = "0.1.1";
 /// The parts whose content changed after 0.1.0, at their next patch version (the selector switch on a
@@ -132,7 +134,8 @@ const PART_VERSION: &str = "0.1.1";
 /// made in a range, and EW-GEN-VTP-1 since its Dutch description says "ventielposities" (0.29.0); the solenoid valves
 /// since their coil's voltage is their pneumatic section's and the stand-alone ones' coil pins have a clamp, the 5/3 for
 /// a valve terminal also since it has its size (0.30.0); the blanking plug since it says its thread (0.32.0); the output
-/// card since its outputs say what they give (0.35.1).
+/// card since its outputs say what they give (0.35.1); EW-GEN-CYS-1 and EW-GEN-VLV-6 to -8 since their Dutch
+/// descriptions use the standard Dutch terms (0.35.3).
 const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-SEL-1", "0.1.3"),
     ("EW-GEN-EP-1", "0.1.2"),
@@ -195,11 +198,11 @@ const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-ROT-1", "0.1.2"),
     ("EW-GEN-PRX-1", "0.1.2"),
     ("EW-GEN-GRP-1", "0.1.2"),
-    ("EW-GEN-VLV-6", "0.1.3"),
+    ("EW-GEN-VLV-6", "0.1.4"),
     ("EW-GEN-VLV-11", "0.1.2"),
     ("EW-GEN-VLV-12", "0.1.2"),
-    ("EW-GEN-VLV-7", "0.1.3"),
-    ("EW-GEN-VLV-8", "0.1.3"),
+    ("EW-GEN-VLV-7", "0.1.4"),
+    ("EW-GEN-VLV-8", "0.1.4"),
     ("EW-GEN-VLV-14", "0.1.2"),
     ("EW-GEN-VLV-5", "0.1.3"),
     ("EW-GEN-VLV-9", "0.1.2"),
@@ -208,6 +211,7 @@ const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-VLV-4", "0.1.3"),
     ("EW-GEN-VLV-53", "0.1.3"),
     ("EW-GEN-VTP-1", "0.1.4"),
+    ("EW-GEN-CYS-1", "0.1.2"),
     ("EW-GEN-VTS-1", "0.1.2"),
     ("EW-GEN-CHK-1", "0.1.3"),
     ("EW-GEN-FCV-1", "0.1.3"),
