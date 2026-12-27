@@ -219,7 +219,7 @@ en-GB = "Structure node"
 nl-NL = "Structuurknooppunt"
 [term.definition]
 en-GB = "A node of the function (=) or location (+) aspect; pages and devices are assigned to nodes."
-nl-NL = "Een knooppunt van het functie- (=) of plaatsaspect (+); pagina's en apparaten worden aan knooppunten toegewezen."
+nl-NL = "Een knooppunt van het functie- (=) of locatieaspect (+); pagina's en apparaten worden aan knooppunten toegewezen."
 
 [[term]]
 ew = "Black box"
@@ -255,7 +255,7 @@ en-GB = "Report block"
 nl-NL = "Rapportblok"
 [term.definition]
 en-GB = "A generated table (parts list, terminal diagram, table of contents); reports are always current, there is no update step."
-nl-NL = "Een gegenereerde tabel (stuklijst, klemmenplan, inhoudsopgave); rapporten zijn altijd actueel, er is geen bijwerkstap."
+nl-NL = "Een gegenereerde tabel (stuklijst, klemmenschema, inhoudsopgave); rapporten zijn altijd actueel, er is geen bijwerkstap."
 
 [[term]]
 ew = "Potential"
