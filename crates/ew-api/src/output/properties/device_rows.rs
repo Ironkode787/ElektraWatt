@@ -1153,7 +1153,7 @@ pub(crate) struct DeviceCpEntry {
     pub label: String,
     pub base: String,
     pub overridden: bool,
-    pub duplicate: Option<String>,
+    pub duplicate: Option<crate::Text>,
     pub fn_kind: Option<crate::Text>,
 }
 
@@ -1168,7 +1168,7 @@ pub(crate) fn duplicate_cp_host(
     device: Id<Device>,
     function: Id<ew_schema::Function>,
     designation: &str,
-) -> Option<String> {
+) -> Option<crate::Text> {
     if designation.is_empty() {
         return None;
     }
@@ -1182,13 +1182,13 @@ pub(crate) fn duplicate_cp_host(
             // Where that pin is drawn ([`ew_derive::cp_rep`]), else what the function is.
             let place = ew_derive::cp_rep(q, other, cp.idx)
                 .and_then(|r| super::rep_location(q, r))
+                .map(crate::Text::bare)
                 .or_else(|| {
                     q.functions()
                         .get(other)
-                        .and_then(|f| crate::output::navigators::function_kind_words(q, f))
-                        .map(str::to_owned)
+                        .and_then(|f| crate::output::navigators::function_kind_short(q, f))
                 })
-                .unwrap_or_default();
+                .unwrap_or_else(|| crate::Text::bare(""));
             return Some(place);
         }
     }

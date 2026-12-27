@@ -1807,3 +1807,42 @@ fn the_dutch_properties_header_names_an_interruption_point_and_earth_mark_in_dut
     done(&mut shell, "view.language", json!({ "value": "en" }));
     shell.shutdown();
 }
+
+/// An unplaced function named in the duplicate-pin note of Properties reads in the window's language,
+/// using the localized function kind rather than the English fallback.
+#[test]
+fn an_unplaced_duplicate_pin_note_reads_in_dutch() {
+    let tmp = Tmp::new("dup-pin-unplaced-nl");
+    let mut shell = tmp.new_project_in(Mode::Headless, &[("101", "multi_line", "Power")]);
+    let at = crate::common::grid_point(&shell, (20, 20));
+    crate::common::cursor(&mut shell, at);
+    done(&mut shell, "tool.place", json!({}));
+    done(&mut shell, "place.pick", json!({"part": "EW-GEN-CON-1"}));
+    done(&mut shell, "canvas.activate", json!({}));
+    done(&mut shell, "tool.select", json!({}));
+    // Rename the placed coil's first pin (A1) to match the unplaced NO contact's pin 13.
+    done(
+        &mut shell,
+        "props.set",
+        json!({"row": "function/derived.cp[0]", "value": "13"}),
+    );
+    let note_of = |shell: &ShellModel| -> String {
+        let sheet = shell.property_grid().sheet().expect("a sheet");
+        let (_, row) = ew_viewmodel::properties::find_row(sheet, "function/derived.cp[0]").expect("cp[0]");
+        strings::render(row.note.as_ref().expect("duplicate pin note"))
+    };
+    done(&mut shell, "view.language", json!({ "value": "en" }));
+    let en = note_of(&shell);
+    assert!(
+        en.contains("Also used on another symbol of ") && en.contains("(NO contact)"),
+        "{en}"
+    );
+    done(&mut shell, "view.language", json!({ "value": "nl" }));
+    let nl = note_of(&shell);
+    assert!(
+        nl.contains("Ook gebruikt op een ander symbool van ") && nl.contains("(NO-contact)"),
+        "{nl}"
+    );
+    done(&mut shell, "view.language", json!({ "value": "en" }));
+    shell.shutdown();
+}
