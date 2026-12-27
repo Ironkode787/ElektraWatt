@@ -1974,20 +1974,37 @@ fn an_added_part_is_named_by_its_part_in_overlap_and_snap_refusal() {
         "layout.lock",
         json!({"placement": added_pl.to_string(), "locked": true}),
     );
-    let err = s
-        .execute(&ew_api::AnyCommand {
+    let move_err = |s: &mut Session, pl: Id<ew_schema::Placement>, pos: i64, mode: &str| {
+        s.execute(&ew_api::AnyCommand {
             name: "layout.move".to_owned(),
-            params: json!({"placement": own_pl.to_string(), "carrier": {"carrier": rail.as_uuid().to_string()},
-                "pose": common::rail_at(100), "mode": "swap"}),
+            params: json!({"placement": pl.to_string(), "carrier": {"carrier": rail.as_uuid().to_string()},
+                "pose": common::rail_at(pos), "mode": mode}),
         })
-        .expect_err("locked added part refuses swap");
-    assert!(err.to_string().contains(&expected), "snap refusal: {err}");
+        .expect_err("snap refusal")
+        .to_string()
+    };
+    let err = move_err(&mut s, own_pl, 100, "swap");
+    assert!(err.contains(&expected), "snap refusal: {err}");
+    let err = move_err(&mut s, added_pl, 200, "push");
+    assert!(err.contains(&expected), "moved locked added part: {err}");
     // Overlap line in Save question: lock the item right after the added part and widen the added part into it.
     common::run_cmd(
         &mut s,
         "layout.lock",
         json!({"placement": added_pl.to_string(), "locked": false}),
     );
+    let end = (ew_derive::layout::RailAxis::of(
+        &s.query()
+            .table::<ew_schema::Carrier>()
+            .get(rail)
+            .expect("the rail")
+            .path,
+    )
+    .expect("rail axis")
+    .length
+        / 100_000) as i64;
+    let err = move_err(&mut s, added_pl, end - 20, "push");
+    assert!(err.contains(&expected), "added part past end: {err}");
     let next_pl = {
         let q = s.query();
         let (_, _, items) = rail_items_of(&q, Id::from_uuid(f1)).expect("on a rail");

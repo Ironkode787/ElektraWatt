@@ -140,7 +140,7 @@ change here.
 - behaviour-change: A wire with a manually entered length can be edited again in Properties without resetting it first; its row menu offers Edit alongside Reset to computed.
 - behaviour-change: In the Actuator table, the Function text column stops shrinking at a full default column width instead of being cut to one letter, and the table scrolls sideways for the rest.
 - behaviour-change: Editing a field of the command palette's parameter form clears its previous error line, and the English font size field is labelled "Size (pt)" to match Dutch "Grootte (pt)".
-- behaviour-change: Overlap lines of the Save question and rail snap refusals name an added part placed by itself with its part number (such as "-102F1’s OWN-ADDED") instead of only its device's tag.
+- behaviour-change: Overlap lines of the Save question and rail snap refusals name an added part placed by itself with its part number (such as "-102F1's OWN-ADDED") instead of only its device's tag.
 - text-change: New project titles its structure overview page "Structure overview" (Dutch: "Structuuroverzicht") to match the list name.
 - behaviour-change: The Terminal form places its name field before How many so the cursor opens in the name field.
 - text-change: Change symbol shows the symbol's name in the tool bar instead of its key or ID.

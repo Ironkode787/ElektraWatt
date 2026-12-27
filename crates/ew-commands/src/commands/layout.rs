@@ -17,7 +17,7 @@ use ew_derive::layout::{
     Fit, Mountable, PathError, PlacementGeometry, PoseError, PoseOn, Profile, Quarter, RailAxis, RailExtent,
     RailItem, Resolution, SnapError, SnapMode, Unplaced, carrier_label, cascade, cascade_mirrored,
     check_path, check_pose, clip_offset, fits_rail, member_order, member_slot, min_gap, next_fit,
-    plate_frame, rail_extent, rail_items, rehome_pose, resolve, strip_size, use_key,
+    placement_words, plate_frame, rail_extent, rail_items, rehome_pose, resolve, strip_size, use_key,
 };
 use ew_derive::part_fields::{Feature as PartFeature, PartLack};
 use ew_derive::{
@@ -1160,7 +1160,10 @@ struct Dropped<'d> {
     axis: RailAxis,
     /// The device and the part the placement stands for (`None`: a strip as a whole, else the unknown size).
     device: &'d Device,
+    function: Option<Id<Function>>,
     part: Option<&'d PartRef>,
+    /// The added-part number of the realised part use (`None` for the device's own place).
+    added: Option<u16>,
     /// The placement being moved (`None` for `layout.place`) and its lock.
     placement: Option<Id<Placement>>,
     locked: bool,
@@ -1246,7 +1249,7 @@ fn snap_text(tx: &TxBuilder<'_>, q: &Q, w: &Wording<'_>, e: SnapError) -> Text {
     let placed = |p: Option<Id<Placement>>| match (p, p.and_then(|p| w.names.get(&p))) {
         (_, Some(name)) => TextArg::Plain(name.clone()),
         (Some(p), None) => match tx.get::<Placement>(p) {
-            Some(pl) => ew_derive::layout::placement_words(q, &pl, placed_tag(tx, p)),
+            Some(pl) => placement_words(q, &pl, placed_tag(tx, p)),
             None => placed_tag(tx, p),
         },
         (None, None) => text!("refusal-layout-a-placement").into(),
@@ -1366,10 +1369,24 @@ fn resolve_on_rail(tx: &TxBuilder<'_>, d: &Dropped<'_>) -> Result<Resolved, CmdE
     let (moved, ext) = drop_item(&q, d.device, d.part, flipped, d.locked, d.placement);
     let s_left = i128::from(d.pose.t[0].0) - ext.clip;
     let names = BTreeMap::new();
+    let pl = Placement {
+        id: d.placement.unwrap_or_else(|| Id::from_uuid(ew_ids::Uuid::nil())),
+        v: 1,
+        device: d.device.id,
+        function: d.function,
+        part: d.part.cloned(),
+        added: d.added,
+        carrier: CarrierRef::Carrier(d.carrier),
+        pose: d.pose,
+        locked: d.locked,
+        label_at: None,
+        hole_choices: Vec::new(),
+        extra: Extra::new(),
+    };
     let wording = Wording {
         carrier: d.carrier,
         mode: d.mode,
-        item: tag(tx, d.device.id),
+        item: placement_words(&q, &pl, tag(tx, d.device.id)),
         names: &names,
     };
     let r = resolve_items(tx, &q, &items, d.axis.length, moved, s_left, &wording)?;
@@ -1615,7 +1632,9 @@ impl Command for PlaceDevice {
                         carrier: rail,
                         axis,
                         device: &device,
+                        function: self.function,
                         part: part.as_ref(),
+                        added,
                         placement: None,
                         locked: false,
                         pose: self.pose,
@@ -1745,7 +1764,9 @@ impl Command for MovePlacement {
                         carrier: rail,
                         axis,
                         device: &device,
+                        function: current.function,
                         part: part.as_ref(),
+                        added: new_added.unwrap_or(current.added),
                         placement: Some(self.placement),
                         locked: current.locked,
                         pose: self.pose,
