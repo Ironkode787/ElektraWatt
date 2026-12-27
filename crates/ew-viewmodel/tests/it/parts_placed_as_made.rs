@@ -674,7 +674,7 @@ fn unsaid(was: &Value, is: &Value, lines: &[String]) -> Vec<String> {
     let mut out = Vec::new();
     let count = |words: &str| lines.iter().filter(|l| l.contains(words)).count();
     let (a, b) = (list(was, "function_template"), list(is, "function_template"));
-    if count(" comes in") - count(" comes in and waits") != b.len().saturating_sub(a.len()) {
+    if count(" is added") - count(" is added but is not assigned") != b.len().saturating_sub(a.len()) {
         out.push(format!(
             "{} pieces came in: {lines:?}",
             b.len().saturating_sub(a.len())
