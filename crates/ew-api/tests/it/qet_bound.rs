@@ -17,7 +17,9 @@ use ew_api::import::{Imported, Said, StarterLibrary, import_qet, import_qet_with
 
 use crate::common::{QetFolder, import_qet_file, qet_folder};
 use ew_ids::Id;
-use ew_schema::{ConnectionKind, Device, FnDef, FnRole, Function, LibDocument, Record, Representation, TagSign};
+use ew_schema::{
+    ConnectionKind, Device, FnDef, FnRole, Function, LibDocument, Record, Representation, TagSign,
+};
 use ew_units::{Nm, Pt2};
 
 /// A definition `name` in category `cat` (`""` for none) of link type `link`, with `kind` (`kindInformation`s) and
@@ -578,7 +580,11 @@ fn a_cable_mark_makes_its_cable_where_any_level_of_its_label_reads_w() {
         assert_eq!(cables.len(), 1, "{label}");
         let own = cables[0].frozen_tag().expect("the label as written");
         assert_eq!(
-            (cables[0].tag.letter.as_str(), own.text.as_str(), own.sign == TagSign::Shown),
+            (
+                cables[0].tag.letter.as_str(),
+                own.text.as_str(),
+                own.sign == TagSign::Shown
+            ),
             ("W", text, label.starts_with('-')),
             "{label}"
         );
