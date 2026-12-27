@@ -47,4 +47,4 @@ pub mod sheet {
     pub use crate::table::{Cell, SheetTable, TableRow, read_rows, read_sheet, sheet_names};
 }
 
-pub use table::{MAX_CELL_BYTES, SourceFormat, TableColumn, table_columns, table_limits};
+pub use table::{MAX_CELL_BYTES, SourceFormat, TableColumn, TableKind, table_columns, table_limits};

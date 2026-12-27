@@ -573,7 +573,14 @@ fn the_mapping_steps_accessors() {
     assert_eq!(catalog::Member::PLAIN[..2], ["manufacturer", "part_number"]);
     assert!(plain.iter().filter(|m| m.required()).count() == 2);
     let input = ew_interop_api::ImportInput::new("l.csv", LIST.as_bytes().to_vec()).unwrap();
-    let cols = catalog::table_columns(&input, None, &[], &catalog::table_limits()).unwrap();
+    let cols = catalog::table_columns(
+        &input,
+        None,
+        catalog::TableKind::List,
+        &[],
+        &catalog::table_limits(),
+    )
+    .unwrap();
     assert!(
         !cols.is_empty() && cols.iter().all(|c| !c.header.is_empty()),
         "{cols:?}"

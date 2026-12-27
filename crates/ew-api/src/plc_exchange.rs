@@ -29,8 +29,8 @@ use ew_caex::{AmlOptions, ExchangeImage, read_aml, write_aml};
 use ew_checks::Rule as _;
 use ew_derive::Q;
 use ew_ids::Id;
-use ew_import_catalog::SourceFormat;
 use ew_import_catalog::sheet::{SheetTable, read_sheet};
+use ew_import_catalog::{SourceFormat, TableKind};
 use ew_interop_api::{Limits, Say};
 use ew_plc::{MergeOptions, Plan, Projection, Vocabulary};
 use ew_schema::{Device, ExchangeStamp, PlcConfigProject, Sha256};
@@ -641,7 +641,8 @@ impl Session {
             let format = SourceFormat::detect(bytes);
             let unreadable = |e: &ew_interop_api::ImportError| PlcExchangeError::Refused(e.clone());
             let names = ew_plc::instrument::column_names();
-            let table = read_sheet(bytes, format, None, &names, &limits).map_err(|e| unreadable(&e))?;
+            let table = read_sheet(bytes, format, None, TableKind::List, &names, &limits)
+                .map_err(|e| unreadable(&e))?;
             let rows = ew_plc::instrument::read_rows(&table.headers, &table.text_rows())
                 .map_err(PlcExchangeError::InstrumentList)?;
             Ok((rows, sheet_said(&table)))
@@ -688,8 +689,8 @@ fn read_exchange_file(
     if SourceFormat::detect(bytes) == SourceFormat::Xlsx {
         let limits = ew_import_catalog::table_limits();
         let (sheet, names) = (Some(ew_plc::tia::SHEET), ew_plc::tia::column_names());
-        let table =
-            read_sheet(bytes, SourceFormat::Xlsx, sheet, &names, &limits).map_err(|e| unreadable(&e))?;
+        let table = read_sheet(bytes, SourceFormat::Xlsx, sheet, TableKind::List, &names, &limits)
+            .map_err(|e| unreadable(&e))?;
         let image = ew_plc::tia::read_tags(&table.headers, &table.text_rows(), lang)
             .map_err(PlcExchangeError::TagTable)?;
         return Ok((composed(image), ExchangeFormat::TiaXlsx, None, sheet_said(&table)));

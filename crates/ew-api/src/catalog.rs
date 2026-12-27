@@ -21,8 +21,8 @@ use ew_schema::{Kind, LibCopy, LibDocument, LibRef, Manufacturer, Part};
 
 pub use ew_import_catalog::{
     CatalogTarget, ColumnMap, IMPORTER_ID, Lay, MapError, Member, PartsImport, RowCounts, RowOutcome,
-    RowRefusal, RowStatus, SourceFormat, TableColumn, check_source_key, parse_parts, table_columns,
-    table_limits,
+    RowRefusal, RowStatus, SourceFormat, TableColumn, TableKind, check_source_key, parse_parts,
+    table_columns, table_limits,
 };
 
 use crate::commands::ImportParts;

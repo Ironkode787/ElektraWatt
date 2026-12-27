@@ -139,9 +139,10 @@ copy. **Back** returns to where you came from.
 
 **Import** in the bar of Parts reads a file of parts; **File ▸ Import…** goes on to Parts for one too.
 
-- **A table** (CSV or Excel), such as a maker's list or a family of your own parts. A title may stand above the row of
-  column names. Parts says how many rows above them it did not read, and a finding names the line of the file. Parts shows **Which column is what**, each column of the file
-  with its first value and the field it **Goes to**, chosen from the fields by their
+- **A table** (CSV or Excel), such as a maker's list or a family of your own parts. The first row holds
+  the column names. A title may stand above them once the map of that source is saved, and Parts then says how many rows
+  above the column names it did not read. A finding names the line of the file. Parts shows **Which column is what**,
+  each column of the file with its first value and the field it **Goes to**, chosen from the fields by their
   words (**Identity ▸ Part number**, **Width**, **Technical data ▸ Rated current**). A column whose header names a field
   is mapped already; a column no field keeps stays **Not imported**. **Width**, **Height** and **Depth** go to the
   field of that name the row's kind has: a cabinet's outer size, a plate's size, a device's size in the cabinet. A

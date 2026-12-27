@@ -16,7 +16,7 @@
 use std::ffi::OsString;
 use std::path::Path;
 
-use ew_api::catalog::{SourceFormat, table_limits};
+use ew_api::catalog::{SourceFormat, TableKind, table_limits};
 use ew_api::output::sheet::{read_rows, read_sheet, sheet_names};
 use ew_api::zip::{ZipLimits, read as unzip};
 
@@ -108,7 +108,7 @@ pub(crate) struct Texts {
 }
 
 fn texts(bytes: &[u8], format: SourceFormat, name: Option<&str>) -> Texts {
-    let table = read_sheet(bytes, format, name, &[], &table_limits()).unwrap();
+    let table = read_sheet(bytes, format, name, TableKind::List, &[], &table_limits()).unwrap();
     Texts {
         rows: table.rows.iter().map(|r| r.texts()).collect(),
         headers: table.headers,

@@ -382,7 +382,14 @@ fn report_table(input: &ImportInput, map: &ReportMap) -> Result<ew_import_eplan:
     let format = ew_import_catalog::SourceFormat::detect(bytes);
     let names: Vec<&str> = map.columns.values().map(String::as_str).collect();
     let sheet = map.sheet.as_deref();
-    let table = ew_import_catalog::sheet::read_sheet(bytes, format, sheet, &names, &limits)?;
+    let table = ew_import_catalog::sheet::read_sheet(
+        bytes,
+        format,
+        sheet,
+        ew_import_catalog::TableKind::Report,
+        &names,
+        &limits,
+    )?;
     Ok(ew_import_eplan::ReportTable {
         header_line: table.header_line,
         said: table

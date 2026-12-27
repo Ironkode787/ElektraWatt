@@ -468,11 +468,10 @@ target_b = "Ziel 2"
   [10](10-exchange.md), an exported list read back) is read by one reader of `ew-import-catalog`. Each row that holds
   something keeps the line a person finds it on (a CSV's line in an editor, a workbook's row), and a finding names that
   line. The header is the row of the first 20 that holds most of the names the reader knows (a mapping's headers, the
-  reader's own column names, `id` for an exported list), the earliest on a tie. Where no row holds one, it is the
-  fullest, which passes over a title. A single word that holds a figure (`-K1`, `12`) is a value and no column name, so
-  where the fullest row holds one, the header is the nearest row above it that is more than half as full and holds none
-  (column names of which one is missing). Every import says how many rows above the header it did not read. A later row
-  that repeats the header is no row. A CSV's separator is `,` or `;`, whichever stands in more of the first 20 lines
+  reader's own column names, `id` for an exported list), the earliest on a tie. Where no row holds one, the
+  kind of file says the row, as in version 0.5.0: the fullest of the first 20 for a report, the first row for every
+  other file. The reader makes no better guess, because each one tried read a file wrong that 0.5.0 read right. Every
+  import says how many rows above the header it did not read. A later row that repeats the header is no row. A CSV's separator is `,` or `;`, whichever stands in more of the first 20 lines
   outside quotes; on a tie the first line that holds both decides; a file separated by tabs is not read. An error cell
   (`#N/A`) is not read: the import names its row and column, the parts list refuses the row of a mapped column, and an
   exported list read back keeps the project's value. A workbook's `_xHHHH_` escapes are decoded.

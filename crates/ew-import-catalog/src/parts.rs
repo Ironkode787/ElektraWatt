@@ -1221,7 +1221,14 @@ pub fn parse_parts_built(
     let size = bytes.len() as u64;
     let format = SourceFormat::detect(bytes);
     let names: Vec<&str> = map.columns().map(|(_, header)| header).collect();
-    let sheet = table::read_sheet(bytes, format, map.sheet.as_deref(), &names, &target.limits)?;
+    let sheet = table::read_sheet(
+        bytes,
+        format,
+        map.sheet.as_deref(),
+        table::TableKind::List,
+        &names,
+        &target.limits,
+    )?;
     let file = input.name().to_owned();
     let mut report = ImportReport::new(
         IMPORTER_ID,

@@ -138,7 +138,7 @@ change here.
 - behaviour-change: A QElectroTech file imported again keeps the cables it made before. A cable mark labelled like `-A1-W5` now makes a cable too, and the wires it crosses become its cores.
 - behaviour-change: An EPLAN connection list brings in the strip `1X1`, which it left out, and reads `-X1:5:a` as terminal `5:a` of strip `-X1`. A device list refuses a designation that is only a place, such as `=A1+S1`. The import says how many of the devices it brought in had a place in front of their tag.
 - behaviour-change: A text of a symbol read from a DXF file takes the text style nearest its size. Every text took the normal style.
-- behaviour-change: A parts list, an instrument list, a PLC tag table and an exported list read back may have a title above their column names, as an EPLAN report already could.
+- behaviour-change: An instrument list, a PLC tag table and an exported list read back may have a title above their column names, as an EPLAN report already could. So may a parts list whose column map is saved.
 - behaviour-change: An import of a table file says how many rows above the column names it did not read.
 - behaviour-change: A finding about a table file names the line of the file, also below blank lines and cells with line breaks. This goes for an EPLAN report, an instrument list and an exported list read back.
 - behaviour-change: A row of column names printed again further down a file is passed over in a parts list, an instrument list, a PLC tag table and an exported list. It became a part or a tag, or refused the file.

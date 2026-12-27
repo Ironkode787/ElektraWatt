@@ -49,6 +49,15 @@ impl SourceFormat {
     }
 }
 
+/// What a table file is, which says its header row where no row holds a name the reader knows.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum TableKind {
+    /// A list (parts, instruments, tags, an exported list): its first row.
+    List,
+    /// An EPLAN report, which often starts with a title: the fullest row, the earliest on a tie.
+    Report,
+}
+
 /// The rows of a file, from the first, among which the header is looked for; the lines among which the separator is.
 const HEADER_SEARCH: usize = 20;
 
@@ -306,7 +315,7 @@ pub struct TableColumn {
 
 /// The columns of the table `input` (the window's column-mapping step), read by the reader [`crate::parse_parts`]
 /// uses ([`read_sheet`]), under the same limits: CSV, or the XLSX `sheet` (the first when `None`). `names` are the
-/// headers of the column map saved for the file, none where no map is saved.
+/// headers of the column map saved for the file, none where no map is saved; then its `kind` says the header row.
 ///
 /// # Errors
 ///
@@ -314,11 +323,12 @@ pub struct TableColumn {
 pub fn table_columns(
     input: &ew_interop_api::ImportInput,
     sheet: Option<&str>,
+    kind: TableKind,
     names: &[&str],
     limits: &Limits,
 ) -> Result<Vec<TableColumn>, ImportError> {
     let bytes = input.bytes();
-    let table = read_sheet(bytes, SourceFormat::detect(bytes), sheet, names, limits)?;
+    let table = read_sheet(bytes, SourceFormat::detect(bytes), sheet, kind, names, limits)?;
     Ok(table
         .headers
         .iter()
@@ -452,42 +462,31 @@ pub fn read_rows(
 }
 
 /// Which of `rows` is the header, the row of column names: of the first [`HEADER_SEARCH`], the one that holds most of
-/// `names` (trimmed, case aside; the earliest on a tie). Where none holds any, the fullest (the earliest on a tie),
-/// which passes over a title. A single word that holds a figure (`-K1`, `12`, `A-1`) is a value and no column name:
-/// where the fullest row holds one, it is data below names that lack a column, and the header is the nearest row above
-/// it that is more than half as full and holds none.
-fn header_row(rows: &[TableRow], names: &[&str]) -> Option<usize> {
+/// `names` (trimmed, case aside; the earliest on a tie). Where none holds any, the row the `kind` of table says.
+fn header_row(rows: &[TableRow], kind: TableKind, names: &[&str]) -> Option<usize> {
     let head = &rows[..rows.len().min(HEADER_SEARCH)];
     let fold = |t: &str| t.trim().to_lowercase();
     let names: Vec<String> = names.iter().map(|n| fold(n)).filter(|n| !n.is_empty()).collect();
-    let held: Vec<usize> = head
-        .iter()
-        .map(|r| {
-            let cells: Vec<String> = r.cells.iter().map(|c| fold(c.shown())).collect();
-            names.iter().filter(|n| cells.contains(n)).count()
-        })
-        .collect();
-    let most = held.iter().copied().max()?;
-    if most > 0 {
-        return held.iter().position(|h| *h == most);
-    }
-    let filled: Vec<usize> = head
-        .iter()
-        .map(|r| r.cells.iter().filter(|c| !c.shown().trim().is_empty()).count())
-        .collect();
-    let fullest = filled.iter().copied().max()?;
-    let at = filled.iter().position(|f| *f == fullest)?;
-    let holds_value = |r: &TableRow| {
-        (r.cells.iter().map(|c| c.shown().trim()))
-            .any(|t| t.contains(|c: char| c.is_ascii_digit()) && !t.contains(char::is_whitespace))
+    // The first of the rows that have most of what `count` counts.
+    let first_most = |count: &dyn Fn(&TableRow) -> usize| {
+        let counts: Vec<usize> = head.iter().map(count).collect();
+        let most = counts.iter().copied().max()?;
+        let at = counts.iter().position(|c| *c == most)?;
+        Some((at, most))
     };
-    if !holds_value(&head[at]) {
-        return Some(at);
+    let (named, held) = first_most(&|r| {
+        let cells: Vec<String> = r.cells.iter().map(|c| fold(c.text())).collect();
+        names.iter().filter(|n| cells.contains(n)).count()
+    })?;
+    if held > 0 {
+        return Some(named);
     }
-    let names_above = (0..at)
-        .rev()
-        .find(|&i| 2 * filled[i] > fullest && !holds_value(&head[i]));
-    Some(names_above.unwrap_or(at))
+    match kind {
+        TableKind::List => Some(0),
+        TableKind::Report => {
+            first_most(&|r| r.cells.iter().filter(|c| !c.text().trim().is_empty()).count()).map(|(at, _)| at)
+        }
+    }
 }
 
 /// Whether `row` is the header again.
@@ -498,10 +497,10 @@ fn repeats(row: &TableRow, headers: &[String]) -> bool {
 }
 
 /// Reads the table of a file: the rows [`read_rows`] reads, the header found among the first twenty and the rows below
-/// it. The header is the row that holds most of `names` (a column map's headers, or a reader's own column names); where
-/// no row holds one, or none is given, the first with more than half as many filled cells as the fullest, so that a
-/// title above the header is passed over. Cells are their displayed text: a number in its shortest form (`1.10` reads
-/// `1.1`), a date as its serial number.
+/// it. The header is the row that holds most of `names` (a column map's headers, or a reader's own column names), so
+/// that a title above it is passed over; where no row holds one, or none is given, the row its `kind` says
+/// ([`TableKind`]). Cells are their displayed text: a number in its shortest form (`1.10` reads `1.1`), a date as its
+/// serial number.
 ///
 /// # Errors
 ///
@@ -511,11 +510,12 @@ pub fn read_sheet(
     bytes: &[u8],
     format: SourceFormat,
     sheet: Option<&str>,
+    kind: TableKind,
     names: &[&str],
     limits: &Limits,
 ) -> Result<SheetTable, ImportError> {
     let (separator, mut rows) = rows_of(bytes, format, sheet, limits)?;
-    let Some(at) = header_row(&rows, names) else {
+    let Some(at) = header_row(&rows, kind, names) else {
         return Err(malformed(ew_interop_api::RefuseSay::NoHeaderRow, None));
     };
     let below = rows.split_off(at + 1);
@@ -573,11 +573,12 @@ pub fn sheet_names(bytes: &[u8], limits: &Limits) -> Result<Vec<String>, ImportE
 mod tests {
     use super::*;
 
-    fn sheet(text: &str, names: &[&str]) -> Result<SheetTable, ImportError> {
+    fn sheet(text: &str, kind: TableKind, names: &[&str]) -> Result<SheetTable, ImportError> {
         read_sheet(
             text.as_bytes(),
             SourceFormat::Csv,
             None,
+            kind,
             names,
             &Limits::default(),
         )
@@ -594,11 +595,11 @@ mod tests {
         #[rustfmt::skip]
         let cases: &[Case] = &[
             ("the header on line 1", "a;b\n1;2\n", &[], 1, &["a", "b"], plain),
-            ("a title", "Parts list\na;b\n1;2\n", &[], 2, &["a", "b"], below),
-            ("a title with a comma", "Cabinet A, hall 2\na;b\n1;2\n", &[], 2, &["a", "b"], below),
-            ("a title with an inch mark", "Rack 19\" left\na;b\n1;2\n", &[], 2, &["a", "b"], below),
-            ("a title with a semicolon", "Hall 1; east\na,b\n1,2\n", &[], 2, &["a", "b"], below),
-            ("Excel's separator line", "sep=;\na;b\n1;2\n", &[], 2, &["a", "b"], below),
+            ("a title", "Parts list\na;b\n1;2\n", &["a"], 2, &["a", "b"], below),
+            ("a title with a comma", "Cabinet A, hall 2\na;b\n1;2\n", &["a"], 2, &["a", "b"], below),
+            ("a title with an inch mark", "Rack 19\" left\na;b\n1;2\n", &["a"], 2, &["a", "b"], below),
+            ("a title with a semicolon", "Hall 1; east\na,b\n1,2\n", &["a"], 2, &["a", "b"], below),
+            ("Excel's separator line", "sep=;\na;b\n1;2\n", &["a"], 2, &["a", "b"], below),
             ("blank lines", "\na;b\n\n1;2\n\n3;4\n", &[], 2, &["a", "b"], &[(4, &["1", "2"]), (6, &["3", "4"])]),
             ("a quoted line break", "a;b\n\"two\nlines\";1\n3;4\n", &[], 1, &["a", "b"],
                 &[(2, &["two\nlines", "1"]), (4, &["3", "4"])]),
@@ -611,17 +612,11 @@ mod tests {
             ("only a header", "a;b\n", &[], 1, &["a", "b"], &[]),
             ("a fuller title and the names", "List;-X1;;\nStrip;Terminal\n-X1;1\n", &["strip", "TERMINAL", ""], 2,
                 &["Strip", "Terminal"], &[(3, &["-X1", "1"])]),
-            ("a title over half of the columns", "Project;Demo;Kast 1;;\nTag;Artikel;;Ort;Text\n-K1;A-1;x;hall;pump\n",
-                &[], 2, &["Tag", "Artikel", "", "Ort", "Text"], &[(3, &["-K1", "A-1", "x", "hall", "pump"])]),
-            ("a title one cell short", "Project;Demo;Kast 1;\nTag;Artikel;Ort;Text\n-K1;A-1;hall;pump\n",
-                &[], 2, &["Tag", "Artikel", "Ort", "Text"], &[(3, &["-K1", "A-1", "hall", "pump"])]),
-            ("names with a figure under a title", "Project;Demo;Kast;\nText 1;Text 2;3D macro;Text 4\n-K1;a;b;c\n",
-                &[], 2, &["Text 1", "Text 2", "3D macro", "Text 4"], &[(3, &["-K1", "a", "b", "c"])]),
             ("a comma file with a semicolon in every line", "Part;no,Maker,Note\nA-1,Acme,x; y\n",
                 &[], 1, &["Part;no", "Maker", "Note"], &[(2, &["A-1", "Acme", "x; y"])]),
         ];
         for (what, text, names, line, headers, rows) in cases {
-            let t = sheet(text, names).unwrap();
+            let t = sheet(text, TableKind::List, names).unwrap();
             assert_eq!(
                 (t.header_line, &t.headers[..]),
                 (*line, &headers.map_owned()[..]),
@@ -632,9 +627,54 @@ mod tests {
             assert_eq!(got, want, "{what}");
         }
         assert_eq!(
-            sheet("\n\n;;\n", &[]),
+            sheet("\n\n;;\n", TableKind::List, &[]),
             Err(malformed(ew_interop_api::RefuseSay::NoHeaderRow, None))
         );
+    }
+
+    /// Where no name is known, a file's header is the row version 0.5.0 took, whatever stands in it: a guess that reads
+    /// one of these files better reads another one wrong, and a person cannot say which row it is.
+    #[test]
+    fn a_file_without_a_known_name_keeps_the_header_row_of_0_5_0() {
+        use TableKind::{List, Report};
+        #[rustfmt::skip]
+        let cases: &[(&str, TableKind, &str, u32)] = &[
+            ("figures, no title", Report, "Strip;Pin1;Level;Part;L1\n-X1;1;1;P-1;a\n", 1),
+            ("figures after a space, a title", Report,
+                "Project;Demo;Hall 1;;\nStrip;Pin 1;Level;Part;Field 2\n-X1;1;1;P-1;a\n", 2),
+            ("a figure in a word, a title", Report,
+                "Project;Demo;Hall 1;;\nStrip;Pin1;Level;Part;Note\n-X1;1;1;P-1;a\n", 2),
+            ("mm2, a title one cell short", Report,
+                "Project;Demo;Hall 1;Sheet 2;\nStrip;No;mm2;Part;Note\n-X1;1;1;P-1;a\n", 2),
+            ("mm\u{b2}, a title one cell short", Report,
+                "Project;Demo;Hall 1;Sheet 2;\nStrip;No;mm\u{b2};Part;Note\n-X1;1;1;P-1;a\n", 2),
+            ("a title over half of the columns", Report,
+                "Project;Demo;Hall 1;;\nStrip;No;Level;Part;Note\n-X1;1;1;P-1;a\n", 2),
+            ("L1 and L2, a title over half", Report,
+                "Project;Demo;Hall;East;;\nStrip;No;Level;Part;L1;L2\n-X1;1;1;P-1;a;b\n", 2),
+            ("a column without a name, a title", Report,
+                "Project;Demo;Hall 1;;\nStrip;No;Level;Part;\n-X1;1;1;P-1;a\n", 3),
+            ("a column without a name, short rows first", Report,
+                "Strip;No;Level;Part;\n-X1;PE;;P x;\n-X1;1;1;P-1;a\n", 3),
+            ("a title as full as the names", Report,
+                "Project;Demo;Hall 1;Sheet 2;Rev A\nStrip;No;Level;Part;Note\n-X1;1;1;P-1;a\n", 1),
+            ("one column", Report, "Strip\n-X1\n-X2\n", 1),
+            ("mm2 and a remark without a name", List,
+                "Maker;Number;Description;mm2;\nAcme;ZZ-1;Relay;2.5;x\n", 1),
+            ("two names over six columns", List, "Maker;Number;;;;\nAcme;ZZ-1;Relay;17.5;a;b\n", 1),
+            ("numbers with a space, a remark without a name", List,
+                "Maker;Number;Description;\nAcme;AB7 214;Relay;in stock\n", 1),
+            ("a remark on a later row", List,
+                "Maker;Number;Description;Width\nAcme;AB7 214;Relay;\nAcme;ZZ-2;Relay;17.5;in stock\n", 1),
+            ("rows without a figure", List, "Maker;Number;Description\nAcme;RELAY;red\n", 1),
+            ("rows without a figure, a remark without a name", List,
+                "Maker;Number;Description;\nAcme;RELAY;red;fast\n", 1),
+            ("a title over a parts list", List,
+                "My parts;hall;rev A;\nMaker;Number;Description;Width\nAcme;ZZ-1;Relay;17.5\n", 1),
+        ];
+        for (what, kind, text, line) in cases {
+            assert_eq!(sheet(text, *kind, &[]).unwrap().header_line, *line, "{what}");
+        }
     }
 
     trait Owned {
@@ -680,7 +720,7 @@ mod tests {
             ..Limits::default()
         };
         assert_eq!(
-            read_sheet(b"a,b\n", SourceFormat::Csv, None, &[], &tiny),
+            read_sheet(b"a,b\n", SourceFormat::Csv, None, TableKind::List, &[], &tiny),
             Err(ImportError::limit(ew_interop_api::LimitWhat::InputSize, 3))
         );
         assert!(matches!(
@@ -700,7 +740,7 @@ mod tests {
     }
 
     fn csv(text: &str) -> Result<SheetTable, ImportError> {
-        sheet(text, &[])
+        sheet(text, TableKind::List, &[])
     }
 
     /// The columns are the header row with the first non-empty value below each header.
@@ -711,7 +751,7 @@ mod tests {
             b"Hersteller; Artikel ;Notiz\nSchneider;;\n;A9F74210;x\n".to_vec(),
         )
         .unwrap();
-        let cols = table_columns(&input, None, &[], &Limits::default()).unwrap();
+        let cols = table_columns(&input, None, TableKind::List, &[], &Limits::default()).unwrap();
         let got: Vec<(&str, &str)> = cols
             .iter()
             .map(|c| (c.header.as_str(), c.sample.as_str()))
@@ -726,7 +766,7 @@ mod tests {
         );
         let empty = ew_interop_api::ImportInput::new("e.csv", b"\n\n".to_vec()).unwrap();
         assert!(matches!(
-            table_columns(&empty, None, &[], &Limits::default()),
+            table_columns(&empty, None, TableKind::List, &[], &Limits::default()),
             Err(ImportError::Malformed { .. })
         ));
     }

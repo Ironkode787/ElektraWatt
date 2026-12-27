@@ -92,6 +92,7 @@ fn a_formula_function_text_stays_text() {
         &bytes,
         ew_api::catalog::SourceFormat::Xlsx,
         None,
+        ew_api::catalog::TableKind::List,
         &[],
         &ew_api::catalog::table_limits(),
     )
@@ -185,6 +186,7 @@ fn a_dutch_projects_workbook_is_dutch_and_its_csv_has_english_headings() {
             bytes,
             ew_api::catalog::SourceFormat::Xlsx,
             None,
+            ew_api::catalog::TableKind::List,
             &[],
             &ew_api::catalog::table_limits(),
         )

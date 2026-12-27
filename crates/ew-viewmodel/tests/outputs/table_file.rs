@@ -103,9 +103,15 @@ fn first_difference(a: &[u8], b: &[u8]) -> Option<String> {
 /// The cell reference letters of the first sheet's column headed `header`.
 fn column_letter(bytes: &[u8], header: &str) -> char {
     let limits = ew_api::catalog::table_limits();
-    let sheet =
-        ew_api::output::sheet::read_sheet(bytes, ew_api::catalog::SourceFormat::Xlsx, None, &[], &limits)
-            .unwrap();
+    let sheet = ew_api::output::sheet::read_sheet(
+        bytes,
+        ew_api::catalog::SourceFormat::Xlsx,
+        None,
+        ew_api::catalog::TableKind::List,
+        &[],
+        &limits,
+    )
+    .unwrap();
     let c = sheet
         .headers
         .iter()
@@ -117,9 +123,15 @@ fn column_letter(bytes: &[u8], header: &str) -> char {
 /// The first data rows of the first sheet: the cells of `header`, in sheet order.
 fn column_cells(bytes: &[u8], header: &str) -> Vec<String> {
     let limits = ew_api::catalog::table_limits();
-    let sheet =
-        ew_api::output::sheet::read_sheet(bytes, ew_api::catalog::SourceFormat::Xlsx, None, &[], &limits)
-            .unwrap();
+    let sheet = ew_api::output::sheet::read_sheet(
+        bytes,
+        ew_api::catalog::SourceFormat::Xlsx,
+        None,
+        ew_api::catalog::TableKind::List,
+        &[],
+        &limits,
+    )
+    .unwrap();
     let c = sheet.headers.iter().position(|h| h == header).unwrap();
     (sheet.rows.iter())
         .map(|r| r.texts().get(c).cloned().unwrap_or_default())
@@ -556,9 +568,16 @@ fn shown_rows(shell: &ShellModel) -> Vec<String> {
 /// The first sheet's column headers of workbook `bytes`.
 fn headers(bytes: &[u8]) -> Vec<String> {
     let limits = ew_api::catalog::table_limits();
-    ew_api::output::sheet::read_sheet(bytes, ew_api::catalog::SourceFormat::Xlsx, None, &[], &limits)
-        .unwrap()
-        .headers
+    ew_api::output::sheet::read_sheet(
+        bytes,
+        ew_api::catalog::SourceFormat::Xlsx,
+        None,
+        ew_api::catalog::TableKind::List,
+        &[],
+        &limits,
+    )
+    .unwrap()
+    .headers
 }
 
 /// The export is cut to the rows and columns on show: a hidden column is not in the
@@ -1023,6 +1042,7 @@ fn export_list_writes_the_list_on_show() {
             &std::fs::read(path).unwrap(),
             ew_api::catalog::SourceFormat::Xlsx,
             None,
+            ew_api::catalog::TableKind::List,
             &[],
             &ew_api::catalog::table_limits(),
         )
@@ -1121,9 +1141,15 @@ fn every_table_on_show_writes_its_rows() {
             json!({"path": text(&path), "preset": "excel-en"}),
         );
         let bytes = std::fs::read(&path).unwrap();
-        let sheet =
-            ew_api::output::sheet::read_sheet(&bytes, ew_api::catalog::SourceFormat::Csv, None, &[], &limits)
-                .unwrap();
+        let sheet = ew_api::output::sheet::read_sheet(
+            &bytes,
+            ew_api::catalog::SourceFormat::Csv,
+            None,
+            ew_api::catalog::TableKind::List,
+            &[],
+            &limits,
+        )
+        .unwrap();
         let shown = {
             let n = s.nav(kind).unwrap_or_else(|| panic!("{word}"));
             let t = n.table().unwrap_or_else(|| panic!("{word}"));

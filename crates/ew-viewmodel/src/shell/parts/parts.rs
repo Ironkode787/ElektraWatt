@@ -340,7 +340,7 @@ impl Area<State> {
             .flat_map(|(map, _)| map.columns().map(|(_, header)| header))
             .collect();
         let (input, columns) = match read.and_then(|input| {
-            catalog::table_columns(&input, None, &names, &limits)
+            catalog::table_columns(&input, None, catalog::TableKind::List, &names, &limits)
                 .map(|c| (input, c))
                 .map_err(|e| ew_api::import::refusal_said(&e, strings::rule_language()))
         }) {
@@ -731,7 +731,13 @@ impl Area<State> {
         path: &std::path::Path,
         input: &catalog::ImportInput,
     ) -> bool {
-        let Ok(columns) = catalog::table_columns(input, None, &[], &catalog::table_limits()) else {
+        let Ok(columns) = catalog::table_columns(
+            input,
+            None,
+            catalog::TableKind::List,
+            &[],
+            &catalog::table_limits(),
+        ) else {
             return false;
         };
         let file = path
@@ -791,7 +797,13 @@ impl Area<State> {
         let names: Vec<&str> = (saved.iter())
             .flat_map(|m| m.columns.values().map(String::as_str))
             .collect();
-        let columns = match catalog::table_columns(input, None, &names, &catalog::table_limits()) {
+        let columns = match catalog::table_columns(
+            input,
+            None,
+            catalog::TableKind::Report,
+            &names,
+            &catalog::table_limits(),
+        ) {
             Ok(c) => c,
             Err(e) => {
                 return self

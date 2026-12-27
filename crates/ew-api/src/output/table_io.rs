@@ -31,8 +31,8 @@ use crate::commands::{SetFields, SetManyFields};
 use ew_commands::Command as _;
 use ew_derive::DeviceTag;
 use ew_ids::Id;
-use ew_import_catalog::SourceFormat;
 use ew_import_catalog::sheet::{Cell, read_rows, read_sheet, sheet_names};
+use ew_import_catalog::{SourceFormat, TableKind};
 use ew_interop_api::ImportError;
 use ew_reports::csv::Preset;
 use ew_reports::table::{Table, TableCell, TableColumn, TableRow};
@@ -606,7 +606,7 @@ impl Session {
                 let key = options.table.clone().ok_or(TableImportError::CsvNoTable)?;
                 (
                     key,
-                    read_sheet(bytes, format, None, &["id"], &limits).map_err(read)?,
+                    read_sheet(bytes, format, None, TableKind::List, &["id"], &limits).map_err(read)?,
                     None,
                 )
             }
@@ -637,7 +637,8 @@ impl Session {
                     .filter(|t| !t.is_empty())
                     .or_else(|| options.table.clone())
                     .ok_or(TableImportError::NoTable)?;
-                let sheet = read_sheet(bytes, format, None, &["id"], &limits).map_err(read)?;
+                let sheet =
+                    read_sheet(bytes, format, None, TableKind::List, &["id"], &limits).map_err(read)?;
                 let base = if names.iter().any(|n| n == BASE_SHEET) {
                     let rows: Vec<Vec<String>> = (read_rows(bytes, format, Some(BASE_SHEET), &limits)
                         .map_err(read)?
