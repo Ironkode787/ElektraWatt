@@ -461,8 +461,7 @@ no licence check and no AI or translation service (NFR-PRIV-08). Changing this t
 `PRIVACY.md` at the repository root exists, with the
 CC-BY-4.0 header of `SECURITY.md`, and the About dialog and the first-run privacy step each have a "Privacy
 (PRIVACY.md)" button that opens it. It has two tables. The network flows above are in it with an "In this version"
-column that says NOT IMPLEMENTED for every row (no flow is built: the update-check setting is stored and sends
-nothing), so NFR-PRIV-07 is met for this version's flows and is re-checked whenever a flow is built; the document also
+column that says NOT IMPLEMENTED for every row (no flow is built), so NFR-PRIV-07 is met for this version's flows and is re-checked whenever a flow is built; the document also
 states that there is no telemetry and describes the network sandbox of §12.2 as the design, not as proven (CI-N-06 is
 not built). The second table is what EW **stores on the computer**, which this section did not list:
 

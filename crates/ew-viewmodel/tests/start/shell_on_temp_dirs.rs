@@ -434,15 +434,6 @@ fn the_first_run_flow_records_its_answers_in_the_settings() {
     assert_eq!(shell.settings().comes_from, "kicad");
     assert_eq!(shell.settings().keymap, "kicad", "step 2 sets the keymap preset");
     done(&mut shell, "first_run.next", json!({}));
-    assert!(
-        !shell.settings().update_check,
-        "the update check is off by default"
-    );
-    done(
-        &mut shell,
-        "first_run.set",
-        json!({"field": "update_check", "value": true}),
-    );
     done(&mut shell, "first_run.next", json!({}));
     done(
         &mut shell,
@@ -476,7 +467,6 @@ fn the_first_run_flow_records_its_answers_in_the_settings() {
     // A second shell reads the answers, and the flow does not start again.
     let mut again = tmp.shell();
     assert_eq!(again.settings().comes_from, "kicad");
-    assert!(again.settings().update_check);
     again.start_first_run_if_needed();
     assert!(again.first_run().is_none());
     // Help, First-run setup runs it again, at a step of the caller's choice.
@@ -500,7 +490,6 @@ fn bad_first_run_answers_are_refused_and_the_flow_ends_where_it_is_told() {
         ("language", json!("xx")),
         ("comes_from", json!("vi")),
         ("theme", json!("blue")),
-        ("update_check", json!(3)),
         ("nope", json!(1)),
     ] {
         assert!(
@@ -1757,16 +1746,10 @@ fn quick_switches_validate_and_persist() {
         "settings.set",
         json!({"key": "language", "value": "en"}),
     );
-    done(
-        &mut shell,
-        "settings.set",
-        json!({"key": "update_check", "value": "on"}),
-    );
     for (key, value) in [
         ("keymap", json!("emacs")),
         ("theme", json!(1)),
         ("language", json!("xx")),
-        ("update_check", json!("maybe")),
         ("bogus", json!(1)),
     ] {
         assert!(
@@ -1784,9 +1767,7 @@ fn quick_switches_validate_and_persist() {
     let again = tmp.shell();
     assert_eq!(again.settings().keymap, "kicad");
     assert_eq!(again.settings().theme, "light");
-    assert!(again.settings().update_check);
     // The describe text shows the quick switches and the privacy line of the start page.
-    // The stored setting stays, unused: this version has no update check.
     let text = again.describe();
     assert!(text.contains("quick \"Keymap\": \"KiCad-like\""), "{text}");
     assert!(
@@ -1834,13 +1815,8 @@ fn no_uuid_reaches_the_describe_text_and_a_selection_prints_an_alias() {
         texts.push(shell.describe());
         let _ = run(&mut shell, "first_run.next", json!({}));
     }
-    // The privacy step with the opt-in on.
+    // The privacy step.
     done(&mut shell, "help.first_run", json!({"step": "privacy"}));
-    done(
-        &mut shell,
-        "first_run.set",
-        json!({"field": "update_check", "value": true}),
-    );
     texts.push(shell.describe());
     done(
         &mut shell,

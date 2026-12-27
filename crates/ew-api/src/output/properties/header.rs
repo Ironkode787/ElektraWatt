@@ -213,15 +213,6 @@ impl Session {
                 None => format!("{items} items"),
             },
         };
-        let subtitle = device.and_then(|d| {
-            q.devices().get(d).map(|dev| {
-                ml_text(
-                    &serde_json::to_value(&dev.function_text).unwrap_or(Value::Null),
-                    source,
-                )
-            })
-        });
-        let subtitle = subtitle.filter(|s| !s.is_empty());
         let location = device.and_then(|d| main_location(q, d));
         // The open findings of the online scheme (the project's `active_scheme`, else `drafting`) on the
         // sheet's records or pages.
@@ -316,7 +307,6 @@ impl Session {
             title_text,
             items,
             kinds: kinds.into_iter().map(|(k, n)| (k.name().to_owned(), n)).collect(),
-            subtitle,
             location,
             findings: findings.into_iter().map(|(_, _, c)| c).collect(),
             filter,

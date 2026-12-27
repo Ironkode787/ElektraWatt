@@ -258,7 +258,6 @@ fn the_first_run_flow_is_scripted_and_leaves_its_answers_in_the_settings() {
             ("first_run.next", json!({})),
             ("first_run.set", json!({"field": "comes_from", "value": "qet"})),
             ("first_run.next", json!({})),
-            ("first_run.set", json!({"field": "update_check", "value": false})),
             ("first_run.next", json!({})),
             ("first_run.set", json!({"field": "theme", "value": "light"})),
             ("first_run.set", json!({"field": "ui_scale", "value": 1.25})),
@@ -269,13 +268,13 @@ fn the_first_run_flow_is_scripted_and_leaves_its_answers_in_the_settings() {
         ],
     );
     assert!(describe(&steps[1]).contains("first run \"Welcome to ElektraWatt\": step 1 of 4 \"Language\""));
-    assert!(describe(&steps[11]).contains("step 4 of 4 \"Appearance\""));
-    assert!(describe(&steps[11]).contains("button \"Done\""));
+    assert!(describe(&steps[10]).contains("step 4 of 4 \"Appearance\""));
+    assert!(describe(&steps[10]).contains("button \"Done\""));
     // Done ends the flow on the start page, which asks what to do first.
     assert!(
-        describe(&steps[13]).contains("\nstart page\n"),
+        describe(&steps[12]).contains("\nstart page\n"),
         "{}",
-        describe(&steps[13])
+        describe(&steps[12])
     );
     let settings = read(&tmp.path("config"), "settings.toml");
     for needle in [
@@ -283,7 +282,6 @@ fn the_first_run_flow_is_scripted_and_leaves_its_answers_in_the_settings() {
         "comes_from = \"qet\"",
         "theme = \"light\"",
         "ui_scale = 1.25",
-        "update_check = false",
         "keymap = \"ew\"",
     ] {
         assert!(settings.contains(needle), "{needle}\n{settings}");

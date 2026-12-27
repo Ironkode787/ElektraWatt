@@ -120,7 +120,6 @@ fn the_quick_switches_and_the_privacy_link_change_settings() {
     );
     assert!(h.query_by_role(egui::Role::CheckBox).is_none());
     let _ = h.get_by_label("Privacy (PRIVACY.md)");
-    assert!(!h.state().shell().settings().update_check);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -145,10 +144,6 @@ fn the_first_run_flow_walks_its_steps_and_ends_on_the_start_page() {
     h.get_by_label("Skip").click();
     settle(&mut h);
     assert!(h.query_by_label_contains("3 / 4: Privacy").is_some());
-    assert!(
-        !h.state().shell().settings().update_check,
-        "off until the user says otherwise"
-    );
     h.get_by_label("Next").click();
     settle(&mut h);
     h.get_by_label("Dark").click();

@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The first-run flow (UX/UI doc 16 section 9.1, FR-UI-030): language, what the user
-//! comes from, the privacy choice and the appearance; its last step ends with Done, and the start page, on its first
+//! comes from, the privacy note and the appearance; its last step ends with Done, and the start page, on its first
 //! start, asks what to do first. Every step can be skipped; Help, First-run setup runs it again. The flow works offline
 //! and opens no connection (NFR-PRIV-01).
 //!
-//! The answers are settings (`language`, `comes_from`, `update_check`, `theme`, `ui_scale`) written as they are
+//! The answers are settings (`language`, `comes_from`, `theme`, `ui_scale`) written as they are
 //! given; the flow itself holds only the step. The keymap preset follows the second answer: KiCad users get the
 //! KiCad-like preset, everyone else the EW preset (doc 16 section 9.1, step 2).
 

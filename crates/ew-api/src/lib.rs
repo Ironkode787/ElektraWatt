@@ -2122,8 +2122,8 @@ impl Session {
     /// [`SaveError`]; without a project directory, [`SaveError::ReadOnly`] with
     /// [`ReadOnlyReason::Requested`]. After the commit point of this
     /// save ([`SaveError::Incomplete`] of a generation above the one before the call) the generation is
-    /// decided: the session counts as saved and the store completes the save by roll-forward
-    /// ([`Session::retry_save`]). Every other error, [`SaveError::PendingIncomplete`] (an earlier save is
+    /// decided: the session counts as saved and the store completes the save by roll-forward (at the next save or the
+    /// next open). Every other error, [`SaveError::PendingIncomplete`] (an earlier save is
     /// still incomplete) included, wrote nothing of this model: the session stays dirty and keeps its dirty
     /// set for the next save.
     ///
@@ -2194,18 +2194,6 @@ impl Session {
         let before = self.engine.model().clone();
         if self.engine.stamp_edited(today) {
             self.committed(&before, "fields.set");
-        }
-    }
-
-    /// Completes an incomplete save (doc 05 §5.4: the caller retries every 5 s).
-    ///
-    /// # Errors
-    ///
-    /// [`SaveError::Incomplete`] while the roll-forward still fails.
-    pub fn retry_save(&mut self) -> Result<Option<u64>, SaveError> {
-        match &mut self.persistence {
-            Some(p) => p.store.retry_pending(),
-            None => Ok(None),
         }
     }
 

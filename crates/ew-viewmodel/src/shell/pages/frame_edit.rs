@@ -634,10 +634,6 @@ impl Area<State> {
                 } else {
                     cell.printed.clone()
                 };
-                header.subtitle = Some(strings::format_count(
-                    crate::count_key!("frame-cell-where"),
-                    facts.block_pages.len(),
-                ));
                 let label = item
                     .get("label")
                     .map(|l| label_text(l, facts.language.as_deref()))
@@ -710,10 +706,6 @@ impl Area<State> {
             }
             FrameChoice::Rulers => {
                 header.title = text(key!("frame-row-rulers"));
-                header.subtitle = Some(strings::format_count(
-                    crate::count_key!("frame-pages"),
-                    facts.frame_pages.len(),
-                ));
                 let typed =
                     |key: &str,
                      label: crate::strings::Key<'static>,
@@ -724,10 +716,6 @@ impl Area<State> {
             }
             FrameChoice::Frame => {
                 header.title = text(key!("frame-title"));
-                header.subtitle = Some(strings::format_count(
-                    crate::count_key!("frame-pages"),
-                    facts.frame_pages.len(),
-                ));
                 let sheet = &facts.frame_item["sheet"];
                 let mm = |v: &Value| self.frame_mm(v.as_i64().unwrap_or(0));
                 let own = facts.block.is_some() && facts.block != facts.shared_block;

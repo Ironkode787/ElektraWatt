@@ -90,10 +90,6 @@ pub struct FrameFacts {
     /// The title block the project's frame defaults share: the block of the frame a page of this page's type prints on
     /// without a frame of its own.
     pub shared_block: Option<Uuid>,
-    /// The folio labels of the pages that print the frame, in page order.
-    pub frame_pages: Vec<String>,
-    /// The folio labels of the pages that print the title block, by any frame, in page order.
-    pub block_pages: Vec<String>,
     /// The title block's cells.
     pub cells: Vec<FrameCell>,
     /// The title block's lines between its cells, in `FormDef::cell_edges` order.
@@ -221,23 +217,6 @@ impl Session {
                     .collect()
             })
             .unwrap_or_default();
-        // The pages of the order that print the frame, and those whose frame names the block.
-        let mut frame_pages = Vec::new();
-        let mut block_pages = Vec::new();
-        for e in &order.entries {
-            let Some(f) = page_frame_form(&q, &e.page) else {
-                continue;
-            };
-            if f == frame_id {
-                frame_pages.push(e.folio.clone());
-            }
-            let names_block = block
-                .as_ref()
-                .is_some_and(|(b, _)| q.forms().get(f).is_some_and(|c| c.item.title_block == Some(*b)));
-            if names_block {
-                block_pages.push(e.folio.clone());
-            }
-        }
         // A first change of the block forks it and each frame that names it and is not the project's own, in copy ID
         // order (as `form.edit` takes them).
         // The forks a first change takes, by `form.edit`'s and `frame.set_grid`'s one rule.
@@ -289,8 +268,6 @@ impl Session {
             block_forks,
             frame_forks,
             grid_forks,
-            frame_pages,
-            block_pages,
             cells,
             lines: hits
                 .lines

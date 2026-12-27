@@ -330,7 +330,7 @@ fn a_reader_waits_for_a_save_in_progress_and_reads_the_saved_generation() {
             .recv_timeout(Duration::from_secs(60))
             .expect("the reader waits behind the save in progress");
         vfs.hold(&manifest, 0);
-        assert_eq!(writer.retry_save().expect("the save completes"), Some(2));
+        writer.save().expect("the next save completes it");
         go.send(()).unwrap();
         read.join().unwrap()
     });

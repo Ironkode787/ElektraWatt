@@ -25,8 +25,8 @@ flowchart LR
   sandbox it makes no connection attempt (FR-UI-030).
 
 The four steps are as drawn, each skippable, and Help ▸
-First-run setup reruns them. The answers are settings written as given (`language`, `comes_from`, `update_check`,
-`theme`, `ui_scale`); step 2 sets the keymap preset (KiCad-like for KiCad users, EW otherwise); the flow opens no
+First-run setup reruns them. The answers are settings written as given (`language`, `comes_from`, `theme`,
+`ui_scale`); step 2 sets the keymap preset (KiCad-like for KiCad users, EW otherwise); the flow opens no
 connection. **The flow asks no "where to start" of its own.** Its last step ends with Done, and what follows is
 the start page, which on a first start says what to do first (the sample project, the first tutorial, a project of
 one's own) and offers the template for the company in its card (§3.7): one place asks the question, and it is
@@ -37,7 +37,7 @@ Step 3 says "ElektraWatt makes no network connection by itself.
 This version has no update check and sends no crash reports." and has no update-check box: the **Privacy
 (PRIVACY.md)** button, the About dialog's (§3.9), is its one control, and `ui.describe` lists it under the step's text.
 The step opens no connection by itself: the click is the user's action and the application sends nothing
-(NFR-PRIV-01). The `update_check` setting stays stored and unused until 1.0; `first_run.set` takes it.
+(NFR-PRIV-01).
 
 ### 9.2 Company-standard wizard
 

@@ -44,15 +44,6 @@ pub(in crate::shell::start) struct OnboardingState {
     pub(in crate::shell::start) wizard: Option<Wizard>,
 }
 
-fn bool_value(v: &Value) -> Option<bool> {
-    match v {
-        Value::Bool(b) => Some(*b),
-        Value::String(s) if s == "on" => Some(true),
-        Value::String(s) if s == "off" => Some(false),
-        _ => None,
-    }
-}
-
 /// Whether `field` is one of the wizard's.
 fn in_wizard(field: &Field) -> bool {
     matches!(field, Field::WizardText { .. } | Field::WizardColour { .. })
@@ -111,10 +102,6 @@ impl Area<State> {
                     Some("") => String::new(),
                     _ => choice(&ORIGINS)?,
                 }
-            }
-            "update_check" => {
-                self.settings.update_check =
-                    bool_value(value).ok_or_else(|| failed(key!("error-bad-param"), &["value"]))?;
             }
             // The template new projects start from; a folder not in the list joins it.
             "basic_project" => {

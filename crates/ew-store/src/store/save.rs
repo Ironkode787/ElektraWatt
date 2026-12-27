@@ -485,7 +485,7 @@ impl Store {
         Ok(())
     }
 
-    /// Completes a save that passed its commit point (doc 05 §5.4: retried every 5 s by the caller).
+    /// Completes a save that passed its commit point (doc 05 §5.4); the next save does it first.
     ///
     /// # Errors
     ///

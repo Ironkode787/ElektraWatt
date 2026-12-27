@@ -100,8 +100,6 @@ pub struct SheetHeader {
     pub items: usize,
     /// The selected records per kind, in kind order.
     pub kinds: Vec<(String, usize)>,
-    /// The device's function text.
-    pub subtitle: Option<String>,
     /// The main representation's folio and anchor cell (`102-B6`).
     pub location: Option<String>,
     /// The open findings of the drafting scheme on the sheet's records.

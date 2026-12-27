@@ -124,7 +124,7 @@ a display.
 
 | Data | Location | Format | Notes |
 |---|---|---|---|
-| User settings: UI language, theme, scale, minimum font size, reduce motion, keymap preset, first-run answers, update-check opt-in, recent projects, default basic project, user display name | OS configuration directory, `elektrawatt/settings.toml` | TOML with `version` | Unknown keys preserved; an unreadable file yields defaults, a `.bad-<n>` copy and a banner (FR-UI-049) |
+| User settings: UI language, theme, scale, minimum font size, reduce motion, keymap preset, first-run answers, recent projects, default basic project, user display name | OS configuration directory, `elektrawatt/settings.toml` | TOML with `version` | Unknown keys preserved; an unreadable file yields defaults, a `.bad-<n>` copy and a banner (FR-UI-049) |
 | Keymap | `elektrawatt/keymap.toml` beside `settings.toml`, over the preset the `keymap` setting names | TOML (§4.4) | Import and export (FR-UI-013). A refused file is copied to `keymap.toml.bad-<n>` once: a copy that already holds the same bytes is named instead of a new one, and the banner reads "The keymap file was refused: it is not valid TOML. The EW preset applies; the file was kept as keymap.toml.bad-1." |
 | Workspaces | `elektrawatt/workspaces/<name>.json` | JSON `ew.workspace/1`: a toolkit-neutral tree of panes, tab groups and splits with integer shares, members sorted, no floating point, so a layout saved twice is the same bytes; `ew-ui` converts it to and from egui_tiles (the serialised egui_tiles tree keeps its tiles in a hash map and would tie a user file to one toolkit) | FR-UI-002 |
 | Per-project view state: open tabs, viewport per page, jump history (last 50), last selection, navigator expansion and filters, table column layouts, active workspace, highlight sets | `<name>.ew/.ew/u-<hash>/view.json`, `<hash>` from `user@host` ([05](05-project-format-and-persistence.md) §1) | JSON | git-ignored; per user, so users of a shared folder do not overwrite each other; never project data (FR-UI-033) |
@@ -452,8 +452,7 @@ basic) shows a band under the command bar, "You are editing the company standard
 title bar says Company standard:, and it is never a recent project. The window says **company standard** everywhere;
 Dutch **bedrijfsstandaard**.
 
-The privacy line reads "This version has no update check", in `type.small` and `color.text.tertiary`, whatever the
-stored `update_check` setting says (it stays, unused, until 1.0). The About dialog says "This version has no update
+The privacy line reads "This version has no update check", in `type.small` and `color.text.tertiary`. The About dialog says "This version has no update
 check and sends no crash reports."
 
 ### 3.8 Projects, instances and windows

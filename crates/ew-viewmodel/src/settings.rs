@@ -7,7 +7,7 @@
 //! in milliseconds since the epoch; at most [`MAX_RECENT`], most recent first, no duplicates; the list of paths
 //! `recent_projects` of an older file is read once in its place and no longer written), `ui_scale` (one
 //! of [`UI_SCALES`]) and, since part 2, the first-run answers and quick switches: `first_run_done`, `language`,
-//! `keymap`, `theme`, `density`, `comes_from`, `update_check` (an opt-in, off by default, NFR-PRIV-03), the templates
+//! `keymap`, `theme`, `density`, `comes_from`, the templates
 //! `[[templates]]` (each `dir` and `name`, FR-PRJ-009) with the one new projects start from, `basic_project` (the
 //! key of one template path before the list; such a file loads as a list of that one), the active workspace
 //! `workspace` (FR-UI-002) and
@@ -128,8 +128,6 @@ pub struct Settings {
     pub density: String,
     /// What the user comes from, one of [`ORIGINS`], or empty.
     pub comes_from: String,
-    /// The update-check opt-in (off by default; this version has no update check, NFR-PRIV-03).
-    pub update_check: bool,
     /// The template new projects start from (a project directory of [`Settings::templates`]), if the user chose one
     /// (FR-PRJ-009).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -229,7 +227,6 @@ impl Default for Settings {
             theme: THEMES[0].to_owned(),
             density: DENSITIES[0].to_owned(),
             comes_from: String::new(),
-            update_check: false,
             basic_project: None,
             templates: Vec::new(),
             workspace: DEFAULT_WORKSPACE.to_owned(),
@@ -1192,7 +1189,7 @@ mod tests {
             written,
             "canvas_backend = \"auto\"\ncomes_from = \"\"\ndensity = \"comfortable\"\nfirst_run_done = false\n\
             keymap = \"ew\"\nlanguage = \"nl\"\nreduce_motion = true\n\
-            theme = \"system\"\ntips_seen = [\"wheel\"]\nui_scale = 1.0\nupdate_check = false\nversion = 1\n\
+            theme = \"system\"\ntips_seen = [\"wheel\"]\nui_scale = 1.0\nversion = 1\n\
             workspace = \"Schematic\"\nzzz = \"later\"\n\n[future]\nkey = 3\n\n[parts]\nfavourites = [\"a/1\", \"b/2\"]\n\
             keep = 1\n\n[properties]\nnote = \"x\"\ntoggled = [\"device/a\", \"device/z\"]\n\n[[recent]]\n\
             path = \"b\"\n\n[[recent]]\npath = \"a\"\n\n[[templates]]\n\
@@ -1221,7 +1218,6 @@ mod tests {
             theme: "dark".to_owned(),
             density: "compact".to_owned(),
             comes_from: "eplan".to_owned(),
-            update_check: true,
             basic_project: Some("/w/t.ew".to_owned()),
             templates: vec![TemplateEntry::new(
                 "/w/t.ew".to_owned(),
@@ -1260,7 +1256,7 @@ mod tests {
             keymap = \"kicad\"\nlanguage = \"nl\"\nmin_font_pt = 14\n\
             reduce_motion = false\nshop_stock = [\"c/3\"]\nsymbol_drawing_grid = 1\nsymbol_last_kind = \"ew.fn.coil\"\nsymbol_snap = false\n\
             symbols_recent = [\"library:l:s\"]\nsymbols_scope = \"mine\"\nterminal_spacing = 4\ntheme = \"dark\"\n\
-            tips = false\ntips_seen = [\"wheel\"]\nui_scale = 1.25\nupdate_check = true\nversion = 1\n\
+            tips = false\ntips_seen = [\"wheel\"]\nui_scale = 1.25\nversion = 1\n\
             wheel_scrolls = true\nworkspace = \"PLC\"\n\n[parts]\nfavourites = [\"a/1\"]\nrecent = [\"b/2\"]\n\n\
             [properties]\nshow_advanced = true\ntoggled = [\"device/structure\"]\n\n[[recent]]\n\
             opened_ms = 1767225600000\npath = \"/w/a.ew\"\n\n[[recent]]\npath = \"/w/b.ew\"\n\n[[templates]]\n\
@@ -1275,7 +1271,8 @@ mod tests {
         let dir = temp_dir("roundtrip");
         std::fs::write(
             dir.join(FILE_NAME),
-            "version = 1\nzzz = \"later\"\nrecent_projects = [\"a\", \"b\"]\nui_scale = 1.5\n\n[future]\nkey = 3\n",
+            "version = 1\nzzz = \"later\"\nrecent_projects = [\"a\", \"b\"]\nui_scale = 1.5\nupdate_check = false\n\n\
+            [future]\nkey = 3\n",
         )
         .unwrap();
         let loaded = Settings::load(&dir);
@@ -1286,6 +1283,7 @@ mod tests {
         loaded.settings.save(&dir).unwrap();
         let text = std::fs::read_to_string(dir.join(FILE_NAME)).unwrap();
         assert!(text.contains("zzz = \"later\""), "{text}");
+        assert!(text.contains("update_check = false"), "{text}");
         assert!(text.contains("[future]"), "{text}");
         assert!(text.contains("key = 3"), "{text}");
         let again = Settings::load(&dir);
@@ -1443,14 +1441,10 @@ mod tests {
     fn the_part_two_keys_round_trip_and_fall_back_to_their_defaults() {
         let dir = temp_dir("part2");
         let defaults = Settings::default();
-        assert!(
-            !defaults.first_run_done && !defaults.update_check,
-            "opt-in and not yet run"
-        );
+        assert!(!defaults.first_run_done, "not yet run");
         assert_eq!(defaults.workspace, DEFAULT_WORKSPACE);
         let s = Settings {
             first_run_done: true,
-            update_check: true,
             keymap: "kicad".to_owned(),
             theme: "dark".to_owned(),
             comes_from: "qet".to_owned(),
@@ -1497,7 +1491,6 @@ mod tests {
         // A key of the wrong type makes the file bad, like the older keys.
         for text in [
             "first_run_done = \"yes\"\n",
-            "update_check = 1\n",
             "language = 3\n",
             "basic_project = true\n",
         ] {

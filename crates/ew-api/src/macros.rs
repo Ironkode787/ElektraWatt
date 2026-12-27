@@ -17,7 +17,7 @@ use ew_derive::{DeviceTag, Q};
 use ew_ids::{Id, Uuid, v5};
 use ew_mltext::{Ident, MlText};
 use ew_schema::{
-    Device, Endpoint, Function, Kind, LibCopy, LibDocument, LibRef, MacroDef, MacroKind, MacroVariant, Page,
+    Device, Function, Kind, LibCopy, LibDocument, LibRef, MacroDef, MacroKind, MacroVariant, Page,
     PlaceholderGroup, Record, Representation, StructureAssignment, ValueSet, VarDef, VarType,
 };
 use ew_units::Pt2;
@@ -71,11 +71,6 @@ pub struct SavedMacro {
     pub copy: Uuid,
     /// The version written: 1.0.0, or the next minor version of the key's item.
     pub version: String,
-    /// The open ends: the connection points of connections to records outside the scope, which the macro drops
-    /// (`-102G1:1`), in text order.
-    pub open_ends: Vec<String>,
-    /// The closure references no installed library holds: the macro inserts only into a project that holds them.
-    pub unresolved: Vec<LibRef>,
     /// The library write.
     pub write: library::WriteReport,
 }
@@ -390,42 +385,11 @@ impl Session {
         Ok((fragment, pages))
     }
 
-    /// The open ends of a fragment: the CPs of the project's connections that end at a function of the fragment but
-    /// are not in it, as `<tag>:<cp index>`, sorted.
-    fn open_ends(&self, q: &Q, fragment: &Fragment) -> Vec<String> {
-        let locals = local_kinds(fragment);
-        let functions: BTreeSet<Id<Function>> = locals
-            .iter()
-            .filter(|(_, k)| **k == Kind::Function)
-            .map(|(id, _)| Id::from_uuid(*id))
-            .collect();
-        let mut out = BTreeSet::new();
-        for (id, c) in q.connections().iter() {
-            if locals.contains_key(&id.as_uuid()) {
-                continue;
-            }
-            for e in [&c.a, &c.b] {
-                if let Endpoint::Cp(f, idx) = e
-                    && functions.contains(f)
-                {
-                    let tag = q
-                        .functions()
-                        .get(*f)
-                        .and_then(|func| func.device)
-                        .and_then(|d| q.get::<DeviceTag>(d).as_ref().as_ref().map(|t| t.full.clone()))
-                        .unwrap_or_else(|| f.to_string());
-                    out.insert(format!("{tag}:{idx}"));
-                }
-            }
-        }
-        out.into_iter().collect()
-    }
-
     /// Saves a selection or pages as a macro into the writable library `target` (doc 07 §3.5, FR-MAC-001,
     /// FR-MAC-002, FR-MAC-007): a library write, not a project command. The fragment keeps the source
     /// IDs as its local IDs; structure references equal to the source page's are cleared (page-relative: the records
     /// inherit the target page's structure); frozen tags are cleared unless kept; connections to records outside the
-    /// scope are dropped and their CPs listed; the closure's library copies become references (`lib`, `^version`);
+    /// scope are dropped; the closure's library copies become references (`lib`, `^version`);
     /// the variables, groups and value sets are checked against the fragment and the field catalogue, and every
     /// value set is applied once to prove it. The item is `v5(target, "macro" ‖ key)` at 1.0.0, or the next minor
     /// version when the library holds the key; the licence is the library's. Equal inputs give an equal document.
@@ -454,7 +418,6 @@ impl Session {
         // project, and an end it left is named by what it is.
         fragment.names.clear();
         let q = self.query();
-        let open_ends = self.open_ends(&q, &fragment);
         // A macro names no cable: it drops cable marks and holds plain wires (unlike a clipboard cut, which keeps
         // cable core and bus-cable links for its paste).
         fragment.records.retain(|r| {
@@ -557,11 +520,6 @@ impl Session {
             }
         }
         lib.sort_by_key(|r| (r.library.as_uuid(), r.item.as_uuid()));
-        let unresolved: Vec<LibRef> = lib
-            .iter()
-            .filter(|r| self.libraries().resolve(r).is_err())
-            .cloned()
-            .collect();
         fragment.copies.clear();
         fragment.lib = lib;
         // Variables, groups, value sets.
@@ -710,8 +668,6 @@ impl Session {
             },
             copy: copy.as_uuid(),
             version,
-            open_ends,
-            unresolved,
             write,
         })
     }

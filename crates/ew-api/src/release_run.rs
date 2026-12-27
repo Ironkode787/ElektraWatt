@@ -130,7 +130,7 @@ pub struct Released {
     /// The git commit step's outcome and the tag, when the project lies in a worktree.
     pub git: Option<(Committed, String)>,
     /// Whether the stamp's save passed its commit point but did not complete: generation g+1 is decided and completes
-    /// by roll-forward ([`Session::retry_save`], or the next open).
+    /// by roll-forward (at the next save, or the next open).
     pub save_incomplete: bool,
     /// Whether the manifests the release wrote are marked `unstable` (an unreleased format): the front ends warn.
     pub unstable: bool,

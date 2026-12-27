@@ -92,7 +92,7 @@ sequenceDiagram
    `save-begin{gen, writes, removes}` (§8.1) and syncs the journal.
 6. **Renames:** each temp over its target, then a sync of the target directories other than the root. On Windows,
    `ERROR_SHARING_VIOLATION` and `ERROR_ACCESS_DENIED` (antivirus, indexer, sync client) are retried with backoff
-   10 … 1,000 ms. After that, EW reports "save incomplete" and retries the roll-forward (§5.3) every 5 s.
+   10 … 1,000 ms. After that, EW reports "save incomplete"; the next save, or the next open, completes the roll-forward (§5.3).
 7. **Manifest:** rename the intent over `manifest.json`, then sync the root. The renamed data files are durable
    before the manifest names the new generation: the earlier order "rename the manifest, then sync the
    directories" let, on file systems with per-directory sync (ext4, APFS), a durable manifest rename precede a
