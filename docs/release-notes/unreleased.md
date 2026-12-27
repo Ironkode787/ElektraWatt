@@ -176,4 +176,4 @@ change here.
 - behaviour-change: A new terminal strip with neither a location nor a cabinet placement now says in its Mount device row which page shows its first drawn terminal, or that its place is missing.
 - behaviour-change: A cylinder with a rod diameter of 0 (such as a rodless cylinder) now prints its size without `/0` (for example `25 × 300 mm`).
 - behaviour-change: EW-FL-014 and the tube list's Location change column now print "no location" ("geen locatie" in Dutch) for an end without a location instead of an empty place.
-- behaviour-change: On the starter single-acting cylinder symbol (`ew.iso.cylinder-single-acting`), the function text slot is moved right so a cylinder value without a function text stands clear of the port label and the cylinder's lower edge.
+- behaviour-change: On the starter single-acting cylinder symbol, a cylinder's size printed without a function text now stands clear of the port label and the cylinder's lower edge.
