@@ -121,7 +121,11 @@ pub(crate) fn chooser(
     let pane = PANE_WIDTH.min(ui.available_width() * 0.4);
     let list_width = ui.available_width() - pane - t.space_4;
     let height = crate::dialog::grown(t.size_row * 10.0, PART_LIST_SHARE, ctx.content_rect().height());
-    let columns = Columns::of(list_width, &t);
+    let columns = if ctx.content_rect().width() >= crate::parts_place::WIDE {
+        Columns::for_rows(ui, list_width, &t, c, n)
+    } else {
+        Columns::of(list_width, &t)
+    };
     let mut picked: Option<usize> = None;
     ui.horizontal_top(|ui| {
         ui.allocate_ui_with_layout(
@@ -419,6 +423,75 @@ impl Columns {
             x: [n, m, d, a, w, l],
             width,
         }
+    }
+
+    /// At wide windows, columns that would cut their cells take spare room from Description.
+    fn fitted(width: f32, t: &theme::Tokens, want: [f32; 6]) -> Columns {
+        let star = t.space_5;
+        let mut w = [150.0_f32, 90.0, 0.0, 80.0, 70.0, 120.0];
+        let fixed: f32 = w[0] + w[1] + w[3] + w[4] + w[5];
+        w[2] = (width - star - fixed).max(80.0);
+        let lack: [f32; 6] = std::array::from_fn(|k| if k == 2 { 0.0 } else { (want[k] - w[k]).max(0.0) });
+        let total_lack: f32 = lack.iter().sum();
+        let spare = (w[2] - want[2].max(80.0)).max(0.0);
+        let moved = spare.min(total_lack);
+        if moved > 0.0 {
+            w[2] -= moved;
+            for k in [0, 1, 3, 4, 5] {
+                if lack[k] > 0.0 {
+                    w[k] += moved * (lack[k] / total_lack);
+                }
+            }
+        }
+        let n = star;
+        let m = n + w[0];
+        let d = m + w[1];
+        let a = d + w[2];
+        let wr = a + w[3] + w[4] - t.space_3;
+        let l = a + w[3] + w[4];
+        Columns {
+            x: [n, m, d, a, wr, l],
+            width,
+        }
+    }
+
+    fn for_rows(ui: &Ui, width: f32, t: &theme::Tokens, c: &PartChooser, n: usize) -> Columns {
+        let measure = |text: &str, font: &egui::FontId| {
+            ui.painter()
+                .layout_no_wrap(text.to_owned(), font.clone(), theme::NONE)
+                .size()
+                .x
+                + t.space_2
+        };
+        let strong = theme::font(&t.type_body_strong);
+        let body = theme::font(&t.type_body);
+        let small = theme::font(&t.type_small);
+        let mut want = [
+            measure(strings::text(key!("part-choose-column-number")), &small),
+            measure(strings::text(key!("part-choose-column-maker")), &small),
+            measure(strings::text(key!("part-choose-column-description")), &small),
+            measure(strings::text(key!("part-choose-column-data")), &small),
+            measure(strings::text(key!("part-choose-column-width")), &small) + t.space_3,
+            measure(strings::text(key!("part-choose-column-lives")), &small),
+        ];
+        for o in c.offers.iter().take(n) {
+            let lives = if c.is_in_use(o) {
+                strings::text(key!("part-choose-in-use")).to_owned()
+            } else {
+                PartChooser::source(o)
+            };
+            want[0] = want[0].max(measure(&o.part_number, &strong));
+            want[1] = want[1].max(measure(&o.manufacturer, &body));
+            want[2] = want[2].max(measure(&o.description, &body));
+            if !o.data.is_empty() {
+                want[3] = want[3].max(measure(&o.data, &body));
+            }
+            if !o.width.is_empty() {
+                want[4] = want[4].max(measure(&o.width, &body) + t.space_3);
+            }
+            want[5] = want[5].max(measure(&lives, &small));
+        }
+        Self::fitted(width, t, want)
     }
 
     /// The headings over the list.
@@ -859,5 +932,20 @@ mod elide_tests {
         assert_eq!(elide_to("Contactor", 20.0, m), "Contactor");
         assert_eq!(elide_to("Contactor with coil", 8.0, m), "Contact\u{2026}");
         assert_eq!(elide_to("Contactor", 0.0, m), "\u{2026}");
+    }
+
+    #[test]
+    fn wide_part_dialog_gives_lives_room_from_description() {
+        let t = crate::theme::tokens(crate::theme::Theme::Light, crate::theme::Density::Comfortable);
+        let list_w = 1000.0_f32;
+        let lives_need = 165.0_f32;
+        let cols_1920 = super::Columns::of(list_w, &t);
+        assert_eq!(list_w - cols_1920.x[5], 120.0);
+        let cols_wide = super::Columns::fitted(list_w, &t, [150.0, 90.0, 220.0, 80.0, 70.0, lives_need]);
+        let lives_w = cols_wide.width - cols_wide.x[5];
+        assert!(
+            lives_w >= lives_need,
+            "expected lives column >= {lives_need}, got {lives_w}"
+        );
     }
 }

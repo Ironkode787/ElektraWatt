@@ -132,3 +132,4 @@ change here.
 - text-change: In Dutch, the search hint in Parts is shortened so it fits in the list column at 1920×1080 without being cut.
 - behaviour-change: Empty columns of the Terminal strips table start at the minimum column width and grow only to their headings or content, so later columns such as Bridge stay in view.
 - behaviour-change: On printed list pages such as the Dutch I/O list, multi-word column headers wrap onto two lines and empty columns yield width so tags and part numbers stay whole without adding extra pages.
+- behaviour-change: In Choose part at 2560×1440, columns such as Lives take spare room from Description instead of staying fixed and cutting their text.
