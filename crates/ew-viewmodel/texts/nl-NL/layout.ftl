@@ -487,8 +487,8 @@ reason-glands-no-diameter = { $p0 ->
        *[other] { $p0 } kabels die deze kast verlaten hebben geen buitendiameter op hun artikel.
     }
 reason-glands-none-seals = { $p0 ->
-        [one] 1 kabel die deze kast verlaat heeft een buitendiameter ({ $p1 } mm) waarvoor geen wartel in de werkvoorraad past.
-       *[other] { $p0 } kabels die deze kast verlaten hebben een buitendiameter waarvoor geen wartel in de werkvoorraad past.
+        [one] 1 kabel die deze kast verlaat heeft een buitendiameter ({ $p1 } mm) waarvoor geen wartel in de werkplaatsvoorraad past.
+       *[other] { $p0 } kabels die deze kast verlaten hebben een buitendiameter waarvoor geen wartel in de werkplaatsvoorraad past.
     }
 reason-glands-location-mismatch = Geen kabel verlaat deze kast. Elke kabel heeft beide einden in één locatie, of heeft een einde dat niet is aangesloten of op een apparaat zonder locatie zit. Stel de locatie in van de apparaten buiten de kast.
 reason-glands-all-located = Geen kabel verlaat deze kast. Elke kabel heeft beide einden in één locatie, of heeft een einde dat niet is aangesloten. Stel voor de apparaten buiten de kast een andere locatie in, bij Locatie in Eigenschappen.

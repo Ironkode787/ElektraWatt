@@ -76,7 +76,7 @@ en-GB = ["placeholder", "stand-in", "not known", "undecided", "TBD"]
 nl-NL = ["tijdelijk", "nog onbekend", "onbeslist"]
 [term.labels]
 en-GB = "Stand-in part"
-nl-NL = "Voorlopig artikel"
+nl-NL = "Tijdelijk artikel"
 [term.definition]
 en-GB = "A part whose type is not decided yet, named in a few words (Type not known yet…); the parts list shows it and the check reports it until a real part is chosen."
 nl-NL = "Een artikel waarvan het type nog niet vaststaat, in een paar woorden benoemd (Type nog onbekend…); de stuklijst toont het en de controle meldt het tot een echt artikel gekozen is."

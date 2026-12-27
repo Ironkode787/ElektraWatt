@@ -111,7 +111,7 @@ props-no = nee
 props-fluid-line = Slang ({ $p0 })
 props-wire-unnumbered = Draad zonder nummer
 props-neutral = Neutraal
-props-tag-proposal = { $p0 }. Gebruik { $p1 } om het te aanvaarden.
+props-tag-proposal = { $p0 }. Gebruik { $p1 } om het te accepteren.
 props-use-tag = { $p0 } gebruiken
 props-join-tag = Bij { $p0 } voegen
 props-join-proposal = { $p0 } bestaat. Als hulpcontact erbij voegen?
@@ -145,7 +145,7 @@ props-offer-on-output = { $p0 } op het tabblad Uitvoer
 props-ro-on-save = wordt ingevuld wanneer het project wordt opgeslagen
 titleblock-note-edited = { $p0 }: { $p1 }. Wordt ingevuld wanneer het project wordt opgeslagen.
 titleblock-note-edited-none = { $p0 }: wordt ingevuld wanneer het project wordt opgeslagen.
-props-tip-make-variable = Maakt van deze waarde een variabele van een macro. Elke waardeset van de macro heeft een eigen waarde, die wordt gebruikt als de macro wordt geplaatst (Opslaan als macro…). Gebruik voor een voorlopig artikel Type nog onbekend….
+props-tip-make-variable = Maakt van deze waarde een variabele van een macro. Elke waardeset van de macro heeft een eigen waarde, die wordt gebruikt als de macro wordt geplaatst (Opslaan als macro…). Gebruik voor een tijdelijk artikel Type nog onbekend….
 
 # Wat een apparaat is, onder de titel van Eigenschappen.
 props-what = { $p0 } · { $p1 }
@@ -191,7 +191,7 @@ text-styles-prints-tag-main = Kenmerken van apparaten bij symbolen, kabelkenmerk
 text-styles-prints-data-small = Functieteksten, artikelnummers, PLC-adressen, het type van een kabel
 text-styles-prints-cp-small = De nummers bij de aansluitpunten van een symbool, zoals 13 en A1
 text-styles-prints-pin = Pennen van stekkers, de datums in het titelblok
-text-styles-prints-xref-device = Contactbeelden, paginaverwijzingen, de vermelding in het titelblok
+text-styles-prints-xref-device = Contactbeelden, paginaverwijzingen, de mededeling in het titelblok
 text-styles-prints-marker = Draadnummers, de aders naast de markering van een kabel
 text-styles-prints-terminal = Het nummer naast elke klem van een klemmenstrook
 text-styles-prints-text-normal = Vrije teksten, tabelregels, de waarden van het titelblok

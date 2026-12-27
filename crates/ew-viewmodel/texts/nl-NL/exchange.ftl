@@ -197,7 +197,7 @@ eplan-continue = Doorgaan
 eplan-report-text = { $p0 } is een EPLAN-rapport. Het wordt geïmporteerd als een nieuw project zonder tekeningen.
 eplan-report-none = Geen koppeling past bij de kolommen van dit bestand. Koppel de kolommen zelf, of importeer het bestand als artikeltabel.
 eplan-report-devices = Importeren als apparatenlijst
-eplan-report-terminals = Importeren als klemmenplan
+eplan-report-terminals = Importeren als klemmenschema
 eplan-report-connections = Importeren als verbindingenlijst
 eplan-report-saved = { $p0 }, met uw opgeslagen koppeling
 eplan-report-map = De kolommen koppelen…
@@ -205,7 +205,7 @@ eplan-report-parts = Importeren als artikeltabel
 eplan-map-intro = Kies wat elke kolom van { $p0 } in het EPLAN-rapport is. De koppeling wordt bewaard voor het volgende bestand van dit rapport.
 eplan-map-list = Rapport
 eplan-target-devices = Apparatenlijst
-eplan-target-terminals = Klemmenplan
+eplan-target-terminals = Klemmenschema
 eplan-target-connections = Verbindingenlijst
 plc-count-addresses = { $p0 ->
         [one] 1 kanaaladres

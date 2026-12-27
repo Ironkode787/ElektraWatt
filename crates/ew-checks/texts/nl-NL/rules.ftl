@@ -581,7 +581,7 @@ rule-ew-fl-013 = { $form ->
 
 rule-ew-fl-014 = slang { $tube } gaat van { $from } naar { $to } zonder schotdoorvoer
     .title = Slang verlaat een locatie
-    .hint = Plaats een schotdoorvoer waar de slang de locatie verlaat, of aanvaard de overgang.
+    .hint = Plaats een schotdoorvoer waar de slang de locatie verlaat, of accepteer de overgang.
 
 rule-ew-fl-016 = { $form ->
         [estimate] slang { $tube } heeft een geschatte lengte van { DECIMAL($length) } m. Vul de lengte in waarop de slang wordt geknipt.

@@ -376,7 +376,7 @@ cell-reserved = gereserveerd
 cell-not-fitted = niet geplaatst
 cell-deactivated = gedeactiveerd
 cell-revision-open = open
-cell-revision-released = uitgegeven
+cell-revision-released = vrijgegeven
 cell-revision-withdrawn = ingetrokken
 
 ## Where a length, a cross-section or a colour comes from

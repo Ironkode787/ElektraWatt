@@ -881,7 +881,7 @@ wires-renumber-selection = De geselecteerde draden
 wires-renumber-page = Deze pagina, { $p0 }
 wires-renumber-project = Het hele project
 wires-renumber-typed = Ook de handmatig ingevoerde nummers
-wires-renumber-released = { $p0 } is met deze nummers uitgegeven. De markeringen in een gebouwde kast hebben dezelfde nummers. De aanpassingslijst toont elke draad die een nieuwe markering nodig heeft.
+wires-renumber-released = { $p0 } is met deze nummers vrijgegeven. De markeringen in een gebouwde kast hebben dezelfde nummers. De aanpassingslijst toont elke draad die een nieuwe markering nodig heeft.
 wires-renumber-per-potential = De pagina's tonen de code van elke potentiaal. De nummers die u hier wijzigt, zijn weer zichtbaar als Nummeren per potentiaal uit staat.
 wires-renumber-lead = { $p0 } van { $p1 } { $p1 ->
         [one] draadnummer
