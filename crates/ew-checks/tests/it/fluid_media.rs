@@ -877,3 +877,35 @@ fn ew_fl_016_reports_a_tube_by_estimate_or_without_its_length() {
         Vec::<String>::new()
     );
 }
+
+/// EW-FL-014 names an end without a location in words instead of leaving a blank between "from" and "to".
+#[test]
+fn ew_fl_014_names_an_end_without_a_location() {
+    const FLD: u128 = 0x672;
+    let mut fx = base();
+    fx.push(json!({"$k": "structure_node", "id": us(FLD), "aspect": "location", "code": "FLD"}));
+    part_of(&mut fx, SRC, "AS", 1, (ONE_DEF, ONE_SYM));
+    part_of(&mut fx, CYL, "M", 1, (CYL_DEF, CYL_SYM));
+    fx.rec_mut(&us(CYL))["structure"] = json!({"location": us(FLD)});
+    fx.conn(
+        0x4001,
+        P1,
+        at(SRC, 0),
+        at(CYL, 0),
+        &json!({"kind": {"fluid": {"tube": {"part": {"copy": us(TUBE_PART)}}}}}),
+    );
+    let m = fx.build();
+    let en = findings_of(&m, "EW-FL-014")
+        .into_iter()
+        .map(|f| f.message())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        en,
+        ["tube -1AS1:1 → -1M1:A crosses from no location to +FLD without a bulkhead"]
+    );
+    let nl = dutch(&m, "EW-FL-014");
+    assert_eq!(
+        nl,
+        ["slang -1AS1:1 → -1M1:A gaat van geen locatie naar +FLD zonder schotdoorvoer"]
+    );
+}

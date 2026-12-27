@@ -175,3 +175,4 @@ change here.
 - behaviour-change: The rework list no longer adds a Slide row for a rail-mounted device that only loses or gains a part size without moving.
 - behaviour-change: A new terminal strip with neither a location nor a cabinet placement now says in its Mount device row which page shows its first drawn terminal, or that its place is missing.
 - behaviour-change: A cylinder with a rod diameter of 0 (such as a rodless cylinder) now prints its size without `/0` (for example `25 × 300 mm`).
+- behaviour-change: EW-FL-014 and the tube list's Location change column now print "no location" ("geen locatie" in Dutch) for an end without a location instead of an empty place.

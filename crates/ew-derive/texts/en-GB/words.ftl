@@ -266,6 +266,7 @@ way-site-end = its end { $p0 } is outside the cabinet
 way-site-end-machine = its end { $p0 } is on the machine
 place-on-machine = on the machine
 place-the-machine = the machine
+place-no-location = no location
 placement-reaches = { $p0 } mm from the plate
 placement-reaches-room = { $p0 } mm from the plate, the closed door is at { $p1 } mm
 placement-depth-unknown = depth not known. The distance to the closed door is not checked.

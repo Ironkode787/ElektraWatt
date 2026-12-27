@@ -255,11 +255,16 @@ fn tube_row(q: &Q, columns: &[ColumnDef], r: &TubeRow) -> Row {
     put(columns, &mut cells, "fitting_b", fitting_cell(q, &r.to));
     if let Some([from, to]) = r.location_change(q) {
         let words = |p: TubePlace| match p {
+            TubePlace::In(location) if location.is_empty() => {
+                ew_l10n::TextArg::from(ew_derive::text!("place-no-location"))
+            }
             TubePlace::In(location) => location.into(),
             TubePlace::OnMachine => ew_l10n::TextArg::from(ew_derive::text!("place-on-machine")),
         };
         let cell = match (&from, &to) {
-            (TubePlace::In(a), TubePlace::In(b)) => Cell::ident(&format!("{a} → {b}")),
+            (TubePlace::In(a), TubePlace::In(b)) if !a.is_empty() && !b.is_empty() => {
+                Cell::ident(&format!("{a} → {b}"))
+            }
             _ => words_cell(&ew_derive::text::tube_ends(words(from), words(to))),
         };
         put(columns, &mut cells, "location", cell);

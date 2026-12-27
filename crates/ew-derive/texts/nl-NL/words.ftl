@@ -261,6 +261,7 @@ way-site-end = het eind { $p0 } zit buiten de kast
 way-site-end-machine = het eind { $p0 } zit op de machine
 place-on-machine = op de machine
 place-the-machine = de machine
+place-no-location = geen locatie
 placement-reaches = { $p0 } mm vanaf de montageplaat
 placement-reaches-room = { $p0 } mm vanaf de montageplaat, de gesloten deur staat op { $p1 } mm
 placement-depth-unknown = diepte niet bekend. De afstand tot de gesloten deur wordt niet gecontroleerd.

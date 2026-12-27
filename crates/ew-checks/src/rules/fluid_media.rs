@@ -1137,6 +1137,9 @@ impl Rule for LocationCrossing {
             .map(|(r, places)| {
                 let (text, text_nl) = tube_text(q, r);
                 let [from, to] = places.map(|p| match p {
+                    TubePlace::In(location) if location.is_empty() => {
+                        ew_derive::text!("place-no-location").into()
+                    }
                     TubePlace::In(location) => TextArg::from(location),
                     TubePlace::OnMachine => ew_derive::text!("place-the-machine").into(),
                 });

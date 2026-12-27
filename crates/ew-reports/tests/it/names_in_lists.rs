@@ -297,3 +297,55 @@ fn the_rework_list_names_the_devices_of_both_states_under_one_heading() {
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
+
+/// The tube list's Location change names an end without a location in words instead of printing an empty side.
+#[test]
+fn tube_list_names_an_end_without_a_location() {
+    let mut recs = sample();
+    let fld = recs
+        .1
+        .iter()
+        .find(|r| r["$k"] == "structure_node" && r["aspect"] == "location" && r["code"] == "FLD")
+        .map(|r| r["id"].clone())
+        .expect("a FLD location in the sample");
+    let m = model(&recs);
+    let q = Q::new(&m);
+    let tube = q
+        .get::<ew_derive::TubeRows>(())
+        .iter()
+        .find(|t| t.from.device.is_some() && t.to.device.is_some())
+        .cloned()
+        .expect("a tube between two devices in the sample");
+    let (from, to) = (
+        tube.from.device.expect("from device").as_uuid().to_string(),
+        tube.to.device.expect("to device").as_uuid().to_string(),
+    );
+    drop(q);
+    drop(m);
+    for r in &mut recs.1 {
+        let is_dev = r["$k"] == "device";
+        if is_dev && r["id"] == to {
+            r["structure"] = json!({"location": fld});
+        } else if (is_dev && r["id"] == from) || matches!(r["$k"].as_str(), Some("page" | "folio_section")) {
+            let obj = r.as_object_mut().expect("object");
+            obj.remove("structure");
+            if is_dev {
+                obj.remove("parent");
+            }
+        }
+    }
+    let m = model(&recs);
+    let q = Q::new(&m);
+    let set = project_rows(&q, &ReportKind::TubeList, None).expect("tube list rows");
+    let rows = printed(&q, &set, &RenderOptions::default());
+    let location = rows
+        .iter()
+        .find_map(|(_, cells)| {
+            cells
+                .iter()
+                .find(|(col, _)| col == "location")
+                .map(|(_, v)| v.as_str())
+        })
+        .expect("a tube row with a location change");
+    assert_eq!(location, "no location → +FLD");
+}
