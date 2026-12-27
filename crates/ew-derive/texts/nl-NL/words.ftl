@@ -714,8 +714,8 @@ part-range-order = Het minimale aantal posities, { $p0 }, is hoger dan het maxim
 part-range-no-count = Vul Posities in voordat u een bereik van posities invoert.
 part-range-leaves-out = Het artikel heeft { $p2 } posities. Dat valt buiten het bereik van { $p0 } tot { $p1 }. Kies een bereik waar dit aantal in valt.
 part-range-not-divided = Voor een bereik van posities moet elke positie evenveel uitgangen hebben. { $p0 } uitgangen zijn niet over { $p1 } posities te verdelen.
-part-range-not-solenoids = Voor een bereik van posities moet elke positie evenveel uitgangen hebben. { $p0 } uitgangen komen niet overeen met de spoelen van { $p1 } posities.
-part-range-pin = Bij { $p0 } posities heeft spoel { $p1 } stekkerpen { $p2 } nodig, maar de stekker heeft maar { $p3 } pennen.
+part-range-not-solenoids = Voor een bereik van posities moet elke positie evenveel uitgangen hebben. { $p0 } uitgangen komen niet overeen met de magneetspoelen van { $p1 } posities.
+part-range-pin = Bij { $p0 } posities heeft magneetspoel { $p1 } stekkerpen { $p2 } nodig, maar de stekker heeft maar { $p3 } pennen.
 
 ## Hoe een gat gemaakt wordt en wat het is (doc 13 §9.2)
 
