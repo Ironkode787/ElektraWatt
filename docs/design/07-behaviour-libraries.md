@@ -17,8 +17,7 @@ A chapter of [Symbols, parts and macros](07-symbols-parts-macros.md), whose tabl
 - Within a project a `LibRef{library, item, version_req}` resolves to the embedded copy of `(library, item)`.
   If that copy's version does not satisfy `version_req`, the embedding command stops and proposes "update from
   library" instead of embedding a second copy silently (§2.1, keeping two versions).
-- `library.embed` takes the
-  copies themselves; `ew-api`'s `embed_command` builds them from library references with their closure.
+- `library.embed` takes the copies themselves.
   `part.assign` carries the missing closure in its `copies` and embeds it in its own transaction, reusing a held copy
   of the same hash. The tables
   bootstrap and the parts import write one project-local manufacturer copy per manufacturer name, and part references

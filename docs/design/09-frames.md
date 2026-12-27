@@ -95,7 +95,7 @@ Every change is one undo step and prints at once, on the page in view and on eve
 of the columns and rows or of the title block's height waits for Apply (below).
 
 **A cell.** A click chooses a cell (Shift adds one, for Join); Properties shows it under its printed text ("Drawing:
-SAMPLE-E", "Title block cell · prints on every page"):
+SAMPLE-E"):
 
 - **Text**, its label, in the language the project prints in; the label's other languages under More. Double-clicking
   a cell (or pressing Enter on one chosen cell) opens a **structured cell editor** popover/dialog anchored to the cell
