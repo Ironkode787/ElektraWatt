@@ -159,12 +159,6 @@ fn stands_out(before: &Q, after: &Q, enclosure: Id<Enclosure>) -> Vec<crate::Tex
 }
 
 impl Session {
-    /// Whether the cabinet of the enclosure's device `device` stands apart from its part ([`cabinet_apart`]): its own
-    /// part chosen again then changes it.
-    pub fn cabinet_apart(&self, device: Uuid) -> bool {
-        cabinet_apart(&self.query(), Id::from_uuid(device))
-    }
-
     /// Giving the enclosure of device `device` (an enclosure's device, -UC1) the cabinet part `pick` (doc 12 §3.1): the
     /// `layout.enclosure.set_part` with what it embeds, and what its card says before Apply, read from a preview on a
     /// throwaway engine: the cabinet's own size where it changes, each surface whose size changes, what then no longer

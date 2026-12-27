@@ -445,16 +445,21 @@ impl Area<State> {
             }
             _ => None,
         });
-        // Whether the part in use chosen again changes something (a cabinet apart from its part), read as the project
-        // stands now.
-        let changes = (self.part_chooser()).is_some_and(|c| match (&c.target, &self.project) {
-            (PartTarget::Devices { devices, .. }, Some(p)) if c.in_use.is_some() && devices.len() == 1 => {
-                p.session.cabinet_apart(devices[0])
-            }
-            _ => false,
-        });
+        // Whether the part in use chosen again changes something, asked anew where the project has changed.
+        let asked = (self.project.as_ref()).map(|p| (p.epoch, p.session.world().rev.0));
+        let changes = (self.part_chooser())
+            .filter(|c| c.in_use_asked != asked)
+            .map(|c| {
+                (c.in_use.zip(self.project.as_ref())).is_some_and(|(copy, p)| {
+                    p.session
+                        .choosing_again_changes(&c.target, &ew_api::PartPick::Held(copy))
+                })
+            });
         if let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = &mut self.dialog {
-            c.in_use_changes = changes;
+            if let Some(changes) = changes {
+                c.in_use_changes = changes;
+                c.in_use_asked = asked;
+            }
             if let Some(tag) = tag
                 && c.tag.as_ref() != Some(&tag)
             {
@@ -634,9 +639,11 @@ impl Area<State> {
                 (what, word(&v.now), word(&v.then))
             })
             .collect();
-        // A part of another kind for a device's own part: offered as an added part instead (doc 07 §5.11).
+        // A part of another kind for a device's own part: offered as an added part instead (doc 07 §5.11). The part
+        // in use, chosen again, is not offered a second time.
         let add_instead = (!c.adds()
             && c.in_use.is_some()
+            && !c.is_in_use(offer)
             && offer.fit == Fit::Other
             && matches!(&c.target, PartTarget::Devices { devices, .. } if devices.len() == 1))
         .then(|| strings::format(key!("part-add-instead"), &[&tag]));
@@ -1244,6 +1251,7 @@ impl Area<State> {
             standing: 0,
             in_use,
             in_use_changes: false,
+            in_use_asked: None,
             notes: Vec::new(),
         };
         let out = self.open_dialog(Dialog::Parts(PartsDialog::PartChoose(Box::new(chooser))));

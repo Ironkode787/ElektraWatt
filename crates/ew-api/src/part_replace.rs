@@ -584,6 +584,15 @@ impl Session {
         })
     }
 
+    /// Whether choosing `pick`, the part in use, for `target` again changes anything: the command Replace would commit,
+    /// previewed. A cabinet apart from its part takes its sizes again, and a cable that lacks a core of its part takes it.
+    pub fn choosing_again_changes(&self, target: &PartTarget, pick: &PartPick) -> bool {
+        (self.replace_command(target, pick, false, &BTreeMap::new()))
+            .and_then(|(_, command, _)| self.preview_aside(&command).ok())
+            // A function told which piece of its part it is, and nothing else, changes nothing a person sees.
+            .is_some_and(|p| p.diff().changes.iter().any(|c| c.fields != ["template_entry"]))
+    }
+
     /// The preview of `command` on a throwaway engine over the project as it stands, with the shipped prevent rules: what
     /// the plans read, nothing committed.
     fn preview_aside(&self, command: &AnyCommand) -> Result<ew_commands::Preview, ew_commands::CmdError> {

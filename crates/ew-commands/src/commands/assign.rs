@@ -474,7 +474,6 @@ impl Command for AssignPart {
         let mut replaced = |d: Id<Device>, u: &PartUse| {
             let mut new = new_use(self.qty.unwrap_or(u.qty), u.added);
             if self.variant.is_none()
-                && u.part.copy != self.part
                 && let Some(v) = &u.part.variant
             {
                 if holds.contains(v.as_str()) {

@@ -197,7 +197,13 @@ fn the_line_under_a_part_says_what_let_it_stand() {
 fn the_part_in_use_changes_nothing() {
     let tmp = Tmp::new("part-sel-in-use");
     let mut s = writable(&tmp);
-    for (tag, part) in [("-102F1", "EW-GEN-MCB-1"), ("-UC1", "EW-GEN-ENC-1")] {
+    // -X1011:N is a terminal in its part's blue variant, which the part chosen again keeps.
+    let own = [
+        ("-102F1", "EW-GEN-MCB-1"),
+        ("-UC1", "EW-GEN-ENC-1"),
+        ("-X1011:N", "EW-GEN-TRM-1"),
+    ];
+    for (tag, part) in own {
         select(&mut s, tag);
         done(&mut s, "part.choose", json!({ "use": 0 }));
         let row = index_of(&s, part);
@@ -219,6 +225,55 @@ fn the_part_in_use_changes_nothing() {
         assert_eq!(steps(&s), before, "{tag}");
         done(&mut s, "ui.dismiss", json!({}));
     }
+}
+
+/// The part in use chosen again changes something where a cable lacks a core of it (EW-CORE-032 says so): its row is
+/// not greyed and Replace gives the cable the core, after which it changes nothing again. Before, the row was greyed as
+/// "-101W1 already has EW-GEN-CBL-17".
+#[test]
+fn the_part_in_use_gives_a_cable_the_core_it_lacks() {
+    let tmp = Tmp::new("part-sel-core");
+    let mut s = writable(&tmp);
+    let (tag, part) = ("-101W1", "EW-GEN-CBL-17");
+    let bk = |s: &mut ShellModel| {
+        done(s, "file.save", json!({}));
+        let (saved, _) =
+            ew_viewmodel::ew_api::Session::open_read_only(&tmp.sample_copy(), "test").expect("saved");
+        let q = saved.query();
+        (q.conductors().iter())
+            .find(|(_, c)| {
+                let cable = saved.device_tag(c.cable.as_uuid());
+                cable.as_deref() == Some(tag) && c.core.as_str() == "BK"
+            })
+            .map(|(id, _)| id.as_uuid().to_string())
+    };
+    let lacking = bk(&mut s).expect("the core BK");
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "edit.delete", "params": {"targets": [{"kind": "conductor", "id": lacking}]}}),
+    );
+    assert_eq!(bk(&mut s), None);
+    let choose = |s: &mut ShellModel| {
+        select(s, tag);
+        done(s, "part.choose", json!({ "use": 0 }));
+        let row = index_of(s, part);
+        done(s, "part.search", json!({ "row": row }));
+    };
+    choose(&mut s);
+    // The part it has is not offered as a second one beside it.
+    let words = s
+        .part_replace_words(index_of(&s, part) - 1)
+        .expect("the right side");
+    assert_eq!(words.add_instead, None);
+    done(&mut s, "part.pick", json!({}));
+    assert!(bk(&mut s).is_some(), "the core is back");
+    choose(&mut s);
+    assert_eq!(
+        lines(&s, "button \"Replace\""),
+        [format!("button \"Replace\" disabled: {tag} already has {part}")]
+    );
+    s.shutdown();
 }
 
 /// The dialog names its device as the project does while it is open: a script that re-tags -102F1 to -102F9 changes its

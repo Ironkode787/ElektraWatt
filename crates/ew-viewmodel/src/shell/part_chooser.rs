@@ -50,10 +50,11 @@ pub struct PartChooser {
     /// The copy the devices use now, its row first ("in use now"), greyed where it changes nothing
     /// ([`Self::already_has`]); `None` where no part is replaced.
     pub in_use: Option<Uuid>,
-    /// Whether that part chosen again changes something: a cabinet that stands apart from its part (doc 12 §2.8,
-    /// `ew_api::Session::cabinet_apart`), which Change its cabinet… gives that part's sizes. Read anew after every
-    /// action.
+    /// Whether that part chosen again changes something (`ew_api::Session::choosing_again_changes`): a cabinet that
+    /// stands apart from its part takes its sizes (doc 12 §2.8), a cable that lacks a core of its part takes it.
     pub in_use_changes: bool,
+    /// The project's epoch and revision [`Self::in_use_changes`] was asked at; `None` before it was.
+    pub in_use_asked: Option<(u64, u64)>,
     /// The line under each offer that lacks a value the part in use gives ([`ew_api::Session::offer_note`]), in the
     /// offers' order, worded where it is shown ([`Self::note`]).
     pub notes: Vec<Option<ew_api::Text>>,
