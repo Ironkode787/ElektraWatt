@@ -188,6 +188,19 @@ fn a_wire_without_a_number_is_titled_in_words() {
         s.property_sheet(&[bare.wire.as_uuid()]).header.title,
         ew_api::output::UNNUMBERED_WIRE
     );
+    // A cable core has no wire number either, yet it is titled by its cable and core (same as its Conductor).
+    let (core_conn, core_id) = s
+        .query()
+        .connections()
+        .iter()
+        .find_map(|(id, c)| match c.kind {
+            ew_schema::ConnectionKind::Core(core) => Some((id, core)),
+            _ => None,
+        })
+        .expect("a cable core connection in the sample");
+    let expected = s.property_sheet(&[core_id.as_uuid()]).header.title;
+    assert_ne!(expected, ew_api::output::UNNUMBERED_WIRE);
+    assert_eq!(s.property_sheet(&[core_conn.as_uuid()]).header.title, expected);
 }
 
 #[test]

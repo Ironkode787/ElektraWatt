@@ -46,24 +46,35 @@ pub(in crate::output) fn record_title(q: &Q, id: Uuid, source: Option<&str>) -> 
                 None => core.to_owned(),
             }
         }
-        // A fluid line has no wire number; it is named by its line kind ("drain line").
-        Kind::Connection => match json.pointer("/kind/fluid") {
-            // A bus line is named by its cable (it read `?`).
-            None if json.pointer("/kind/bus").is_some() => json
-                .pointer("/kind/bus/cable")
-                .and_then(Value::as_str)
-                .and_then(|c| Uuid::parse_str(c).ok())
-                .map_or_else(|| "bus line".to_owned(), |c| device_tag_text(q, Id::from_uuid(c))),
-            Some(fluid) => format!(
-                "{} line",
-                fluid
-                    .get("line_kind")
+        // A cable core by its cable's tag and core (`-1W1 BN`), a fluid line by its line kind ("drain line"), a bus line
+        // by its cable.
+        Kind::Connection => {
+            if let Some(ew_schema::ConnectionKind::Core(core)) =
+                q.connections().get(Id::from_uuid(id)).map(|c| &c.kind)
+                && let Some(title) = record_title(q, core.as_uuid(), source)
+            {
+                return Some(title);
+            }
+            match json.pointer("/kind/fluid") {
+                // A bus line is named by its cable (it read `?`).
+                None if json.pointer("/kind/bus").is_some() => json
+                    .pointer("/kind/bus/cable")
                     .and_then(Value::as_str)
-                    .unwrap_or("working")
-            ),
-            // An unnumbered wire in words, not `?`.
-            None => wire_number(q, Id::from_uuid(id)).unwrap_or_else(|| super::UNNUMBERED_WIRE.to_owned()),
-        },
+                    .and_then(|c| Uuid::parse_str(c).ok())
+                    .map_or_else(|| "bus line".to_owned(), |c| device_tag_text(q, Id::from_uuid(c))),
+                Some(fluid) => format!(
+                    "{} line",
+                    fluid
+                        .get("line_kind")
+                        .and_then(Value::as_str)
+                        .unwrap_or("working")
+                ),
+                // An unnumbered wire in words, not `?`.
+                None => {
+                    wire_number(q, Id::from_uuid(id)).unwrap_or_else(|| super::UNNUMBERED_WIRE.to_owned())
+                }
+            }
+        }
         // A layout record by its device's tag, its label or its words.
         k if crate::output::layout_edit::LAYOUT_KINDS.contains(&k) => {
             crate::output::layout_edit::layout_title(q, k, id)?
@@ -205,6 +216,12 @@ impl Session {
                 let number = r
                     .number
                     .clone()
+                    .or_else(|| {
+                        r.own().iter().find_map(|c| match q.connections().get(*c)?.kind {
+                            ew_schema::ConnectionKind::Core(core) => record_title(q, core.as_uuid(), source),
+                            _ => None,
+                        })
+                    })
                     .unwrap_or_else(|| super::UNNUMBERED_WIRE.to_owned());
                 format!("{number} · {a} → {b}")
             }
