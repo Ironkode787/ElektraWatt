@@ -153,3 +153,5 @@ change here.
 - text-change: An empty instrument list or PLC tag table is refused with "no header row found in the table".
 - text-change: The guide's page of a check rule no longer has the row "Pack content".
 - api-break: `rep.exchange_symbol` no longer takes `pin_map`. The connection points are matched as Change symbol… matches them. A script that passes it is refused.
+- api-break: A headless UI script can no longer send `image.pick`, `box.grip` or `toast.undo`, which no button, key or menu offered. Choose an image with `image.file`, drag a box grip with the pointer and undo with `edit.undo`. `first_run.set` and `settings.set` no longer take `update_check`.
+- text-change: The Image tool's hint asks for an image file. It asked for an image from the project, which nothing in the window could choose.
