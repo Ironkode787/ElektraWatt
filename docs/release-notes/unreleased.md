@@ -16,7 +16,7 @@ from this file on both branches. From then on a fix to a candidate writes its li
 change here.
 
 - text-change: The messages, reasons, refusals, notices, hints and help texts of the program, and the notes and words of the printed lists, are reworded in plain words in English and Dutch ("entered manually" for "typed by hand"); a script that compares the text of a message or a list cell must expect the new words.
-- text-change: The labels and titles of the part's sheet in Parts have plain words in English and Dutch ("Output voltage" for "Gives", "Manufacturer" for "Maker", "Related parts" for "Goes with it"), and messages that name a field use the new words; a script that compares these texts must expect them, and a parts table with an old column heading such as "Sold by" needs that column mapped by hand.
+- text-change: The labels and titles of the part's sheet in Parts have plain words in English and Dutch ("Output voltage" for "Gives", "Manufacturer" for "Maker", "Related parts" for "Goes with it"), and messages that name a field use the new words; a script that compares these texts must expect them. A parts table with the old column headings, such as "Sold by", still imports as before.
 - text-change: The labels and titles across the window take the trade's terms in English and Dutch ("Set function…" for "What it is…", "Mark incoming supply…" for "Supply comes in here…", "Custom rows" for "Rows of your own"); a script that compares these texts must expect them.
 - text-change: Command-line errors whose message ends in a full stop now write the outcome ("Nothing was saved.") as a sentence of its own instead of joining it with a semicolon.
 - text-change: Messages for displaced bindings, terminal parts without a folio, repeated reference labels, pasted wires left out, cabinet route notes and joined lists now read as whole sentences or comma-separated items without leading semicolons or colons.
@@ -59,9 +59,9 @@ change here.
 - behaviour-change: A PEN takes the green-yellow core of a cable, as a PE does. The Cable form greys a cable part that has no green-yellow core for it.
 - behaviour-change: Where two makers have a cable part of one number, the cable lists name the maker before the number. A number typed without its maker is refused with the makers' names. New cable type… comes back with the part just saved.
 - behaviour-change: A wire drawn straight between a 0 V point and an earth point is the bond also where one of them is known only by a name such as `PE-1`, `FE-2` or `0V1`. It made the two one potential. Opening an older project with such a wire can change its wire list, its order list, its potential overview and the size, colour, number and marker by potential of the wires on both sides, and EW-POT-002 can report a second bond.
-- behaviour-change: A potential or a terminal named `+24V`, `24 V`, `0 V`, `24V1` or `0V1` is read as the conductor it says. It was read as none. The form What comes in here fills its type and voltage, a wire of such a potential is offered the type, and such a terminal is proposed for the supply. A potential named `PE-0VDC` or `PE-N` is no longer read as an earth.
+- behaviour-change: A potential or a terminal named `+24V`, `24 V`, `0 V`, `24V1` or `0V1` is read as the conductor it says. It was read as none. The form Incoming supply fills its type and voltage, a wire of such a potential is offered the type, and such a terminal is proposed for the supply. A potential named `PE-0VDC` or `PE-N` is no longer read as an earth.
 - behaviour-change: Placing a part no longer joins a plus to a potential or an unwired interruption point named `0VDC` or `0V-2`, or to a potential typed M, or a neutral to a potential of 24 V DC. A placement asks the type of a potential, then its name. The Wire tool joins what is drawn as before.
-- behaviour-change: Comes from shows and offers each location as it prints, such as `+MA+UP` or `+Supply`. A code two locations share is refused, and so is a path that no location has. Changing only Device there on an infeed from `+MB+UP` no longer moves it to `+MA+UP`.
+- behaviour-change: Comes from shows and offers each location as it prints, such as `+MA+UP` or `+Supply`. A code two locations share is refused, and so is a path that no location has. Changing only Device at that location on an infeed from `+MB+UP` no longer moves it to `+MA+UP`.
 - api-break: `ip.supply_in` takes `location_node` for a location that stands, at any depth. `location` is now the code of a location at the top, made there where none has it.
 - behaviour-change: A typed number is read by the decimal mark of the project, or of the window for a part, a symbol or a new project. The other mark before exactly three digits, such as `1.500` where a comma is written, is no longer guessed. The program offers both readings or asks you to type the one you mean, for a length too. The mark's own there, such as `1,500`, is now read without a question. An actuator's Load typed `1.500` for 1500 N was stored as 1.5 N.
 - behaviour-change: New project and the size profile take a cross-section as Properties does, such as `.75` or `0,75mm²`, and no longer read `1,500` as 1.5.
@@ -71,7 +71,7 @@ change here.
 - behaviour-change: A wire colour is typed the same way everywhere, also as `GN+YE`, `groen-geel` or the colour profile's name. A new cable part with a core typed `green/yellow` was described `3X1.5` and is now `3G1.5`.
 - text-change: The Cable forms show a cable's length with the project's decimal mark, such as `1,275`.
 - text-change: The two readings of a number such as `1,500` are offered as `1.5` and `1500`, without the words decimal and thousands, which stayed English in a Dutch window.
-- behaviour-change: A pin's Gives takes `24,0 V` and `.5 V`.
+- behaviour-change: A pin's Output voltage takes `24,0 V` and `.5 V`.
 - behaviour-change: A window that writes a decimal comma shows the numbers in the symbol editor's Properties with a comma.
 - behaviour-change: Delete on a page in the Pages list names on its card the devices left on no other schematic page, cables and PLCs among them, and marks those that stand in a cabinet. A tick deletes them too, and the card says which device stays because another still needs it. The tick starts off, and the devices then stay in the project as before.
 - behaviour-change: Devices no longer says "not drawn" at a bus cable that a bus line on a page draws, and opening its row shows that page.
@@ -128,12 +128,12 @@ change here.
 - behaviour-change: In the Symbols shelf of Parts, a long symbol name ends with an ellipsis before the mark at the right instead of painting over it, and the whole name and description show under the pointer.
 - text-change: In Dutch, the search hint in Parts is shortened so it fits in the list column at 1920×1080 without being cut.
 - behaviour-change: Empty columns of the Terminal strips table start at the minimum column width and grow only to their headings or content, so later columns such as Bridge stay in view.
-- behaviour-change: In Choose part at 2560×1440, columns such as Lives take spare room from Description instead of staying fixed and cutting their text.
+- behaviour-change: In Choose part at 2560×1440, columns such as Stored in take spare room from Description instead of staying fixed and cutting their text.
 - behaviour-change: In Parts at 2560×1440, Connection points widens columns whose cell text, including drawn faces, would otherwise be cut.
-- behaviour-change: In Parts at 2560×1440, Comes with uses the full sheet cell width and widens choice cells so Dutch labels such as per klemmenstrook fit whole.
+- behaviour-change: In Parts at 2560×1440, the Accessory column uses the full sheet cell width and widens choice cells so Dutch labels such as per klemmenstrook fit whole.
 - behaviour-change: In Drive a cylinder… at 2560×1440, the two columns use the pane's width instead of stopping at 480 px each, so long choices such as Actuator have room.
-- behaviour-change: In a station view table at 2560×1440, columns such as Part and Gives take spare room from neighbours with shorter content.
-- behaviour-change: The Rows of your own… dialog grows to the preview dialog width at 2560×1440 instead of staying at the field-form width.
+- behaviour-change: In a station view table at 2560×1440, columns such as Part and Channels take spare room from neighbours with shorter content.
+- behaviour-change: The Custom rows… dialog grows to the preview dialog width at 2560×1440 instead of staying at the field-form width.
 - behaviour-change: An EPLAN list imported again gives a device numbered by page its own letter (`-101K1` is K, it was X).
 - behaviour-change: A PLC file letters a station or module numbered by page the same way (`-101A1` is A, it was K). One whose designation is only a place (`=A1+S1`) is named by its own name, it became `-S1`.
 - behaviour-change: A QElectroTech file imported again letters a label of several levels by its last level (`-K1-A` is A, it was K). A cable mark keeps the letter W.
