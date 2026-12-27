@@ -106,7 +106,7 @@ impl SymbolEditor {
             return strings::text(key!("parts-to-the-part"));
         }
         match &self.purpose {
-            Drawing::Page(_) => strings::text(key!("parts-back-without-it")),
+            Drawing::Page(_) => strings::text(key!("symbol-back-without-it")),
             Drawing::Piece(_) | Drawing::BusSymbol(_) => strings::text(key!("parts-to-the-part")),
             Drawing::Symbol => strings::text(key!("parts-back")),
         }

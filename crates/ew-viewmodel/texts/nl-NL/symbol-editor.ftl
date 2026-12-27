@@ -308,3 +308,4 @@ symbol-library-format-not-empty = De map “{ $p0 }” is niet leeg. Kies een le
 symbol-library-index = De zoekindex van de bibliotheek kon niet worden gelezen of opnieuw opgebouwd. Sluit eventuele andere ElektraWatt-vensters die dezelfde bibliotheekmap gebruiken en probeer het opnieuw, of verwijder het indexbestand in de cachemap.
 symbol-library-io = ElektraWatt kon de bibliotheek of de bijbehorende cachemap niet lezen of schrijven. Controleer of de map bestaat, niet vol is en of u schrijfrechten hebt, en probeer het opnieuw.
 symbol-piece-pins = Aansluitingen
+symbol-back-without-it = Terug zonder symbool

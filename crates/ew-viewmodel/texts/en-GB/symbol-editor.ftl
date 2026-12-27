@@ -311,3 +311,4 @@ symbol-library-format-not-empty = The folder “{ $p0 }” is not empty. Choose 
 symbol-library-index = The library search index could not be read or rebuilt. Close any other ElektraWatt window using the same library folder and try again, or remove the cached index file in the cache folder.
 symbol-library-io = ElektraWatt could not read or write the library or its cache folder. Check that the folder exists, is not full, and that you have permission to write to it, then try again.
 symbol-piece-pins = Pins
+symbol-back-without-it = Back without it
