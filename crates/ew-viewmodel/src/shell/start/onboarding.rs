@@ -363,6 +363,17 @@ impl Area<State> {
         self.state().onboarding.wizard.as_ref()
     }
 
+    /// Puts the wizard away for what takes the screen instead, a project opened or made, or Parts: finished or not,
+    /// its draft kept as Close keeps it.
+    pub(crate) fn put_wizard_away(&mut self) {
+        if self.wizard().is_none() {
+            return;
+        }
+        self.persist_draft();
+        self.state_mut().onboarding.wizard = None;
+        self.forget_typed(in_wizard);
+    }
+
     fn draft_path(&self) -> Option<PathBuf> {
         self.config.config_dir.as_ref().map(|d| d.join(DRAFT_FILE))
     }

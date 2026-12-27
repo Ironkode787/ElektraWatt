@@ -65,6 +65,10 @@ impl Whole {
         self.lens_mut::<start::State>()
             .finish_reimport(end, name, path, epoch)
     }
+    /// start's `put_wizard_away`.
+    pub(in crate::shell) fn put_wizard_away(&mut self) {
+        self.lens_mut::<start::State>().put_wizard_away()
+    }
     /// start's `close_project`.
     pub(in crate::shell) fn close_project(&mut self, leave: &Leave) {
         self.lens_mut::<start::State>().close_project(leave)

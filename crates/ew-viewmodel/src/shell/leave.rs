@@ -444,6 +444,7 @@ impl Whole {
 
     /// Makes `project` the open one.
     pub(in crate::shell) fn put_project(&mut self, leave: &Leave, project: Project) {
+        self.put_wizard_away();
         self.drop_waiting(leave);
         self.project = Some(project);
         self.sync_project_mark();

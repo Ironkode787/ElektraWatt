@@ -813,14 +813,15 @@ impl CommandBarHost {
                         pos2(rect.left(), tab_row.bottom()),
                         vec2(rect.width(), t.size_command_row),
                     );
-                    if shell.symbol_editor().is_some() {
+                    let parts = shell.screen() == ew_viewmodel::shell::Screen::Parts;
+                    if parts && shell.symbol_editor().is_some() {
                         ui.painter()
                             .rect_filled(row, theme::SQUARE, t.surface_panel.color32());
                         ui.scope_builder(
                             UiBuilder::new().max_rect(row.shrink2(vec2(t.space_3, 0.0))),
                             |ui| editor_view.toolbar(ui, shell, events),
                         );
-                    } else if shell.screen() == ew_viewmodel::shell::Screen::Parts {
+                    } else if parts {
                         ui.painter()
                             .rect_filled(row, theme::SQUARE, t.surface_panel.color32());
                         ui.scope_builder(

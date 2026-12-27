@@ -13,7 +13,8 @@ use std::path::{Path, PathBuf};
 use common::{SAMPLE, Tmp, done};
 use ew_viewmodel::ew_api::output::NavRole;
 use ew_viewmodel::navigators::NavKind;
-use ew_viewmodel::shell::{Dialog, Mode, ShellConfig, ShellModel};
+use ew_viewmodel::command_bar::shown_command_bar;
+use ew_viewmodel::shell::{Dialog, Mode, Screen, ShellConfig, ShellModel};
 use serde_json::{Value, json};
 
 /// The members the comparison leaves out, each with its reason.
@@ -217,6 +218,35 @@ fn the_sample_from_the_basic_project() {
         .map(|(w, g)| format!("{}: sample {} | basic {}", w.0, w.1, g.1))
         .collect();
     assert_eq!(differ, Vec::<String>::new(), "excluded: {EXCLUDED:?}");
+}
+
+/// A project that opens, and Parts, take the screen from the wizard, finished or not; its answers are kept for the next
+/// time.
+#[test]
+fn a_project_or_parts_takes_the_screen_from_the_wizard() {
+    let tmp = Tmp::new("wizard-gives-way");
+    let mut shell = ShellModel::new(
+        Mode::Headless,
+        ShellConfig::in_dir(&tmp.0.join("config"), "0.0.0-test"),
+    );
+    let dir = |name: &str| json!({ "dir": tmp.0.join(name).to_string_lossy() });
+    let shows = |shell: &ShellModel| (shell.screen(), shell.wizard().is_some());
+    done(&mut shell, "tools.company_standard", json!({}));
+    done(&mut shell, "wizard.finish", dir("company.ew"));
+    done(&mut shell, "file.new", dir("job.ew"));
+    assert_eq!(shows(&shell), (Screen::Project, false));
+    done(&mut shell, "tools.company_standard", json!({}));
+    let answer = json!({ "field": "company_name", "value": "Example Panels" });
+    done(&mut shell, "wizard.set", answer);
+    let name = shell.wizard_name();
+    done(&mut shell, "parts.open", json!({}));
+    assert_eq!(shows(&shell), (Screen::Parts, false));
+    done(&mut shell, "tools.company_standard", json!({}));
+    assert_eq!(shell.wizard_name(), name, "the answers are kept");
+    // Over Parts too, the wizard's screen has no command row.
+    assert_eq!(shows(&shell), (Screen::Wizard, true));
+    assert!(shown_command_bar(&shell).collapsed);
+    shell.shutdown();
 }
 
 /// What the Sections field lets through Create builds: a section from folio 3 where no profile makes the wire table,

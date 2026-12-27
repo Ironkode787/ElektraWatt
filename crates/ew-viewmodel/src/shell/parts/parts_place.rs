@@ -415,6 +415,7 @@ impl Area<State> {
     /// The place shown over the project, from where the person is now: the part dialog (the strip names its target)
     /// or a form that needs a part; it keeps its list when it is shown already.
     pub(in crate::shell) fn enter_place(&mut self) {
+        self.put_wizard_away();
         if let Some(place) = self.parts_place.as_deref_mut() {
             place.aside = false;
             return;

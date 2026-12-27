@@ -817,8 +817,7 @@ pub fn shown_command_bar(model: &Whole) -> CommandBarModel {
 /// Whether the command bar the window shows is collapsed to its tab row: the project's bar's collapse, never over
 /// Parts ([`shown_command_bar`]).
 pub fn shown_collapsed(model: &Whole) -> bool {
-    model.lens::<start::State>().command_bar_collapsed()
-        && model.lens::<parts::State>().parts_place().is_none()
+    model.lens::<start::State>().command_bar_collapsed() && model.screen() != crate::shell::Screen::Parts
 }
 
 /// The Draw tab's groups whose commands act on the selection: the canvas context menu offers them.
