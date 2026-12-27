@@ -441,7 +441,10 @@ fn a_running_projects_sections_are_made_renamed_and_ranged() {
             _ => None,
         })
         .collect();
-    assert!(matches!(sections.as_slice(), [one] if one.ends_with("Cabinet layout")), "{sections:?}");
+    assert!(
+        matches!(sections.as_slice(), [one] if one.ends_with("Cabinet layout")),
+        "{sections:?}"
+    );
     // Its Edit section… shows the new range.
     crate::support::dispatch(&mut h, "section.edit", json!({"number": 3}));
     settle(&mut h);

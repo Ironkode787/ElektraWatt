@@ -289,7 +289,10 @@ fn the_conflict_overlay_lists_the_merged_potentials_wires_until_the_bond_is_decl
     );
     done(&mut shell, "bond.draw", json!({}));
     done(&mut shell, "preview.apply", json!({}));
-    assert!(shell.conflict_overlay(0).is_empty(), "no EW-POT-001 after the bond");
+    assert!(
+        shell.conflict_overlay(0).is_empty(),
+        "no EW-POT-001 after the bond"
+    );
     shell.shutdown();
 }
 
