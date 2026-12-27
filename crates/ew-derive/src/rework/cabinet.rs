@@ -463,9 +463,11 @@ impl<'a> Cabinet<'a> {
                 let (Some(was), Some(is)) = (self.carriers.get(&rail), rail_assembly(self.now, rail)) else {
                     continue;
                 };
-                let was = mounted_from(self.base, *was, is.start);
-                let kept: Vec<(usize, i128, Mounted)> = is
-                    .items
+                let mut was = mounted_from(self.base, *was, is.start);
+                was.sort_by_key(|w| (w.clip, w.from, w.placement));
+                let mut items = is.items;
+                items.sort_by_key(|i| (i.clip, i.from, i.placement));
+                let kept: Vec<(usize, i128, Mounted)> = items
                     .into_iter()
                     .filter_map(|i| {
                         let b = self.placed.get(&i.placement)?;

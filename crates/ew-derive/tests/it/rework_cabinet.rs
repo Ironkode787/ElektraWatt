@@ -2305,6 +2305,33 @@ fn a_device_that_only_loses_its_part_does_not_slide() {
         ],
         "{pushed:?}"
     );
+
+    // Two touching 6 mm slim devices: clearing the right one's part makes its 20 mm unknown placeholder start
+    // left of the untouched neighbour, yet neither device moved or swapped places.
+    const P_SLIM: u128 = 0xa2c;
+    let mut slim = release();
+    slim.lib_item(
+        "part",
+        P_SLIM,
+        json!({"meta": {}, "kind": "device", "part_number": "RLY-6",
+            "mech": {"width": 6 * MM, "height": 80 * MM, "mount_kind": "ts35x7_5"},
+            "manufacturer": {"library": uid(LIBRARY), "item": uid(0x9000), "version_req": "^1", "key": "Maker A"}}),
+    );
+    slim.record(F2)["parts"] = json!([{"part": {"copy": uid(P_SLIM)}, "qty": "1"}]);
+    slim.record(F3)["parts"] = json!([{"part": {"copy": uid(P_SLIM)}, "qty": "1"}]);
+    put(&mut slim, F2, 150, 0, 0);
+    put(&mut slim, F3, 156, 0, 0);
+    let (_, cleared_slim) = work_on(&slim, |fx| fx.record(F3)["parts"] = json!([]));
+    assert_eq!(
+        of(&cleared_slim, A::Slide),
+        Vec::<&str>::new(),
+        "{cleared_slim:?}"
+    );
+    assert_eq!(
+        of(&cleared_slim, A::MoveDevice),
+        Vec::<&str>::new(),
+        "{cleared_slim:?}"
+    );
 }
 
 /// A new strip with neither a location nor a cabinet place still tells the workshop where it goes.
