@@ -276,6 +276,9 @@ pub(super) fn connections_table(
                         ew_viewmodel::ew_api::output::FieldType::Enum { .. } if !text.is_empty() => {
                             strings::field_choice_text("part", &field, text)
                         }
+                        ew_viewmodel::ew_api::output::FieldType::Bool if !text.is_empty() => {
+                            super::bool_words(text).unwrap_or(text).to_owned()
+                        }
                         _ if same.is_none() => mixed.to_owned(),
                         _ => text.to_owned(),
                     };

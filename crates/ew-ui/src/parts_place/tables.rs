@@ -388,6 +388,9 @@ pub(super) fn declared_table(
                                 ew_viewmodel::ew_api::output::FieldType::Enum { .. } if !text.is_empty() => {
                                     strings::field_choice_text("part", &field, text)
                                 }
+                                ew_viewmodel::ew_api::output::FieldType::Bool if !text.is_empty() => {
+                                    super::bool_words(text).unwrap_or(text).to_owned()
+                                }
                                 // A size that does not apply to what the port is: a dash, or what it holds.
                                 _ if ports && editable && text.is_empty() => "\u{2014}".to_owned(),
                                 _ => text.to_owned(),

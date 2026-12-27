@@ -2467,10 +2467,26 @@ fn about_facts(d: &ew_viewmodel::ew_api::PartSheet) -> Vec<(&'static str, String
         };
         out.push((strings::text(key!("part-field-source")), source));
     }
-    for (word, value) in d.also_stored() {
-        out.push((strings::text(strings::Key::run_time(word)), value));
+    for (path, word, ty, value) in d.also_stored_typed() {
+        let shown = match ty.inner() {
+            ew_viewmodel::ew_api::output::FieldType::Bool => bool_words(&value).map_or(value, str::to_owned),
+            ew_viewmodel::ew_api::output::FieldType::Enum { .. } if !value.is_empty() => {
+                strings::field_choice_text("part", path, &value)
+            }
+            _ => value,
+        };
+        out.push((strings::text(strings::Key::run_time(word)), shown));
     }
     out
+}
+
+/// Formats a read-only `FieldType::Bool` text (`"yes"` / `"no"`) in the window's language.
+pub(super) fn bool_words(text: &str) -> Option<&'static str> {
+    match text {
+        "yes" | "true" => Some(strings::text(key!("props-yes"))),
+        "no" | "false" => Some(strings::text(key!("props-no"))),
+        _ => None,
+    }
 }
 
 /// The read-only facts of About ([`about_facts`]), a long value (every function of a contactor) wrapped inside the

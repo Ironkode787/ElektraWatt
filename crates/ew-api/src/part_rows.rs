@@ -588,6 +588,15 @@ impl PartSheet {
     /// its value as text (a list's values joined). Shown, never typed: Save starts from the part as opened, so these
     /// are written back as they were.
     pub fn also_stored(&self) -> Vec<(&'static str, String)> {
+        self.also_stored_typed()
+            .into_iter()
+            .map(|(_, word, _, text)| (word, text))
+            .collect()
+    }
+
+    /// [`Self::also_stored`] together with each field's path and [`FieldType`] so the UI can localise booleans and
+    /// choices in the window's language.
+    pub fn also_stored_typed(&self) -> Vec<(&'static str, &'static str, FieldType, String)> {
         let json = serde_json::to_value(&self.original).unwrap_or(Value::Null);
         self.fields(&self.original)
             .into_iter()
@@ -611,7 +620,7 @@ impl PartSheet {
                         .collect();
                 }
                 let texts: Vec<String> = values.into_iter().map(|v| display(f.path, &ty, v)).collect();
-                (!texts.is_empty()).then(|| (f.word, texts.join(", ")))
+                (!texts.is_empty()).then(|| (f.path, f.word, ty, texts.join(", ")))
             })
             .collect()
     }
