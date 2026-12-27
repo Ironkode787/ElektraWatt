@@ -132,3 +132,10 @@ change here.
 - behaviour-change: In Drive a cylinder… at 2560×1440, the two columns use the pane's width instead of stopping at 480 px each, so long choices such as Actuator have room.
 - behaviour-change: In a station view table at 2560×1440, columns such as Part and Gives take spare room from neighbours with shorter content.
 - behaviour-change: The Rows of your own… dialog grows to the preview dialog width at 2560×1440 instead of staying at the field-form width.
+- behaviour-change: An EPLAN list imported again gives a device numbered by page its own letter (`-101K1` is K, it was X).
+- behaviour-change: A PLC file letters a station or module numbered by page the same way (`-101A1` is A, it was K). One whose designation is only a place (`=A1+S1`) is named by its own name, it became `-S1`.
+- behaviour-change: A QElectroTech file imported again letters a label of several levels by its last level (`-K1-A` is A, it was K).
+- behaviour-change: A QElectroTech file imported again can show a cable that was not there. A cable mark labelled like `-A1-W5` now makes a cable, and the wires it crosses become its cores.
+- behaviour-change: An EPLAN connection list brings in the strip `1X1`, which it left out, and reads `-X1:5:a` as terminal `5:a` of strip `-X1`. A device list refuses a designation that is only a place, such as `=A1+S1`, and the import says how many designations began with a place.
+- behaviour-change: A symbol read from a DXF file keeps the size of its texts, and its filled areas and points take the colour of their layer. Black written as `#000000` in a QElectroTech file takes it too, so these show on the dark theme.
+- behaviour-change: A text in an EPLAN macro file comes in with the languages the file has. A German text stood as English.

@@ -468,14 +468,19 @@ target_b = "Ziel 2"
 - Header row and CSV dialect (delimiter, decimal mark, encoding) are auto-detected on the first 20 rows; the user
   confirms or edits the mapping, which is saved in the company basic project for the next file. Column names are
   localised in EPLAN, so presets per UI language ship as data.
-- **What a name says.** A designation that begins with `=` or `+` has its place before the last `-`, kept under
-  `eplan.structure`; any other is the tag, whole (`-A1-K1`), with the letters of its last level that has any. A terminal called `PE`,
-  alone or with a number on either side (`PE1`, `PE.2`, `PE-3`, `1PE`), is a PE terminal; one called `PEN` is an ordinary one, and EW-IMP-008
-  names it. No report claims a rail bond ([08](08-connections-terminals-cables.md) §6.4).
-- Full DTs (`=P01+J-E-2416-102F2:13`, `+J-E-2416-X1031:1`) are parsed by `ew-rds`; devices are created unplaced, with functions whose
-  CPs are created on demand by designation; connections join CPs without graphics. Consecutive same-designation
-  terminals with rising levels fold into one multi-level terminal (EW-IMP-207, [08](08-connections-terminals-cables.md)
-  §6.3).
+- **What a name says.** Every importer splits a foreign designation and letters it by one rule (`split_designation`,
+  `tag_letters` and `TagSpec::written` of `ew-schema`). A designation that begins with `=` or `+` has its place before
+  its last `-`. Any other is the tag, whole (`-A1-K1`). Its letters are those of the last level that has any, after
+  the page's digits (`-101K1`: K). A report and a PLC file show the product sign whether the name writes it or not, a
+  QElectroTech label as written. A tables file states letter and tag in columns of their own, so nothing of it is split.
+- **In a report** the place is kept under `eplan.structure`, which EW-IMP-008 says once for the file, and a designation
+  that is all place is refused. An end of a connection list is `strip:terminal`, parted at the first `:`, and names a
+  strip where its letters begin with X (`-X1`, `1X1`). A terminal called `PE`, alone or with a number on either side
+  (`PE1`, `PE.2`, `PE-3`, `1PE`), is a PE terminal. One called `PEN` is an ordinary one, and EW-IMP-008 names it. No
+  report claims a rail bond ([08](08-connections-terminals-cables.md) §6.4).
+- Devices of a report are created unplaced, with functions whose CPs are created on demand by designation; connections
+  join CPs without graphics. Consecutive same-designation terminals with rising levels fold into one multi-level
+  terminal (EW-IMP-207, [08](08-connections-terminals-cables.md) §6.3).
 - The result is a project without drawings that the user places from the navigators; the import is a batch with
   row-key lineage, so a newer export of the same list updates in place.
 - **Levels in a connection list.** A connection list names its ends `strip:designation`, which says
@@ -632,6 +637,8 @@ report, as after a QElectroTech or an EPLAN import.
 6. Snap CPs to the native connection grid (ADR-0027). If any CP moves by more than 0.1 mm, offer a uniform scale that
    puts the CP spacing on the grid, or "move CPs" (EW-IMP-256).
 7. CP direction is the outward normal of the nearest bounding-box side; the FnDef is a black box with n CPs.
+   A block's text takes the built-in text style nearest its height, since a symbol's text has no height of its own,
+   and a filled area and a point take the colour of their layer.
 8. Save into a user library with provenance and licence "vendor terms, not redistributable" (EW-LIB-011 in
    [07](07-symbols-parts-macros.md) §5).
 

@@ -157,7 +157,8 @@ map one to one:
 5. The project importer applies one rule, R1 on the element's own
    folio: a label of the form `-{page}{letter}{counter}` whose page is the folio of the element, whose letters are
    upper case and whose counter has no leading zero becomes a derived `TagSpec{letter, counter}`. Every other label
-   stays a `FrozenTag` that prints the source text unchanged, so a label EW would print differently (`-101K01`,
+   stays a `FrozenTag` that prints the source text unchanged, lettered and split as every importer does
+   ([14](14-eplan-dxf-step.md) §5.4), else by the element's `prefix`, so a label EW would print differently (`-101K01`,
    `-101f1`) is frozen rather than re-derived, and EW-IMP-009 never fires for a tag. EW-IMP-103 lists the frozen
    labels, strips excepted. A label that several devices carry stays a `FrozenTag` on each, though it fits the
    rule: two derived tags with one counter would print as two numbers, where QET prints the label twice;
