@@ -224,6 +224,37 @@ fn core032_reports_a_lacking_core_and_a_core_without_its_cross_section() {
             json!({"devices": [us(0x6000)], "part": us(0x7200), "mode": "replace"})
         );
     }
+    // Where wired cores do not fit the part (two ordinary cores available, three wired), the fix is not offered.
+    let mut crowded = Fx::base();
+    crowded.part(
+        0x7200,
+        "CAB-3G1.5",
+        &json!({"kind": "cable", "description": "Cable", "sections": {"cable_cores": [
+            {"core": "1", "colour": ["BK"], "csa": "1.5"},
+            {"core": "2", "colour": ["BU"], "csa": "1.5"},
+            {"core": "SH", "shield": true}
+        ]}}),
+    );
+    crowded.cable(0x6000, 1);
+    crowded.with_parts(0x6000, &[0x7200]);
+    for (i, core) in [(0u128, "1"), (1, "2"), (2, "3")] {
+        crowded.func_tagged(0x1001 + i * 2, (i * 2 + 1) as u32, P1);
+        crowded.func_tagged(0x1002 + i * 2, (i * 2 + 2) as u32, P1);
+        conductor(&mut crowded, 0x6001 + i, 0x6000, core, &json!({}));
+        crowded.conn(
+            0x2001 + i,
+            P1,
+            cp(0x1001 + i * 2),
+            cp(0x1002 + i * 2),
+            &json!({"kind": {"core": us(0x6001 + i)}}),
+        );
+    }
+    let f = findings_of(&crowded.build(), "EW-CORE-032");
+    assert!(!f.is_empty());
+    assert!(
+        f.iter().all(|finding| finding.fix.is_none()),
+        "a fix that part.assign would refuse is not offered: {f:#?}"
+    );
 }
 
 /// An external interruption point `n` (pairing name `name`) at location `+J-E-206`, wired to CP 0 of the function

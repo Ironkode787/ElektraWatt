@@ -282,8 +282,9 @@ impl Rule for CoreDiffersFromPart {
             return Vec::new();
         };
         let number = part.item.part_number.as_str().to_owned();
-        let fix = ew_derive::counts_cores(&part.item).then(|| cores_fix(q, cable, part_id));
         let conductors = conductors_of(q, cable);
+        let fix = (ew_derive::counts_cores(&part.item) && cores_fit(q, &conductors, &part.item))
+            .then(|| cores_fix(q, cable, part_id));
         let mut out = Vec::new();
         for (id, c) in &conductors {
             let core = ew_derive::core_name(c, &ew_derive::short_names(q));
@@ -338,6 +339,25 @@ impl Rule for CoreDiffersFromPart {
         }
         out
     }
+}
+
+/// Whether the wired conductors of `cable` fit the cores of `part` by [`ew_derive::core_needs`] and
+/// [`ew_derive::cable_room`], the count `part.assign` refuses by.
+fn cores_fit(q: &Q, conductors: &[(Id<Conductor>, Conductor)], part: &Part) -> bool {
+    let mut wired_by_cond: BTreeMap<Id<Conductor>, Vec<Id<Connection>>> = BTreeMap::new();
+    for (id, w) in q.connections().iter() {
+        if let ConnectionKind::Core(c) = w.kind {
+            wired_by_cond.entry(c).or_default().push(id);
+        }
+    }
+    let entries: Vec<(&[Id<Connection>], Option<&str>)> = conductors
+        .iter()
+        .filter_map(|(id, c)| Some((wired_by_cond.get(id)?.as_slice(), Some(c.core.as_str()))))
+        .collect();
+    let needs = ew_derive::core_needs(q, &entries);
+    ew_derive::cable_room(&part.sections.cable_cores, &needs)
+        .short
+        .is_none()
 }
 
 /// The fix that gives `cable` the part it has again, as the cable's own use names it: the cable takes its cores.
