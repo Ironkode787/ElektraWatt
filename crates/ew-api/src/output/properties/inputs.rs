@@ -315,14 +315,17 @@ fn cable_length_input(text: &str, comma: Option<bool>) -> Option<Result<ParsedIn
     if let Some(source) = ew_reports::cable_length_words(t) {
         return plain(source);
     }
-    // A number with or without its unit is a length; any other text is read by the field's own type.
+    if t.is_empty() {
+        return None;
+    }
+    // A number with or without its unit is a length; any other non-empty text is refused with both numbers and choices named.
     let lower = t.to_ascii_lowercase();
     let number = ["mm", "cm", "m"]
         .iter()
         .find_map(|u| lower.strip_suffix(u))
         .map_or(lower.as_str(), str::trim_end);
     if number.is_empty() || !number.chars().all(|c| c.is_ascii_digit() || c == '.' || c == ',') {
-        return None;
+        return Some(Err(InputError::Invalid(text!("refusal-input-cable-length", t))));
     }
     // The number alone is metres; the one reader of a typed length reads the rest.
     match crate::output::read_metres(t, comma) {

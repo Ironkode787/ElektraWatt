@@ -705,7 +705,7 @@ fn the_cable_length_is_typed_in_metres_or_words() {
     );
     assert_eq!(value(".5 m"), json!({"manual": 500_000_000_i64}));
     assert_eq!(value("1250 mm"), json!({"manual": 1_250_000_000_i64}));
-    for bad in ["1.2.3 m", "1.0000000001 m"] {
+    for bad in ["1.2.3 m", "1.0000000001 m", "not-a-number"] {
         assert!(
             matches!(
                 s.parse_field_input("device", "cable.length", bad),

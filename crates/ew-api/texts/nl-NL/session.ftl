@@ -163,6 +163,7 @@ refusal-ref-not-text = `ref` moet een tekst `<kind>:<value>` zijn
 plc-export-unconfirmed = De startadressen van de modules zijn nog niet uit de PLC-software geïmporteerd. Controleer de adressen in de PLC-software, of importeer het bestand ervan met Import uit PLC.
 refusal-input-plc-slot = “{ $p0 }” is geen slot. Vul een slotnummer (3), een rek en een slot (1.3) of auto in.
 refusal-input-metres = “{ $p0 }” is geen lengte in meters (bijvoorbeeld 12,5 m)
+refusal-input-cable-length = “{ $p0 }” is geen lengte. Vul een lengte in meters of millimeters in (bijvoorbeeld 12,5 m of 500 mm), Ontbreekt of Uit het artikel.
 # A clipboard fragment that does not read: its kind of failure and each line's reason.
 refusal-fragment-not = het klembord bevat geen ElektraWatt-fragment
 refusal-fragment-newer = gekopieerd uit een nieuwere versie van ElektraWatt met een nieuwer formaat ({ $p0 })
