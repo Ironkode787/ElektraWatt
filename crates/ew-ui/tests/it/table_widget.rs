@@ -337,7 +337,7 @@ fn paste_resolve_and_apply_without_a_pointer() {
     key(&mut h, Modifiers::COMMAND, Key::Enter);
     assert_eq!(steps(h.state().shell()), n, "refused while a cell blocks");
     assert!(h.state().shell().table_gesture().is_some());
-    h.get_by_label("1.5").click_accesskit();
+    h.query_all_by_label("1.5").next().expect("1.5").click_accesskit();
     settle(&mut h);
     assert_eq!(h.state().shell().table_gesture().map(|g| g.blocking()), Some(0));
     key(&mut h, Modifiers::COMMAND, Key::Enter);

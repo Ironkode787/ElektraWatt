@@ -97,7 +97,10 @@ fn copy_and_paste_events_run_the_table_actions() {
     for a in applies {
         assert!(a.accesskit_node().is_disabled(), "Apply with nothing to apply");
     }
-    h.get_by_label("Leave out").click();
+    h.query_all_by_label("Leave out")
+        .next()
+        .expect("Leave out")
+        .click();
     settle(&mut h);
     assert!(h.state().shell().table_gesture().is_none());
     assert_eq!(h.state().shell().revision(), rev);
@@ -145,7 +148,7 @@ fn the_table_cards_line_reads_in_the_windows_language() {
     );
     assert!(dutch.iter().all(|l| !l.contains(" · Strip · ")), "{dutch:?}");
     // The card dropped and opened again in Dutch: Dutch from the start; back in English, English.
-    h.get_by_label("Weglaten").click();
+    h.query_all_by_label("Weglaten").next().expect("Weglaten").click();
     settle(&mut h);
     assert!(h.state().shell().table_gesture().is_none());
     h.event(egui::Event::Paste("X".into()));
@@ -383,5 +386,82 @@ fn pages_mode_toggle_and_structure_toolbar_work() {
         h.state().shell().dialog(),
         Some(ew_viewmodel::shell::Dialog::Form(f)) if f.action == "structure.new"
     ));
+    h.state_mut().shell_mut().shutdown();
+}
+
+/// FT-3064: when a cell in a bottom-dock table (Medium) is refused or ambiguous, the Preview tab comes to the front
+/// over the table's own tab; the cell's reason, the two readings of an ambiguous number and Leave out stand on the
+/// Preview tab where the person is looking.
+#[test]
+fn a_refused_and_ambiguous_table_cell_shows_its_reason_and_readings_on_the_preview_tab() {
+    let tmp = Tmp::new();
+    let mut h = window(&tmp);
+    let row = {
+        let shell = h.state_mut().shell_mut();
+        done(shell, "navigator.show", json!({"kind": "media", "on": true}));
+        shell
+            .nav(NavKind::Media)
+            .and_then(|n| n.table())
+            .expect("the Medium table")
+            .nodes[0]
+            .key
+            .clone()
+    };
+    settle(&mut h);
+    // 1. An invalid value pasted into a cell: Preview comes to the front over Medium and shows the refusal reason and
+    // Leave out.
+    {
+        let shell = h.state_mut().shell_mut();
+        done(
+            shell,
+            "table.cell",
+            json!({"kind": "media", "row": row, "column": "p_nom"}),
+        );
+        done(shell, "table.paste", json!({"kind": "media", "text": "high"}));
+    }
+    settle(&mut h);
+    assert_eq!(
+        h.state().dock_active_beside(PaneKind::Preview),
+        Some(PaneKind::Preview),
+        "Preview came to the front"
+    );
+    assert!(
+        h.query_by_label_contains("not a pressure").is_some(),
+        "the refusal reason is shown on the Preview tab"
+    );
+    h.query_all_by_label("Leave out")
+        .next()
+        .expect("Leave out")
+        .click();
+    settle(&mut h);
+    assert!(h.state().shell().table_gesture().is_none());
+
+    // 2. An ambiguous number typed into a cell: Preview comes to the front with both readings; choosing one and Apply
+    // commits it.
+    {
+        let shell = h.state_mut().shell_mut();
+        done(
+            shell,
+            "table.edit",
+            json!({"kind": "media", "row": row, "column": "p_nom"}),
+        );
+        done(shell, "table.input", json!({"kind": "media", "text": "1,500"}));
+        done(shell, "table.commit", json!({"kind": "media"}));
+    }
+    settle(&mut h);
+    assert!(
+        h.query_by_label("1.5").is_some() && h.query_by_label("1500").is_some(),
+        "both readings of an ambiguous number stand on the Preview tab"
+    );
+    h.get_by_label("1.5").click();
+    settle(&mut h);
+    assert_eq!(h.state().shell().table_gesture().map(|g| g.blocking()), Some(0));
+    h.get_by_label("Apply").click();
+    settle(&mut h);
+    let shell = h.state().shell();
+    assert!(shell.table_gesture().is_none());
+    let table = shell.nav(NavKind::Media).and_then(|n| n.table()).unwrap();
+    let p_nom = table.columns.iter().position(|c| c.key == "p_nom").unwrap();
+    assert_eq!(table.nodes[0].cells[p_nom], "1.5 bar");
     h.state_mut().shell_mut().shutdown();
 }

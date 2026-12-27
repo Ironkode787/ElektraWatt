@@ -25,6 +25,7 @@
 use egui::text::LayoutJob;
 use egui::{Align, Layout, RichText, Ui};
 use ew_viewmodel::key;
+use ew_viewmodel::navigators::table::{GestureCellText as _, TableGesture};
 use ew_viewmodel::preview::PreviewNotice;
 use ew_viewmodel::shell::CardOrigin;
 use ew_viewmodel::shell::ShellModel;
@@ -887,6 +888,49 @@ fn table_import(
     report(ui, &shown, 0.0);
 }
 
+/// The blocking cells of a table gesture: each invalid or ambiguous cell with its row, column, typed text, refusal
+/// reason, reading buttons (`table.resolve`) and Leave out (`table.drop`). Shared by the Preview tab and the inline
+/// table card.
+pub(crate) fn table_cells(ui: &mut Ui, gesture: &TableGesture, events: &mut Vec<Event>) {
+    use crate::components::{Kind, button};
+    for (i, c) in gesture.cells.iter().enumerate() {
+        if !c.blocking() {
+            continue;
+        }
+        ui.horizontal_wrapped(|ui| {
+            let label = match c.reason() {
+                Some(what) if !what.is_empty() => {
+                    format!("{} · {} · {} · {what}", c.row_label, c.column_words(), c.text)
+                }
+                _ => format!("{} · {} · {}", c.row_label, c.column_words(), c.text),
+            };
+            ui.label(label);
+            if let ew_viewmodel::navigators::table::CellValue::Ambiguous(readings) = &c.value {
+                for (k, (text, _)) in readings.iter().enumerate() {
+                    if button(ui, Kind::Secondary, text, None, 0.0).clicked() {
+                        events.push(Event::Action(
+                            "table.resolve",
+                            json!({"cell": i + 1, "choice": k + 1}),
+                        ));
+                    }
+                }
+            }
+            // Drop is a Secondary button beside the readings (doc 16a §6.21), not bare text.
+            if button(
+                ui,
+                Kind::Secondary,
+                strings::text(key!("card-table-drop")),
+                None,
+                0.0,
+            )
+            .clicked()
+            {
+                events.push(Event::Action("table.drop", json!({ "cell": i + 1 })));
+            }
+        });
+    }
+}
+
 /// The dock follows the Preview tab's lists; `closed` is the height the closed lists' rows would add.
 fn report<R>(ui: &Ui, shown: &egui::scroll_area::ScrollAreaOutput<R>, closed: f32) {
     crate::dock::report_content(
@@ -1074,6 +1118,20 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
             if let CardOrigin::PasteVersions(c) = &card.origin {
                 inset(ui, &mut |ui| paste_block(ui, c, events));
             }
+            if let CardOrigin::Table { gesture } = &card.origin {
+                if !gesture.ignored.is_empty() {
+                    inset(ui, &mut |ui| {
+                        ui.label(crate::components::small_secondary(&t, gesture.ignored.join(", ")));
+                    });
+                }
+                ui.add_space(t.space_2);
+                egui::ScrollArea::vertical()
+                    .id_salt("preview-table-cells")
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        inset(ui, &mut |ui| table_cells(ui, gesture, events));
+                    });
+            }
             // A Drive card that cannot draw its column keeps its fields, to choose otherwise.
             if let Some(d) = crate::drive_card::card(shell) {
                 ui.add_space(t.space_2);
@@ -1103,6 +1161,17 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
             .id_salt("preview-lists")
             .auto_shrink([false, false])
             .show(ui, |ui| {
+                if let CardOrigin::Table { gesture } = &card.origin
+                    && (gesture.blocking() > 0 || !gesture.ignored.is_empty())
+                {
+                    inset(ui, &mut |ui| {
+                        if !gesture.ignored.is_empty() {
+                            ui.label(crate::components::small_secondary(&t, gesture.ignored.join(", ")));
+                        }
+                        table_cells(ui, gesture, events);
+                    });
+                    ui.add_space(t.space_2);
+                }
                 // An Arrange and route card's figures and rows scroll with the lists (wheel and bar), so that the
                 // pane keeps its height and leaves the page in view.
                 if let CardOrigin::Cabinet(CabinetOrigin::Arrange(a)) = &card.origin {

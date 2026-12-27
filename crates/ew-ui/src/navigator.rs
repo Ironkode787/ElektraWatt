@@ -34,7 +34,6 @@ use std::rc::Rc;
 
 use egui::{Key, Modifiers, PointerButton, Sense, Ui};
 use ew_viewmodel::key;
-use ew_viewmodel::navigators::table::GestureCellText;
 use ew_viewmodel::navigators::{NavKind, NavStamp};
 use ew_viewmodel::shell::CardOrigin;
 use ew_viewmodel::shell::typed::Field;
@@ -1672,43 +1671,7 @@ fn table_card(ui: &mut Ui, shell: &ShellModel, kind: NavKind, events: &mut Vec<E
         strip: false,
     };
     crate::components::inline_card(ui, shell, card, events, |ui, events| {
-        use crate::components::{Kind, button};
-        for (i, c) in gesture.cells.iter().enumerate() {
-            if !c.blocking() {
-                continue;
-            }
-            ui.horizontal_wrapped(|ui| {
-                let what = c.reason().unwrap_or_default();
-                ui.label(format!(
-                    "{} · {} · {} · {what}",
-                    c.row_label,
-                    c.column_words(),
-                    c.text
-                ));
-                if let ew_viewmodel::navigators::table::CellValue::Ambiguous(readings) = &c.value {
-                    for (k, (text, _)) in readings.iter().enumerate() {
-                        if button(ui, Kind::Secondary, text, None, 0.0).clicked() {
-                            events.push(Event::Action(
-                                "table.resolve",
-                                json!({"cell": i + 1, "choice": k + 1}),
-                            ));
-                        }
-                    }
-                }
-                // Drop is a Secondary button beside the readings (doc 16a §6.21), not bare text.
-                if button(
-                    ui,
-                    Kind::Secondary,
-                    strings::text(key!("card-table-drop")),
-                    None,
-                    0.0,
-                )
-                .clicked()
-                {
-                    events.push(Event::Action("table.drop", json!({ "cell": i + 1 })));
-                }
-            });
-        }
+        crate::preview::table_cells(ui, gesture, events);
     });
 }
 
