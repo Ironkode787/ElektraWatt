@@ -755,19 +755,19 @@ fn cell_rect(
 }
 
 /// The width a column starts at before its content widens it: `size.table_column`, except the strip editor's
-/// columns (so that empty columns do not push `Bridge` past the window's edge), the Pages table's Folio, the PLC
-/// grid's Address, Channel and Slot, short texts too, so that Target and Symbol fit the default rail width, and every
-/// column of the Actuator table, whose opening set shows whole at 1920 × 1080 only so (doc 11 §5.7): a number column
-/// the width of its heading and its numbers, a text column what its texts need.
+/// columns (so that empty columns do not push `Bridge` past the window's edge), the Pages table's Folio, every
+/// column of the PLC tables (so short or empty columns such as Symbol, Kind, Data type and Safety size to their
+/// header and content instead of pushing Comment off the grid), and every column of the Actuator table, whose
+/// opening set shows whole at 1920 × 1080 only so (doc 11 §5.7): a number column the width of its heading and its
+/// numbers, a text column what its texts need.
 fn start_width(t: &Tokens, kind: NavKind, key: &str) -> f32 {
-    let plc_short = kind.source() == NavKind::Plc && matches!(key, "address" | "channel" | "slot" | "rack");
     // The Unplaced devices table's short texts fit their content, so that Part gives way first.
     let unplaced_short = kind == NavKind::Unplaced && matches!(key, "device" | "size" | "mount");
     // The Tube table's short columns, so that its opening set shows whole beside the Project panel (doc 11 §7).
     let tube_short = kind == NavKind::Tubes && matches!(key, "size" | "length" | "length_source");
     if key == "pos"
         || (kind == NavKind::Pages && key == "folio")
-        || plc_short
+        || kind.source() == NavKind::Plc
         || unplaced_short
         || tube_short
         || kind == NavKind::Actuators
@@ -1518,5 +1518,11 @@ mod cap_tests {
             super::start_width(&t, ew_viewmodel::navigators::NavKind::Strips, "group"),
             t.size_table_column_min
         );
+        for key in ["symbol", "kind", "data_type", "safety", "state", "comment"] {
+            assert_eq!(
+                super::start_width(&t, ew_viewmodel::navigators::NavKind::PlcGrid, key),
+                t.size_table_column_min
+            );
+        }
     }
 }
