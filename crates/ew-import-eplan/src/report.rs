@@ -4,7 +4,8 @@
 //! EPLAN report spreadsheets, as a table and a column map, into a project without drawings (doc 14 §5.4, FR-IMP-029).
 //!
 //! The host reads the XLSX or CSV (`ew-import-catalog`'s readers) and hands the importer the header row and the data
-//! rows; the importer keeps to the contract: bytes in a table, a [`ReportMap`] of the user's own columns, records out.
+//! rows with their lines; the importer keeps to the contract: bytes in a table, a [`ReportMap`] of the user's own
+//! columns, records out.
 //!
 //! - **devices** (`designation`, `part`, `description`): one device each, unplaced, a black-box function, the tag the
 //!   designation (a frozen tag, its structure prefix kept in `extra`);
@@ -19,7 +20,7 @@
 //! The identity of every record is `v5(lineage namespace, "eplan:<table>:<row key>")` in the lineage `eplan` anchored on
 //! the map's key, so a newer export of the same list is the same records (a re-import updates in place).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ew_interop_api::ew_ids::{Id, Uuid, v5};
 use ew_interop_api::ew_schema::{
@@ -76,8 +77,8 @@ impl ReportTarget {
     }
 }
 
-/// The saved mapping of one kind of report (doc 14 §5.4): the target, the sheet and header row where the file has them,
-/// and the column of each member by its header text.
+/// The saved mapping of one kind of report (doc 14 §5.4): the target, the sheet where the file has one, and the column
+/// of each member by its header text.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReportMap {
@@ -86,9 +87,9 @@ pub struct ReportMap {
     /// The XLSX sheet (the first when absent).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sheet: Option<String>,
-    /// The 1-based row of the header among the rows with text (detected in the first 20 when absent).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub header_row: Option<u32>,
+    /// The `header_row` of a mapping an earlier version saved: read and not used, for the names find the header row.
+    #[serde(default, rename = "header_row", skip_serializing)]
+    pub earlier_header_row: Option<u32>,
     /// Member → header text.
     pub columns: BTreeMap<String, String>,
 }
@@ -135,43 +136,12 @@ pub fn report_presets() -> BTreeMap<String, ReportMap> {
 /// A report spreadsheet read as a table: the header row and the data rows, one cell per header.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ReportTable {
+    /// The header row's line in the file.
+    pub header_line: u32,
     /// The headers.
     pub headers: Vec<String>,
-    /// The data rows.
-    pub rows: Vec<Vec<String>>,
-}
-
-impl ReportTable {
-    /// The table of `records` (every row of a sheet with text): the header row is the 1-based `header_row`, else the one
-    /// of the first 20 that holds most of the `wanted` headers (the earliest on a tie); the rows after it are the data.
-    /// A row that repeats the header, as a report prints it on each page, stands as an empty one, which no table reads,
-    /// so that the rows after it keep their numbers.
-    pub fn from_records(
-        records: &[Vec<String>],
-        header_row: Option<u32>,
-        wanted: &[&str],
-    ) -> Option<ReportTable> {
-        let at = match header_row {
-            Some(n) => usize::try_from(n).ok()?.checked_sub(1)?,
-            None => {
-                let score = |r: &Vec<String>| {
-                    wanted
-                        .iter()
-                        .filter(|w| r.iter().any(|c| c.trim() == **w))
-                        .count()
-                };
-                let best = records.iter().take(20).map(score).max()?;
-                records.iter().take(20).position(|r| score(r) == best)?
-            }
-        };
-        let headers: Vec<String> = records.get(at)?.iter().map(|h| h.trim().to_owned()).collect();
-        let repeated = |r: &[String]| r.iter().map(|c| c.trim()).eq(headers.iter().map(String::as_str));
-        let rows = records[at + 1..]
-            .iter()
-            .map(|r| if repeated(r) { Vec::new() } else { r.clone() })
-            .collect();
-        Some(ReportTable { headers, rows })
-    }
+    /// The data rows, each with its line in the file.
+    pub rows: Vec<(u32, Vec<String>)>,
 }
 
 /// The findings of one import, capped.
@@ -182,7 +152,8 @@ struct Notes {
 }
 
 impl Notes {
-    fn push(&mut self, code: Code, severity: Severity, line: usize, say: EplanSay) {
+    /// Adds a finding of the row on `line`; 0 is a finding of the whole file, which names no line.
+    fn push(&mut self, code: Code, severity: Severity, line: u32, say: EplanSay) {
         if self.entries.len() >= crate::MAX_ENTRIES {
             *self.suppressed.entry(code).or_default() += 1;
             return;
@@ -190,7 +161,7 @@ impl Notes {
         self.entries
             .push(ReportEntry::new(code, severity, say).at(SourceLocation {
                 file: self.file.clone(),
-                line: u32::try_from(line).ok(),
+                line: (line > 0).then_some(line),
                 ..SourceLocation::default()
             }));
     }
@@ -252,7 +223,7 @@ fn is_numbered(text: &str, name: &str) -> bool {
 
 /// The terminal level in the cell `text` of the terminal `end` (`-X1:2`): 1 for an empty cell, and for a cell that is
 /// no number, which is said.
-fn level_of(text: &str, end: &str, line: usize, notes: &mut Notes) -> u8 {
+fn level_of(text: &str, end: &str, line: u32, notes: &mut Notes) -> u8 {
     text.parse::<u8>().unwrap_or_else(|_| {
         if !text.is_empty() {
             notes.push(
@@ -356,7 +327,7 @@ pub fn read_report(
         notes.push(
             Code::imp(206),
             Severity::Warning,
-            1,
+            table.header_line,
             EplanSay::ReportColumnMissing {
                 header: ew_interop_api::Datum::from_file(header),
                 report_member: report_member(&map.target, member),
@@ -368,7 +339,7 @@ pub fn read_report(
             notes.push(
                 Code::imp(206),
                 Severity::Warning,
-                1,
+                table.header_line,
                 EplanSay::ReportColumnUnmapped {
                     header: ew_interop_api::Datum::from_file(h),
                 },
@@ -383,8 +354,10 @@ pub fn read_report(
     match map.target {
         ReportTarget::Devices => {
             used.push(box_doc);
-            for (n, row) in table.rows.iter().enumerate() {
-                let line = n + 2;
+            // The part and the description of each designation as it is first listed.
+            let mut listed: BTreeMap<&str, [&str; 2]> = BTreeMap::new();
+            for (line, row) in &table.rows {
+                let line = *line;
                 let designation = find(row, &table.headers, map, "designation");
                 if designation.is_empty() {
                     continue;
@@ -403,20 +376,24 @@ pub fn read_report(
                     continue;
                 };
                 let dkey = format!("eplan:device:{designation}");
-                if records.iter().any(|r| matches!(r, Record::Device(d) if d.source_ref.as_ref().is_some_and(|s| s.key == dkey))) {
+                let part = find(row, &table.headers, map, "part");
+                let description = find(row, &table.headers, map, "description");
+                if let Some(first) = listed.get(designation) {
                     notes.push(
                         Code::DROPPED_BY_DESIGN,
-                        Severity::Info,
+                        twice_severity(*first == [part, description]),
                         line,
-                        EplanSay::ListedTwice { value: ew_interop_api::Datum::from_file(designation) },
+                        EplanSay::ListedTwice {
+                            value: ew_interop_api::Datum::from_file(designation),
+                        },
                     );
                     continue;
                 }
+                listed.insert(designation, [part, description]);
                 let mut extra = Extra::new();
                 if !structure.is_empty() {
                     extra.insert("eplan.structure".into(), serde_json::json!(structure));
                 }
-                let part = find(row, &table.headers, map, "part");
                 if !part.is_empty() {
                     extra.insert("eplan.part".into(), serde_json::json!(part));
                 }
@@ -431,7 +408,7 @@ pub fn read_report(
                     structure: Default::default(),
                     parts: Vec::new(),
                     accessory_choices: Vec::new(),
-                    function_text: MlText::neutral(find(row, &table.headers, map, "description")),
+                    function_text: MlText::neutral(description),
                     process_tag: None,
                     tech_data: Default::default(),
                     state: Default::default(),
@@ -451,10 +428,12 @@ pub fn read_report(
             let mut seq: BTreeMap<String, u32> = BTreeMap::new();
             let mut strips: BTreeMap<String, Id<Device>> = BTreeMap::new();
             let mut last: Option<(String, String, u8)> = None;
-            let mut rows: Vec<(usize, String, String, u8, String)> = Vec::new();
+            // Every row of a terminal diagram as it was read, to tell a terminal listed twice with other cells.
+            let mut listed: BTreeSet<(String, String, u8, String)> = BTreeSet::new();
+            let mut rows: Vec<(u32, String, String, u8, String)> = Vec::new();
             match map.target {
                 ReportTarget::Terminals => {
-                    for (n, row) in table.rows.iter().enumerate() {
+                    for (line, row) in &table.rows {
                         let (strip, designation) = (
                             find(row, &table.headers, map, "strip"),
                             find(row, &table.headers, map, "designation"),
@@ -463,13 +442,13 @@ pub fn read_report(
                             continue;
                         }
                         let text = find(row, &table.headers, map, "level");
-                        let level = level_of(text, &format!("{strip}:{designation}"), n + 2, &mut notes);
+                        let level = level_of(text, &format!("{strip}:{designation}"), *line, &mut notes);
                         let part = find(row, &table.headers, map, "part").to_owned();
-                        rows.push((n + 2, strip.to_owned(), designation.to_owned(), level, part));
+                        rows.push((*line, strip.to_owned(), designation.to_owned(), level, part));
                     }
                 }
                 _ => {
-                    for (n, row) in table.rows.iter().enumerate() {
+                    for (line, row) in &table.rows {
                         for member in ["from", "to"] {
                             // Only a terminal strip ("X…") names terminals; a device pin is no terminal.
                             if let Some((s, d)) = find(row, &table.headers, map, member).split_once(':')
@@ -477,7 +456,7 @@ pub fn read_report(
                                     .is_some_and(|l| l.starts_with(['X', 'x']))
                             {
                                 rows.push((
-                                    n + 2,
+                                    *line,
                                     s.trim().to_owned(),
                                     d.trim().to_owned(),
                                     1,
@@ -489,6 +468,7 @@ pub fn read_report(
                 }
             }
             for (line, strip, designation, level, part) in rows {
+                let again = !listed.insert((strip.clone(), designation.clone(), level, part.clone()));
                 let (structure, tag) = named(&strip);
                 let (Some(tag), Some(desig)) = (tag, ident(&designation)) else {
                     notes.push(
@@ -591,7 +571,7 @@ pub fn read_report(
                     if map.target == ReportTarget::Terminals {
                         notes.push(
                             Code::DROPPED_BY_DESIGN,
-                            Severity::Info,
+                            twice_severity(again),
                             line,
                             EplanSay::ListedTwice {
                                 value: ew_interop_api::Datum::from_file(format!("{strip}:{designation}")),
@@ -662,15 +642,15 @@ pub fn read_report(
                         .map(|(s, d)| (s.trim().to_owned(), d.trim().to_owned()))
                 };
                 let mut levels: Vec<[u8; 2]> = Vec::with_capacity(table.rows.len());
-                let mut named: BTreeMap<(String, String), (usize, Vec<u8>)> = BTreeMap::new();
-                for (n, row) in table.rows.iter().enumerate() {
+                let mut named: BTreeMap<(String, String), (u32, Vec<u8>)> = BTreeMap::new();
+                for (line, row) in &table.rows {
                     let pair = [("from", "from_level"), ("to", "to_level")].map(|(member, level)| {
                         let text = find(row, &table.headers, map, member);
-                        let level = level_of(find(row, &table.headers, map, level), text, n + 2, &mut notes);
+                        let level = level_of(find(row, &table.headers, map, level), text, *line, &mut notes);
                         if level != 1
                             && let Some(key) = key_of(text).filter(|k| answers.contains_key(k))
                         {
-                            let (_, list) = named.entry(key).or_insert((n + 2, vec![1]));
+                            let (_, list) = named.entry(key).or_insert((*line, vec![1]));
                             if !list.contains(&level) {
                                 list.push(level);
                             }
@@ -747,8 +727,8 @@ pub fn read_report(
                             .map(|(idx, _, _)| (f, idx))
                     };
                 let mut pairs = 0u32;
-                for ((n, row), [from_level, to_level]) in table.rows.iter().enumerate().zip(levels) {
-                    let line = n + 2;
+                for ((line, row), [from_level, to_level]) in table.rows.iter().zip(levels) {
+                    let line = *line;
                     let (from, to) = (
                         find(row, &table.headers, map, "from"),
                         find(row, &table.headers, map, "to"),
@@ -905,6 +885,11 @@ pub fn read_report(
         assets: Vec::new(),
         report,
     })
+}
+
+/// The severity of a row listed twice: a warning where the second says something else, which is not imported.
+fn twice_severity(same: bool) -> Severity {
+    if same { Severity::Info } else { Severity::Warning }
 }
 
 /// A main function of `device` of the function definition `def`.

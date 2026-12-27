@@ -73,7 +73,7 @@ pub struct ImportEplanReportArgs {
     /// The new project's directory: absent or empty.
     #[arg(long, value_name = "dir", allow_hyphen_values = true, overrides_with = "out")]
     pub out: PathBuf,
-    /// The column mapping (a TOML file: `target`, `sheet`, `header_row`, `[columns]`).
+    /// The column mapping (a TOML file: `target`, `sheet`, `[columns]`).
     #[arg(
         long,
         value_name = "map.toml",

@@ -477,6 +477,44 @@ fn a_report_import_says_what_it_leaves_out_and_reads_what_the_map_names() {
     assert!(!text.iter().any(|m| m.contains("listed twice")), "{text:?}");
 }
 
+/// Every finding names the line of the file, below a title and between blank lines; a row listed twice with other cells
+/// is a warning; a mapping an earlier version saved, with the row of the header, reads and finds the header by its names.
+#[test]
+fn a_report_finding_names_the_files_line() {
+    use ew_interop_api::Severity::{Info, Warning};
+    let findings = |name: &str, text: &str, map: &ew_api::eplan::ReportMap| {
+        let input = ImportInput::new(name, text.as_bytes().to_vec()).unwrap();
+        let batch = eplan::report_batch(&input, map, "lines").unwrap();
+        (batch.report.entries.iter())
+            .filter_map(|e| {
+                let line = e.location.as_ref()?.line?;
+                Some((line, e.severity, ew_api::import::said_by_default(&e.say)))
+            })
+            .collect::<Vec<_>>()
+    };
+    let naming = |found: &[(u32, ew_interop_api::Severity, String)], words: &str| {
+        (found.iter())
+            .filter(|(_, _, said)| said.contains(words))
+            .map(|(line, severity, _)| (*line, *severity))
+            .collect::<Vec<_>>()
+    };
+    let saved = eplan::ReportMap::from_toml(
+        "target = \"terminals\"\nheader_row = 1\n[columns]\nstrip = \"Terminal strip\"\n\
+         designation = \"Terminal\"\nlevel = \"Level\"\npart = \"Part number\"\n",
+    )
+    .unwrap();
+    let diagram = "Terminals of cabinet 1\n\nTerminal strip;Terminal;Level;Part number;Remark\n\n-X1;1;1;P-1;\n\
+                   -X1;2;x;;\n-X1;1;1;P-1;again\n-X1;1;1;P-2;\n";
+    let found = findings("terminals.csv", diagram, &saved);
+    assert_eq!(naming(&found, "Remark"), [(3, Warning)], "{found:?}");
+    assert_eq!(naming(&found, "“x”"), [(6, Warning)], "{found:?}");
+    assert_eq!(naming(&found, "listed twice"), [(7, Info), (8, Warning)], "{found:?}");
+    let devices = eplan::report_presets().remove("devices-en").unwrap();
+    let list = "Device tag;Part number\n-K1;P-1\n-K1;P-1\n-K1;P-2\n";
+    let found = findings("devices.csv", list, &devices);
+    assert_eq!(naming(&found, "listed twice"), [(3, Info), (4, Warning)], "{found:?}");
+}
+
 /// A report says what a terminal is for, not how it is mounted: the earth of two strips, each drawn with its wire and
 /// none between them, is the two PE networks EW-POT-008 names, until a person ticks Rail bonded.
 #[test]

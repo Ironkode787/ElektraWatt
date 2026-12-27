@@ -37,8 +37,6 @@ pub enum MapKind {
 pub struct PartsMap {
     /// What it maps for.
     pub kind: MapKind,
-    /// The 1-based row of a report's header among the rows with text.
-    pub(in crate::shell) header_row: u32,
     /// The table's file name (never its path).
     pub file: String,
     pub(in crate::shell) path: PathBuf,
@@ -148,7 +146,7 @@ impl PartsMap {
         let map = ReportMap {
             target,
             sheet: None,
-            header_row: Some(self.header_row),
+            earlier_header_row: None,
             columns,
         };
         // The map is made of the target's own members, so the reader's English (a member of another report) is not met

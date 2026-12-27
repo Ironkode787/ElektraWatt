@@ -1590,9 +1590,10 @@ pub fn is_edz(bytes: &[u8]) -> bool {
 /// # Errors
 ///
 /// [`ImportError::LimitExceeded`] over a limit of `limits` or of the archive reader (the EDZ at most 32 MiB, a part file
-/// at most 4 MiB, 64 MiB unpacked); [`ImportError::Malformed`] for a damaged archive, XML that does not parse, a DOCTYPE,
-/// an archive without part data or a file of another kind; [`ImportError::Unsupported`] for an encrypted archive or a
-/// `length-unit` this reader does not know.
+/// in it at most 4 MiB, 64 MiB unpacked; a parts XML or a part XML on its own has the input limit of `limits`);
+/// [`ImportError::Malformed`] for a damaged archive, XML that does not parse, a DOCTYPE, an archive without part data or
+/// a file of another kind; [`ImportError::Unsupported`] for an encrypted archive or a `length-unit` this reader does not
+/// know.
 pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Result<PartsRead, ImportError> {
     let bytes = input.bytes();
     if bytes.len() as u64 > limits.max_input_bytes {

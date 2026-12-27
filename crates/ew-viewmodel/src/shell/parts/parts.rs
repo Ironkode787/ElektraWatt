@@ -352,7 +352,6 @@ impl Area<State> {
         }
         let mut map = PartsMap {
             kind: MapKind::Parts,
-            header_row: 0,
             source,
             file,
             path,
@@ -786,7 +785,13 @@ impl Area<State> {
         let file = path
             .file_name()
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-        let (columns, header_row) = match eplan::report_columns(input) {
+        let source = catalog::source_key_for(&file);
+        // The header row of a report whose mapping is saved is the one that holds the mapping's headers.
+        let saved = (self.config.config_dir.as_deref()).and_then(|dir| eplan::load_report_map(dir, &source));
+        let names: Vec<&str> = (saved.iter())
+            .flat_map(|m| m.columns.values().map(String::as_str))
+            .collect();
+        let columns = match catalog::table_columns(input, None, &names, &catalog::table_limits()) {
             Ok(c) => c,
             Err(e) => {
                 return self
@@ -795,8 +800,7 @@ impl Area<State> {
         };
         let mut map = PartsMap {
             kind: MapKind::Report(ReportTarget::Terminals),
-            header_row,
-            source: catalog::source_key_for(&file),
+            source,
             file,
             path,
             saved: false,
