@@ -98,7 +98,12 @@ fn every_palette_form_parameter_has_a_label_in_both_locales() {
     }
     assert_eq!(missing(&wanted), Vec::<String>::new());
     for f in &fields {
-        assert_eq!(f.label(), derived(&f.name), "{}", f.name);
+        let want = if f.name == "pt" {
+            "Size (pt)".to_owned()
+        } else {
+            derived(&f.name)
+        };
+        assert_eq!(f.label(), want, "{}", f.name);
     }
     let name = fields.iter().find(|f| f.name == "name").unwrap();
     assert!(strings::set_locale("nl"));

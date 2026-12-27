@@ -435,6 +435,13 @@ fn forms_open_prefilled_run_with_enter_and_a_path_parameter_is_disabled() {
             .is_some_and(|f| f.error.is_some())
     );
     shell.set_palette_field(0, "type");
+    assert!(
+        shell
+            .palette()
+            .and_then(|p| p.form.as_ref())
+            .is_some_and(|f| f.error.is_none()),
+        "editing the row clears the error line"
+    );
     assert_eq!(shell.run_palette_selection(), Outcome::Done);
     assert!(shell.palette().is_none());
     // Every action with a path or reference parameter that needs parameters is disabled with the reason; the others

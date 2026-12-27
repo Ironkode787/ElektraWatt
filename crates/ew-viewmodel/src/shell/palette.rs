@@ -127,13 +127,12 @@ impl Whole {
 impl Frame {
     /// Sets the text of row `index` of the palette's open parameter form.
     pub fn set_palette_field(&mut self, index: usize, value: &str) {
-        if let Some(field) = self
-            .palette
-            .as_mut()
-            .and_then(|p| p.form.as_mut())
-            .and_then(|f| f.fields.get_mut(index))
+        if let Some(form) = self.palette.as_mut().and_then(|p| p.form.as_mut())
+            && let Some(field) = form.fields.get_mut(index)
+            && field.value != value
         {
             value.clone_into(&mut field.value);
+            form.error = None;
         }
     }
 

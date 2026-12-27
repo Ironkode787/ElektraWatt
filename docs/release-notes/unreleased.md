@@ -139,6 +139,7 @@ change here.
 - behaviour-change: A PLC file just imported no longer reports drift on the names the import itself gave its stations and modules; drift is reported only for real differences.
 - behaviour-change: A wire with a manually entered length offers Override alongside Reset in Properties so its length can be changed without resetting first.
 - behaviour-change: In the Actuator table, the Function text column stops shrinking at a full default column width instead of being cut to one letter, and the table scrolls sideways for the rest.
+- behaviour-change: Editing a field of the command palette's parameter form clears its previous error line, and the English font size field is labelled "Size (pt)" to match Dutch "Grootte (pt)".
 - behaviour-change: A QElectroTech file imported again letters a label of several levels by its last level (`-K1-A` is A, it was K). A cable mark keeps the letter W.
 - behaviour-change: A QElectroTech file imported again keeps the cables it made before. A cable mark labelled like `-A1-W5` now makes a cable too, and the wires it crosses become its cores.
 - behaviour-change: An EPLAN connection list brings in the strip `1X1`, which it left out, and reads `-X1:5:a` as terminal `5:a` of strip `-X1`. A device list refuses a designation that is only a place, such as `=A1+S1`. The import says how many of the devices it brought in had a place in front of their tag.
