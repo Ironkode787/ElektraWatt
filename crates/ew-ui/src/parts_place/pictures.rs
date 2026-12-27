@@ -174,9 +174,21 @@ fn on_a_bus_page(
             key!("parts-bus-symbol-picture"),
             &bus.list,
             bus.size,
-            0.0,
+            t.space_5,
         );
     });
+    let lines: Vec<String> = [
+        (key!("parts-bus-symbol-lacks"), &bus.missing),
+        (key!("parts-bus-symbol-extra"), &bus.extra),
+    ]
+    .into_iter()
+    .filter(|(_, s)| !s.is_empty())
+    .map(|(key, sockets)| strings::format(key, &[&sockets.join(", ")]))
+    .collect();
+    let can_edit = open.editable() && (open.sheet.new || open.sheet.own);
+    if lines.is_empty() && !can_edit {
+        return;
+    }
     // What his own symbol lacks of the ports, on a line of its own that is always there, then the ways.
     egui::Frame::NONE
         .fill(t.surface_panel.color32())
@@ -185,21 +197,13 @@ fn on_a_bus_page(
         .inner_margin(egui::Margin::same(t.space_3 as i8))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            let lines: Vec<String> = [
-                (key!("parts-bus-symbol-lacks"), &bus.missing),
-                (key!("parts-bus-symbol-extra"), &bus.extra),
-            ]
-            .into_iter()
-            .filter(|(_, s)| !s.is_empty())
-            .map(|(key, sockets)| strings::format(key, &[&sockets.join(", ")]))
-            .collect();
             let says = (!lines.is_empty()).then(|| ew_viewmodel::shell::parts_place_state::Says {
                 kind: ew_viewmodel::shell::parts_place_state::SaysKind::Warning,
                 line: lines.join(" "),
                 whole: lines.join("\n"),
             });
             crate::parts_sheet::message_line(ui, says.as_ref());
-            if !open.editable() || !(open.sheet.new || open.sheet.own) {
+            if !can_edit {
                 return;
             }
             ui.add_space(t.space_2);
