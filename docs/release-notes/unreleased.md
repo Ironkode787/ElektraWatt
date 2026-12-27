@@ -152,4 +152,4 @@ change here.
 - behaviour-change: A report mapping no longer holds `header_row`. The mapped column names find the header row. A saved mapping with `header_row` still reads.
 - text-change: An empty instrument list or PLC tag table is refused with "no header row found in the table".
 - text-change: The guide's page of a check rule no longer has the row "Pack content".
-- api-break: `rep.exchange_symbol` no longer takes `pin_map`: the connection points are matched as Change symbol… matches them. A script that passes it is refused.
+- api-break: `rep.exchange_symbol` no longer takes `pin_map`. The connection points are matched as Change symbol… matches them. A script that passes it is refused.
