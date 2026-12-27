@@ -466,15 +466,18 @@ target_b = "Ziel 2"
 
 - **Rows and header.** Every table file (the parts list, these reports, the PLC tag table and the instrument list of
   [10](10-exchange.md), an exported list read back) is read by one reader of `ew-import-catalog`. Each row that holds
-  something keeps the line a person finds it on (a CSV's line in an editor, a workbook's row), and every finding names
-  that line; the migration report of an EPLAN report names it after the file ("terminals.csv, row 5"). The header is
-  the row of the first 20 that holds most of the names the reader knows (a mapping's headers,
-  the reader's own column names, `id` for an exported list), the earliest on a tie. Where no row holds one, it is the
-  first with more than half as many filled cells as the fullest of them, which passes over a title; a parts list
-  without a saved map whose header names half or fewer of its filled columns therefore shows a data row as its header
-  in the mapping step. A later row that repeats the header is no row. A CSV's separator is `,` or `;`, whichever
-  stands in more of the first 20 lines outside quotes, `;` on a tie; a file separated by tabs is not read. An error
-  cell reads as its text (`#N/A`), in the parts list it refuses its row. A workbook's `_xHHHH_` escapes are decoded.
+  something keeps the line a person finds it on (a CSV's line in an editor, a workbook's row), and a finding names that
+  line. The header is the row of the first 20 that holds most of the names the reader knows (a mapping's headers, the
+  reader's own column names, `id` for an exported list), the earliest on a tie. Where no row holds one, it is the
+  fullest, which passes over a title. A single word that holds a figure (`-K1`, `12`) is a value and no column name, so
+  where the fullest row holds one, the header is the nearest row above it that is more than half as full and holds none
+  (column names of which one is missing). Every import says how many rows above the header it did not read. A later row
+  that repeats the header is no row. A CSV's separator is `,` or `;`, whichever stands in more of the first 20 lines
+  outside quotes; on a tie the first line that holds both decides; a file separated by tabs is not read. An error cell
+  (`#N/A`) is not read: the import names its row and column, the parts list refuses the row of a mapped column, and an
+  exported list read back keeps the project's value. A workbook's `_xHHHH_` escapes are decoded.
+- The migration report of an EPLAN report names the row after the file ("terminals.csv, row 5"). An import that an
+  earlier version of the report importer made shows no row, because it stored a count of rows.
 - The user confirms or edits the mapping, which is saved in the company basic project for the next file. Column names
   are localised in EPLAN, so presets per UI language ship as data.
 - **What a name says.** Every importer splits a foreign designation and letters it by one rule (`split_designation`,

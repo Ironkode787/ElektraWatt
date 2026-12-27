@@ -138,12 +138,14 @@ change here.
 - behaviour-change: A QElectroTech file imported again keeps the cables it made before. A cable mark labelled like `-A1-W5` now makes a cable too, and the wires it crosses become its cores.
 - behaviour-change: An EPLAN connection list brings in the strip `1X1`, which it left out, and reads `-X1:5:a` as terminal `5:a` of strip `-X1`. A device list refuses a designation that is only a place, such as `=A1+S1`. The import says how many of the devices it brought in had a place in front of their tag.
 - behaviour-change: A text of a symbol read from a DXF file takes the text style nearest its size. Every text took the normal style.
-- behaviour-change: A table file with a title above its column names is read: a parts list, an instrument list, a PLC tag table and an exported list read back, as an EPLAN report already was.
-- behaviour-change: A finding about a table file names the line of the file, also below blank lines and cells with line breaks: in an EPLAN report, an instrument list and an exported list read back.
+- behaviour-change: A parts list, an instrument list, a PLC tag table and an exported list read back may have a title above their column names, as an EPLAN report already could.
+- behaviour-change: An import of a table file says how many rows above the column names it did not read.
+- behaviour-change: A finding about a table file names the line of the file, also below blank lines and cells with line breaks. This goes for an EPLAN report, an instrument list and an exported list read back.
 - behaviour-change: A row of column names printed again further down a file is passed over in a parts list, an instrument list, a PLC tag table and an exported list. It became a part or a tag, or refused the file.
-- behaviour-change: An error cell of a spreadsheet such as #N/A shows as that text in an EPLAN report, an instrument list, a PLC tag table and an exported list read back. It read as empty.
+- behaviour-change: An EPLAN report, an instrument list, a PLC tag table and an exported list read back name the row and the column of each error cell of a spreadsheet, such as #N/A. The cell is not read.
+- behaviour-change: An exported list read back keeps the project's value where a cell of the workbook holds an error. It was read as an empty cell.
 - behaviour-change: A parts list from a workbook reads a line break a cell stores as `_x000D_` as a line break. It showed those characters.
 - behaviour-change: An EPLAN report that lists a device or a terminal twice with other values gives a warning.
-- text-change: Messages names the row of an EPLAN report with each of its findings, such as "terminals.csv, row 5".
+- text-change: Messages names the row of each finding of an EPLAN report imported with this version, such as "terminals.csv, row 5".
 - behaviour-change: A report mapping no longer holds `header_row`. The mapped column names find the header row. A saved mapping with `header_row` still reads.
 - text-change: An empty instrument list or PLC tag table is refused with "no header row found in the table".
