@@ -703,3 +703,50 @@ fn a_fitting_and_a_sensor_with_its_cable_moulded_on_are_asked_what_they_have() {
     }
     h.state_mut().shell_mut().shutdown();
 }
+
+/// A read-only starter part whose piece is a pinned starter symbol (not in `piece_kinds_ref`, such as the AC-to-DC
+/// power supply) shows its kind's name in `What it is` rather than a dash or "Choose what it is", in both languages.
+#[test]
+fn read_only_starter_symbol_piece_shows_its_kind_name() {
+    use crate::support::{Scripted, dispatch, harness, settle};
+    let tmp = Tmp::new();
+    for (lang, expected, choose) in [
+        ("en", "Power supply, AC to DC", "Choose what it is"),
+        ("nl", "Voeding, AC naar DC", "Kies wat het is"),
+    ] {
+        let mut h = harness(&tmp, Scripted::default(), None);
+        settle(&mut h);
+        dispatch(
+            &mut h,
+            "file.new",
+            json!({"dir": tmp.0.join(format!("psu-{lang}.ew")), "template": "builtin"}),
+        );
+        dispatch(&mut h, "view.language", json!({"value": lang}));
+        dispatch(&mut h, "parts.open", json!({"part": "EW-GEN-PSU-1"}));
+        settle(&mut h);
+        settle(&mut h);
+        let items: Vec<(String, egui::Pos2)> = crate::support::texts(&h)
+            .iter()
+            .map(|t| (t.galley.text().to_owned(), t.pos))
+            .collect();
+        let pins_y = items
+            .iter()
+            .find(|(t, _)| t == "L, N, PE, +1, +2, -1, -2")
+            .map(|(_, p)| p.y)
+            .expect("the power supply's pins row");
+        let on_piece_row: Vec<&str> = items
+            .iter()
+            .filter(|(_, p)| (p.y - pins_y).abs() < 6.0)
+            .map(|(t, _)| t.as_str())
+            .collect();
+        assert!(
+            on_piece_row.contains(&expected),
+            "{lang}: expected piece kind {expected:?} on the piece row, got {on_piece_row:?}"
+        );
+        assert!(
+            !items.iter().any(|(t, _)| t == choose),
+            "{lang}: read-only piece must not show {choose:?}"
+        );
+        h.state_mut().shell_mut().shutdown();
+    }
+}

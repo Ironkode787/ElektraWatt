@@ -86,11 +86,17 @@ pub(super) fn pieces_section(
     editable: bool,
     events: &mut Vec<Event>,
 ) {
-    use ew_viewmodel::ew_api::part_pieces::piece_kinds_ref;
+    use ew_viewmodel::ew_api::part_pieces::{piece_kinds_ref, symbol_kinds_ref};
     let d = &open.sheet;
     let t = theme::current(ui.ctx());
+    let find_kind = |key: &str| {
+        piece_kinds_ref()
+            .iter()
+            .chain(symbol_kinds_ref())
+            .find(|k| k.key == key)
+    };
     let words = |key: &str| {
-        piece_kinds_ref().iter().find(|k| k.key == key).map_or_else(
+        find_kind(key).map_or_else(
             || strings::text(key!("parts-piece-choose")).to_owned(),
             |k| strings::render(&k.words),
         )
@@ -160,7 +166,7 @@ pub(super) fn pieces_section(
                         }
                         pin_cells(ui, open, (i, pins_end), events);
                     } else {
-                        match piece_kinds_ref().iter().find(|k| k.key == row.what) {
+                        match find_kind(&row.what) {
                             Some(k) => {
                                 ui.label(strings::render(&k.words));
                             }
