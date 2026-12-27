@@ -37,8 +37,12 @@ pub(super) fn pictures_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlac
             });
         return;
     }
-    // The Workshop stock: its card heads the column, the pictures give way (a stock part has neither).
-    let stock_view = place.scope == PartScope::Stock;
+    // The Workshop stock: its card heads the column, the pictures give way (a stock part has neither),
+    // except while browsing the Symbols shelf, answering New part / Another like it, or editing a new part.
+    let stock_view = !place.shelf_symbols
+        && place.scope == PartScope::Stock
+        && place.asking.is_none()
+        && place.sheet.as_ref().is_none_or(|o| !o.sheet.new);
     if let Some(many) = place.many.as_deref() {
         ScrollArea::vertical()
             .id_salt("parts-pictures")
