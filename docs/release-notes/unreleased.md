@@ -135,3 +135,4 @@ change here.
 - behaviour-change: In Choose part at 2560×1440, columns such as Lives take spare room from Description instead of staying fixed and cutting their text.
 - behaviour-change: In Parts at 2560×1440, Connection points uses the full sheet cell width instead of staying narrowed to 80 %.
 - behaviour-change: In Parts at 2560×1440, Comes with uses the full sheet cell width instead of staying narrowed to 65 %.
+- behaviour-change: In Drive a cylinder… at 2560×1440, the two columns use the pane's width instead of stopping at 480 px each, so long choices such as Actuator have room.

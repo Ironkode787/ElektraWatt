@@ -27,8 +27,18 @@ use crate::components::{self, Kind, Tip};
 use crate::fields::{TypedField, field_id};
 use crate::theme::{self, Rgba, Tokens};
 
-/// The widest a column of the card's rows is, in points (doc 16a-layout).
+/// The widest a column of the card's rows is below [`crate::parts_place::WIDE`], in points (doc 16a-layout).
 const COLUMN_MAX: f32 = 480.0;
+
+/// Each column's width: capped at [`COLUMN_MAX`] below [`crate::parts_place::WIDE`], using the room at 2560 × 1440.
+fn column_width(room: f32, gap: f32, window_width: f32) -> f32 {
+    let half = (room - gap) / 2.0;
+    if window_width >= crate::parts_place::WIDE {
+        half
+    } else {
+        half.min(COLUMN_MAX)
+    }
+}
 
 /// A picture tile of Speed, in points (doc 16a-layout).
 const TILE: Vec2 = Vec2::new(112.0, 56.0);
@@ -148,11 +158,18 @@ pub(crate) fn block(ui: &mut Ui, shell: &ShellModel, d: &DriveCard, events: &mut
         .min(t.size_dialog_label);
     let rows = Rows { t: &t, label: widest };
     let room = ui.available_width();
-    let column = ((room - t.space_6) / 2.0).min(COLUMN_MAX);
+    let window_w = ui.ctx().content_rect().width();
+    let column = column_width(room, t.space_6, window_w);
     let tiles = 3.0 * TILE.x + 2.0 * t.space_2;
     let two = column >= rows.label + t.space_3 + tiles;
     // The left column's width: the Valve list lines up with the Actuator list under it.
-    let first = if two { column } else { room.min(COLUMN_MAX) };
+    let first = if two {
+        column
+    } else if window_w >= crate::parts_place::WIDE {
+        room
+    } else {
+        room.min(COLUMN_MAX)
+    };
     // Position (a terminal's list) with the lead, or the stand-alone valve's tag.
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = t.space_3;
@@ -604,5 +621,16 @@ fn picture(painter: &egui::Painter, frame: egui::Rect, speed: SpeedParam, stroke
                 throttle(x, 49.0);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{COLUMN_MAX, column_width};
+
+    #[test]
+    fn drive_card_columns_grow_at_2560() {
+        assert_eq!(column_width(1400.0, 24.0, 1920.0), COLUMN_MAX);
+        assert_eq!(column_width(1400.0, 24.0, 2560.0), 688.0);
     }
 }
