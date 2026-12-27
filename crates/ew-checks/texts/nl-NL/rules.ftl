@@ -273,7 +273,7 @@ rule-ew-core-048 = { $device } wordt { $form ->
        *[uncovered] door geen enkele bestelcode van { $assembly } gedekt. De eigen artikelen staan in de stuklijst van de samenstelling naast de geconfigureerde producten
     }.
     .title = Bestelcodes dekken de samenstelling niet
-    .hint = Neem de ontbrekende leden op in een bestelcode van de samenstelling, of verwijder ze uit de samenstelling.
+    .hint = Neem de ontbrekende onderliggende apparaten op in een bestelcode van de samenstelling, of verwijder ze uit de samenstelling.
 
 rule-ew-core-051 = onderbrekingspunt { $name } { $form ->
         [no-cp] heeft geen aansluitpunt en kan geen paar vormen
@@ -827,11 +827,11 @@ rule-ew-lay-010 = { $form ->
     .hint = Plaats het apparaat op een drager waar het op past, binnen de drager en het bruikbare vlak van de plaat.
 
 rule-ew-lay-016 = { $form ->
-        [order] de leden van { $assembly } op de rail bij { $rail } staan niet op volgorde. { $early } hoort vóór { $late }. Plaats eerst de ouder, dan de leden in volgorde van positie
-       *[between] { $other } staat tussen leden van { $assembly } op de rail bij { $rail }. Houd de leden bij elkaar
+        [order] de onderliggende apparaten van { $assembly } op de rail bij { $rail } staan niet op volgorde. { $early } hoort vóór { $late }. Plaats eerst het bovenliggende apparaat, dan de onderliggende apparaten in volgorde van positie
+       *[between] { $other } staat tussen onderliggende apparaten van { $assembly } op de rail bij { $rail }. Houd de onderliggende apparaten bij elkaar
     }.
     .title = Montagevolgorde
-    .hint = Open de melding om naar de rail te gaan en sleep de leden achter de ouder, in de volgorde van hun posities.
+    .hint = Open de melding om naar de rail te gaan en sleep de onderliggende apparaten achter het bovenliggende apparaat, in de volgorde van hun posities.
 rule-ew-lay-012 = { $form ->
         [close] { $hole } ligt { DECIMAL($gap) } mm van { $other } op { $surface }. Houd minstens { DECIMAL($web) } mm tussen gaten. Dit minimum staat in Projecteigenschappen ▸ Werkplaats ▸ Ruimte tussen gaten
         [edge] { $hole } ligt { DECIMAL($distance) } mm van de rand van { $surface }, binnen de randstrook van { DECIMAL($margin) } mm en de ruimte van { DECIMAL($web) } mm. Schuif het naar binnen
