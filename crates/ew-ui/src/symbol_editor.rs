@@ -1209,17 +1209,27 @@ fn short_sheet_lines(ui: &mut Ui, shell: &ShellModel, editor: &SymbolEditor, eve
     ui.add_space(t.space_2);
 }
 
-/// A two-column table's head, as the sheet's tables have it.
+/// A two-column table's head, aligned to the same left indent and right edge as [`panels::list_row`].
 fn table_head(ui: &mut Ui, first: &str, second: &str) {
     let t = theme::current(ui.ctx());
-    ui.horizontal(|ui| {
-        let half = ui.available_width() * 0.55;
-        ui.add_sized(
-            [half, t.size_row],
-            egui::Label::new(crate::components::small_secondary(&t, first)),
-        );
-        ui.label(crate::components::small_secondary(&t, second));
-    });
+    let (rect, _) = ui.allocate_exact_size(egui::Vec2::new(ui.available_width(), t.size_row), Sense::hover());
+    let painter = ui.painter();
+    let font = theme::font(&t.type_small);
+    let colour = t.text_secondary.color32();
+    painter.text(
+        egui::pos2(rect.left() + t.size_tree_indent + t.space_2, rect.center().y),
+        egui::Align2::LEFT_CENTER,
+        first,
+        font.clone(),
+        colour,
+    );
+    painter.text(
+        egui::pos2(rect.right() - t.space_3, rect.center().y),
+        egui::Align2::RIGHT_CENTER,
+        second,
+        font,
+        colour,
+    );
 }
 
 /// The head of a piece's drawing (doc 07 §5.6, picture v6): the part's number, its description and maker, and its
