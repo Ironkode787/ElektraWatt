@@ -6,10 +6,11 @@
 //!
 //! - **Trigger.** A bond whose wire ran between its two ends before the transaction, where the transaction changed or
 //!   removed the bond or its wire: a split by a wire drawn onto it, an end moved or reconnected, the wire joined into
-//!   another.
+//!   another or deleted.
 //! - **Effect.** Such a bond whose wire is gone or no longer joins its two ends is removed in the same step, with a
 //!   notice that says so and what to do when the check asks for a bond. A wire only re-routed or bent still joins the
-//!   ends, and the bond stays. A wire a command deletes takes its bond by the delete policy (doc 03 §4.2).
+//!   ends, and the bond stays. A wire a command deletes takes its bond by the delete policy (doc 03 §4.2), which the
+//!   notice says too.
 //!
 //! A bond the transaction does not touch, and one whose wire was off its ends already, is left as it is (opening a
 //! project, or a command elsewhere, changes nothing of it), but a bond never names a removed wire: that one goes
@@ -54,6 +55,17 @@ impl Normaliser for BondWires {
         if wires.is_empty() && bonds.is_empty() {
             return Ok(false);
         }
+        // A bond the step removed already, with its wire, by the delete policy.
+        for &id in &bonds {
+            if tx.get::<Bond>(id).is_some() {
+                continue;
+            }
+            if let Some(bond) = ran(tx, id)
+                && bond.via.is_some_and(|w| tx.get::<Connection>(w).is_none())
+            {
+                say_lost(tx, &bond);
+            }
+        }
         let mut changed = false;
         for bond in tx.iter::<Bond>() {
             let Some(via) = bond.via else {
@@ -64,34 +76,46 @@ impl Normaliser for BondWires {
             }
             // A wire that ran between the bond's ends before and does not now; one off them already is not this
             // command's doing and stays, unless it is gone (a bond never names a removed wire).
-            let base_bond = tx
-                .base_row(&(Kind::Bond, bond.id.cast()))
-                .and_then(|r| r.get::<Bond>().cloned());
-            let base_wire = tx
-                .base_row(&(Kind::Connection, via.cast()))
-                .and_then(|r| r.get::<Connection>().cloned());
-            let ran = match (&base_bond, &base_wire) {
-                (Some(b), Some(c)) => b.via == Some(via) && joins(c, &b.a, &b.b),
-                _ => false,
-            };
+            let before = ran(tx, bond.id).filter(|b| b.via == Some(via));
             let now = tx.get::<Connection>(via);
             match &now {
-                Some(c) if !ran || joins(c, &bond.a, &bond.b) => continue,
+                Some(c) if before.is_none() || joins(c, &bond.a, &bond.b) => continue,
                 _ => {}
             }
             tx.remove_row((Kind::Bond, bond.id.cast()));
-            if ran {
-                let (a, b) = (bond.a.clone(), bond.b.clone());
-                tx.notice_named(move |tx| {
-                    Some(text!(
-                        "notice-lost-bond-gone",
-                        crate::words::endpoint(tx, &a),
-                        crate::words::endpoint(tx, &b)
-                    ))
-                });
+            if let Some(before) = before {
+                say_lost(tx, &before);
             }
             changed = true;
         }
         Ok(changed)
     }
+}
+
+/// The bond `id` as it was before the step, where its wire ran between its two ends then.
+fn ran(tx: &TxBuilder<'_>, id: Id<Bond>) -> Option<Bond> {
+    let bond: Bond = tx
+        .base_row(&(Kind::Bond, id.cast()))?
+        .get::<Bond>()?
+        .as_ref()
+        .clone();
+    let wire = tx.base_row(&(Kind::Connection, bond.via?.cast()))?;
+    let joined = joins(wire.get::<Connection>()?, &bond.a, &bond.b);
+    joined.then_some(bond)
+}
+
+/// Says that `bond` goes, its ends named as they were before the step: the step may remove the devices at them too.
+/// Said twice, it reads once.
+fn say_lost(tx: &mut TxBuilder<'_>, bond: &Bond) {
+    let said = {
+        // mint: a transaction that only reads (the words of the bond's ends); it makes no new ID.
+        let mut ids = ew_ids::SystemSource;
+        let before = TxBuilder::new(tx.base_model(), &mut ids);
+        text!(
+            "notice-lost-bond-gone",
+            crate::words::endpoint(&before, &bond.a),
+            crate::words::endpoint(&before, &bond.b)
+        )
+    };
+    tx.notice(said);
 }

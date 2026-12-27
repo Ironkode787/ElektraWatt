@@ -316,10 +316,19 @@ const GONE: &str = "no longer connects them, so the bond is removed, and if the 
 fn a_bond_goes_with_its_deleted_wire_and_comes_back_with_it() {
     let tmp = Tmp::new("bond-wire-deleted");
     let (mut shell, bond) = with_the_bond(&tmp);
+    let target = json!({"kind": "bond", "id": bond.to_string()});
+    done(
+        &mut shell,
+        "command.run",
+        json!({"cmd": "edit.delete", "params": {"targets": [target]}}),
+    );
+    assert!(!said(&shell).contains(GONE), "the bond was what was deleted");
+    done(&mut shell, "edit.undo", json!({}));
     let wire = pelv_wire(&mut shell);
     done(&mut shell, "edit.delete_selection", json!({}));
     assert_eq!(bonds(&mut shell), [], "no bond without its wire");
     assert_eq!(findings(&mut shell, "EW-POT-002"), 0);
+    assert!(said(&shell).contains(GONE), "{}", said(&shell));
     done(&mut shell, "edit.undo", json!({}));
     let back = bonds(&mut shell);
     assert_eq!(back.iter().map(|b| b.1).collect::<Vec<_>>(), [bond]);
@@ -342,6 +351,28 @@ fn a_bond_goes_with_its_deleted_wire_and_comes_back_with_it() {
     assert_eq!(bonds(&mut shell).len(), 1, "one bond where one is drawn");
     assert_eq!(findings(&mut shell, "EW-POT-001"), 0);
     assert_eq!(findings(&mut shell, "EW-POT-002"), 0);
+    shell.shutdown();
+}
+
+/// The delete of the device at an end of the bond's wire takes the wire and the bond with it, which the window says
+/// with that end named as it was.
+#[test]
+fn a_bond_goes_with_the_device_at_its_end_and_names_it() {
+    let tmp = Tmp::new("bond-end-deleted");
+    let (mut shell, _) = with_the_bond(&tmp);
+    done(&mut shell, "select.set", json!({"refs": ["-X1021:8"]}));
+    let device = shell.selection().items[0].0;
+    done(
+        &mut shell,
+        "command.run",
+        json!({"cmd": "edit.delete", "params": {"targets": [{"kind": "device", "id": device.to_string()}]}}),
+    );
+    assert_eq!(bonds(&mut shell), [], "no bond without its wire");
+    let words = said(&shell);
+    assert!(
+        words.contains(GONE) && words.contains("between -X1021:8:2 and"),
+        "{words}"
+    );
     shell.shutdown();
 }
 
