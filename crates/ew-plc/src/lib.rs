@@ -27,8 +27,8 @@ pub mod plcopen;
 pub mod tia;
 
 pub use fields::{
-    FIELD_KEYS, FieldClass, FieldName, Object, Snapshot, class, drift, field_name, object_key, objects, ours,
-    snapshot,
+    FIELD_KEYS, FieldClass, FieldName, Object, Snapshot, class, device_name, drift, field_name, object_key,
+    objects, ours, snapshot,
 };
 pub use image::{Projection, TIA, TagInfo, address_name, exchange_image};
 pub use merge::{

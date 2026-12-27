@@ -20,8 +20,8 @@ use ew_schema::{
     AddrSpec, AddrValue, AnyId, BusSystem, Channel, ChannelState, Date, Device, DeviceAspects,
     ExchangeDirection, ExchangeFormat, ExchangeObject, ExchangeRecord, ExchangeStamp, Extra, FieldGroup,
     ForeignId, Function, Kind, NetAddress, Owner, Ownership, PlcAddress, PlcArea, PlcConfigProject,
-    PlcModule, PlcSize, PlcStation, ProfinetAddress, RackSlot, Sha256, SlotPath, StationRole, TagSign,
-    TagSpec, TypeIdent, split_designation,
+    PlcModule, PlcSize, PlcStation, ProfinetAddress, RackSlot, Sha256, SlotPath, StationRole, TagSpec,
+    TypeIdent,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -853,8 +853,8 @@ fn write_node(tx: &mut TxBuilder<'_>, function: Id<Function>, changes: &[&Change
 }
 
 /// A new unplaced device named by `designation` (an IEC product designation, `-K01`) or, without one or with one that
-/// is all place (`=A1+S1`), by `name`: its tag is frozen to that text without its place ([`split_designation`]) and
-/// shows the sign, which a device has whether the file writes it or not; its letter is the text's, else `K`.
+/// is all place (`=A1+S1`), by `name`: its tag is frozen to [`ew_plc::device_name`] (with the sign shown); its letter
+/// is the text's, else `K`.
 fn new_device(
     tx: &mut TxBuilder<'_>,
     designation: Option<&str>,
@@ -863,12 +863,8 @@ fn new_device(
     aspects: DeviceAspects,
 ) -> Result<Id<Device>, CmdError> {
     let text = designation.unwrap_or(name).trim();
-    let product = [text, name]
-        .into_iter()
-        .map(|t| split_designation(t).1)
-        .find(|p| !p.trim_start_matches('-').is_empty())
-        .unwrap_or("PLC");
-    let mut tag = TagSpec::written(product, ident!("K")).map_err(|e| {
+    let product = ew_plc::device_name(designation, name);
+    let tag = TagSpec::written(&product, ident!("K")).map_err(|e| {
         CmdError::invalid_params(
             ApplyExchange::NAME,
             "/image",
@@ -881,9 +877,6 @@ fn new_device(
             ),
         )
     })?;
-    if let Some(own) = tag.frozen.as_mut() {
-        own.sign = TagSign::Shown;
-    }
     let id: Id<Device> = tx.mint();
     tx.insert(Device {
         id,

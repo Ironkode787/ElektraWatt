@@ -584,6 +584,9 @@ fn a_module_the_project_lacks_is_parked_and_created_on_request() {
     );
     let again = import(&s, theirs.as_bytes());
     assert!(again.plan.parking.is_empty(), "{:?}", again.plan.parking);
+    assert!(again.plan.changes.is_empty(), "{:?}", again.plan.changes);
+    let status = s.plc_status(None, None).expect("the status");
+    assert!(status.drift.is_empty(), "{:?}", status.drift);
 }
 
 /// A station the project lacks, created unplaced: its tag is the designation the file gives, without its place, else its
@@ -636,6 +639,35 @@ fn a_station_the_project_lacks_is_created_under_its_whole_name() {
             [(tag.to_owned(), letter.to_owned())],
             "{name} {designation}"
         );
+        let status = s.plc_status(None, None).expect("the status");
+        assert!(
+            status.drift.is_empty(),
+            "{name} {designation}: {:?}",
+            status.drift
+        );
+        let again = import(&s, theirs.as_bytes());
+        assert!(
+            again.plan.changes.is_empty(),
+            "{name} {designation}: {:?}",
+            again.plan.changes
+        );
+        if name == "PLC-1" {
+            let made_id = s
+                .query()
+                .devices()
+                .iter()
+                .find(|(d, _)| !before.contains(d))
+                .expect("the created station")
+                .0;
+            run(
+                &mut s,
+                "fields.set",
+                json!({"kind": "device", "targets": [made_id.to_string()], "path": "tag.frozen", "value": {"text": "PLC-2", "sign": "shown"}}),
+            );
+            let status = s.plc_status(None, None).expect("the status");
+            assert_eq!(status.drift.len(), 1, "{:?}", status.drift);
+            assert_eq!(status.drift[0].2, ["name".to_owned()]);
+        }
     }
 }
 
