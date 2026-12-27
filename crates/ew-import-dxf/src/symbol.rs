@@ -23,7 +23,7 @@ use ew_interop_api::{Code, DxfSay, ImportError, Limits, ReportEntry, Severity};
 use ew_mltext::{Ident, MlText};
 use ew_units::{Angle2, Grid, Nm, Pt2, Rect};
 
-use crate::emit::{Unit, bounds, note_entries};
+use crate::emit::{Unit, bounds, note_entries, style_of};
 use crate::geom::{Affine, Converter, Geo, HAlign, Notes, Pattern, TOLERANCE_NM};
 use crate::parse::{Entity, parse};
 
@@ -364,9 +364,7 @@ fn primitive(
             points: pts.iter().map(|p| frame(*p)).collect::<Option<_>>()?,
             closed: true,
             stroke,
-            fill: Some(ew_interop_api::ew_schema::Colour::Rgb(
-                ew_interop_api::ew_schema::Rgb([0, 0, 0]),
-            )),
+            fill: Some(ew_interop_api::ew_schema::Colour::ByLayer),
             extra: Default::default(),
         }),
         Geo::Arc { c, r, start, sweep } => {
@@ -395,21 +393,23 @@ fn primitive(
             centre: frame(*p)?,
             r: Nm(100_000),
             stroke: None,
-            fill: Some(ew_interop_api::ew_schema::Colour::Rgb(
-                ew_interop_api::ew_schema::Rgb([0, 0, 0]),
-            )),
+            fill: Some(ew_interop_api::ew_schema::Colour::ByLayer),
             extra: Default::default(),
         }),
         Geo::Text {
             at,
+            height,
             angle,
             text,
             align,
-            ..
         } => Primitive::Text(TextPrim {
             pos: frame(*at)?,
             text: MlText::neutral(text),
-            style: Ident::from_input("text.normal").ok(),
+            // A symbol's text has no height of its own, so its style says its size.
+            style: (*height > 0.0)
+                .then(|| style_of(height * scale))
+                .flatten()
+                .or_else(|| Ident::from_input("text.normal").ok()),
             align: match align {
                 HAlign::Left => Align::MiddleLeft,
                 HAlign::Centre => Align::Centre,

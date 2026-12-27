@@ -552,7 +552,7 @@ const CAP_PER_EM: f64 = 0.714;
 
 /// The built-in text style whose em height is nearest (by ratio) to that of a text of cap height `cap` nm; `None`
 /// for `text.normal`, the default.
-fn style_of(cap: f64) -> Option<Ident> {
+pub(crate) fn style_of(cap: f64) -> Option<Ident> {
     let em = cap / CAP_PER_EM;
     let best = BUILTIN_TEXT_STYLES
         .iter()
