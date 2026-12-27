@@ -1511,8 +1511,13 @@ pub fn hud(model: &Whole) -> HudModel {
             .chain([hint()])
             .collect::<Vec<_>>()
             .join(" \u{b7} "),
-        Some(Ghost::Exchange { symbol, unmapped }) => {
-            let mut parts = vec![symbol];
+        Some(Ghost::Exchange {
+            symbol,
+            name,
+            unmapped,
+        }) => {
+            let shown = if name.is_empty() { symbol } else { name };
+            let mut parts = vec![shown];
             parts.extend(unmapped);
             parts.join(" \u{b7} ")
         }

@@ -756,8 +756,11 @@ impl Area<State> {
         let current = self.cached_shape(old_symbol.to_string(), |s| s.symbol_shape(old_symbol));
         self.tools.picker = None;
         self.tools.exchange_rep = None;
+        let symbol_name = row.name.clone();
         let Some(tool) = self.with_tool(|_, cx| {
-            ExchangeTool::new(rep, Arc::clone(&shape), current.as_deref(), cx).with_copies(copies)
+            ExchangeTool::new(rep, Arc::clone(&shape), current.as_deref(), cx)
+                .with_name(symbol_name)
+                .with_copies(copies)
         }) else {
             return Outcome::refused(key!("reason-no-page"));
         };

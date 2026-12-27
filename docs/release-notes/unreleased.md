@@ -143,6 +143,7 @@ change here.
 - behaviour-change: Overlap lines of the Save question and rail snap refusals name an added part placed by itself with its part number (such as "-102F1’s OWN-ADDED") instead of only its device's tag.
 - text-change: New project titles its structure overview page "Structure overview" (Dutch: "Structuuroverzicht") to match the list name.
 - behaviour-change: The Terminal form places its name field before How many so the cursor opens in the name field.
+- text-change: Change symbol shows the symbol's name in the tool bar instead of its key or ID.
 - behaviour-change: A QElectroTech file imported again letters a label of several levels by its last level (`-K1-A` is A, it was K). A cable mark keeps the letter W.
 - behaviour-change: A QElectroTech file imported again keeps the cables it made before. A cable mark labelled like `-A1-W5` now makes a cable too, and the wires it crosses become its cores.
 - behaviour-change: An EPLAN connection list brings in the strip `1X1`, which it left out, and reads `-X1:5:a` as terminal `5:a` of strip `-X1`. A device list refuses a designation that is only a place, such as `=A1+S1`. The import says how many of the devices it brought in had a place in front of their tag.

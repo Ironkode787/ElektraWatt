@@ -41,6 +41,8 @@ struct DrawnCp {
 pub struct ExchangeTool {
     rep: EntityRef,
     shape: Arc<SymbolShape>,
+    /// The symbol's name as the picker shows it.
+    name: String,
     /// The outline and markers of the new shape, sheet nm.
     base: Vec<OverlayItem>,
     /// The function CPs the representation draws now (its first function's).
@@ -98,11 +100,18 @@ impl ExchangeTool {
         ExchangeTool {
             rep,
             shape,
+            name: String::new(),
             base,
             drawn,
             unmapped,
             copies: Vec::new(),
         }
+    }
+
+    /// The tool with the symbol's name as the picker shows it.
+    pub fn with_name(mut self, name: String) -> ExchangeTool {
+        self.name = name;
+        self
     }
 
     /// The tool with the library documents its exchange embeds (`rep.exchange_symbol`'s `copies`).
@@ -173,6 +182,7 @@ impl Tool for ExchangeTool {
     fn ghost(&self) -> Option<Ghost> {
         Some(Ghost::Exchange {
             symbol: self.shape.key.clone(),
+            name: self.name.clone(),
             unmapped: self
                 .drawn
                 .iter()

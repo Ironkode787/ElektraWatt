@@ -485,6 +485,12 @@ fn change_symbol_previews_and_commits_on_one_representation() {
         describe_line(&s, "canvas ghost exchange"),
         "canvas ghost exchange symbol \"ew.iec.pushbutton-no@qet10\" unmapped none"
     );
+    let bar = ew_viewmodel::command_bar::hud(&s);
+    assert!(
+        !bar.prompt.contains("ew.iec.pushbutton-no@qet10"),
+        "tool bar shows symbol key: {bar:?}"
+    );
+    assert!(!bar.prompt.is_empty(), "tool bar shows symbol name: {bar:?}");
     done(&mut s, "ui.dismiss", json!({}));
     // Its own symbol again: mapped by index, nothing unmapped; the commit keeps both connections.
     let pt12 = sheet(&s, centre);

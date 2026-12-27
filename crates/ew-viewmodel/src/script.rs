@@ -689,7 +689,11 @@ fn ghost_json(shell: &Whole) -> String {
             ),
             member("dropped", &Value::from(dropped)),
         ]),
-        Some(Ghost::Exchange { symbol, unmapped }) => object(vec![
+        Some(Ghost::Exchange {
+            symbol,
+            name: _,
+            unmapped,
+        }) => object(vec![
             member("kind", &Value::from("exchange")),
             member("symbol", &Value::from(symbol)),
             member("unmapped", &Value::from(unmapped)),
