@@ -434,7 +434,7 @@ arrange-place-left = links van zijn aansluiting
 arrange-place-right = rechts van zijn aansluiting
 arrange-in-way-room = er is geen ruimte { $p0 }, dus het symbool blijft staan
 arrange-in-way-part = { $p1 } staat op de plaats { $p0 }, dus het symbool blijft staan
-arrange-in-way-edge = de plaats { $p0 } ligt buiten het tekenvlak, dus het symbool blijft staan
+arrange-in-way-edge = de plaats { $p0 } ligt buiten het tekengebied, dus het symbool blijft staan
 arrange-in-way-text-of = op de plaats { $p0 } zou een draad door een tekst van { $p1 } lopen, dus het symbool blijft staan
 arrange-in-way-text = op de plaats { $p0 } zou een draad door een tekst lopen, dus het symbool blijft staan
 arrange-in-way-wire = op de plaats { $p0 } zou een draad door een aansluitpunt of langs een andere draad lopen, dus het symbool blijft staan
@@ -462,7 +462,7 @@ arrange-blocked-unrouted = { $p0 } heeft geen route en is als gestreepte lijn ge
 arrange-held-order = De strook bij { $p0 } blijft ongewijzigd. De klemmen zijn in een andere volgorde op de kaart aangesloten dan op de strook.
 arrange-held-room = De strook bij { $p0 } blijft ongewijzigd. Tussen de kanalen van de kaart is te weinig ruimte voor de klemmen.
 arrange-held-part = De strook bij { $p0 } blijft ongewijzigd. { $p1 } staat in de weg.
-arrange-held-sheet = De strook bij { $p0 } blijft ongewijzigd. Als de strook wordt geopend, komt die buiten het tekenvlak.
+arrange-held-sheet = De strook bij { $p0 } blijft ongewijzigd. Als de strook wordt geopend, komt die buiten het tekengebied.
 arrange-held-worse = De strook bij { $p0 } blijft ongewijzigd. Als de strook in de eigen volgorde wordt geopend, kruisen de draden meer dan nu. Controleer de klemmen die buiten die volgorde zijn aangesloten.
 arrange-blocked-faults = { $p0 ->
         [one] 1 fout blijft op de pagina en wordt gemeld door Project controleren

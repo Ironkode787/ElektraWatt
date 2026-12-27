@@ -614,15 +614,15 @@ rule-ew-fl-020 = { $actuator } heeft { $need } Nl/min nodig om met { DECIMAL($sp
     .hint = Vergelijk het benodigde debiet met het nominale debiet van het ventiel in de actuatorentabel. De werkelijke snelheid wordt niet berekend.
 
 rule-ew-fl-021 = { $form ->
-        [area] posities { $first }–{ $last } van { $terminal } vallen buiten het tekenvlak van { $page }. Er passen er maar { $fit }.{ $after_kind ->
+        [area] posities { $first }–{ $last } van { $terminal } vallen buiten het tekengebied van { $page }. Er passen er maar { $fit }.{ $after_kind ->
             [none] {""}
            *[some] {" "}{ $after }
         }
-        [area_none] posities { $first }–{ $last } van { $terminal } vallen buiten het tekenvlak van { $page }. Geen enkele past daar.{ $after_kind ->
+        [area_none] posities { $first }–{ $last } van { $terminal } vallen buiten het tekengebied van { $page }. Geen enkele past daar.{ $after_kind ->
             [none] {""}
            *[some] {" "}{ $after }
         }
-        [area_one] positie { $first } van { $terminal } valt buiten het tekenvlak van { $page }{ $after_kind ->
+        [area_one] positie { $first } van { $terminal } valt buiten het tekengebied van { $page }{ $after_kind ->
             [none] {""}
            *[some] . { $after }
         }
