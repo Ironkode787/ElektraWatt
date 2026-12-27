@@ -484,6 +484,7 @@ fn a_macro_text_without_a_language_mark_is_taken_whole() {
     for (field, text) in [
         ("Anm.; 24 V", "Anm.; 24 V"),
         ("info@example; 24 V", "info@example; 24 V"),
+        ("jan_de@example.com; 24 V", "jan_de@example.com; 24 V"),
         ("de_DE@Spule;en_US@Coil;", "Coil"),
         ("de_DE@Spule 5;;6 V;", "Spule 5;6 V"),
         ("??_??@X1;", "X1"),
