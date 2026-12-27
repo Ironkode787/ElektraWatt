@@ -103,7 +103,7 @@ pub fn text_with_value(
 pub fn cylinder_sizes(piston: Option<Nm>, rod: Option<Nm>, stroke: Option<Nm>) -> Option<String> {
     let mm = crate::mm_micro;
     let (piston, stroke) = (piston.filter(|n| n.0 > 0)?, stroke.filter(|n| n.0 > 0)?);
-    Some(match rod {
+    Some(match rod.filter(|n| n.0 > 0) {
         Some(rod) => format!("{}/{} × {}", mm(piston), mm(rod), mm(stroke)),
         None => format!("{} × {}", mm(piston), mm(stroke)),
     })
@@ -314,4 +314,27 @@ pub fn gallery_joined(q: &Q, f: Id<Function>, idx: u16) -> bool {
             .any(|s| s.members.len() > 1 && s.members.contains(&at))
     };
     crate::parent_chain(q, device).into_iter().any(joins)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MM: i64 = 1_000_000;
+
+    #[test]
+    fn cylinder_sizes_omits_zero_rod() {
+        assert_eq!(
+            cylinder_sizes(Some(Nm(25 * MM)), Some(Nm(0)), Some(Nm(300 * MM))).as_deref(),
+            Some("25 × 300")
+        );
+        assert_eq!(
+            cylinder_sizes(Some(Nm(25 * MM)), Some(Nm(10 * MM)), Some(Nm(300 * MM))).as_deref(),
+            Some("25/10 × 300")
+        );
+        assert_eq!(
+            cylinder_sizes(Some(Nm(25 * MM)), None, Some(Nm(300 * MM))).as_deref(),
+            Some("25 × 300")
+        );
+    }
 }

@@ -174,3 +174,4 @@ change here.
 - behaviour-change: The rework list no longer adds a Re-label row (such as `-X1041 → -X?1`) for a terminal strip whose terminals are all removed or that is newly populated.
 - behaviour-change: The rework list no longer adds a Slide row for a rail-mounted device that only loses or gains a part size without moving.
 - behaviour-change: A new terminal strip with neither a location nor a cabinet placement now says in its Mount device row which page shows its first drawn terminal, or that its place is missing.
+- behaviour-change: A cylinder with a rod diameter of 0 (such as a rodless cylinder) now prints its size without `/0` (for example `25 × 300 mm`).
