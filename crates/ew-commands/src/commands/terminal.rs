@@ -1267,19 +1267,19 @@ impl Command for AddConductors {
 pub(crate) fn cores_from_part(
     tx: &mut TxBuilder<'_>,
     cable: Id<Device>,
-    part: Id<Part>,
+    part: &ew_schema::PartRef,
 ) -> Result<(), CmdError> {
     if tx.get::<Device>(cable).is_none_or(|d| d.aspects.cable.is_none()) {
         return Ok(());
     }
-    let Some(copy) = tx.get::<LibCopy<Part>>(part) else {
+    let Some(copy) = tx.get::<LibCopy<Part>>(part.copy) else {
         return Ok(());
     };
     let cores = &copy.item.sections.cable_cores;
     if copy.item.kind != ew_schema::PartKind::Cable || cores.is_empty() {
         return Ok(());
     }
-    let (conductors, wired, room) = wires_room(tx, cable, &copy)?;
+    let (conductors, wired, room) = wires_room(tx, cable, part, &copy)?;
     let (in_use, spare): (Vec<_>, Vec<_>) = conductors.iter().partition(|c| wired.contains(&c.id));
     let mut taken = vec![false; cores.len()];
     let mut given: Vec<(Id<Conductor>, usize)> = Vec::new();
@@ -1338,6 +1338,7 @@ pub(crate) type WiresRoom = (Vec<Arc<Conductor>>, BTreeSet<Id<Conductor>>, Vec<O
 pub(crate) fn wires_room(
     tx: &mut TxBuilder<'_>,
     cable: Id<Device>,
+    part: &ew_schema::PartRef,
     copy: &LibCopy<Part>,
 ) -> Result<WiresRoom, CmdError> {
     let mut conductors: Vec<Arc<Conductor>> = tx
@@ -1364,14 +1365,14 @@ pub(crate) fn wires_room(
         return tx.reject(text!(
             "refusal-cable-part-shield-free",
             crate::words::device(tx, cable),
-            copy.item.part_number.as_str()
+            crate::words::part_use(tx, part)
         ));
     }
     if let Some(short) = room.short {
         return tx.reject(text!(
             "refusal-cable-part-misfit",
             crate::words::device(tx, cable),
-            copy.item.part_number.as_str(),
+            crate::words::part_use(tx, part),
             short.text()
         ));
     }

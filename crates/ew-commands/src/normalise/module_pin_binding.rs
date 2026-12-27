@@ -43,7 +43,9 @@ use ew_schema::{Channel, Device, Endpoint, FnDef, FnRole, Function, Kind, LibCop
 
 use crate::error::CmdError;
 use crate::normalise::Normaliser;
-use crate::normalise::channel_instantiation::{channels_by_number, module_part_copy, module_section};
+use crate::normalise::channel_instantiation::{
+    channels_by_number, module_part_copy, module_part_use, module_section,
+};
 use crate::tx::TxBuilder;
 
 /// Normaliser #14.
@@ -109,6 +111,7 @@ fn repin(
     tx: &mut TxBuilder<'_>,
     dev: &Device,
     old: &LibCopy<Part>,
+    new_ref: &ew_schema::PartRef,
     new: &LibCopy<Part>,
 ) -> Result<bool, CmdError> {
     let Some(old_map) = old.item.sections.plc.as_ref().and_then(|s| s.pin_of.clone()) else {
@@ -157,7 +160,7 @@ fn repin(
         let number = c.number.to_string();
         match target {
             None => {
-                let part = new.item.part_number.as_str().to_owned();
+                let part = ew_derive::printed_number(tx, new_ref);
                 tx.notice_naming(module, move |m| {
                     text!("notice-pin-no-pin", number.clone(), m, part.clone())
                 });
@@ -191,11 +194,12 @@ impl Normaliser for ModulePinBinding {
             if dev.aspects.plc_module.is_none() {
                 continue;
             }
-            let (Some(old), Some(new)) = (base_part_copy(tx, &dev), module_part_copy(tx, &dev)) else {
+            let (Some(old), Some((new_ref, new))) = (base_part_copy(tx, &dev), module_part_use(tx, &dev))
+            else {
                 continue;
             };
             if old != new {
-                changed |= repin(tx, &dev, &old, &new)?;
+                changed |= repin(tx, &dev, &old, new_ref, &new)?;
             }
         }
         let mut fresh: Vec<std::sync::Arc<Channel>> = tx

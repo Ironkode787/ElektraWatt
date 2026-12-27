@@ -475,7 +475,19 @@ fn a_block_placed_by_itself_goes_with_the_block() {
 /// and the card says so with how many devices carry it.
 #[test]
 fn an_update_that_no_longer_names_a_block_says_the_blocks_stay() {
-    let (mut s, k, [aux, _, _]) = contactors(false);
+    let (mut s, k, [aux, a, _]) = contactors(false);
+    // Give OWN-CON-A a variant on one contactor so the update card proves it prints the variant's number.
+    let with_var = next_version(&s, "OWN-CON-A", |d| {
+        d["variants"] = json!([{"key": "24V", "name": "24 V", "part_number": "OWN-CON-A-24V"}]);
+    });
+    let plan = s.update_from_documents(&[with_var], &[]).expect("variant plan");
+    let preview = s.preview(&plan.command).expect("variant preview");
+    s.commit(preview).expect("variant commit");
+    common::run_cmd(
+        &mut s,
+        "part.assign",
+        json!({"devices": [k[0].to_string()], "part": a.to_string(), "variant": "24V", "mode": "replace"}),
+    );
     let doc = next_version(&s, "OWN-CON-A", |d| d["accessories"] = json!([]));
     let plan = s.update_from_documents(&[doc], &[]).expect("a plan");
     let said: Vec<String> = (plan.added_kept.iter())
@@ -484,7 +496,8 @@ fn an_update_that_no_longer_names_a_block_says_the_blocks_stay() {
     assert_eq!(
         said,
         [
-            "Added parts already on devices are not changed. 3 devices have OWN-AUX-11, which is no longer listed for OWN-CON-A. Use Replace part… on a device to remove it."
+            "Added parts already on devices are not changed. 1 device has OWN-AUX-11, which is no longer listed for OWN-CON-A-24V. Use Replace part… on a device to remove it.",
+            "Added parts already on devices are not changed. 2 devices have OWN-AUX-11, which is no longer listed for OWN-CON-A. Use Replace part… on a device to remove it."
         ]
     );
     let preview = s.preview(&plan.command).expect("the update previews");

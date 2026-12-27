@@ -542,7 +542,7 @@ impl Command for AssignPart {
                             text!(
                                 "refusal-assign-own-twice",
                                 crate::words::device(tx, *d),
-                                crate::words::part(tx, self.part)
+                                crate::words::part_use(tx, &part_ref)
                             ),
                         ));
                     }
@@ -561,8 +561,11 @@ impl Command for AssignPart {
             if self.mode != AssignModeParam::Append && own_before == Some(self.part) {
                 let dev = tx.require::<Device>(*d)?;
                 crate::normalise::part_functions::take_entries(tx, &dev)?;
-                if self.added.is_none() && self.from.is_none_or(|from| from == self.part) {
-                    crate::normalise::cable_cores::take(tx, *d, self.part)?;
+                if self.added.is_none()
+                    && self.from.is_none_or(|from| from == self.part)
+                    && let Some(own) = dev.own_part()
+                {
+                    crate::normalise::cable_cores::take(tx, *d, &own.part)?;
                 }
             }
             let own_after = tx.require::<Device>(*d)?.own_part().map(|u| u.part.copy);

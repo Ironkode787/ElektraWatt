@@ -1100,10 +1100,11 @@ fn wired_seat(tx: &TxBuilder<'_>, device: Id<Device>) -> Option<String> {
     }
     let row = terminal_of(tx, parent).is_some()
         || (tx.get::<Device>(parent)).is_some_and(|m| crate::commands::fluid::count_in(tx, &m).is_some());
-    let part = (d.parts.iter().filter(|_| row))
-        .filter_map(|p| tx.get::<LibCopy<ew_schema::Part>>(p.part.copy))
-        .find(|c| coil_to_wire(&c.item, |f| tx.get::<LibCopy<FnDef>>(f)))?;
-    Some(part.item.part_number.to_string())
+    let part_ref = (d.parts.iter().filter(|_| row)).find_map(|p| {
+        let c = tx.get::<LibCopy<ew_schema::Part>>(p.part.copy)?;
+        coil_to_wire(&c.item, |f| tx.get::<LibCopy<FnDef>>(f)).then_some(&p.part)
+    })?;
+    Some(ew_derive::printed_number(tx, part_ref))
 }
 
 /// The devices the transaction touched that stand so ([`wired_seat`]), with their part numbers: a device it changed,

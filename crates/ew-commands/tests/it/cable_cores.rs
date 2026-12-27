@@ -89,6 +89,12 @@ fn model() -> Model {
     bus.kind = serde_json::from_value::<ConnectionKind>(json!({"bus": {}})).expect("a bus line");
     records.push(Record::Connection(bus));
     let mut lib = library();
+    let mut one_core = cable_part(LIB, ONE_CORE, &[THREE[0]]);
+    one_core.item.variants = serde_json::from_value(json!([
+        {"key": "100m", "name": "100 m", "part_number": "CAB-4-100"}
+    ]))
+    .expect("a variant");
+    let one_core = with_hash(one_core);
     lib.extend(
         [
             cable_part(LIB, THIN, &THREE),
@@ -102,7 +108,7 @@ fn model() -> Model {
                 NUMBERED,
                 &[["1", "BK", "1.5"], ["2", "BK", "1.5"], ["3", "BK", "1.5"]],
             ),
-            cable_part(LIB, ONE_CORE, &[THREE[0]]),
+            one_core,
             cable_part(LIB, AND_GREEN_YELLOW, &[THREE[0], THREE[2]]),
         ]
         .map(LibDocument::Part),
@@ -384,6 +390,19 @@ fn a_cables_cores_follow_its_own_part_by_every_route() {
             Before::Nothing,
             Box::new(|c| Box::new(assign(c, ONE_CORE, AssignModeParam::Replace))),
             Then::Refused(" cannot take CAB-4"),
+        ),
+        (
+            "part.assign, fewer cores than wires (variant)",
+            THIN,
+            ["BN", "BU"],
+            Before::Nothing,
+            Box::new(|c| {
+                Box::new(AssignPart {
+                    variant: Some(ident("100m")),
+                    ..assign(c, ONE_CORE, AssignModeParam::Replace)
+                })
+            }),
+            Then::Refused(" cannot take CAB-4-100"),
         ),
         (
             "part.assign, no core for a wire that is no PE",

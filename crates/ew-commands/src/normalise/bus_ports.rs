@@ -46,12 +46,22 @@ use ew_l10n::Text;
 #[derive(Clone, Copy, Debug, Default)]
 pub struct BusPorts;
 
+/// The bus part use and copy of `parts`: the first part use whose part copy has a bus section with at least one port.
+fn bus_part_use<'a>(
+    tx: &TxBuilder<'_>,
+    parts: &'a [PartUse],
+) -> Option<(&'a ew_schema::PartRef, Arc<LibCopy<Part>>)> {
+    parts.iter().find_map(|u| {
+        let c = tx
+            .get::<LibCopy<Part>>(u.part.copy)
+            .filter(|c| ew_derive::has_bus_ports(&c.item))?;
+        Some((&u.part, c))
+    })
+}
+
 /// The bus part of `parts`: the first part use whose part copy has a bus section with at least one port.
 pub(crate) fn bus_part(tx: &TxBuilder<'_>, parts: &[PartUse]) -> Option<Arc<LibCopy<Part>>> {
-    parts.iter().find_map(|u| {
-        tx.get::<LibCopy<Part>>(u.part.copy)
-            .filter(|c| ew_derive::has_bus_ports(&c.item))
-    })
+    bus_part_use(tx, parts).map(|(_, c)| c)
 }
 
 /// Whether the function's FnDef copy has contact kind `bus_port`.
@@ -204,10 +214,10 @@ fn run_device(
     let Some(dev) = tx.get::<Device>(device) else {
         return Ok(false);
     };
-    let Some(part) = bus_part(tx, &dev.parts) else {
+    let Some((part_ref, part)) = bus_part_use(tx, &dev.parts) else {
         return Ok(false);
     };
-    let part_words = part_text(part.item.part_number.as_str());
+    let part_words = part_text(&ew_derive::printed_number(tx, part_ref));
     let Some(section) = part.item.sections.bus.as_ref() else {
         return Ok(false);
     };

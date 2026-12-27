@@ -75,10 +75,10 @@ fn follow(tx: &mut TxBuilder<'_>, cable: Id<Device>) -> Result<bool, CmdError> {
     else {
         return Ok(false);
     };
-    let Some(own) = device.own_part().map(|u| u.part.copy) else {
+    let Some(own) = device.own_part().map(|u| u.part.clone()) else {
         return Ok(false);
     };
-    let Some(part) = tx.get::<LibCopy<Part>>(own) else {
+    let Some(part) = tx.get::<LibCopy<Part>>(own.copy) else {
         return Ok(false);
     };
     let was = before.own_part().map(|u| u.part.copy);
@@ -89,7 +89,7 @@ fn follow(tx: &mut TxBuilder<'_>, cable: Id<Device>) -> Result<bool, CmdError> {
     let same = old.as_ref().filter(|o| o.item_id == part.item_id);
     let untouched = match &old {
         Some(_) => same.is_some_and(|o| o.item.sections.cable_cores == *cores),
-        None => was == Some(own),
+        None => was == Some(own.copy),
     };
     if untouched {
         return Ok(false);
@@ -100,15 +100,19 @@ fn follow(tx: &mut TxBuilder<'_>, cable: Id<Device>) -> Result<bool, CmdError> {
     {
         // Before a core is renamed by its place: a green-yellow core or a shield the part no longer has would else
         // pass for the core that now stands there.
-        wires_room(tx, cable, &part)?;
+        wires_room(tx, cable, &own, &part)?;
         rename(tx, &held, &old.item.sections.cable_cores, cores)?;
     }
-    take(tx, cable, own)?;
+    take(tx, cable, &own)?;
     Ok(conductors(tx, cable) != held)
 }
 
 /// `cable`'s cores made the part `own`'s, and the line that says what changed against the step's start.
-pub(crate) fn take(tx: &mut TxBuilder<'_>, cable: Id<Device>, own: Id<Part>) -> Result<(), CmdError> {
+pub(crate) fn take(
+    tx: &mut TxBuilder<'_>,
+    cable: Id<Device>,
+    own: &ew_schema::PartRef,
+) -> Result<(), CmdError> {
     cores_from_part(tx, cable, own)?;
     // Against the cores before the step: a Cable form writes the part's cores itself.
     let base: BTreeMap<Id<Conductor>, Conductor> = (ew_derive::Q::new(tx.base_model()).conductors())

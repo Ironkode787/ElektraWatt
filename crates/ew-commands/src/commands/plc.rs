@@ -1178,7 +1178,7 @@ impl Command for AddModule {
         if !module {
             return tx.reject(text!(
                 "refusal-plc-add-module-part",
-                part.item.part_number.as_str()
+                crate::words::part_use(tx, &self.part.part)
             ));
         }
         let mut first = None;

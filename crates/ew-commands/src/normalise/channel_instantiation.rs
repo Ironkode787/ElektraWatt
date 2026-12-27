@@ -61,19 +61,28 @@ pub(crate) fn module_section(tx: &TxBuilder<'_>, dev: &Device) -> Option<PlcSect
     Some(section)
 }
 
-/// The part copy that supplies a module device's PLC section (see [`module_section`]).
-pub(crate) fn module_part_copy(tx: &TxBuilder<'_>, dev: &Device) -> Option<Arc<LibCopy<Part>>> {
+/// The part use and copy that supply a module device's PLC section (see [`module_section`]).
+pub(crate) fn module_part_use<'a>(
+    tx: &TxBuilder<'_>,
+    dev: &'a Device,
+) -> Option<(&'a ew_schema::PartRef, Arc<LibCopy<Part>>)> {
     let module = dev.aspects.plc_module.as_ref()?;
     let with_plc = |i: usize| {
-        dev.parts
-            .get(i)
-            .and_then(|u| tx.get::<LibCopy<Part>>(u.part.copy))
-            .filter(|p| p.item.sections.plc.is_some())
+        let u = dev.parts.get(i)?;
+        let p = tx
+            .get::<LibCopy<Part>>(u.part.copy)
+            .filter(|p| p.item.sections.plc.is_some())?;
+        Some((&u.part, p))
     };
     match module.part_use {
         Some(i) => with_plc(usize::from(i)),
         None => (0..dev.parts.len()).find_map(with_plc),
     }
+}
+
+/// The part copy that supplies a module device's PLC section (see [`module_section`]).
+pub(crate) fn module_part_copy(tx: &TxBuilder<'_>, dev: &Device) -> Option<Arc<LibCopy<Part>>> {
+    module_part_use(tx, dev).map(|(_, p)| p)
 }
 
 /// The channels of a module by number; of two channels with one number (an import that bypassed the v5

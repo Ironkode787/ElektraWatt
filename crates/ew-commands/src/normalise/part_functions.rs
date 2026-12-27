@@ -292,6 +292,7 @@ fn take_pieces(
     tx: &mut TxBuilder<'_>,
     device: Id<Device>,
     functions: &[Follower],
+    part_ref: &ew_schema::PartRef,
     part: &Part,
 ) -> Result<Taken, CmdError> {
     let base = ew_derive::Q::new(tx.base_model());
@@ -311,7 +312,7 @@ fn take_pieces(
         match found.filter(|t| t.whole) {
             Some(found) => {
                 out.entries.insert(found.entry);
-                out.changed |= take_entry(tx, device, f, part, &found)?;
+                out.changed |= take_entry(tx, device, f, part_ref, part, &found)?;
             }
             None => out.left.push(f.id),
         }
@@ -323,7 +324,10 @@ fn take_pieces(
 /// device*): each that follows no entry takes one, and each entry without a function gets an undrawn one. `part.assign`
 /// calls it where the part chosen again is the device's own already. Whether anything changed.
 pub(crate) fn take_entries(tx: &mut TxBuilder<'_>, dev: &Device) -> Result<bool, CmdError> {
-    let Some(part) = dev.own_part().and_then(|u| tx.get::<LibCopy<Part>>(u.part.copy)) else {
+    let Some(own) = dev.own_part() else {
+        return Ok(false);
+    };
+    let Some(part) = tx.get::<LibCopy<Part>>(own.part.copy) else {
         return Ok(false);
     };
     if dev.aspects.strip.is_some()
@@ -359,7 +363,7 @@ pub(crate) fn take_entries(tx: &mut TxBuilder<'_>, dev: &Device) -> Result<bool,
     let functions: Vec<Follower> = (functions.into_iter())
         .map(|f| (f.clone(), named.get(&f.id).copied()))
         .collect();
-    let taken = take_pieces(tx, dev.id, &functions, &part.item)?;
+    let taken = take_pieces(tx, dev.id, &functions, &own.part, &part.item)?;
     let mut changed = name_again(tx, dev, &functions, &taken.left)? || taken.changed;
     if dev.aspects.terminal.is_some() {
         return Ok(changed);
@@ -387,6 +391,7 @@ fn take_entry(
     tx: &mut TxBuilder<'_>,
     device: Id<Device>,
     f: &Function,
+    part_ref: &ew_schema::PartRef,
     part: &Part,
     piece: &TakenPiece,
 ) -> Result<bool, CmdError> {
@@ -426,7 +431,7 @@ fn take_entry(
                 {
                     return tx.reject(text!(
                         "refusal-assign-pin-wired",
-                        part.part_number.as_str(),
+                        words::part_use(tx, part_ref),
                         old_name(*from),
                         words::device(tx, device),
                         what
@@ -510,7 +515,7 @@ fn take_entry(
         let dev = tx.require::<Device>(device)?;
         crate::commands::box_follow::follow_function_boxes(tx, &dev, f.id, &|i| to.get(&i).copied())?;
     }
-    typed_names_stay(tx, device, f.id, part, &names);
+    typed_names_stay(tx, device, f.id, part_ref, &names);
     if bare {
         tx.settle_box(f.id);
     }
@@ -523,7 +528,7 @@ fn typed_names_stay(
     tx: &mut TxBuilder<'_>,
     device: Id<Device>,
     f: Id<Function>,
-    part: &Part,
+    part_ref: &ew_schema::PartRef,
     names: &[(u16, String)],
 ) {
     let typed: Vec<(String, String)> = (tx.get::<Function>(f).iter())
@@ -541,7 +546,7 @@ fn typed_names_stay(
     let one = typed.len() == 1;
     let (typed, prints): (Vec<_>, Vec<_>) = typed.into_iter().unzip();
     let list = |v: Vec<String>| words::and_list(v.into_iter().map(ew_l10n::TextArg::Plain).collect());
-    let (device, number) = (words::device(tx, device), part.part_number.as_str());
+    let (device, number) = (words::device(tx, device), words::part_use(tx, part_ref));
     tx.notice(if one {
         text!(
             "notice-pin-name-stays-one",
@@ -603,6 +608,14 @@ fn name_again(
     Ok(names(tx, &functions) != start)
 }
 
+/// The part use of `dev` in `group` carrying copy `copy` (or a bare `PartRef` when none names it).
+fn part_ref_of(dev: &Device, group: Option<u16>, copy: Id<Part>) -> ew_schema::PartRef {
+    dev.parts
+        .iter()
+        .find(|u| u.added == group && u.part.copy == copy)
+        .map_or_else(|| ew_schema::PartRef::new(copy), |u| u.part.clone())
+}
+
 /// Another part `new` in the place of `old` among `dev`'s part uses `group`, its functions made to follow it
 /// ([`follow_device`]): an own contact beyond the old part's, whose piece another function had, takes a piece left; the
 /// names the program gave are given again, and one a person typed is said to stay. Whether anything changed.
@@ -617,6 +630,7 @@ fn settle(
     {
         return Ok(false);
     }
+    let new_ref = part_ref_of(dev, group, new.id);
     let mut functions: Vec<Arc<Function>> = (tx.functions_of_device(dev.id).into_iter())
         .filter_map(|f| tx.get::<Function>(f))
         .filter(|f| {
@@ -636,7 +650,7 @@ fn settle(
         if boxes.is_empty() {
             return Ok(false);
         }
-        return Ok(take_pieces(tx, dev.id, &boxes, &new.item)?.changed);
+        return Ok(take_pieces(tx, dev.id, &boxes, &new_ref, &new.item)?.changed);
     }
     let follows: Vec<Option<(Id<Part>, usize)>> = (functions.iter())
         .map(|f| followed(tx, &dev.parts, f, None))
@@ -653,7 +667,7 @@ fn settle(
             continue;
         }
         let def = tx.require::<LibCopy<FnDef>>(entry_def(&new.item.function_template[*n]))?;
-        typed_names_stay(tx, dev.id, *f, &new.item, &entry_cps(&new.item, *n, &def.item));
+        typed_names_stay(tx, dev.id, *f, &new_ref, &entry_cps(&new.item, *n, &def.item));
     }
     if group.is_some() {
         let boxes: Vec<Follower> = functions
@@ -665,7 +679,7 @@ fn settle(
         let taken = if boxes.is_empty() {
             false
         } else {
-            take_pieces(tx, dev.id, &boxes, &new.item)?.changed
+            take_pieces(tx, dev.id, &boxes, &new_ref, &new.item)?.changed
         };
         let functions: Vec<Follower> = functions.into_iter().map(|f| (f, None)).collect();
         return Ok(name_again(tx, dev, &functions, &[])? || taken);
@@ -691,7 +705,7 @@ fn settle(
         })
         .map(|(f, _)| (f.clone(), has.get(&f.id).copied()))
         .collect();
-    let taken = take_pieces(tx, dev.id, &functions, &new.item)?;
+    let taken = take_pieces(tx, dev.id, &functions, &new_ref, &new.item)?;
     Ok(name_again(tx, dev, &functions, &taken.left)? || taken.changed)
 }
 
@@ -1148,7 +1162,7 @@ fn follow(
                 // Something on a pin the new part lacks: with the same FnDef it would be left on no pin, so the change
                 // is refused, as `library.update` refuses it; with another the function stays as it was.
                 if let Some(what) = attached(tx, f, *idx).into_iter().next() {
-                    let number = new.item.part_number.as_str();
+                    let number = words::part_use(tx, &part_ref_of(dev, group, new.id));
                     if let Change::Updated(..) = change {
                         let pin: ew_l10n::TextArg =
                             text!("refusal-library-update-blocked-pin", words::cp(tx, f, *idx), what).into();

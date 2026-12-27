@@ -1116,17 +1116,17 @@ pub(crate) fn added_kept(
             .collect()
     };
     // Each added part with the part that no longer names it and the devices that carry it.
-    let mut kept: Vec<(PartRef, Id<ew_schema::Part>, Vec<Id<Device>>)> = Vec::new();
+    let mut kept: Vec<(PartRef, PartRef, Vec<Id<Device>>)> = Vec::new();
     for d in devices {
         let (Some(was), Some(now)) = (before.devices().get(*d), after.devices().get(*d)) else {
             continue;
         };
-        let own = |x: &Device| x.parts.iter().find(|u| u.added.is_none()).map(|u| u.part.copy);
-        let (Some(old), Some(new)) = (own(was), own(now)) else {
+        let (Some(old), Some(new)) = (was.own_part().map(|u| &u.part), now.own_part().map(|u| &u.part))
+        else {
             continue;
         };
-        let still = names(after, new);
-        let dropped: Vec<Id<ew_schema::Part>> = (names(before, old).into_iter())
+        let still = names(after, new.copy);
+        let dropped: Vec<Id<ew_schema::Part>> = (names(before, old.copy).into_iter())
             .filter(|c| !still.contains(c))
             .collect();
         for block in now
@@ -1134,26 +1134,23 @@ pub(crate) fn added_kept(
             .iter()
             .filter(|u| u.added.is_some() && dropped.contains(&u.part.copy))
         {
-            match kept
-                .iter_mut()
-                .find(|(b, by, _)| b.copy == block.part.copy && *by == new)
-            {
+            match kept.iter_mut().find(|(b, by, _)| {
+                b.copy == block.part.copy
+                    && b.variant == block.part.variant
+                    && by.copy == new.copy
+                    && by.variant == new.variant
+            }) {
                 Some((.., on)) if on.contains(d) => {}
                 Some((.., on)) => on.push(*d),
-                None => kept.push((block.part.clone(), new, vec![*d])),
+                None => kept.push((block.part.clone(), new.clone(), vec![*d])),
             }
         }
     }
     (kept.into_iter())
         .map(|(block, by, on)| {
-            let part = after
-                .parts()
-                .get(by)
-                .map(|p| p.item.part_number.as_str().to_owned())
-                .unwrap_or_default();
             crate::package::counted(key!("part-added-kept"), on.len())
                 .with("block", ew_derive::printed_number(after, &block))
-                .with("part", part)
+                .with("part", ew_derive::printed_number(after, &by))
         })
         .collect()
 }
