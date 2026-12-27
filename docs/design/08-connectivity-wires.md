@@ -520,9 +520,9 @@ record stands without its wire (`via`), and the records of the project are its b
 | Name two points for Bond that no single wire of the page joins | nothing is made | S2 |
 | Open an older project with a leftover record | its row and its EW-POT-002 are gone, and the bonds after it move up a number | a release note line |
 
-S1, short enough to stand whole in its toast: "the bond between { a } and { b } is removed because its wire no longer
-connects them, and Check project shows whether one is missing" / "de potentiaalverbinding tussen { a } en { b } is
-verwijderd omdat de draad ze niet meer verbindt, en met Project controleren ziet u of er een ontbreekt". S2: "A bond is a wire: draw one wire between { a }
+S1, short enough to stand whole in its toast: "the bond between { a } and { b } is removed. The wire no longer connects
+them. Use Check project to see whether a bond is missing" / "de potentiaalverbinding tussen { a } en { b } is
+verwijderd. De draad verbindt die niet meer. Gebruik Project controleren om te zien of er een ontbreekt". S2: "A bond is a wire: draw one wire between { a }
 and { b } and choose Bond on it" / "Een potentiaalverbinding is een draad: teken één draad tussen { a } en { b } en kies
 daarop Potentiaalverbinding".
 

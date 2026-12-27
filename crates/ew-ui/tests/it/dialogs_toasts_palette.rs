@@ -715,15 +715,17 @@ fn the_toast_of_a_removed_bond_stands_whole() {
     support::wait_for_page(&mut h);
     dispatch(&mut h, "page.goto", json!({"folio": "102"}));
     settle(&mut h);
-    for language in ["en", "nl"] {
+    for (language, check) in [("en", "Check project"), ("nl", "Project controleren")] {
         dispatch(&mut h, "view.language", json!({"value": language}));
         dispatch(&mut h, "select.set", json!({"refs": ["wire:-X1021:8/b -> PE"]}));
         dispatch(&mut h, "edit.delete_selection", json!({}));
         settle(&mut h);
         let galleys: Vec<_> = support::texts(&h).into_iter().map(|t| t.galley).collect();
-        let said: Vec<_> = galleys.iter().filter(|g| g.text().contains("PE:1")).collect();
-        assert!(!said.is_empty(), "{language}: the toast");
-        for g in said {
+        let title: Vec<_> = galleys.iter().filter(|g| g.text().contains("PE:1")).collect();
+        let body: Vec<_> = galleys.iter().filter(|g| g.text().contains(check)).collect();
+        assert!(!title.is_empty(), "{language}: the toast's title");
+        assert!(!body.is_empty(), "{language}: the toast's body");
+        for g in title.into_iter().chain(body) {
             assert!(!g.elided, "{language}, cut: {}", g.text());
         }
         dispatch(&mut h, "edit.undo", json!({}));

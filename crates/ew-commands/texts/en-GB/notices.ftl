@@ -9,7 +9,7 @@
 notice-words-and = { $p0 } and { $p1 }
 notice-none = none
 notice-nothing = nothing
-notice-lost-bond-gone = the bond between { $p0 } and { $p1 } is removed because its wire no longer connects them, and Check project shows whether one is missing
+notice-lost-bond-gone = the bond between { $p0 } and { $p1 } is removed. The wire no longer connects them. Use Check project to see whether a bond is missing
 notice-box-cp-to-vertex = connection point { $p0 } moved to the first vertex of edge { $p1 }, which is not horizontal or vertical
 notice-box-cp-edge-gone = connection point { $p0 } moved to edge { $p1 } because edge { $p2 } no longer exists
 notice-box-cp-off-edge = connection point { $p0 } moved to edge { $p1 } because it was not on an edge of the outline

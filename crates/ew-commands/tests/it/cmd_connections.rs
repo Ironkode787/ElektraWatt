@@ -1547,7 +1547,7 @@ fn bond_on_w(e: &mut Engine) -> Id<Bond> {
 fn says_bond_is_gone(notices: &[ew_l10n::Text]) -> bool {
     notices.iter().any(|n| {
         n.english()
-            .contains("is removed because its wire no longer connects them")
+            .contains("is removed. The wire no longer connects them. Use Check project to see whether a bond is missing")
     })
 }
 
