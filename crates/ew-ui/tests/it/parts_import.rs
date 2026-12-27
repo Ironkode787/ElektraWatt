@@ -3,7 +3,7 @@
 
 //! File ▸ Import… of a parts table in the window without rendering: it goes on to Parts (doc 07 §3.6) with or without
 //! a project; with a new project it raises the file prompt (`Prompt::OpenImport`), the answer shows the table's set in
-//! Parts with which column is what as its first step, and its Save writes the parts into My parts; Discard drops it;
+//! Parts with Column mapping as its first step, and its Save writes the parts into My parts; Discard drops it;
 //! the accessible-name walker after the steps. The file dialog's frames and its thread.
 
 use crate::support;

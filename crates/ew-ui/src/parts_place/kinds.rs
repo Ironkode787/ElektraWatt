@@ -283,7 +283,7 @@ fn note(ui: &mut Ui, text: &str) {
 
 /// The PLC section of a new part: its role; for a station or a module the channels (kind, count, data
 /// type, name), the pin pattern with its hint and a preview of the first and last channel's pins, the I/O it occupies,
-/// the supply pins, the allowed slots and a station's most modules; the fields' messages in the lines kept for them.
+/// the supply pins, the allowed slots and a station's max. modules; the fields' messages in the lines kept for them.
 /// `true` when Enter was pressed in a field.
 pub(super) fn plc_section(ui: &mut Ui, d: &ew_viewmodel::ew_api::PartSheet, events: &mut Vec<Event>) -> bool {
     use ew_viewmodel::ew_api::{channel_kind_words, plc_role_words};
@@ -322,7 +322,7 @@ pub(super) fn plc_section(ui: &mut Ui, d: &ew_viewmodel::ew_api::PartSheet, even
     // typed stand in lines kept from the start, each one line high, a longer text cut with the whole of it on hover.
     // Under Channels its own and its kind's messages, else the bits the channels occupy; after the pin pattern's hint
     // the messages of data type, name and pattern, else the preview of the pins; under Supply M pin the supply's
-    // messages, else the pins it gives; after Most modules the messages of the slots and the limit.
+    // messages, else the pins it gives; after Max. modules the messages of the slots and the limit.
     let line_height = ui
         .spacing()
         .interact_size

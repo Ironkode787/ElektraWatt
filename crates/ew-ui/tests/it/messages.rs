@@ -933,7 +933,7 @@ fn the_quick_fix_card_counts_in_words_in_english_and_dutch() {
     }
 }
 
-/// Under a fix the card says what it does: Drop override shows a preview, Make a cable of them… opens the Cable form.
+/// Under a fix the card says what it does: Remove override shows a preview, Make a cable of them… opens the Cable form.
 #[test]
 fn the_card_says_whether_a_fix_previews_or_opens_a_form() {
     let tmp = Tmp::new();

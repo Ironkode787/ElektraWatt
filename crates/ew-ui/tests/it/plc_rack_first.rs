@@ -190,7 +190,7 @@ fn plc_row(h: &egui_kittest::Harness<'static, ew_ui::app::App>) -> Option<String
 }
 
 /// A bus device is given to a PLC from where a person looks. A managed switch's Properties show
-/// a PLC row "in no PLC"; its Bus panel row says the same; choosing New PLC… in the row makes it belong to a new PLC
+/// a PLC row "not in a PLC"; its Bus panel row says the same; choosing New PLC… in the row makes it belong to a new PLC
 /// without a rack (a toast with Undo says so, the Properties stay on it and name the PLC, its menu has no Rack…). A
 /// generic PROFINET device's row then offers that PLC, and choosing it opens its rack as before.
 #[test]

@@ -33,7 +33,7 @@ fn the_rename_table_names_its_rows_by_its_own_word() {
     assert!(!labels.iter().any(|l| l.contains("value set")), "{labels:?}");
 }
 
-/// Rows of your own… on the sample's tube list, a column per column it prints, at 1920 × 1080: each header stands in
+/// Custom rows… on the sample's tube list, a column per column it prints, at 1920 × 1080: each header stands in
 /// its own column, none painted into the next. With the columns sharing the dialog, the thirteen headers were one smear.
 #[test]
 fn a_wide_tables_headers_stand_in_their_own_columns() {

@@ -1382,7 +1382,7 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
                 if let Some(m) = picked {
                     events.push(Event::Action("parts.find", json!({ "maker": m })));
                 }
-                // Lacks something, or the one thing it was narrowed to ("Lacks its order number"); a click takes it off.
+                // Incomplete, or the one thing it was narrowed to ("Missing order number"); a click takes it off.
                 let on = place.lacking != ew_viewmodel::ew_api::parts::Lacking::Off;
                 let label = match place.lacking {
                     ew_viewmodel::ew_api::parts::Lacking::Field(f) => strings::format(
@@ -1416,7 +1416,7 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
             ));
             ui.add_space(t.space_2);
             let open = place.sheet.as_ref().map(|o| o.sheet.copy);
-            // Lately opened, then the parts by what they are, each group with its count and folding (the view model's
+            // Recently opened, then the parts by what they are, each group with its count and folding (the view model's
             // one order of the shown rows).
             ScrollArea::vertical()
                 .id_salt("parts-list")
@@ -1446,7 +1446,7 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
                             let param = row.param();
                             let chosen = open == Some(row.copy)
                                 || place.many.as_ref().is_some_and(|m| m.parts.contains(&param));
-                            // Under Lacks something a row says what it lacks; a click on that line opens the sheet at
+                            // Under Incomplete a row says what it lacks; a click on that line opens the sheet at
                             // the first field it names (doc 07 §5.7).
                             let lack = place.lack_line(row);
                             let (r, line) = list_row(ui, row, chosen, None, lack.as_ref());
@@ -1545,7 +1545,7 @@ fn head_chip(ui: &mut Ui, on: bool, text: impl Into<egui::WidgetText>) -> egui::
 
 /// One row of the list: the part number and the maker, the description under them, where it lives as a chip at the
 /// right and a dot before it where it lacks something; `place` before the number in the Workshop stock, whose row is
-/// dragged to another place as well as clicked: one named widget senses both. With `lack` (Lacks something, doc 07
+/// dragged to another place as well as clicked: one named widget senses both. With `lack` (Incomplete, doc 07
 /// §5.7) a third line says what the part lacks, a widget of its own over the row: its response is the second.
 fn list_row(
     ui: &mut Ui,

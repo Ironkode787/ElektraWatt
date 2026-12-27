@@ -203,7 +203,7 @@ fn varies() -> &'static str {
     label(key!("symbol-varies"))
 }
 
-/// Optional state for rendering a searchable "What it is" selector on `r.key == "what"`.
+/// Optional state for rendering a searchable "Function" selector on `r.key == "what"`.
 pub(super) struct SymbolWhatField<'a> {
     pub filter: &'a str,
     pub choices: &'a dyn Fn() -> Vec<ew_viewmodel::shell::what_picker::WhatChoice>,
@@ -388,7 +388,7 @@ fn sheet_row(
 }
 
 /// The rows of a sheet: the main ones, then the rare ones under More (closed until opened); `what`: the searchable
-/// "What it is" selector's state.
+/// "Function" selector's state.
 pub(super) fn sheet_rows(
     ui: &mut Ui,
     shell: &ShellModel,

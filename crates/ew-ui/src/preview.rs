@@ -859,7 +859,7 @@ fn table_import(
             bottom: 0,
         })
         .show(ui, |ui| {
-            // With a conflict the switch "Take the file's values" reads the file again.
+            // With a conflict the switch "Use the file values" reads the file again.
             let switch = c.import.counts().conflicts > 0 || c.take_file;
             components::inline_card(ui, shell, card, events, |ui, events| {
                 for said in &c.import.said {

@@ -3,7 +3,7 @@
 
 //! The supply that enters a drawing set by interruption points (L1, N from another drawing) is marked on the
 //! points themselves, by the pointer on a new project: two source points, L1 and N, each with a wire to a relay's coil,
-//! as the owner drew them. Check project reports each point as unpaired; Supply comes in here… on both points (their
+//! as the owner drew them. Check project reports each point as unpaired; Mark incoming supply… on both points (their
 //! right-click menu, its form's proposals, Apply) makes them external points of one reference, and the findings are
 //! gone; Undo brings them back; Remove the supply mark takes the mark off again.
 

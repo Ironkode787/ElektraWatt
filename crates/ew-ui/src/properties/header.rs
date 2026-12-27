@@ -18,7 +18,7 @@ struct HeaderAction {
 
 impl PropertiesPane {
     /// The header of `sheet` by its `face`: the title line, the fact line or the filter field, the read-only banner and
-    /// the action line with the face's actions and `links` (the selection's: Supply comes in here…, its text's
+    /// the action line with the face's actions and `links` (the selection's: Mark incoming supply…, its text's
     /// style), at most two buttons and the rest in "⋯"; with no button, "⋯" stands on the title line and there is no
     /// action line.
     pub(super) fn header(

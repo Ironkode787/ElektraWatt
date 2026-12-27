@@ -992,7 +992,7 @@ pub(crate) fn reflow(text: &str) -> String {
     out
 }
 
-/// Width of Rows of your own…: keeps `fields_form_width` below [`crate::parts_place::WIDE`], grows to `preview_width` at 2560 × 1440.
+/// Width of Custom rows…: keeps `fields_form_width` below [`crate::parts_place::WIDE`], grows to `preview_width` at 2560 × 1440.
 fn rows_form_width(t: &crate::theme::Tokens, window: f32) -> f32 {
     if window >= crate::parts_place::WIDE {
         crate::dialog::preview_width(t, window)

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The set an import brought into Parts (doc 07 §5.9, picture v9): its rows as the list's scope This import, the
-//! middle's mapping of a table (which column is what) and what was read, and the shown row as it will be beside it.
+//! middle's mapping of a table (Column mapping) and what was read, and the shown row as it will be beside it.
 //! A row's click sends `parts.open {row}`, a mapping change `parts.map`, the project's update `parts.import {update}`.
 
 use egui::{RichText, ScrollArea, Sense, Ui, UiBuilder, pos2, vec2};
@@ -20,7 +20,7 @@ use crate::fields::TypedField;
 use crate::part_dialog::elide_to;
 use crate::theme;
 
-/// Whether `row` passes the list's filters: the search, the kind, the maker, Lacks something.
+/// Whether `row` passes the list's filters: the search, the kind, the maker, Incomplete.
 fn passes(place: &PartsPlace, row: &SetRow) -> bool {
     let kind = row.part.as_ref().map(|_| row.kind.clone());
     row.found_by(&place.query)
@@ -154,7 +154,7 @@ fn list_row(ui: &mut Ui, row: &SetRow, open: bool) -> egui::Response {
 }
 
 /// The middle while the set shows (picture v9): the strip that says what a door into Parts is, the project's copies of
-/// an EPLAN set's parts with their update, and the sheet of the read: its file, its counts, which column is what (a
+/// an EPLAN set's parts with their update, and the sheet of the read: its file, its counts, Column mapping (a
 /// table) and what was read.
 pub(super) fn middle(
     ui: &mut Ui,
@@ -267,7 +267,7 @@ fn heading(ui: &mut Ui, shown: &ImportSet) {
     ui.add_space(t.space_3);
 }
 
-/// Which column is what (a table): the source key the map is saved as, the columns with their first value and the field
+/// Column mapping (a table): the source key the map is saved as, the columns with their first value and the field
 /// each goes to, what the shared sizes do, and the map's refusal.
 fn columns(
     ui: &mut Ui,

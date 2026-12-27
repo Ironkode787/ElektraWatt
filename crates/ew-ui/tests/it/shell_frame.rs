@@ -327,7 +327,7 @@ fn the_wizard_shows_a_preview_follows_a_typed_value_and_writes_the_basic_project
     assert!(text.contains("\"kind\":\"basic\""));
     assert!(text.contains("{page}-{letter}{counter}"));
     assert!(text.contains("eplan-style"));
-    // New projects start from it: the New project dialog chooses it first.
+    // Use for new projects: the New project dialog chooses it first.
     assert!(shell.settings().is_template(&basic.to_string_lossy()));
 }
 

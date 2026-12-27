@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Shared searchable "What it is" dropdown selector used by both the Part tab's Pieces table and the Drawing tab's
+//! Shared searchable "Function" dropdown selector used by both the Part tab's Pieces table and the Drawing tab's
 //! symbol Properties sheet.
 
 use crate::app::Event;
@@ -13,7 +13,7 @@ use ew_viewmodel::key;
 use ew_viewmodel::shell::what_picker::WhatChoice;
 use ew_viewmodel::strings;
 
-/// Inputs for rendering a searchable "What it is" combo box ([`what_selector`]).
+/// Inputs for rendering a searchable "Function" combo box ([`what_selector`]).
 pub(crate) struct WhatSelector<'a> {
     pub width: f32,
     pub selected_text: &'a str,
@@ -22,7 +22,7 @@ pub(crate) struct WhatSelector<'a> {
     pub filter_text: &'a str,
 }
 
-/// Renders a searchable "What it is" combo box and returns `(combo_response, picked_key, active_key)`, the active key
+/// Renders a searchable "Function" combo box and returns `(combo_response, picked_key, active_key)`, the active key
 /// that of the row of a pneumatic piece under the pointer or with the keys while the list is open, whose picture the
 /// pictures beside the sheet show (doc 07 §5.14 rule 6). `choices` is evaluated lazily only while the combo box popup
 /// is open.

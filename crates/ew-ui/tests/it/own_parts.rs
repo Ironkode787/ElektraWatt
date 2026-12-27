@@ -627,7 +627,7 @@ pub(crate) fn make_head_station(d: &mut Driver, number: &str) {
     press(d, "Station");
     fill(d, "Supply L+ pin", "L+");
     fill(d, "Supply M pin", "M");
-    // The form keeps its height and scrolls: Most modules and the bus interfaces are below the fold.
+    // The form keeps its height and scrolls: Max. modules and the bus interfaces are below the fold.
     d.input(&ew_ui::visual::Input::Scroll {
         at: (960, 600),
         dx: 0,

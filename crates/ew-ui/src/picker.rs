@@ -115,7 +115,7 @@ pub fn show(ctx: &egui::Context, shell: &ShellModel, just_opened: bool, events: 
         });
 }
 
-/// The symbol picker's foot (doc 07 §5.6, picture v12): Nobody has it? and New symbol…, which draws one in Parts for
+/// The symbol picker's foot (doc 07 §5.6, picture v12): Not found? and New symbol…, which draws one in Parts for
 /// this page at once.
 fn new_symbol_foot(ui: &mut Ui, t: &Tokens, events: &mut Vec<Event>) {
     ui.horizontal(|ui| {

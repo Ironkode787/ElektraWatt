@@ -202,7 +202,7 @@ fn check_form(h: &mut Harness<'_, App>, action: &str, params: Value) -> String {
     if let Some(Dialog::Form(after)) = h.state().shell().dialog()
         && after.action == action
     {
-        // A release refused for unsaved changes offers Save and go on: Enter saves and opens it again.
+        // A release refused for unsaved changes offers Save and continue: Enter saves and opens it again.
         let saved = unsaved && !h.state().shell().is_dirty();
         assert!(
             saved
@@ -362,7 +362,7 @@ fn every_form_dialog_focuses_its_first_text_field_or_its_primary() {
     checked.insert(check_form(&mut h, "bus.cable", json!({})));
     goto(&mut h, "102");
     dispatch(&mut h, "select.set", json!({ "ids": [wire] }));
-    // Supply comes in here… with an interruption point of folio 103 selected.
+    // Mark incoming supply… with an interruption point of folio 103 selected.
     goto(&mut h, "103");
     let point = h
         .state()
@@ -530,7 +530,7 @@ fn every_form_dialog_focuses_its_first_text_field_or_its_primary() {
                 .map(|n| n.key.clone())
         })
         .expect("a device row");
-    // Give location… on a layout page offers the devices drawn without a location: a push-button on a page made
+    // Set location… on a layout page offers the devices drawn without a location: a push-button on a page made
     // without one (`page.create` gives what it is given; New page would take the open page's +CAB).
     dispatch(
         &mut h,
@@ -580,7 +580,7 @@ fn every_form_dialog_focuses_its_first_text_field_or_its_primary() {
         json!({"kind": "devices", "key": device}),
     );
     checked.insert(check_form(&mut h, "devices.set_location", json!({})));
-    // List columns… and Rows of your own… on a page of a list.
+    // List columns… and Custom rows… on a page of a list.
     dispatch(&mut h, "ui.dismiss", json!({}));
     goto(&mut h, "903");
     for action in ["report_block.columns", "report_block.rows"] {

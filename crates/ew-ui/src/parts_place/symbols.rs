@@ -6,7 +6,7 @@
 
 use super::*;
 
-/// The Symbols shelf (doc 07 §5.3): the symbols by name, those he drew lately first under Lately drawn, each with
+/// The Symbols shelf (doc 07 §5.3): the symbols by name, those he drew lately first under Recently drawn, each with
 /// what it is and where it lives; a click opens it in the drawing.
 pub(super) fn symbol_shelf(ui: &mut Ui, place: &PartsPlace, events: &mut Vec<Event>) {
     let t = theme::current(ui.ctx());

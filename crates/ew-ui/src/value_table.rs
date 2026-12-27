@@ -20,7 +20,7 @@
 //! its longest row (at most half the table, or all a table of ticks leaves), no row is added or removed, a column's
 //! header is its name, and a cell field is named "`<column>`, `<first column>`". A row's text that is still wider is
 //! cut at its column's end with "…", never painted under the next column.
-//! A column of ticks ([`TICK`], Give location's devices) is a tick box per row, named as a cell field is, as wide as
+//! A column of ticks ([`TICK`], Set location's devices) is a tick box per row, named as a cell field is, as wide as
 //! its header's name or its tick. A column with a list ([`FormTable::lists`], Fluid settings…' locations) is a choice
 //! list per row, its value shown by its words.
 
@@ -343,7 +343,7 @@ pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) -> O
                             .zip(widths.iter().copied())
                             .enumerate()
                         {
-                            // A column of ticks (Give location's devices): a tick box named by its column and row.
+                            // A column of ticks (Set location's devices): a tick box named by its column and row.
                             if ty == TICK {
                                 let (rect, _) = ui
                                     .allocate_exact_size(egui::vec2(width, t.size_row), egui::Sense::hover());
