@@ -81,17 +81,20 @@ impl Sheet {
         let invalid = || why(key!("symbol-prop-invalid"), &[]);
         let number: f64 = match (row, value.as_str()) {
             (Some(RowValue::Mm(_)), Some(text)) => {
+                let mm = ew_api::output::parse_mm(text).ok_or_else(invalid)? as f64 / 1e6;
                 if let Some(why) = ew_api::output::two_readings(text, strings::LengthOf::Library.comma()) {
                     return Err(why);
                 }
-                ew_api::output::parse_mm(text).ok_or_else(invalid)? as f64 / 1e6
+                mm
             }
             (Some(RowValue::Degrees(_)), Some(text)) => {
-                let text = text.trim().trim_end_matches('°').trim();
-                if let Some(why) = ew_api::output::two_readings(text, strings::LengthOf::Library.comma()) {
+                let raw = text.trim();
+                let body = raw.strip_suffix('°').unwrap_or(raw).trim();
+                let deg: f64 = body.replace(',', ".").parse().map_err(|_| invalid())?;
+                if let Some(why) = ew_api::output::two_readings(raw, strings::LengthOf::Library.comma()) {
                     return Err(why);
                 }
-                text.replace(',', ".").parse().map_err(|_| invalid())?
+                deg
             }
             _ => return Ok(value),
         };
@@ -1544,7 +1547,17 @@ mod tests {
         let comma = strings::LengthOf::Library.comma();
         let ambiguous = if comma { "1.500°" } else { "1,500°" };
         let own = if comma { "1,500°" } else { "1.500°" };
-        assert!(sheet.typed("angle", json!(ambiguous)).is_err());
+        let err = sheet.typed("angle", json!(ambiguous)).unwrap_err();
+        let rendered = strings::render(&err);
+        assert!(
+            rendered.contains(ambiguous) && rendered.contains("1500°"),
+            "degree mark kept in refusal: {rendered}"
+        );
+        let bad_unit = if comma { "1.500 mm" } else { "1,500 mm" };
+        assert_eq!(
+            sheet.typed("angle", json!(bad_unit)),
+            Err(why(key!("symbol-prop-invalid"), &[]))
+        );
         assert_eq!(sheet.typed("angle", json!(own)), Ok(json!(1.5)));
         assert_eq!(sheet.typed("angle", json!("22,5°")), Ok(json!(22.5)));
         assert_eq!(sheet.typed("angle", json!("22.5°")), Ok(json!(22.5)));

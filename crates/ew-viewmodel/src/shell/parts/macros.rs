@@ -110,12 +110,15 @@ fn literal_value(ty: &str, text: &str, comma: bool) -> Result<Value, ew_api::Tex
         "tag_counter" | "channel_binding" => text
             .parse::<u64>()
             .map_or_else(|_| Value::from(text), Value::from),
-        "number" => {
-            if let Some(why) = ew_api::output::two_readings(text, comma) {
-                return Err(why);
+        "number" => match ew_units::Dec3::parse_lenient(text) {
+            Ok(d) => {
+                if let Some(why) = ew_api::output::two_readings(text, comma) {
+                    return Err(why);
+                }
+                Value::from(d.to_string())
             }
-            Value::from(text.replace(',', "."))
-        }
+            Err(_) => Value::from(text),
+        },
         "part" if text.parse::<Uuid>().is_ok() => json!({ "copy": text }),
         "text_slots" => slots_value(text, comma)?.unwrap_or_else(|| Value::from(text)),
         _ => Value::from(text),
@@ -187,14 +190,14 @@ fn slots_value(text: &str, comma: bool) -> Result<Option<Value>, ew_api::Text> {
                 let (Some(xt), Some(yt)) = (tokens.next(), tokens.next()) else {
                     return Ok(None);
                 };
+                let (Some(x), Some(y)) = (ew_api::output::parse_mm(xt), ew_api::output::parse_mm(yt)) else {
+                    return Ok(None);
+                };
                 for tok in [xt, yt] {
                     if let Some(why) = ew_api::output::two_readings(tok, comma) {
                         return Err(why);
                     }
                 }
-                let (Some(x), Some(y)) = (ew_api::output::parse_mm(xt), ew_api::output::parse_mm(yt)) else {
-                    return Ok(None);
-                };
                 let (Ok(x), Ok(y)) = (i64::try_from(x), i64::try_from(y)) else {
                     return Ok(None);
                 };
@@ -203,13 +206,13 @@ fn slots_value(text: &str, comma: bool) -> Result<Option<Value>, ew_api::Text> {
                 let Some(at) = tokens.next() else {
                     return Ok(None);
                 };
-                if let Some(why) = ew_api::output::two_readings(at, comma) {
-                    return Err(why);
-                }
                 // Degrees to millidegrees, through the millimetre reading's six fraction digits.
                 let Some(micro) = ew_api::output::parse_mm(at) else {
                     return Ok(None);
                 };
+                if let Some(why) = ew_api::output::two_readings(at, comma) {
+                    return Err(why);
+                }
                 if micro % 1000 != 0 {
                     return Ok(None);
                 }
@@ -683,7 +686,6 @@ impl Area<State> {
                 error: None,
             })
             .collect();
-        let comma = strings::LengthOf::project(Some(&project.session)).comma();
         let mut refused_fields: Vec<(String, ew_api::Text)> = Vec::new();
         let mut values_map = std::collections::BTreeMap::new();
         for f in &fields {
@@ -1472,14 +1474,20 @@ mod tests {
             literal_value("text_slots", "slot 1: at 2,5; 7, turned 22,5°", true),
             Ok(json!([{"slot": 0, "pos": [2_500_000, 7_000_000], "angle": 22_500}]))
         );
-        // A number that reads two ways is refused in the project's decimal mark.
+        // A number that reads two ways is refused in the project's decimal mark; one in the project's mark
+        // canonicalises to a decimal text `coerce_value` accepts, and non-numbers pass through for command refusal.
         assert!(literal_value("number", "1,500", false).is_err());
         assert!(literal_value("number", "1.500", true).is_err());
-        assert_eq!(literal_value("number", "1,500", true), Ok(json!("1.500")));
-        assert_eq!(literal_value("number", "1.500", false), Ok(json!("1.500")));
+        assert_eq!(literal_value("number", "1,500", true), Ok(json!("1.5")));
+        assert_eq!(literal_value("number", "1.500", false), Ok(json!("1.5")));
+        assert_eq!(literal_value("number", "1,500 kg", false), Ok(json!("1,500 kg")));
         assert!(literal_value("text_slots", "slot 1: at 1,500; 7", false).is_err());
         assert!(literal_value("text_slots", "slot 1: at 1.500; 7", true).is_err());
         assert!(literal_value("text_slots", "slot 1: turned 1.500°", true).is_err());
+        assert_eq!(
+            literal_value("text_slots", "slot 1: at 1,500foo; 7", false),
+            Ok(json!("slot 1: at 1,500foo; 7"))
+        );
         assert_eq!(literal_value("text_slots", "As the symbol", false), Ok(json!([])));
         assert_eq!(value_text(&json!([]), false), "as the symbol");
         // Any order, the minus sign, no unit.

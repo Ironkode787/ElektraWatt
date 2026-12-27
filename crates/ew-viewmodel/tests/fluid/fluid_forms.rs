@@ -197,7 +197,12 @@ fn a_share_outside_its_range_is_refused_in_the_rules_words() {
         (
             "leakage",
             "1,500 %",
-            "“1,500” can mean 1500 or 1.5. Type the one you mean.",
+            "“1,500 %” can mean 1500 % or 1.5 %. Type the one you mean.",
+        ),
+        (
+            "leakage",
+            "1,500 bar",
+            "The leakage allowance must be from 0 to 100 %, such as 10.",
         ),
     ] {
         // The form stays open after a refusal; the share refused before is emptied, the program's value again.

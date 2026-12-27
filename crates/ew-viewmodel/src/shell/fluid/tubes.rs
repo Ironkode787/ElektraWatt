@@ -696,21 +696,23 @@ impl Area<State> {
             let Some(text) = text else {
                 continue;
             };
-            let text = text.trim().trim_end_matches('%').trim();
-            if text.is_empty() {
+            let raw = text.trim();
+            let body = raw.strip_suffix('%').unwrap_or(raw).trim();
+            if body.is_empty() {
                 fluid.remove(name);
                 continue;
             }
+            let Ok(share) = ew_units::Dec3::parse_lenient(body) else {
+                return self.form_failed(action, strings::render(&refusal.text()));
+            };
             let comma = strings::LengthOf::project(self.project_session()).comma();
-            if let Some(why) = ew_api::output::two_readings(text, comma) {
+            if let Some(why) = ew_api::output::two_readings(raw, comma) {
                 return self.form_failed(action, crate::shell::tools::rejected_words(&why));
             }
-            match ew_units::Dec3::parse_lenient(text) {
-                Ok(share) if !refusal.refuses_share(share) => {
-                    fluid.insert(name.into(), json!(share.to_string()));
-                }
-                _ => return self.form_failed(action, strings::render(&refusal.text())),
+            if refusal.refuses_share(share) {
+                return self.form_failed(action, strings::render(&refusal.text()));
             }
+            fluid.insert(name.into(), json!(share.to_string()));
         }
         let shares_before = (
             current.get("leakage").cloned(),
