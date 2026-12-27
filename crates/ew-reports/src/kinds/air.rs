@@ -501,7 +501,12 @@ fn actuator_row(q: &Q, columns: &[ColumnDef], a: &ActuatorAir) -> Row {
         },
     );
     if let Some(t) = cylinder_text(a) {
-        put(columns, &mut cells, "cylinder", ml_cell(in_languages(&t)));
+        put(
+            columns,
+            &mut cells,
+            "cylinder",
+            ml_cell(in_languages_measured(q, &t)),
+        );
     }
     pressure_and_force(q, columns, &mut cells, a);
     if let Some(load) = a.load {

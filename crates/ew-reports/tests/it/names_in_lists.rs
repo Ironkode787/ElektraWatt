@@ -359,6 +359,18 @@ fn tube_list_names_an_end_without_a_location() {
         {
             copy.item.part_number = "TBD".parse().expect("valid ident");
         }
+        if let ew_schema::LibDocument::Part(copy) = doc
+            && copy.item.part_number.as_str() == "EW-GEN-CYL-3"
+            && let Some(cyl) = copy
+                .item
+                .sections
+                .fluid
+                .as_mut()
+                .and_then(|f| f.cylinder.as_mut())
+        {
+            cyl.piston = Some(ew_units::Nm(25_500_000));
+            cyl.rod = Some(ew_units::Nm(0));
+        }
     }
     let m = model(&tbd);
     let q = Q::new(&m);
@@ -386,4 +398,16 @@ fn tube_list_names_an_end_without_a_location() {
             "{kind:?}.{col}: {vals:?}"
         );
     }
+    // Air consumption formats fractional cylinder dimensions with the project's decimal comma in Dutch.
+    let air = project_rows(&q, &ReportKind::AirConsumption, None).expect("air rows");
+    let cyls: Vec<String> = printed(&q, &air, &nl)
+        .into_iter()
+        .flat_map(|(_, cells)| cells)
+        .filter(|(c, _)| c == "cylinder")
+        .map(|(_, v)| v)
+        .collect();
+    assert!(
+        cyls.iter().any(|v| v.starts_with("25,5 × 100 mm")) && cyls.iter().all(|v| !v.contains("25.5")),
+        "air_consumption.cylinder: {cyls:?}"
+    );
 }
