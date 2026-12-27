@@ -11,9 +11,9 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use common::{SAMPLE, Tmp, done};
+use ew_viewmodel::command_bar::shown_command_bar;
 use ew_viewmodel::ew_api::output::NavRole;
 use ew_viewmodel::navigators::NavKind;
-use ew_viewmodel::command_bar::shown_command_bar;
 use ew_viewmodel::shell::{Dialog, Mode, Screen, ShellConfig, ShellModel};
 use serde_json::{Value, json};
 

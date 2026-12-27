@@ -526,7 +526,13 @@ fn a_type_alone_says_alternating_or_direct() {
         "../../../../content/profiles/colour/ew.colour.iec60445-installation.json"
     ))
     .expect("the profile");
-    let types = [("l", "BN"), ("l1", "BN"), ("l_plus", "RD"), ("l_minus", "WH"), ("m", "WH")];
+    let types = [
+        ("l", "BN"),
+        ("l1", "BN"),
+        ("l_plus", "RD"),
+        ("l_minus", "WH"),
+        ("m", "WH"),
+    ];
     let drawn = types.map(|(ptype, _)| {
         let mut fx = fixture();
         fx.project_set(

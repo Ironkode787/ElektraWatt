@@ -4,11 +4,11 @@
 //! EPLAN PXF 1.23 macro drawing subset, verified against manufacturer exports.
 //! Unknown drawable records are reported, never interpreted as successful geometry.
 
+use crate::parts::ml_text;
 use crate::{
     Budget, ImportedSymbol, OVER_MEMBER, OVER_XML_ATTRIBUTES, OVER_XML_DEPTH, OVER_XML_NODES,
     OVER_XML_PER_ELEMENT, OVER_XML_VALUE, PIN_STEP, Pin,
 };
-use crate::parts::ml_text;
 use roxmltree::{Document, Node, ParsingOptions};
 use serde_json::json;
 
