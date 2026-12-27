@@ -1363,6 +1363,7 @@ impl ShellModel {
             }
             self.under_back();
             self.finished();
+            self.end_parts_typed();
         }
         if let Some(entry) = slot.and_then(|i| self.dispatch_log.as_mut()?.get_mut(i)) {
             (entry.outcome, entry.reason) = match &outcome {

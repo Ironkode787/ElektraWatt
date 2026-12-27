@@ -1687,16 +1687,11 @@ pub(super) fn part_savable(m: &Whole) -> Result<(), Text> {
 /// its fields.
 fn sheet_changed(m: &Whole) -> Result<(), Text> {
     let open = open_sheet(m)?;
-    if open.changed || open.sheet.new || typed_in_parts(m) {
+    if open.changed || open.sheet.new || m.parts_typed() {
         Ok(())
     } else {
         Err(key!("reason-part-not-changed").into())
     }
-}
-
-/// Whether a text is still in a field of Parts that gives it when it is left (a pin's name, what it gives).
-fn typed_in_parts(m: &Whole) -> bool {
-    m.being_typed().is_some_and(|t| t.field.in_parts())
 }
 
 /// What Save saves (`file.save`: Ctrl+S, the app menu's Save, the quick-access button; doc 07 §5.4, doc 16 §4.1).
@@ -1736,7 +1731,7 @@ pub(crate) fn save_front(m: &Whole) -> SaveFront {
 
 /// Discard: the open part was changed since it was opened or saved; on the drawing, the symbol.
 pub(super) fn part_changed(m: &Whole) -> Result<(), Text> {
-    if typed_in_parts(m) {
+    if m.parts_typed() {
         return Ok(());
     }
     if let Some(editor) = m.lens::<parts::State>().symbol_editor() {

@@ -1426,11 +1426,14 @@ impl Area<State> {
         }
     }
 
-    /// `parts.discard`: the open part as it was opened (a new part's sheet closes).
+    /// `parts.discard`: the open part as it was opened (a new part's sheet closes), and what its fields hold.
     pub(crate) fn act_parts_discard(&mut self) -> Outcome {
+        let dropped = self.parts_typed();
         self.forget_typed(crate::shell::typed::Field::in_parts);
         if self.symbol_editor().is_some() {
-            return self.discard_drawing();
+            let out = self.discard_drawing();
+            // A text dropped is a change discarded, also where the drawing stands as it was saved.
+            return if dropped { Outcome::Done } else { out };
         }
         if self.set_shown() {
             return self.discard_set();
@@ -1680,6 +1683,11 @@ impl Area<State> {
     /// (the heading's "-102Q1 uses it"). While the open part has changes not saved the window asks Save, Discard or
     /// Stay first (a script is refused in words); `save` saves and then leaves, `discard` leaves without them.
     pub(crate) fn act_parts_back(&mut self, p: &Map<String, Value>) -> Outcome {
+        if !flag(p, "discard")
+            && let Some(out) = self.leave_parts_typed("parts.back")
+        {
+            return out;
+        }
         if self.symbol_editor().is_some() {
             return self.back_from_drawing();
         }

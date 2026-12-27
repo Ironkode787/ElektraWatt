@@ -1189,7 +1189,8 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.lens_mut::<parts::State>().act_parts_save(p),
         ))),
     ),
-    hidden(act(
+    // It drops what a field of Parts holds, and gives nothing first.
+    hidden(keeps_typed(act(
         "parts.discard",
         View,
         Menu::Edit,
@@ -1197,7 +1198,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         part_changed,
         None,
         |s, _| s.lens_mut::<parts::State>().act_parts_discard(),
-    )),
+    ))),
     hidden(with_icon(
         "user-check",
         act("parts.own", View, Menu::Edit, &[], part_not_mine, None, |s, _| {

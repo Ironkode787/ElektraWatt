@@ -4,7 +4,7 @@
 //! The walk of doc 16 §4.9.6: a text typed in each kind of field the window has ([`FieldKind::ALL`]), its field on
 //! screen or taken off it in every way its surface can be, then every way out of the project (the rows of the action
 //! table that say so) and Save. The text is in its place, or it is still held; nothing closed without a question.
-//! Escape and Undo put it away.
+//! Escape and Undo put it away, and in the symbol editor Discard and Back.
 
 use std::path::{Path, PathBuf};
 
@@ -477,6 +477,7 @@ fn walk(kind: FieldKind) {
     if let Some(refused) = way.refused {
         refused_stops_once(&mut h, kind, &way, refused, &files);
     }
+    discard_and_back(&mut h, kind, &way);
     h.state_mut().shell_mut().shutdown();
 }
 
@@ -512,6 +513,50 @@ fn escape_discards(h: &mut Window, kind: FieldKind, on: On, way: &Way, last: Opt
     }
 }
 
+/// Types `text` in the field of `way`, given to it where it is the one it refuses; what the field showed before.
+fn hold(h: &mut Window, way: &Way, refuses: bool, text: &str, at: &str) -> String {
+    let before = enter(h, way, refuses, at);
+    retype(h, text);
+    if refuses {
+        h.state_mut().shell_mut().give_typed();
+        h.run_ok();
+    }
+    before
+}
+
+/// Discard and Back of the symbol editor, for a field of Parts (T10): Discard drops its text, being typed or refused,
+/// and answers Done; Back stops once at one refused; no text of Parts outlives either.
+fn discard_and_back(h: &mut Window, kind: FieldKind, way: &Way) {
+    if h.state().shell().symbol_editor().is_none() {
+        return;
+    }
+    let at = format!("{kind:?} Discard and Back");
+    let held = |h: &Window| h.state().shell().typed().map(|t| t.text.clone());
+    for (refuses, text) in [(false, Some(way.good[0])), (true, way.refused)] {
+        let Some(text) = text else { continue };
+        hold(h, way, refuses, text, &at);
+        dispatch(h, "parts.discard", json!({}));
+        h.run_ok();
+        assert_eq!(held(h), None, "{at}: Discard drops {text}");
+        // A new symbol's drawing went back to how it was opened, its shapes with it: they are drawn again.
+        let editor = h.state().shell().symbol_editor();
+        if editor.is_some_and(|e| e.device_box().is_none()) {
+            a_drawing(h);
+        }
+    }
+    let (refuses, text) = way.refused.map_or((false, way.good[1]), |text| (true, text));
+    hold(h, way, refuses, text, &at);
+    if refuses {
+        let out = h.state_mut().shell_mut().dispatch("parts.back", &json!({}));
+        h.run_ok();
+        assert!(matches!(out, Outcome::Refused { .. }), "{at}: Back stops: {out:?}");
+        assert_eq!(held(h).as_deref(), Some(text), "{at}: it stays");
+    }
+    dispatch(h, "parts.back", json!({}));
+    h.run_ok();
+    assert_eq!(held(h), None, "{at}: no text of Parts outlives it");
+}
+
 /// Undo puts a held text away, being typed or refused, and steps no history (T9): neither the project's nor a
 /// drawing's.
 fn undo_puts_away(h: &mut Window, kind: FieldKind, way: &Way, last: Option<&str>) {
@@ -523,12 +568,7 @@ fn undo_puts_away(h: &mut Window, kind: FieldKind, way: &Way, last: Option<&str>
     for (refuses, text) in [(false, Some(*other)), (true, way.refused)] {
         let Some(text) = text else { continue };
         let at = format!("{kind:?} Undo of {text}");
-        let before = enter(h, way, refuses, &at);
-        retype(h, text);
-        if refuses {
-            h.state_mut().shell_mut().give_typed();
-            h.run_ok();
-        }
+        let before = hold(h, way, refuses, text, &at);
         let was = steps(h);
         dispatch(h, "edit.undo", json!({}));
         h.run_ok();
@@ -865,7 +905,7 @@ fn opener(tmp: &Tmp, kind: FieldKind) -> (Window, On, Way) {
                 open: Box::new(open),
                 name,
                 good,
-                refused: None,
+                refused: (kind == FieldKind::DrawingNumber).then_some("1,500"),
             };
             (h, On::Over, way)
         }

@@ -11,6 +11,7 @@ use ew_api::{Text, TextArg};
 use serde_json::{Map, Value};
 
 use super::said::Said;
+use super::typed::Field;
 use super::whole::Whole;
 use super::{ConfirmAnswer, Dialog, Mode, Outcome, PaletteState, Pending, Project, failed, flag};
 use crate::dialogs::{DialogAnswer, DialogSpec, spec};
@@ -255,6 +256,16 @@ impl Whole {
             }
         }
         Ok(Leave(action))
+    }
+
+    /// Asks about the texts Parts' fields refused before `action` leaves those fields, as a way out asks about a
+    /// refused text (W4): it stops once at them, and chosen again it goes on without them. `None` where it goes on.
+    pub(in crate::shell) fn leave_parts_typed(&mut self, action: &'static str) -> Option<Outcome> {
+        if self.stopped(action) != Some(Holder::Text) && self.texts_refused().any(|t| t.field.in_parts()) {
+            return Some(self.stop_or_ask(Holder::Text, String::new(), action, &Map::new()));
+        }
+        self.forget_typed(Field::in_parts);
+        None
     }
 
     /// Whether a button of the open dialog, or of the one a question stands over, answers it with `action`.

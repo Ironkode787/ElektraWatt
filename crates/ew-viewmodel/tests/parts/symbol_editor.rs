@@ -5,6 +5,7 @@
 //! parts with a key from its name, Test on a page, Export, and the questions before a drawing with changes goes.
 
 use crate::common::{Tmp, done, failed, new_drawing, tables};
+use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::shell::{Mode, Outcome, ShellConfig, ShellModel};
 use serde_json::json;
 
@@ -153,9 +154,17 @@ fn a_symbol_drawn_for_a_qet_page_keeps_its_grid_after_placing() {
         "symbol.draw",
         json!({"tool":"line","x":0,"y":0,"x2":4,"y2":0}),
     );
-    // Save and place on 2: the page shows with the Place tool armed with it.
+    // Save and place on 2: the page shows with the Place tool armed with it. A number the drawing refused does not
+    // outlive Parts, which closes.
+    let number = Field::DrawingNumber {
+        row: "x".to_owned(),
+        of: String::new(),
+        own: false,
+    };
+    shell.type_text(number, "1,500", "X");
     done(&mut shell, "parts.save", json!({}));
     assert!(shell.parts_place().is_none());
+    assert_eq!(shell.typed(), None);
     assert_eq!(shell.tool().name(), "place");
     done(&mut shell, "cursor.set", json!({"x_mm":40,"y_mm":40}));
     done(&mut shell, "canvas.activate", json!({}));

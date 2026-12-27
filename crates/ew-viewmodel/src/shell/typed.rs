@@ -10,6 +10,7 @@ use ew_api::output::{NavKind, Uuid};
 use serde_json::{Map, Value, json};
 
 use super::leave::Holder;
+use super::parts;
 use super::whole::Whole;
 use super::{Frame, Mode, Outcome, flag};
 use crate::actions;
@@ -563,6 +564,11 @@ impl Frame {
         self.typed().filter(|t| t.refused.is_none())
     }
 
+    /// Whether a field of Parts holds a text, being typed or refused.
+    pub(crate) fn parts_typed(&self) -> bool {
+        self.typed.iter().any(|t| t.field.in_parts())
+    }
+
     /// The texts their fields refused, the oldest first: each stands until the person changes or cancels it.
     pub fn texts_refused(&self) -> impl Iterator<Item = &Typed> {
         self.typed.iter().filter(|t| t.refused.is_some())
@@ -905,6 +911,23 @@ impl Whole {
             }
         }
         !(meta.leaves_project && self.dialog.is_some() && self.dialog_gen != dialog)
+    }
+
+    /// No text of Parts outlives Parts (T10): where an action closed it, what its fields still hold is let go, a
+    /// refusal nobody has read said first.
+    pub(super) fn end_parts_typed(&mut self) {
+        if !self.parts_typed() || self.lens::<parts::State>().parts_place().is_some() {
+            return;
+        }
+        let unread: Vec<String> = (self.typed.iter())
+            .filter(|t| t.field.in_parts() && !t.said)
+            .filter_map(Typed::not_taken)
+            .collect();
+        if !unread.is_empty() {
+            self.notes
+                .push(Note::new("typed", unread.join(" ")).toned(NoteTone::Warning));
+        }
+        self.forget_typed(Field::in_parts);
     }
 
     /// The field whose text `action` puts away instead of running (T9): Undo, chosen as a command of its own and not
