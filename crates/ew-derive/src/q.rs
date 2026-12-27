@@ -42,8 +42,8 @@ pub(crate) type DeriveStore = ew_memo::Store<Q>;
 /// [`ReportPagesProvider`](crate::ReportPagesProvider) behind generated pages ([`Q::with_report_pages`]).
 /// The session installs the report engine on every `Q` it hands out; `Q::new` without a provider is the
 /// "no reports" configuration for tests. The provider is fixed before the first query (installing it
-/// clears the cache), and no query body can observe whether one is installed ([`Q::has_report_pages`]
-/// takes `&mut self`). A memoising `Q` takes its provider from its [`MemoStore`](crate::MemoStore): one
+/// clears the cache), and no query body can observe whether one is installed. A memoising `Q` takes
+/// its provider from its [`MemoStore`](crate::MemoStore): one
 /// provider per store, never switched between evaluations that share memo tables.
 ///
 /// # Memoisation

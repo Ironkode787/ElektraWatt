@@ -80,7 +80,7 @@ pub struct ShapeCp {
     pub valve_port: Option<ew_derive::ValvePort>,
 }
 
-/// What `rep.exchange_symbol` without `pin_map` does to the function CPs a representation draws, from its current
+/// What `rep.exchange_symbol` does to the function CPs a representation draws, from its current
 /// symbol's shape and the new one ([`exchange_map`]).
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct ExchangeMap {
@@ -90,12 +90,12 @@ pub struct ExchangeMap {
     /// notices, or refuses one that is connected on the page).
     pub unmapped: Vec<u16>,
     /// The first CP of the new symbol without a counterpart by designation whose index default names a function
-    /// CP, `(symbol CP, FnDef CP)`: the command refuses the exchange (give `pin_map`), and `drawn` and `unmapped`
+    /// CP, `(symbol CP, FnDef CP)`: the command refuses the exchange, and `drawn` and `unmapped`
     /// are empty.
     pub unmatched: Option<(u16, u16)>,
 }
 
-/// The CP map `rep.exchange_symbol` derives without `pin_map` (`ew_commands`' `derive_pin_map`, the
+/// The CP map `rep.exchange_symbol` derives (`ew_commands`' `derive_pin_map`, the
 /// command's own rule), for a representation that draws `current` and gets `new`: the function's CPs are those
 /// `current` draws with their designations (`ShapeCp.designation`); when both shapes draw the same FnDef the map is
 /// by index, else by designation, ASCII case-insensitively. A function CP the current symbol does not draw cannot

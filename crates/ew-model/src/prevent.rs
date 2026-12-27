@@ -71,7 +71,7 @@ pub struct PreventViolation {
 
 /// Evaluates prevent rules on a candidate snapshot after the structural invariants passed.
 ///
-/// The hook reads [`Model::strictness`] and decides itself what a lenient project lets through; an `Err`
+/// The hook reads [`Strictness::of`] and decides itself what a lenient project lets through; an `Err`
 /// rejects the batch with [`ModelError::Prevented`](crate::ModelError::Prevented).
 ///
 /// The hook also receives the snapshot the batch was applied to (`base`), so that a rule can tell a

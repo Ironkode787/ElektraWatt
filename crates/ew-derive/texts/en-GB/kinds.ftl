@@ -5,7 +5,7 @@
 # is at hand to name (architecture §18; the commands' refusals print them through `ew_derive::text::record`), its
 # name, the bare noun ("device", `record-<kind>-name`, `ew_derive::text::record_name`) for a cell, a column, a heading
 # or a label, which give it the capital they need, and its plural ("devices", `record-<kind>-names`,
-# `ew_derive::text::record_names`) for a heading of many.
+# `ew_derive::text::record_words_named`) for a heading of many.
 
 record-project = a project
 record-project-name = project

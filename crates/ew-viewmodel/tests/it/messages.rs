@@ -80,7 +80,6 @@ fn finding(shell: &ShellModel, rule: &str, subject: &str) -> NavNode {
     v.into_iter().next().unwrap()
 }
 
-/// The folio the focused tab shows.
 /// Whether the pane's row `key` carries the badge "pending".
 fn pending(shell: &ShellModel, key: &str) -> bool {
     let rows = shell.shown_rows(NavKind::Messages);
@@ -88,6 +87,7 @@ fn pending(shell: &ShellModel, key: &str) -> bool {
     row.finding.as_ref().is_some_and(|f| f.pending)
 }
 
+/// The folio the focused tab shows.
 fn folio(shell: &ShellModel) -> String {
     let page = shell.current_page().expect("a page");
     shell
