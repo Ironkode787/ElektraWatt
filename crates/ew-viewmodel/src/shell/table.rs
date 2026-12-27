@@ -1314,6 +1314,7 @@ impl Whole {
         let edit = CellEdit {
             row: node.key.clone(),
             column: view.table.columns[col].key.clone(),
+            typed: buffer.is_some(),
             buffer: buffer.unwrap_or_else(|| node.cells.get(col).cloned().unwrap_or_default()),
         };
         if let Some(m) = self.mode_mut(kind) {
@@ -1355,6 +1356,7 @@ impl Whole {
         }
         if let Some(e) = &mut m.edit {
             e.buffer.clone_from(&text);
+            e.typed = true;
             m.error = None;
         } else {
             let started = self.begin_cell_edit(kind, Some(text.clone()));
@@ -1397,6 +1399,7 @@ impl Whole {
                 row: row.to_owned(),
                 column: column.to_owned(),
                 buffer: text.to_owned(),
+                typed: true,
             });
             m.error = None;
         }
@@ -1419,11 +1422,19 @@ impl Whole {
             return Outcome::Done;
         }
         let text = or_return!(string_param(p, "text"));
+        // The window gives the text of the cell that is left, also of one nobody typed in.
+        let untouched = |row: &str, column: &str| {
+            (mode.edit.as_ref()).is_some_and(|e| {
+                !e.typed && e.row == row && e.column == column && text == Some(e.buffer.as_str())
+            })
+        };
         if let (Some(row), Some(column)) = (
             or_return!(string_param(p, "row")),
             or_return!(string_param(p, "column")),
         ) {
-            self.cell_typed(kind, row, column, text.unwrap_or_default());
+            if !untouched(row, column) {
+                self.cell_typed(kind, row, column, text.unwrap_or_default());
+            }
         } else if let Some(pattern) = mode.pattern {
             return self.pattern_fill(kind, &pattern);
         } else if let (Some(text), Some(e)) = (text, &mode.edit) {
@@ -1452,11 +1463,10 @@ impl Whole {
             .and_then(|at| view.rows.get(at + 1))
             .map(|r| view.table.nodes[*r as usize].key.clone())
             .filter(|_| flag(p, "down") && !all);
-        // The cell's own text committed unchanged: nothing to write, except on a defining cell (G-PP triage row 8).
-        if !all
-            && view.table.nodes[row as usize].cells.get(col) == Some(&edit.buffer)
-            && !self.defines(&view, row, col)
-        {
+        // Nothing to write: nobody typed in the cell, or what it shows was typed, which only defines a potential
+        // without a definition.
+        let shown = view.table.nodes[row as usize].cells.get(col) == Some(&edit.buffer);
+        if !all && (!edit.typed || (shown && !self.defines(&view, row, col))) {
             self.close_edit(kind);
             if let Some(key) = below {
                 self.set_cursor(kind, &key);

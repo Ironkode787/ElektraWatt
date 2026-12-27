@@ -379,6 +379,8 @@ pub struct CellEdit {
     pub column: String,
     /// The text as typed.
     pub buffer: String,
+    /// Whether a person typed, pasted or deleted in it: a cell only opened is left without writing.
+    pub typed: bool,
 }
 
 /// The rows of the table on show: the table rows that pass the filter (and, with a `scope`, the children of the

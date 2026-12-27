@@ -89,28 +89,34 @@ fn the_type_cell_of_an_undefined_potential_is_editable() {
 
     // The Potential cell is the row's link cell: a click puts the cursor on it and F2 edits it, as every typed cell.
     let at = h.get_by_label(&name).rect().center();
-    h.input_mut().events.push(egui::Event::PointerMoved(at));
-    h.run_ok();
-    for pressed in [true, false] {
-        h.input_mut().events.push(egui::Event::PointerButton {
-            pos: at,
-            button: PointerButton::Primary,
-            pressed,
-            modifiers: Modifiers::NONE,
-        });
-    }
-    settle(&mut h);
-    h.key_press(egui::Key::F2);
-    settle(&mut h);
-    let edit = h
-        .state()
-        .shell()
-        .nav(NavKind::Potentials)
-        .and_then(|n| n.table_mode())
-        .and_then(|m| m.edit().cloned())
-        .expect("F2 opens the cell editor");
-    assert_eq!(edit.column, "potential");
+    let open = |h: &mut Harness<'static, App>| {
+        h.input_mut().events.push(egui::Event::PointerMoved(at));
+        h.run_ok();
+        for pressed in [true, false] {
+            h.input_mut().events.push(egui::Event::PointerButton {
+                pos: at,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            });
+        }
+        settle(h);
+        h.key_press(egui::Key::F2);
+        settle(h);
+    };
+    let edit = |h: &Harness<'static, App>| {
+        let mode = h.state().shell().nav(NavKind::Potentials)?.table_mode()?;
+        mode.edit().cloned()
+    };
+    open(&mut h);
+    assert_eq!(edit(&h).expect("F2 opens the cell editor").column, "potential");
     let steps = h.state().shell().recorded_commands().len();
+    // Enter in the cell nobody typed in closes it and defines nothing.
+    h.key_press(egui::Key::Enter);
+    settle(&mut h);
+    assert!(edit(&h).is_none(), "the editor is closed");
+    assert_eq!(h.state().shell().recorded_commands().len(), steps);
+    open(&mut h);
     let shell = h.state_mut().shell_mut();
     done(
         shell,

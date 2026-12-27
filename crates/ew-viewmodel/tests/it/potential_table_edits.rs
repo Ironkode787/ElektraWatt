@@ -6,7 +6,7 @@
 
 use crate::common::{Tmp, cursor, done, grid_point, select_ids, tables};
 use ew_viewmodel::navigators::NavKind;
-use ew_viewmodel::shell::{Mode, ShellModel};
+use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
 use serde_json::{Value, json};
 
 /// Draws a wire from pin `a` to pin `b`.
@@ -195,5 +195,98 @@ fn deleting_a_potential_row_removes_every_definition_in_one_undo_step() {
     // One Undo step brings every definition back.
     done(&mut s, "edit.undo", json!({}));
     both(&tmp, &mut s, json!(["CTRL", null, null, null]));
+    s.shutdown();
+}
+
+/// Opens the cell and leaves it with Enter as the window does: it gives the cell's text, typed in or not.
+fn enter(s: &mut ShellModel, kind: NavKind, row: &str, column: &str, typed: Option<&str>) -> Outcome {
+    let kind = kind.word();
+    done(
+        s,
+        "table.edit",
+        json!({"kind": kind, "row": row, "column": column}),
+    );
+    if let Some(text) = typed {
+        done(s, "table.input", json!({"kind": kind, "text": text}));
+    }
+    let shown = (NavKind::ALL.into_iter())
+        .find_map(|k| {
+            s.nav(k)
+                .filter(|_| k.word() == kind)?
+                .table_mode()?
+                .edit()
+                .cloned()
+        })
+        .expect("the cell is open");
+    s.dispatch(
+        "table.commit",
+        &json!({"kind": kind, "row": row, "column": column, "text": shown.buffer, "down": true}),
+    )
+}
+
+/// What an edit leaves behind: the committed steps, the revision, what Undo takes back and what was said.
+fn traces(s: &ShellModel) -> (usize, Option<u64>, usize) {
+    (
+        s.recorded_commands().len(),
+        s.revision(),
+        s.notifications().entries().count(),
+    )
+}
+
+/// Enter on a cell nobody typed in writes nothing and says nothing, also where the cell shows what flows to a potential
+/// without a definition; the text on show, typed, is written (doc 08 §14.4 rule 5).
+#[test]
+fn enter_writes_a_cell_only_where_something_was_typed() {
+    let tmp = Tmp::new("potential-enter");
+    let mut s = tmp.sample_in(Mode::Headless, true, "102");
+    for kind in ["connections", "potentials"] {
+        done(&mut s, "navigator.show", json!({ "kind": kind }));
+        done(&mut s, "navigator.table", json!({"kind": kind, "on": true}));
+    }
+    let name = "24V/102F1:2";
+    let before = traces(&s);
+    for column in ["Potential", "Type", "Voltage", "Colour"] {
+        let (row, col) = cell(&s, name, column);
+        let out = enter(&mut s, NavKind::Potentials, &row, &col, None);
+        assert_eq!(out, Outcome::Done, "{column}");
+        assert_eq!(traces(&s), before, "{column}: nothing written, nothing said");
+        let mode = s.nav(NavKind::Potentials).and_then(|n| n.table_mode()).unwrap();
+        assert!(mode.edit().is_none(), "{column}: the cell is closed");
+    }
+    // The type on show, typed.
+    let (row, col) = cell(&s, name, "Type");
+    assert_eq!(
+        enter(&mut s, NavKind::Potentials, &row, &col, Some("L+")),
+        Outcome::Done
+    );
+    let last = s.recorded_commands().last().expect("a step");
+    assert_eq!(
+        (last.cmd.as_str(), &last.params["ptype"]),
+        ("potential.define", &json!("l_plus"))
+    );
+    done(&mut s, "edit.undo", json!({}));
+
+    // An ordinary cell of another table: left alone, changed, emptied.
+    let (row, col) = {
+        let t = s.nav(NavKind::Connections).and_then(|n| n.table()).unwrap();
+        let col = t.columns.iter().find(|c| c.label == "Colour").expect("Colour");
+        let at = t.columns.iter().position(|c| c.key == col.key).unwrap();
+        let row = (t.nodes.iter()).find(|n| n.table_row && n.cells[at] == "DBU");
+        (row.expect("a dark blue wire").key.clone(), col.key.clone())
+    };
+    let before = traces(&s);
+    assert_eq!(
+        enter(&mut s, NavKind::Connections, &row, &col, None),
+        Outcome::Done
+    );
+    assert_eq!(traces(&s), before, "a wire's colour: nothing written");
+    for text in ["RD", ""] {
+        let steps = s.recorded_commands().len();
+        assert_eq!(
+            enter(&mut s, NavKind::Connections, &row, &col, Some(text)),
+            Outcome::Done
+        );
+        assert_eq!(s.recorded_commands().len(), steps + 1, "“{text}” is written");
+    }
     s.shutdown();
 }

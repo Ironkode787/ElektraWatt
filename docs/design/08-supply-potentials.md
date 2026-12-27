@@ -217,10 +217,11 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
    A type that is no conductor's (Signal) leaves the name it prints: the wire of output Q0.0 is defined as `Q0.0`.
    Where only a voltage is typed, the name is the printed one if a person gave it (a definition or an interruption
    point, steps 1, 2 and 2c); otherwise the field refuses (S6).
-5. The Type and Voltage cells of the Potentials table follow rules 2 to 4, by the same function. A refused cell says so
-   in the cell; no card opens above the table, so no row moves under the pointer. A name, a cell and an imported table
-   file change every definition of the potential too, and an emptied Voltage takes its AC or DC with it however it was
-   emptied.
+5. The Type and Voltage cells of the Potentials table follow rules 2 to 4, by the same function, but a value on show is
+   confirmed there only by typing it. Enter in a cell nobody typed in writes nothing, in this table as in every other,
+   because Enter is also how a person walks down a column. A refused cell says so in the cell; no card opens above the
+   table, so no row moves under the pointer. A name, a cell and an imported table file change every definition of the
+   potential too, and an emptied Voltage takes its AC or DC with it however it was emptied.
 6. Voltage shows an example under the field while it has the focus: S7 for L1, L2 and L3, else S8.
 7. Fed from reads: "+Supply / -X0"; "-101G1, output 24 V DC"; "L1 through -101F1"; or "nothing" with the chip "no
    supply" and the link Supply comes in here…. A potential that comes in more than once, or has more than one output,
