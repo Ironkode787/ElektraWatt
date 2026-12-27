@@ -137,7 +137,7 @@ change here.
 - behaviour-change: An EPLAN list imported again gives a device numbered by page its own letter (`-101K1` is K, it was X).
 - behaviour-change: A PLC file letters a station or module numbered by page the same way (`-101A1` is A, it was K). One whose designation is only a place (`=A1+S1`) is named by its own name, it became `-S1`.
 - behaviour-change: A PLC file just imported no longer reports drift on the names the import itself gave its stations and modules; drift is reported only for real differences.
-- behaviour-change: A wire with a manually entered length offers Override alongside Reset in Properties so its length can be changed without resetting first.
+- behaviour-change: A wire with a manually entered length can be edited again in Properties without resetting it first; its row menu offers Edit alongside Reset to computed.
 - behaviour-change: In the Actuator table, the Function text column stops shrinking at a full default column width instead of being cut to one letter, and the table scrolls sideways for the rest.
 - behaviour-change: Editing a field of the command palette's parameter form clears its previous error line, and the English font size field is labelled "Size (pt)" to match Dutch "Grootte (pt)".
 - behaviour-change: Overlap lines of the Save question and rail snap refusals name an added part placed by itself with its part number (such as "-102F1’s OWN-ADDED") instead of only its device's tag.

@@ -418,7 +418,7 @@ fn frozen_tags_wire_chips_and_the_page_description() {
 }
 
 /// A wire's Length row (doc 13 §3.3) says where its length comes from: 103.8's typed length (to its earth stud) in
-/// millimetres, typed by hand, with Override and Reset (so it can be typed anew directly); 102.1, a wire of the cabinet Route has not laid, has none, and the row says that Route on the
+/// millimetres, typed by hand, with Edit and Reset (matching other typed values so it can be edited directly); 102.1, a wire of the cabinet Route has not laid, has none, and the row says that Route on the
 /// cabinet's page gives it one (doc 12 §9), with Override; a core's is cut with its cable. On the sample before Route.
 #[test]
 fn a_wires_length_row_says_where_its_length_comes_from() {
@@ -431,7 +431,7 @@ fn a_wires_length_row_says_where_its_length_comes_from() {
         crate::common::chip(&length.provenance),
         ("overridden", "entered manually".into())
     );
-    assert_eq!(length.actions, [RowAction::Override, RowAction::Reset]);
+    assert_eq!(length.actions, [RowAction::Edit, RowAction::Reset]);
     // A typed length can be typed anew before Reset.
     let cmd = s
         .layout_edit(&ew_api::output::LayoutEdit {

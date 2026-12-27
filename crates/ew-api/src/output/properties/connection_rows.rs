@@ -572,7 +572,7 @@ pub(crate) fn wire_alone<'a>(
 fn length_row(q: &Q, cx: &SheetCx<'_>, conns: &[Id<Connection>]) -> Built {
     let records = q.get::<WireRecordSet>(());
     let mut per = Vec::new();
-    let (mut can_override, mut can_reset, mut shared) = (false, false, false);
+    let (mut can_edit, mut can_override, mut can_reset, mut shared) = (false, false, false, false);
     for c in conns {
         let record = match wire_of_selection(q, &records, conns, *c) {
             Err(()) => {
@@ -594,7 +594,7 @@ fn length_row(q: &Q, cx: &SheetCx<'_>, conns: &[Id<Connection>]) -> Built {
         let note = length_note(q, record);
         per.push(match record.length {
             WireLength::Typed(n) => {
-                can_override = true;
+                can_edit = true;
                 if record.wire.override_sources.length.is_some()
                     && record.wire.override_sources.length == record.own().first().copied()
                 {
@@ -615,11 +615,15 @@ fn length_row(q: &Q, cx: &SheetCx<'_>, conns: &[Id<Connection>]) -> Built {
     }
     let (value, provenance) = merge(cx, &FieldType::Nm, per);
     let mut actions = Vec::new();
-    if can_override && !shared {
-        actions.push(RowAction::Override);
-    }
-    if can_reset && !shared {
-        actions.push(RowAction::Reset);
+    if !shared {
+        if can_edit {
+            actions.push(RowAction::Edit);
+        } else if can_override {
+            actions.push(RowAction::Override);
+        }
+        if can_reset {
+            actions.push(RowAction::Reset);
+        }
     }
     // For one wire, the sentence that makes its number stands under the row.
     let note = one_wire(&records, conns).map(|r| length_note(q, r));

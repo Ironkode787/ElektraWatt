@@ -462,6 +462,31 @@ fn a_length_typed_for_three_wires_is_set_on_each() {
         toasts(&s)
     );
     assert_eq!(of_each(&mut s), ["1350 mm"; 3]);
+    // A wire whose length was typed by hand offers Edit and Reset (not Override), lets another length be typed over
+    // it, and Reset brings back the routed length.
+    common::select_ids(&mut s, &wires[..1]);
+    assert_eq!(
+        s.row_menu("connection/derived.length"),
+        [
+            ew_viewmodel::properties::RowMenuItem::Action(ew_viewmodel::properties::RowAction::Edit),
+            ew_viewmodel::properties::RowMenuItem::Action(ew_viewmodel::properties::RowAction::Reset),
+        ]
+    );
+    done(
+        &mut s,
+        "props.set",
+        json!({"row": "connection/derived.length", "value": "1450"}),
+    );
+    assert_eq!(of_each(&mut s)[0], "1450 mm");
+    common::select_ids(&mut s, &wires[..1]);
+    done(
+        &mut s,
+        "props.action",
+        json!({"row": "connection/derived.length", "action": "reset"}),
+    );
+    assert_eq!(of_each(&mut s)[0], before[0]);
+    done(&mut s, "edit.undo", json!({}));
+    done(&mut s, "edit.undo", json!({}));
     done(&mut s, "edit.undo", json!({}));
     assert_eq!(of_each(&mut s), before);
     s.shutdown();
