@@ -7,9 +7,9 @@
 
 port-role-supply = voeding
 port-role-working = werkpoort
-port-role-exhaust = afvoer
+port-role-exhaust = ontluchting
 port-role-pilot = stuurpoort
-port-role-pilot-exhaust = stuurafvoer
+port-role-pilot-exhaust = stuurontluchting
 port-role-external-pilot = externe stuurlucht
 port-role-consumer = verbruiker
 port-role-sensing = meetpoort
@@ -19,7 +19,7 @@ port-role-other = poort
 
 line-kind-working = werkleiding
 line-kind-pilot = stuurleiding
-line-kind-exhaust = afvoerleiding
+line-kind-exhaust = ontluchtingsleiding
 line-kind-drain = lekleiding
 line-kind-flexible = flexibele leiding
 line-kind-other = leiding
@@ -101,7 +101,7 @@ medium-vacuum = vacuüm (uit { $p0 })
 medium-mixed = gemengd
 title-scale = Schaal { $p0 }
 title-scaled = { $p0 } · Schaal { $p1 }
-medium-exhaust = afvoer
+medium-exhaust = ontluchting
 
 ## A PLC channel, as the fluid findings name it
 
@@ -129,7 +129,7 @@ open-item-missing-length = Lengte ontbreekt
 
 text-style-tag-main = Apparaatkenmerk
 text-style-data-small = Kleine tekst
-text-style-cp-small = Aansluitcodering
+text-style-cp-small = Aansluitaanduiding
 text-style-pin = Pentekst
 text-style-xref-device = Kruisverwijzing
 text-style-marker = Draadmerker

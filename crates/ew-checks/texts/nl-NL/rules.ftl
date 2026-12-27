@@ -537,11 +537,11 @@ rule-ew-fl-007 = { $missing ->
     .hint = Open de melding om naar de slang te gaan en stel die daar in, of stel één standaardslang in voor alle slangen van het medium.
 
 rule-ew-fl-008 = { $form ->
-        [gallery] { $terminal }: verdeelkanaal { $gallery } ({ $count } afvoerpoorten) heeft geen geluiddemper, verzamelleiding of afsluiting
-       *[ports] afvoer { $ports } heeft geen geluiddemper, verzamelleiding of afsluiting
+        [gallery] { $terminal }: verdeelkanaal { $gallery } ({ $count } ontluchtingspoorten) heeft geen geluiddemper, verzamelleiding of afsluiting
+       *[ports] ontluchting { $ports } heeft geen geluiddemper, verzamelleiding of afsluiting
     }
-    .title = Afvoer open
-    .hint = Plaats een geluiddemper, teken een verzamelleiding of sluit de afvoer af.
+    .title = Ontluchting open
+    .hint = Plaats een geluiddemper, teken een verzamelleiding of sluit de ontluchting af.
 
 rule-ew-fl-009 = { $device }: de spoel is voor { $voltage }, maar { $feeds } { $count ->
         [one] voedt

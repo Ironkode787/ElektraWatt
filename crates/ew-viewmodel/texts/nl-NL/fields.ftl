@@ -218,7 +218,8 @@ choice-configured = Samengesteld
 choice-gland = Wartel
 choice-working = Werkleiding
 choice-pilot = Stuurleiding
-choice-exhaust = Afvoerleiding
+choice-exhaust = Ontluchting
+    .was = Afvoerleiding
 choice-drain = Lekleiding
 choice-flexible = Flexibele leiding
 choice-plug = Stekker
@@ -837,7 +838,7 @@ field-help-word-twisted = Of de draad in een paar getwist is. Als dit is aangevi
 field-help-word-flags = Of de draad afgeschermd of getwist is.
 field-help-word-potential = De potentiaal van de draad of het punt. De naam komt uit de definitie, of anders uit de verbindingen. Klik erop om de naam te typen. Type en spanning staan onder Potentiaal.
 field-help-connection-kind = Wat voor verbinding dit is: een draad, een brug of een slang.
-field-help-connection-line-kind = De soort leiding: werkleiding, stuurleiding, ontluchting of afvoer, of een flexibele slang. Dit bepaalt hoe de slang getekend wordt.
+field-help-connection-line-kind = De soort leiding: werkleiding, stuurleiding, ontluchting of lekleiding, of een flexibele slang. Dit bepaalt hoe de slang getekend wordt.
 field-help-connection-tube-part = Het slangartikel van deze slang. Dit gaat voor het slangartikel van het medium of het project. Als het veld leeg is, geldt dat artikel.
 field-help-connection-tube-length = De lengte van deze slang in millimeter, of met een eenheid (2 m, 35 cm). Als het veld leeg is, ontbreekt de lengte.
 field-help-connection-derived-from-end = De afwerking van het van-einde van de draad, volgens de regeltabel (nog niet bevestigd door een paneelbouwer) of handmatig ingesteld. Stel deze hier in of in de tabel Verbindingen. Terugzetten herstelt de waarde uit de regeltabel.
@@ -912,24 +913,24 @@ field-help-device-tech-data = Technische gegevens van het apparaat, elk met een 
 field-help-device-tech-data-item-key = De naam van één technische waarde, zoals rated_current of characteristic. De waarden worden op volgorde van naam afgedrukt. Een waarde van het apparaat gaat voor de waarde van het artikel met dezelfde naam.
 field-help-device-tech-data-item-value = De waarde: een getal met eenheid, zoals 40 A of 24 V, of een woord, zoals C. Een karakteristiek en een nominale stroom in ampère worden samen afgedrukt als C10.
 field-help-device-derived-cp-item = Een aansluitpunt van het apparaat, zoals afgedrukt op de pagina's. Gebruik Markeren als niet gebruikt als het bewust vrij blijft. De controles melden het dan niet.
-field-help-function-derived-cp-item = Een aansluitpunt van de functie van dit symbool. Typ een andere codering (bijvoorbeeld 1.1 of 1-1) om het te hernoemen, of wis de waarde om de standaardcodering te herstellen.
+field-help-function-derived-cp-item = Een aansluitpunt van de functie van dit symbool. Typ een andere aanduiding (bijvoorbeeld 1.1 of 1-1) om het te hernoemen, of wis de waarde om de standaardaanduiding te herstellen.
 field-help-device-derived-main-location = De pagina en het rastervak van het hoofdsymbool van het apparaat.
 field-help-device-derived-position = De positie van het ventiel op het ventieleiland. Typ een andere vrije positie om het daarheen te verplaatsen. Een ventiel dat in het apparaatkader van het eiland wordt geplaatst, krijgt de volgende vrije positie.
 field-help-device-derived-medium = Het medium dat deze bron levert en waar het gedefinieerd is. Als u er een kiest, wordt het aan de poort van de bron gedefinieerd en geldt het voor alle aangesloten slangen. Gebruik Nieuw medium… om er eerst een aan te maken.
 field-help-device-derived-printed-label = De tekst die naast het kenmerk van het apparaat wordt afgedrukt.
 field-help-device-derived-bridge = De brug op deze klem, met de klemmen die worden verbonden en overgeslagen. Gebruik het menu voor Klemmen bruggen en Uit de brug halen.
 field-help-device-derived-group = De groep van de klem op de klemmenstrook. Typ hier een opschrift om de groep een naam te geven.
-field-help-device-derived-structure-function = De functiecodering (=) in het kenmerk. Deze is op het apparaat ingesteld, of anders overgenomen van de pagina of een structuurkader.
-field-help-device-derived-structure-location = De plaatscodering (+) in het kenmerk. Deze is op het apparaat ingesteld, of anders overgenomen van de pagina of een structuurkader.
-field-help-word-structure = De structuurcoderingen die hier zijn ingesteld. Een lege wordt overgenomen van de pagina of een structuurkader.
-field-help-device-structure-function = De functiecodering (=) van het apparaat. Als het veld leeg is, geldt die van de pagina of een structuurkader.
-field-help-page-structure-function = De functiecodering (=) van de pagina. Deze geldt voor de apparaten op de pagina die geen eigen codering hebben.
-field-help-word-location = De plaatscodering (+): waar het gemonteerd is. Apparaten zonder eigen codering gebruiken die van de pagina.
-field-help-word-document-kind = De documentsoortcodering (&) van de structuur.
-field-help-word-functional-assignment = De codering van de functionele toewijzing (==) van de structuur.
-field-help-word-installation-site = De codering van de installatieplaats (++): de installatie of het gebouw.
-field-help-word-type = De typecodering (#) van de structuur.
-field-help-word-user-defined = Een eigen soort codering, naast de standaardcoderingen.
+field-help-device-derived-structure-function = De functiecode (=) in het kenmerk. Deze is op het apparaat ingesteld, of anders overgenomen van de pagina of een structuurkader.
+field-help-device-derived-structure-location = De locatiecode (+) in het kenmerk. Deze is op het apparaat ingesteld, of anders overgenomen van de pagina of een structuurkader.
+field-help-word-structure = De structuurcodes die hier zijn ingesteld. Een lege wordt overgenomen van de pagina of een structuurkader.
+field-help-device-structure-function = De functiecode (=) van het apparaat. Als het veld leeg is, geldt die van de pagina of een structuurkader.
+field-help-page-structure-function = De functiecode (=) van de pagina. Deze geldt voor de apparaten op de pagina die geen eigen code hebben.
+field-help-word-location = De locatiecode (+): waar het gemonteerd is. Apparaten zonder eigen code gebruiken die van de pagina.
+field-help-word-document-kind = De documentsoortcode (&) van de structuur.
+field-help-word-functional-assignment = De code van de functionele toewijzing (==) van de structuur.
+field-help-word-installation-site = De code van de installatieplaats (++): de installatie of het gebouw.
+field-help-word-type = De typecode (#) van de structuur.
+field-help-word-user-defined = Een eigen soort code, naast de standaardcodes.
 field-help-device-strip = De instellingen van de klemmenstrook: hoe de klemmen genoemd en afgedrukt worden.
 field-help-device-strip-accessories = De toebehoren van de klemmenstrook (eindsteunen, afdekkingen) in montagevolgorde.
 field-help-device-strip-designation-scheme = Hoe de klemmen genummerd worden: 1, 2, 3 of een ander schema.
