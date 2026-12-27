@@ -85,6 +85,7 @@ part-replace-stands-function = Het past hier. Het komt overeen met de functie va
 part-replace-stands-category = Het past hier. Het is hetzelfde soort artikel als { $p0 } en komt overeen met de bedrade pennen en hun draden.
 part-replace-stands-any = { $p0 } heeft nog geen functie. Elk artikel past hier.
 part-replace-stands-port = Hij past in { $p0 }.
+part-replace-stands-port-no-size = De maat van { $p0 } is niet bekend, dus de passing kan niet worden gecontroleerd.
 part-replace-stands-strip = Het vervangt het artikel dat nu in de klemmenstrook zit. De lengte van de strook wordt aangepast aan de nieuwe breedte.
 part-replace-cannot = Past hier niet. { $p0 }.
 part-replace-has = { $p0 } heeft { $p1 } al

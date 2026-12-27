@@ -631,6 +631,8 @@ part-kind-only-blanking-plate = Een artikel van een andere soort: { $p0 } is een
 # lists its cores has them counted against the cable's wires.
 part-kind-stands-cores = Het past hier. Er is plaats voor elke draad van { $p0 }.
 part-kind-stands-cable = Het past hier. { $p0 } neemt een kabel, en dit is er een.
+part-kind-stands-cable-many = Het past hier. { $p0 } nemen een kabel, en dit is er een.
+part-kind-stands-many = Het past hier. { $p0 } nemen dit soort artikel.
 part-kind-stands-enclosure = Het past hier. { $p0 } neemt een kast, en dit is er een.
 part-kind-stands-mounting-plate = Het past hier. { $p0 } neemt een montageplaat, en dit is er een.
 part-kind-stands-blanking-plate = Het past hier. { $p0 } is een blindplaat, en dit artikel kan er een zijn.

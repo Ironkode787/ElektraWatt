@@ -180,7 +180,7 @@ fn judged<'p>(
 
 /// What a device's records make it, which narrows the parts it takes as its own (doc 12 §3.1), where a function would
 /// say what fits.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum MadeOf {
     /// A valve terminal's blanking plate.
     BlankingPlate,
@@ -254,6 +254,33 @@ pub fn kind_stands(q: &Q, device: Id<Device>, part: &Part) -> Option<ew_l10n::Te
         MadeOf::MountingPlate => text!("part-kind-stands-mounting-plate", tag),
         MadeOf::Cable if counts_cores(part) => text!("part-kind-stands-cores", tag),
         MadeOf::Cable => text!("part-kind-stands-cable", tag),
+    })
+}
+
+/// [`kind_stands`] for several devices: names every device that has a kind record, instead of the first alone.
+pub fn kind_stands_many(q: &Q, devices: &[Id<Device>], part: &Part) -> Option<ew_l10n::Text> {
+    let matching: Vec<(Id<Device>, MadeOf)> = devices
+        .iter()
+        .copied()
+        .filter_map(|d| made_of(q, d).map(|m| (d, m)))
+        .collect();
+    let &(_, first_kind) = matching.first()?;
+    if part.is_placeholder() {
+        return Some(text!("part-kind-stands-placeholder"));
+    }
+    if matching.len() == 1 {
+        return kind_stands(q, matching[0].0, part);
+    }
+    let tags = matching
+        .iter()
+        .map(|(d, _)| crate::short_tag(q, *d))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let all_same = matching.iter().all(|(_, m)| *m == first_kind);
+    Some(match (all_same, first_kind) {
+        (true, MadeOf::Cable) if counts_cores(part) => text!("part-kind-stands-cores", tags),
+        (true, MadeOf::Cable) => text!("part-kind-stands-cable-many", tags),
+        _ => text!("part-kind-stands-many", tags),
     })
 }
 

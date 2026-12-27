@@ -88,6 +88,7 @@ part-replace-stands-function = It fits here. It matches the function of { $p0 },
 part-replace-stands-category = It fits here. It is the same kind of part as { $p0 } and matches the wired pins and their wires.
 part-replace-stands-any = { $p0 } does not have a function yet. Any part fits here.
 part-replace-stands-port = It fits { $p0 }.
+part-replace-stands-port-no-size = The size of { $p0 } is not known, so the fit cannot be checked.
 part-replace-stands-strip = It replaces the part that is now in the strip. The length of the strip is adjusted to the new width.
 part-replace-cannot = It does not fit here. { $p0 }.
 part-replace-has = { $p0 } already has { $p1 }

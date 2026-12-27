@@ -1195,8 +1195,8 @@ impl Session {
     /// for other devices, and for a target that changes no own part.
     pub fn own_kind_stands(&self, target: &PartTarget, pick: &PartPick) -> Option<crate::Text> {
         let (q, part) = (self.query(), self.offer_part(pick)?);
-        (self.own_devices(target).into_iter())
-            .find_map(|d| ew_derive::kind_stands(&q, Id::from_uuid(d), &part))
+        let own: Vec<Id<Device>> = self.own_devices(target).into_iter().map(Id::from_uuid).collect();
+        ew_derive::kind_stands_many(&q, &own, &part)
     }
 
     /// Why the plug `pick` does not fit the port `target` names: it closes a port of another size, or its data name none.

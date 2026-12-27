@@ -525,10 +525,14 @@ impl Area<State> {
             ));
         }
         // A closed port's plug: whether it fits; nothing else follows.
-        if let PartTarget::Port { .. } = &c.target {
+        if let PartTarget::Port { function, idx } = &c.target {
             let stands = match (c.already_has(i), c.misfit(i)) {
                 (Some(said), _) => (false, strings::sentence(&said)),
                 (None, Some(why)) => (false, strings::sentence(&why)),
+                (None, None) if !session.port_size_known(*function, *idx) => (
+                    true,
+                    strings::format(key!("part-replace-stands-port-no-size"), &[&c.target_text]),
+                ),
                 (None, None) => (
                     true,
                     strings::format(key!("part-replace-stands-port"), &[&c.target_text]),
@@ -559,6 +563,12 @@ impl Area<State> {
             (Some(said), _) => (false, said),
             // It fits some of the devices only: "It can stand there" would be said over "Does not fit 8 of 17".
             (None, Some(why)) => (false, strings::format(key!("part-replace-stands-some"), &[&why])),
+            (None, None) if c.adds() => {
+                let said = session
+                    .replace_refusal(&c.target, &offer.pick, c.unplace, &c.take_off)
+                    .map(|t| strings::sentence(&strings::render(&t)))?;
+                (false, said)
+            }
             (None, None) => {
                 let said = |key| strings::format(key, &[&tag]);
                 let words = match offer.fit {

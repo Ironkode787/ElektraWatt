@@ -636,6 +636,8 @@ part-kind-only-blanking-plate = A part of another kind: { $p0 } is a blanking pl
 # lists its cores has them counted against the cable's wires.
 part-kind-stands-cores = It fits here. It has room for every wire of { $p0 }.
 part-kind-stands-cable = It fits here. { $p0 } takes a cable, and this is one.
+part-kind-stands-cable-many = It fits here. { $p0 } take a cable, and this is one.
+part-kind-stands-many = It fits here. { $p0 } take this kind of part.
 part-kind-stands-enclosure = It fits here. { $p0 } takes an enclosure, and this is one.
 part-kind-stands-mounting-plate = It fits here. { $p0 } takes a mounting plate, and this is one.
 part-kind-stands-blanking-plate = It fits here. { $p0 } is a blanking plate, and this part can be one.

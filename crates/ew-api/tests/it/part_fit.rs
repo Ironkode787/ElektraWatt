@@ -232,3 +232,37 @@ fn choosing_the_part_in_use_names_no_other_drawing() {
     }
     assert!(said.is_empty(), "{said:#?}");
 }
+
+/// With several cables selected, `own_kind_stands` names all of them instead of the first alone.
+#[test]
+fn own_kind_stands_names_every_selected_cable() {
+    use ew_api::{AssignMode, PartPick, PartTarget};
+    let s = common::sample();
+    let q = s.query();
+    let cables: Vec<(ew_ids::Uuid, String)> = q
+        .devices()
+        .iter()
+        .filter(|(_, d)| d.aspects.cable.is_some())
+        .map(|(id, _)| (id.as_uuid(), ew_derive::short_tag(&q, id)))
+        .take(2)
+        .collect();
+    assert_eq!(cables.len(), 2, "sample has at least two cables");
+    let cable_part = q
+        .parts()
+        .iter()
+        .find(|(_, c)| c.item.kind == ew_schema::PartKind::Cable)
+        .map(|(id, _)| id.as_uuid())
+        .expect("a cable part in sample");
+    let target = PartTarget::Devices {
+        devices: cables.iter().map(|(id, _)| *id).collect(),
+        mode: AssignMode::Own,
+    };
+    let text = s
+        .own_kind_stands(&target, &PartPick::Held(cable_part))
+        .expect("kind_stands text")
+        .english();
+    assert!(
+        text.contains(&cables[0].1) && text.contains(&cables[1].1),
+        "{text}"
+    );
+}
