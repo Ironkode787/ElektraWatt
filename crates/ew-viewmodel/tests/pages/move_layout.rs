@@ -3,7 +3,7 @@
 
 //! Move layout to another location… (doc 12 §2.2) where the cabinet is: the location's row, the layout page's row and
 //! its background each open the same form with the layout filled in; New location makes the node and moves the layout
-//! in one undo step named as the move, Cancel takes the node back; the card says what prints otherwise; Merge into… shows its card
+//! in one undo step named as the move, Cancel takes the node back; the card says Changes in print; Merge into… shows its card
 //! before Apply; the refusals change nothing; his own enclosure moves whole.
 
 use crate::common::{Tmp, done, form};
@@ -65,7 +65,7 @@ fn move_entry(items: &[ew_viewmodel::actions::ActionItem]) -> Option<serde_json:
 
 /// The location's row, the layout page's row and the layout page's background each offer Move layout to another
 /// location… with the layout filled in, and the entry opens the one form with it; New location, typed, makes the node
-/// under the old one's parent and moves the layout there; the card says what prints otherwise; Apply's toast names the
+/// under the old one's parent and moves the layout there; the card says Changes in print; Apply's toast names the
 /// move, its placements stand where they stood, and one Undo takes back the move and the node.
 #[test]
 fn the_cabinet_offers_its_move_and_a_new_location_is_one_undo_step() {
@@ -133,7 +133,7 @@ fn the_cabinet_offers_its_move_and_a_new_location_is_one_undo_step() {
     s.set_form_field("new_location", "CAB2");
     assert!(matches!(s.submit_form(), Outcome::Done));
 
-    // The node is made at once; the move waits on its card, which says what prints otherwise.
+    // The node is made at once; the move waits on its card, which says Changes in print.
     let notices = s.preview_pane().notice_words();
     let session = saved(&mut s, &tmp);
     let made = location(&session, "CAB2").expect("+CAB2 made");

@@ -8,12 +8,12 @@
 //! - **One wire:** Route, Wire marker, Potential…, Cable… (its cable where it is a core), Print wire
 //!   numbers. **Several wires:** Make cable from the selection….
 //! - **A junction:** Potential….
-//! - **An interruption point:** Supply comes in here… (Remove the supply mark on a marked point; several points
+//! - **An interruption point:** Mark incoming supply… (Remove the supply mark on a marked point; several points
 //!   selected offer it alone, for them all), Go to its partner, Direction: Source and Direction: Target, Continue on page….
 //! - **A terminal:** Add terminal (its strip's next free number, of its own kind and part, floating at the pointer),
 //!   Choose part…, Edit strip, Potential…. **Several terminals:** Choose part… for them all.
 //! - **A symbol of a device:** on a coil Add contact per free contact of its device (each floats its symbol), on a
-//!   contact Go to coil; Join device… where another device can take it; Choose part…; Arrange its box… on a box of a
+//!   contact Go to coil; Join device… where another device can take it; Choose part…; Arrange box… on a box of a
 //!   part, else Draw a symbol like this one…; Potential… on a symbol of one electrical connection point; then its device's fluid actions (a source's
 //!   Medium: entries and New medium…, the medium another fluid device's ports carry, Add valve, Generate overview…, Plug
 //!   port).
@@ -165,7 +165,7 @@ impl Whole {
             return out;
         }
         let [(e, kind)] = kinds.as_slice() else {
-            // Several interruption points: Supply comes in here… for them all.
+            // Several interruption points: Mark incoming supply… for them all.
             out.extend(self.lens::<schematic::State>().supply_in_item());
             out.extend(self.lens::<schematic::State>().supply_remove_item());
             out.extend(self.lens::<schematic::State>().supply_group_item());
@@ -282,7 +282,7 @@ impl Whole {
 impl Whole {
     /// The item of action `id` aimed by `params`, labelled `label`, enabled as the action is with them.
     /// What a finding asks the person to do, where the window can take him there: a cable without a part,
-    /// Choose a cable type… (its part dialog); a cable without a length, Type the length… (its Length row); a title page
+    /// Choose a cable type… (its part dialog); a cable without a length, Enter the length… (its Length row); a title page
     /// with empty cells, Fill in the title page… (its Title block fields…). The
     /// finding row's right-click menu and its detail offer it; `None` for any other row.
     pub fn finding_offer(&self, key: &str) -> Option<ActionItem> {
@@ -359,7 +359,7 @@ impl Whole {
 }
 
 impl Whole {
-    /// Supply comes in here…, Go to its partner, the two directions, Continue on page….
+    /// Mark incoming supply…, Go to its partner, the two directions, Continue on page….
     fn ip_fits(&self, rep: &TableRep, out: &mut Vec<ActionItem>) {
         out.extend(self.lens::<schematic::State>().supply_in_item());
         out.extend(self.lens::<schematic::State>().supply_remove_item());
@@ -713,7 +713,7 @@ impl Whole {
 impl Whole {
     /// What a device offers, on the page and on a navigator's row alike: on a coil Add contact per free
     /// contact; on the page's contact Go to coil; on the page's symbol Join device… where another device can take it;
-    /// Choose part…; on the page's box of a part Arrange its box…, on another of its symbols Draw a symbol like this one…; on the
+    /// Choose part…; on the page's box of a part Arrange box…, on another of its symbols Draw a symbol like this one…; on the
     /// page's symbol of one connection point Potential….
     fn device_entries(&self, thing: &DeviceThing<'_>, out: &mut Vec<ActionItem>) {
         let session = self.project.as_ref().map(|p| &p.session);
@@ -859,7 +859,7 @@ impl Whole {
                     self.device_delete_entry(device, &mut out);
                 }
             }
-            // An actuator's row of the Actuator table (doc 11 §3.4): its sensors' entries, Go to its symbol,
+            // An actuator's row of the Actuator table (doc 11 §3.4): its sensors' entries, Go to symbol,
             // Properties.
             (NavKind::Actuators, NavRole::Device, Some(device)) => {
                 self.actuator_row_entries(device, &mut out);
@@ -1380,7 +1380,7 @@ impl Whole {
     /// A device's fluid actions, on its row and on its symbol alike (doc 11 §7,; `Session::fluid_menu`): on a
     /// valve terminal Generate overview… (FR-FLU-033); on a valve module Add valve at each blank or empty position (the
     /// part of its other valves, else the libraries' valve; `fluid.valve_add` puts its symbol on the pointer) and Blank
-    /// position at each empty one; on a valve Set used or Set spare and Blank position, on a blanking plate Add valve;
+    /// position at each empty one; on a valve Set as used or Set as spare and Blank position, on a blanking plate Add valve;
     /// Plug port for each open working
     /// port (EW-FL-001's). Each is one `valve.set_occupancy` or `fluid.port.close`, one undo step. A stand-alone
     /// valve's solenoids: Go to solenoid 14 where its coil is drawn, else Draw solenoid 14 on an electrical

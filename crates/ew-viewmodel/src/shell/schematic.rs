@@ -9,9 +9,9 @@ pub mod dialogs;
 mod editing;
 mod interruption;
 pub(in crate::shell) mod terminals;
-// What comes in here: the one form of Supply… and Supply comes in here….
+// Incoming supply: the one form of Supply… and Mark incoming supply….
 mod supply_form;
-// Supply comes in here… on terminals and interruption points.
+// Mark incoming supply… on terminals and interruption points.
 mod supply_in;
 // What it is… of an imported element.
 mod element_function;

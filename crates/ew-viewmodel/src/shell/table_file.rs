@@ -325,7 +325,7 @@ impl Frame {
         self.open_table_import(input.name().to_owned(), bytes, key, take_file, rev)
     }
 
-    /// `preview.take_file {on?}`: the table import card's switch "Take the file's values"
+    /// `preview.take_file {on?}`: the table import card's switch "Use the file values"
     /// reads the bytes the card keeps again with `take_file` on (or off; without `on` it flips), so a cell changed in
     /// both takes the file's value; the card shows the new reading.
     pub(crate) fn act_preview_take_file(&mut self, p: &Map<String, Value>) -> Outcome {

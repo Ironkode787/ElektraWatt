@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! List columns… and Rows of your own… (`report_block.columns`, `report_block.rows`, doc 09 §3.8): what the list on
+//! List columns… and Custom rows… (`report_block.columns`, `report_block.rows`, doc 09 §3.8): what the list on
 //! show prints, each in one form, written to its report block in one undo step (`fields.set_many`).
 //!
 //! - **List columns…**: the caption and the legend, and a table of every column of the list's report kind, one row each
@@ -9,7 +9,7 @@
 //!   share of the table's width) and its order (a number; empty after the numbered ones, in the table's order). With a
 //!   legend selected on its panel page, the same table for the legend (its description one of its columns), without
 //!   the caption and the legend line, which a legend does not print.
-//! - **Rows of your own…**: a table of the printed columns, one row per row the list holds that the model does not, and
+//! - **Custom rows…**: a table of the printed columns, one row per row the list holds that the model does not, and
 //!   three empty rows to fill; a row left empty is left out. A cell of a column the list does not print stays as it is.
 //!
 //! The forms' table carries its cells under the window's words for its columns, so a script sets the same members with
@@ -42,9 +42,9 @@ use ew_api::commands::{KindName, SetFields};
 
 /// List columns…'s action.
 const COLUMNS: &str = "report_block.columns";
-/// Rows of your own…'s action.
+/// Custom rows…'s action.
 const ROWS: &str = "report_block.rows";
-/// The empty rows Rows of your own… offers under the rows the list holds.
+/// The empty rows Custom rows… offers under the rows the list holds.
 const SPARE_ROWS: usize = 3;
 
 /// The words of List columns…'s table columns, in its order: print, heading, width, order.
@@ -169,7 +169,7 @@ impl Area<State> {
 
     /// The lines under the table of the open form `form` (doc 13 §3.7): of List columns…, what the column of row `row`
     /// (the row under the pointer) holds where its heading does not say it all, then where the choice is kept; of
-    /// What comes in here, what its rows say of where their potentials come in already (doc 08 §14.7, S15 and S25); of
+    /// Incoming supply, what its rows say of where their potentials come in already (doc 08 §14.7, S15 and S25); of
     /// another form the table's own line (`form-hint-<action>-<table>`, Fluid settings…' Estimated lengths), if any.
     pub fn form_table_note(&self, form: &FormDialog, row: Option<usize>) -> Vec<String> {
         if let Some(table) = form.table.as_ref().filter(|_| is_supply_form(form)) {
@@ -507,7 +507,7 @@ impl Area<State> {
         self.commit_look(COLUMNS, edits, toast)
     }
 
-    /// `report_block.rows {rows?}` (Output ▸ Rows of your own…): without a parameter the window opens the form
+    /// `report_block.rows {rows?}` (Output ▸ Custom rows…): without a parameter the window opens the form
     /// of the list on show (see the module documentation); its Apply writes the rows the list holds that the model does
     /// not, in one step, the empty ones left out. Refused in words: no list on show, a table of contents.
     pub(crate) fn act_report_block_rows(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -711,7 +711,7 @@ impl Area<State> {
 
     /// Where the read-only row `key` of a generated page is changed: the
     /// Form row in Frame of the lists of the project's Properties; the columns, the caption and the legend line in List
-    /// columns…, the rows of one's own in Rows of your own… (each on the Output tab); every other row on the list's
+    /// columns…, the rows of one's own in Custom rows… (each on the Output tab); every other row on the list's
     /// report block, selected in Properties. `None` for a row that is not a generated page's.
     pub fn row_offer(&self, key: &str) -> Option<crate::properties::RowOffer> {
         use crate::properties::RowOffer;

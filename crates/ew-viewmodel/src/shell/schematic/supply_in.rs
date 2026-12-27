@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Supply comes in here… (`ip.supply_in`, doc 08 §14.2): the terminals or the interruption points selected are where the
+//! Mark incoming supply… (`ip.supply_in`, doc 08 §14.2): the terminals or the interruption points selected are where the
 //! supply enters the drawing set. The form ([`super::supply_form`]) says what comes in, per conductor its name, type and
 //! voltage, and where it comes from (the project supply's origin, else a location named after the supply; the device
 //! there, else the feeder's strip), a place or device left empty being not known: signals from another cabinet by their
@@ -81,7 +81,7 @@ impl Area<State> {
         Some((points, marked))
     }
 
-    /// Supply comes in here… for the selected terminals or interruption points (their right-click menu); `None` for any other selection.
+    /// Mark incoming supply… for the selected terminals or interruption points (their right-click menu); `None` for any other selection.
     pub fn supply_in_item(&self) -> Option<ActionItem> {
         self.selected_supply_reps()?;
         self.menu_item(SUPPLY_IN)
@@ -104,7 +104,7 @@ impl Area<State> {
         Some(item)
     }
 
-    /// For selected supply points that all have the mark: Take out of its group where one of them stands in
+    /// For selected supply points that all have the mark: Remove from the group where one of them stands in
     /// a group, else, for two or more, Group these supply points; `None` otherwise (the right-click menu's entry after
     /// [`Self::supply_remove_item`]).
     pub(in crate::shell) fn supply_group_item(&self) -> Option<ActionItem> {
@@ -122,7 +122,7 @@ impl Area<State> {
         Some(item)
     }
 
-    /// What the form starts Comes from and Device there with, each with how many values it has (doc 08 §14.1, R10): of the
+    /// What the form starts Comes from and Device at that location with, each with how many values it has (doc 08 §14.1, R10): of the
     /// infeeds `marks` at its rows the one they share, or nothing where they differ; without an infeed there the origin
     /// the project has for a new supply, else a location named after the supply and the feeder's terminal strip.
     pub(super) fn supply_in_proposal(&self, marks: &[Uuid]) -> [(String, usize); 2] {

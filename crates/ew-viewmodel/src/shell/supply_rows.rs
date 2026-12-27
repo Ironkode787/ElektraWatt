@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What the form What comes in here holds and how it fills itself (doc 08 §14.2 rules 3 to 6): a system brings its names,
+//! What the form Incoming supply holds and how it fills itself (doc 08 §14.2 rules 3 to 6): a system brings its names,
 //! its voltage and per conductor the type and voltage its name tells; what a person typed stays. The schematic area opens
 //! the form and takes it (`schematic/supply_form.rs`); the forms' setters call [`follow_field`] and [`follow_cell`].
 
@@ -506,7 +506,7 @@ pub(super) fn origin_varies<'a>(form: &'a FormDialog, name: &str) -> Option<&'a 
     (origin.0 > 1 && field(form, name).trim().is_empty()).then_some(origin)
 }
 
-/// Whether `form` is What comes in here.
+/// Whether `form` is Incoming supply.
 pub(super) fn is_supply_form(form: &FormDialog) -> bool {
     [SUPPLY_PLACE, SUPPLY_IN].contains(&form.action)
 }

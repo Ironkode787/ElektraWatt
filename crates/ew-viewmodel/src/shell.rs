@@ -103,7 +103,7 @@ mod said;
 mod potentials;
 // The typed readers of the selection.
 mod selected;
-// What the form What comes in here holds and how it fills itself.
+// What the form Incoming supply holds and how it fills itself.
 mod supply_rows;
 // The entries a cylinder sensor's menus and rows offer.
 mod sensor_menu;

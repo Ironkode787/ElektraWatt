@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Setting the panel up from the window (doc 12 §3): the draw tools of a rail and a duct, Create enclosure, a
-//! cabinet's other part, Auto-fill rail and Give location, each a dialog whose refusal reads as a sentence.
+//! cabinet's other part, Auto-fill rail and Set location, each a dialog whose refusal reads as a sentence.
 
 use super::*;
 use crate::shell::cabinet::dialogs::CabinetOrigin;
@@ -1221,7 +1221,7 @@ impl Area<State> {
     }
 
     /// Whether a device drawn on the wiring pages without a location seems to stand in the cabinet: what the plate's hint
-    /// Give location {code}… waits for. A device left outside does not hold up the next step.
+    /// Set location {code}… waits for. A device left outside does not hold up the next step.
     pub(crate) fn has_cabinet_devices_to_locate(&self) -> bool {
         (self.project.as_ref())
             .is_some_and(|p| (p.session.unlocated_drawn_devices().iter()).any(|(_, outside)| !outside))
@@ -1240,7 +1240,7 @@ impl Area<State> {
             .is_some_and(|(p, cabinet)| p.session.cabinet_holds(cabinet, location))
     }
 
-    /// The devices Give location… lists, each with whether it is ticked for the location `location` (`None`: a new one):
+    /// The devices Set location… lists, each with whether it is ticked for the location `location` (`None`: a new one):
     /// those that seem to stand in the cabinet for a location of this cabinet, those outside it for any other.
     fn locate_offer(&self, location: Option<Uuid>) -> Vec<(Uuid, bool)> {
         let inside = location.is_some_and(|l| self.in_this_cabinet(l));
@@ -1250,14 +1250,14 @@ impl Area<State> {
             .collect()
     }
 
-    /// The tick cells of Give location…'s table for the choice `location` of its Location.
+    /// The tick cells of Set location…'s table for the choice `location` of its Location.
     pub(in crate::shell) fn locate_ticks(&self, location: &str) -> Vec<String> {
         (self.locate_offer(location.parse().ok()).into_iter())
             .map(|(_, on)| if on { crate::shell::TICKED } else { "" }.to_owned())
             .collect()
     }
 
-    /// `layout.locate_devices {location?, new_location?, devices?}` (a layout page's Give location…, doc 12 §5.6: many
+    /// `layout.locate_devices {location?, new_location?, devices?}` (a layout page's Set location…, doc 12 §5.6: many
     /// devices at once, not Properties for each): gives devices the location `location` (its `+` path or node ID), or a
     /// new one of the code `new_location` ([`Whole::location_given_or_new`]), in one step; by default the cabinet's the
     /// page shows. `devices` are device IDs, or the rows of the window's table in its order (a ticked row's device); by
@@ -1368,7 +1368,7 @@ impl Area<State> {
         self.layout_form_done(ACTION, out)
     }
 
-    /// The form of Give location…, opened at the location `start` (`None`: a new one, its code `code`).
+    /// The form of Set location…, opened at the location `start` (`None`: a new one, its code `code`).
     fn locate_form(&self, start: Option<Uuid>, code: &str) -> crate::shell::FormDialog {
         let session = self.project.as_ref().map(|p| &p.session);
         let locations = session.map_or_else(Vec::new, |s| s.layout_locations());

@@ -682,7 +682,7 @@ fn the_messages_pane_lists_ew_core_013_after_a_merge() {
     assert_eq!(messages_of(&mut s, "EW-CORE-013"), expected, "after the pull");
 }
 
-/// The quick fix "Renumber the newer" opens a card that leads with the tag it changes, as a renumber dialog's does.
+/// The quick fix "Renumber the newer device" opens a card that leads with the tag it changes, as a renumber dialog's does.
 #[test]
 fn the_renumber_quick_fix_card_leads_with_its_tags() {
     use ew_viewmodel::navigators::{NavKind, NavRole};

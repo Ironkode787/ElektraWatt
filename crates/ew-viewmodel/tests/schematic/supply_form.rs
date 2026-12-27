@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What comes in here (doc 08 §14.2, §14.3, §14.5): the one form on terminals and on the pointer, the marks each at its
+//! Incoming supply (doc 08 §14.2, §14.3, §14.5): the one form on terminals and on the pointer, the marks each at its
 //! own terminal whatever side the terminal faces, their potentials in the same undo step, and the notice of a missing
 //! supply. The strips are drawn in a new project, from the starter library.
 

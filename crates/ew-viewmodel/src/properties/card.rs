@@ -239,7 +239,7 @@ pub struct TableImportCard {
     pub source: String,
     /// The file read against the project: the cells, the findings, the missing rows and the command.
     pub import: ew_api::output::TableImport,
-    /// The file's bytes, which the switch "Take the file's values" reads again.
+    /// The file's bytes, which the switch "Use the file values" reads again.
     pub bytes: std::sync::Arc<Vec<u8>>,
     /// Whether a cell changed in both takes the file's value (the switch).
     pub take_file: bool,
@@ -635,7 +635,7 @@ pub struct Card {
 
 impl Card {
     /// Whether the card leads with its Tags list: a renumber's, whose change is the tags, wherever it opened (a
-    /// renumber dialog, the quick fix "Renumber the newer").
+    /// renumber dialog, the quick fix "Renumber the newer device").
     pub fn tags_first(&self) -> bool {
         [RenumberDevices::NAME, RenumberPages::NAME].contains(&self.edit.command.name.as_str())
     }

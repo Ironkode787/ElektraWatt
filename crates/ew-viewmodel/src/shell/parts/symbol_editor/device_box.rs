@@ -62,7 +62,7 @@ fn outcome_words(out: Outcome) -> Result<(), Why> {
 
 impl Area<State> {
     /// `parts.draw {what: box, part?}` (Arrange… under the part's pins in Parts and in the device browser, which names
-    /// it by `part`; Arrange its box… and Add pin on a placed box, which name it by the device in Properties): the
+    /// it by `part`; Arrange box… and Add pin on a placed box, which name it by the device in Properties): the
     /// part's box as the drawing of the place, its pins the sheet's. A part that is not his opens in Parts as it is,
     /// and a line says that Make my own from it is the way to its pins; on the open sheet it is refused in words.
     pub(in crate::shell) fn arrange_box(&mut self, part: Option<&str>) -> Outcome {

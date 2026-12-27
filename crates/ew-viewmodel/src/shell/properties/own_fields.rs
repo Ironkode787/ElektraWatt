@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The fields of the project's own in the window (doc 09 §2.10): their rows under Fields of your own in Project
-//! properties (each project field's value) and Page properties (each page field's value), New field of your own…,
+//! The fields of the project's own in the window (doc 09 §2.10): their rows under Custom fields in Project
+//! properties (each project field's value) and Page properties (each page field's value), New custom field…,
 //! and a row's Rename… and Remove.
 
 use ew_api::AnyCommand;
@@ -21,7 +21,7 @@ use ew_api::commands::DefineUserProp;
 use ew_api::commands::RemoveUserProp;
 use ew_api::commands::RenameUserProp;
 
-/// New field of your own…'s action.
+/// New custom field…'s action.
 const FIELD_NEW: &str = "field.new";
 
 /// Rename…'s action.
@@ -42,7 +42,7 @@ fn words(ml: ew_api::TextArg) -> String {
 impl Area<State> {
     /// The project's sheet gets a row per field of the whole project with its value, and the row New field of your
     /// own…; a page's sheet a row per field of each page with the page's value (the value of several pages when it is
-    /// the same, else that they differ). Both stand in the group Fields of your own.
+    /// the same, else that they differ). Both stand in the group Custom fields.
     pub(super) fn own_fields_in_rows(&self, sheet: &mut PropertySheet) {
         let Some(project) = self.project.as_ref() else {
             return;
@@ -122,7 +122,7 @@ impl Area<State> {
     }
 
     /// A value typed into a field's row, in the window's language: its project's or pages' value lists written whole
-    /// (`fields.set_many` of `user_props`, `ew_api::output::typed_own_values`), an empty text removing the value; the row New field of your own… opens its form. `None` for
+    /// (`fields.set_many` of `user_props`, `ew_api::output::typed_own_values`), an empty text removing the value; the row New custom field… opens its form. `None` for
     /// another row.
     pub(super) fn commit_own_field(&mut self, key: &str, text: &str) -> Option<Outcome> {
         if key == OWN_NEW_ROW {
@@ -153,7 +153,7 @@ impl Area<State> {
         Some(out)
     }
 
-    /// `field.new {name, for, value}` (New field of your own…): without a name the window opens its form (Name, One
+    /// `field.new {name, for, value}` (New custom field…): without a name the window opens its form (Name, One
     /// value for: the whole project or each page, Value now); Create field makes the field (`user_prop.define`), its
     /// value the project's, or the focused page's for a field of each page.
     pub(crate) fn act_field_new(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -289,7 +289,7 @@ fn text_field(name: &'static str, label_key: crate::strings::Key<'static>, value
     }
 }
 
-/// New field of your own…'s form: its name, whether it has one value for the whole project or one for each page, and its
+/// New custom field…'s form: its name, whether it has one value for the whole project or one for each page, and its
 /// value now.
 fn new_field_form() -> FormDialog {
     FormDialog {

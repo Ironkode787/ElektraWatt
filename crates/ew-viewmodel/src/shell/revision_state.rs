@@ -32,7 +32,7 @@ pub(crate) struct RevisionState {
 /// The step a revision dialog that cannot go on offers, as it names it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum RevisionStep {
-    /// "Save and go on": the gate reads the saved project, and it is not saved.
+    /// "Save and continue": the gate reads the saved project, and it is not saved.
     Save,
     /// "Set revision author…": the revision has no author yet.
     SetAuthor,

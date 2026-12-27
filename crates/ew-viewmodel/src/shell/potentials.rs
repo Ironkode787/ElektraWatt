@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! What a change of a potential does to its wires, said once wherever the change is made (doc 08 §14.4 rule 9):
-//! Properties, the Potentials table, F2 on its row, the card that offers a name, the form What comes in here, and Save
+//! Properties, the Potentials table, F2 on its row, the card that offers a name, the form Incoming supply, and Save
 //! in Parts of a part whose pins give or carry something else.
 //!
 //! Not here: the change itself (`Session::potential_command`); where a potential is picked (`schematic/bond.rs`).

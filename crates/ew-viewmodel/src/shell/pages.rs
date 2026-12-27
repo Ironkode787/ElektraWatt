@@ -16,7 +16,7 @@ pub mod text_styles;
 mod title_block;
 // Edit frame: the frame and its title block changed on the page (doc 09 §3.9).
 pub mod frame_edit;
-// List columns… and Rows of your own… of the list on show (doc 09 §3.8).
+// List columns… and Custom rows… of the list on show (doc 09 §3.8).
 mod list_look;
 mod revision;
 // The fields of the shell that only this area names.

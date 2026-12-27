@@ -6,6 +6,6 @@
 /// The fields of the shell that only the pages area reads and writes (`Areas::pages`).
 #[derive(Default)]
 pub(crate) struct State {
-    /// The title block's cell whose Shows asked New field of your own…: the field made is given to it.
+    /// The title block's cell whose Shows asked New custom field…: the field made is given to it.
     pub(in crate::shell::pages) frame_field_cell: Option<usize>,
 }

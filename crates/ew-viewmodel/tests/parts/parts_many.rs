@@ -272,7 +272,7 @@ fn shift_takes_the_rows_shown_between_its_ends() {
     done(&mut s, "parts.save", json!({}));
     terminal(&mut s, "FT-6", "70");
     let (a, b) = (row(&mut s, "FT-4"), row(&mut s, "FT-6"));
-    // Lately opened folded: the parts stand under their kinds alone.
+    // Recently opened folded: the parts stand under their kinds alone.
     done(&mut s, "parts.find", json!({"fold": "recent"}));
     done(&mut s, "parts.open", json!({"part": a}));
     done(&mut s, "parts.open", json!({"part": b, "range": true}));

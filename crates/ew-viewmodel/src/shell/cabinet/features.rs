@@ -182,7 +182,7 @@ impl Area<State> {
     /// Why cable glands do not wait on the side, the top or the bottom on show (doc 12 §3.9), where the person looks for
     /// them (its page's HUD, Unplaced devices), with the way to its cure: cables leaving the cabinet whose part gives no
     /// outer diameter (Edit part… at that field) or whose diameter no gland of the workshop stock seals (New part… of a
-    /// gland), said also while other glands wait; else no cable that leaves the cabinet (Give location…, while a device
+    /// gland), said also while other glands wait; else no cable that leaves the cabinet (Set location…, while a device
     /// has none). `None` when every cable that
     /// leaves has its gland, and on a plate's or a door's page.
     pub fn gland_note(&self) -> Option<GlandNote> {
@@ -419,7 +419,7 @@ fn field(
 /// without an outer diameter, one that no gland of the stock seals, pre-assembled cables alone, or no cable that leaves
 /// the cabinet; `None` where a
 /// gland waits or every one is placed (the refusal and the note say their own words for those). With no cable that
-/// leaves, `located` says that no device drawn waits for its location: one left over gets it by Give location….
+/// leaves, `located` says that no device drawn waits for its location: one left over gets it by Set location….
 /// A cable's diameter is a length of the project, in its mark `of`.
 fn gland_why(
     diag: &ew_api::output::GlandDiagnostics,

@@ -124,7 +124,7 @@ fn the_search_finds_a_command_by_the_words_on_its_button() {
 }
 
 /// Searching "supply" finds the electrical supply too, not only the air supply. The
-/// supply point (Supply comes in here..., and Interruption, which draws the points) is found by the words a panel
+/// supply point (Mark incoming supply..., and Interruption, which draws the points) is found by the words a panel
 /// builder types, in both languages; with no point selected the search says what it needs.
 #[test]
 fn the_supply_point_is_found_by_supply_incoming_feed_and_mains_in_both_languages() {

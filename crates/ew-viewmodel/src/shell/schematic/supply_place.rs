@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Supply… (`supply.place`): the Draw tab's button for what comes in, whatever it is. Its form is What comes in here
+//! Supply… (`supply.place`): the Draw tab's button for what comes in, whatever it is. Its form is Incoming supply
 //! ([`super::supply_form`]); Place floats the marks as one group on the pointer ([`SupplyTool`]), and the click places
 //! them with their origin, their group and their potentials in one undo step. Escape while they float returns to the form
 //! with what was typed.
@@ -17,7 +17,7 @@ use crate::tools::supply_place::SupplyTool;
 impl Area<State> {
     /// `supply.place {system?, names?, voltage?, conductors?, location?, device?}` (see the module documentation). In the
     /// window without a field its form opens; otherwise the Supply tool floats the marks. With terminals or interruption
-    /// points selected it is Supply comes in here… on them (doc 08 §14.3 rule 5), unless one has no room for a mark.
+    /// points selected it is Mark incoming supply… on them (doc 08 §14.3 rule 5), unless one has no room for a mark.
     pub(crate) fn act_supply_place(&mut self, p: &Map<String, Value>) -> Outcome {
         let open = matches!(&self.dialog, Some(Dialog::Form(f)) if f.action == SUPPLY_PLACE);
         if !open && self.supply_ends().is_ok() {

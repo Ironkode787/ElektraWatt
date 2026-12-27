@@ -62,7 +62,7 @@ pub(super) fn writable_page(m: &Whole) -> Result<(), Text> {
     has_pages(m)
 }
 
-/// The project can be written and shows a page of a list (List columns…, Rows of your own…).
+/// The project can be written and shows a page of a list (List columns…, Custom rows…).
 pub(super) fn writable_list(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     if m.lens::<pages::State>().shows_list() {
@@ -538,7 +538,7 @@ pub(super) fn one_rep_selected(m: &Whole) -> Result<(), Text> {
     }
 }
 
-/// Put the text back: a selected symbol has a text moved or turned.
+/// Reset text position: a selected symbol has a text moved or turned.
 pub(super) fn texts_moved(m: &Whole) -> Result<(), Text> {
     writable_page(m)?;
     if m.lens::<cabinet::State>()
@@ -1056,7 +1056,7 @@ pub(super) fn element_to_say(m: &Whole) -> Result<(), Text> {
     }
 }
 
-/// A writable project with terminals or interruption points selected (Supply comes in here…): without them the command
+/// A writable project with terminals or interruption points selected (Mark incoming supply…): without them the command
 /// search says what to select ("supply" found it and nothing said what it needs).
 pub(super) fn supply_places_selected(m: &Whole) -> Result<(), Text> {
     writable(m)?;

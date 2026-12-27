@@ -1703,7 +1703,7 @@ fn the_second_of_two_identical_blocks_is_placed_from_its_row_and_selected() {
     shell.shutdown();
 }
 
-/// Give it a size… on an Unplaced row of a device's second part opens that part, the one the row's "unknown size"
+/// Enter size… on an Unplaced row of a device's second part opens that part, the one the row's "unknown size"
 /// speaks of: -102F1 given a door coupling handle, the handle's row's menu opens the handle (it opened the breaker's
 /// part, the device's first).
 #[test]

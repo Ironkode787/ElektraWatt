@@ -198,7 +198,7 @@ pub(crate) const LISTS_FRAME_ROW: &str = "project/lists.form";
 /// The row path of a field of the project's own: `own.<key>`.
 pub(crate) const OWN: &str = "own.";
 
-/// The row of Project properties ▸ Fields of your own that makes a new field.
+/// The row of Project properties ▸ Custom fields that makes a new field.
 pub(crate) const OWN_NEW_ROW: &str = "project/own.new";
 
 /// Whether `row` is a field of the project's own or the row that makes one.

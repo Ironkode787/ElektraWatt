@@ -88,7 +88,7 @@ pub struct OpenSheet {
     /// Why the devices it is made for (the chooser's, or those of the part in `instead`) cannot take it as its texts
     /// give it now (`Session::target_refusal`): only without a reason does Save give it to them.
     pub not_taken: Option<ew_api::Text>,
-    /// The makers the Maker field offers.
+    /// The makers the Manufacturer field offers.
     pub manufacturers: Vec<String>,
     /// The symbols each piece can be drawn with, by its address and its name, the starter's first
     /// (`Session::piece_symbols`): the Symbol cell's choices.
@@ -429,7 +429,7 @@ pub fn declared_path(path: &str) -> String {
 }
 
 /// What `lacks` say of the fields `at` picks: a warning where a feature cannot do without one, else a note; the line
-/// names the features ("Needed for: Wire ends, Clamp check"; "Uses a default: Way of the wires"), with the fields
+/// names the features ("Needed for: Wire ends, Clamp check"; "Uses a default: Wire routing"), with the fields
 /// first where `named`; the whole is their sentences.
 fn says_of(
     lacks: &[Lack],
@@ -513,7 +513,7 @@ pub struct PartsPlace {
     pub scope: PartScope,
     /// The list's kind filter (a kind as the file spells it).
     pub kind: Option<String>,
-    /// What Lacks something narrows the list to: nothing, the parts that lack something, or those that lack one field.
+    /// What Incomplete narrows the list to: nothing, the parts that lack something, or those that lack one field.
     pub lacking: ew_api::parts::Lacking,
     /// The list's maker filter.
     pub maker: Option<String>,
@@ -525,7 +525,7 @@ pub struct PartsPlace {
     /// The makers of the parts the list finds without its maker filter, in their order: the Maker filter's choices.
     pub makers: Vec<String>,
     /// The parts opened lately, the latest first, by the copy each has or would have in the project (the list's group
-    /// Lately opened).
+    /// Recently opened).
     pub recent: Vec<Uuid>,
     /// The open part.
     pub sheet: Option<OpenSheet>,
@@ -542,7 +542,7 @@ pub struct PartsPlace {
     pub under: Vec<(OpenSheet, String)>,
     /// Whether the list shows the Symbols shelf (doc 07 §5.3), else the parts.
     pub shelf_symbols: bool,
-    /// The Symbols shelf's rows, Lately drawn first.
+    /// The Symbols shelf's rows, Recently drawn first.
     pub symbols: Vec<SymbolFound>,
     /// Whether the place stepped aside for a test placement of the drawing on a page: the page shows, the place and
     /// its drawing wait, and Back to the drawing returns.
@@ -556,10 +556,10 @@ pub struct PartsPlace {
     pub folded: std::collections::BTreeSet<String>,
 }
 
-/// A group of the list (doc 07 §5.3): Lately opened, then the parts by what they are.
+/// A group of the list (doc 07 §5.3): Recently opened, then the parts by what they are.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum ListGroup {
-    /// Lately opened.
+    /// Recently opened.
     Recent,
     /// The parts of a kind, as the file spells it.
     Kind(String),
@@ -632,7 +632,7 @@ pub struct SymbolFound {
     pub lives: String,
     /// Whether it is his (My parts or another library he can write).
     pub mine: bool,
-    /// Whether he drew it lately (the shelf's group Lately drawn).
+    /// Whether he drew it lately (the shelf's group Recently drawn).
     pub recent: bool,
 }
 
@@ -688,7 +688,7 @@ fn narrowness(has: ew_api::part_fields::Has) -> u8 {
     }
 }
 
-/// What a row of the list says it lacks while Lacks something narrows it (doc 07 §5.7): the features it lacks for, each
+/// What a row of the list says it lacks while Incomplete narrows it (doc 07 §5.7): the features it lacks for, each
 /// with its fields ("Cabinet layout: width, height · Hole table: holes"), those of the fewest parts first ([`narrowness`]),
 /// at most two, then how many more, and the fields that name a part no one holds. `None` for a row that lacks nothing.
 fn lack_line(row: &PartFound) -> Option<LackLine> {
@@ -758,15 +758,15 @@ fn lack_line(row: &PartFound) -> Option<LackLine> {
 }
 
 impl PartsPlace {
-    /// What row `row` of the list says it lacks: while Lacks something narrows the list, else nothing ([`LackLine`]).
+    /// What row `row` of the list says it lacks: while Incomplete narrows the list, else nothing ([`LackLine`]).
     pub fn lack_line(&self, row: &PartFound) -> Option<LackLine> {
         (self.lacking == ew_api::parts::Lacking::Something)
             .then(|| lack_line(row))
             .flatten()
     }
 
-    /// The count at the heading of group `group` of the list, which shows `rows` rows: Lately opened its rows; a kind
-    /// the whole kind, a part of it that stands under Lately opened too, as the Kind filter counts it.
+    /// The count at the heading of group `group` of the list, which shows `rows` rows: Recently opened its rows; a kind
+    /// the whole kind, a part of it that stands under Recently opened too, as the Kind filter counts it.
     pub fn group_count(&self, group: &ListGroup, rows: usize) -> usize {
         match group {
             ListGroup::Recent => rows,
@@ -775,7 +775,7 @@ impl PartsPlace {
     }
 
     /// The list's groups as the window shows them, each with its rows as indices into [`PartsPlace::found`] and whether
-    /// it is folded: Lately opened, then a group per kind in the kinds' order, a part of Lately opened not again in its
+    /// it is folded: Recently opened, then a group per kind in the kinds' order, a part of Recently opened not again in its
     /// kind's group: each part is one row.
     pub fn list_groups(&self) -> Vec<(ListGroup, Vec<usize>, bool)> {
         let mut out = Vec::new();

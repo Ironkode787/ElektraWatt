@@ -521,7 +521,7 @@ impl Area<State> {
         );
     }
 
-    /// The shared start of every revision action: a writable project, the `cancel` parameter, `save` (Save and go on: the
+    /// The shared start of every revision action: a writable project, the `cancel` parameter, `save` (Save and continue: the
     /// project saved, the form opened again on it), and the date the window
     /// passed (kept for the confirm). `Some` when the action is done.
     fn revision_start(&mut self, action: &str, p: &Map<String, Value>) -> Option<Outcome> {
@@ -541,7 +541,7 @@ impl Area<State> {
             }
             Ok(false) => {}
         }
-        // Save and go on: the project saved, the dialog opens again on it. A save that asks first (the upgrade of an
+        // Save and continue: the project saved, the dialog opens again on it. A save that asks first (the upgrade of an
         // older format) leaves its question in front: answered, the project is saved, and the step is taken again.
         match crate::shell::jobs::bool_param(p, "save", false) {
             Err(e) => return Some(e),

@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Shared searchable "What it is" picker model used by both the Part tab (`parts_place`) and the Drawing tab
+//! Shared searchable "Function" picker model used by both the Part tab (`parts_place`) and the Drawing tab
 //! (`symbol_editor`) so both pickers filter starter function kinds identically in one place.
 
 use crate::key;
 use crate::strings;
 
-/// One choice of a piece or symbol's "What it is" selector.
+/// One choice of a piece or symbol's "Function" selector.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct WhatChoice {
     /// The starter function's key (or [`super::symbol_document::BOX`] for a symbol device box).
@@ -18,7 +18,7 @@ pub struct WhatChoice {
     pub found_by: Option<String>,
 }
 
-/// Filters the starter "What it is" choices by `filter` (case-insensitive substring over localized names, starter
+/// Filters the starter "Function" choices by `filter` (case-insensitive substring over localized names, starter
 /// keywords, or [`purposes`]). When `for_symbol` is true, includes all symbol kinds plus the device box
 /// option sorted alphabetically; otherwise returns piece kinds in starter order.
 pub fn filter_choices(filter: &str, for_symbol: bool) -> Vec<WhatChoice> {

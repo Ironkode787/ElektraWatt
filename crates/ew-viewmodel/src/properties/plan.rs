@@ -594,7 +594,7 @@ pub static PROJECT: Face = Face {
         Line::summary("workshop", At::Only("project/settings.workshop.ferrules")),
         Line::summary("workshop", At::Only("project/settings.workshop.two_wires")),
         Line::topic("workshop", At::Row("project/settings.workshop")),
-        // New field of your own… is in "⋯" and the Project menu; its row waits in More, so the topic stands only while
+        // New custom field… is in "⋯" and the Project menu; its row waits in More, so the topic stands only while
         // the project has fields of its own.
         Line::more(At::Only(crate::properties::OWN_NEW_ROW)),
         Line::topic("own_fields", At::Own),

@@ -123,7 +123,7 @@ fn the_form_ticks_the_cabinets_devices_and_leaves_the_field_unticked() {
     s.shutdown();
 }
 
-/// Give location… lists a cylinder for the sensors on it, which stand where it stands, and starts it unticked as it is on
+/// Set location… lists a cylinder for the sensors on it, which stand where it stands, and starts it unticked as it is on
 /// the machine; the sensors themselves are not listed.
 #[test]
 fn give_location_lists_the_cylinder_for_its_sensors() {

@@ -179,7 +179,7 @@ impl Walk {
         self.press();
     }
 
-    /// Create enclosure +CAB1, then Give location… as it opens: the walk's second step.
+    /// Create enclosure +CAB1, then Set location… as it opens: the walk's second step.
     fn cabinet(&mut self) {
         self.enclosure("CAB1");
         done(&mut self.s, "layout.locate_devices", json!({}));
@@ -252,7 +252,7 @@ fn a_project_without_a_location_prints_short_and_proposes_a_new_one() {
     assert_eq!(w.form().0, "New location");
 }
 
-/// Step two: Give location… opens at the cabinet's, its devices ticked; the two of the field are listed, the one whose
+/// Step two: Set location… opens at the cabinet's, its devices ticked; the two of the field are listed, the one whose
 /// part is not mounted too. The tags stay as they were and the title block names the cabinet.
 #[test]
 fn give_location_opens_at_the_cabinets_with_its_devices_ticked() {
@@ -288,7 +288,7 @@ fn give_location_opens_at_the_cabinets_with_its_devices_ticked() {
     w.undone(&before);
 }
 
-/// Step three: the bottom, which no cable leaves yet, has Give location… for the two left over; it opens at a new
+/// Step three: the bottom, which no cable leaves yet, has Set location… for the two left over; it opens at a new
 /// location, and with FIELD typed the cabinet's tags stay short.
 #[test]
 fn the_bottoms_button_gives_the_field_a_new_location() {
@@ -446,7 +446,7 @@ fn auto_fill_rail_leaves_the_field_unticked_and_the_tags_short() {
     w.undone(&before);
 }
 
-/// Step eight: a relay drawn later changes no other tag, and Give location… and EW-CORE-086 name it.
+/// Step eight: a relay drawn later changes no other tag, and Set location… and EW-CORE-086 name it.
 #[test]
 fn a_device_drawn_later_changes_no_other_tag() {
     let mut w = Walk::new("loc-later");

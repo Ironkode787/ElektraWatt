@@ -20,7 +20,7 @@ use crate::shell::{Outcome, failed, string_param};
 impl Area<State> {
     /// `fluid.parts {terminal, op, first?, last?, page?}`: an entry of rule 12 on valve terminal `terminal`, whose
     /// positions `first` to `last` (from 1, as the terminal's cells are counted; `last` absent: `first` alone) it acts
-    /// on: `start` Start a part here, `next` Move to the next part, `before` Move to the part before, `page` Move part
+    /// on: `start` Start a part here, `next` Move to the next part, `before` Move to the previous part, `page` Move part
     /// to page (`page` absent: a new page), `join` Join the drawing. The terminal and the page are UUIDs or references
     /// (`tag:-201K1`, `folio:202`). Previewed in the Preview tab, Apply one undo step; refused in words where the
     /// command would refuse it.

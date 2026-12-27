@@ -166,7 +166,7 @@ impl HistoryPane {
         crate::preview::shortened(pages, 5)
     }
 
-    /// An origin text ([`HistoryPane::origin_of`]) in words in the UI language: "by hand" for the window's,
+    /// An origin text ([`HistoryPane::origin_of`]) in words in the UI language: "manually" for the window's,
     /// "from `<name>`" for a script, a log or a client, "changed on disk", "import", "merge", "quick fix `<rule>`"; any
     /// other text as it is.
     pub fn origin_words(origin: &str) -> String {

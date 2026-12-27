@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Output ▸ List columns… and Rows of your own… (doc 09 §3.8) on a copy of the sample's terminal diagram,
+//! Output ▸ List columns… and Custom rows… (doc 09 §3.8) on a copy of the sample's terminal diagram,
 //! 903: the forms show what the list prints, their Apply writes it to the list's block, and opening them again shows
 //! what was written; a page that is not a list's refuses them in words.
 
@@ -115,7 +115,7 @@ fn list_columns_and_rows_of_your_own_write_the_list_on_show() {
         .collect();
     assert_eq!(printed, [("Side 1 (clamp a)", ""), ("Terminal", "Klem")]);
     assert_eq!(s.dispatch("ui.dismiss", &json!({})), Outcome::Done);
-    // Rows of your own: the printed columns, under their headings, and empty rows to fill.
+    // Custom rows: the printed columns, under their headings, and empty rows to fill.
     done(&mut s, "report_block.rows", json!({}));
     let mut rows = form(&s).table.expect("the rows' table");
     let names: Vec<&str> = rows.columns.iter().map(|(n, _)| n.as_str()).collect();

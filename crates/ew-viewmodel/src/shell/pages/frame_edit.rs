@@ -832,7 +832,7 @@ impl Area<State> {
     }
 
     /// What a cell's Shows offers, in words with their values: the paths of the title block in their groups, the fields of
-    /// the project's own, New field of your own…, Company logo, A picture… and Text only (doc 09 §3.9).
+    /// the project's own, New custom field…, Company logo, A picture… and Text only (doc 09 §3.9).
     fn shows_choices(&self) -> Vec<(String, Value)> {
         let mut out: Vec<(String, Value)> = super::title_block::shows_paths()
             .into_iter()
@@ -945,7 +945,7 @@ impl Area<State> {
     }
 
     /// A frame row's value written (`row` its key): the chosen cells' text, value, style or alignment, in one
-    /// `form.edit`; Shows' New field of your own… opens its form and A picture… the file dialog. `None` for another
+    /// `form.edit`; Shows' New custom field… opens its form and A picture… the file dialog. `None` for another
     /// row.
     pub(in crate::shell) fn commit_frame_row(&mut self, row: &str, value: &Value) -> Option<Outcome> {
         if !row.starts_with(&format!("{FRAME_KIND}/")) {
@@ -964,7 +964,7 @@ impl Area<State> {
         self.property_grid.choices = None;
         let text = value.as_str().unwrap_or_default().to_owned();
         Some(match row {
-            // The cell waits for the field New field of your own… makes: its form in the window, `field.new` in a script.
+            // The cell waits for the field New custom field… makes: its form in the window, `field.new` in a script.
             SHOWS_ROW if text == SHOWS_NEW_FIELD => {
                 self.state_mut().frame_field_cell = cells.first().copied();
                 match self.mode {
@@ -1004,7 +1004,7 @@ impl Area<State> {
         })
     }
 
-    /// New field of your own… from a cell's Shows: the field made and the cell given it in one `form.edit`
+    /// New custom field… from a cell's Shows: the field made and the cell given it in one `form.edit`
     /// (`field`), the cell's text becoming the name and a colon where it had none. `None` while no cell asked.
     pub(in crate::shell) fn frame_field_from_cell(
         &mut self,

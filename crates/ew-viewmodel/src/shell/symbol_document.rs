@@ -172,7 +172,7 @@ pub struct SymbolEditor {
     pub snap: bool,
     /// Counts the changes of the draft, so the window reads what it measured of the drawing again.
     pub revision: u64,
-    /// Search filter typed in the Drawing tab's "What it is" selector (`symbol.what_filter`).
+    /// Search filter typed in the Drawing tab's "Function" selector (`symbol.what_filter`).
     pub what_filter: String,
     /// Last starter function key the draft used (preserved across auto-fork so `symbol.reset_pins` can restore it).
     pub standard_what: Option<String>,
@@ -246,7 +246,7 @@ impl SymbolEditor {
         }
     }
 
-    /// Filtered choices for the Drawing tab's "What it is" selector (`symbol.what_filter`).
+    /// Filtered choices for the Drawing tab's "Function" selector (`symbol.what_filter`).
     pub fn what_choices(&self) -> Vec<crate::shell::what_picker::WhatChoice> {
         crate::shell::what_picker::filter_choices(&self.what_filter, true)
     }

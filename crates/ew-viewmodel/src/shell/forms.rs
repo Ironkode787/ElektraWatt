@@ -500,13 +500,13 @@ impl Whole {
     /// The heading a form's list shows over its option `choice` where the option starts a group: Report block…'s
     /// kinds and the lists of New page…'s types under the headings of the lists
     /// ([`super::creation::report_kind_heading`]), New page…'s page types under Pages, Add accessory's parts that say
-    /// no kind under Kind not said, Cable…'s fitting, other choosable and unchoosable cable types; `None` for an
+    /// no kind under Kind not given, Cable…'s fitting, other choosable and unchoosable cable types; `None` for an
     /// option of the group of the option before it and for every other list.
     pub fn form_option_heading(&self, form: &FormDialog, field: &str, choice: &str) -> Option<String> {
         if form.action == CABLE_FROM_WIRES && field == "part" {
             return self.cable_option_heading(form, choice);
         }
-        // Add accessory's Part: Kind not said over the parts that say no kind.
+        // Add accessory's Part: Kind not given over the parts that say no kind.
         if let Some(session) = self.project_session()
             && let Some(heading) = accessory_part_heading(session, form, field, choice)
         {
@@ -556,11 +556,11 @@ pub struct FormTable {
     /// at 0, then one per column (Fluid settings…' locations); an empty list for a typed column, none at all for a
     /// table without lists.
     pub lists: Vec<Vec<(String, String)>>,
-    /// What the form What comes in here remembers of its rows; nothing in every other form.
+    /// What the form Incoming supply remembers of its rows; nothing in every other form.
     pub supply: SupplyRows,
 }
 
-/// The type word of a [`FormTable`] column of ticks (Give location's devices): a cell is a tick box, [`TICKED`] when
+/// The type word of a [`FormTable`] column of ticks (Set location's devices): a cell is a tick box, [`TICKED`] when
 /// ticked, empty when not.
 pub const TICK: &str = "tick";
 
@@ -742,7 +742,7 @@ impl Whole {
         let tick_set = self.cable_tick_set();
         // The code of a new location comes and goes with the choice "New location", a cabinet's proposed. Create
         // enclosure's part choices follow the location: the part of its enclosure alone, where it has one; so do the
-        // ticks of Give location….
+        // ticks of Set location….
         let locates = self.in_form_of("layout.locate_devices");
         let code = (name == "location").then(|| {
             if locates || self.in_form_of("devices.set_location") {
@@ -1093,7 +1093,7 @@ fn form_kind(form: &FormDialog) -> &str {
         .map_or(ew_api::output::ACCESSORY_KINDS[0], |f| f.value.as_str())
 }
 
-/// The heading Add accessory's Part shows over its option `choice` (doc 08 §4): "Kind not said" over the first part
+/// The heading Add accessory's Part shows over its option `choice` (doc 08 §4): "Kind not given" over the first part
 /// that says no kind, after those that say they are the kind chosen; `None` for every other option and form.
 pub(in crate::shell) fn accessory_part_heading(
     session: &ew_api::Session,
@@ -1112,7 +1112,7 @@ pub(in crate::shell) fn accessory_part_heading(
 }
 
 /// The line under Add accessory's Part where no part says it is the kind chosen (`ew_api::output::accessory_none_text`):
-/// where accessory parts that say no kind are offered, to choose one under Kind not said or set its kind; else where to
+/// where accessory parts that say no kind are offered, to choose one under Kind not given or set its kind; else where to
 /// make one, the words `strip.add_accessory` without a part is refused with.
 pub(in crate::shell) fn accessory_part_note(
     session: &ew_api::Session,

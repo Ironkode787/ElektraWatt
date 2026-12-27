@@ -244,7 +244,7 @@ fn a_supply_part_stands_at_an_imported_supply_with_wires_on_it() {
     }
 }
 
-/// Imported terminals are terminals: Supply comes in here… opens on them, they take a terminal's part and keep their
+/// Imported terminals are terminals: Mark incoming supply… opens on them, they take a terminal's part and keep their
 /// numbers. What it is… is not theirs.
 #[test]
 fn a_supply_comes_in_at_imported_terminals() {

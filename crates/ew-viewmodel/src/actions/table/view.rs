@@ -297,7 +297,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             ),
         ),
     ),
-    // Output ▸ List columns… and Rows of your own… of the list on show (doc 09 §3.8), beside Report.
+    // Output ▸ List columns… and Custom rows… of the list on show (doc 09 §3.8), beside Report.
     with_params(
         "caption?:text, legend?:text, columns?:json, block?:text",
         placed(

@@ -24,7 +24,7 @@ use crate::strings;
 use crate::strings::Key;
 
 /// A row of Project properties as the command search finds it: its key, its label, the words it is found by (the
-/// labels of the rows it stands under, its own and its member's name: "Workshop Rail fixing Holes at most … apart
+/// labels of the rows it stands under, its own and its member's name: "Workshop Rail fixing Maximum hole spacing
 /// pitch") and where it is ("Project properties · Workshop · Rail fixing").
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) struct SettingRow {

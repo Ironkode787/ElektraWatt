@@ -331,7 +331,7 @@ fn the_export_is_the_clis_and_an_accepted_import_is_one_undo_step() {
 }
 
 /// Restored: a label changed in the project since the export and in the file is "1 conflict",
-/// which keeps the project's value, so the file changes nothing and Apply is refused; with "Take the file's
+/// which keeps the project's value, so the file changes nothing and Apply is refused; with "Use the file
 /// values" on, the bytes the card keeps are read again and Accept applies the file's value in one step.
 #[test]
 fn a_conflict_keeps_the_projects_value_until_the_switch_takes_the_files() {

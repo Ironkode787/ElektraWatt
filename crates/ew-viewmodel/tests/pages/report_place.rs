@@ -314,7 +314,7 @@ fn the_report_forms_preview_shows_the_place_of_a_kind_without_rows() {
 }
 
 /// A block's place is a page of its list at the window: its title block prints its folio and title, and the function
-/// and location a printed list page of its section prints; List columns… and Rows of your own… open their forms on it,
+/// and location a printed list page of its section prints; List columns… and Custom rows… open their forms on it,
 /// and Export list… writes the empty list: its headings and no row.
 #[test]
 fn a_place_prints_its_title_block_and_takes_the_list_commands() {

@@ -22,7 +22,7 @@ use serde_json::{Map, Value, json};
 impl Area<State> {
     /// `props.edit`: opens the editor of `row` (else the focused row) with its value's text.
     pub(crate) fn act_props_edit(&mut self, p: &Map<String, Value>) -> Outcome {
-        // With `record` (its ID: a finding's Type the length…) the sheet shows that record first.
+        // With `record` (its ID: a finding's Enter the length…) the sheet shows that record first.
         if let Some(record) = or_return!(string_param(p, "record")) {
             let out = self.act_select_set(&Map::from_iter([("ids".to_owned(), json!([record]))]));
             if out != Outcome::Done {

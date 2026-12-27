@@ -258,7 +258,7 @@ fn three_terminals_given_a_rail_are_saved_in_one_step() {
 }
 
 /// Every field that names another part offers the parts it can name: his cabinet's mounting plate offers his plate
-/// (and no terminal), his terminal's Comes with row his end plate; chosen, it goes into the field by its number, with
+/// (and no terminal), his terminal's Accessories row his end plate; chosen, it goes into the field by its number, with
 /// its maker before it where another maker's part has that number, and the field takes each choice as it stands. A
 /// terminal's sheet says under Technical data where its clamps' cross-sections are given.
 #[test]
@@ -499,9 +499,9 @@ fn a_save_with_two_bottom_tabs_stays_in_parts() {
     assert_eq!(s.screen(), ew_viewmodel::shell::Screen::Project, "History shows");
 }
 
-/// Under Lacks something a row says what its part lacks, each feature with its fields, its part's own lacks before those
+/// Under Incomplete a row says what its part lacks, each feature with its fields, its part's own lacks before those
 /// every device of one's own shares (its clamps), and its line opens the sheet at the first field it names, ringed in its
-/// group; a part he cannot edit opens where Make my own stands. Without Lacks something no row has the line.
+/// group; a part he cannot edit opens where Make my own stands. Without Incomplete no row has the line.
 #[test]
 fn lacks_something_says_what_each_part_lacks_and_opens_it_there() {
     use ew_viewmodel::ew_api::part_fields::{Group, word};
@@ -596,7 +596,7 @@ fn lacks_something_says_what_each_part_lacks_and_opens_it_there() {
     assert_eq!(line.field, None);
 }
 
-/// The Workshop stock tab is not narrowed by the list's search, Kind, Maker or Lacks something, and a part moved up
+/// The Workshop stock tab is not narrowed by the list's search, Kind, Manufacturer or Incomplete, and a part moved up
 /// goes to its place in the stock itself: the third marker moved up stands second.
 #[test]
 fn the_stock_tab_is_not_narrowed_and_moves_by_the_stock() {
@@ -685,7 +685,7 @@ fn the_order_lists_toast_opens_parts_on_the_parts_without_an_order_number() {
     let open = place.sheet.as_ref().expect("the first of them open");
     assert_eq!(open.field, Some("order_number"));
     assert_eq!(open.sheet.text("order_number"), "", "it lacks the order number");
-    // The narrowed chip is Lacks something's: a click takes it off.
+    // The narrowed chip is Incomplete's: a click takes it off.
     done(&mut s, "parts.find", json!({"lacking": false}));
     assert_eq!(s.parts_place().unwrap().lacking, Lacking::Off);
 }

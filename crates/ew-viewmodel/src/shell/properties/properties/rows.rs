@@ -596,7 +596,7 @@ impl Area<State> {
         }
         self.property_grid.row = Some(key.to_owned());
         match action {
-            // The row New field of your own… opens its form.
+            // The row New custom field… opens its form.
             RowAction::Edit if key == crate::properties::OWN_NEW_ROW => self.act_field_new(&Map::new()),
             // The frame's Columns and rows: a click chooses the rulers.
             RowAction::Edit if key == crate::properties::RULERS_ROW => {

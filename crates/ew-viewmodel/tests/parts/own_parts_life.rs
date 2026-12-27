@@ -617,7 +617,7 @@ fn comes_with_makes_its_part_in_passing() {
 }
 
 /// A two-level terminal's picture draws both levels, wider than one level's; Ready for and the picture keep what they
-/// said while a Comes with row is added and not filled in yet.
+/// said while an Accessories row is added and not filled in yet.
 #[test]
 fn a_two_level_terminal_shows_its_levels_and_ready_for_holds() {
     use ew_viewmodel::ew_api::part_fields::Feature;

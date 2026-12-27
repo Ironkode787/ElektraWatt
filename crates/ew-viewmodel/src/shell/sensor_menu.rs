@@ -38,9 +38,9 @@ pub(crate) fn plug_all(facts: &SensorFacts) -> Option<SensorEntry> {
 
 /// The input entries of the mounted sensor `facts` by its way (doc 11 §3.4, Properties): not connected, Draw on an
 /// electrical page… (greyed with why for a part without an electrical symbol) and Plug into an input…, where it is
-/// drawn unwired Go to its symbol and Plug in instead… (plugging takes the drawing away, as for a wired one), and,
+/// drawn unwired Go to symbol and Plug in instead… (plugging takes the drawing away, as for a wired one), and,
 /// where a valve terminal drives the cylinder, Plug all sensors of the valve terminal…; plugged, Go to input, Plug into another input…, Wire instead… and Unplug; wired,
-/// Go to its symbol and Plug in instead…. The mark's menu, the electrical symbol's, the Properties rows' "⋯" and the
+/// Go to symbol and Plug in instead…. The mark's menu, the electrical symbol's, the Properties rows' "⋯" and the
 /// Actuator table offer these.
 pub(crate) fn sensor_entries(facts: &SensorFacts) -> Vec<SensorEntry> {
     let ids = json!({ "sensors": [facts.sensor.to_string()] });
@@ -51,7 +51,7 @@ pub(crate) fn sensor_entries(facts: &SensorFacts) -> Vec<SensorEntry> {
         greyed: None,
     };
     let go = |place: &String, label| entry("nav.goto", &json!({ "text": place }), label);
-    // Draw… for a sensor whose part draws an electrical symbol; Go to its symbol where it is drawn already.
+    // Draw… for a sensor whose part draws an electrical symbol; Go to symbol where it is drawn already.
     let draw = |label| match (&facts.electrical, &facts.drawn) {
         (None, _) => Some(SensorEntry {
             greyed: Some(strings::format(

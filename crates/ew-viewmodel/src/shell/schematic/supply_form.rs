@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What comes in here (doc 08 §14.2): the one form of `supply.place` (Supply…, its marks float on the pointer) and
-//! `ip.supply_in` (Supply comes in here… on terminals or interruption points). It asks what comes in, the voltage and,
+//! Incoming supply (doc 08 §14.2): the one form of `supply.place` (Supply…, its marks float on the pointer) and
+//! `ip.supply_in` (Mark incoming supply… on terminals or interruption points). It asks what comes in, the voltage and,
 //! per conductor, the name, the conductor and the voltage, filled before the person types; then where it comes from.
 //! Place makes the marks, their origin, their group and their potentials in one undo step.
 //!

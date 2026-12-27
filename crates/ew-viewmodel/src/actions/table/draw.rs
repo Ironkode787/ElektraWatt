@@ -931,7 +931,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             ),
         ))),
     ),
-    // Put the text back in the canvas context menu over a text, and over a symbol whose texts a person moved, turned or
+    // Reset text position in the canvas context menu over a text, and over a symbol whose texts a person moved, turned or
     // showed.
     hidden(in_canvas(with_icon(
         "restore",
@@ -1149,7 +1149,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             ),
         ),
     ),
-    // The layout page's Give location…, offered by its HUD while devices have no location.
+    // The layout page's Set location…, offered by its HUD while devices have no location.
     with_params(
         "location?:text, new_location?:text, devices?:json",
         hidden(act(
@@ -1560,7 +1560,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.lens_mut::<schematic::State>().act_set_element_function(p),
         ),
     )),
-    // Supply comes in here… on the selected terminals or interruption points (their right-click menu and Properties).
+    // Mark incoming supply… on the selected terminals or interruption points (their right-click menu and Properties).
     keeps_banner(with_params(
         "system?:enum(@SUPPLY_SYSTEMS), names?:text, voltage?:text, conductors?:json, location?:text, device?:text, remove?:bool, group?:bool",
         in_canvas(with_icon(
@@ -2365,8 +2365,8 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.act_purge_assets(p),
         ),
     ),
-    // Project ▸ New field of your own…: a value the title block prints that the program does not know (doc 09 §2.10);
-    // also the last row of Project properties ▸ Fields of your own and the end of a title-block cell's Shows.
+    // Project ▸ New custom field…: a value the title block prints that the program does not know (doc 09 §2.10);
+    // also the last row of Project properties ▸ Custom fields and the end of a title-block cell's Shows.
     with_params(
         "name?:text, for?:enum(@FIELD_SCOPES), value?:text",
         act(

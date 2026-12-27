@@ -124,7 +124,7 @@ impl Whole {
     }
 
     /// The cut entries of rule 12 on the cells `cells` (0-based) of valve terminal `terminal`, which (`before`,
-    /// `after`) begin a part after another and end a part before another: Move to the part before, Move to the next
+    /// `after`) begin a part after another and end a part before another: Move to the previous part, Move to the next
     /// part. A position's row menu in the station view and a cut cell's on a page hold them.
     pub(crate) fn cut_entries(
         &self,

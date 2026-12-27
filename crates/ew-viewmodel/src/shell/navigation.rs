@@ -1716,7 +1716,7 @@ impl Whole {
 
     /// `lists.order` (Output ▸ Order list, doc 13 §3.7): opens the project's order list as [`Self::act_open_list`] opens
     /// a list; where parts of it have no order number, a toast says how many and that they are ordered by their part
-    /// number, with Parts, where the number is typed: on In this project narrowed by Lacks something to the parts that
+    /// number, with Parts, where the number is typed: on In this project narrowed by Incomplete to the parts that
     /// lack it, the first of them open at its Order number (each Order number cell opens its part's field there too).
     pub(crate) fn act_lists_order(&mut self) -> Outcome {
         let out = self.act_open_list("order_list");

@@ -751,7 +751,7 @@ fn revision_spec(form: &crate::shell::FormDialog, model: &Whole) -> DialogSpec {
         };
     }
     if !can_confirm {
-        // A dialog that names its step offers it: Save and go on, Set revision author….
+        // A dialog that names its step offers it: Save and continue, Set revision author….
         return match model.lens::<pages::State>().revision_step() {
             Some(crate::shell::RevisionStep::Save) => DialogSpec {
                 primary: DialogButton::new(

@@ -1103,7 +1103,7 @@ pub fn canvas_menu(model: &Whole, spot: MenuSpot, at: Option<(i64, i64)>) -> Vec
             }
         }
     }
-    // Over a text of the one selected symbol, Hide text and Put the text back (greyed with its reason while the texts
+    // Over a text of the one selected symbol, Hide text and Reset text position (greyed with its reason while the texts
     // stand where the symbol puts them); over a symbol with a moved text, Put
     // the text back.
     let over_text = at.and_then(|at| model.lens::<cabinet::State>().text_at(at));
@@ -1254,7 +1254,7 @@ pub fn navigator_row_menu(
             .flatten()
             .collect()
         }
-        // A device the layout cannot place to size: Give it a size… opens the row's part in Parts (F23), a second part
+        // A device the layout cannot place to size: Enter size… opens the row's part in Parts (F23), a second part
         // use's row the part it lists after the device (a door coupling handle), never the device's first part.
         (NavKind::Unplaced, NavRole::Device, Some(device))
             if node.badges.iter().any(|b| b == "unknown size") =>
@@ -1397,7 +1397,7 @@ pub struct HudModel {
     /// to the next waiting device). `None` for another tool, or while a refusal stands in the prompt.
     pub field_prompt: Option<String>,
     /// The ways on the prompt names, as buttons after it:
-    /// a layout page's Give location…, Unplaced devices and Auto-fill rail…, a list's pages beside.
+    /// a layout page's Set location…, Unplaced devices and Auto-fill rail…, a list's pages beside.
     pub buttons: Vec<HudButton>,
 }
 

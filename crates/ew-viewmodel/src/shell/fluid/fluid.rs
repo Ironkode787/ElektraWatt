@@ -367,7 +367,7 @@ impl Area<State> {
         Outcome::Done
     }
 
-    /// `fluid.plug_ports {valve?, port?, spare?}` (Fluid ▸ Plug ports, a valve's Plug port 2 and Set spare): the open
+    /// `fluid.plug_ports {valve?, port?, spare?}` (Fluid ▸ Plug ports, a valve's Plug port 2 and Set as spare): the open
     /// working ports of `valve`, else of the selected valves, closed in one step, each with the plug that fits (doc 11
     /// §8.4 rule 7); `port` names one of them; `spare` also sets the valves spare. A toast says what was closed with
     /// what.

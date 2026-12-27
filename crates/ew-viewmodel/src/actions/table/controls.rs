@@ -651,7 +651,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.lens_mut::<properties::State>().act_project_numbering(p),
         )),
     ),
-    // The table import card's switch "Take the file's values".
+    // The table import card's switch "Use the file values".
     keeps_banner(with_params(
         "on?:bool",
         hidden(act(

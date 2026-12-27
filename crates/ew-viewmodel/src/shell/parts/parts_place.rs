@@ -204,7 +204,7 @@ fn named_offers(session: &ew_api::Session, sheet: &PartSheet) -> Vec<(&'static s
         .collect()
 }
 
-/// How many parts Lately opened keeps.
+/// How many parts Recently opened keeps.
 const RECENT: usize = 5;
 
 /// A part named by `parts.open`'s `part`: a copy the project holds, or a library's part.
@@ -941,7 +941,7 @@ impl Area<State> {
     }
 
     /// `parts.find {text?, scope?, kind?, maker?, lacking?, shelf?}`: the list's search, scope (`all`, `project`,
-    /// `mine`), kind filter (`all` for none), maker, Lacks something (`true`, `false`, or a field's path, as
+    /// `mine`), kind filter (`all` for none), maker, Incomplete (`true`, `false`, or a field's path, as
     /// `order_number`: the parts that lack that one), and the shelf it shows (`parts`, `symbols`).
     pub(crate) fn act_parts_find(&mut self, p: &Map<String, Value>) -> Outcome {
         let text = or_return!(string_param(p, "text")).map(str::to_owned);

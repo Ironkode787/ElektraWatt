@@ -820,7 +820,7 @@ pub(in crate::shell) fn layout_space_at(session: &ew_api::Session, location: Uui
 /// The count of the devices `layout.space.move` moves and the preview's lines, both read from the preview: what it
 /// moves ([`moved_notices`]), every device whose location changes with them, placed on the layout or not
 /// ([`ew_api::Session::preview_devices_moved`]), so the lead's count is the number of tags the Devices line names; then
-/// What prints otherwise: the pages whose title block prints the new location, the devices whose tag prints it where
+/// Changes in print: the pages whose title block prints the new location, the devices whose tag prints it where
 /// it prints its location, and the old location left without devices or pages.
 fn move_layout_preview_details(
     session: &ew_api::Session,

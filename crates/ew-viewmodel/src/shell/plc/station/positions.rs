@@ -141,7 +141,7 @@ impl Area<State> {
 
     /// The `valve.set_positions` of `rows` (`(module, position, holds)`) on the terminal on show, with the copies its
     /// library valve parts need and the symbols that draw them in their cells. A valve it sets spare has its open working
-    /// ports plugged in the same step, as its menu's Set spare plugs them (doc 11 §8.4 rule 7).
+    /// ports plugged in the same step, as its menu's Set as spare plugs them (doc 11 §8.4 rule 7).
     fn positions_command(
         &self,
         view: &RackView,
