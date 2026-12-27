@@ -829,8 +829,11 @@ impl Whole {
             })
             .collect();
         let looks = (!potentials.is_empty()).then(|| self.wire_looks());
+        let before = self.revision();
         let out = self.commit(&c.command, Kept::Card(state, None));
         match &out {
+            // What the cells held already is not said to be set.
+            Outcome::Done if self.revision() == before => self.close_edit(gesture.nav),
             Outcome::Done => {
                 self.close_edit(gesture.nav);
                 let rows = gesture.rows();

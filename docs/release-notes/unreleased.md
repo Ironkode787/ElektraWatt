@@ -103,4 +103,5 @@ change here.
 - text-change: A Dutch project's lists write n.t.b. where the number of a part is not known yet. This holds for the cable list, device list, terminal strip overview, structure overview, valve terminal, actuator list, air consumption, network address list, bus cable list, assembly list, enclosure legend, parts list and order list. They wrote TBD.
 - behaviour-change: A cable's shield drawn between the same two pins as another of its cores is a wire of its own. The wire list and the terminal diagram left one of the two out, and the check warned of a ring.
 - behaviour-change: Enter in a cell of the Potentials table writes only what was typed in it. On a potential without a definition, Enter in an untouched cell made a definition of the name or type on show, or was refused. To define the potential with the text on show, type it.
+- behaviour-change: Delete in a table cell that holds no value of its own no longer says that it set the value. It changed nothing then and still changes nothing.
 - behaviour-change: `api_v1_bond.label` numbers the bonds as the potential overview does. With a drawn bond in the project, one number could name two bonds.

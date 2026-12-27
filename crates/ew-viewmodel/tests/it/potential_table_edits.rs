@@ -290,3 +290,23 @@ fn enter_writes_a_cell_only_where_something_was_typed() {
     }
     s.shutdown();
 }
+
+/// Delete on a value that only flows to a defined potential changes nothing, and does not say that it set it.
+#[test]
+fn a_cell_that_changed_nothing_is_not_said_to_be_set() {
+    let tmp = Tmp::new("potential-nothing-set");
+    let mut s = tmp.sample_in(Mode::Headless, true, "102");
+    done(&mut s, "navigator.show", json!({"kind": "potentials"}));
+    done(
+        &mut s,
+        "navigator.table",
+        json!({"kind": "potentials", "on": true}),
+    );
+    let (row, col) = cell(&s, "1L1", "Voltage");
+    let at = json!({"kind": "potentials", "row": row, "column": col});
+    done(&mut s, "table.cell", at);
+    let before = traces(&s);
+    done(&mut s, "table.clear", json!({}));
+    assert_eq!(traces(&s), before);
+    s.shutdown();
+}
