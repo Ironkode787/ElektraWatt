@@ -22,7 +22,7 @@ use crate::{
 use egui::{Align, Layout, Pos2, Rect, Sense, Ui, UiBuilder, Vec2};
 use ew_viewmodel::actions::MenuEntry;
 use ew_viewmodel::command_bar::{ButtonKind, CommandButton, CommandSize};
-use ew_viewmodel::ew_api::symbols;
+use ew_viewmodel::ew_api::{next_terminal_number, symbols};
 use ew_viewmodel::key;
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::shell::symbol_document::{SymbolEditor, TOOL_KEYS};
@@ -197,18 +197,23 @@ fn bar_command(
 // Layout helpers stacked_pair and bar_divider live in crate::command_bar.
 
 /// The next free connection point designation for `editor`: the first unplaced pin of a starter
-/// function, else the number after the highest of the pins, as a part's pins are numbered
-/// ([`ew_viewmodel::ew_api::next_terminal_number`]).
+/// function, else the number after the highest of the pins drawn, as a part's pins are numbered
+/// ([`next_terminal_number`]). A starter's pin that a typed number left undrawn (the 14 of a contact begun with 1) does
+/// not count; where it has that very number, the highest of all the pins does.
 fn next_cp_designation(editor: &SymbolEditor) -> String {
-    if editor.draft.function_ref.is_some() {
-        let placed: std::collections::BTreeSet<u16> =
-            editor.draft.symbol.cps.iter().map(|c| c.fn_cp).collect();
-        if let Some(next) = (editor.draft.function.cps.iter()).find(|p| !placed.contains(&p.idx)) {
-            return next.designation.to_string();
-        }
+    let pins = &editor.draft.function.cps;
+    let placed: std::collections::BTreeSet<u16> = editor.draft.symbol.cps.iter().map(|c| c.fn_cp).collect();
+    if editor.draft.function_ref.is_some()
+        && let Some(next) = pins.iter().find(|p| !placed.contains(&p.idx))
+    {
+        return next.designation.to_string();
     }
-    let used = (editor.draft.function.cps.iter()).map(|p| p.designation.as_str());
-    ew_viewmodel::ew_api::next_terminal_number(used)
+    let drawn = pins.iter().filter(|p| placed.contains(&p.idx));
+    let next = next_terminal_number(drawn.map(|p| p.designation.as_str()));
+    if pins.iter().any(|p| p.designation.as_str() == next) {
+        return next_terminal_number(pins.iter().map(|p| p.designation.as_str()));
+    }
+    next
 }
 
 impl EditorView {

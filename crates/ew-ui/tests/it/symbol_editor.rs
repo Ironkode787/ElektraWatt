@@ -391,18 +391,26 @@ fn the_pin_tool_proposes_a_number_on_a_new_drawing() {
     h.state_mut().shell_mut().shutdown();
 }
 
-/// After a point the Pin tool proposes what the pins as they stand give, never a number one of them has: a 3 typed
-/// among 1, 2 and 5 is followed by 6, then 7.
+/// After a point the Pin tool proposes what the pins drawn give, never a number a pin has: a 3 typed among 1, 2 and 5 is
+/// followed by 6, then 7; a contact begun with a typed 1 goes on with 2 and 3, and one begun with 12 leaves out the 14
+/// its function still has.
 #[test]
 fn the_pin_tool_proposes_no_number_a_pin_has() {
+    pins_after("box", &["1", "2", "5"], "3", &["1", "2", "5", "3", "6", "7"]);
+    pins_after("ew.fn.contact-no", &[], "1", &["1", "2", "3"]);
+    pins_after("ew.fn.contact-no", &[], "12", &["12", "13", "15"]);
+}
+
+/// Draws a symbol that is a `what` with the pins `first`, types `typed` at the Pin tool, clicks three points and reads
+/// the numbers drawn.
+fn pins_after(what: &str, first: &[&str], typed: &str, drawn: &[&str]) {
     let tmp = Tmp::new();
     let mut h = support::on_sample(&tmp, "101");
     dispatch(&mut h, "parts.open", json!({}));
     dispatch(&mut h, "parts.new_symbol", json!({}));
-    let what = json!({"field": "symbol.what", "value": "box"});
-    dispatch(&mut h, "parts.field", what);
-    for (y, number) in [(4, "1"), (8, "2"), (12, "5")] {
-        let pin = json!({"x": 0, "y": y, "designation": number, "direction": "left"});
+    dispatch(&mut h, "parts.field", json!({"field": "symbol.what", "value": what}));
+    for (i, number) in first.iter().enumerate() {
+        let pin = json!({"x": 0, "y": 4 * (i + 1), "designation": number, "direction": "left"});
         dispatch(&mut h, "symbol.cp", pin);
     }
     dispatch(&mut h, "symbol.tool", json!({"tool": "cp"}));
@@ -410,7 +418,7 @@ fn the_pin_tool_proposes_no_number_a_pin_has() {
     h.get_by_role_and_label(Role::TextInput, "Designation").click();
     settle(&mut h);
     h.key_press_modifiers(Modifiers::COMMAND, egui::Key::A);
-    h.event(egui::Event::Text("3".to_owned()));
+    h.event(egui::Event::Text(typed.to_owned()));
     settle(&mut h);
     let canvas = h.get_by_label_contains("Drawing of").rect().center();
     for x in [-150.0, 80.0, 150.0] {
@@ -427,10 +435,12 @@ fn the_pin_tool_proposes_no_number_a_pin_has() {
         settle(&mut h);
     }
     let editor = h.state_mut().shell_mut().symbol_editor().unwrap();
-    let numbers: Vec<String> = (editor.draft.function.cps.iter())
-        .map(|p| p.designation.to_string())
+    let pins = &editor.draft.function.cps;
+    let numbers: Vec<&str> = (editor.draft.symbol.cps.iter())
+        .filter_map(|c| pins.iter().find(|p| p.idx == c.fn_cp))
+        .map(|p| p.designation.as_str())
         .collect();
-    assert_eq!(numbers, ["1", "2", "5", "3", "6", "7"]);
+    assert_eq!(numbers, drawn, "{what}");
     h.state_mut().shell_mut().shutdown();
 }
 
