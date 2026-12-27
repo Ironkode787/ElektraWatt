@@ -1245,7 +1245,10 @@ fn snap_text(tx: &TxBuilder<'_>, q: &Q, w: &Wording<'_>, e: SnapError) -> Text {
     let mm = |n| TextArg::Measured(ew_derive::mm_exact(n));
     let placed = |p: Option<Id<Placement>>| match (p, p.and_then(|p| w.names.get(&p))) {
         (_, Some(name)) => TextArg::Plain(name.clone()),
-        (Some(p), None) => placed_tag(tx, p),
+        (Some(p), None) => match tx.get::<Placement>(p) {
+            Some(pl) => ew_derive::layout::placement_words(q, &pl, placed_tag(tx, p)),
+            None => placed_tag(tx, p),
+        },
         (None, None) => text!("refusal-layout-a-placement").into(),
     };
     match e {

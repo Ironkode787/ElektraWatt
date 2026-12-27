@@ -1426,20 +1426,28 @@ fn layout_faults(before: &ew_derive::Q, after: &ew_derive::Q, homes: &[Id<Device
             };
             ew_derive::layout::carrier_label(after, c).map(ew_derive::text::carrier_in_sentence)
         };
-        // The thing past its rail's end by its placement: an added part placed by itself is not its device.
-        let placed = |a: &Id<Device>| {
-            let pl = of(Kind::Placement)
-                .next()
-                .and_then(|p| after.table::<Placement>().get(p.cast()));
+        // The thing by its placement: an added part placed by itself is not its device.
+        let placements: Vec<_> = of(Kind::Placement)
+            .filter_map(|p| after.table::<Placement>().get(p.cast()))
+            .collect();
+        let placed = |a: &Id<Device>, skip: usize| {
             let tag = crate::TextArg::Plain(tag(a));
-            pl.map_or(tag.clone(), |pl| {
-                ew_derive::layout::placement_words(after, pl, tag)
-            })
+            placements
+                .iter()
+                .filter(|pl| pl.device == *a)
+                .nth(skip)
+                .map_or(tag.clone(), |pl| {
+                    ew_derive::layout::placement_words(after, pl, tag)
+                })
         };
         let said = match (form, devices.as_slice()) {
-            (Some("placements" | "unknown_size"), [a, b]) => Some(text!("replace-overlaps", tag(a), tag(b))),
+            (Some("placements" | "unknown_size"), [a, b]) => Some(text!(
+                "replace-overlaps",
+                placed(a, 0),
+                placed(b, usize::from(a == b))
+            )),
             (Some("overflow" | "off_rail" | "bracket_outside"), [a]) => {
-                rail().map(|rail| text!("replace-past-end", placed(a), rail))
+                rail().map(|rail| text!("replace-past-end", placed(a, 0), rail))
             }
             // A strip's end bracket over its neighbour: the strip, and what it overlaps as the check names it.
             (Some("bracket_overlap"), [a]) => (f.text.named().iter())

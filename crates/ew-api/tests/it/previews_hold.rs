@@ -1949,6 +1949,84 @@ fn sample_with_an_added_part_on_a_rail() -> (Session, &'static str) {
     (s, "OWN-ADDED")
 }
 
+/// An added part placed by itself on a rail is named "-102F1's OWN-ADDED" in a Save question's overlap line and in a
+/// snap refusal, not by its device's tag alone.
+#[test]
+fn an_added_part_is_named_by_its_part_in_overlap_and_snap_refusal() {
+    let (mut s, added) = sample_with_an_added_part_on_a_rail();
+    let f1 = device(&s, "-102F1");
+    let (own_pl, added_pl, rail) = {
+        let q = s.query();
+        let (own_item, rail, _) = rail_items_of(&q, Id::from_uuid(f1)).expect("on a rail");
+        let own_pl = own_item.placement.expect("own placement");
+        let added_pl = q
+            .table::<ew_schema::Placement>()
+            .iter()
+            .find(|(_, p)| p.device == Id::from_uuid(f1) && p.id != own_pl)
+            .expect("added placement")
+            .0;
+        (own_pl, added_pl, rail)
+    };
+    let expected = format!("-102F1's {added}");
+    // Snap refusal: lock the added part and try to swap -102F1's own placement with it.
+    common::run_cmd(
+        &mut s,
+        "layout.lock",
+        json!({"placement": added_pl.to_string(), "locked": true}),
+    );
+    let err = s
+        .execute(&ew_api::AnyCommand {
+            name: "layout.move".to_owned(),
+            params: json!({"placement": own_pl.to_string(), "carrier": {"carrier": rail.as_uuid().to_string()},
+                "pose": common::rail_at(100), "mode": "swap"}),
+        })
+        .expect_err("locked added part refuses swap");
+    assert!(err.to_string().contains(&expected), "snap refusal: {err}");
+    // Overlap line in Save question: lock the item right after the added part and widen the added part into it.
+    common::run_cmd(
+        &mut s,
+        "layout.lock",
+        json!({"placement": added_pl.to_string(), "locked": false}),
+    );
+    let next_pl = {
+        let q = s.query();
+        let (_, _, items) = rail_items_of(&q, Id::from_uuid(f1)).expect("on a rail");
+        let added_s0 = items
+            .iter()
+            .find(|i| i.placement == Some(added_pl))
+            .expect("added item")
+            .s0;
+        let after = items
+            .iter()
+            .filter(|i| i.s0 > added_s0 && i.placement != Some(added_pl))
+            .min_by_key(|i| i.s0)
+            .expect("item after added part");
+        after.placement.expect("its placement")
+    };
+    common::run_cmd(
+        &mut s,
+        "layout.lock",
+        json!({"placement": next_pl.to_string(), "locked": true}),
+    );
+    let mut sheet = s.part_draft(held(&s, added)).expect("added sheet");
+    s.set_draft_field(&mut sheet, "mech.width", "90")
+        .expect("a width");
+    let plan = s.part_edit_plan(&sheet).expect("a plan");
+    let a = audit_part_change(
+        &mut s,
+        "Save of a part",
+        "added part overlaps its neighbour",
+        &part_change!(plan, None),
+    );
+    assert!(
+        a.faults
+            .iter()
+            .any(|l| l.contains(&expected) && l.contains("overlaps")),
+        "{:?}",
+        a.faults
+    );
+}
+
 /// The sizes of the sample's cabinet -UC1's surfaces, by kind, as they are stored.
 fn cabinet_sizes(s: &Session) -> Vec<String> {
     let q = s.query();
