@@ -36,6 +36,7 @@ use crate::names::PotentialAttrsOf;
 use crate::potentials::PotentialId;
 use crate::query::{Policy, Query};
 use crate::settings::{self, Member};
+use crate::supply::current_of;
 use crate::{PotentialFlow, Q};
 
 /// What a selector is matched against: the final attributes of a potential (flow values).
@@ -49,13 +50,9 @@ pub struct Attrs {
     pub ac_dc: Option<AcDc>,
 }
 
-/// Whether a potential type is a phase of an AC supply (L1, L2, L3; IEC 60445).
-fn is_phase(t: Option<&PotentialType>) -> bool {
-    matches!(t, Some(PotentialType::L1 | PotentialType::L2 | PotentialType::L3))
-}
-
 /// The final attributes of a potential: the flow values, else its own (`potential_attrs`; none for an unknown
-/// ID). A phase (L1, L2, L3) that says neither AC nor DC is AC: a phase is a conductor of an AC supply.
+/// ID). One that says neither AC nor DC takes the current of its type ([`current_of`]): L, L1, L2, L3 and N are
+/// conductors of an AC supply, L+, L− and M of a DC supply.
 pub(crate) fn attrs_of(q: &Q, id: PotentialId) -> Attrs {
     let mut attrs = if let Some(e) = q.get::<PotentialFlow>(id).as_ref() {
         Attrs {
@@ -71,8 +68,8 @@ pub(crate) fn attrs_of(q: &Q, id: PotentialId) -> Attrs {
             ac_dc: own.env.as_ref().and_then(|a| a.value.ac_dc.clone()),
         }
     };
-    if attrs.ac_dc.is_none() && is_phase(attrs.ptype.as_ref()) {
-        attrs.ac_dc = Some(AcDc::Ac);
+    if attrs.ac_dc.is_none() {
+        attrs.ac_dc = attrs.ptype.as_ref().and_then(current_of);
     }
     attrs
 }
@@ -84,8 +81,7 @@ pub(crate) fn own_class(q: &Q, id: PotentialId) -> Option<CircuitClass> {
     let own = q.get::<PotentialAttrsOf>(id);
     own.circuit_class.as_ref().map(|c| c.value.clone()).or_else(|| {
         let attrs = attrs_of(q, id);
-        let ac_conductor = is_phase(attrs.ptype.as_ref())
-            || matches!(attrs.ptype, Some(PotentialType::L | PotentialType::N));
+        let ac_conductor = attrs.ptype.as_ref().and_then(current_of) == Some(AcDc::Ac);
         (ac_conductor && attrs.voltage.is_none()).then_some(CircuitClass::Mains)
     })
 }

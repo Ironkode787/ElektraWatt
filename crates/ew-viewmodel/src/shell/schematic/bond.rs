@@ -342,10 +342,14 @@ impl Area<State> {
         let Some(potential) = end.and_then(|end| session.potential_at_end(end)) else {
             return Outcome::refused(key!("reason-no-potential-offer"));
         };
-        let values = [
+        let mut values = vec![
             ("name".to_owned(), Value::String(offer.name)),
             ("ptype".to_owned(), Value::String(offer.ptype)),
         ];
+        if let Some((voltage, ac_dc)) = offer.voltage {
+            values.push(("voltage".to_owned(), json!(voltage)));
+            values.push(("env.ac_dc".to_owned(), json!(ac_dc)));
+        }
         self.commit_potential(potential, &values)
     }
 }

@@ -203,3 +203,28 @@ fn a_feed_named_by_a_types_word_gives_the_offer_and_its_own_type() {
     assert_eq!(card(&mut d), None, "typed now: nothing more to offer");
     d.shell_mut().shutdown();
 }
+
+/// A name that states a voltage states it with its type: Accept defines the voltage and AC or DC with the type, so the
+/// wires of a `24VAC` stay a control circuit.
+#[test]
+fn an_offered_type_keeps_the_voltage_its_name_states() {
+    let tmp = Tmp::new();
+    let (mut d, _, at) = a2_wire(&tmp, &[(0, "24VAC", "")]);
+    d.input(&Input::Hover { at });
+    d.input(&click(at));
+    d.settle();
+    let (title, _) = card(&mut d).expect("the type is offered");
+    assert_eq!(title, "Type L?");
+    d.input(&click(d.find("Accept").expect("Accept")));
+    d.settle();
+    let edits = d.shell_mut().recorded_commands().last().unwrap().params["edits"].clone();
+    let value = |path: &str| {
+        let all = edits.as_array().expect("the edits");
+        all.iter().find(|e| e["path"] == path).map(|e| e["value"].clone())
+    };
+    assert_eq!(
+        (value("voltage"), value("env")),
+        (Some(json!("24")), Some(json!({ "ac_dc": "ac" })))
+    );
+    d.shell_mut().shutdown();
+}

@@ -517,3 +517,31 @@ fn a_merged_0v_pe_potential_shows_the_pe_colour() {
         );
     }
 }
+
+/// A type says alternating or direct (doc 08 §4.3): a potential with a type alone takes the colour of the IEC 60445
+/// rows, which ask for one of the two.
+#[test]
+fn a_type_alone_says_alternating_or_direct() {
+    let iec: Value = serde_json::from_str(include_str!(
+        "../../../../content/profiles/colour/ew.colour.iec60445-installation.json"
+    ))
+    .expect("the profile");
+    let types = [("l", "BN"), ("l1", "BN"), ("l_plus", "RD"), ("l_minus", "WH"), ("m", "WH")];
+    let drawn = types.map(|(ptype, _)| {
+        let mut fx = fixture();
+        fx.project_set(
+            "settings",
+            json!({"colour_profile": iec, "size_profile": size_profile()}),
+        );
+        func(&mut fx, 0x3001);
+        func(&mut fx, 0x3002);
+        wire(&mut fx, 0x2301, (0x3001, 0), (0x3002, 0));
+        def(&mut fx, 0x5005, (0x3001, 0), "X", json!({ "ptype": ptype }));
+        let model = fx.build();
+        let q = Q::new(&model);
+        let map = q.get::<WirePropsOf>(potentials(&q)["X"]);
+        (ptype, map.wires.values().map(colour_code).collect::<Vec<_>>())
+    });
+    let want = types.map(|(ptype, colour)| (ptype, vec![format!(r#"["{colour}"]"#)]));
+    assert_eq!(drawn, want);
+}

@@ -181,3 +181,4 @@ change here.
 - behaviour-change: Undo while a field holds a text, also one the field refused, now only puts that text away. It left a refused text standing and undid the step before it.
 - behaviour-change: In the symbol editor, Discard now drops a text in a field also where the drawing is otherwise unchanged, and Back stops once at a text its field refused. The text stayed behind, counted as not applied, and later stopped Close project.
 - behaviour-change: A parts table brought in with Import… or `ew lib import parts` no longer reads 1,500 or 1.500 as 1.5 without a word. The row is refused and names both numbers it can mean, for a length, a cross-section and a technical value alike.
+- behaviour-change: A potential of type L, L+, M or L− without a voltage now counts as AC or DC by its type, so its wires take their row of the colour profile. Accepting the offered type on a name such as `24VAC` also sets 24 V AC, so its wires stay control wires.

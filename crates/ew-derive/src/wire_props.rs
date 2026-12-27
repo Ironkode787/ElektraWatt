@@ -366,11 +366,7 @@ fn feeder_rating(q: &Q, load: Id<Function>, back: PotentialId) -> Option<Protect
     potentials_of_functions(q, [load])
         .into_iter()
         .filter(|p| *p != back)
-        .filter(|p| {
-            let fed = attrs_of(q, *p);
-            let own = fed.ac_dc.or_else(|| current_of(fed.ptype.as_ref()?));
-            !currents_differ(own.as_ref(), Some(&current))
-        })
+        .filter(|p| !currents_differ(attrs_of(q, *p).ac_dc.as_ref(), Some(&current)))
         .filter_map(|p| protected(q, p).rating)
         .max()
 }

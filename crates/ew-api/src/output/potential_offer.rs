@@ -30,7 +30,8 @@ use ew_derive::{
 };
 use ew_ids::{Id, Uuid};
 use ew_model::EndpointKey;
-use ew_schema::{ContactKind, PotentialType};
+use ew_schema::{AcDc, ContactKind, PotentialType};
+use ew_units::Dec3;
 
 use crate::Session;
 
@@ -51,6 +52,9 @@ pub struct PotentialOffer {
     /// Whether the offer is the type its own name says, for a potential named that way without a type (`Type L1?`);
     /// `cp` is then empty.
     pub type_only: bool,
+    /// For a type offered by its name, the voltage with AC or DC the name states (`24VAC`), which Accept gives a
+    /// potential that has no voltage.
+    pub voltage: Option<(Dec3, AcDc)>,
 }
 
 /// The name `word` of a type for a new potential, with `-2`, `-3`… where another potential bears it.
@@ -88,7 +92,10 @@ impl Session {
             if q.get::<PotentialAttrsOf>(p.id).ptype.is_some() {
                 return None;
             }
-            let (ptype, _) = conductor_of_name(&own.text)?;
+            let (ptype, stated) = conductor_of_name(&own.text)?;
+            let flow = q.get::<PotentialFlow>(p.id);
+            let has_voltage = (flow.as_ref().as_ref()).is_some_and(|e| e.voltage.is_some())
+                || q.get::<PotentialAttrsOf>(p.id).voltage.is_some();
             return Some(PotentialOffer {
                 name: own.text,
                 ptype: serde_json::to_value(&ptype).ok()?.as_str()?.to_owned(),
@@ -96,6 +103,7 @@ impl Session {
                 fed_from: None,
                 new: false,
                 type_only: true,
+                voltage: stated.filter(|_| !has_voltage),
             });
         }
         // Each point of the potential that gives a reason: the point, the type it gives, the coil's feed.
@@ -175,6 +183,7 @@ impl Session {
             cp: cp_label(&q, cp),
             fed_from,
             type_only: false,
+            voltage: None,
         })
     }
 }

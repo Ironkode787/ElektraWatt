@@ -21,7 +21,7 @@ use crate::part_text::{output_current, rated_current};
 use crate::potentials::{PotentialId, PotentialPartition, potential_part};
 use crate::query::{Policy, Query};
 use crate::supply::{
-    current_of, currents_differ, first_drawn_at, is_earth, is_return, is_supply_mark, own_supplies, role_at,
+    currents_differ, first_drawn_at, is_earth, is_return, is_supply_mark, own_supplies, role_at,
     source_outputs, supply_device, supply_marks,
 };
 use crate::wire_profile::{ProfileKey, ProfileRowFor, attrs_of, own_class};
@@ -249,8 +249,7 @@ fn supplies_of(q: &Q, p: PotentialId) -> Vec<(Supply, Option<Dec3>)> {
 
 /// AC or DC on the potential `p`, as it says or as its type is.
 fn carried(q: &Q, p: PotentialId) -> Option<AcDc> {
-    let attrs = attrs_of(q, p);
-    attrs.ac_dc.or_else(|| current_of(attrs.ptype.as_ref()?))
+    attrs_of(q, p).ac_dc
 }
 
 /// A protective device whose rating a change raised ([`raised_ratings`]).

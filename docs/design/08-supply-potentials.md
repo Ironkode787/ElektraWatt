@@ -541,7 +541,7 @@ cross-section changes by these rules alone. What reads differently is said where
 |---|---|---|
 | A potential named `L+`, `L` or by any other name | The same name. Its next supply of that type and voltage is offered that name | The offer's card |
 | Two marks on one potential, drawn before | Two infeeds, each with its origin, as they printed before | Fed from |
-| A potential without a type whose name reads as a conductor (`24V`, `L1-EXT`, `PE-1`) | It is offered its type, and counts as the project's potential of that type for an offer and for a cable's PE core. Nothing is set until a person accepts | The card; the cable form |
+| A potential without a type whose name reads as a conductor (`24V`, `L1-EXT`, `PE-1`) | It is offered its type, with the voltage and AC or DC its name states, and counts as the project's potential of that type for an offer and for a cable's PE core. Nothing is set until a person accepts | The card; the cable form |
 | A supply whose outputs are `+24V` and `+12V`, with one Output voltage | Each output's potential has the voltage of its name, and its return the higher, where a project made before read the device's one Output voltage at all of them | The chip at Voltage (S21); EW-FL-009 where a coil no longer fits; the release notes |
 | Two outputs of different voltage joined by a wire | The voltage of the first, as before, and now a finding | EW-POT-001 |
 | Two voltages stated on the two sides of a breaker or a contact | Each its own, as before, and now a finding | EW-POT-001 |

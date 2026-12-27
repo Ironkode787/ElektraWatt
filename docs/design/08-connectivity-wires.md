@@ -322,7 +322,8 @@ an undefined one.
   (`conductor_of_name`, the one reader of such a name: `N`, `PE`, `L1`, `L+`, `0V`, `24V`, and each with a tail after a
   dash, `L1-EXT`) counts as that type, for a coil's feed ("fed from L1") and for
   the project's potentials of a type; such a potential, its wire selected, is itself offered the type ("Type L1?"),
-  since the type gives its wires their colour and cross-section, and Accept defines it with its name and that type.
+  since the type gives its wires their colour and cross-section, and Accept defines it with its name and that type,
+  and where it has no voltage, with the voltage and the AC or DC its name states (`24VAC`).
   A declined offer is not shown again for that wire in the session.
 - **Aliases.** Every other distinct IP name on the potential is an alias, in natural order (FR-CON-012, D-24).
 - **Signals** take the first IP name inside them.
@@ -702,8 +703,8 @@ rows = [ { class = "control", csa = "0.75" }, { class = "mains", csa = "1.5" } ]
   the company profile do. Overlapping rows that disagree are a profile error, reported when the profile is loaded,
   never at query time. The `group` and `function` fields only lay out the cover table. Switched potentials use the
   row of their base type, so N switched is BU.
-- **A phase is AC mains.** A potential of type L1, L2 or L3 is a phase of an AC supply: when it states no AC or DC
-  it matches as AC, and when its voltage is not known its circuit class is mains (as a class of its own definition
+- **A type says AC or DC, and a phase is mains.** A potential that states no AC or DC takes it from its type: L, L1,
+  L2, L3 and N are AC, L+, L− and M are DC. A potential of type L1, L2 or L3 is a phase of an AC supply: when its voltage is not known its circuit class is mains (as a class of its own definition
   would be). A wire given only the type L1 therefore takes the mains cross-section (1.5 mm² built in) and the phase's
   colour of the colour profile (IEC 60445: BN), not the control circuit's 0.75 mm². A phase with a known
   voltage below 50 V is matched by the class rules. *A new wire's cross-section from its circuit.*
