@@ -1830,7 +1830,7 @@ struct Pair<'a> {
 }
 
 /// Why a kept wire, `b` in the release and `a` now, has the changes `changes` where nobody changed it by name (doc 13
-/// §3.5, "Because"). Each reason is a cause the two states show; a change whose cause they do not tell apart gets none:
+/// §3.5, "Reason"). Each reason is a cause the two states show; a change whose cause they do not tell apart gets none:
 ///
 /// - Replace: a size or colour not set on the wire itself follows its connection shared with other wires, its
 ///   potential, the project's rules or its cable ([`ReworkReason::Follows`]); a wire part not named on the wire follows

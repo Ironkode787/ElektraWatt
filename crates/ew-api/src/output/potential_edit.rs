@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! A potential changed by what a person types of it (doc 08 §14.4): its name, its type or its voltage, in Properties,
-//! in the Potentials table, in the form What comes in here and on the card that offers a name. One function defines
+//! in the Potentials table, in the form Incoming supply and on the card that offers a name. One function defines
 //! the potential where no definition names it and changes its definitions where some do, so no place asks a person
 //! which of the two is the case.
 //!

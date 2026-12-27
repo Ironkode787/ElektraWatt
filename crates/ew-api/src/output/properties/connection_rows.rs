@@ -564,7 +564,7 @@ pub(crate) fn wire_alone<'a>(
     }
 }
 
-/// A wire's Length row (doc 13 §3.3, doc 12 §9): the length typed on it, in millimetres, with the chip "typed by hand"
+/// A wire's Length row (doc 13 §3.3, doc 12 §9): the length typed on it, in millimetres, with the chip "entered manually"
 /// and Reset where the wire keeps it; a core's "cut with its cable -103W1"; a routed or stale length with how it is
 /// made ([`length_note`]); else empty, with what gives it one. A length typed here goes where the Connections table
 /// writes it, the wire's first own connection (`WireRecord::own`), through `Session::layout_edit`; on a stretch several

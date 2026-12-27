@@ -291,7 +291,7 @@ pub const END_SET_BY_HAND_MISFITS: RuleMeta = RuleMeta {
 /// EW-MFG-009: an end set by hand (doc 13 §4.5) that does not fit: its ferrule part takes another size than the wire's,
 /// a twin ferrule that no second wire on its clamp shares, or a ferrule part of another colour than the workshop
 /// stock's ferrule for that end. One finding per end, target the connection that holds it (`EndRecord::hand_at`),
-/// discriminator the wire and the clamp ([`end_discriminator`]); its quick fix, Reset to the rule, clears the end set by
+/// discriminator the wire and the clamp ([`end_discriminator`]); its quick fix, Reset to default, clears the end set by
 /// hand.
 #[derive(Clone, Copy, Debug)]
 pub struct EndSetByHandMisfits;

@@ -37,7 +37,7 @@ pub enum PartsChange {
     Start(usize),
     /// Move to the next part: the cells, which end a part, go to the part after it.
     ToNext(Range<usize>),
-    /// Move to the part before: the cells, which begin a part, go to the part before it.
+    /// Move to the previous part: the cells, which begin a part, go to the part before it.
     ToBefore(Range<usize>),
     /// Move part to page: the part that holds the cell stands on the page, else (`None`) on a new page made after
     /// the page of the part before (the first part's: after its own page).

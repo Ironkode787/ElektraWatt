@@ -261,7 +261,7 @@ pub struct PartOffer {
     /// Whether the part was used recently.
     pub recent: bool,
     /// An accessory part that says no kind, offered for a strip accessory ([`PartOfferQuery::accessory`]) after those
-    /// that say they are that kind: the dialog lists it under Kind not said.
+    /// that say they are that kind: the dialog lists it under Kind not given.
     pub unsaid: bool,
 }
 

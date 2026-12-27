@@ -924,7 +924,7 @@ fn external_source_ip_names_an_undefined_potential() {
 
 /// Doc 08 §3.5 step 2c: a target point no source feeds still names the potential it carries (a supply drawn at the
 /// page's left edge, whose quarters make it a target: its wire must not be named after the
-/// device pin), and an external target point (Supply comes in here…) does when no other point does.
+/// device pin), and an external target point (Mark incoming supply…) does when no other point does.
 #[test]
 fn an_unpaired_target_or_external_point_names_an_undefined_potential() {
     let mut fx = pair_fixture();

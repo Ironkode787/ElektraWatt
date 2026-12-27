@@ -1941,7 +1941,7 @@ impl Session {
             .map(|l| l.as_uuid())
     }
 
-    /// The location Give location… proposes for the devices outside the cabinet: of those outside every cabinet the one
+    /// The location Set location… proposes for the devices outside the cabinet: of those outside every cabinet the one
     /// most devices on the wiring pages have, never a supply's (`ew_derive::layout::proposed_field_location`).
     pub fn proposed_field_location(&self) -> Option<Uuid> {
         ew_derive::layout::proposed_field_location(&self.query()).map(|l| l.as_uuid())

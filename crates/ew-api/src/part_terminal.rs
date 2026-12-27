@@ -76,7 +76,7 @@ impl PartSheet {
         self.terminal_follows();
     }
 
-    /// What a valve terminal's Kind, Positions, Most positions and Solenoids per position make of its PLC data and its
+    /// What a valve terminal's Kind, Positions, Max. positions and Solenoids per position make of its PLC data and its
     /// pins (doc 11 §3.2, "What Kind makes of the part"), after one of them changed: the shape the starter's terminals
     /// have, so that no reader of a part needs a rule for a terminal made by hand.
     ///

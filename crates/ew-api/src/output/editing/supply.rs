@@ -31,7 +31,7 @@ use crate::output::properties::device_tag_text;
 use crate::output::{PageTables, TableCp, TableRep};
 use crate::{AnyCommand, Session, Text};
 
-/// A conductor that comes in: what a row of the form What comes in here, or a mark on the pointer, says (doc 08 §14.1).
+/// A conductor that comes in: what a row of the form Incoming supply, or a mark on the pointer, says (doc 08 §14.1).
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Conductor {
     /// Its name.

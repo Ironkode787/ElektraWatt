@@ -2270,7 +2270,7 @@ pub const CSA_BELOW_PROTECTION: RuleMeta = RuleMeta {
 /// (`required_rating`, `csa_short_of`; a size below the table's first row falls short of a rating above that row's
 /// current). A core takes its cable's size (EW-POT-024 checks that) and a bond wire no rating, so neither is checked
 /// here. One finding per wire,
-/// target the connection that carries the override, with the fix "Take the proposed size": the override goes where
+/// target the connection that carries the override, with the fix "Use the proposed size": the override goes where
 /// the wire's size without it carries the rating, else it is set to the proposed size.
 #[derive(Clone, Copy, Debug)]
 pub struct CsaBelowProtection;

@@ -156,7 +156,7 @@ fn another_grid_or_drawing_places_the_texts_anew() {
 }
 
 /// Rules 2 and 7: a symbol moved on its page keeps its places; a text a hand moves, turns or hides loses its own alone;
-/// Put the text back empties them, also where nothing else is stored, and leaves a hidden text hidden.
+/// Reset text position empties them, also where nothing else is stored, and leaves a hidden text hidden.
 #[test]
 fn a_hand_takes_one_place_and_the_reset_all() {
     let mut e = engine(model(true));

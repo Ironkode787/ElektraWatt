@@ -703,7 +703,7 @@ const ELSEWHERE: &[(&str, &str, &str, Place)] = &[
     ("structure_node", "aliases", SetFields::NAME, SCRIPT_FIELDS),
 ];
 
-/// The fields of the project's own: their rows and New field of your own….
+/// The fields of the project's own: their rows and New custom field….
 const OWN_FIELDS: Place = Some(|| text!("where-edited-own-fields"));
 
 /// The reasons a settable field is read-only in the grid, or a form is not made by it, each naming what edits it instead

@@ -6,7 +6,7 @@
 //! - **Trigger.** A representation the transaction turned or mirrored, gave another variant, symbol or drawn outline,
 //!   or set on another page; one that is new on a page that was there before; one whose symbol copy is drawn otherwise
 //!   after the transaction, or whose page got another grid; and one the command itself names
-//!   ([`TxBuilder::place_texts_anew`]: Arrange and route's moves, Put the text back).
+//!   ([`TxBuilder::place_texts_anew`]: Arrange and route's moves, Reset text position).
 //! - **Effect.** It is named so, and the places the program kept for its texts go, in the same step. What the person set
 //!   (`Representation.text_slots`) stays.
 //!

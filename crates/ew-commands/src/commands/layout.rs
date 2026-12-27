@@ -1652,7 +1652,7 @@ impl Command for PlaceDevice {
 /// under its centre on the same rail, the segment between them re-laid with every gap kept where it still meets the
 /// new minimum gap. Push and swap of a locked placement are refused ("Unlock F55 to push or swap it."), and never move
 /// another locked placement. With `part` the placement realises that part use of its device instead
-/// (EW-LAY-003's quick fix "Realise the primary part"): checked as `layout.place` checks a part (its own use where it
+/// (EW-LAY-003's quick fix "Place the primary part again"): checked as `layout.place` checks a part (its own use where it
 /// is one of that copy, else the first use of that copy not placed yet, with its added-part number), its fit to a
 /// rail's profile checked when the part changes, and with `mode` the resolver reads the new part's extent; without
 /// `part` the realised part use is unchanged; `added` names one added part (of `part` where it is given). Rejected: a

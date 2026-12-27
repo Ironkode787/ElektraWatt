@@ -44,7 +44,7 @@ pub enum LabelWhy {
 }
 
 impl LabelWhy {
-    /// The words the Labels… dialog heads its group with ("Their text changed").
+    /// The words the Labels… dialog heads its group with ("Text changed").
     pub fn words(self) -> crate::Text {
         match self {
             LabelWhy::New => text!("label-why-new"),

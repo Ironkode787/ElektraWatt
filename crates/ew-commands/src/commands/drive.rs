@@ -633,7 +633,7 @@ impl Command for DriveValve {
         };
         drop(q);
 
-        // The valve is used, as Set used sets it, and its own function text goes: a used valve carries
+        // The valve is used, as Set as used sets it, and its own function text goes: a used valve carries
         // none (doc 10 §3.4), its output prints the actuator's.
         let was = tx.require::<Device>(valve)?;
         if was.state != DeviceState::Used || !was.function_text.is_empty() {

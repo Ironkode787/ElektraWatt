@@ -145,7 +145,7 @@ pub use editing::{
     TableJunction, TablePotential, TableRep, TableStructureBox, TerminalLevel, address_copy,
     crossed_outlines, exchange_map, ip_direction_word, page_type_takes, pneumatic_piece_shape,
 };
-/// What a name says of a conductor (doc 08 §14.6 rule 7), which the form What comes in here fills its rows by, the
+/// What a name says of a conductor (doc 08 §14.6 rule 7), which the form Incoming supply fills its rows by, the
 /// voltage a pin's name states, and whether a potential of one type takes a point of another.
 pub use ew_derive::{conductor_of_name, role_compatible, stated_voltage};
 /// The style a text without one prints with (`text.normal`): a free text's Style row names it.

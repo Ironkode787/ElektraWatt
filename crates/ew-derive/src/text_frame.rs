@@ -75,7 +75,7 @@ fn slot_override(rep: &Representation, slot: u16) -> Option<bool> {
 }
 
 /// Whether a person showed slot `slot` of `symbol` on `rep` that its symbol shows without him: a text its row or its
-/// device's main symbol would print for it (docs/design/06a-texts-window.md §5.6 rule 7). Put the text back takes it back.
+/// device's main symbol would print for it (docs/design/06a-texts-window.md §5.6 rule 7). Reset text position takes it back.
 pub fn shown_by_hand(rep: &Representation, symbol: &SymbolDef, slot: u16) -> bool {
     slot_override(rep, slot) == Some(true) && shown_by_symbol(rep, symbol, slot)
 }

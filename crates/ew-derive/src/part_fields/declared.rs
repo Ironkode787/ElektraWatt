@@ -206,7 +206,7 @@ pub static PART_FIELDS: &[PartField] = &[
         G::Identity,
         Has::StripAccessory,
         Field,
-        // Absent: Add accessory offers the part after those that say a kind, under Kind not said; never a lack.
+        // Absent: Add accessory offers the part after those that say a kind, under Kind not given; never a lack.
         &[r(Ft::PartChoice, Printed, key!("part-says-accessory-kind"))],
     ),
     f(

@@ -48,7 +48,7 @@ pub struct PartUses {
     pub others: Vec<crate::Text>,
 }
 
-/// What Lacks something narrows the list to (doc 07 §5.7): nothing, the parts that lack something a feature needs, or
+/// What Incomplete narrows the list to (doc 07 §5.7): nothing, the parts that lack something a feature needs, or
 /// the parts that lack one field (the order list's toast: the order number), whatever reads it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Lacking {

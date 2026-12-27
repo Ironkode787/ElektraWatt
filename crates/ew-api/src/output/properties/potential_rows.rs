@@ -76,7 +76,7 @@ fn source_of_name(q: &Q, source: &NameSource) -> Provenance {
     }
 }
 
-/// Supply comes in here… beside a value no supply reaches (doc 08 §14.5 rule 4): the form on the terminals of the devices
+/// Mark incoming supply… beside a value no supply reaches (doc 08 §14.5 rule 4): the form on the terminals of the devices
 /// no supply reaches, else on those of the potential `p` itself.
 pub(super) fn supply_link(q: &Q, p: PotentialId) -> super::RowLink {
     let params = if q.get::<ew_derive::UnfedDevices>(()).is_empty() {

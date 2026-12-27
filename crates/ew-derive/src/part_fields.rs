@@ -624,7 +624,7 @@ pub struct Lack {
 
 impl Lack {
     /// Whether it is a warning (doc 07 §5.7): the feature cannot use the part, or passes it by. A lack whose feature
-    /// takes a default is a note: it marks no part as lacking (no dot, not under Lacks something).
+    /// takes a default is a note: it marks no part as lacking (no dot, not under Incomplete).
     pub fn is_warning(&self) -> bool {
         matches!(self.without, Without::Refused | Without::Skipped)
     }
@@ -936,7 +936,7 @@ fn port_sizes_lacking(p: &Part) -> Vec<Lack> {
 }
 
 /// Whether part `p`, of the pieces `pieces`, has the declared field `field` and lacks its value, whatever reads it: what
-/// Parts' Lacks something narrowed to one field looks for (the order list's toast: the order number). A clamp's field
+/// Parts' Incomplete narrowed to one field looks for (the order list's toast: the order number). A clamp's field
 /// is read of the clamps alone (§5.14.2).
 pub fn lacks_field(p: &Part, pieces: &Pieces, field: &PartField) -> bool {
     let clamps = field.readers.iter().any(|r| r.on.reads_clamps());

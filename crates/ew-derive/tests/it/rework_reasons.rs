@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The reasons of the rework list (doc 13 §3.5, "Because"): each is a cause the release and now show, and a change whose
+//! The reasons of the rework list (doc 13 §3.5, "Reason"): each is a cause the release and now show, and a change whose
 //! cause they do not tell apart has none. Three wires of one size land on the first CP of -K1 (0x1001), each from
 //! another device: in the release 0x2001 and 0x2002 share a twin ferrule and 0x2003 takes its own.
 

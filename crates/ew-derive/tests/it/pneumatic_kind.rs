@@ -194,7 +194,7 @@ fn the_clamp_check_reads_the_pins_that_are_no_ports() {
     assert!(lacking(&clamped, &read, Feature::ClampFit).is_empty());
 }
 
-/// A sensor whose pins are not named yet has no pin that takes a wire named: Way of the wires says it applies once one
+/// A sensor whose pins are not named yet has no pin that takes a wire named: Wire routing says it applies once one
 /// is, not that it does not apply.
 #[test]
 fn way_of_the_wires_waits_for_a_sensor_s_pins_to_be_named() {

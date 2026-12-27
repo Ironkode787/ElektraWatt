@@ -179,7 +179,7 @@ pub(super) fn corner_named(name: &str) -> Option<ew_schema::Corner> {
 }
 
 /// The words of an option of a surface's Measured from row, for the shell: a corner by its stored name ("Bottom
-/// left"), the project's as `project:<corner>` ("The project's: Bottom left"); `None` for another word.
+/// left"), the project's as `project:<corner>` ("Project default: Bottom left"); `None` for another word.
 pub fn corner_choice_words(option: &str) -> Option<crate::Text> {
     match option.strip_prefix("project:") {
         Some(c) => Some(text!(

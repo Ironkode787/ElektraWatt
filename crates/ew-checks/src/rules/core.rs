@@ -434,7 +434,7 @@ pub const TITLE_BLOCK_OVERRIDE: RuleMeta = RuleMeta {
 /// `description_override` replaces the bound project description in its title block; the only per-page
 /// title-block override of schema v0; the override is quoted as the page prints it (`ew_derive::text_in` in the
 /// project's language). One finding per page, target the page, discriminator
-/// `description_override`, with the quick fix "Drop override" (`fields.set` of the member to null).
+/// `description_override`, with the quick fix "Remove override" (`fields.set` of the member to null).
 #[derive(Clone, Copy, Debug)]
 pub struct TitleBlockOverride;
 
@@ -994,7 +994,7 @@ pub const UNIQUENESS_RULES: [&str; 6] = [
 /// session joins the groups for the evidence the model does not hold (a merged manifest, a merge or rebase in
 /// progress, `ew check --integrity --after-merge`) through [`merge_collisions`]. One finding per group, its targets the
 /// group's records, its discriminator the uniqueness rule's ID, its subject that rule's; the keeper is the record a
-/// frozen tag holds, else the oldest ([`keeper_order`]). A group of device tags carries the fix "Renumber the newer"
+/// frozen tag holds, else the oldest ([`keeper_order`]). A group of device tags carries the fix "Renumber the newer device"
 /// ([`renumber_newer`]); the five other rules report without a fix.
 #[derive(Clone, Copy, Debug)]
 pub struct MergeCollisions;
@@ -1076,7 +1076,7 @@ pub fn keeper_order(q: &Q, a: &Target, b: &Target) -> std::cmp::Ordering {
         .then_with(|| a.id.cmp(&b.id))
 }
 
-/// "Renumber the newer" (doc 15 §6.4): `numbering.renumber` scoped to the
+/// "Renumber the newer device" (doc 15 §6.4): `numbering.renumber` scoped to the
 /// devices of a duplicated tag after the keeper (`group` in keeper order), each given the lowest counter its page and
 /// letter leave free, as one previewed command. `None` when the group holds fewer than two devices.
 pub fn renumber_newer(q: &Q, group: &[Target]) -> Option<QuickFix> {

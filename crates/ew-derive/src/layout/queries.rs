@@ -791,7 +791,7 @@ pub fn proposed_field_location(q: &Q) -> Option<Id<StructureNode>> {
 }
 
 /// Whether `device`, which has no location, stands outside the cabinet as far as the project says (doc 12 §5.6): the
-/// guess the ticks of Give location… and Auto-fill rail… start from. First match wins:
+/// guess the ticks of Set location… and Auto-fill rail… start from. First match wins:
 ///
 /// 1. it stands on the machine ([`OnMachine`]): outside;
 /// 2. its every wire and core ends past junctions and its own points at a terminal's field side or, as a cable's core,

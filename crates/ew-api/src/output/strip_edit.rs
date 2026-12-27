@@ -236,7 +236,7 @@ pub fn accessory_part_kinds(word: &str) -> &'static [&'static str] {
 
 /// How a part stands among the parts offered for a strip accessory of kind `word` (doc 08 §4): `Some(true)` a part
 /// said to be that kind (an accessory part whose `accessory_kind` is it; an end bracket, for an end bracket), offered
-/// first; `Some(false)` an accessory part that says no kind, offered after them under "Kind not said" and never taken
+/// first; `Some(false)` an accessory part that says no kind, offered after them under "Kind not given" and never taken
 /// by itself; `None` a part that says another kind, or of a part kind the accessory does not take: never offered.
 pub(crate) fn said_as(part: &Part, word: &str) -> Option<bool> {
     match part.kind {
@@ -251,7 +251,7 @@ pub(crate) fn said_as(part: &Part, word: &str) -> Option<bool> {
 
 /// Why Add accessory of kind `word` takes no part by itself: no part in Parts says it is that kind (doc 08 §4). The
 /// form says it under its Part (`form`), `strip.add_accessory` without a part is refused with it. Where accessory
-/// parts that say no kind are in Parts (`unsaid`) it never denies them: the form points to them under Kind not said,
+/// parts that say no kind are in Parts (`unsaid`) it never denies them: the form points to them under Kind not given,
 /// the command asks for a part by name; either says where a kind is set. Else it says where to make one.
 pub fn accessory_none_text(word: &str, unsaid: bool, form: bool) -> crate::Text {
     use AccessoryKind as K;
@@ -316,7 +316,7 @@ pub struct AccessoryPartChoice {
     pub value: String,
     /// Its long form: number, maker and description.
     pub words: String,
-    /// Whether the part says it is that kind; `false`: an accessory part that says no kind, listed under Kind not said.
+    /// Whether the part says it is that kind; `false`: an accessory part that says no kind, listed under Kind not given.
     pub said: bool,
 }
 

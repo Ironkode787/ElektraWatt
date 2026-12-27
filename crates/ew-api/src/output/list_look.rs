@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What the window's List columns and Rows of your own forms read of a list page or a legend (doc 09 §3.8): the report
+//! What the window's List columns and Custom rows forms read of a list page or a legend (doc 09 §3.8): the report
 //! block, every column of its report kind with the block's own choice (printed or not, its heading, its width), its
 //! caption and legend, and the rows it holds that the model does not. The forms write them back with `fields.set_many`
 //! on the block; this module writes nothing. Also the form a new list starts on and the words of a block's columns.

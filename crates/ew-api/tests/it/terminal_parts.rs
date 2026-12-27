@@ -1360,7 +1360,7 @@ fn the_station_view_names_the_parts_and_where_each_position_is_drawn() {
 }
 
 /// Rule 12's entries, each one `valve_terminal.draw_parts` laid out by the one flow of the parts, or rule 8's sentence:
-/// Move to the part before takes 5–6 onto 201, Move to the next part 11–12 onto 203; a whole part moved on leaves
+/// Move to the previous part takes 5–6 onto 201, Move to the next part 11–12 onto 203; a whole part moved on leaves
 /// 5–16 to 203, where they do not fit; Start a part here at 7 flows the rest over 203 and a new page; Join the drawing
 /// does not fit on 201; Move part to page offers the one fluid page that does not contain a part, and the page the part leaves
 /// goes with it.

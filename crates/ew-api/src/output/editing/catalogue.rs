@@ -213,7 +213,7 @@ pub struct CataloguePart {
     /// Whether the browser files the part under PLC and bus whatever its category says: a PLC card or a station's
     /// head, or a part with a bus interface. A valve terminal is filed as a valve terminal, with its plates and valves.
     pub plc_bus: bool,
-    /// What the part brings with it (doc 07 §2.5), as the browser's detail lists it ("Comes with").
+    /// What the part brings with it (doc 07 §2.5), as the browser's detail lists it ("Accessories").
     pub accessories: Vec<CatalogueAccessory>,
     /// The part's variants: (key, name, number), in the part's order; empty for a part without variants.
     pub variants: Vec<(String, String, String)>,
