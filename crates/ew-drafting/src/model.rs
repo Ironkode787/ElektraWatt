@@ -15,9 +15,9 @@ use crate::labels::Stood;
 /// A coordinate in ticks.
 pub type Tick = i32;
 
-/// A tick of a wider integer as the model's, and whether it lay beyond the layout's reach ([`LAYOUT_REACH`]): a value
-/// the format allows that lies further out on its page's grid (a far coordinate, a grid of a few nanometres) is set at
-/// the reach's edge, and the caller marks what holds it ([`DraftPage::beyond`]).
+/// A tick of a wider integer as the model's, and whether it lay beyond the layout's reach ([`LAYOUT_REACH`]): a
+/// coordinate the format allows that lies further out on its page's grid is set at the reach's edge, and the caller
+/// marks what holds it ([`DraftPage::beyond`]).
 pub fn reach_tick(v: impl Into<i128>) -> (Tick, bool) {
     let v: i128 = v.into();
     let reach = i128::from(LAYOUT_REACH);
