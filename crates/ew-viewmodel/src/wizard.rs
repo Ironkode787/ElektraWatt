@@ -1455,7 +1455,7 @@ impl Draft {
                         )
                     })
                     .collect::<Vec<_>>()
-                    .join("; "),
+                    .join(" \u{b7} "),
                 Err(_) => self.display_value(f),
             },
             _ => self.display_value(f),

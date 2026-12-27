@@ -772,7 +772,7 @@ field-word-waivers-ack = Waivers ack
 field-word-wire-marker = Wire annotation
 field-word-wiring = Wiring
 field-word-withdraws = Withdraws
-field-word-xref-format = Xref format
+field-word-xref-format = Cross-reference format
 
 # The members of the import run's property sheet, and its mode and severity choices.
 field-word-as-of = As of

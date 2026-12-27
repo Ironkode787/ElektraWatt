@@ -884,7 +884,7 @@ fn the_review_lines_read_as_sentences() {
     );
     assert_eq!(
         line("sections"),
-        "Sections: Section 1, Wiring Definition: pages 100 to 199; Section 2, Pneumatics: pages 200 to 299; \
+        "Sections: Section 1, Wiring Definition: pages 100 to 199 \u{b7} Section 2, Pneumatics: pages 200 to 299 \u{b7} \
          Section 9, Nomenclature: pages 900 to 999"
     );
     for l in &review {
