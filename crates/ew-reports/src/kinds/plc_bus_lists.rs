@@ -106,7 +106,12 @@ impl ReportKindDef for PlcCardList {
                 );
                 put(c, &mut cells, "module", Cell::Tag(m.module));
                 if let Some((copy, _)) = module_part(q, m.module) {
-                    put(c, &mut cells, "part", Cell::ident(copy.item.part_number.as_str()));
+                    put(
+                        c,
+                        &mut cells,
+                        "part",
+                        super::parts::part_number_cell(copy.item.part_number.as_str()),
+                    );
                 }
                 let starts = *q.get::<ModuleStartOf>(m.module);
                 for r in module_io(q, m.module) {

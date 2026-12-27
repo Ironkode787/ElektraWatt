@@ -176,7 +176,7 @@ fn io_row(q: &Q, columns: &[ColumnDef], head: &Station, r: &PlcRow) -> Row {
             columns,
             &mut cells,
             "part",
-            Cell::Ident(copy.item.part_number.as_str().to_owned()),
+            super::parts::part_number_cell(copy.item.part_number.as_str()),
         );
     }
     put(columns, &mut cells, "channel", Cell::Number(i64::from(r.number)));

@@ -51,7 +51,10 @@ fn fitting_cell(q: &Q, end: &TubeEnd) -> Cell {
         let barb = end.what.what == Some(ew_schema::PortConnection::Barb);
         Cell::Text(in_languages(&crate::words::tube_port(barb)))
     } else {
-        Cell::ident(&copy_number(q, end.fitting))
+        match copy_number(q, end.fitting) {
+            n if n.is_empty() => Cell::Empty,
+            n => super::parts::part_number_cell(&n),
+        }
     }
 }
 
@@ -169,9 +172,17 @@ pub fn tube_notes(q: &Q) -> Vec<Cell> {
                 .collect::<Vec<_>>()
                 .join(", ");
             names.cell(in_languages(&match (silencer, number.is_empty()) {
-                (false, false) => text!("tube-note-plug", number, ports),
+                (false, false) => text!(
+                    "tube-note-plug",
+                    ew_l10n::TextArg::Ml(super::parts::part_number_words(&number)),
+                    ports
+                ),
                 (false, true) => text!("tube-note-plug-no-part", ports),
-                (true, false) => text!("tube-note-silencer", number, ports),
+                (true, false) => text!(
+                    "tube-note-silencer",
+                    ew_l10n::TextArg::Ml(super::parts::part_number_words(&number)),
+                    ports
+                ),
                 (true, true) => text!("tube-note-silencer-no-part", ports),
             }))
         })
@@ -232,7 +243,10 @@ fn tube_row(q: &Q, columns: &[ColumnDef], r: &TubeRow) -> Row {
         columns,
         &mut cells,
         "part",
-        Cell::ident(&copy_number(q, r.props.part.as_ref().map(|p| p.value))),
+        match copy_number(q, r.props.part.as_ref().map(|p| p.value)) {
+            n if n.is_empty() => Cell::Empty,
+            n => super::parts::part_number_cell(&n),
+        },
     );
     put(
         columns,

@@ -197,7 +197,7 @@ fn plc_row(q: &Q, columns: &[ColumnDef], r: &PlcRow) -> Row {
             columns,
             &mut cells,
             "part",
-            Cell::Ident(part.item.part_number.as_str().to_owned()),
+            super::parts::part_number_cell(part.item.part_number.as_str()),
         );
     }
     put(columns, &mut cells, "address", address_cell(&r.address));

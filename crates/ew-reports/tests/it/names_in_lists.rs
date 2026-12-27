@@ -348,4 +348,42 @@ fn tube_list_names_an_end_without_a_location() {
         })
         .expect("a tube row with a location change");
     assert_eq!(location, "no location → +FLD");
+    // A placeholder part number ("TBD") renders as "n.t.b." in Dutch across PLC lists and the tube list too.
+    let mut tbd = sample();
+    for doc in &mut tbd.2 {
+        if let ew_schema::LibDocument::Part(copy) = doc
+            && matches!(
+                copy.item.part_number.as_str(),
+                "EX-VTM-8" | "EW-GEN-TUB-6" | "EW-GEN-FIT-6" | "EW-GEN-STP-2"
+            )
+        {
+            copy.item.part_number = "TBD".parse().expect("valid ident");
+        }
+    }
+    let m = model(&tbd);
+    let q = Q::new(&m);
+    let nl = RenderOptions {
+        lang: Some("nl-NL".parse().expect("a language")),
+        ..RenderOptions::default()
+    };
+    for (kind, col) in [
+        (ReportKind::PlcOverview, "part"),
+        (ReportKind::IoList, "part"),
+        (ReportKind::PlcCardList, "part"),
+        (ReportKind::TubeList, "part"),
+        (ReportKind::TubeList, "fitting_b"),
+        (ReportKind::TubeList, "tag"),
+    ] {
+        let set = project_rows(&q, &kind, None).expect("list rows");
+        let vals: Vec<String> = printed(&q, &set, &nl)
+            .into_iter()
+            .flat_map(|(_, cells)| cells)
+            .filter(|(c, _)| c == col)
+            .map(|(_, v)| v)
+            .collect();
+        assert!(
+            vals.iter().any(|v| v.contains("n.t.b.")) && vals.iter().all(|v| !v.contains("TBD")),
+            "{kind:?}.{col}: {vals:?}"
+        );
+    }
 }
