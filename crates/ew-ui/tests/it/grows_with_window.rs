@@ -199,11 +199,7 @@ fn valve_terminal_ratings_are_whole_and_not_repeated_on_the_card() {
             rating_cells.len() >= 3,
             "{lang}: valve terminal ratings on show: {rating_cells:?}"
         );
-        let cut: Vec<&String> = rating_cells
-            .iter()
-            .filter(|(_, e)| *e)
-            .map(|(t, _)| t)
-            .collect();
+        let cut: Vec<&String> = rating_cells.iter().filter(|(_, e)| *e).map(|(t, _)| t).collect();
         assert!(cut.is_empty(), "{lang}: ratings cut: {cut:?}");
         let card_line = texts
             .iter()
