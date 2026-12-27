@@ -19,9 +19,9 @@ use ew_plc::{Change, Choice, FieldName, MergeOptions, Parked, ParkedModule, Voca
 use ew_schema::{
     AddrSpec, AddrValue, AnyId, BusSystem, Channel, ChannelState, Date, Device, DeviceAspects,
     ExchangeDirection, ExchangeFormat, ExchangeObject, ExchangeRecord, ExchangeStamp, Extra, FieldGroup,
-    ForeignId, Function, Kind, NetAddress, Owner, Ownership, PlcAddress, PlcArea,
-    PlcConfigProject, PlcModule, PlcSize, PlcStation, ProfinetAddress, RackSlot, Sha256, SlotPath,
-    StationRole, TagSign, TagSpec, TypeIdent, split_designation,
+    ForeignId, Function, Kind, NetAddress, Owner, Ownership, PlcAddress, PlcArea, PlcConfigProject,
+    PlcModule, PlcSize, PlcStation, ProfinetAddress, RackSlot, Sha256, SlotPath, StationRole, TagSign,
+    TagSpec, TypeIdent, split_designation,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

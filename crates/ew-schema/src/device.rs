@@ -1172,7 +1172,12 @@ mod tests {
             let tag = TagSpec::written(product, other.clone()).unwrap();
             let own = tag.frozen.unwrap();
             assert_eq!(
-                (before, own.text.as_str(), own.sign == TagSign::Shown, tag.letter.as_str()),
+                (
+                    before,
+                    own.text.as_str(),
+                    own.sign == TagSign::Shown,
+                    tag.letter.as_str()
+                ),
                 (place, text, shown, letter),
                 "{name}"
             );

@@ -51,7 +51,14 @@ fn attdef<'a>(tag: &'a str, x: &'a str, y: &'a str, default: &'a str) -> Vec<(i3
 fn a_blocks_text_takes_the_nearest_style_and_its_fills_are_by_layer() {
     let mut extra = Vec::new();
     for (height, text) in [("4", "Titel"), ("2.3", "Hinweis")] {
-        extra.extend([(0, "TEXT"), (8, "0"), (10, "1"), (20, "1"), (40, height), (1, text)]);
+        extra.extend([
+            (0, "TEXT"),
+            (8, "0"),
+            (10, "1"),
+            (20, "1"),
+            (40, height),
+            (1, text),
+        ]);
     }
     extra.extend([(0, "SOLID"), (8, "0"), (10, "2"), (20, "2"), (11, "3"), (21, "2")]);
     extra.extend([(12, "2"), (22, "3"), (13, "3"), (23, "3")]);

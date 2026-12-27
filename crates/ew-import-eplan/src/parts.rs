@@ -631,8 +631,7 @@ pub(crate) fn ml_text(field: &str) -> (BTreeMap<String, String>, Option<String>,
     let mut bad = Vec::new();
     let names_language = field.split_once('@').is_some_and(|(lang, _)| {
         !lang.contains(';')
-            && (lang.trim() == NO_LANGUAGE
-                || LangTag::parse_lenient(&lang.trim().replace('_', "-")).is_ok())
+            && (lang.trim() == NO_LANGUAGE || LangTag::parse_lenient(&lang.trim().replace('_', "-")).is_ok())
     });
     if !names_language {
         return (langs, (!field.is_empty()).then(|| field.to_owned()), bad);

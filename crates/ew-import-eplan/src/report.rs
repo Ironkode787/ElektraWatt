@@ -23,9 +23,9 @@ use std::collections::BTreeMap;
 
 use ew_interop_api::ew_ids::{Id, Uuid, v5};
 use ew_interop_api::ew_schema::{
-    Connection, ConnectionKind, Device, DeviceAspects, DeviceKind, Endpoint, Extra, FnRole,
-    Function, FunctionKind, ImportLineage, LevelSpec, LibDocument, LineageAnchor, MasterData, NumberSpec,
-    Project, Record, Side, Strip, TagSign, TagSpec, Terminal, WireOverrides, split_designation, starter, tag_letters,
+    Connection, ConnectionKind, Device, DeviceAspects, DeviceKind, Endpoint, Extra, FnRole, Function,
+    FunctionKind, ImportLineage, LevelSpec, LibDocument, LineageAnchor, MasterData, NumberSpec, Project,
+    Record, Side, Strip, TagSign, TagSpec, Terminal, WireOverrides, split_designation, starter, tag_letters,
 };
 use ew_interop_api::{
     Code, EplanSay, ImportBatch, ImportError, ImportReport, ReportEntry, Severity, SourceInfo,
@@ -831,9 +831,7 @@ pub fn read_report(
             Code::FOREIGN_VALUE,
             Severity::Info,
             0,
-            EplanSay::PlacesInProperties {
-                count: placed.into(),
-            },
+            EplanSay::PlacesInProperties { count: placed.into() },
         );
     }
     let lineage = ImportLineage {
