@@ -281,7 +281,7 @@ find-field-function-text = Functietekst
 find-field-tag = Kenmerk
 find-field-property = Eigenschap
 find-field-title = Titel
-find-field-description = Beschrijving
+find-field-description = Omschrijving
 find-field-process-tag = Proceskenmerk
 find-field-part-number = Artikelnummer
 # Why a search cannot run, in words, never the parser's own text.

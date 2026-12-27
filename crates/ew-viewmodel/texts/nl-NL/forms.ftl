@@ -96,7 +96,7 @@ form-page-copy-after = Of na folio
 form-page-copy-node = Te vervangen functie of locatie
 form-page-copy-node-none = Geen: de kopieën houden hun functie en locatie
 form-page-copy-code = Code van het knooppunt van de kopie
-form-page-copy-rename = Hernoemen: de oude tekst wordt vervangen door de nieuwe tekst in de paginatitels, beschrijvingen, vastgezette kenmerken en namen van onderbrekingspunten van de kopieën
+form-page-copy-rename = Hernoemen: de oude tekst wordt vervangen door de nieuwe tekst in de paginatitels, omschrijvingen, vastgezette kenmerken en namen van onderbrekingspunten van de kopieën
 form-page-copy-rename-old = Oude tekst
 form-page-copy-rename-new = Nieuwe tekst
 form-page-copy-rename-add = Een te wijzigen tekst toevoegen
@@ -110,7 +110,7 @@ form-only-nonconforming = Alleen afwijkende kenmerken
 form-macro-x = Invoegpunt x (mm)
 form-macro-y = Invoegpunt y (mm)
 form-macro-key = Sleutel
-form-macro-description = Beschrijving
+form-macro-description = Omschrijving
 form-macro-library = Bibliotheek (niet ongedaan te maken)
 form-value-sets = Waardensets
 form-value-set-name = Waardenset
@@ -262,7 +262,7 @@ form-hint-report-block-columns-legend = De regel onder de tabel op elke pagina v
 
 form-structure-function = Functie (=)
 form-structure-location = Locatie (+)
-form-description = Beschrijving
+form-description = Omschrijving
 choice-structure-none = (Geen)
 choice-structure-inherit = Overnemen van sectie ({ $p0 })
 choice-structure-explicit-none = Geen (sectie overschrijven)
