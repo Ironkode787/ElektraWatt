@@ -88,7 +88,7 @@ pub(crate) use strips::strips;
 use strips::strips_table;
 pub(crate) use structure::named_node;
 use structure::structure_table;
-pub use structure::{StructureNodeRow, wrong_sign};
+pub use structure::{StructureNodeRow, node_code};
 use unplaced::unplaced_table;
 
 /// The navigators (adds the message panel last), in View ▸ Navigators order.

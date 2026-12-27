@@ -112,23 +112,12 @@ pub(super) const SIGNS: [(&str, &str); 7] = [
     ("%", "type"),
 ];
 
-/// `text` as the code of a node of `aspect`: the aspect's own prefix sign (`+J-E-206`) is taken off, another aspect's sign
-/// is refused with a text naming both, and any sign left in the code (`+K1+K2`) is refused: a designation names one
-/// aspect, so it holds one sign.
+/// `text` as the code of a node of the aspect word `aspect` ([`ew_api::output::node_code`]), its refusal in words.
 pub(super) fn strip_sign(aspect: &str, text: &str) -> Result<String, String> {
-    if let Some(why) = aspect
-        .parse()
-        .ok()
-        .and_then(|a| ew_api::output::wrong_sign(a, text))
-    {
-        return Err(strings::render(&why));
+    match aspect.parse() {
+        Ok(aspect) => ew_api::output::node_code(aspect, text).map_err(|why| strings::render(&why)),
+        Err(_) => Ok(text.trim().to_owned()),
     }
-    let code = text.strip_prefix(aspect_sign(aspect)).unwrap_or(text);
-    let code = code.trim();
-    if let Some((second, _)) = SIGNS.iter().find(|(sign, _)| code.contains(sign)) {
-        return Err(strings::format(key!("error-second-sign"), &[text, second]));
-    }
-    Ok(code.to_owned())
 }
 
 /// Aspect sign for an aspect word (`function` -> `"="`, `location` -> `"+"`, etc.).

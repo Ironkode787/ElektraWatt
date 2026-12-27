@@ -234,3 +234,29 @@ fn a_panicking_read_gives_s2_and_changes_nothing() {
     assert_eq!(e, TableImportError::CsvNoTable);
     assert!(session.world().model.content_eq(&model), "the model changed");
 }
+
+/// A location renamed in the file as its cell shows it, sign and all, is that name in the project.
+#[test]
+fn a_designation_in_a_file_is_read_without_its_sign() {
+    let mut session = crate::common::sample();
+    let key = session.navigator_table_key("structure", None).unwrap();
+    let mut file = session.table_export(&key).unwrap();
+    let c = (file.columns.iter())
+        .position(|c| c.key == "designation")
+        .unwrap();
+    let row = (file.rows.iter())
+        .position(|r| r.cells[c].text() == "+FLD")
+        .unwrap();
+    file.rows[row].cells[c] = TableCell::Text("+FLE".to_owned());
+    let csv = table_csv(&file, &CsvOptions::preset(Preset::ExcelEn));
+    let options = ImportTableOptions {
+        table: Some(key.clone()),
+        ..ImportTableOptions::default()
+    };
+    let import = session.table_import(csv.as_bytes(), &options).unwrap();
+    session
+        .apply_table_import(&import, Submit::from(Origin::Gui))
+        .unwrap();
+    let now = column(&session.table_export(&key).unwrap(), "designation");
+    assert!(now.iter().any(|d| d == "+FLE"), "{now:?}");
+}

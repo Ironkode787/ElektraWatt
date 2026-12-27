@@ -662,7 +662,9 @@ impl Whole {
         let Some(project) = &self.project else {
             return Outcome::Done;
         };
-        let value = match project.session.parse_field_input(route_kind, path, &text) {
+        let session = &project.session;
+        let typed = session.typed_for(route_kind, path, &targets, &text);
+        let value = match typed.and_then(|text| session.parse_field_input(route_kind, path, &text)) {
             Ok(parsed) => parsed.value,
             Err(InputError::Invalid(why)) => {
                 return Outcome::Failed {

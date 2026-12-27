@@ -1119,7 +1119,8 @@ impl Merge<'_> {
                 (own, values.collect())
             })
         } else {
-            let parsed = self.session.read_field_text(&kind, &path, &file);
+            let typed = self.session.typed_for(&kind, &path, &targets, &file);
+            let parsed = typed.and_then(|text| self.session.read_field_text(&kind, &path, &text));
             parsed.map(|p| (p.value, Vec::new()))
         };
         let (value, extra) = match read {

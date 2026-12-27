@@ -537,7 +537,6 @@ error-list-grid = A list has no connection grid. Do not specify a grid for a lis
 error-structure-kind = “{ $p0 }” is not a structure kind. Use one of: { $p1 }.
 error-no-node = The project has no { $p0 } node “{ $p1 }”.
 error-node-aspects = “{ $p0 }” occurs more than once in the project. Enter it with its sign, such as = for a function or + for a location.
-error-second-sign = “{ $p0 }” contains a second aspect sign { $p1 }. Enter one designation.
 # The form's refusals name its fields, not the script's parameters.
 error-page-copy-offset = The folio offset must be a whole number of 0 or more, not { $p0 }.
 error-page-copy-node = Choose the function or location to replace, or leave the code of the copy's node empty.

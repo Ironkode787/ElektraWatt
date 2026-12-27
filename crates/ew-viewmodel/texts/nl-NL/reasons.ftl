@@ -507,7 +507,6 @@ error-list-grid = Een lijst heeft geen verbindingsraster. Geef voor een lijst ge
 error-structure-kind = “{ $p0 }” is geen structuursoort. Gebruik een van: { $p1 }.
 error-no-node = Het project heeft geen knooppunt { $p0 } “{ $p1 }”.
 error-node-aspects = “{ $p0 }” komt meer dan eens voor in het project. Voer het in met het teken ervoor, zoals = voor een functie of + voor een locatie.
-error-second-sign = “{ $p0 }” bevat een tweede aspectteken { $p1 }. Voer één aanduiding in.
 # The form's refusals name its fields, not the script's parameters.
 error-page-copy-offset = De foliosprong moet een geheel getal van 0 of meer zijn, niet { $p0 }.
 error-page-copy-node = Kies de te vervangen functie of locatie, of laat de code van het knooppunt van de kopie leeg.

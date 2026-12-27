@@ -349,9 +349,9 @@ impl Frame {
                             own
                         })
                     } else {
-                        project
-                            .session
-                            .parse_field_input(&kind, &path, &input)
+                        let of = row_targets(&view.table.nodes[i as usize], &kind, &path);
+                        (project.session.typed_for(&kind, &path, &of, &input))
+                            .and_then(|text| project.session.parse_field_input(&kind, &path, &text))
                             .map(|parsed| parsed.value)
                     };
                     match read {

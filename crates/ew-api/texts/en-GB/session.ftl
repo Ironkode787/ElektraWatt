@@ -122,6 +122,7 @@ refusal-input-ac-dc = “{ $p0 }”: type only the number and the unit, such as 
 typed-node-missing = { $p0 } “{ $p1 }” is not in the project. Create it in Project structure first. Type a lower level after the level above it, such as { $p2 }A1{ $p2 }B2.
 typed-node-several = { $p0 } “{ $p1 }” occurs more than once in the project. Type one of these in full: { $p2 }.
 typed-node-other-aspect = “{ $p0 }” starts with { $p1 }, the sign of { $p2 }. { $p3 } starts with { $p4 }.
+typed-node-second-sign = “{ $p0 }” contains a second aspect sign { $p1 }. Enter one designation.
 refusal-input-form = the project has no form “{ $p0 }”. Available: { $p1 }.
 library-form-frame = Frame
 library-form-title-block = Title block

@@ -225,7 +225,7 @@ pub use navigators::{
     AIR_LACK, Drawable, EARTH_CONNECTION, FIX_ALL, HighlightTarget, LibraryCopyDetail, MacroDetail,
     MacroThumbnail, MacroVariable, NOT_DRAWN, NaturalKey, NavColumn, NavKind, NavNode, NavRole, NavTable,
     StructureNodeRow, Uuid, air_opening_columns, names_subject, nav_natural_key, navigator_columns,
-    tokens as nav_tokens, v5, wrong_sign,
+    node_code, tokens as nav_tokens, v5,
 };
 pub use panel::{
     LEGEND_COLUMNS, LegendOffer, PanelAxis, PanelBlock, PanelCarrier, PanelFeature, PanelPlacement,

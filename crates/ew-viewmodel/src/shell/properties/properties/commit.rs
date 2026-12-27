@@ -191,7 +191,9 @@ impl Area<State> {
         } else {
             (section.kind.as_str(), row.path.as_str())
         };
-        let parsed = project.session.parse_field_input(kind, path, &typed);
+        let session = &project.session;
+        let parsed = (session.typed_for(kind, path, &section.targets, &typed))
+            .and_then(|text| session.parse_field_input(kind, path, &text));
         let parsed = match (parsed, choice) {
             (Ok(p), _) => p,
             (Err(InputError::Ambiguous { choices, .. }), Some(i)) => match choices.get(i) {

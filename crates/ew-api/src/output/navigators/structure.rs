@@ -8,6 +8,7 @@
 //! [`crate::Session::structure_nodes`] lists the nodes of one aspect in the same order for the window's pickers, and
 //! [`crate::Session::typed_node`] reads one a person typed.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use ew_derive::{
@@ -20,6 +21,7 @@ use ew_schema::{LayoutSpace, Open, Page, Section, Slot, StructureNode};
 
 use super::{Builder, NavOpen, NavRole, group, plain, report_cells, row_entity, tokens};
 use crate::Text;
+use crate::output::fields::InputError;
 
 /// The aspects the panel always shows; the others it shows when they hold something.
 const PRIMARY_ASPECTS: [Aspect; 2] = [Aspect::Function, Aspect::Location];
@@ -41,7 +43,7 @@ pub struct StructureNodeRow {
 
 /// The refusal of a typed designation or code of `aspect` that starts with the sign of another aspect (`=P01` for a
 /// location), naming both; `None` for every other text.
-pub fn wrong_sign(aspect: Aspect, typed: &str) -> Option<Text> {
+fn wrong_sign(aspect: Aspect, typed: &str) -> Option<Text> {
     let of = (PAGE_ASPECTS.into_iter())
         .filter(|a| typed.starts_with(a.default_sign()))
         .max_by_key(|a| a.default_sign().len())?;
@@ -56,6 +58,28 @@ pub fn wrong_sign(aspect: Aspect, typed: &str) -> Option<Text> {
             aspect.default_sign()
         )
     })
+}
+
+/// `typed` as the code of a node of `aspect`: the aspect's own sign (`+J-E-206`) is taken off, another aspect's sign is
+/// refused with a text naming both, and any sign left in the code (`+K1+K2`) is refused: a designation names one aspect,
+/// so it holds one sign.
+///
+/// # Errors
+///
+/// The refusal in words.
+pub fn node_code(aspect: Aspect, typed: &str) -> Result<String, Text> {
+    let typed = typed.trim();
+    if let Some(why) = wrong_sign(aspect, typed) {
+        return Err(why);
+    }
+    let code = typed.strip_prefix(aspect.default_sign()).unwrap_or(typed).trim();
+    let second = (PAGE_ASPECTS.into_iter().map(Aspect::default_sign))
+        .filter(|sign| code.contains(sign))
+        .max_by_key(|sign| sign.len());
+    match second {
+        Some(second) => Err(text!("typed-node-second-sign", typed, second)),
+        None => Ok(code.to_owned()),
+    }
 }
 
 /// The node of `aspect` that `text` names among `nodes` (each its ID and its printed designation), the one reader of a
@@ -108,6 +132,43 @@ pub(crate) fn named_node<'n>(
 }
 
 impl crate::Session {
+    /// The text typed for the row `path` of the records `of` of `kind`, as the row's parse rules take it. A structure
+    /// node is named as its designation shows it (`+FLD+BOX`), of which only the code (`BOX`) is its own: the levels
+    /// above it and its sign are taken off ([`node_code`]). Every other text is as it was typed.
+    ///
+    /// # Errors
+    ///
+    /// [`InputError::Invalid`] with the refusal of [`node_code`].
+    pub fn typed_for<'t>(
+        &self,
+        kind: &str,
+        path: &str,
+        of: &[Uuid],
+        text: &'t str,
+    ) -> Result<Cow<'t, str>, InputError> {
+        let q = self.query();
+        let node = (of.first())
+            .filter(|_| (kind, path) == ("structure_node", "code"))
+            .and_then(|id| q.structure_nodes().get(Id::from_uuid(*id)));
+        let Some((node, Open::Known(aspect))) = node.as_ref().map(|n| (n, n.aspect.clone())) else {
+            return Ok(Cow::Borrowed(text));
+        };
+        let above = node.parent.map(|p| q.get::<StructurePath>(p).designation());
+        let own = above
+            .and_then(|above| text.trim().strip_prefix(above.as_str()))
+            .filter(|own| own.starts_with(aspect.default_sign()))
+            .unwrap_or(text)
+            .trim();
+        // A code an import gave may hold a sign (`MA+UP`); left as it is, it is no new name.
+        let bare = own.strip_prefix(aspect.default_sign()).unwrap_or(own);
+        if bare == node.code.as_str() {
+            return Ok(Cow::Borrowed(bare));
+        }
+        node_code(aspect, own)
+            .map(Cow::Owned)
+            .map_err(InputError::Invalid)
+    }
+
     /// The structure node of `aspect` that a person typed as `text`: its ID, its whole designation, or its own code
     /// where one node alone has it. The one reader of a typed function or location.
     ///
