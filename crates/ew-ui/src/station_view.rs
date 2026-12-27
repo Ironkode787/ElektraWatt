@@ -1383,8 +1383,8 @@ fn table(
         for p in all {
             want[0] = want[0].max(measure(&p.slot, cell_font.clone()));
             want[1] = want[1].max(measure(&p.tag, cell_font.clone()));
-            if !p.part_number.is_empty() {
-                want[2] = want[2].max(measure(&p.part_number, cell_font.clone()) + t.space_5);
+            if !p.part.is_empty() {
+                want[2] = want[2].max(measure(&p.part, cell_font.clone()));
             }
             if !p.gives.is_empty() {
                 want[3] = want[3].max(measure(&p.gives, cell_font.clone()));
@@ -1403,6 +1403,9 @@ fn table(
             let last = want.len() - 1;
             if let Some(place) = &p.place {
                 want[last] = want[last].max(measure(place, cell_font.clone()));
+            } else if let Some(folio) = &p.page {
+                let page_label = strings::format(key!("rack-page"), &[folio]);
+                want[last] = want[last].max(measure(&page_label, cell_font.clone()));
             }
         }
         fitted_widths(width, t, columns, &want)
