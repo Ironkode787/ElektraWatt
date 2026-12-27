@@ -518,6 +518,9 @@ fn a_cross_section_that_reads_two_ways_is_said_to_where_nothing_asks() {
         ("In", "1,500 A", "1500 A or 1.5 A"),
         ("In", "1.500 kA", "1500 kA or 1.5 kA"),
         ("Voltage", "1,500 V", "1500 V or 1.5 V"),
+        // A prefix before the unit, which the one reading of the two cannot hold.
+        ("In", "1,500 mA", "1500 mA or 1.5 mA"),
+        ("In", "1.500 mA", "1500 mA or 1.5 mA"),
     ];
     let mut table = String::from("Maker;Article;Kind;Width;In;Voltage\n");
     for (i, (column, text, _)) in cells.iter().enumerate() {
@@ -550,6 +553,31 @@ fn a_cross_section_that_reads_two_ways_is_said_to_where_nothing_asks() {
             m.text.english(),
             format!("\u{201c}{text}\u{201d} can mean {both}. Type the one you mean.")
         );
+    }
+    // Every number of a cell that holds several is asked, and the one that reads two ways is quoted.
+    let table = "Maker;Article;Like;Further\nExample;T-1;EW-GEN-FIT-T-6;6 1.500\nExample;T-2;EW-GEN-FIT-T-6;1,500 6\n";
+    let input = ImportInput::new("fittings.csv", table.as_bytes().to_vec()).expect("an input");
+    let map = ColumnMap::new(
+        None,
+        [
+            ("manufacturer", "Maker"),
+            ("part_number", "Article"),
+            ("like", "Like"),
+            ("sections.fluid.fitting.further_tubes", "Further"),
+        ],
+    )
+    .expect("the map");
+    let set = s.table_set(&input, &map).expect("the set");
+    for (row, quoted) in set.rows.iter().zip(["1.500", "1,500 6"]) {
+        let SetStatus::Refused(SetRefusal::Field { why, .. }) = &row.status else {
+            panic!("{quoted} is refused: {row:?}");
+        };
+        let PartDraftError::Field(m) = why.as_ref() else {
+            panic!("{quoted}: {why:?}");
+        };
+        assert_eq!(m.text.key(), "refusal-input-two-readings", "{quoted}: {}", m.text.english());
+        let english = m.text.english();
+        assert!(english.starts_with(&format!("\u{201c}{quoted}\u{201d}")), "{english}");
     }
 }
 

@@ -269,18 +269,25 @@ pub(crate) fn asked(text: &str, comma: Option<bool>) -> Result<(), InputError> {
     one_reading(number_at_start(t), t, &Value::String, comma, comma)
 }
 
-/// [`InputError::Ambiguous`] for the number of a table file's cell that reads two ways: nobody typed it, so either mark
-/// can group thousands, and the two readings are written with the project's mark `comma` (doc 16 §6.3).
+/// [`InputError::Ambiguous`] for the first number of a table file's cell that reads two ways, quoted with what follows
+/// it: nobody typed it, so either mark can group thousands, and the two readings are written with the project's mark
+/// `comma` (doc 16 §6.3).
 pub(crate) fn asked_of_a_file(text: &str, comma: bool) -> Result<(), InputError> {
     let t = text.trim();
-    one_reading(number_at_start(t), t, &Value::String, None, Some(comma))
+    let part = |c: char| c.is_ascii_digit() || matches!(c, '.' | ',');
+    (t.match_indices(|c: char| c.is_ascii_digit()))
+        .filter(|(at, _)| !t[..*at].ends_with(part))
+        .try_for_each(|(at, _)| {
+            let from = &t[at - usize::from(t[..at].ends_with(['+', '-']))..];
+            one_reading(number_at_start(from), from, &Value::String, None, Some(comma))
+        })
 }
 
 /// The number at the start of `text`, before its unit.
 fn number_at_start(text: &str) -> &str {
-    let end = text
-        .find(|c: char| !(c.is_ascii_digit() || matches!(c, '.' | ',' | '+' | '-')))
-        .unwrap_or(text.len());
+    let end = (text.char_indices())
+        .find(|&(at, c)| !(c.is_ascii_digit() || matches!(c, '.' | ',') || at == 0 && matches!(c, '+' | '-')))
+        .map_or(text.len(), |(at, _)| at);
     &text[..end]
 }
 

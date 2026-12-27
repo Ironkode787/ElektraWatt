@@ -818,9 +818,9 @@ impl Session {
     }
 
     /// Types the cell `text` of a parts table into field `field` of `sheet`. Nobody typed a file's cell, so either mark
-    /// can group thousands, as for Import table… (doc 16 §6.3). Where the cell's number reads two ways and the field
-    /// takes it from a writer of one decimal mark and not of the other, it is refused with both readings, in the
-    /// project's mark.
+    /// can group thousands, as for Import table… (doc 16 §6.3). Where a number of the cell reads two ways and the field
+    /// does not take the cell from a writer of each decimal mark, it is refused with both readings, in the project's
+    /// mark.
     fn set_file_cell(&self, sheet: &mut PartSheet, field: &str, text: &str) -> Result<(), PartDraftError> {
         if let Err(two) = asked_of_a_file(text, self.decimal_comma()) {
             // Tried on a copy: the field's own reader says whether it reads a number there.
@@ -829,7 +829,7 @@ impl Session {
                 trial.comma = Some(comma);
                 self.set_draft_field(&mut trial, field, text).is_ok()
             });
-            if point != comma {
+            if !(point && comma) {
                 return Err(PartDraftError::Field(DraftMessage {
                     field: field.to_owned(),
                     text: two.why(text),
