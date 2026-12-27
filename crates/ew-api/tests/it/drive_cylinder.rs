@@ -1030,3 +1030,63 @@ fn a_spare_valve_does_not_follow_the_text_of_its_cylinder() {
         row.provenance
     );
 }
+
+/// On `ew.iso.cylinder-single-acting` without a function text, the cylinder's value stands clear of the cylinder's
+/// lower edge and of its port label at rank 0 (starter symbol layout).
+#[test]
+fn single_acting_cylinder_value_stands_clear_of_its_edge() {
+    let mut s = common::sample();
+    let q3 = device(&s, SPARE);
+    let cylinder = own_part(&mut s, "EW-GEN-CYL-2", "OWN-SA-1", 40);
+    let cmd = DriveValve {
+        function: None,
+        ..drive(q3, Some(cylinder))
+    };
+    let any = s.drive_command(cmd).expect("composed");
+    run(&mut s, &any.name, any.params);
+    let cyl = {
+        let q = s.query();
+        made_of(&q, cylinder)[0]
+    };
+    let rep_id = {
+        let q = s.query();
+        (*q.get::<ew_derive::MainRep>(cyl)).expect("cylinder rep")
+    };
+    run(&mut s, "rep.texts_reset", json!({"reps": [rep_id.to_string()]}));
+    let draft = s.page_draft("201").expect("page 201 draft");
+    let part = draft
+        .parts
+        .iter()
+        .find(|p| p.id.0 == rep_id.as_uuid())
+        .expect("cylinder part in draft");
+    let body = part.bounds();
+    let settled = ew_drafting::settle_labels(&draft);
+    let value = settled
+        .iter()
+        .find_map(|st| {
+            let l = draft.labels.iter().find(|l| l.id == st.id)?;
+            (matches!(l.owner, ew_drafting::Owner::Part(p) if p.0 == rep_id.as_uuid()) && l.overfull)
+                .then_some((st.rect, st.rank))
+        })
+        .expect("value label on cylinder");
+    let pin = settled
+        .iter()
+        .find_map(|st| {
+            let l = draft.labels.iter().find(|l| l.id == st.id)?;
+            (matches!(l.owner, ew_drafting::Owner::Part(p) if p.0 == rep_id.as_uuid())
+                && matches!(l.kind, ew_drafting::LabelKind::PinNumber(_)))
+            .then_some(st.rect)
+        })
+        .expect("port label on cylinder");
+    // The barrel runs from y = 5 mm to y = 11 mm in symbol coordinates (6 mm = 24 drafting ticks).
+    let barrel_bottom = body.y0 + 24;
+    assert_eq!(value.1, 0, "value moved from its slot: {value:?}, pin={pin:?}");
+    assert!(
+        value.0.y0 > barrel_bottom,
+        "value stands on or above barrel bottom {barrel_bottom}: {value:?}"
+    );
+    assert!(
+        value.0.x0 > pin.x1,
+        "value overlaps port label {pin:?}: {value:?}"
+    );
+}

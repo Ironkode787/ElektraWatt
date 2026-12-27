@@ -165,7 +165,6 @@ mend.
 - FT-2745 `ew-commands` (second review pass, cabinet): Place cable glands can put a gland on a hole made by hand; only EW-LAY-012 says so afterwards.
 - FT-2748 `ew-commands` (second review pass, texts): A move's count of new faults is the page's net change, so a new fault goes unsaid when an old one leaves with the moved symbol.
 - FT-2750 `ew-viewmodel` (second review pass, texts): A pin's name inside a box device offers no Hide text.
-- FT-2751 `content` (second review pass, pneumatics): On `ew.iso.cylinder-single-acting` without a function text the value stands on the cylinder's lower edge, and the layout count does not see it.
 - FT-2753 `ew-reports` (second review pass, pneumatics): The parts list counts a closure's part on a port that also has a line (an older or scripted file), while the page and the tube list call the port open.
 - FT-2755 `ew-viewmodel` (second review pass, pneumatics): Undo and Redo of Propose fittings with plugs, of Plug ports and of Set spare read "Fix all of a kind".
 - FT-2756 `xtask` (second review pass, development tools): `gen` builds the guide's pages before it writes the schemas, so after a schema change the record's page comes only with the second `gen`; a new record kind would leave `SUMMARY.md` stale the same way.

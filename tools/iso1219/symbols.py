@@ -466,9 +466,10 @@ def components():
          ftext=((10, 13), 'middle_left'), anchor=(4, 12), links={'rod': (5, 24)},
          extra={('cp', 0): ((-1, 5), 'top_right'), ('cp', 1): ((-1, 17), 'top_right')})
     # Single-acting, spring return: lying (x 2 to 20, y 5 to 11), the port under the cap end.
+    # Place function text clear of the port label at (5, 17) so an overfull value is not pushed onto the barrel edge.
     comp('ew.iso.cylinder-single-acting', [rect(2, 5, 20, 11), line(8, 5, 8, 11), line(8, 8, 23, 8),
                                            zigzag_h(9, 8, 6), line(4, 11, 4, 14)],
-         {0: ((4, 16), 'down')}, tag=((2, 4), 'bottom_left'), ftext=((6, 13), 'top_left'))
+         {0: ((4, 16), 'down')}, tag=((2, 4), 'bottom_left'), ftext=((10, 13), 'top_left'))
 
 
 

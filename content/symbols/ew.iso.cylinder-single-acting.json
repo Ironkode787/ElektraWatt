@@ -4,7 +4,7 @@
   "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
   "item_id": "2ea93f5a-5dc9-5509-87a0-bf944fa2fa14",
   "version": "0.2.0",
-  "sha256": "sha256:ecbecc84bcdd63feea3e71322fb1662d1ea7b9e10e790c3ef24b02f079d9b150",
+  "sha256": "sha256:6a651e8b49e5fa631d44653f2aa40b1d01fff138ab3f88dd9b8579392811d6cc",
   "meta": {
     "key": "ew.iso.cylinder-single-acting",
     "licence": "CC-BY-SA-4.0",
@@ -174,7 +174,7 @@
     {
       "kind": "function_text",
       "pos": [
-        6000000,
+        10000000,
         13000000
       ],
       "align": "top_left",
