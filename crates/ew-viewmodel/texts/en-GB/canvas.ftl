@@ -380,8 +380,8 @@ label-paste-other = { $p0 ->
        *[other] { $p0 } other items
     }
 label-paste-dropped = { $p0 ->
-        [one] 1 wire left out: its other end was not copied.
-       *[other] { $p0 } wires left out: their other end was not copied.
+        [one] 1 wire left out because its other end was not copied.
+       *[other] { $p0 } wires left out because their other end was not copied.
     }
 tool-paste = Paste
 hint-paste = Click or { $p0 } to paste. { $p1 } ends.

@@ -180,9 +180,9 @@ fn a_count_of_one_reads_in_the_singular() {
         // The paste ghost's dropped connections, the open banner's findings, the approval's waivers.
         (
             count_key!("label-paste-dropped"),
-            "1 wire left out: its other end was not copied.",
-            "1 draad weggelaten: het andere eind was niet gekopieerd.",
-            "2 wires left out: their other end was not copied.",
+            "1 wire left out because its other end was not copied.",
+            "1 draad weggelaten omdat het andere eind niet was gekopieerd.",
+            "2 wires left out because their other end was not copied.",
         ),
         (
             count_key!("banner-findings"),

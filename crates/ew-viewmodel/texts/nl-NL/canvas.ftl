@@ -346,8 +346,8 @@ label-paste-other = { $p0 ->
        *[other] { $p0 } andere elementen
     }
 label-paste-dropped = { $p0 ->
-        [one] 1 draad weggelaten: het andere eind was niet gekopieerd.
-       *[other] { $p0 } draden weggelaten: hun andere eind was niet gekopieerd.
+        [one] 1 draad weggelaten omdat het andere eind niet was gekopieerd.
+       *[other] { $p0 } draden weggelaten omdat hun andere eind niet was gekopieerd.
     }
 tool-paste = Plakken
 hint-paste = Klik of { $p0 } om te plakken. { $p1 } stopt.
