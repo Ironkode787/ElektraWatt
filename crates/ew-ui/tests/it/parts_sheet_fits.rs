@@ -372,7 +372,7 @@ fn every_table_stays_in_its_column_at_2560() {
             [
                 "On the schematic",
                 "Connection points",
-                "Accessories and variants",
+                "Related parts",
                 "In the cabinet",
             ]
             .contains(&label.as_str())
@@ -412,12 +412,12 @@ fn clicking_a_late_contents_link_scrolls_its_group_to_the_top() {
             .any(|(l, _)| l == "About section" || l == "About"),
         "a new part has no About"
     );
-    press(&mut d, "Accessories and variants section");
+    press(&mut d, "Related parts section");
     d.settle();
     let (_, last_y) = d
         .labels()
         .into_iter()
-        .rfind(|(l, _)| l == "Accessories and variants")
+        .rfind(|(l, _)| l == "Related parts")
         .expect("the last heading visible after clicking its Contents link");
     assert!(
         last_y.1 <= sheet_top.1 + 48,

@@ -423,10 +423,10 @@ replace-added-devices = { $count ->
         [one] 1 apparaat
        *[many] { $n } apparaten
     }
-replace-added-named = Het staat bij { $p0 } onder Toebehoren en varianten.
+replace-added-named = Het staat bij { $p0 } onder Verwante artikelen.
 replace-added-unnamed = Het is handmatig toegevoegd en staat ook niet bij { $p0 }. Controleer of het past.
-replace-added-came-with = Het staat bij { $p0 } onder Toebehoren en varianten, maar niet bij { $p1 }.
-replace-added-came-with-check = Het staat bij { $p0 } onder Toebehoren en varianten, maar niet bij { $p1 }. Controleer of het past.
+replace-added-came-with = Het staat bij { $p0 } onder Verwante artikelen, maar niet bij { $p1 }.
+replace-added-came-with-check = Het staat bij { $p0 } onder Verwante artikelen, maar niet bij { $p1 }. Controleer of het past.
 replace-added-held-drawn = Op { $p2 } staat { $p1 } van { $p0 }. Verwijder eerst dat symbool.
 replace-added-held-wired = Op { $p1 } van { $p0 } zit { $p2 }. Verwijder dat eerst.
 replace-added-held-more = { $count ->

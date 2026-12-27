@@ -444,10 +444,10 @@ replace-added-devices = { $count ->
         [one] 1 device
        *[many] { $n } devices
     }
-replace-added-named = It is listed under Accessories and variants for { $p0 }.
+replace-added-named = It is listed under Related parts for { $p0 }.
 replace-added-unnamed = It was added manually and is not listed for { $p0 } either. Check that it fits.
-replace-added-came-with = It is listed under Accessories and variants for { $p0 }, but not for { $p1 }.
-replace-added-came-with-check = It is listed under Accessories and variants for { $p0 }, but not for { $p1 }. Check that it fits.
+replace-added-came-with = It is listed under Related parts for { $p0 }, but not for { $p1 }.
+replace-added-came-with-check = It is listed under Related parts for { $p0 }, but not for { $p1 }. Check that it fits.
 replace-added-held-drawn = { $p0 }'s { $p1 } is drawn at { $p2 }. Delete that symbol first.
 replace-added-held-wired = { $p0 }'s { $p1 } has { $p2 } on it. Remove that first.
 replace-added-held-more = { $count ->

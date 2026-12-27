@@ -197,7 +197,7 @@ changed rows as changes. A table imported as it was exported brings every row as
 Start from **Terminal** and choose its **Levels** (1 to 3). The Levels grid shows a row per level with its deck and
 its clamps, a on side 1 and b on side 2: you type no clamp names. On the strip the levels are numbered on: a block of
 three is 1, 2, 3, the next 4, 5, 6, and a wire end prints the level and the clamp, such as -X1:2/a. The end plate and
-the end bracket a terminal comes with go under **Accessories and variants**; an end plate, a cover or an end bracket of your own
+the end bracket a terminal comes with go under **Related parts**; an end plate, a cover or an end bracket of your own
 starts from **End bracket or accessory**, and you choose it on the strip's rows in the Terminal strips table.
 
 ## A pneumatic part

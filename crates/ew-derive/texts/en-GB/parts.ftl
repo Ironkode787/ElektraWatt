@@ -26,7 +26,7 @@ part-group-tube = Tube
 part-group-plc = PLC
 part-group-ports = Network ports
 part-group-technical = Technical data
-part-group-goes-with = Accessories and variants
+part-group-goes-with = Related parts
 part-group-about = About
 
 ## Identity
@@ -472,7 +472,7 @@ part-tech-rated-residual-current = Rated residual current
 part-tech-rated-voltage = Rated voltage
 part-tech-setpoint = Setpoint
 
-## Accessories and variants
+## Related parts
 
 part-field-lead-moulded = Cable moulded on
 part-field-lead-moulded-in = cable moulded on

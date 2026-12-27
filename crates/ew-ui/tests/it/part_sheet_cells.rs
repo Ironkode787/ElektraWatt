@@ -288,7 +288,7 @@ fn a_cell_that_cuts_its_text_says_it_whole_in_its_tooltip() {
         dispatch(&mut h, "parts.field", json!({"field": field, "value": value}));
     }
     settle(&mut h);
-    h.get_by_label("Accessories and variants section").click();
+    h.get_by_label("Related parts section").click();
     settle(&mut h);
     let (short, cut) = ("Name of the variant 1", "Description 1");
     let at = |h: &Harness<'_, App>, cell: &str| h.get_by_label(cell).rect().center();

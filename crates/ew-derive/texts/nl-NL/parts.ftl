@@ -15,7 +15,7 @@ part-group-rail = Rail
 part-group-duct = Kabelgoot
 part-group-cable = Kabel
 part-group-wire = Draad
-part-group-ferrule = Adereindhuls of kabelschoen
+part-group-ferrule = Huls of kabelschoen
 part-group-marker = Merker
 part-group-gland = Kabelwartel
 part-group-valve = Pneumatiek
@@ -24,7 +24,7 @@ part-group-tube = Slang
 part-group-plc = PLC
 part-group-ports = Netwerkpoorten
 part-group-technical = Technische gegevens
-part-group-goes-with = Toebehoren en varianten
+part-group-goes-with = Verwante artikelen
 part-group-about = Over
 
 ## Identiteit
@@ -468,7 +468,7 @@ part-tech-rated-residual-current = Nominale aanspreekstroom
 part-tech-rated-voltage = Nominale spanning
 part-tech-setpoint = Instelwaarde
 
-## Toebehoren en varianten
+## Verwante artikelen
 
 part-field-lead-moulded = Kabel aangespoten
 part-field-lead-moulded-in = kabel aangespoten
