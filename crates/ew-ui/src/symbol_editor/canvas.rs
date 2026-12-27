@@ -667,20 +667,6 @@ impl EditorView {
                         "symbol.cp",
                         json!({"x": p[0], "y": p[1], "designation": self.designation, "direction": direction}),
                     );
-                    // Advance to the next unplaced starter pin (or next number), so a row of points is clicked without typing.
-                    let cur = self.designation.trim();
-                    if editor.draft.function_ref.is_some()
-                        && editor
-                            .draft
-                            .function
-                            .cps
-                            .iter()
-                            .any(|p| p.designation.as_str() == cur)
-                    {
-                        self.designation = super::next_cp_designation(editor, Some(cur));
-                    } else if let Ok(n) = cur.parse::<u32>() {
-                        self.designation = (n + 1).to_string();
-                    }
                 }
                 "slot" => {
                     let kind = match self.slot_kind.strip_prefix("cp:").map(str::parse::<u16>) {

@@ -391,6 +391,49 @@ fn the_pin_tool_proposes_a_number_on_a_new_drawing() {
     h.state_mut().shell_mut().shutdown();
 }
 
+/// After a point the Pin tool proposes what the pins as they stand give, never a number one of them has: a 3 typed
+/// among 1, 2 and 5 is followed by 6, then 7.
+#[test]
+fn the_pin_tool_proposes_no_number_a_pin_has() {
+    let tmp = Tmp::new();
+    let mut h = support::on_sample(&tmp, "101");
+    dispatch(&mut h, "parts.open", json!({}));
+    dispatch(&mut h, "parts.new_symbol", json!({}));
+    let what = json!({"field": "symbol.what", "value": "box"});
+    dispatch(&mut h, "parts.field", what);
+    for (y, number) in [(4, "1"), (8, "2"), (12, "5")] {
+        let pin = json!({"x": 0, "y": y, "designation": number, "direction": "left"});
+        dispatch(&mut h, "symbol.cp", pin);
+    }
+    dispatch(&mut h, "symbol.tool", json!({"tool": "cp"}));
+    settle(&mut h);
+    h.get_by_role_and_label(Role::TextInput, "Designation").click();
+    settle(&mut h);
+    h.key_press_modifiers(Modifiers::COMMAND, egui::Key::A);
+    h.event(egui::Event::Text("3".to_owned()));
+    settle(&mut h);
+    let canvas = h.get_by_label_contains("Drawing of").rect().center();
+    for x in [-150.0, 80.0, 150.0] {
+        let at = canvas + egui::vec2(x, -80.0);
+        h.event(egui::Event::PointerMoved(at));
+        for pressed in [true, false] {
+            h.event(egui::Event::PointerButton {
+                pos: at,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            });
+        }
+        settle(&mut h);
+    }
+    let editor = h.state_mut().shell_mut().symbol_editor().unwrap();
+    let numbers: Vec<String> = (editor.draft.function.cps.iter())
+        .map(|p| p.designation.to_string())
+        .collect();
+    assert_eq!(numbers, ["1", "2", "5", "3", "6", "7"]);
+    h.state_mut().shell_mut().shutdown();
+}
+
 fn right_click(at: (i64, i64)) -> Input {
     Input::Click {
         at,

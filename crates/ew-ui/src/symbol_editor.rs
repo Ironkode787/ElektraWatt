@@ -50,6 +50,8 @@ pub(crate) struct EditorView {
     generation: Option<u64>,
     /// The model's tool last seen: a change drops what the tool before held half done.
     seen_tool: &'static str,
+    /// The pins' designations and the number of points placed, last seen: a change proposes a designation anew.
+    pins: (Vec<String>, usize),
     zoom: f32,
     pan: Vec2,
     manual_view: bool,
@@ -195,24 +197,18 @@ fn bar_command(
 // Layout helpers stacked_pair and bar_divider live in crate::command_bar.
 
 /// The next free connection point designation for `editor`: the first unplaced pin of a starter
-/// function (skipping `skip`, e.g. the designation just placed on this frame), else the number after the highest of the
-/// pins and `skip`, as a part's pins are numbered ([`ew_viewmodel::ew_api::next_terminal_number`]).
-pub(super) fn next_cp_designation(editor: &SymbolEditor, skip: Option<&str>) -> String {
+/// function, else the number after the highest of the pins, as a part's pins are numbered
+/// ([`ew_viewmodel::ew_api::next_terminal_number`]).
+fn next_cp_designation(editor: &SymbolEditor) -> String {
     if editor.draft.function_ref.is_some() {
         let placed: std::collections::BTreeSet<u16> =
             editor.draft.symbol.cps.iter().map(|c| c.fn_cp).collect();
-        if let Some(next) = editor
-            .draft
-            .function
-            .cps
-            .iter()
-            .find(|p| !placed.contains(&p.idx) && skip != Some(p.designation.as_str()))
-        {
+        if let Some(next) = (editor.draft.function.cps.iter()).find(|p| !placed.contains(&p.idx)) {
             return next.designation.to_string();
         }
     }
     let used = (editor.draft.function.cps.iter()).map(|p| p.designation.as_str());
-    ew_viewmodel::ew_api::next_terminal_number(used.chain(skip.map(str::trim)))
+    ew_viewmodel::ew_api::next_terminal_number(used)
 }
 
 impl EditorView {
@@ -228,14 +224,22 @@ impl EditorView {
                 ..Default::default()
             };
         }
-        if self.seen_tool != editor.tool {
+        let new_tool = self.seen_tool != editor.tool;
+        if new_tool {
             self.seen_tool = editor.tool;
             self.drop_gesture();
-            // The Connection point tool starts at the next free designation.
-            if editor.tool == "cp" {
-                self.designation = next_cp_designation(editor, None);
-            }
         }
+        // The Connection point tool proposes the next free designation of the pins as they stand.
+        let pins = (
+            (editor.draft.function.cps.iter())
+                .map(|p| p.designation.to_string())
+                .collect(),
+            editor.draft.symbol.cps.len(),
+        );
+        if editor.tool == "cp" && (new_tool || self.pins != pins) {
+            self.designation = next_cp_designation(editor);
+        }
+        self.pins = pins;
     }
 
     fn tool_cmd(
