@@ -425,6 +425,8 @@ pub struct TableCp {
     /// The derived name of its potential, and whether that name is a fallback: the potential of its node, so that a bare
     /// clamp has that of the clamp joined with it. `None` where nothing reaches either.
     pub potential: Option<TablePotential>,
+    /// What its part says it carries (its pin's, else its definition's); `None` where neither says.
+    pub carries: Option<PotentialType>,
     /// What it is on, the same for every point that is one with it, reached by a wire or not: two points with one node
     /// can hold one conductor only.
     pub node: Uuid,
@@ -804,6 +806,11 @@ impl PageTables {
                 dir,
                 connections,
                 potential,
+                carries: q
+                    .get::<ew_derive::FunctionCps>(function)
+                    .iter()
+                    .find(|c| c.idx == idx)
+                    .and_then(|c| c.potential_role.clone()),
                 node: crate::output::potential_edit::node_of(q, CpRef::new(function, idx)),
                 taken: wires_of(q, function).iter().any(|(i, _)| *i == idx),
                 infeed: side.is_some()

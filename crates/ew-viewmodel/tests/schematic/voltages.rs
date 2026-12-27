@@ -519,6 +519,54 @@ fn a_placement_asks_a_free_points_own_name() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
+/// A placement asks what a free pin carries where its name says nothing: a `+` terminal joins no free pin that
+/// carries 0 V or N, and joins one that carries L+ or nothing.
+#[test]
+fn a_placement_asks_what_a_free_pin_carries() {
+    let tmp = Tmp::new("voltage-free-pin-carries");
+    let mut s = with_parts(&tmp);
+    // A box of his own: pins 1 to 4 on top, the others below.
+    let case = Case {
+        says: "a box of pins",
+        of: None,
+        pins: &[
+            ("1", "m", ""),
+            ("2", "n", ""),
+            ("3", "l_plus", ""),
+            ("4", "", ""),
+            ("5", "", ""),
+            ("6", "", ""),
+            ("7", "", ""),
+            ("8", "", ""),
+        ],
+        output_voltage: "",
+        returns: &[],
+        finding: "",
+    };
+    make(&mut s, &case, "CARRIES");
+    let plus = json!({"designation": "+", "count": 1, "strip": "-?X?", "part": "EW-GEN-TRM-1"});
+    let mut joined = Vec::new();
+    for (at, pin) in [(12, "1"), (28, "2"), (44, "3"), (60, "4")] {
+        let tag = place(&mut s, &json!({"part": "CARRIES"}), (at, 30));
+        let free = |s: &ShellModel| {
+            let cps = tables(s).cps.clone();
+            let label = format!("{tag}:{pin}");
+            cps.into_iter().find(|c| c.label == label).expect("the pin")
+        };
+        let below = free(&s).at;
+        let above = (below.0, below.1 - 6 * tables(&s).grid.0);
+        done(&mut s, "strip.new", json!({"letter": "X"}));
+        done(&mut s, "tool.place", json!({}));
+        done(&mut s, "place.pick", plus.clone());
+        cursor(&mut s, above);
+        done(&mut s, "canvas.activate", json!({}));
+        done(&mut s, "tool.select", json!({}));
+        joined.push((pin, !free(&s).connections.is_empty()));
+    }
+    assert_eq!(joined, [("1", false), ("2", false), ("3", true), ("4", true)]);
+    s.shutdown();
+}
+
 /// What joins the two places.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Join {

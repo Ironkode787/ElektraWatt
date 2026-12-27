@@ -14,9 +14,10 @@
 //! the v5 ID, which follows the minted function ID). A fluid port's hit is a fluid port and an electrical CP's an
 //! electrical CP, so on a fluid page autoconnect joins fluid ports with a fluid line; a contact's point (a
 //! switch, a push-button, a sensor) never takes a PLC output's pin, and a point that names a conductor (`N`, `PE`, `L1`,
-//! `0V`, a supply's `+`) never takes a point of another one, by that one's potential's type, else its name, else the
-//! point's own name ([`role_compatible`](ew_api::output::role_compatible)), nor do a terminal's two sides join two
-//! potentials of different names (a sensor joined to an output, a neutral to a phase); a valve's working port
+//! `0V`, a supply's `+`) never takes a point of another one, by that one's potential's type, else what its part says it
+//! carries, else its potential's name, else its own name ([`role_compatible`](ew_api::output::role_compatible)), nor
+//! do a terminal's two sides join two potentials of different names (a sensor joined to an output, a neutral to a
+//! phase); a valve's working port
 //! never takes another valve's exhaust port as a hit, nor the other way round (EW-FL-012's conflict:
 //! two valves stacked had their exhausts joined to the working ports), and an in-line fitting's port (a flow
 //! control, a check valve, a coupling: `ew_derive::is_fitting`) never takes another fitting's (four flow controls set side
@@ -452,7 +453,7 @@ fn own_name<'a>(q: &'a TableCp, tables: &'a PageTables) -> &'a str {
 
 /// Whether a ghost CP designated `designation` would join the page's CP `q` of another conductor (a placement must not
 /// join a neutral pin to a phase because they stand near): the designation stands for a conductor ([`conductor`]), and
-/// the type of `q`'s potential, else its name, for one that does not go with it
+/// the type of `q`'s potential, else what `q`'s part says it carries, else its name, for one that does not go with it
 /// ([`role_compatible`](ew_api::output::role_compatible)). A signal's or an open type is no conductor's. Where nobody
 /// named the potential, or nothing reaches the point yet, the point's own name says what it will carry ([`own_name`]).
 fn other_conductor(designation: &str, q: &TableCp, tables: &PageTables) -> bool {
@@ -468,8 +469,17 @@ fn other_conductor(designation: &str, q: &TableCp, tables: &PageTables) -> bool 
     {
         return false;
     }
+    // A signal's or an open Carries names no conductor, as such a type names none: the name is asked then.
+    let carries = q.carries.clone().filter(|c| {
+        !matches!(
+            c,
+            PotentialType::Signal | PotentialType::Undefined | PotentialType::Unknown(_)
+        )
+    });
     let there = match ptype {
-        None | Some(PotentialType::Signal | PotentialType::Undefined) => conductor(name).or(ptype),
+        None | Some(PotentialType::Signal | PotentialType::Undefined) => {
+            carries.or_else(|| conductor(name)).or(ptype)
+        }
         said => said,
     };
     matches!(
@@ -707,6 +717,7 @@ mod tests {
             dir: Some(dir),
             connections: Vec::new(),
             potential: None,
+            carries: None,
             node: uuid(0x100 + n),
             taken: false,
             side: None,
