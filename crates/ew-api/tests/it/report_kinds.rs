@@ -688,10 +688,7 @@ fn a_core_that_closes_a_ring_has_its_ends_and_is_named() {
     assert_eq!(core_ends(&s, "-104W1", "GY"), brown);
     assert_eq!(core_ends(&s, "-104W1", "GNYE").0, "spare");
     let ring = messages(&s, "EW-POT-012");
-    assert!(
-        ring.iter().any(|m| m.contains("-104W1 GY")),
-        "{ring:?}"
-    );
+    assert!(ring.iter().any(|m| m.contains("-104W1 GY")), "{ring:?}");
 }
 
 /// A shield drawn beside the protective conductor, between the same two points, is a second conductor and no ring: the
@@ -714,7 +711,9 @@ fn a_shield_beside_the_protective_conductor_is_a_wire_of_its_own() {
     let strip = s.resolve_reference("-X1031").expect("-X1031");
     let q = s.query();
     let rows = project_rows(&q, &ReportKind::TerminalDiagram, Some(strip)).expect("the strip's diagram");
-    let texts: Vec<String> = (0..rows.rows.len()).flat_map(|i| row_texts(&q, &rows, i)).collect();
+    let texts: Vec<String> = (0..rows.rows.len())
+        .flat_map(|i| row_texts(&q, &rows, i))
+        .collect();
     for via in ["via -103W1 GNYE", "via -103W1 SHIELD"] {
         assert!(texts.iter().any(|t| t.contains(via)), "{via}: {texts:?}");
     }
@@ -732,7 +731,7 @@ fn a_core_is_named_the_same_in_messages_and_lists() {
     assert!(wire_numbers(&s).iter().any(|n| n == "-103W1 BN"));
     let colour = messages(&s, "EW-CORE-031");
     assert!(
-        colour.iter().any(|m| m.starts_with("core -103W1 BN has")),
+        colour.iter().any(|m| m.contains(" of core -103W1 BN is not valid.")),
         "{colour:?}"
     );
 }
