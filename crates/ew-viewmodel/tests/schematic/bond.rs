@@ -307,8 +307,8 @@ fn said(shell: &ShellModel) -> String {
 }
 
 /// What the program says of a bond whose wire no longer joins its two ends.
-const GONE: &str = "no longer connects them, so the bond is removed, and if the check reports a missing bond you can choose \
-                    Bond on the wire that now connects the two potentials";
+const GONE: &str =
+    "is removed because its wire no longer connects them, and Check project shows whether one is missing";
 
 /// Delete on the bond's wire takes the bond with it, one Undo brings the same bond back, and the wire drawn again and
 /// declared is the one bond (the Potential Overview printed the first beside it, and EW-POT-002 counted two).

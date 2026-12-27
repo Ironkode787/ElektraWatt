@@ -1545,9 +1545,10 @@ fn bond_on_w(e: &mut Engine) -> Id<Bond> {
 
 /// Whether a notice of `notices` says that a bond is gone.
 fn says_bond_is_gone(notices: &[ew_l10n::Text]) -> bool {
-    notices
-        .iter()
-        .any(|n| n.english().contains("so the bond is removed"))
+    notices.iter().any(|n| {
+        n.english()
+            .contains("is removed because its wire no longer connects them")
+    })
 }
 
 /// A bond's wire runs between the bond's two ends (`bond.create` refuses another). A wire drawn onto that wire after

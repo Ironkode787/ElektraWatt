@@ -511,7 +511,7 @@ record stands without its wire (`via`), and the records of the project are its b
 
 | Case, by what a person does | The Potential Overview and the check | Said |
 |---|---|---|
-| Delete the wire of the sample's bond; Undo | no bond row and no finding of a bond; the same bond again | nothing |
+| Delete the wire of the sample's bond; Undo | no bond row and no finding of a bond; the same bond again | S1 |
 | Delete it, draw it again, choose Bond | EW-POT-001 asks for the bond until it is chosen; then one row, no EW-POT-002 | |
 | Choose Bond again on that wire, with another kind | one row, of the new kind | |
 | Cut the wire: a wire drawn onto it, a terminal placed on it | no declared bond; EW-POT-001 where 0 V and PE are now one potential | S1 |
@@ -520,10 +520,9 @@ record stands without its wire (`via`), and the records of the project are its b
 | Name two points for Bond that no single wire of the page joins | nothing is made | S2 |
 | Open an older project with a leftover record | its row and its EW-POT-002 are gone, and the bonds after it move up a number | a release note line |
 
-S1: "the wire between { a } and { b } was a bond and joins them no more, so the bond is gone; if the check asks for one,
-choose Bond on the wire that joins the two potentials now" / "de draad tussen { a } en { b } was een potentiaalverbinding
-en verbindt die twee niet meer, dus de potentiaalverbinding is weg; vraagt de controle erom, kies dan
-Potentiaalverbinding op de draad die de twee potentialen nu verbindt". S2: "A bond is a wire: draw one wire between { a }
+S1, short enough to stand whole in its toast: "the bond between { a } and { b } is removed because its wire no longer
+connects them, and Check project shows whether one is missing" / "de potentiaalverbinding tussen { a } en { b } is
+verwijderd omdat de draad ze niet meer verbindt, en met Project controleren ziet u of er een ontbreekt". S2: "A bond is a wire: draw one wire between { a }
 and { b } and choose Bond on it" / "Een potentiaalverbinding is een draad: teken één draad tussen { a } en { b } en kies
 daarop Potentiaalverbinding".
 

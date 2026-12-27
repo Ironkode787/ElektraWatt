@@ -703,6 +703,36 @@ fn a_greyed_commands_toast_title_stands_whole() {
     h.state_mut().shell_mut().shutdown();
 }
 
+/// The toast of a bond removed with its wire stands whole at 1920 × 1080, in English and in Dutch. Its sentence was cut
+/// after the fourth row, before it said the rest.
+#[test]
+fn the_toast_of_a_removed_bond_stands_whole() {
+    let tmp = Tmp::new();
+    let dir = tmp.sample("s.ew");
+    let mut h = harness(&tmp, Scripted::default(), Some(dir));
+    h.set_size(egui::Vec2::new(1920.0, 1080.0));
+    settle(&mut h);
+    support::wait_for_page(&mut h);
+    dispatch(&mut h, "page.goto", json!({"folio": "102"}));
+    settle(&mut h);
+    for language in ["en", "nl"] {
+        dispatch(&mut h, "view.language", json!({"value": language}));
+        dispatch(&mut h, "select.set", json!({"refs": ["wire:-X1021:8/b -> PE"]}));
+        dispatch(&mut h, "edit.delete_selection", json!({}));
+        settle(&mut h);
+        let galleys: Vec<_> = support::texts(&h).into_iter().map(|t| t.galley).collect();
+        let said: Vec<_> = galleys.iter().filter(|g| g.text().contains("PE:1")).collect();
+        assert!(!said.is_empty(), "{language}: the toast");
+        for g in said {
+            assert!(!g.elided, "{language}, cut: {}", g.text());
+        }
+        dispatch(&mut h, "edit.undo", json!({}));
+        settle(&mut h);
+    }
+    dispatch(&mut h, "view.language", json!({"value": "en"}));
+    h.state_mut().shell_mut().shutdown();
+}
+
 /// A persona run: toasts that stayed covered the sheet (Delete's stayed, as a warning, until the next command
 /// committed). A toast's tone says what happened: the Delete's toast, with its Undo, goes at 8 s as any other, and the
 /// notifications list of the status bar's bell keeps it, its Undo usable there.

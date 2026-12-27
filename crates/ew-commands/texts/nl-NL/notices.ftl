@@ -9,7 +9,7 @@
 notice-words-and = { $p0 } en { $p1 }
 notice-none = geen
 notice-nothing = niets
-notice-lost-bond-gone = de draad tussen { $p0 } en { $p1 } was een potentiaalverbinding maar verbindt die twee niet meer, dus de potentiaalverbinding is verwijderd en als de controle er een mist, kunt u Potentiaalverbinding kiezen op de draad die de twee potentialen nu verbindt
+notice-lost-bond-gone = de potentiaalverbinding tussen { $p0 } en { $p1 } is verwijderd omdat de draad ze niet meer verbindt, en met Project controleren ziet u of er een ontbreekt
 notice-box-cp-to-vertex = aansluitpunt { $p0 } is verplaatst naar het eerste hoekpunt van rand { $p1 }, die niet horizontaal of verticaal is
 notice-box-cp-edge-gone = aansluitpunt { $p0 } is verplaatst naar rand { $p1 } omdat rand { $p2 } niet meer bestaat
 notice-box-cp-off-edge = aansluitpunt { $p0 } is verplaatst naar rand { $p1 } omdat het niet op een rand van de omtrek lag

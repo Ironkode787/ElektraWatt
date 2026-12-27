@@ -156,5 +156,6 @@ change here.
 - api-break: A headless UI script can no longer send `image.pick`, `box.grip` or `toast.undo`, which no button, key or menu offered. Choose an image with `image.file`, drag a box grip with the pointer and undo with `edit.undo`. `first_run.set` and `settings.set` no longer take `update_check`. An older settings file that holds it still opens.
 - text-change: The Image tool's hint asks for an image file. It asked for an image from the project, which nothing in the window could choose.
 - behaviour-change: Deleting the wire of a bond, or a device at one of its ends, now says that the bond is removed with it. The bond went without a word.
+- behaviour-change: Deleting the wire of a bond, or a device at one of its ends, now says that the bond is removed with it. The bond went without a word. The message is shorter and stands whole.
 - behaviour-change: EW-CORE-032 also finds a cable that lacks a core of its part or has a core without the part's cross-section, and has a quick fix that gives the cable the cores of its part. `part.assign` of the part a cable has already does the same; it did nothing.
 - behaviour-change: A supply plate of your own that has a valve but no coil, dropped on a valve terminal, joins it as the supply. It took a valve position.
