@@ -554,3 +554,17 @@ fn tag_place(i: &Imported, id: u32) -> Option<(Pt2, Option<ew_mltext::Ident>)> {
         symbol.text_slots[usize::from(tag.slot)].style.clone(),
     ))
 }
+
+/// A label of several levels is lettered by its last: a mark labelled `-A1-W1` heads a cable, as `-1W1` does.
+#[test]
+fn a_cable_mark_labelled_below_another_device_makes_its_cable() {
+    let project = bound_project().replace("-1W1", "-A1-W1");
+    let i = import_qet_file(&qet_folder("ew-qet-bound-levels", "bound.qet", &project, ""));
+    let cables: Vec<&Device> = records(&i, |r| match r {
+        Record::Device(d) if d.aspects.cable.is_some() => Some(d),
+        _ => None,
+    });
+    assert_eq!(cables.len(), 1);
+    let tag = cables[0].frozen_tag().map(|f| f.text.as_str());
+    assert_eq!((cables[0].tag.letter.as_str(), tag), ("W", Some("A1-W1")));
+}

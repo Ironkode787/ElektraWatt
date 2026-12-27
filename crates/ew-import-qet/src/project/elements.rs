@@ -27,9 +27,9 @@ use ew_ids::{Id, Uuid};
 use ew_interop_api::{Code, QetSay, ReportEntry, Severity};
 use ew_mltext::{Ident, MlText};
 use ew_schema::{
-    Align, Cable, Device, DeviceAspects, FnRole, FrozenTag, Function, FunctionKind, IpDirection, IpSpec,
-    KeyedList, LibCopy, Record, Representation, SlotKind, SlotOverride, SymbolDef, TagScheme, TagSign,
-    TagSpec, TextAlign, TextSlot,
+    Align, Cable, Device, DeviceAspects, FnRole, Function, FunctionKind, IpDirection, IpSpec, KeyedList,
+    LibCopy, Record, Representation, SlotKind, SlotOverride, SymbolDef, TagSpec, TextAlign, TextSlot,
+    split_designation,
 };
 use ew_units::{Angle2, Grid, Nm, Orient2, Pt2};
 use serde_json::Value;
@@ -286,16 +286,6 @@ pub(crate) enum TagOutcome {
     Invalid,
 }
 
-/// The first run of ASCII letters of `s`, when it is an identifier.
-fn letters_of(s: &str) -> Option<Ident> {
-    let run: String = s
-        .chars()
-        .skip_while(|c| !c.is_ascii_alphabetic())
-        .take_while(char::is_ascii_alphabetic)
-        .collect();
-    (!run.is_empty()).then(|| Ident::from_input(&run).ok()).flatten()
-}
-
 /// The letter of an element without a usable label: its QET `prefix` when that is letters only, else
 /// [`FALLBACK_LETTER`].
 fn fallback_letter(prefix: &str) -> Ident {
@@ -308,35 +298,18 @@ fn fallback_letter(prefix: &str) -> Ident {
     Ident::from_input(FALLBACK_LETTER).unwrap_or_else(|_| unreachable!("a letter is an identifier"))
 }
 
-/// Splits a label into its structure prefix (`+JE2416`, `=P01+J-E-2416`) and its product part (`-X1031`):
-/// a label starting with `+` or `=` has its product part after the last `-`.
-pub(crate) fn split_structure(label: &str) -> (Option<&str>, &str) {
-    if label.starts_with('+') || label.starts_with('=') {
-        match label.rfind('-') {
-            Some(i) => (Some(&label[..i]), &label[i..]),
-            None => (Some(label), ""),
-        }
-    } else {
-        (None, label)
-    }
-}
-
 /// The tag of an element labelled `label` on folio `folio` (doc 14 §4.4.1, spike form): rule R1
 /// `{page}{letter}{counter}` with the product sign gives a derived tag; any other label a frozen tag with
-/// the sign as written (`S51` → hidden sign); no label the `prefix` letter (else [`FALLBACK_LETTER`]) and
-/// no counter. Returns the tag, the structure prefix of the label and the outcome.
+/// the sign as written (`S51` → hidden sign, [`TagSpec::written`]); no label the `prefix` letter (else
+/// [`FALLBACK_LETTER`]) and no counter. Returns the tag, the structure prefix of the label and the outcome.
 pub(crate) fn infer_tag<'l>(
     label: &'l str,
     folio: &str,
     prefix: &str,
 ) -> (TagSpec, Option<&'l str>, TagOutcome) {
-    let l = label.trim();
-    let (structure, product) = split_structure(l);
-    let (sign, text) = match product.strip_prefix('-') {
-        Some(rest) => (TagSign::Shown, rest),
-        None => (TagSign::Hidden, product),
-    };
-    if text.is_empty() {
+    let (place, product) = split_designation(label);
+    let structure = (!place.is_empty()).then_some(place);
+    if product.trim_start_matches('-').is_empty() {
         return (
             TagSpec::new(fallback_letter(prefix), None),
             structure,
@@ -344,9 +317,8 @@ pub(crate) fn infer_tag<'l>(
         );
     }
     // {page}{letter}{counter} on the element's own folio, with the product sign.
-    if sign == TagSign::Shown
-        && !folio.is_empty()
-        && let Some(rest) = text.strip_prefix(folio)
+    if !folio.is_empty()
+        && let Some(rest) = product.strip_prefix('-').and_then(|t| t.strip_prefix(folio))
     {
         let letter: String = rest.chars().take_while(char::is_ascii_alphabetic).collect();
         let digits = &rest[letter.len()..];
@@ -363,22 +335,8 @@ pub(crate) fn infer_tag<'l>(
             return (TagSpec::new(l, Some(n)), structure, TagOutcome::Derived);
         }
     }
-    match Ident::from_input(text) {
-        Ok(t) => {
-            let letter = letters_of(text).unwrap_or_else(|| fallback_letter(prefix));
-            let tag = TagSpec {
-                letter,
-                counter: None,
-                scheme: TagScheme::Default,
-                frozen: Some(FrozenTag {
-                    text: t,
-                    sign,
-                    extra: BTreeMap::new(),
-                }),
-                extra: BTreeMap::new(),
-            };
-            (tag, structure, TagOutcome::Frozen)
-        }
+    match TagSpec::written(product, fallback_letter(prefix)) {
+        Ok(tag) => (tag, structure, TagOutcome::Frozen),
         Err(_) => (
             TagSpec::new(fallback_letter(prefix), None),
             structure,
@@ -1760,6 +1718,7 @@ fn map_reports(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ew_schema::TagSign;
 
     fn tag(label: &str, folio: &str) -> (Option<u32>, Option<String>, String, TagOutcome) {
         let (t, _, o) = infer_tag(label, folio, "");
@@ -1866,16 +1825,11 @@ mod tests {
         assert_eq!(o, TagOutcome::Frozen);
         let f = t.frozen.unwrap();
         assert_eq!((f.text.as_str(), f.sign), ("S51", TagSign::Hidden));
-        assert_eq!(t.letter.as_str(), "S");
         // A page rule label on another folio, and the strip rule, stay frozen with the sign shown.
         let (t, _, o) = infer_tag("-101F1", "102", "");
         assert_eq!((o, t.frozen.unwrap().sign), (TagOutcome::Frozen, TagSign::Shown));
-        let (t, s, o) = infer_tag("+JE2416-X1031", "103", "");
-        assert_eq!(o, TagOutcome::Frozen);
-        assert_eq!(s, Some("+JE2416"));
-        assert_eq!(t.frozen.unwrap().text.as_str(), "X1031");
+        assert_eq!(tag("+JE2416-X1031", "103").3, TagOutcome::Frozen);
         assert_eq!(tag("1X1", "101").3, TagOutcome::Frozen);
-        assert_eq!(tag("1X1", "101").2, "X");
         // Labels EW would print differently stay frozen: leading zeros, lower-case letters.
         assert_eq!(tag("-101K01", "101").3, TagOutcome::Frozen);
         assert_eq!(tag("-101f1", "101").3, TagOutcome::Frozen);

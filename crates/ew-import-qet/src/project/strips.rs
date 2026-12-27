@@ -41,16 +41,16 @@ use ew_interop_api::{Code, QetSay, Severity};
 use ew_mltext::{Ident, MlText};
 use ew_schema::{
     DeviceAspects, DeviceKind, FnRole, FrozenTag, Side, Strip, TagScheme, TagSpec, Terminal,
-    next_terminal_number,
+    next_terminal_number, split_designation,
 };
 use serde_json::Value;
 
-use super::elements::{Elem, FnSpec, Mx, infer_tag, split_structure, user_text};
+use super::elements::{Elem, FnSpec, Mx, infer_tag, user_text};
 
 /// Whether `label` designates a strip: an optional structure prefix, an optional product sign, then digits,
 /// letters and digits (`1X1`, `X1031`).
 pub(crate) fn is_strip_label(label: &str) -> bool {
-    let (_, product) = split_structure(label.trim());
+    let (_, product) = split_designation(label);
     let p = product.strip_prefix('-').unwrap_or(product);
     let rest = p.trim_start_matches(|c: char| c.is_ascii_digit());
     let letters = rest.len() - rest.trim_start_matches(|c: char| c.is_ascii_alphabetic()).len();
@@ -69,9 +69,9 @@ enum StripKey {
 
 /// The strip identity of a strip designation such as `+JE2416-X1031` or `X1031`.
 fn named(designation: &str) -> StripKey {
-    let (structure, product) = split_structure(designation.trim());
+    let (structure, product) = split_designation(designation);
     StripKey::Named {
-        structure: structure.unwrap_or("").to_owned(),
+        structure: structure.to_owned(),
         product: product.strip_prefix('-').unwrap_or(product).to_owned(),
     }
 }

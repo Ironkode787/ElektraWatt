@@ -23,10 +23,10 @@
 //! | | `normal` (1 px, default) | [`Pen::P026`] (0.26 mm) |
 //! | | `hight` (2 px; historical spelling, kept by QET) | [`Pen::P052`] (0.52 mm) |
 //! | | `eleve` (5 px; historical spelling) | [`Pen::P130`] (1.30 mm) |
-//! | `color` | `black` (default) | [`Colour::ByLayer`] |
+//! | `color` | `black` (default), `#000000` | [`Colour::ByLayer`] |
 //! | | a name of the colour table below, or `#rrggbb` | [`Colour::Rgb`] |
 //! | `filling` | `none` (default) | no fill (`fill = None`) |
-//! | | `black` | [`Colour::ByLayer`] |
+//! | | `black`, `#000000` | [`Colour::ByLayer`] |
 //! | | a name of the colour table below, or `#rrggbb` | [`Colour::Rgb`] |
 //! | | `hor`, `ver`, `bdiag`, `fdiag` (hatch patterns) | unsupported; no fill |
 //! | `antialias` | any | ignored silently: rendering quality is the renderer's choice, nothing is lost |
@@ -211,8 +211,9 @@ pub fn parse_style(style: &str) -> StyleSpec {
     }
 }
 
-/// The colour of a `color` or `filling` value: `black` → [`Colour::ByLayer`], a name of the colour table or
-/// `#rrggbb` → [`Colour::Rgb`]; `None` for anything else (including `none`, which the callers handle first).
+/// The colour of a `color` or `filling` value: `black` or `#000000` → [`Colour::ByLayer`], a name of the colour
+/// table or another `#rrggbb` → [`Colour::Rgb`]; `None` for anything else (including `none`, which the callers handle
+/// first).
 /// Text primitives use it for their `color` attribute.
 pub fn parse_colour(value: &str) -> Option<Colour> {
     const NAMED: [(&str, [u8; 3]); 12] = [
@@ -229,7 +230,7 @@ pub fn parse_colour(value: &str) -> Option<Colour> {
         ("orange", [0xff, 0xa5, 0x00]),
         ("purple", [0x80, 0x00, 0x80]),
     ];
-    if value == "black" {
+    if value == "black" || value == "#000000" {
         return Some(Colour::ByLayer);
     }
     if let Some((_, rgb)) = NAMED.iter().find(|(name, _)| *name == value) {
@@ -320,6 +321,7 @@ mod tests {
     #[test]
     fn colours() {
         assert_eq!(stroke_of(&parse_style("color:black")).colour, Colour::ByLayer);
+        assert_eq!(stroke_of(&parse_style("color:#000000")).colour, Colour::ByLayer);
         for (name, [r, g, b]) in TABLE {
             let spec = parse_style(&format!("color:{name}"));
             assert_eq!(stroke_of(&spec).colour, rgb(r, g, b), "color:{name}");
