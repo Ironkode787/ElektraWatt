@@ -611,15 +611,30 @@ rule-ew-fl-020 = { $actuator } needs { $need } Nl/min to move at { DECIMAL($spee
     .hint = Compare the required flow with the nominal flow of the valve in the Actuator table. The actual speed is not calculated.
 
 rule-ew-fl-021 = { $form ->
-        [area] positions { $first }–{ $last } of { $terminal } extend beyond the drawing area of { $page }. Only { $fit } fit there.
-        [area_none] positions { $first }–{ $last } of { $terminal } extend beyond the drawing area of { $page }. None of them fit there.
-        [area_one] position { $first } of { $terminal } extends beyond the drawing area of { $page }.
-        [page] { $terminal } has two parts on { $page }. Each part needs its own fluid page.
-        [first] { $terminal } is drawn in one part that begins at position { $first } ({ $page }). The first part of a valve terminal must begin at position 1.
-       *[order] { $terminal } is drawn in parts that are not in the order of their positions ({ $pages }).
-    }{ $after_kind ->
-        [none] {""}
-       *[some] {" "}{ $after }
+        [area] positions { $first }–{ $last } of { $terminal } extend beyond the drawing area of { $page }. Only { $fit } fit there.{ $after_kind ->
+            [none] {""}
+           *[some] {" "}{ $after }
+        }
+        [area_none] positions { $first }–{ $last } of { $terminal } extend beyond the drawing area of { $page }. None of them fit there.{ $after_kind ->
+            [none] {""}
+           *[some] {" "}{ $after }
+        }
+        [area_one] position { $first } of { $terminal } extends beyond the drawing area of { $page }{ $after_kind ->
+            [none] {""}
+           *[some] . { $after }
+        }
+        [page] { $terminal } has two parts on { $page }. Each part needs its own fluid page.{ $after_kind ->
+            [none] {""}
+           *[some] {" "}{ $after }
+        }
+        [first] { $terminal } is drawn in one part that begins at position { $first } ({ $page }). The first part of a valve terminal must begin at position 1.{ $after_kind ->
+            [none] {""}
+           *[some] {" "}{ $after }
+        }
+       *[order] { $terminal } is drawn in parts that are not in the order of their positions ({ $pages }){ $after_kind ->
+            [none] {""}
+           *[some] . { $after }
+        }
     }
     .title = Valve terminal not drawn whole
     .hint = Draw each part of a valve terminal on its own fluid page. To set where a part begins, use Start a part here on a position in the view of the valve terminal.

@@ -570,9 +570,9 @@ fn table(ui: &mut Ui, t: &Tokens, picker: &Picker, pane: Pane, events: &mut Vec<
             (w.max(measure(header)) + t.space_3).min(room * share)
         }
     };
-    let number_w = widest(|r| &r.number, headers[1], 0.3);
-    let rating_w = widest(|r| &r.rating, headers[2], 0.18);
-    let library_w = widest(|r| &r.library, headers[3], 0.22);
+    let number_w = widest(|r| &r.number, headers[1], 0.23);
+    let rating_w = widest(|r| &r.rating, headers[2], 0.12);
+    let library_w = widest(|r| &r.library, headers[3], 0.15);
     let columns = [number_w, rating_w, library_w];
     table_header(ui, t, &headers, &columns);
     if let Some(empty) = picker.empty_text() {

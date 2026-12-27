@@ -1005,12 +1005,12 @@ fn a_terminal_whose_section_is_full_is_found_without_a_fix() {
     assert_eq!(f.len(), 1, "{f:#?}");
     let en = ew_checks::render(&f[0], "en-GB");
     assert!(
-        en.ends_with("fit there; the section has no free page number after 201."),
+        en.ends_with("fit there. The section has no free page number after 201."),
         "{en}"
     );
     assert!(en.starts_with(&format!("positions 1–8 of {name}")), "{en}");
     assert!(
-        ew_checks::render(&f[0], "nl-NL").ends_with("; de sectie heeft na 201 geen vrij paginanummer."),
+        ew_checks::render(&f[0], "nl-NL").ends_with(". De sectie heeft na 201 geen vrij paginanummer."),
         "{f:#?}"
     );
     assert!(f[0].fix.is_none());

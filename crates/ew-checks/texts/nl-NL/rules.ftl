@@ -613,15 +613,30 @@ rule-ew-fl-020 = { $actuator } heeft { $need } Nl/min nodig om met { DECIMAL($sp
     .hint = Vergelijk het benodigde debiet met het nominale debiet van het ventiel in de actuatorentabel. De werkelijke snelheid wordt niet berekend.
 
 rule-ew-fl-021 = { $form ->
-        [area] posities { $first }–{ $last } van { $terminal } vallen buiten het tekenvlak van { $page }. Er passen er maar { $fit }.
-        [area_none] posities { $first }–{ $last } van { $terminal } vallen buiten het tekenvlak van { $page }. Geen enkele past daar.
-        [area_one] positie { $first } van { $terminal } valt buiten het tekenvlak van { $page }.
-        [page] { $terminal } heeft twee delen op { $page }. Elk deel moet op een eigen fluïdumpagina staan.
-        [first] { $terminal } is getekend in één deel dat op positie { $first } begint ({ $page }). Het eerste deel van een ventieleiland moet op positie 1 beginnen.
-       *[order] { $terminal } is getekend in delen die niet in de volgorde van de posities staan ({ $pages }).
-    }{ $after_kind ->
-        [none] {""}
-       *[some] {" "}{ $after }
+        [area] posities { $first }–{ $last } van { $terminal } vallen buiten het tekenvlak van { $page }. Er passen er maar { $fit }.{ $after_kind ->
+            [none] {""}
+           *[some] {" "}{ $after }
+        }
+        [area_none] posities { $first }–{ $last } van { $terminal } vallen buiten het tekenvlak van { $page }. Geen enkele past daar.{ $after_kind ->
+            [none] {""}
+           *[some] {" "}{ $after }
+        }
+        [area_one] positie { $first } van { $terminal } valt buiten het tekenvlak van { $page }{ $after_kind ->
+            [none] {""}
+           *[some] . { $after }
+        }
+        [page] { $terminal } heeft twee delen op { $page }. Elk deel moet op een eigen fluïdumpagina staan.{ $after_kind ->
+            [none] {""}
+           *[some] {" "}{ $after }
+        }
+        [first] { $terminal } is getekend in één deel dat op positie { $first } begint ({ $page }). Het eerste deel van een ventieleiland moet op positie 1 beginnen.{ $after_kind ->
+            [none] {""}
+           *[some] {" "}{ $after }
+        }
+       *[order] { $terminal } is getekend in delen die niet in de volgorde van de posities staan ({ $pages }){ $after_kind ->
+            [none] {""}
+           *[some] . { $after }
+        }
     }
     .title = Ventieleiland niet heel getekend
     .hint = Teken elk deel van een ventieleiland op een eigen fluïdumpagina. Gebruik Hier een deel beginnen op een positie in de weergave van het ventieleiland om vast te leggen waar een deel begint.
