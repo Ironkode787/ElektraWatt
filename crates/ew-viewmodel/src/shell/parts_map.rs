@@ -270,6 +270,13 @@ impl PartsMap {
                     .chain(&Self::plain_words(m))
                     .any(|w| w.to_lowercase() == h)
         });
+        // Else a name an earlier version wrote ("Goes with it ▸ Order code"): a table it exported maps as it did.
+        let by_old_name = || {
+            let (group, name) = h
+                .rsplit_once(" \u{25b8} ")
+                .map_or((None, h.as_str()), |(g, n)| (Some(g), n));
+            choices.iter().find(|m| Self::called(m, group, name))
+        };
         // Else a data sheet's word for a field ("Weight").
         let by_sheet = || {
             choices.iter().find(|m| {
@@ -283,7 +290,18 @@ impl PartsMap {
                     })
             })
         };
-        by_word.or_else(by_sheet).cloned()
+        by_word.or_else(by_old_name).or_else(by_sheet).cloned()
+    }
+
+    /// Whether `name`, in the group `group` if a header names one, calls `member` by its word and its group's word, each
+    /// as it is or as an earlier version wrote it ([`strings::names_ever`]).
+    fn called(member: &str, group: Option<&str>, name: &str) -> bool {
+        let is = |key: &str, said: &str| strings::names_ever(key).iter().any(|w| w.to_lowercase() == said);
+        if member == "like" {
+            return group.is_none() && is("part-member-like", name);
+        }
+        ew_api::part_fields::field(member)
+            .is_some_and(|f| is(f.word, name) && group.is_none_or(|g| is(f.group.word(), g)))
     }
 
     /// A field's word without its group ("Maker", "Fabrikant", "Part number"), as a header names it, in every shipped

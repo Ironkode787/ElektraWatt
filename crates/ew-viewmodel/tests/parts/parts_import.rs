@@ -637,6 +637,144 @@ fn a_header_names_its_field_in_either_language() {
     }
 }
 
+/// A table version 0.5.0 exported maps every column as it did: each name it wrote for a field that has since taken
+/// plainer words still finds that field, in English and in Dutch. The old names stand here as plain text, so that a later
+/// rename cannot empty the test.
+#[test]
+fn every_column_name_of_a_table_0_5_0_exported_still_finds_its_field() {
+    // The field, then its column's name in an English and in a Dutch window of 0.5.0.
+    let written = [
+        ("manufacturer", "Maker", "Fabrikant"),
+        ("part_number", "Part number", "Artikelnummer"),
+        (
+            "like",
+            "Like (the number of a part it starts as)",
+            "Zoals (het nummer van een artikel waar het mee begint)",
+        ),
+        ("category", "Listed under", "Staat onder"),
+        ("unit", "Sold by", "Verkocht per"),
+        (
+            "sections.ferrule.csa_min",
+            "Ferrule or lug ▸ Takes from",
+            "Adereindhuls of kabelschoen ▸ Neemt vanaf",
+        ),
+        (
+            "sections.ferrule.csa_max",
+            "Ferrule or lug ▸ Takes up to",
+            "Adereindhuls of kabelschoen ▸ Neemt tot",
+        ),
+        (
+            "sections.ferrule.twin",
+            "Ferrule or lug ▸ Twin ferrule, for two wires",
+            "Adereindhuls of kabelschoen ▸ Twin-adereindhuls, voor twee draden",
+        ),
+        (
+            "sections.ferrule.sleeve",
+            "Ferrule or lug ▸ Sleeve length",
+            "Adereindhuls of kabelschoen ▸ Hulslengte",
+        ),
+        (
+            "sections.ferrule.colour",
+            "Ferrule or lug ▸ Colour",
+            "Adereindhuls of kabelschoen ▸ Kleur",
+        ),
+        (
+            "sections.ferrule.stud",
+            "Ferrule or lug ▸ Stud of a ring lug",
+            "Adereindhuls of kabelschoen ▸ Boutmaat",
+        ),
+        ("sections.marker.marks", "Marker ▸ Marks", "Merker ▸ Merkt"),
+        (
+            "sections.gland.clamp_min",
+            "Cable gland ▸ Seals from",
+            "Kabelwartel ▸ Klembereik vanaf",
+        ),
+        (
+            "sections.gland.clamp_max",
+            "Cable gland ▸ Seals up to",
+            "Kabelwartel ▸ Klembereik tot",
+        ),
+        (
+            "sections.gland.nut",
+            "Cable gland ▸ Nut across",
+            "Kabelwartel ▸ Sleutelwijdte van de moer",
+        ),
+        (
+            "sections.fluid.position_range.min",
+            "Pneumatics ▸ Fewest positions",
+            "Pneumatiek ▸ Minste posities",
+        ),
+        (
+            "sections.fluid.position_range.max",
+            "Pneumatics ▸ Most positions",
+            "Pneumatiek ▸ Meeste posities",
+        ),
+        (
+            "sections.fluid.fitting.connection",
+            "Pneumatics ▸ Thread is",
+            "Pneumatiek ▸ De schroefdraad is",
+        ),
+        (
+            "sections.fluid.fitting.stem_od",
+            "Pneumatics ▸ Stem of",
+            "Pneumatiek ▸ Steeknippel van",
+        ),
+        (
+            "sections.fluid.fitting.further_tubes",
+            "Pneumatics ▸ And for tubes of",
+            "Pneumatiek ▸ En voor slangen van",
+        ),
+        (
+            "sections.plc.limits.max_input_bytes",
+            "PLC ▸ Most input bytes",
+            "PLC ▸ Maximaal aantal ingangsbytes",
+        ),
+        (
+            "sections.plc.limits.max_output_bytes",
+            "PLC ▸ Most output bytes",
+            "PLC ▸ Maximaal aantal uitgangsbytes",
+        ),
+        (
+            "sections.lead.moulded",
+            "Goes with it ▸ Cable moulded on",
+            "Hoort erbij ▸ Kabel aangespoten",
+        ),
+        (
+            "configured.order_code",
+            "Goes with it ▸ Order code",
+            "Hoort erbij ▸ Bestelcode",
+        ),
+    ];
+    let mut lost = Vec::new();
+    for (locale, names) in [
+        ("nl", written.map(|(member, en, _)| (member, en))),
+        ("en", written.map(|(member, _, nl)| (member, nl))),
+    ] {
+        let tmp = Tmp::new(&format!("parts-set-0-5-0-{locale}"));
+        let file = tmp.0.join("parts.csv");
+        let header = names.map(|(_, name)| name).join(";");
+        let cells = names.map(|_| "1").join(";");
+        std::fs::write(&file, format!("{header}\n{cells}\n")).unwrap();
+        let mut shell = with_my_parts(&tmp, Mode::Headless);
+        common::make_project(&mut shell, &tmp.0.join("proj.ew"), &[]);
+        assert!(ew_viewmodel::strings::set_locale(locale));
+        done(
+            &mut shell,
+            "parts.import",
+            json!({"path": file.to_string_lossy()}),
+        );
+        let columns = lines_with(&shell, "column ");
+        assert!(ew_viewmodel::strings::set_locale("en"));
+        lost.extend(
+            names
+                .into_iter()
+                .filter(|(member, name)| !columns.contains(&format!("column \"{name}\" \"1\" {member}"))),
+        );
+        shell.shutdown();
+    }
+    assert!(lost.is_empty(), "{} names find no field: {lost:#?}", lost.len());
+}
+
 /// A map saved for the source before a field no column fills was refused (the clip point on the rail) is read without
 /// that field: the table comes in through the rest of it, the column is not imported, and a toast says what was left
 /// out, in words (FT-2546).

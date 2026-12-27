@@ -1344,10 +1344,7 @@ pub fn enum_word_of<'t>(kind: &str, path: &str, ty: &FieldType, text: &'t str) -
     if let FieldType::Variant(forms) = ty.inner() {
         let lower = typed.to_lowercase();
         for form in forms.iter().filter(|f| f.payload.is_some()) {
-            let mut words: Vec<String> = strings::field_choice_texts(kind, path, &form.name)
-                .into_iter()
-                .map(str::to_owned)
-                .collect();
+            let mut words = strings::field_choice_texts(kind, path, &form.name);
             words.push(strings::field_choice_text(kind, path, &form.name));
             for word in words {
                 let word = word.to_lowercase();

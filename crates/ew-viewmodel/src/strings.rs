@@ -986,14 +986,33 @@ fn field_choice_keys(kind: &str, path: &str, value: &str) -> [String; 2] {
     ]
 }
 
-/// The words of the choice `value` of the field `path` of `kind` in every shipped language, as
-/// [`field_choice_text`] picks them (a table cell copied in one language and pasted in the other).
-pub fn field_choice_texts(kind: &str, path: &str, value: &str) -> Vec<&'static str> {
+/// The words a typed or pasted choice `value` of the field `path` of `kind` is read by: in every shipped language those
+/// [`field_choice_text`] picks (a table cell copied in one language and pasted in the other), and what an earlier
+/// version wrote for them.
+pub fn field_choice_texts(kind: &str, path: &str, value: &str) -> Vec<String> {
     let keys = field_choice_keys(kind, path, value);
     [en_gb(), nl_nl()]
         .into_iter()
-        .filter_map(|l| keys.iter().find_map(|k| l.texts.get(k.as_str()).copied()))
+        .filter_map(|l| Some((l, keys.iter().find(|k| l.texts.contains_key(k.as_str()))?)))
+        .flat_map(|(l, k)| and_was(l, k))
         .collect()
+}
+
+/// What the word `key` says in each shipped language, and what an earlier version wrote for it: the names a file or a
+/// script from then may still carry.
+pub fn names_ever(key: &str) -> Vec<String> {
+    [en_gb(), nl_nl()]
+        .into_iter()
+        .flat_map(|l| and_was(l, key))
+        .collect()
+}
+
+/// The text of `key` in `locale` and, where a released version wrote another, that one too (the message's `.was`).
+fn and_was<'a>(locale: &'a Locale, key: &'a str) -> impl Iterator<Item = String> + 'a {
+    [None, Some("was")].into_iter().filter_map(move |attribute| {
+        let language = locale.language.as_ref()?;
+        language.format(key, attribute, &[], OnError::Miss)
+    })
 }
 
 /// A field path with every list index as `[]` (`levels[0].role` is `levels[].role`).
@@ -1709,6 +1728,28 @@ mod tests {
         out
     }
 
+    /// A choice word 0.5.0 showed, where it is not the stored word itself, still reads as it: a script or a copied cell
+    /// from then types it.
+    #[test]
+    fn a_choice_word_of_0_5_0_still_reads_as_its_value() {
+        for (kind, path, typed, stored) in [
+            ("bond", "kind", "Pelv 0v pe", "pelv_0v_pe"),
+            ("bond", "kind", "Fe pe", "fe_pe"),
+            ("page_item", "kind.graphic.dash", "Dash dot", "dash_dot"),
+            ("representation", "anchor.slot", "Field of your own", "user_prop"),
+            ("representation", "anchor", "Point of its own GRID", "named GRID"),
+        ] {
+            let ty = ew_api::output::field_catalogue(kind)
+                .and_then(|c| c.iter().find(|s| s.path == path).map(|s| s.ty.clone()))
+                .expect(path);
+            assert_eq!(
+                crate::properties::enum_word_of(kind, path, &ty, typed),
+                stored,
+                "{kind} {path}"
+            );
+        }
+    }
+
     /// The label of a field the property grid, the collision dialog or a tool shows is its own `field-<kind>-<path>`
     /// text, else its last member's `field-word-<member>`, in en-GB and in nl-NL's own words (that every field has one
     /// is `no_field_of_any_kind_reaches_a_person_as_a_raw_key_or_value`); a key of an open set is humanised.
@@ -1900,9 +1941,15 @@ mod tests {
                 .iter()
                 .all(|l| ew_api::report_kind_name(w, l).is_some())
         };
+        let worded = |kind: &str, path: &str, w: &str| {
+            let keys = field_choice_keys(kind, path, w);
+            [en_gb(), nl_nl()]
+                .iter()
+                .all(|l| keys.iter().any(|k| l.texts.contains_key(k.as_str())))
+        };
         let missing: BTreeSet<String> = all
             .iter()
-            .filter(|(kind, path, w)| field_choice_texts(kind, path, w).len() != 2 && !report_kind(w))
+            .filter(|(kind, path, w)| !worded(kind, path, w) && !report_kind(w))
             .map(|(kind, path, w)| format!("{kind} {path}: {w}"))
             .collect();
         assert_eq!(missing, BTreeSet::new());

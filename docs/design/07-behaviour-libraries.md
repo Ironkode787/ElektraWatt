@@ -559,7 +559,9 @@ the window hands each row's texts to the session, which types them into the shee
 parts' part of that maker and number, else the part Like names, else a new part of its kind), so a text is read and
 refused as the sheet reads it. A column without a saved map is pre-filled with the field its header names by the
 field's word in any shipped language or by its member's name, whatever the window's language ("Maker" and
-"Fabrikant" both name the maker): the fields' words are the one table of names. A field whose
+"Fabrikant" both name the maker): the fields' words are the one table of names. A word that a released version wrote
+otherwise, of a field, of its group or of a choice, keeps that name as its text's `.was`, so that a table or a script
+from then reads as before. A field whose
 data sheets have another common word for it ("Weight" for Mass, "Packaging unit" for Order increment) declares that
 word too (`PartField::sheet_words`): it names the field in a header, and the field's label says it under the pointer
 ("On a data sheet also: Weight"); the field keeps the trade's word, not one maker's. A map is refused when it is made if
