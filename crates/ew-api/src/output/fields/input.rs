@@ -222,7 +222,7 @@ fn parse_dec3(
     comma: Option<bool>,
 ) -> Result<Value, InputError> {
     let t = text.trim();
-    one_reading(t, typed, wrap, comma)?;
+    one_reading(t, typed, wrap, comma, comma)?;
     Dec3::parse_lenient(t)
         .map(|d| wrap(dec3_text(d)))
         .map_err(|e| match e {
@@ -234,12 +234,14 @@ fn parse_dec3(
 /// Refuses a number that reads two ways (doc 16 §6.3): exactly three digits after one mark, behind a group that a
 /// thousands mark can follow (`1,500`, `1.500`; never `0,205`), where that mark is not the decimal mark of who typed
 /// it. `comma` is their mark, which always reads as the decimal mark; `None` for a text no person typed, where either
-/// mark can group thousands.
+/// mark can group thousands. The two readings are written, and worded, with the mark `written`; `None` for a reader
+/// that has no words for them.
 fn one_reading(
     number: &str,
     typed: &str,
     wrap: &dyn Fn(String) -> Value,
     comma: Option<bool>,
+    written: Option<bool>,
 ) -> Result<(), InputError> {
     let digits = number.trim_start_matches(['+', '-']);
     let b = digits.as_bytes();
@@ -262,13 +264,13 @@ fn one_reading(
     let unit = typed.trim().strip_prefix(number).unwrap_or_default();
     let shown = |d: Dec3| {
         let number = dec3_text(d);
-        match comma {
+        match written {
             Some(true) => number.replace('.', ",") + unit,
             _ => number + unit,
         }
     };
     Err(InputError::Ambiguous {
-        words: comma.map(|_| {
+        words: written.map(|_| {
             text!(
                 "refusal-input-two-readings",
                 typed.trim(),
@@ -290,10 +292,22 @@ pub(crate) fn asked(text: &str, comma: Option<bool>) -> Result<(), InputError> {
         return Ok(());
     }
     let t = text.trim();
-    let end = t
+    one_reading(number_at_start(t), t, &Value::String, comma, comma)
+}
+
+/// [`InputError::Ambiguous`] for the number of a table file's cell that reads two ways: nobody typed it, so either mark
+/// can group thousands, and the two readings are written with the project's mark `comma` (doc 16 §6.3).
+pub(crate) fn asked_of_a_file(text: &str, comma: bool) -> Result<(), InputError> {
+    let t = text.trim();
+    one_reading(number_at_start(t), t, &Value::String, None, Some(comma))
+}
+
+/// The number at the start of `text`, before its unit.
+fn number_at_start(text: &str) -> &str {
+    let end = text
         .find(|c: char| !(c.is_ascii_digit() || matches!(c, '.' | ',' | '+' | '-')))
-        .unwrap_or(t.len());
-    one_reading(&t[..end], t, &Value::String, comma)
+        .unwrap_or(text.len());
+    &text[..end]
 }
 
 /// The words that refuse `text` where its number reads two ways to who typed it (doc 16 §6.3), `comma` their mark:

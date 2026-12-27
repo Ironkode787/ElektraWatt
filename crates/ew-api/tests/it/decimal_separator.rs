@@ -7,13 +7,13 @@
 
 use crate::common;
 
-use ew_api::Session;
 use ew_api::output::{
     CellOutcome, CsvOptions, ImportTableOptions, ListFormat, PageTableOf, Preset, RowExport, RowsFormat,
-    RowsOutput, Table, list_output, row_output, table_csv,
+    RowsOutput, Table, TableCell, list_output, row_output, table_csv,
 };
 use ew_api::output::{NavKind, RowValue};
 use ew_api::zip::{Method, ZipLimits, read as unzip, write as zip};
+use ew_api::{Origin, Session, Submit};
 use ew_derive::PageOrder;
 use ew_schema::DecimalSeparator;
 
@@ -421,25 +421,111 @@ fn a_tube_size_of_a_fluid_table_takes_the_project_s_decimal_mark_in_a_dutch_wind
     }
 }
 
-/// FT-3073: a length of a table file that reads two ways, `1,500`, is not taken, whichever mark the project writes.
-/// The cell is refused with both readings.
+/// What a table file's cell `text` in `column` of the row `row` of table `key` becomes: `same` without a change, the
+/// two readings or `refused` where the Preview does not take it, else what Apply writes, undone again.
+fn file_cell(s: &mut Session, key: &str, preset: Preset, row: usize, column: &str, text: &str) -> String {
+    let mut table = s.table_export_csv(key, preset).expect("the table");
+    let at = |t: &Table| {
+        t.columns
+            .iter()
+            .position(|c| c.key == column)
+            .expect("the column")
+    };
+    let c = at(&table);
+    table.rows[row].cells[c] = TableCell::Text(text.to_owned());
+    let options = ImportTableOptions {
+        table: Some(key.to_owned()),
+        ..ImportTableOptions::default()
+    };
+    let csv = table_csv(&table, &CsvOptions::preset(preset));
+    let import = s
+        .table_import(csv.as_bytes(), &options)
+        .expect("the file reads back");
+    let reason = match &import.cells[..] {
+        [] => return "same".to_owned(),
+        [cell] => cell.reason.as_ref().map(|r| r.english()),
+        cells => panic!("{text}: {cells:?}"),
+    };
+    if let Some(why) = reason {
+        assert!(import.command.is_none(), "{text}: {why}");
+        let readings = why
+            .split_once("can mean ")
+            .and_then(|(_, r)| r.split_once(". Type"));
+        return readings.map_or_else(|| "refused".to_owned(), |(two, _)| two.to_owned());
+    }
+    let applied = s.apply_table_import(&import, Submit::from(Origin::Gui));
+    applied.expect("applies").expect("a receipt");
+    let now = s.table_export(key).expect("the table");
+    s.undo(&Origin::Gui).expect("undone");
+    format!("writes {}", now.rows[row].cells[at(&now)].text())
+}
+
+/// FT-3073, doc 16 §6.3: nobody typed a table file's cell, so `1.500` and `1,500` read two ways in a project of either
+/// decimal mark, for a cable's length and for a potential's voltage alike, both stored as 1.5. The two readings are
+/// written with the project's mark.
 #[test]
-fn a_table_file_s_length_that_reads_two_ways_is_refused_with_both_readings() {
-    for separator in [DecimalSeparator::Point, DecimalSeparator::Comma] {
-        let s = sample_in("en-GB", Some(separator));
-        let key = s.navigator_table_key("cables", None).expect("the key");
-        let table = s.table_export(&key).expect("the table");
-        let edited = retyped(&workbook(&s, &table), "10", "1,500");
-        let import = s
-            .table_import(&edited, &ImportTableOptions::default())
-            .expect("the file reads back");
-        let cells: Vec<_> = (import.cells.iter())
-            .map(|c| (c.outcome, c.reason.as_ref().map(|r| r.english())))
-            .collect();
-        assert!(
-            matches!(&cells[..], [(CellOutcome::Refused, Some(why))] if why.contains("1500 or 1.5")),
-            "{cells:?}"
-        );
-        assert!(import.command.is_none());
+fn a_table_file_s_number_that_reads_two_ways_is_refused_in_a_project_of_either_mark() {
+    let cells = ["1.5", "1,5", "1.500", "1,500", "1500", "1 500", "abc", ""];
+    for (separator, preset, two) in [
+        (DecimalSeparator::Point, Preset::ExcelEn, "1500 or 1.5"),
+        (DecimalSeparator::Comma, Preset::ExcelNl, "1500 or 1,5"),
+    ] {
+        // What each of the cells becomes, in the order of `cells`.
+        let length = [
+            "same",
+            "same",
+            two,
+            two,
+            "writes 1500",
+            "refused",
+            "refused",
+            "refused",
+        ];
+        // A voltage typed without AC or DC clears the potential's own, which the supply then says again.
+        let voltage = [
+            "writes 1.5 V DC",
+            "writes 1.5 V DC",
+            two,
+            two,
+            "writes 1500 V DC",
+            "refused",
+            "refused",
+            "writes 24 V DC",
+        ];
+        let mut s = sample_in("en-GB", Some(separator));
+        for (nav, column, was, typed, want) in [
+            ("cables", "length", "10", "1.5", length),
+            ("potentials", "voltage", "24 V DC", "1.5 V", voltage),
+        ] {
+            let key = s.navigator_table_key(nav, None).expect("the key");
+            let table = s.table_export_csv(&key, preset).expect("the table");
+            let c = table
+                .columns
+                .iter()
+                .position(|c| c.key == column)
+                .expect("the column");
+            let row = table
+                .rows
+                .iter()
+                .position(|r| r.cells[c].text() == was)
+                .expect("the row");
+            // The stored 1.5, typed where the file held another number.
+            let mut file = table.clone();
+            file.rows[row].cells[c] = TableCell::Text(typed.to_owned());
+            let csv = table_csv(&file, &CsvOptions::preset(preset));
+            let options = ImportTableOptions {
+                table: Some(key.clone()),
+                ..ImportTableOptions::default()
+            };
+            let import = s
+                .table_import(csv.as_bytes(), &options)
+                .expect("the file reads back");
+            let applied = s.apply_table_import(&import, Submit::from(Origin::Gui));
+            applied.expect("applies").expect("a receipt");
+            let got: Vec<String> = (cells.iter())
+                .map(|text| file_cell(&mut s, &key, preset, row, column, text))
+                .collect();
+            assert_eq!(got, want, "{preset:?} {nav}");
+        }
     }
 }

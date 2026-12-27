@@ -430,8 +430,18 @@ impl Session {
     ///
     /// Why the text does not read: a voltage in words of its own, the others as their fields' types say it.
     pub fn potential_values(&self, path: &str, text: &str) -> Result<Vec<(String, Value)>, InputError> {
+        self.potential_values_of(path, text, self.decimal_comma())
+    }
+
+    /// [`Session::potential_values`] as a writer of the mark `comma` reads the text.
+    pub(crate) fn potential_values_of(
+        &self,
+        path: &str,
+        text: &str,
+        comma: bool,
+    ) -> Result<Vec<(String, Value)>, InputError> {
         let (input, current) = potential_input("potential_def", path, text);
-        let parsed = self.parse_field_input("potential_def", path, &input);
+        let parsed = self.parse_field("potential_def", path, &input, Some(comma));
         if path != "voltage" {
             return Ok(vec![(path.to_owned(), parsed?.value)]);
         }

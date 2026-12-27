@@ -23,6 +23,7 @@
 //! typing: either mark before three digits is refused with both readings. The import is pure
 //! over the bytes and the session: it reads no file, clock or network, and creates or deletes no record.
 
+use std::borrow::Cow;
 use std::cell::OnceCell;
 use std::collections::BTreeMap;
 use std::fmt;
@@ -41,7 +42,7 @@ use ew_reports::{CellType, RowId, RowKey};
 use ew_schema::Device;
 use serde_json::{Value, json};
 
-use super::fields::InputError;
+use super::fields::{InputError, asked_of_a_file};
 use super::navigators::{NavKind, NavNode, NavRole, NavTable, Uuid};
 use super::rows::{RowsError, sha256_hex};
 use super::table_edit::{
@@ -1057,27 +1058,56 @@ impl Merge<'_> {
             .map(|&(_, kind, path)| (kind, path))
     }
 
-    /// What `text`, a file's cell read by the reader of (`kind`, `path`), sets: its value, and for a potential the other
-    /// members it sets with it (an emptied voltage takes its AC or DC along).
-    fn read(&self, kind: &str, path: &str, text: &str) -> Result<(Value, Vec<(String, Value)>), InputError> {
+    /// What `text`, read by the reader of (`kind`, `path`) as a writer of the mark `comma`, sets: its value, and for a
+    /// potential the other members it sets with it (an emptied voltage takes its AC or DC along).
+    fn read(
+        &self,
+        kind: &str,
+        path: &str,
+        text: &str,
+        comma: bool,
+    ) -> Result<(Value, Vec<(String, Value)>), InputError> {
         if kind == "potential_def" {
-            let mut values = self.session.potential_values(path, text)?.into_iter();
+            let mut values = self.session.potential_values_of(path, text, comma)?.into_iter();
             let own = values.next().map_or(Value::Null, |(_, v)| v);
             return Ok((own, values.collect()));
         }
-        Ok((self.session.read_field_text(kind, path, text)?.value, Vec::new()))
+        let parsed = self.session.parse_field(kind, path, text, Some(comma))?;
+        Ok((parsed.value, Vec::new()))
     }
 
-    /// Whether `a` holds the value of `b`, both texts of the cell at row `r`, column `c`: the same text, or one value
-    /// as the column's reader reads them, so `2.5`, `2,5` and `2,50` are one cross-section. Where no reader reads
-    /// them, the project's value is also itself as the other decimal mark writes it.
+    /// What `text`, a cell of the file, holds for the reader of (`kind`, `path`): a value, two readings
+    /// ([`InputError::Ambiguous`]) or neither. Nobody typed a file's cell, so it is read as a writer of either mark
+    /// reads it, and where one of the two asks which number is meant, the cell has two (doc 16 §6.3).
+    fn cell_value(
+        &self,
+        kind: &str,
+        path: &str,
+        text: &str,
+    ) -> Result<(Value, Vec<(String, Value)>), InputError> {
+        let project = self.session.decimal_comma();
+        let [own, other] = [project, !project].map(|comma| self.read(kind, path, text, comma));
+        match (own, other) {
+            (Ok(value), Ok(_)) => Ok(value),
+            (Err(why), Err(_)) => Err(why),
+            (Ok(_), Err(why)) | (Err(why), Ok(_)) => Err(asked_of_a_file(text, project).err().unwrap_or(why)),
+        }
+    }
+
+    /// Whether `a`, a cell of the file or of its base, holds the value of `b`, a text the program wrote for the cell at
+    /// row `r`, column `c`: the same text, or one value as the column's reader reads them, so `2.5`, `2,5` and `2,50`
+    /// are one cross-section. A cell that reads two ways is no stored value by its number. The project's value is also
+    /// itself as the other decimal mark writes it.
     fn same(&self, r: usize, c: usize, a: &str, b: &str) -> bool {
         let (a, b) = (a.trim(), b.trim());
         if a == b {
             return true;
         }
         if let Some((kind, path)) = self.reader(c)
-            && let (Ok(a), Ok(b)) = (self.read(kind, path, a), self.read(kind, path, b))
+            && let (Ok(a), Ok(b)) = (
+                self.cell_value(kind, path, a),
+                self.read(kind, path, b, self.comma),
+            )
         {
             return a == b;
         }
@@ -1171,7 +1201,15 @@ impl Merge<'_> {
                 return;
             }
         };
-        if is_lossy(&file, reference) {
+        let ((kind, path), targets) = route;
+        // A name typed with its sign is taken as the window takes it, then the column's reader reads the text.
+        let text = match kind.as_str() {
+            "potential_def" => Ok(Cow::Borrowed(file.as_str())),
+            _ => self.session.typed_for(&kind, &path, &targets, &file),
+        };
+        let read = text.and_then(|text| self.cell_value(&kind, &path, &text));
+        // A cell that reads two ways is not imported, so it is not said to be.
+        if is_lossy(&file, reference) && !matches!(read, Err(InputError::Ambiguous { .. })) {
             import.findings.push(finding(
                 "EW-IMP-305",
                 format!(
@@ -1198,20 +1236,6 @@ impl Merge<'_> {
                 return;
             }
         }
-        let ((kind, path), targets) = route;
-        // A name typed with its sign is taken as the window takes it, then the column's reader reads the text.
-        let read = if kind == "potential_def" {
-            self.read(&kind, &path, &file)
-        } else {
-            let typed = self.session.typed_for(&kind, &path, &targets, &file);
-            typed.and_then(|text| {
-                // Nobody typed a file's cell, so before three digits neither mark is taken for the decimal mark
-                // (doc 16 §6.3): the question is that of who writes the mark the cell does not hold.
-                let comma = !text.contains(',');
-                let parsed = self.session.parse_field(&kind, &path, &text, Some(comma))?;
-                Ok((parsed.value, Vec::new()))
-            })
-        };
         let (value, extra) = match read {
             Ok((value, extra)) => (CellValue::Valid(value), extra),
             Err(e) => {
