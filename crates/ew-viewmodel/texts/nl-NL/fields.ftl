@@ -1148,7 +1148,7 @@ field-help-project-settings-workshop-label-profile-delimiter = Het scheidingstek
 field-help-project-settings-workshop-label-profile-file = Het bestandstype van het labelbestand: Excel of CSV. Standaard: Excel.
 field-help-project-settings-workshop-two-wires = De adereindhulzen voor twee draden met dezelfde doorsnede in één klem: één twin-adereindhuls, als die in de klem past, of elk een adereindhuls. Standaard: een twin-adereindhuls.
 field-help-project-settings-workshop-reserve = De extra lengte aan elk eind van een gerouteerde draad, voor het strippen, de bocht naar de klem en wat speling. Standaard: 50 mm (niet geverifieerd). Een vaste reserve van 50 tot 150 mm per draad is gebruikelijk.
-field-help-project-settings-workshop-fill-limit = De maximale vulling van een kabelgoot op het volste punt, in procenten van het binnenoppervlak. Boven deze grens legt Routeren een draad via een andere weg en meldt EW-LAY-008 de kabelgoot. Standaard: 60 % (niet geverifieerd).
+field-help-project-settings-workshop-fill-limit = De maximale vulling van een kabelgoot op het volste punt, in procenten van het binnenoppervlak. Boven deze grens legt Routeren een draad via een andere route en meldt EW-LAY-008 de kabelgoot. Standaard: 60 % (niet geverifieerd).
 field-help-project-settings-workshop-door-loop = De lengte van de deurlus over het scharnier voor een draad naar een deur, opgeteld bij de gerouteerde lengte. Standaard: 300 mm (niet geverifieerd).
 # de fluïdumvelden en -keuzes.
 field-word-fitting = Koppeling
@@ -1206,7 +1206,7 @@ field-committed-route-ends = Einden
 field-committed-route-ends-item = Einde
 field-committed-route-ends-item-h = Hoogte
 field-committed-route-run = Draadloop
-field-committed-route-way = Loop
+field-committed-route-way = Route
 field-committed-route-way-item = Stap
 field-project-lists-form = Kader van de lijsten
 field-help-project-lists-form = Het kader voor alle lijsten, zoals de stuklijst, de klemmen- en kabellijsten en de inhoudsopgave. Een kader dat u hier kiest, wordt in één keer voor elke lijst ingesteld, als het Formulier van het rapportblok. Op een set met een ander papierformaat gebruiken de lijsten het kader van die set.

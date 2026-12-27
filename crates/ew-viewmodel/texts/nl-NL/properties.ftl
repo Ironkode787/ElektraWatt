@@ -68,7 +68,7 @@ props-example-voltage = Zoals 230 V AC of 24 V DC.
 props-topic-medium = Medium { $p0 }
 props-topic-ends = Uiteinden
 props-topic-wire-type = Draadsoort
-props-topic-way = Loop
+props-topic-way = Route
 props-topic-sheet = Blad
 props-topic-sorting = Sorteren en groeperen
 props-topic-added-rows = Eigen rijen
@@ -80,7 +80,7 @@ props-topic-workshop = Werkplaats
 props-topic-fill = Vulling
 props-topic-fixing-holes = Bevestigingsgaten
 props-topic-holes = Gaten
-props-topic-ways = Lopen
+props-topic-ways = Routes
 props-topic-advanced = Geavanceerd
 # A closed topic that names no values for its line: how many rows it holds.
 props-topic-rows = { $p0 ->
