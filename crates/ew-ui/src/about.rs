@@ -164,6 +164,7 @@ pub fn show(
         Dialog::Form(f) if matches!(f.action, "report_block.new" | "report_block.wire_standard") => {
             Some(crate::dialog::preview_width(&t, window))
         }
+        Dialog::Form(f) if f.action == "report_block.rows" => Some(rows_form_width(&t, window)),
         Dialog::Form(_) => Some(crate::dialog::fields_form_width(&t, window)),
         // New project's starts and the templates' list grow with the window.
         Dialog::Start(StartDialog::NewProject(_)) | Dialog::Start(StartDialog::Templates(_)) => {
@@ -991,6 +992,15 @@ pub(crate) fn reflow(text: &str) -> String {
     out
 }
 
+/// Width of Rows of your own…: keeps `fields_form_width` below [`crate::parts_place::WIDE`], grows to `preview_width` at 2560 × 1440.
+fn rows_form_width(t: &crate::theme::Tokens, window: f32) -> f32 {
+    if window >= crate::parts_place::WIDE {
+        crate::dialog::preview_width(t, window)
+    } else {
+        crate::dialog::fields_form_width(t, window)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{NoticeBlock, form_label_width, notice_blocks, reflow};
@@ -1062,5 +1072,19 @@ mod tests {
         let out = reflow(ew_viewmodel::about::NOTICE);
         assert!(out.contains("a face of the user "), "{out}");
         assert!(!out.lines().any(|l| l.trim() == "user"), "{out}");
+    }
+
+    #[test]
+    fn rows_of_your_own_dialog_grows_at_2560() {
+        let t = crate::theme::tokens(crate::theme::Theme::Light, crate::theme::Density::Comfortable);
+        assert_eq!(
+            super::rows_form_width(&t, 1920.0),
+            crate::dialog::fields_form_width(&t, 1920.0)
+        );
+        assert_eq!(
+            super::rows_form_width(&t, 2560.0),
+            crate::dialog::preview_width(&t, 2560.0)
+        );
+        assert!(super::rows_form_width(&t, 2560.0) > super::rows_form_width(&t, 1920.0));
     }
 }

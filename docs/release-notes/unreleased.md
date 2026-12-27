@@ -138,3 +138,4 @@ change here.
 - behaviour-change: In Drive a cylinder… at 2560×1440, the two columns use the pane's width instead of stopping at 480 px each, so long choices such as Actuator have room.
 - behaviour-change: In a station view table at 2560×1440, columns such as Part and Gives take spare room from neighbours with shorter content.
 - behaviour-change: In Parts Workshop stock at 2560×1440 with no part sheet open, the list uses the empty centre column so wire colours and descriptions have room.
+- behaviour-change: The Rows of your own… dialog grows to the preview dialog width at 2560×1440 instead of staying at the field-form width.
