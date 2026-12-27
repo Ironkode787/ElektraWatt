@@ -158,7 +158,6 @@ mend.
 - FT-2683 `ew-reports, ew-viewmodel` (deep persona round): The Dutch Cable form shows the name of the wire size table in English.
 - FT-2684 `ew-viewmodel, ew-ui` (deep persona round): The form that asks a terminal without a name for one puts the cursor in How many and not in the name.
 - FT-2685 `ew-viewmodel` (deep persona round): The message after a row of terminals is placed names the last terminal alone, and Undo calls the step "Place device".
-- FT-2686 `ew-viewmodel, ew-reports` (deep persona round): One page kind has two names: New project's page title is "Device Tag Overview" and the list is called "Structure overview".
 - FT-2687 `ew-checks` (deep persona round): No check says that a part does not fit the port it is screwed into, such as a G1/8 silencer in a G1/4 port.
 - FT-2691 `ew-api` (a maker's parts taken in): What was read gives a row of an EPLAN file the file's notes of its line number. Parts that begin on one line (an XML without line breaks, an EDZ with a file per part) get each other's notes. It can wait: the notes are advice, each names its part, and the parts come in right.
 - FT-2692 `ew-viewmodel` (a maker's parts taken in): Where the project refuses the update of its copies from an EPLAN file (a valve on a terminal that would get a coil with pins), the set does not offer Update them… and says nothing; `ew import edz` gives the reason. It can wait: nothing is changed, and it takes a file whose valve has other ports than the seated one.

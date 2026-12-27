@@ -533,11 +533,6 @@ const OTHER_SENSES: &[(&str, &str, &str)] = &[
         "terminal",
         "a valve terminal (ventieleiland), not a strip's terminal",
     ),
-    (
-        "wizard-title-structure-overview",
-        "device",
-        "the stored title of the device tag overview (kenmerkenoverzicht), worded as the sample project prints it",
-    ),
     ("action-view-frame-stats", "frame", "a drawn frame of the window"),
     ("canvas-stats-frame", "frame", "a drawn frame of the window"),
     (

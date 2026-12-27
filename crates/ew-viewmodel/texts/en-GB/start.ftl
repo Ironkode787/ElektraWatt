@@ -371,6 +371,6 @@ wizard-title-cable-overview-diagrams = Cable Overview and Diagrams
 wizard-title-wire-list = Wire List { "{" }n{ "}" }
 wizard-title-plc-overview = PLC Overview { "{" }n{ "}" }
 wizard-title-potential-overview = Potential Overview
-wizard-title-structure-overview = Device Tag Overview { "{" }n{ "}" }
+wizard-title-structure-overview = Structure overview { "{" }n{ "}" }
 wizard-title-revision-overview = Revision Overview
 wizard-title-profile-tables = Wire Colours and Sizes

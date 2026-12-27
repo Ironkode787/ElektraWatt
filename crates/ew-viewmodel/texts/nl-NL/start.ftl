@@ -365,6 +365,6 @@ wizard-title-cable-overview-diagrams = Kabeloverzicht en kabelschema's
 wizard-title-wire-list = Draadlijst { "{" }n{ "}" }
 wizard-title-plc-overview = PLC-overzicht { "{" }n{ "}" }
 wizard-title-potential-overview = Potentiaaloverzicht
-wizard-title-structure-overview = Kenmerkenoverzicht { "{" }n{ "}" }
+wizard-title-structure-overview = Structuuroverzicht { "{" }n{ "}" }
 wizard-title-revision-overview = Revisieoverzicht
 wizard-title-profile-tables = Aderkleuren en doorsneden
