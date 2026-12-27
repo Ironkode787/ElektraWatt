@@ -6,10 +6,10 @@
 # IDs, command names, key caps, identifiers and units are not translated.
 
 props-refused-read-only = Deze rij kan niet worden bewerkt: { $p0 }.
-props-refused-identity = Deze rij identificeert het element en kan dus niet worden bewerkt.
+props-refused-identity = Deze rij identificeert het item en kan dus niet worden bewerkt.
 props-refused-action = Deze rij wordt gewijzigd met { $p0 }.
 props-refused-command = Deze rij wordt gewijzigd door { $p0 }.
-props-refused-no-command = Deze waarde wordt automatisch ingesteld als het element wordt gemaakt, getekend of geïmporteerd. U kunt de waarde hier niet bewerken.
+props-refused-no-command = Deze waarde wordt automatisch ingesteld als het item wordt gemaakt, getekend of geïmporteerd. U kunt de waarde hier niet bewerken.
 props-filter-hint = Eigenschappen filteren
 props-finding-tip = { $p0 }: { $p1 }
 props-shared-name = { $p0 } ({ $p1 })
@@ -43,7 +43,7 @@ props-ro-identity = identiteit
 props-ro-action = gewijzigd met { $p0 }
 props-ro-command = gewijzigd door { $p0 }
 props-ro-human-only = heeft invloed op de controleresultaten, alleen te wijzigen in { $p0 }
-props-ro-no-command = automatisch ingesteld als het element wordt gemaakt, getekend of geïmporteerd
+props-ro-no-command = automatisch ingesteld als het item wordt gemaakt, getekend of geïmporteerd
 props-refused-on = op { $p0 }: { $p1 }
 props-target-n = doel { $p0 }
 props-gone = Het item bestaat niet meer

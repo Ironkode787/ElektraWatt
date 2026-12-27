@@ -1201,7 +1201,7 @@ fn the_quick_fix_label_follows_the_ui_language() {
     shell.shutdown();
 }
 
-/// Whole in both languages: an imported record is "an item" / "een element";
+/// Whole in both languages: an imported record is "an item" / "een item";
 /// a tutorial is a "zelfstudie" in the Dutch window, as Help ▸ Zelfstudies names it; the Properties card's title puts
 /// the command's title mid-sentence in Dutch (`IN_SENTENCE`), as the Preview tab does.
 #[test]
@@ -1238,8 +1238,8 @@ fn the_reworded_texts_in_both_languages() {
     assert_eq!(
         dutch,
         [
-            "een element van een onbekende soort (X)",
-            "een geïmporteerd element is verwijderd: X",
+            "een item van een onbekende soort (X)",
+            "een geïmporteerd item is verwijderd: X",
             "Zelfstudies",
             "Zelfstudies",
             "Zelfstudies en handleidingen",
