@@ -106,7 +106,7 @@ fn an_eplan_report_says_what_it_left_out_in_both_languages() {
         .remove("terminals-en")
         .expect("a shipped preset");
     let input = ImportInput::new("terminals.csv", diagram.as_bytes().to_vec()).unwrap();
-    let batch = eplan::report_batch(&input, &map, "terminals-en").unwrap();
+    let mut batch = eplan::report_batch(&input, &map, "terminals-en").unwrap();
     // Messages says in which row of the report a finding is.
     let session = ew_api::import::session_from_import(&batch, ImportMode::Lenient, Default::default())
         .expect("the report opens");
@@ -121,6 +121,14 @@ fn an_eplan_report_says_what_it_left_out_in_both_languages() {
         let subject = level.subject_in(lang);
         assert_eq!(subject, place);
     }
+    // A run of the importer's version 1 stored counts of rows, not lines: it shows no row.
+    let version = std::mem::replace(&mut batch.report.importer_version, "1".to_owned());
+    let old = ew_api::import::session_from_import(&batch, ImportMode::Lenient, Default::default())
+        .expect("the report opens");
+    let old = old.check(&ew_api::checks::MIGRATION, ew_api::checks::CheckMode::Release);
+    let level = old.findings.iter().find(|f| f.rule == "EW-IMP-002").expect("the level");
+    assert_eq!(level.subject_in("en-GB"), "terminals.csv");
+    batch.report.importer_version = version;
     let entries = &batch.report.entries;
     reads(
         entries,

@@ -38,8 +38,9 @@ use serde::{Deserialize, Serialize};
 /// The importer's lineage name.
 pub const REPORT_IMPORTER_ID: &str = "eplan";
 
-/// The importer's version, recorded in the report.
-pub const REPORT_IMPORTER_VERSION: &str = "1";
+/// The importer's version, recorded in the report. From 2 on, a finding's line is the file's own; an import made by 1
+/// shows no row.
+pub const REPORT_IMPORTER_VERSION: &str = "2";
 
 /// The key of the project record a report import creates.
 const PROJECT_KEY: &str = "eplan:project";

@@ -367,7 +367,8 @@ impl Rule for ImportEntries {
                         })
                     })
                     .collect();
-                let table = run.source.format == ew_interop_api::REPORT_FORMAT;
+                // A run of the report importer's version 1 stored counts of rows, not lines of the file.
+                let table = run.source.format == ew_interop_api::REPORT_FORMAT && run.importer_version != "1";
                 let place = place(q, e.location.as_ref(), table, &targets);
                 let severity = match e.severity {
                     RunSeverity::Error => Severity::Error,
