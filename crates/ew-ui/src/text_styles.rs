@@ -74,13 +74,25 @@ pub(crate) fn text_styles(
     let typeface = line
         .and_then(|l| l.face)
         .and_then(|face| crate::fonts::typeface_family(ui.ctx(), face));
-    // The table takes the room the window has: at 2560 × 1440 it shows more rows, not a strip beside empty space.
-    let room = ui.ctx().content_rect().height() * crate::theme::shares::TEXT_STYLES_HEIGHT_SHARE;
+    // The table takes the room the window has: at 2560 × 1440 every style fits without scrolling, while smaller
+    // windows keep the table inside the dialog frame without an outer scrollbar.
+    let content_h = ui.ctx().content_rect().height();
+    let room = (content_h * crate::theme::shares::TEXT_STYLES_HEIGHT_SHARE)
+        .min((content_h - t.size_row * 12.5).max(t.size_row * 6.0));
     egui::ScrollArea::vertical()
         .max_height(room)
-        .min_scrolled_height(room)
         .auto_shrink([false, true])
         .show(ui, |ui| {
+            // Compute the row's column widths once across every group so all controls and Reset align vertically
+            // regardless of the language's Reset label width.
+            let frame_pad = 2.0 * theme::margin_px(t.space_2) as f32;
+            let row_w = (ui.available_width() - frame_pad).max(t.size_dialog_label * 2.0);
+            let name_w = (row_w * crate::theme::shares::TEXT_STYLE_NAME_SHARE).max(t.size_dialog_label);
+            let reset_text = strings::text(key!("text-styles-reset"));
+            let reset_w = (components::text_width(ui, reset_text, theme::font(&t.type_body))
+                + 2.0 * ui.spacing().button_padding.x
+                + t.space_2)
+                .ceil();
             for group in GROUPS {
                 let in_group: Vec<&TextStyleRow> = rows.iter().filter(|r| r.group == group).collect();
                 if in_group.is_empty() {
@@ -103,7 +115,15 @@ pub(crate) fn text_styles(
                             theme::margin_px(t.space_1),
                         ));
                     let shown = frame.show(ui, |ui| {
-                        style_row(ui, shell, &t, row, (writable, typeface.as_ref(), mark), events)
+                        style_row(
+                            ui,
+                            shell,
+                            &t,
+                            row,
+                            (row_w, name_w, reset_w),
+                            (writable, typeface.as_ref(), mark),
+                            events,
+                        )
                     });
                     if focused && just_opened {
                         shown.response.scroll_to_me(Some(egui::Align::Center));
@@ -186,18 +206,20 @@ fn style_row(
     shell: &ShellModel,
     t: &theme::Tokens,
     row: &TextStyleRow,
+    (row_w, name_width, reset_width): (f32, f32, f32),
     (writable, typeface, mark): (bool, Option<&egui::FontFamily>, strings::LengthOf),
     events: &mut Vec<Event>,
 ) {
-    let name_width =
-        (ui.available_width() * crate::theme::shares::TEXT_STYLE_NAME_SHARE).max(t.size_dialog_label);
+    ui.set_width(row_w);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = t.space_3;
+        let row_right = ui.cursor().left() + row_w;
         ui.allocate_ui_with_layout(
             egui::vec2(name_width, t.size_control),
             egui::Layout::top_down(egui::Align::Min),
             |ui| {
                 ui.set_width(name_width);
+                ui.set_max_width(name_width);
                 ui.spacing_mut().item_spacing.y = 0.0;
                 ui.label(RichText::new(&row.name).color(t.text_primary.color32()));
                 small(ui, t, &row.prints, t.text_secondary.color32());
@@ -218,12 +240,13 @@ fn style_row(
         // The sample in proportion to its size on paper, capped for the largest styles.
         let em_mm = row.em.0 as f32 / 1_000_000.0;
         let size = (em_mm * PX_PER_MM).clamp(4.0, MAX_SAMPLE);
-        let sample_width = (ui.available_width() - 90.0).max(60.0);
+        let sample_width = (row_right - ui.cursor().left() - reset_width - t.space_3).max(60.0);
         ui.allocate_ui_with_layout(
             egui::vec2(sample_width, t.size_control),
             egui::Layout::left_to_right(egui::Align::Center),
             |ui| {
                 ui.set_width(sample_width);
+                ui.set_max_width(sample_width);
                 ui.add(
                     egui::Label::new(
                         RichText::new(sample(&row.key))
@@ -249,7 +272,7 @@ fn style_row(
             (!writable)
                 .then(|| strings::text(key!("reason-read-only")))
                 .or_else(|| (!row.changed).then(|| strings::text(key!("text-styles-reset-new")))),
-            0.0,
+            reset_width,
         )
         .tip(strings::text(key!("text-styles-reset-tip")));
         if reset.clicked() {

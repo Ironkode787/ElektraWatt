@@ -55,8 +55,8 @@ pub(crate) const FORM_LIST_HEIGHT_SHARE: f32 = 0.75;
 /// scrolls.
 pub(crate) const LIST_HEIGHT_SHARE: f32 = 0.45;
 
-/// The share of the window's height the text styles' table takes (at 2560 × 1440 it shows more rows).
-pub(crate) const TEXT_STYLES_HEIGHT_SHARE: f32 = 0.62;
+/// The share of the window's height the text styles' table may take (at 2560 × 1440 every style fits without scrolling).
+pub(crate) const TEXT_STYLES_HEIGHT_SHARE: f32 = 0.76;
 
 /// The share of a text style's row its name column takes, at least `size.dialog.label`.
 pub(crate) const TEXT_STYLE_NAME_SHARE: f32 = 0.34;
