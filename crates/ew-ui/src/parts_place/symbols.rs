@@ -261,6 +261,16 @@ pub(super) fn pieces_section(
     }
     if !d.pieces.is_empty() {
         let mut note = strings::text(key!("parts-pieces-note")).to_owned();
+        // The line between pin cells only appears on editable parts with a piece whose pins join inside (a contact).
+        let has_contact_line = editable
+            && d.pieces.iter().any(|p| {
+                ew_viewmodel::ew_api::part_pieces::piece_pins(&p.what)
+                    .iter()
+                    .any(|s| s.joined_with.is_some())
+            });
+        if has_contact_line {
+            note = format!("{note} {}", strings::text(key!("parts-pieces-note-contact")));
+        }
         // Of a part with pins a wire is landed on: only its sheet has Connection points.
         if d.shows("cp_pattern[].clamp_type") {
             note = format!("{note} {}", strings::text(key!("parts-pieces-note-clamps")));
