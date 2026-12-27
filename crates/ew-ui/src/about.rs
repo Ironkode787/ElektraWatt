@@ -174,7 +174,11 @@ pub fn show(
         Dialog::Pages(PagesDialog::TextStyles(_)) => Some(crate::dialog::preview_width(&t, window)),
         // The rework list's rows take the width a wide table needs, as the text styles do.
         Dialog::Outputs(OutputsDialog::Rework(_)) => Some(crate::dialog::preview_width(&t, window)),
-        Dialog::Outputs(OutputsDialog::Labels(_)) => Some(crate::dialog::form_width(&t, window)),
+        Dialog::Outputs(OutputsDialog::Labels(l)) => Some(if l.printed().is_empty() {
+            t.size_dialog_form.min(window)
+        } else {
+            crate::dialog::fields_form_width(&t, window)
+        }),
         // The part dialog has two panes, the list and what follows (doc 16a §6.27), as wide as the print pre-dialog.
         Dialog::Parts(PartsDialog::PartChoose(_)) => Some(crate::dialog::preview_width(&t, window)),
         // Package… has two panes, as wide as the print pre-dialog (doc 13-package §8.5).

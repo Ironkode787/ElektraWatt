@@ -96,17 +96,40 @@ pub(crate) fn body(ui: &mut Ui, d: &LabelsDialog, events: &mut Vec<Event>) {
         .max_height(room)
         .auto_shrink([false, true])
         .show(ui, |ui| {
+            let gap = t.space_4;
+            let total = (ui.available_width() - 2.0 * gap).max(t.size_control * 9.0);
+            let set_w = total * 0.46;
+            let part_w = total * 0.38;
+            let count_w = (total - set_w - part_w).max(t.size_control * 2.0);
             egui::Grid::new("labels-files")
                 .num_columns(3)
-                .spacing(egui::vec2(t.space_4, t.space_2))
+                .spacing(egui::vec2(gap, t.space_2))
                 .show(ui, |ui| {
-                    for heading in [
-                        key!("labels-set"),
-                        key!("labels-marker-part"),
-                        key!("labels-count"),
-                    ] {
-                        ui.label(components::small_secondary(&t, strings::text(heading)).strong());
-                    }
+                    ui.allocate_ui_with_layout(
+                        egui::vec2(set_w, t.size_row),
+                        egui::Layout::left_to_right(egui::Align::Center),
+                        |ui| {
+                            ui.label(
+                                components::small_secondary(&t, strings::text(key!("labels-set"))).strong(),
+                            );
+                        },
+                    );
+                    ui.allocate_ui_with_layout(
+                        egui::vec2(part_w, t.size_row),
+                        egui::Layout::left_to_right(egui::Align::Center),
+                        |ui| {
+                            ui.label(
+                                components::small_secondary(&t, strings::text(key!("labels-marker-part")))
+                                    .strong(),
+                            );
+                        },
+                    );
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.set_min_width(count_w);
+                        ui.label(
+                            components::small_secondary(&t, strings::text(key!("labels-count"))).strong(),
+                        );
+                    });
                     ui.end_row();
                     for f in files {
                         // The tick is named by its label set, which it stands beside.
@@ -118,7 +141,9 @@ pub(crate) fn body(ui: &mut Ui, d: &LabelsDialog, events: &mut Vec<Event>) {
                             events.push(Event::Action("labels.tick", json!({ "file": f.name, "on": on })));
                         }
                         ui.label(components::body(&t, &f.marker_part));
-                        ui.label(components::body(&t, f.count.to_string()));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.label(components::body(&t, f.count.to_string()));
+                        });
                         ui.end_row();
                     }
                 });
