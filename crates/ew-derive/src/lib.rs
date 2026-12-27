@@ -380,7 +380,7 @@ pub use valve_cells::{
 };
 pub use wire_profile::{
     Attrs, ColourProfile, ProfileKey, ProfileRowFor, SizeProfile, WireProfilesQ, csa_short_of,
-    current_table_basis,
+    current_table_basis, current_table_basis_text,
 };
 pub use wire_props::{
     ConnWireProps, EffectiveProps, EndClass, EndRating, EndScope, PropSource, Prov, ReturnRating, SizeRule,

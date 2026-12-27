@@ -1037,7 +1037,7 @@ pub(super) fn prop_via(
         } => {
             use ew_derive::Reach;
             let (by, amps) = (rating.by.words(q), rating.current.to_string());
-            let basis = ew_derive::current_table_basis();
+            let basis = ew_l10n::TextArg::Ml(ew_derive::current_table_basis_text());
             match rating.reach {
                 Reach::Behind => ew_derive::text!("prop-via-rating", potential, by, amps, basis),
                 Reach::Through => ew_derive::text!("prop-via-rating-through", potential, by, amps, basis),

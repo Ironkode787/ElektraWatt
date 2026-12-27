@@ -627,18 +627,35 @@ struct CurrentRow {
     current: Dec3,
 }
 
+#[derive(Deserialize)]
+struct CurrentBasis {
+    en: String,
+    nl: String,
+}
+
 /// The current table a wire's cross-section is proposed from by the rating of the device that protects it (doc 08
 /// §4.2): `content/profiles/current/ew.current.iec60204-1-b2.toml`, its rows rising.
 #[derive(Deserialize)]
 struct CurrentTable {
     id: String,
-    basis: String,
+    basis: CurrentBasis,
     rows: Vec<CurrentRow>,
 }
 
 /// What the current table cites (its standard, table and installation method), for the provenance a person reads.
 pub fn current_table_basis() -> &'static str {
-    &current_table().basis
+    &current_table().basis.en
+}
+
+/// What the current table cites, in English and Dutch, for a message rendered in the reader's language.
+pub fn current_table_basis_text() -> ew_mltext::MlText {
+    let b = &current_table().basis;
+    let mut text = ew_mltext::MlText::neutral(&b.en);
+    if let (Ok(en), Ok(nl)) = ("en-GB".parse(), "nl-NL".parse()) {
+        text = ew_mltext::MlText::with_lang(en, &b.en);
+        text.set_lang(nl, &b.nl);
+    }
+    text
 }
 
 /// The compiled-in current table, parsed once.
@@ -965,5 +982,17 @@ mod tests {
             {"select": {"ptype": ["l", "n"]}, "colour": ["BK"]},
         ]);
         assert_eq!(winning_row(attrs_rows, PotentialType::L), Some(0));
+    }
+
+    #[test]
+    fn current_table_basis_text_has_english_and_dutch() {
+        let text = current_table_basis_text();
+        let en = text.text_for(&"en-GB".parse().unwrap());
+        let nl = text.text_for(&"nl-NL".parse().unwrap());
+        assert_eq!(en, Some(current_table_basis()));
+        assert_eq!(
+            nl,
+            Some("IEC 60204-1:2016 tabel 6, methode B2, pvc-geïsoleerd koper, 40 °C")
+        );
     }
 }

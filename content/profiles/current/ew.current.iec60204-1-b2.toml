@@ -13,7 +13,7 @@
 # above the last row proposes nothing from this table.
 
 id = "ew.current.iec60204-1-b2"
-basis = "IEC 60204-1:2016 Table 6, method B2, PVC-insulated copper, 40 °C"
+basis = { en = "IEC 60204-1:2016 Table 6, method B2, PVC-insulated copper, 40 °C", nl = "IEC 60204-1:2016 tabel 6, methode B2, pvc-geïsoleerd koper, 40 °C" }
 rows = [
   { csa = "0.75", current = "8.5" },
   { csa = "1", current = "10.1" },
