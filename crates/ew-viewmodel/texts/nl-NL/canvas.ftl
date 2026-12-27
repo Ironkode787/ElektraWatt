@@ -437,10 +437,7 @@ preview-library-items = { $p0 ->
        *[other] { $p0 } bibliotheekitems
     }
 preview-records-made-of = { $p0 }: { $p1 }
-preview-move-lead = { $p0 ->
-        [one] Verplaatst 1 symbool naar pagina { $p1 }
-       *[other] Verplaatst { $p0 } symbolen naar pagina { $p1 }
-    }
+preview-move-lead = Verplaatst { $p0 } naar pagina { $p1 }
 preview-move-card-lead = Verplaatst { $p0 } naar de pagina's { $p1 }
 preview-card-only-here = Apparaten die op geen andere schemapagina staan
 preview-card-in-cabinet = { $p0 } (in de kast)
@@ -452,10 +449,7 @@ preview-card-pages-go = { $p0 ->
         [one] Pagina { $p1 }, gemaakt voor { $p2 }, gaat mee
        *[other] Pagina's { $p1 }, gemaakt voor { $p2 }, gaan mee
     }
-preview-move-lead-new = { $p0 ->
-        [one] Verplaatst 1 symbool naar de nieuwe pagina { $p1 }
-       *[other] Verplaatst { $p0 } symbolen naar de nieuwe pagina { $p1 }
-    }
+preview-move-lead-new = Verplaatst { $p0 } naar de nieuwe pagina { $p1 }
 preview-move-no-room = Pagina { $p0 } heeft geen vrije ruimte voor de symbolen en hun teksten. Controleer waar ze worden geplaatst.
 preview-move-relocated = { $p0 }: locatie gaat van { $p1 ->
         [none] geen

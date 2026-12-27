@@ -102,13 +102,27 @@ impl Frame {
         always: bool,
     ) -> Option<Outcome> {
         // What moves where: the card's summary leads with it and says what its count of items is made of.
+        let what = |reps: usize, items: usize| -> ew_api::Text {
+            let symbols = strings::counted(crate::count_key!("label-paste-symbols"), reps, Vec::new());
+            let other = strings::counted(crate::count_key!("label-paste-other"), items, Vec::new());
+            match (reps > 0, items > 0) {
+                (true, false) => symbols,
+                (false, true) | (false, false) => other,
+                (true, true) => strings::keyed(
+                    key!("label-paste-and"),
+                    vec![ew_api::TextArg::Text(symbols), ew_api::TextArg::Text(other)],
+                ),
+            }
+        };
         let (cmd, lead): (&dyn DynCommand, Option<ew_api::Text>) = match page_move {
             PageMove::ToNewPage(new) => (
                 new,
-                Some(strings::counted(
-                    crate::count_key!("preview-move-lead-new"),
-                    new.reps.len(),
-                    vec![new.number.map(|n| n.to_string()).unwrap_or_default().into()],
+                Some(strings::keyed(
+                    key!("preview-move-lead-new"),
+                    vec![
+                        ew_api::TextArg::Text(what(new.reps.len(), new.items.len())),
+                        new.number.map(|n| n.to_string()).unwrap_or_default().into(),
+                    ],
                 )),
             ),
             PageMove::ToPage(to) => {
@@ -119,10 +133,12 @@ impl Frame {
                         .find(|r| r.id == page.as_uuid())
                         .map(|r| r.folio.clone())
                         .unwrap_or_default();
-                    strings::counted(
-                        crate::count_key!("preview-move-lead"),
-                        to.reps.len(),
-                        vec![folio.into()],
+                    strings::keyed(
+                        key!("preview-move-lead"),
+                        vec![
+                            ew_api::TextArg::Text(what(to.reps.len(), to.items.len())),
+                            folio.into(),
+                        ],
                     )
                 });
                 (to, lead)

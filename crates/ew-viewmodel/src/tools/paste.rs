@@ -62,6 +62,8 @@ pub struct PasteTool {
     put_down: Option<(usize, usize, usize)>,
     /// The overlay of the last move, whose label a preview completes.
     last: Overlay,
+    /// Whether the last moved position lay outside the frame's drawing area, so a preview dwell keeps the warning.
+    outside: bool,
     /// The held copies of another version the paste uses as the project holds them (`edit.paste`'s `adapt`); empty for a plain paste.
     adapt: Vec<ew_api::output::Uuid>,
     /// The strips the block's terminals can go on with (doc 08 §6.11); `None` where they always take a new one.
@@ -87,6 +89,7 @@ impl PasteTool {
             notices: Vec::new(),
             put_down: None,
             last: Overlay::default(),
+            outside: false,
             adapt: Vec::new(),
             goes_on: None,
             going_on: false,
@@ -224,8 +227,22 @@ impl PasteTool {
             self.tags.clear();
         }
         self.at = next;
+        self.outside = self.outside(cx);
         self.last = self.overlay(cx);
         ToolOutput::Transient(self.last.clone())
+    }
+
+    /// The label text as shown beside the ghost, with the outside-drawing-area warning while the ghost lies outside.
+    fn label_text(&self) -> String {
+        if self.outside {
+            format!(
+                "{} · {}",
+                self.label(),
+                strings::text(key!("label-paste-outside"))
+            )
+        } else {
+            self.label()
+        }
     }
 
     /// The ghost rectangles at the anchor and the label.
@@ -254,15 +271,7 @@ impl PasteTool {
             },
             OverlayItem::Label {
                 at: sheet,
-                text: if self.outside(cx) {
-                    format!(
-                        "{} · {}",
-                        self.label(),
-                        strings::text(key!("label-paste-outside"))
-                    )
-                } else {
-                    self.label()
-                },
+                text: self.label_text(),
                 anchor: Anchor::Beside,
             },
         ])
@@ -463,7 +472,7 @@ impl Tool for PasteTool {
         self.tags = predicted_tags(info);
         self.notices.clone_from(&info.notices);
         self.put_down = info.put_down;
-        let label = self.label();
+        let label = self.label_text();
         for item in &mut self.last.items {
             if let OverlayItem::Label { text, .. } = item {
                 text.clone_from(&label);
@@ -538,6 +547,33 @@ mod tests {
             ..info(&["-1S1"])
         };
         assert!(predicted_tags(&refused).is_empty());
+        // A preview dwell keeps the outside-drawing-area warning on the floating label.
+        let mut tool = PasteTool::new(
+            Arc::new(ParsedFragment {
+                params: json!({}),
+                records: 1,
+                grid: (4_000_000, 1),
+                anchor: (0, 0),
+                ghost: Vec::new(),
+                free: Vec::new(),
+            }),
+            0,
+        );
+        tool.outside = true;
+        tool.last = Overlay::new(vec![OverlayItem::Label {
+            at: (0, 0),
+            text: tool.label_text(),
+            anchor: Anchor::Beside,
+        }]);
+        let after = tool.on_preview(&info(&["-1S1"])).expect("overlay");
+        let label = after.items.iter().find_map(|i| match i {
+            OverlayItem::Label { text, .. } => Some(text.as_str()),
+            _ => None,
+        });
+        assert!(
+            label.is_some_and(|t| t.contains(strings::text(key!("label-paste-outside")))),
+            "{label:?}"
+        );
     }
 
     /// A block of three kinds is named as a list with one "and", before the last: the copy's toast and the paste's label

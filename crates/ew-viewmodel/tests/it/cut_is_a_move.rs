@@ -396,6 +396,15 @@ fn a_part_of_a_device_moves_with_the_text_and_the_cable_mark_cut_with_it() {
     let had = cores(&s);
     let mut all = ids.clone();
     all.extend([mark, text, boxed]);
+    // Move to page…'s preview lead counts non-symbol items moving alongside symbols.
+    done(&mut s, "select.set", json!({"ids": [ids[0], text, boxed]}));
+    done(&mut s, "edit.move_to_page", json!({"page": "101"}));
+    let lead = s.preview_summary().expect("move preview card");
+    assert!(
+        lead.starts_with("Moves 1 symbol and 2 other items to page 101"),
+        "{lead}"
+    );
+    done(&mut s, "preview.cancel", json!({}));
     cut(&mut s, &all);
     done(
         &mut s,

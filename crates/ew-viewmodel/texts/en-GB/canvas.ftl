@@ -472,10 +472,7 @@ preview-library-items = { $p0 ->
        *[other] { $p0 } library items
     }
 preview-records-made-of = { $p0 }: { $p1 }
-preview-move-lead = { $p0 ->
-        [one] Moves 1 symbol to page { $p1 }
-       *[other] Moves { $p0 } symbols to page { $p1 }
-    }
+preview-move-lead = Moves { $p0 } to page { $p1 }
 preview-move-card-lead = Moves { $p0 } to the pages { $p1 }
 preview-card-only-here = Devices on no other schematic page
 preview-card-in-cabinet = { $p0 } (in the cabinet)
@@ -487,10 +484,7 @@ preview-card-pages-go = { $p0 ->
         [one] Page { $p1 }, created for { $p2 }, is moved with it
        *[other] Pages { $p1 }, created for { $p2 }, are moved with it
     }
-preview-move-lead-new = { $p0 ->
-        [one] Moves 1 symbol to the new page { $p1 }
-       *[other] Moves { $p0 } symbols to the new page { $p1 }
-    }
+preview-move-lead-new = Moves { $p0 } to the new page { $p1 }
 preview-move-no-room = Page { $p0 } has no free space for the symbols and their texts. Check where they are placed.
 preview-move-relocated = { $p0 }: location changes from { $p1 ->
         [none] none
