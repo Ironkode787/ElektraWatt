@@ -286,7 +286,8 @@ pub(super) fn system_of(names: &[String]) -> &'static str {
 /// Whether the voltage of `c` is its own in the form of `system`, whose Voltage is `voltage`: not the one that gives its
 /// conductor, or, of own names, the one its name states, which the form's may only equal by taking it over.
 fn has_own(c: &Conductor, system: &str, voltage: &str) -> bool {
-    let named = || system == OWN && is_dc(&c.voltage) && Conductor::named(&c.name, "").voltage == c.voltage;
+    let named =
+        || system == OWN && !c.voltage.is_empty() && Conductor::named(&c.name, "").voltage == c.voltage;
     c.voltage != voltage_for_kind(&c.kind, "", voltage) || named()
 }
 
@@ -660,7 +661,7 @@ pub(super) fn follow_cell(
 
 #[cfg(test)]
 mod tests {
-    use super::{Conductor, fill_dc, from_name, system_of, system_voltage, voltage_for_kind};
+    use super::{Conductor, OWN, fill_dc, from_name, has_own, system_of, system_voltage, voltage_for_kind};
 
     /// A row made N or PE drops the phase's voltage it had; one made a phase takes the form's where it had none, never a
     /// direct one.
@@ -691,6 +692,11 @@ mod tests {
             from_name("L2-EXT", "400 V AC"),
             ("l2".to_owned(), "400 V AC".to_owned())
         );
+        // A name that states an AC voltage keeps its own voltage in Own names, just like a DC one.
+        assert!(has_own(&Conductor::named("400V", "400 V AC"), OWN, "400 V AC"));
+        assert!(has_own(&Conductor::named("230V", "230 V AC"), OWN, "230 V AC"));
+        assert!(has_own(&Conductor::named("24VAC", "24 V AC"), OWN, "24 V AC"));
+        assert!(!has_own(&Conductor::named("L1", "400 V AC"), OWN, "400 V AC"));
     }
 
     #[test]
