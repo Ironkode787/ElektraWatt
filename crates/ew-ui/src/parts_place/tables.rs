@@ -32,6 +32,15 @@ fn accessories_scale(window_width: f32) -> f32 {
     }
 }
 
+/// The scale for an enum cell in Comes with: keeps `base` below [`super::WIDE`], grows at 2560 × 1440 when a choice text exceeds `base`.
+fn enum_scale(window_width: f32, base: f32, full_cell: f32, text_need: f32) -> f32 {
+    if window_width >= super::WIDE && full_cell > 0.0 {
+        (text_need / full_cell).max(base)
+    } else {
+        base
+    }
+}
+
 /// The controls a free-text cell is wide in a sheet table, where its table has the room.
 const TEXT_CONTROLS: f32 = 7.0;
 
@@ -245,12 +254,35 @@ pub(super) fn declared_table(
             + t.icon_sm
             + ui.spacing().item_spacing.x;
         let mut fixed = key_w;
+        let window_w = ui.ctx().content_rect().width();
+        let enum_pad = {
+            let s = ui.spacing();
+            s.icon_width.max(t.icon_sm) + s.icon_spacing + 2.0 * s.button_padding.x
+        };
+        let body_font = theme::font(&t.type_body);
         // The texts' columns: the shares of each and how wide its head is.
         let mut texts: Vec<(f32, f32)> = Vec::new();
-        for ((member, ty), _) in table.columns.iter().zip(&shown).filter(|(_, s)| **s) {
+        let mut col_enum_scale: Vec<f32> = vec![scale; table.columns.len()];
+        for ((c, (member, ty)), _) in table.columns.iter().enumerate().zip(&shown).filter(|(_, s)| **s) {
             let hw = measure(&header(member), theme::font(&t.type_small));
             if controls(ty).is_some() {
-                fixed += cell_width(&t, ty, scale).max(hw);
+                if table.path == "accessories"
+                    && matches!(ty.inner(), ew_viewmodel::ew_api::output::FieldType::Enum { .. })
+                {
+                    let need = table
+                        .rows
+                        .iter()
+                        .filter_map(|r| r.get(c))
+                        .filter(|raw| !raw.is_empty())
+                        .map(|raw| {
+                            let field = format!("{}[0].{member}", table.path);
+                            let words = strings::field_choice_text("part", &field, raw);
+                            measure(&words, body_font.clone()) + enum_pad
+                        })
+                        .fold(0.0_f32, f32::max);
+                    col_enum_scale[c] = enum_scale(window_w, scale, cell_width(&t, ty, 1.0), need);
+                }
+                fixed += cell_width(&t, ty, col_enum_scale[c]).max(hw);
             } else {
                 texts.push((text_shares(member), hw));
                 if editable
@@ -284,8 +316,9 @@ pub(super) fn declared_table(
         let (wide, rest): (Vec<_>, Vec<_>) = texts.into_iter().partition(|(n, head)| *head > first * n);
         let text_width = share(fixed + wide.iter().map(|(_, head)| head).sum::<f32>(), &rest);
         let scales: Vec<f32> = (table.columns.iter())
-            .map(|(member, ty)| match controls(ty) {
-                Some(_) => scale,
+            .enumerate()
+            .map(|(c, (member, ty))| match controls(ty) {
+                Some(_) => col_enum_scale[c],
                 None => {
                     let head = measure(&header(member), theme::font(&t.type_small));
                     (text_shares(member) * text_width).max(head) / (t.size_control * TEXT_CONTROLS)
@@ -417,5 +450,15 @@ mod tests {
     fn accessories_use_full_width_at_2560() {
         assert_eq!(accessories_scale(1920.0), COMPACT_CELLS);
         assert_eq!(accessories_scale(2560.0), 1.0);
+    }
+
+    #[test]
+    fn accessories_enum_grows_for_long_dutch_choice_at_2560() {
+        assert_eq!(
+            super::enum_scale(1920.0, COMPACT_CELLS, 140.0, 170.0),
+            COMPACT_CELLS
+        );
+        assert_eq!(super::enum_scale(2560.0, 1.0, 140.0, 120.0), 1.0);
+        assert!(super::enum_scale(2560.0, 1.0, 140.0, 170.0) * 140.0 >= 170.0);
     }
 }
