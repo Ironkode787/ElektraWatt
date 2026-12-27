@@ -672,10 +672,10 @@ toast-devices-renumbered = { $p0 ->
     }.
 toast-placed-positions-empty = { $p0 }: { $p1 } posities, alle leeg.
 toast-placed-positions = { $p0 }: { $p1 } posities, waarvan { $p2 } leeg.
-toast-terminal-undrawn = Het ventieleiland { $p0 } van dit project staat nog niet op een fluïdumpagina. Gebruik Fluïdum ▸ Plaatsen ▸ Ventieleiland… om het hier te tekenen.
+toast-terminal-undrawn = Het ventieleiland { $p0 } van dit project staat nog niet op een fluïdpagina. Gebruik Fluïdtechniek ▸ Plaatsen ▸ Ventieleiland… om het hier te tekenen.
 toast-terminal-draw = Klik waar { $p0 } komt op pagina { $p1 }. Alle posities worden getekend, met de ventielen in hun vakken.
 toast-terminal-valves-drawn = De ventielen van { $p0 } staan in hun vakken, met de voedingspoorten 1, 3 en 5 aan de linkerkant.
-toast-fluid-page-made = Fluïdumpagina { $p0 } is ervoor gemaakt.
+toast-fluid-page-made = Fluïdpagina { $p0 } is ervoor gemaakt.
 toast-card-joined = { $p0 } is in slot { $p2 } van { $p1 } gezet.
 toast-station-on-bus-page = { $p0 } staat op deze buspagina. Gebruik Rek… om de slots te vullen.
 toast-positions-filled = { $p0 ->

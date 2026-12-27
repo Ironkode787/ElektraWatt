@@ -235,14 +235,14 @@ rack-no-part-fits = In dit slot is geen moduleartikel toegestaan
 rack-addresses-moved = De adressen van de modules zijn met hun slots meegeschoven.
 rack-next-overview = De overzichtspagina maken
 rack-next-bus = Op een buspagina zetten…
-rack-next-fluid = Op een fluïdumpagina tekenen…
+rack-next-fluid = Op een fluïdpagina tekenen…
 # Elke kant van een station wordt op een pagina van zijn soort getekend, vanuit zijn eigen regel onder Te doen.
 rack-next-electrical = Op een elektrische pagina tekenen…
 rack-draw-here = Op pagina { $p0 } tekenen
 rack-put-here = Op pagina { $p0 } zetten
 rack-draw-new-electrical = Op een nieuwe elektrische pagina tekenen
 rack-put-new-bus = Op een nieuwe buspagina zetten
-rack-draw-new-fluid = Op een nieuwe fluïdumpagina tekenen
+rack-draw-new-fluid = Op een nieuwe fluïdpagina tekenen
 rack-todo-electrical-side = De elektrische kant van { $p0 }, met de voeding en uitgangen als apparaatkader, staat nog niet op een elektrische pagina.
 # Het kenmerk van een station, of van een kaart, gewijzigd in het stationsoverzicht.
 rack-rename-station = Kenmerk { $p0 }: klik om het te wijzigen
@@ -309,7 +309,7 @@ rack-todo-card-rest = Een deel van de kanalen van { $p0 } staat nog niet op een 
 rack-card-no-room = Op pagina { $p1 } is geen plaats voor { $p0 }. Open Rek… en gebruik de regel onder Te doen om die op een andere pagina te tekenen.
 rack-tag-unnumbered = { $p0 } krijgt een nummer als het op een pagina getekend wordt. Gebruik de regel onder Te doen om het te tekenen.
 rack-todo-bus = De buskant van { $p0 }, met de buspoorten, staat nog niet op een buspagina.
-rack-todo-fluid = De pneumatische kant van { $p0 }, met de ventielen op hun posities, staat nog niet op een fluïdumpagina.
+rack-todo-fluid = De pneumatische kant van { $p0 }, met de ventielen op hun posities, staat nog niet op een fluïdpagina.
 rack-todo-valves = Ventielen van { $p0 } staan niet getekend op hun posities, of de voedingspoorten ontbreken.
 rack-todo-overview = Een overzichtspagina toont zijn posities en ventielen.
 rack-group-cpu = CPU's

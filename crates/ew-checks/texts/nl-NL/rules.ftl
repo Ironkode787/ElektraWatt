@@ -513,7 +513,7 @@ rule-ew-fl-004 = { $form ->
     .title = Posities in reserve
     .hint = Laat het reserveventiel of de blindplaat staan, of plaats een ventiel dat in gebruik is op de positie.
 
-rule-ew-fl-005 = het fluïdumnet bij { $at } heeft meer dan één medium: { $media }. Gebruik één medium per net.
+rule-ew-fl-005 = het fluïdnet bij { $at } heeft meer dan één medium: { $media }. Gebruik één medium per net.
     .title = Twee media in één net
     .hint = Verwijder een van de mediumdefinities, of scheid de netten.
 
@@ -626,7 +626,7 @@ rule-ew-fl-021 = { $form ->
             [none] {""}
            *[some] . { $after }
         }
-        [page] { $terminal } heeft twee delen op { $page }. Elk deel moet op een eigen fluïdumpagina staan.{ $after_kind ->
+        [page] { $terminal } heeft twee delen op { $page }. Elk deel moet op een eigen fluïdpagina staan.{ $after_kind ->
             [none] {""}
            *[some] {" "}{ $after }
         }
@@ -640,7 +640,7 @@ rule-ew-fl-021 = { $form ->
         }
     }
     .title = Ventieleiland niet volledig getekend
-    .hint = Teken elk deel van een ventieleiland op een eigen fluïdumpagina. Gebruik Hier een deel beginnen op een positie in de weergave van het ventieleiland om vast te leggen waar een deel begint.
+    .hint = Teken elk deel van een ventieleiland op een eigen fluïdpagina. Gebruik Hier een deel beginnen op een positie in de weergave van het ventieleiland om vast te leggen waar een deel begint.
 
 rule-ew-fl-022 = slangnummer { $number } staat op { $count } slangen: { $tubes }
     .title = Slangnummerconflict
@@ -673,7 +673,7 @@ rule-ew-fl-027 = { $form ->
        *[more] { $device }: de blindstoppen in poorten { $ports } hebben geen artikel en staan niet op een stuklijst. Gebruik Koppelingen voorstellen… om de artikelen te kiezen
     }.
     .title = Blindstop zonder artikel
-    .hint = Gebruik Koppelingen voorstellen… op het tabblad Fluïdum om voor elke dichte poort een blindstop te kiezen die op de schroefdraad of steekmaat past. Past er geen, maak de blindstop dan eerst in Artikelen, of kies een andere met Blindstop kiezen… op de rij van de poort in Eigenschappen.
+    .hint = Gebruik Koppelingen voorstellen… op het tabblad Fluïdtechniek om voor elke dichte poort een blindstop te kiezen die op de schroefdraad of steekmaat past. Past er geen, maak de blindstop dan eerst in Artikelen, of kies een andere met Blindstop kiezen… op de rij van de poort in Eigenschappen.
 
 rule-ew-fl-028 = { $sensor } zit op { $actuator }, die zonder magnetische zuiger is getekend. Een magnetische sensor schakelt daar niet.
     .title = Cilinder zonder magneet getekend
@@ -693,7 +693,7 @@ rule-ew-fl-030 = { $form ->
        *[more] { $device }: de slangen aan poorten { $ports } hebben geen koppelingen voor de schroefdraad, dus de koppelingen staan niet op een stuklijst. Gebruik Koppelingen voorstellen… om ze te kiezen
     }.
     .title = Slang zonder koppeling aan een poort
-    .hint = Gebruik Koppelingen voorstellen… op het tabblad Fluïdum om voor elk slangeinde een koppeling te kiezen die bij de schroefdraad van de poort en de maat van de slang past. Past er geen, maak de koppeling dan eerst in Artikelen, of kies er een op de rij van de slang in de slangentabel. Heeft het artikel voor een poort geen schroefdraad en geen steekmaat, vul dan eerst een van de twee in bij Artikelen.
+    .hint = Gebruik Koppelingen voorstellen… op het tabblad Fluïdtechniek om voor elk slangeinde een koppeling te kiezen die bij de schroefdraad van de poort en de maat van de slang past. Past er geen, maak de koppeling dan eerst in Artikelen, of kies er een op de rij van de slang in de slangentabel. Heeft het artikel voor een poort geen schroefdraad en geen steekmaat, vul dan eerst een van de twee in bij Artikelen.
 rule-ew-fl-031 = { $form ->
         [two] { $why }
         [fitting] Koppeling { $part } past niet op poort { $port } van { $device }: { $fitting ->

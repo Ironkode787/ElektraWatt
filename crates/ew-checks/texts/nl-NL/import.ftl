@@ -385,7 +385,7 @@ import-eplan-valve-coils-kept = ventielartikel “{ $part }” heeft { $coils ->
        *[other] { $pilots } stuurpoorten
     }. Er is niet precies één ventielfunctie met dit aantal wegen die hierbij past. De functie van de regel is behouden, met spoelnummers voor de aanwezige spoelen. Kies de ventielfunctie in Artikelen, of vul die in een eigen regel in.
 import-eplan-macro-read = de delen en poorten van artikel “{ $part }” zijn gelezen uit de schemamacro “{ $macro_file }”. Het artikelbestand heeft geen functiesjabloon.
-import-eplan-macro-read-not-fluid = de delen en poorten van artikel “{ $part }” zijn gelezen uit de eerste variant van de schemamacro “{ $macro_file }”, die geen fluïdumvariant heeft. Controleer ze in Artikelen.
+import-eplan-macro-read-not-fluid = de delen en poorten van artikel “{ $part }” zijn gelezen uit de eerste variant van de schemamacro “{ $macro_file }”, die geen fluïdvariant heeft. Controleer ze in Artikelen.
 import-eplan-macro-absent = de schemamacro “{ $macro_file }” van artikel “{ $part }” zit niet in het bestand. Het artikel is geïmporteerd zonder delen. Kies in Artikelen de functie.
 import-eplan-macro-unreadable = de schemamacro “{ $macro_file }” van artikel “{ $part }” kan niet worden gelezen. Het artikel is geïmporteerd zonder delen. Kies in Artikelen de functie.
 import-eplan-sensor-mark-only = sensorartikel “{ $part }” is geïmporteerd als cilindersensormarkering, alleen ingestoken. Het bestand geeft niet aan welk elektrisch deel bij de draden { $pins } hoort (PNP of NPN, maakcontact of verbreekcontact). Kies het elektrische deel in Artikelen. De draden worden er dan op naam aan toegewezen.

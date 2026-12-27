@@ -341,7 +341,7 @@ list-fills-tube-labels = Deze lijst wordt gevuld op basis van de slangen.
 list-fills-valve-terminal-config = Deze lijst wordt gevuld op basis van de ventieleilanden. Plaats er een via Apparaat ▸ Ventieleilanden.
 list-fills-medium-overview = Deze lijst wordt gevuld op basis van de media op de slangen.
 list-fills-actuator-list = Deze lijst wordt gevuld op basis van de cilinders, grijpers en aandrijvingen.
-list-fills-air-consumption = Deze lijst wordt gevuld op basis van de persluchtaansluitingen op de fluïdumpagina's en de cilinders die ze voeden.
+list-fills-air-consumption = Deze lijst wordt gevuld op basis van de persluchtaansluitingen op de fluïdpagina's en de cilinders die ze voeden.
 list-fills-labels = Deze lijst wordt gevuld op basis van de werkplaatslabels.
 list-fills-assembly-list = Deze lijst wordt gevuld op basis van de klemmenstroken.
 list-fills-cut-list = Deze lijst wordt gevuld op basis van de rails, kabelgoten, kabels, draden en slangen.
@@ -483,7 +483,7 @@ report-kind-unknown = Onbekende soort
 report-group-lists = Lijsten
 report-group-connections = Klemmen en kabels
 report-group-plc = PLC en bus
-report-group-fluid = Fluïdum
+report-group-fluid = Fluïdtechniek
 report-group-workshop = Werkplaats
 report-group-project = Project
 
