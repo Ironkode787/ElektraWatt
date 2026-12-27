@@ -18,6 +18,7 @@ use crate::tools::{
     BlackBoxTool, BoxTarget, ExchangeTool, PartChoice, PendingTerminal, Picker, PickerMode, PlaceTarget,
     PlaceTool, PortsOf,
 };
+use ew_api::PotentialType;
 use ew_api::output::{CatalogueSymbol, PlaceCatalogue, SymbolShape, Uuid};
 use ew_api::symbols::Ident;
 use ew_api::symbols::schema::LibDocument;
@@ -264,6 +265,7 @@ impl Area<State> {
         let part_letter = part_row.and_then(|r| words(r.letter.as_ref()));
         let mut part_cps: Vec<(u16, String)> = Vec::new();
         let mut part_outputs: Vec<u16> = Vec::new();
+        let mut part_carries: Vec<(u16, PotentialType)> = Vec::new();
         let mut part_layout = None;
         // The template entry the symbol draws; `None`: the symbol was chosen for the part.
         let mut entry = None;
@@ -276,6 +278,7 @@ impl Area<State> {
                 // the starter symbol row instead), so the CPs are kept apart from that test (row 4).
                 part_cps = f.cps.clone();
                 part_outputs = f.outputs.clone();
+                part_carries.clone_from(&f.carries);
                 part_layout.clone_from(&f.layout);
                 let Some(key) = &f.symbol else {
                     return Outcome::refused(key!("reason-no-symbol-for-function"));
@@ -358,7 +361,25 @@ impl Area<State> {
             },
             _ => Vec::new(),
         };
-        let shape = pins_named(shape, &names);
+        // What the pins carry, as their part or their function says it: a person's own part says what its symbol
+        // does not. A function the project has says it itself, the free one a join fills included.
+        let existing = match &pick {
+            Pick::Function(function, _) => Some(function),
+            Pick::Join(j, _) => j.slots.first(),
+            _ => None,
+        };
+        let carries = match &pick {
+            Pick::PartFn(..) => part_carries,
+            Pick::PartSymbol(choice, _) => carried_by_part(&cat, choice.copy(), &row),
+            _ => match (
+                existing.and_then(|f| f.parse::<Uuid>().ok()),
+                self.project_session(),
+            ) {
+                (Some(id), Some(session)) => session.function_cp_carries(id),
+                _ => Vec::new(),
+            },
+        };
+        let shape = pins_told(shape, &names, &carries);
         // A terminal: a terminal symbol (a PE terminal's category `TerminalEarth` counts too), or any symbol or
         // part given a strip or a designation. A part-first terminal joins the strip and carries its part (G-PP
         // finding 2: the part route ignored `strip` and `designation` and made a free device).
@@ -834,29 +855,37 @@ fn drawn_as_box_words(name: &str, one_click: bool) -> String {
     strings::format(key, &[name])
 }
 
-/// `shape` with each CP's designation the device's name of the function CP it draws, from `names` (function CP index,
-/// designation; `FunctionCps`' rule, which a part's template entry gives as `CatalogueTemplateFn::cps`): the one name a
-/// pin has for a person, which the page prints, the toasts, the Messages and the navigators say. A CP `names` does not
-/// list keeps the symbol's own.
-fn pins_named(shape: Arc<SymbolShape>, names: &[(u16, String)]) -> Arc<SymbolShape> {
-    let name = |fn_cp: u16| {
-        names
-            .iter()
-            .find(|(i, d)| *i == fn_cp && !d.is_empty())
-            .map(|(_, d)| d)
-    };
-    if shape
-        .cps
-        .iter()
-        .all(|cp| name(cp.fn_cp).is_none_or(|d| *d == cp.designation))
-    {
+/// What the part `part` says the pins carry of its function that the symbol row `row` draws, for a placement that
+/// chooses the symbol beside the part.
+pub(in crate::shell::schematic) fn carried_by_part(
+    cat: &PlaceCatalogue,
+    part: Uuid,
+    row: &CatalogueSymbol,
+) -> Vec<(u16, PotentialType)> {
+    let functions = cat.parts.iter().find(|r| r.copy == part).map(|r| &r.functions);
+    let drawn = functions.and_then(|f| f.iter().find(|f| f.fndef_key == row.fndef_key));
+    drawn.map(|f| f.carries.clone()).unwrap_or_default()
+}
+
+/// `shape` with what the device says of the function CP each CP draws: its name of it, from `names` (function CP index,
+/// designation; `FunctionCps`' rule, which a part's template entry gives as `CatalogueTemplateFn::cps`), the one name a
+/// pin has for a person, which the page prints, the toasts, the Messages and the navigators say; and what it carries,
+/// from `carries`. A CP that neither lists keeps the symbol's own.
+pub(in crate::shell::schematic) fn pins_told(
+    mut shape: Arc<SymbolShape>,
+    names: &[(u16, String)],
+    carries: &[(u16, PotentialType)],
+) -> Arc<SymbolShape> {
+    if names.is_empty() && carries.is_empty() {
         return shape;
     }
-    let mut named = (*shape).clone();
-    for cp in &mut named.cps {
-        if let Some(d) = name(cp.fn_cp) {
+    for cp in &mut Arc::make_mut(&mut shape).cps {
+        if let Some((_, d)) = names.iter().find(|(i, d)| *i == cp.fn_cp && !d.is_empty()) {
             cp.designation.clone_from(d);
         }
+        if let Some((_, c)) = carries.iter().find(|(i, _)| *i == cp.fn_cp) {
+            cp.carries = Some(c.clone());
+        }
     }
-    Arc::new(named)
+    shape
 }

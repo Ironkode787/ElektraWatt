@@ -352,6 +352,8 @@ pub struct CatalogueTemplateFn {
     /// By position with the FnDef's CP indices when the entry names as many pattern entries as the FnDef has
     /// CPs, else the pattern entries with their own indices; the whole pattern when the entry names none).
     pub cps: Vec<(u16, String)>,
+    /// What those CPs carry, by the part's pin or its definition ([`ew_derive::pin_carries`]): the CPs that say it.
+    pub carries: Vec<(u16, ew_schema::PotentialType)>,
     /// The function CP indices that are a source's output (what the part's pin gives, else its FnDef point's: the power
     /// supply's + and −),
     /// which a black box placed from the entry lays along its bottom edge; empty when it has none.
@@ -725,6 +727,14 @@ fn catalogue_part(
                         .is_some_and(|d| d.item.cps.iter().any(|x| x.idx == c.idx && x.source_output))
             };
             let outputs = made.iter().filter(|c| gives(c)).map(|c| c.idx).collect();
+            let carries = (made.iter())
+                .filter_map(|c| {
+                    let pin = part.cp_pattern.iter().find(|p| p.idx == c.pattern)?;
+                    let drawn = read.as_ref().zip(c.def);
+                    let drawn = drawn.and_then(|(d, idx)| d.item.cps.iter().find(|x| x.idx == idx));
+                    Some((c.idx, ew_derive::pin_carries(pin, drawn)?))
+                })
+                .collect();
             let cps = made
                 .into_iter()
                 .map(|c| {
@@ -773,6 +783,7 @@ fn catalogue_part(
                     .as_ref()
                     .is_some_and(|d| d.item.contact_kind == ContactKind::BlackBox),
                 cps,
+                carries,
                 outputs,
                 // Whether or not the FnDef is embedded yet (as the CPs above).
                 layout: part.box_.clone().filter(|_| t.main),

@@ -153,6 +153,7 @@ mod tests {
                     at: (0, 0),
                     dir: Dir::Up,
                     designation: d.to_owned(),
+                    carries: None,
                     fluid: false,
                     valve_port: None,
                 })

@@ -567,6 +567,99 @@ fn a_placement_asks_what_a_free_pin_carries() {
     s.shutdown();
 }
 
+/// A placement asks what the placed pin's part says it carries, then its own name, as it asks a standing one. A power
+/// supply of his own, its pins numbers and its poles the other way round than its symbol's, joins no terminal of the
+/// other pole, at its first click, at the next and where its symbol is drawn again; a PE terminal named `1` joins no
+/// `24V`; and a `0V` terminal set on a plus stays there.
+#[test]
+fn a_placement_asks_what_a_placed_pin_carries() {
+    let supply = Case {
+        says: "a supply whose pins are numbers",
+        of: Some(SUPPLY),
+        pins: &[
+            ("1", "l", ""),
+            ("2", "n", ""),
+            ("3", "pe", ""),
+            ("4", "m", ""),
+            ("5", "m", ""),
+            ("6", "l_plus", ""),
+            ("7", "l_plus", ""),
+        ],
+        output_voltage: "",
+        returns: &[],
+        finding: "",
+    };
+    // The wires the page has after a click with the armed tool at grid index `k`.
+    let wired = |s: &mut ShellModel, k| {
+        let p = grid_point(s, k);
+        cursor(s, p);
+        done(s, "canvas.activate", json!({}));
+        tables(s).connections.len()
+    };
+    // Terminal… of `name` with the part `part` on a new strip.
+    let terminal = |s: &mut ShellModel, name: &str, part: &str| {
+        done(s, "strip.new", json!({"letter": "X"}));
+        done(s, "tool.place", json!({}));
+        let pick = json!({"designation": name, "part": part, "strip": "-?X?"});
+        done(s, "place.pick", pick);
+    };
+    for (names, wires) in [(["0V", "24V"], [2, 4]), (["24V", "0V"], [0, 0])] {
+        let tmp = Tmp::new(&format!("voltage-placed-pins-supply-{}", names[0]));
+        let mut s = with_parts(&tmp);
+        make(&mut s, &supply, "OWN-SUPPLY");
+        strip(&mut s, &names, (30, 30), (4, 0), 0);
+        strip(&mut s, &names, (46, 30), (4, 0), 0);
+        done(&mut s, "tool.place", json!({}));
+        done(&mut s, "place.pick", json!({"part": "OWN-SUPPLY"}));
+        let got = [wired(&mut s, (30, 16)), wired(&mut s, (46, 16))];
+        assert_eq!(got, wires, "the supply over {names:?}");
+        s.shutdown();
+    }
+    for (part, wires) in [("EW-GEN-TRM-2", 0), ("EW-GEN-TRM-1", 1)] {
+        let tmp = Tmp::new(&format!("voltage-placed-pins-{part}"));
+        let mut s = with_parts(&tmp);
+        strip(&mut s, &["24V"], (30, 30), (4, 0), 0);
+        terminal(&mut s, "1", part);
+        assert_eq!(wired(&mut s, (30, 22)), wires, "{part} named 1 over 24V");
+        s.shutdown();
+    }
+    // Its symbol taken off the page and drawn again for the same device.
+    let tmp = Tmp::new("voltage-placed-pins-again");
+    let mut s = with_parts(&tmp);
+    make(&mut s, &supply, "OWN-SUPPLY");
+    let device = place(&mut s, &json!({"part": "OWN-SUPPLY"}), (30, 16));
+    let supply_rep = tables(&s).reps[0].id.to_string();
+    // A contact beside it keeps the device while the supply's symbol is off the page.
+    done(
+        &mut s,
+        "place.pick",
+        json!({"symbol": "ew.iec.contact-no@qet10", "device": device}),
+    );
+    wired(&mut s, (60, 16));
+    done(&mut s, "tool.select", json!({}));
+    done(&mut s, "select.set", json!({"ids": [supply_rep]}));
+    done(&mut s, "edit.delete_selection", json!({}));
+    done(&mut s, "ui.dismiss", json!({}));
+    strip(&mut s, &["24V", "0V"], (30, 30), (4, 0), 0);
+    let pick = json!({"symbol": "ew.iec.psu-ac-dc@qet10", "device": device});
+    done(&mut s, "place.pick", pick);
+    assert_eq!(wired(&mut s, (30, 16)), 0, "the supply drawn again");
+    s.shutdown();
+    // On the supply's plus, a terminal that may join it steps back and is wired; one that may not stays.
+    let tmp = Tmp::new("voltage-placed-pins-on-the-pin");
+    let mut s = with_parts(&tmp);
+    place(&mut s, &json!({ "part": SUPPLY }), (30, 16));
+    for (name, at, pin, wires) in [("0V", (30, 25), (30, 24), 0), ("24V", (32, 25), (32, 24), 1)] {
+        terminal(&mut s, name, "EW-GEN-TRM-1");
+        assert_eq!(wired(&mut s, at), wires, "{name} on a plus");
+        done(&mut s, "tool.select", json!({}));
+        let pin = grid_point(&s, pin);
+        let on_it = tables(&s).cps.iter().filter(|c| c.at == pin).count();
+        assert_eq!(on_it, 2 - wires, "{name}: the points on the supply's pin");
+    }
+    s.shutdown();
+}
+
 /// What joins the two places.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Join {

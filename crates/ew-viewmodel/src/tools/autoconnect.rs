@@ -74,6 +74,8 @@ pub struct GhostCp {
     pub designation: String,
     /// The name that says the point's conductor where the designation does not: a terminal's, whose pins are `1`, `2`.
     pub own_name: Option<String>,
+    /// What its part says it carries, asked before its name ([`carried`]).
+    pub carries: Option<PotentialType>,
     /// Its point on the page.
     pub at: (i64, i64),
     /// The direction a wire leaves it.
@@ -313,7 +315,7 @@ fn may_join(cp: &GhostCp, q: &TableCp, tables: &PageTables, own: &[EntityRef]) -
         && !ew_api::output::ValvePort::conflict(q.valve_port, cp.valve_port)
         && !(cp.contact && q.plc_output)
         && !(cp.fitting && q.fitting)
-        && !other_conductor(cp.own_name.as_deref().unwrap_or(&cp.designation), q, tables)
+        && !other_conductor(cp, q, tables)
         && !cp.strip_tag.as_deref().is_some_and(|tag| {
             tables
                 .reps
@@ -437,6 +439,18 @@ fn conductor(word: &str) -> Option<PotentialType> {
     }
 }
 
+/// The conductor a point of a join carries, the placed one's and the standing one's alike: what its part says, else what
+/// its name says ([`conductor`]). A signal's or an open Carries names no conductor, so the name is asked then.
+fn carried(carries: Option<&PotentialType>, name: &str) -> Option<PotentialType> {
+    let said = carries.filter(|c| {
+        !matches!(
+            c,
+            PotentialType::Signal | PotentialType::Undefined | PotentialType::Unknown(_)
+        )
+    });
+    said.cloned().or_else(|| conductor(name))
+}
+
 /// The name the page's point `q` bears itself: an interruption point's, a terminal's (`0V` of `-X1:0V/a`), else its
 /// pin's (`-` of `-G2:-#2`).
 fn own_name<'a>(q: &'a TableCp, tables: &'a PageTables) -> &'a str {
@@ -451,13 +465,14 @@ fn own_name<'a>(q: &'a TableCp, tables: &'a PageTables) -> &'a str {
     pin.split('#').next().unwrap_or_default()
 }
 
-/// Whether a ghost CP designated `designation` would join the page's CP `q` of another conductor (a placement must not
-/// join a neutral pin to a phase because they stand near): the designation stands for a conductor ([`conductor`]), and
-/// the type of `q`'s potential, else what `q`'s part says it carries, else its name, for one that does not go with it
-/// ([`role_compatible`](ew_api::output::role_compatible)). A signal's or an open type is no conductor's. Where nobody
-/// named the potential, or nothing reaches the point yet, the point's own name says what it will carry ([`own_name`]).
-fn other_conductor(designation: &str, q: &TableCp, tables: &PageTables) -> bool {
+/// Whether the ghost CP `cp` would join the page's CP `q` of another conductor (a placement must not join a neutral pin
+/// to a phase because they stand near): `cp` carries a conductor ([`carried`]), and the type of `q`'s potential, else
+/// what `q` carries, one that does not go with it ([`role_compatible`](ew_api::output::role_compatible)). A signal's or
+/// an open type is no conductor's. The name of `q` is its potential's; where nobody named that, or nothing reaches the
+/// point yet, its own ([`own_name`]).
+fn other_conductor(cp: &GhostCp, q: &TableCp, tables: &PageTables) -> bool {
     use ew_api::output::stated_voltage;
+    let designation = cp.own_name.as_deref().unwrap_or(&cp.designation);
     let (ptype, named) = match &q.potential {
         Some(p) => (p.ptype.clone(), (!p.fallback).then_some(p.name.as_str())),
         None => (None, None),
@@ -469,21 +484,14 @@ fn other_conductor(designation: &str, q: &TableCp, tables: &PageTables) -> bool 
     {
         return false;
     }
-    // A signal's or an open Carries names no conductor, as such a type names none: the name is asked then.
-    let carries = q.carries.clone().filter(|c| {
-        !matches!(
-            c,
-            PotentialType::Signal | PotentialType::Undefined | PotentialType::Unknown(_)
-        )
-    });
     let there = match ptype {
         None | Some(PotentialType::Signal | PotentialType::Undefined) => {
-            carries.or_else(|| conductor(name)).or(ptype)
+            carried(q.carries.as_ref(), name).or(ptype)
         }
         said => said,
     };
     matches!(
-        (conductor(designation), there),
+        (carried(cp.carries.as_ref(), designation), there),
         (Some(a), Some(b)) if !ew_api::output::role_compatible(&a, &b)
     )
 }
@@ -646,6 +654,7 @@ pub fn moved_cps(tables: &PageTables, delta: &dyn Fn(EntityRef) -> Option<(i64, 
             symbol_cp: u16::try_from(k).unwrap_or(u16::MAX),
             designation,
             own_name: Some(own_name(cp, tables).to_owned()),
+            carries: cp.carries.clone(),
             at: super::ip::pin_point(tables, (cp.at.0 + d.0, cp.at.1 + d.1)),
             dir,
             connected: !cp.connections.is_empty() || cp.closed,
@@ -759,6 +768,7 @@ mod tests {
             symbol_cp,
             designation: (symbol_cp + 1).to_string(),
             own_name: None,
+            carries: None,
             at,
             dir,
             connected: false,

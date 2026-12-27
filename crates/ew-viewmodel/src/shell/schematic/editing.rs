@@ -37,6 +37,7 @@ use crate::tools::{
 };
 
 mod arming;
+pub(in crate::shell::schematic) use arming::{carried_by_part, pins_told};
 
 mod actions;
 
@@ -104,6 +105,7 @@ fn box_shape(
             at: end,
             dir,
             designation,
+            carries: None,
             fluid: false,
             valve_port: None,
         });

@@ -72,6 +72,8 @@ pub struct ShapeCp {
     /// The designation of the FnDef CP it draws (`13`, `A1`), empty when the symbol's FnDef is not embedded
     /// or has no such CP.
     pub designation: String,
+    /// What it carries: by the FnDef CP it draws, or by the part's or the function's pin where the Place tool knows it.
+    pub carries: Option<ew_schema::PotentialType>,
     /// Whether the FnDef CP it draws is a fluid port (a pneumatic, vacuum or hydraulic discipline): autoconnect joins a
     /// fluid port to a fluid port only.
     pub fluid: bool,
@@ -282,6 +284,10 @@ fn shape_with(copy: Uuid, def: &SymbolDef, fndef: Option<Arc<LibCopy<FnDef>>>) -
             .map(|c| c.designation.as_str().to_owned())
             .unwrap_or_default()
     };
+    let carries = |fn_cp: u16| {
+        let def = fndef.as_ref()?.item.cps.iter().find(|c| c.idx == fn_cp)?;
+        def.potential_role.clone()
+    };
     let fluid = |fn_cp: u16| {
         fndef
             .as_ref()
@@ -313,6 +319,7 @@ fn shape_with(copy: Uuid, def: &SymbolDef, fndef: Option<Arc<LibCopy<FnDef>>>) -
                 at: pt(cp.pos),
                 dir: dir_of(&cp.dir),
                 designation: designation(cp.fn_cp),
+                carries: carries(cp.fn_cp),
                 fluid: fluid(cp.fn_cp),
                 valve_port: valve_port(cp.fn_cp),
             })
@@ -624,6 +631,15 @@ impl Session {
         Some(super::bus_symbol_shape(&ew_derive::part_bus_symbol(
             &q, &part.item, grid,
         )))
+    }
+
+    /// What the pins of function `function` carry, as it derives them (`FunctionCps`): the CPs that say it.
+    pub fn function_cp_carries(&self, function: Uuid) -> Vec<(u16, ew_schema::PotentialType)> {
+        let q = self.query();
+        let cps = q.get::<FunctionCps>(Id::from_uuid(function));
+        (cps.iter())
+            .filter_map(|c| Some((c.idx, c.potential_role.clone()?)))
+            .collect()
     }
 
     /// The CPs of function `function` as it derives them (`FunctionCps`): each CP index with its designation, in index
