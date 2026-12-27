@@ -740,6 +740,7 @@ impl<'a> Cabinet<'a> {
             item.changes
                 .push(ReworkChange::Layout(ReworkAction::MountDevice, t))
         };
+        let is_strip = q.devices().get(d).is_some_and(|x| x.aspects.strip.is_some());
         let places = device_places(q, d);
         if places.is_empty() {
             if let Some(seat) = moved::seat_words(self, q, d) {
@@ -748,13 +749,24 @@ impl<'a> Cabinet<'a> {
                 say(t);
             } else if q.get::<crate::layout::Mountable>(d).is_mountable() {
                 say(text!("rework-place-missing"));
-            } else if let Some(page) = crate::valve_cells::main_place(q, d) {
+            } else if let Some(page) = crate::valve_cells::main_place(q, d).or_else(|| {
+                is_strip
+                    .then(|| {
+                        strip_terminals(q, d)
+                            .into_iter()
+                            .filter(|t| crate::is_fitted(q, t.id))
+                            .find_map(|t| crate::valve_cells::main_place(q, t.id))
+                    })
+                    .flatten()
+            }) {
                 let location = crate::fluid_rows::location_text(q, d);
                 say(if location.is_empty() {
                     text!("rework-see-page", page)
                 } else {
                     text!("rework-in-see-page", location, page)
                 });
+            } else if is_strip {
+                say(text!("rework-place-missing"));
             }
         } else {
             let unknown = q

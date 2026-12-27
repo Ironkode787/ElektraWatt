@@ -2225,3 +2225,30 @@ fn a_device_that_only_loses_its_part_does_not_slide() {
     let rows = work(|fx| fx.record(F1)["parts"] = json!([]));
     assert_eq!(of(&rows, A::Slide), Vec::<&str>::new(), "{rows:?}");
 }
+
+/// A new strip with neither a location nor a cabinet place still tells the workshop where it goes.
+#[test]
+fn a_new_strip_without_location_or_place_says_where() {
+    let add = |fx: &mut Fx, drawn: bool| {
+        fx.device(0xc20, "X", Some(2)).with("strip", json!({}));
+        fx.device(0xc21, "X", None).with(
+            "terminal",
+            json!({"strip": uid(0xc20), "seq": 10, "designation": "1"}),
+        );
+        fx.function(0xc21 + 0x1000, Some(0xc21), FN, true);
+        if drawn {
+            fx.page(0xc00, 104, None, "multi_line", &[], "terminals");
+            fx.symbol(0xc01, FN, json!("origin"), &[]);
+            fx.rep(0xc22, 0xc00, 0xc01, &[0xc21 + 0x1000], 0, MM);
+        }
+    };
+    let drawn = work(|fx| add(fx, true));
+    let mount = of(&drawn, A::MountDevice);
+    assert!(mount.len() == 1 && mount[0].contains("see page 104"), "{drawn:?}");
+    let undrawn = work(|fx| add(fx, false));
+    let mount = of(&undrawn, A::MountDevice);
+    assert!(
+        mount.len() == 1 && mount[0].contains("place missing"),
+        "{undrawn:?}"
+    );
+}
