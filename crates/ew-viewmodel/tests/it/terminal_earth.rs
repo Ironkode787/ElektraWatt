@@ -72,6 +72,12 @@ fn the_form_proposes_the_pe_kind_and_says_the_tag_typed() {
     let tmp = Tmp::new("terminal-earth-form");
     let mut s = tmp.new_project_in(Mode::Gui, &[("101", "multi_line", "Power")]);
     done(&mut s, "tool.place_terminal", json!({}));
+    let first_text = common::form(&s)
+        .fields
+        .iter()
+        .find(|f| f.options.is_empty() && f.choices.is_empty())
+        .map(|f| f.name.as_ref().to_owned());
+    assert_eq!(first_text.as_deref(), Some("from"));
     let field = |s: &ShellModel, name: &str| {
         let form = common::form(s);
         let f = form.fields.iter().find(|f| f.name == name).expect("the field");

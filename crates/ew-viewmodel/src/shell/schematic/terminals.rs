@@ -470,8 +470,9 @@ impl Area<State> {
                         levels[0].0.clone(),
                     ),
                     field("part", key!("form-terminal-part"), parts, proposal),
-                    field("count", key!("form-terminal-count"), Vec::new(), "1".to_owned()),
+                    // The name before How many so the cursor opens in the name field.
                     field("from", key!("form-terminal-from"), Vec::new(), String::new()),
+                    field("count", key!("form-terminal-count"), Vec::new(), "1".to_owned()),
                     // A PE among the names is a protective-earth terminal, unless the person says otherwise.
                     field("earth", key!("form-terminal-earth"), earth.clone(), earth_value),
                     field(
