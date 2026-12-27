@@ -661,4 +661,21 @@ fn ew_core_008_reports_a_duplicate_channel_number() {
         f[0].message(),
         "-1U3 has a second channel numbered 2. A module has one channel per number, so this one is not printed."
     );
+    // EW-PLC-017: clearing `part_use` is offered only when another part on the device has PLC data.
+    for (parts, want_cmd) in [
+        (vec![VALVE_PART], "plc.remove_from_rack"),
+        (vec![VALVE_PART, PART], "fields.set"),
+    ] {
+        let mut fx = fixture();
+        fx.rec_mut(&us(M2))["parts"] = json!(
+            parts
+                .into_iter()
+                .map(|p| json!({"part": {"copy": us(p)}, "qty": "1"}))
+                .collect::<Vec<_>>()
+        );
+        fx.rec_mut(&us(M2))["plc_module"] = json!({"part_use": 0});
+        let f = findings_of(&fx.build(), "EW-PLC-017");
+        assert_eq!(f.len(), 1, "{f:#?}");
+        assert_eq!(f[0].fix.as_ref().expect("a quick fix").command, want_cmd);
+    }
 }

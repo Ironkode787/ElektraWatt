@@ -1062,25 +1062,31 @@ impl Rule for NotAModule {
         )
         .arg("device", tag.clone())
         .arg("part", part);
-        vec![match named {
-            // Cleared, the module reads its first part with PLC data.
-            Some(use_) => {
-                let finding = match use_ {
-                    None => finding.worded(text!("plc-part-use-none", tag)),
-                    Some(_) => finding,
-                };
-                finding.with_fix(QuickFix {
-                    label: text!("fix-plc-part-use-clear"),
-                    command: "fields.set".to_owned(),
-                    params: serde_json::json!({ "kind": "device", "targets": [device.to_string()],
-                        "path": "plc_module.part_use", "value": null }),
-                })
+        // Whether clearing `part_use` leaves a valid module: the device's first part with PLC data is not a
+        // station's part on a device that is no station.
+        let cleared_valid = d
+            .parts
+            .iter()
+            .find_map(|u| ew_derive::printed_part(q, &u.part)?.item.sections.plc.clone())
+            .is_some_and(|s| !(s.role == ew_schema::PlcRole::Station && d.aspects.plc_station.is_none()));
+        let finding = match named {
+            Some(None) => finding.worded(text!("plc-part-use-none", tag)),
+            _ => finding,
+        };
+        let fix = if named.is_some() && cleared_valid {
+            QuickFix {
+                label: text!("fix-plc-part-use-clear"),
+                command: "fields.set".to_owned(),
+                params: serde_json::json!({ "kind": "device", "targets": [device.to_string()],
+                    "path": "plc_module.part_use", "value": null }),
             }
-            None => finding.with_fix(QuickFix {
+        } else {
+            QuickFix {
                 label: text!("fix-plc-take-out"),
                 command: "plc.remove_from_rack".to_owned(),
                 params: serde_json::json!({ "device": device.to_string() }),
-            }),
-        }]
+            }
+        };
+        vec![finding.with_fix(fix)]
     }
 }
