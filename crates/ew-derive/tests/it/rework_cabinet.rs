@@ -2189,3 +2189,32 @@ fn what_lies_in_a_duct_unknown_is_named_by_the_closing_line() {
         }
     }
 }
+
+/// A strip whose terminals are all gone is removed; it is not also re-labelled with a missing page number.
+#[test]
+fn a_strip_whose_terminals_are_all_gone_is_not_relabelled() {
+    let mut base = release();
+    base.project_set(
+        "settings",
+        json!({"numbering": {"default": "page-based", "schemes": [{
+            "key": "page-based",
+            "format": "{page}{letter}{counter}",
+            "rules": [{"select": {"aspect": "strip"}, "format": "{letter}{page}{counter}"}],
+        }]}}),
+    );
+    base.page(0xc00, 104, None, "multi_line", &[], "terminals");
+    base.symbol(0xc01, FN, json!("origin"), &[]);
+    base.record(STRIP)["tag"] = json!({"letter": "X", "counter": 1});
+    for i in 1..=4 {
+        base.rep(0xc10 + i, 0xc00, 0xc01, &[T + i + 0x1000], 0, i as i64 * MM);
+    }
+    let rows = work_on(&base, |fx| {
+        for i in 1..=4 {
+            take_out(fx, T + i);
+            gone(fx, 0xc10 + i);
+        }
+    })
+    .1;
+    assert_eq!(of(&rows, A::Relabel), Vec::<&str>::new(), "{rows:?}");
+    assert_eq!(of(&rows, A::RemoveDevice).len(), 1, "{rows:?}");
+}

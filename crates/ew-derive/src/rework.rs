@@ -1011,6 +1011,15 @@ fn label_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q) -> Vec<ReworkItem> {
                 out.push(item(action, a, Vec::new()));
             }
             Some(b) if b.lines != a.lines => {
+                // A strip that enters or leaves the cabinet (or holds no terminals) is not re-labelled here.
+                if a.set == LabelSet::StripMarkers
+                    && !a
+                        .target
+                        .device()
+                        .is_some_and(|s| stood.contains(&s) && stand.contains(&s))
+                {
+                    continue;
+                }
                 let (was, is) = texts_of((&b.lines, &b.said), (&a.lines, &a.said));
                 let change = if a.set == LabelSet::Plates {
                     ReworkChange::Plate(was, is)
