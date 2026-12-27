@@ -139,8 +139,8 @@ rule-ew-core-027 = de lijst op pagina { $list } heeft { $pages } buiten het pagi
     .title = Lijstpagina buiten zijn sectie
     .hint = Vergroot het paginabereik van de sectie in Sectie bewerken…, of vul voor de lijst een eerdere Eerste pagina in.
 
-rule-ew-core-028 = titelpagina { $page } heeft lege cellen: { $cells }. Vul ze in met Titelblokvelden…
-    .title = Lege cellen op de titelpagina
+rule-ew-core-028 = voorblad { $page } heeft lege cellen: { $cells }. Vul ze in met Titelblokvelden…
+    .title = Lege cellen op het voorblad
     .hint = Gebruik Titelblokvelden… om de cellen in te vullen. Een waarde die daar is ingevuld, wordt op elke pagina afgedrukt.
 
 rule-ew-core-031 = de kleur { $colour } van ader { $core } is ongeldig. { $codes } is geen IEC 60757-code en geen bedrijfscode van het kleurprofiel.

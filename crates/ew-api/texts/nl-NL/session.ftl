@@ -1982,7 +1982,8 @@ texts-of-ip = onderbrekingspunt { $p0 }
 texts-of-sensor-mark = de markering van sensor { $p0 }
 
 # Het soort van een pagina, zoals de paginalijst, de paginatabel, Eigenschappen en Nieuwe pagina het noemen.
-choice-title-page = Titelpagina
+choice-title-page = Voorblad
+    .was = Titelpagina
 choice-table-of-contents = Inhoudsopgave
 choice-section-divider = Sectiescheiding
 choice-graphic = Afbeelding
