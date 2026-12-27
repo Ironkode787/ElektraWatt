@@ -1567,6 +1567,60 @@ fn a_bond_s_wire_split_after_bond_create_ends_the_bond() {
     assert_eq!(row(&e, bond).via, Some(W));
 }
 
+/// A bond ending at a junction goes with a notice when deleting another branch dissolves that junction into the bond's
+/// own wire: the wire stays with its new far end, no longer joining the bond's ends.
+#[test]
+fn a_bond_at_a_dissolving_junction_is_said_even_when_its_wire_is_kept() {
+    let mut e = engine(model_with_wire());
+    let split = e
+        .execute(&draw(on_w(2), cp_param(FN_T2, 1), Some(PAGE_102)))
+        .expect("split W at a junction");
+    let branch: Id<Connection> = created(&split, Kind::Connection)
+        .into_iter()
+        .find(|c| {
+            let wire: Connection = row(&e, *c);
+            wire.a == cp(FN_T2, 1) || wire.b == cp(FN_T2, 1)
+        })
+        .expect("the branch wire");
+    let junction_id: Id<ew_schema::Junction> = created(&split, Kind::Junction)
+        .into_iter()
+        .next()
+        .expect("the split junction");
+    let junction: ew_schema::Junction = row(&e, junction_id);
+    let kept: Id<Connection> = junction
+        .sequence
+        .iter()
+        .copied()
+        .find(|c| *c != branch)
+        .expect("the arm junction clean-up keeps");
+    let w: Connection = row(&e, kept);
+    let end = |ep: &Endpoint| match ep {
+        Endpoint::Cp(f, i) => cp_param(*f, *i),
+        Endpoint::Junction(j) => EndpointParam::Junction { junction: *j },
+        Endpoint::Unknown(_) => panic!("unknown endpoint"),
+    };
+    let bond: Id<Bond> = typed(
+        e.execute(&CreateBond {
+            a: end(&w.a),
+            b: end(&w.b),
+            kind: BondKind::Equipotential,
+            via: kept,
+        })
+        .expect("a bond on the feed arm ending at the junction")
+        .outcome
+        .primary
+        .unwrap(),
+    );
+    let r = e
+        .execute(&DeleteConnections {
+            connections: vec![branch],
+        })
+        .expect("dissolve the junction into the kept arm");
+    assert!(!has(&e, bond), "the bond went with the junction");
+    assert!(has(&e, kept), "the kept arm stayed as the merged wire");
+    assert!(says_bond_is_gone(&r.outcome.notices), "{:?}", r.outcome.notices);
+}
+
 /// A bond's wire only re-routed still joins the bond's ends: the bond keeps it, without a notice. A bond the
 /// transaction does not touch keeps its wire as it stands, even one off its ends (the fixture's PE bond, whose wire
 /// W27 runs from J5 to T2): a project is not changed until a command changes that wire.

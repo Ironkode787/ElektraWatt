@@ -55,13 +55,16 @@ impl Normaliser for BondWires {
         if wires.is_empty() && bonds.is_empty() {
             return Ok(false);
         }
-        // A bond the step removed already, with its wire, by the delete policy.
+        // A bond the step removed already, with its wire (by the delete policy) or with a dissolving junction whose
+        // kept wire no longer joins the bond's ends. A direct deletion of the bond alone leaves its wire joining them.
         for &id in &bonds {
             if tx.get::<Bond>(id).is_some() {
                 continue;
             }
             if let Some(bond) = ran(tx, id)
-                && bond.via.is_some_and(|w| tx.get::<Connection>(w).is_none())
+                && bond
+                    .via
+                    .is_some_and(|w| tx.get::<Connection>(w).is_none_or(|c| !joins(&c, &bond.a, &bond.b)))
             {
                 say_lost(tx, &bond);
             }
