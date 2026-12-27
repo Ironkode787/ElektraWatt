@@ -408,7 +408,11 @@ fn pins_after(what: &str, first: &[&str], typed: &str, drawn: &[&str]) {
     let mut h = support::on_sample(&tmp, "101");
     dispatch(&mut h, "parts.open", json!({}));
     dispatch(&mut h, "parts.new_symbol", json!({}));
-    dispatch(&mut h, "parts.field", json!({"field": "symbol.what", "value": what}));
+    dispatch(
+        &mut h,
+        "parts.field",
+        json!({"field": "symbol.what", "value": what}),
+    );
     for (i, number) in first.iter().enumerate() {
         let pin = json!({"x": 0, "y": 4 * (i + 1), "designation": number, "direction": "left"});
         dispatch(&mut h, "symbol.cp", pin);

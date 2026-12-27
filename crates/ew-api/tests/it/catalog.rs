@@ -306,7 +306,9 @@ fn a_list_adds_the_number_whose_key_an_older_import_gave_another() {
     let preview = s.preview(&new).unwrap();
     s.commit(preview).unwrap();
     let q = s.query();
-    let mut numbers: Vec<_> = (q.parts().iter()).map(|(_, p)| p.item.part_number.to_string()).collect();
+    let mut numbers: Vec<_> = (q.parts().iter())
+        .map(|(_, p)| p.item.part_number.to_string())
+        .collect();
     numbers.sort();
     assert_eq!(numbers, ["TB 2.5", "TB 25"]);
     drop(q);
