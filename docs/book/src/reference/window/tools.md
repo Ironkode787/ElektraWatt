@@ -255,7 +255,7 @@ tag that stands in a wire's way steps aside.
 
 Route applies at once, in one undo step: the toast names the wires it changed, by their numbers or their ends, three
 of them and then how many more ("Routed 5 wires: 101.3, 101.5, 101.7 and 2 more."), and the page shows them as
-selected wires while the toast is up. A wire without a way keeps its route, or stays a dashed line, and the toast says
+selected wires while the toast is up. A wire without a route keeps its route, or stays a dashed line, and the toast says
 what is in its way, such as "No route found for -101F1:2 → -101E55:L. Other wires are in the way." Where Route would
 replace a broken route you drew, the Preview tab shows the plan first and names those wires; Apply stores it, Cancel
 leaves the page as it is.
@@ -268,11 +268,11 @@ them drawn again, select them and choose Route. When no wire would run better, i
 route was found for any wire."
 
 On a panel layout page that shows a cabinet's mounting plate, the same Route routes the cabinet instead: it lays each
-wire of the cabinet through the ducts and gives it its length. With nothing selected it plans the wires without a way
-and those whose way no longer holds; with devices, ducts or wires selected, the wires at them. Nothing changes until
-you choose Apply: the page shows each planned way and each duct's fill, and the card in the Preview tab lists the
-ducts, the lengths, the wires typed by hand, those made on site and those without a way with what to do; its tick
-Route every wire again plans every wire of the cabinet. Apply stores the ways in one undo step. The steps are
+wire of the cabinet through the ducts and gives it its length. With nothing selected it plans the wires without a route
+and those whose route no longer holds; with devices, ducts or wires selected, the wires at them. Nothing changes until
+you choose Apply: the page shows each planned route and each duct's fill, and the card in the Preview tab lists the
+ducts, the lengths, the wires entered manually, those made on site and those without a route with what to do; its tick
+Route every wire again plans every wire of the cabinet. Apply stores the routes in one undo step. The steps are
 [Route the cabinet's wires and give them their lengths](../../how-to/route-wires.md). On a page that is neither,
 Route is greyed with its reason (a door's page, a list).
 
@@ -316,7 +316,7 @@ moves (the far moves first) with its move in grid steps, a ticked row per wire y
 is left as it is: the symbols kept in place,
 with their pin, the symbols that stand against a rule of the drawing with what was in the way of their place on the side
 their pin faces (a symbol standing there, the edge of the drawing area, a text a wire would run through, more
-crossings), and the wires without a way. The page shows
+crossings), and the wires without a route. The page shows
 it as it would become: the symbols that move tinted, their old places as faint outlines joined to the new ones by a
 dotted line. Hold B to see the page as it is.
 

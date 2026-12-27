@@ -29,7 +29,7 @@ en-GB = "Function"
 nl-NL = "Functie"
 [term.definition]
 en-GB = "One placed instance of a function definition: a coil, a contact, a terminal; it belongs to a device."
-nl-NL = "Een geplaatste instantie van een functiedefinitie: een spoel, een contact, een klem; zij hoort bij een apparaat."
+nl-NL = "Een geplaatste instantie van een functiedefinitie: een spoel, een contact, een klem; die hoort bij een apparaat."
 
 [[term]]
 ew = "Device"
@@ -104,7 +104,7 @@ en-GB = "Wire annotation"
 nl-NL = "Draadaanduiding"
 [term.definition]
 en-GB = "An annotation on a connection that shows or overrides its number, colour and cross-section."
-nl-NL = "Een aanduiding op een verbinding die haar nummer, aderkleur en doorsnede toont of overschrijft."
+nl-NL = "Een aanduiding op een verbinding die het nummer, de aderkleur en de doorsnede toont of overschrijft."
 
 [[term]]
 ew = "Interruption point"
@@ -128,8 +128,8 @@ actions = ["supply.place", "ip.supply_in", "tool.ip"]
 en-GB = "Supply point"
 nl-NL = "Voedingspunt"
 [term.definition]
-en-GB = "Where the supply enters the drawing: an interruption point per conductor (L1, N, PE), placed by Mark incoming supply, with where it comes from. A potential, such as PE, may have several."
-nl-NL = "Waar de voeding de tekening binnenkomt: een onderbrekingspunt per geleider (L1, N, PE), geplaatst met Binnenkomende voeding markeren, met de herkomst. Een potentiaal, zoals PE, kan er meer hebben."
+en-GB = "Where the supply enters the drawing: an interruption point per conductor (L1, N, PE), placed with Supply… or marked with Mark incoming supply…, with where it comes from. A potential, such as PE, may have several."
+nl-NL = "Waar de voeding de tekening binnenkomt: een onderbrekingspunt per geleider (L1, N, PE), geplaatst met Voeding… of gemarkeerd met Binnenkomende voeding markeren…, met de herkomst. Een potentiaal, zoals PE, kan er meer hebben."
 [term.words]
 en-GB = ["supply", "incoming", "incoming supply", "feed", "mains"]
 nl-NL = ["voeding", "inkomend", "inkomende voeding", "invoeding", "net", "netvoeding"]
