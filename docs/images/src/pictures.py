@@ -8,9 +8,10 @@ made. A page picture is `ew render` of a page of a copy of `fixtures/sample/samp
 window picture is the frame its script in this folder paints (`elektrawatt --headless --visual`, 1920 x 1080 points),
 without the title strip of the offscreen renderer and, where it says so, cut to the part it shows.
 
-The README shows the cut pictures two to a row in a table, whose columns GitHub sizes by the pictures' own widths: so
-every cut picture is TILE pixels wide, a page rendered at the dpi that gives it that width and a window's part,
-TILE / 2 points wide, painted at 2 pixels per point.
+The README shows a picture across the page or as a tile, two to a row in a table, whose columns GitHub sizes by the
+pictures' own widths: so every tile is TILE pixels wide, a page rendered at the dpi that gives it that width and a
+window's part, TILE / 2 points wide, painted at 2 pixels per point. A picture across the page is the whole window or
+a part of it at 1 pixel per point.
 """
 
 import argparse
@@ -33,23 +34,22 @@ STRIP_POINTS = 28
 TILE = 1440
 
 # Every picture: a page (`folio` and the part shown, x, y, width and height in mm from the sheet's top-left corner)
-# or a window (its script is `<name>.ewui` here; the part shown, x, y and height in points, or None for the whole
-# window).
+# or a window (its script is `<name>.ewui` here; the part shown, x, y, width and height in points, and its pixels per
+# point, or None for the whole window).
 PAGES = {
-    "page-schematic": ("102", (10, 27, 140, 100)),
-    "page-plate": ("902", (85, 38, 126, 92)),
-    "page-door": ("904", (84, 16, 100, 73)),
-    "page-wire-list": ("907.1", (15, 14, 161, 78)),
-    "page-order-list": ("915", (15, 14, 161, 78)),
-    "page-hole-table": ("925", (15, 14, 161, 87)),
+    "page-schematic": ("102", (10, 27, 140, 94.2)),
+    "page-door": ("904", (84, 16, 100, 71.3)),
+    "page-hole-table": ("925", (15, 14, 165, 117.5)),
+    "page-wire-list": ("907.1", (15, 14, 162, 117.3)),
 }
 WINDOWS = {
     "window-schematic": None,
-    "window-parts": None,
-    "window-replace-part": None,
-    "window-dark-theme": None,
-    "window-plc-station": (612, 132, 480),
-    "window-package": (336, 221, 400),
+    "window-schematic-dark": None,
+    "window-drive-cylinder": (598, 94, 1278, 856, 1),
+    "window-route": (598, 94, 1278, 856, 1),
+    "window-parts": (370, 94, 1542, 912, 1),
+    "window-plc-station": (612, 132, TILE // 2, 486, 2),
+    "window-package": (342, 152, TILE // 2, 522, 2),
 }
 
 
@@ -153,11 +153,9 @@ def main():
                 px = [round(x / 25.4 * dpi), round(y / 25.4 * dpi), TILE, round(h / 25.4 * dpi)]
                 write_cut(work / "page.png", OUT / f"{name}.png", px)
             else:
-                box = WINDOWS[name]
-                ppp = 1 if box is None else 2
+                x, y, w, h, ppp = WINDOWS[name] or (0, 0, *WINDOW, 1)
                 run([app, "--headless", "--script", HERE / f"{name}.ewui", "--config-dir", work / "config", "--visual",
                      "--frames", work / "frames", "--window", f"{WINDOW[0]}x{WINDOW[1]}", "--ppp", ppp], work)
-                x, y, w, h = (0, 0, *WINDOW) if box is None else (box[0], box[1], TILE // 2, box[2])
                 px = [x * ppp, y * ppp + STRIP_POINTS * ppp, w * ppp, h * ppp]
                 write_cut(work / "frames" / f"{name}.png", OUT / f"{name}.png", px)
 

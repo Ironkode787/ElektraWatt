@@ -1,0 +1,8 @@
+{"$schema":"ew.uiscript/1","label":"README: the same window in the dark theme"}
+{"action":"file.open","params":{"dir":"sample.ew"}}
+{"action":"view.theme","params":{"value":"dark"}}
+{"action":"page.goto","params":{"folio":"104"}}
+{"input":"wait","ms":100}
+{"action":"select.set","params":{"refs":["tag:+FLD-201B1"]}}
+{"action":"view.zoom_to","params":{"percent":150,"x_mm":170.6,"y_mm":89.6}}
+{"frame":"window-schematic-dark.png"}

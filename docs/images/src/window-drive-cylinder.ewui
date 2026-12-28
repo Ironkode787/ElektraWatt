@@ -1,0 +1,11 @@
+{"$schema":"ew.uiscript/1","label":"README: Drive a cylinder from a spare valve of the sample's valve terminal"}
+{"action":"file.open","params":{"dir":"sample.ew"}}
+{"action":"page.goto","params":{"folio":"201"}}
+{"action":"select.set","params":{"refs":["tag:-201K1-Q3"]}}
+{"action":"fluid.drive"}
+{"action":"fluid.drive_set","params":{"speed":"flow_controls"}}
+{"action":"fluid.drive_set","params":{"sensors":"both"}}
+{"action":"fluid.drive_set","params":{"function":"Stopper"}}
+{"action":"fluid.drive_set","params":{"cycles":"10"}}
+{"action":"fluid.drive_set","params":{"load":"200"}}
+{"frame":"window-drive-cylinder.png"}

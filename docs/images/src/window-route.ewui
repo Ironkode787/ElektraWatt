@@ -1,0 +1,8 @@
+{"$schema":"ew.uiscript/1","label":"README: Route on the mounting plate, the wire ways and the duct's fill before Apply"}
+{"action":"file.open","params":{"dir":"sample.ew"}}
+{"action":"page.goto","params":{"folio":"902"}}
+{"action":"layout.route"}
+{"input":"wait","ms":100}
+{"action":"toast.dismiss"}
+{"action":"view.zoom_to","params":{"percent":150,"x_mm":150,"y_mm":85}}
+{"frame":"window-route.png"}
