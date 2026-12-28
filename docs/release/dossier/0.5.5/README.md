@@ -22,7 +22,7 @@ The items on file for 0.1.0 stand ([the procedure](../../README.md) §2).
 
 | Candidate | Cut from | Checklist | State |
 |---|---|---|---|
-| `v0.5.5-rc.1` | `release/0.5`, the commit the tag names | [`checklist-rc.1.md`](checklist-rc.1.md) | Cut on 2026-12-28 |
+| `v0.5.5-rc.1` | `release/0.5`, the commit the tag names | [`checklist-rc.1.md`](checklist-rc.1.md) | Cut on 2026-12-28; its release build passed (verify, the guide, Windows x86_64, Linux x86_64, the sums, the draft prerelease). Promoted to `v0.5.5` |
 
 Before the cut the candidate was reviewed in four areas (the window, a work session, the documents, the screens
 at the second size and in Dutch), and each sentence of the known limitations was tried in the program. What the
@@ -45,3 +45,10 @@ not done. One advisory is waived with a date (RC-03).
 Given by the owner on 2026-12-27, before the cut: the candidate is released as 0.5.5 once it is done. The owner
 did not test this candidate by hand before the release. What stood before the release is on record above and in
 the checklist, and what his use of the release finds becomes rows of the backlog.
+
+The release manager fast-forwarded `main` to the candidate's commit and dispatched the promote from it on
+2026-12-28: its dry run listed the tag, the commit and the candidate's five files and changed nothing; the
+real one created the tag `v0.5.5` on the candidate's commit and published the release `v0.5.5`, marked
+latest, with the five files and the summary of the notes, and verified the published files against
+`SHA256SUMS`. The release manager then read the published release back: not a draft, not a prerelease, the
+setup, the AppImage, the two archives of `ew` and `SHA256SUMS`.
