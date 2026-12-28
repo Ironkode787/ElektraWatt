@@ -94,7 +94,7 @@ What an EPLAN or QET user expects from this area, and where EW deliberately diff
 | API `UndoStep` and `LockingStep` scopes around scripted edits | Every command is one transaction and one undo step; `batch()` groups several (§5.5); the project lock (§3.1) | MVP / 1.0 | Grouping is declarative, so a script cannot leave a half-open undo step |
 | Fixed, predefined report types | SQL reports over `api_v1` (§6, FR-REP-031) | 1.0 | Goes beyond EPLAN |
 | Cogineer / eBUILD typicals with value sets | Window and page macros with value sets ([07](07-symbols-parts-macros.md); FR-MAC-004), inserted by `macro.insert` from the GUI (MVP) or from automation scripts (1.0) | MVP / 1.0 | Rule-based project generation from typicals is 1.x (FR-MAC-016) |
-| QET MCP server with an ask-first "live mode" | `ew mcp` read tools (MVP Could), ask-first writes (1.0), GUI live bridge (1.x) (§7) | MVP / 1.0 / 1.x | Off by default; approval bound to a digest |
+| QET MCP server with an ask-first "live mode" | `ew mcp` read tools (MVP Could), ask-first writes, GUI live bridge and the part designer (1.0) (§7) | MVP / 1.0 | Off by default; approval bound to a digest |
 
 ---
 
@@ -420,7 +420,7 @@ Specified and not built:
 | `ew waiver list`; `ew waiver add <rule> --target <tag\|id:…> --reason <text>`, `ew waiver remove <id>` (`HumanOnly`) | Waivers without the GUI ([15](15-checks-revisions-collaboration.md) §2.5) | MVP; 1.0 | FR-CHK-009 |
 | `ew mfg asbuilt <order>`; `ew mfg feedback import`, `ew mfg import-status`; `ew lib lint\|render\|pack` | Manufacturing and library tools ([13](13-manufacturing-outputs.md), [07](07-symbols-parts-macros.md)) | 1.0; 1.x; 1.0 | — |
 | `ew trust status\|grant\|revoke`, `ew trust sign --key <k>` | Project trust (§2.4) | MVP; sign 1.0 | FR-EXT-031 |
-| `ew mcp [<project>] [--stdio\|--listen 127.0.0.1:0] [--include-personal-data] [--include-confidential]`; `--writable --approve elicit\|tty`; `ew mcp --attach` | MCP server (§7) | MVP (Could); 1.0; 1.x | FR-EXT-016, FR-EXT-017, FR-EXT-018 |
+| `ew mcp [<project>] [--stdio\|--listen 127.0.0.1:0] [--include-personal-data] [--include-confidential]`; `--writable --approve elicit\|tty`; `ew mcp --attach` | MCP server (§7) | MVP (Could); 1.0 | FR-EXT-016, FR-EXT-017, FR-EXT-018, FR-EXT-038 |
 | `ew plugin install <file.ewplugin>\|list\|info\|enable\|disable\|remove\|verify` | Plugins (§8) | 1.x | FR-EXT-019, FR-EXT-020 |
 | `ew about [--json]` | Version, commit, render backend, licence summary, output statement, third-party notices, `PRIVACY.md` ([19](19-open-source-governance.md)) | MVP | NFR-LIC-08, NFR-LIC-09 |
 

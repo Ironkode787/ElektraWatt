@@ -222,9 +222,9 @@ anywhere. User projects and QET elements are never used for model training
 | ID | Idea | V | E | Rel. | Area | Rationale |
 |---|---|---|---|---|---|---|
 | IDEA-085 | Headless `ew mcp`: read tools `query`, `sql_query`, `find`, `run_checks`, `preview_command` (MVP, Could); ask-first `commit_preview` (1.0) | M | M | MVP / 1.0 | EXT | Parity with QET's MCP server |
-| IDEA-086 | GUI live bridge: agent commands as ghost previews with diff; user accepts or rejects | M | M | 1.x | EXT | Ask-first made visible (G10) |
+| IDEA-086 | GUI live bridge: agent commands as ghost previews with diff; user accepts or rejects | M | M | 1.0 | EXT | Ask-first made visible (G10) |
 | IDEA-087 | Migration triage: agent batches QET findings into proposed quick fixes | M | L | 1.x | IMP | Hundreds of D-11/D-12-type findings |
-| IDEA-088 | Datasheet-to-part drafting, flagged "AI-drafted, unverified" until approved | M | M | 1.x | PRT | Part data is the onboarding bottleneck |
+| IDEA-088 | Datasheet-to-part drafting, flagged "AI-drafted, unverified" until approved | M | M | 1.0 | PRT | Part data is the onboarding bottleneck |
 | IDEA-089 | Natural-language questions via the SQL projection, SQL shown; findings explained with rule pages | M | L | 1.x | EXT | No hidden logic |
 
 ### 3.11 Ecosystem

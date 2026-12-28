@@ -259,7 +259,7 @@ code.
 |---|---|---|---|
 | Headless read-only | `ew mcp <project> --stdio`, started by the agent host as a subprocess | none | MVP (Could) |
 | Headless writable | `ew mcp <project> --stdio --writable --approve elicit\|tty`; takes the project lock | ask-first `commit_preview` | 1.0 (Should) |
-| GUI live bridge | `ew mcp --attach` connects to the running GUI over a user-only local socket or named pipe | ghost previews accepted in the GUI | 1.x (Could) |
+| GUI live bridge | `ew mcp --attach` connects to the running GUI over a user-only local socket or named pipe | ghost previews accepted in the GUI | 1.0 (Should) |
 
 - **Off by default.** Neither the GUI nor the CLI ever starts `ew mcp` implicitly (NFR-SEC-08). An administrator
   policy can disable it entirely (NFR-PLAT-08); `ew mcp` then exits 2
@@ -327,12 +327,34 @@ every field `ew-schema` marks as personal data (engineer, checker, party persons
 confidential (project reference, drawing id, party names). `--include-personal-data` and
 `--include-confidential` lift this per session, and `project_info` states the active policy (FR-EXT-033).
 
-### 7.5 Live bridge (1.x)
+### 7.5 Live bridge (1.0)
 
 The GUI opens a user-only local endpoint when the person enables "Allow agent connection" for the open project.
 `ew mcp --attach` relays MCP to it. `preview_command` then shows the candidate as a ghost on the open page, with
 the diff in a side panel; accept and reject happen in EW's own window (FR-EXT-018). This is the strongest approval
 channel and the recommended way to let an agent edit.
+
+### 7.6 The part designer (1.0)
+
+Making a part is the work an agent takes off a person first: the starter content has gaps by intent, and a part of
+one's own needs its card, its functions with their connection points, a symbol and an outline before a feature can
+use it. The server's first aim is therefore the part designer (owner, 2026-12-28; FR-EXT-038). Specified, not built.
+
+- **Reading.** An agent reads the libraries the project uses: a part with its card, technical data, functions,
+  connection points, variants, symbol and outline, and the findings of the library lint on it. It gets a picture
+  of the part's symbol and outline as `render_page` gives one of a page, so that it can look at its own result.
+- **Proposing.** An agent hands over a whole part, or a change to one, as a proposal. Over the live bridge the
+  proposal opens in the part designer as a draft that is saved nowhere: the person sees the card, the symbol and
+  the outline as they will be, changes what is wrong and saves it. Without the bridge the approval of §7.3 shows
+  the same content.
+- **The person writes the library.** A library is written by the window and the `ew` command line alone; no
+  command, script or MCP tool reaches it, and library writes are `HumanOnly` (§2.3, FR-EXT-030). That stays: the
+  agent's proposal never writes, and the person's Save is the write, recorded as the person's.
+- **Where the content comes from.** The agent works from what the person gives it (a datasheet, a drawing, a
+  table). The server fetches nothing, and the part's facts are the person's to check before saving.
+
+The design phase of this package names the tools and decides what a proposal holds for a part with several
+functions or variants.
 
 ---
 
@@ -704,7 +726,7 @@ contributor) and P6 (library maintainer) and journey J6 (automated quality gate)
 | History panel | Origin badges: GUI, CLI, `script:<name>`, `mcp:<client>`, `plugin:<id>@<ver>`, import, merge, external | FR-UI-023 |
 | Command palette | Every command with GUI exposure, with its dotted name for script authors | FR-EXT-015 |
 | Plugin manager (1.x) | Install from file, capability approval, update diff, enable or disable, plugin-data inventory per project, developer-mode badge | FR-EXT-019 … -021 |
-| Agent connection (1.x) | "Allow agent connection" toggle per project; status-bar indicator; ghost previews with accept and reject | FR-EXT-018 |
+| Agent connection (1.0) | "Allow agent connection" toggle per project; status-bar indicator; ghost previews with accept and reject | FR-EXT-018 |
 
 ---
 

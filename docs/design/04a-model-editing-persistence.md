@@ -38,7 +38,7 @@ flowchart LR
 | **Watcher** (notify 8.2.0) | Detects git pulls and foreign writes, ignoring its own by manifest generation. A foreign generation is loaded on the pool, diffed entity by entity, and offered as one undoable "External change" transaction (§7.4) |
 | **Plugin host** | The wasmtime LTS line current at plugin launch; development runs on the 48.x LTS line (49.0.3 is current). Plugins read through query handles on a snapshot and write only by submitting commands |
 | **`ew-step-worker`** | Out-of-process OCCT via occt-sys 7.8.1 + opencascade 0.3.0 (LGPL-2.1, C-5). Supervised with timeouts and restart. Results are cached by `sha256(file) + worker_version`. A crash or a pathological vendor file cannot touch the model |
-| **MCP** | `ew mcp` opens the project headless with the same `Session` API, read-only while the GUI holds the lock. A GUI "live bridge" with ask-first writes follows in v1.x (G10). Specified, not built: `ew` has no `mcp` subcommand yet |
+| **MCP** | `ew mcp` opens the project headless with the same `Session` API, read-only while the GUI holds the lock. A GUI "live bridge" with ask-first writes comes with it in 1.0 (G10). Specified, not built: `ew` has no `mcp` subcommand yet |
 
 The table is the process model as specified. **What is built:** the UI thread and the jobs of `ew-jobs`. There
 is no writer or watcher thread: the store saves by the protocol of §7.4 and appends the journal, synced per

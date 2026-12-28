@@ -38,7 +38,7 @@
    | T3 | Rule and report packs in rhai and SQL | tracked reads, projection | findings, rows | MVP (rhai), 1.0 (SQL) |
    | T4 | rhai **automation** scripts (`query`, `preview`, `submit`) and the macro recorder | Session | commands | 1.0 |
    | T5 | Read-only SQL projection (ADR-0017) | projection | never | MVP |
-   | T6 | `ew mcp`: `query`, `sql_query`, `find`, `run_checks`, `preview_command`, `commit_preview` | read tools | ask-first commits | MVP read (Could), 1.0 writes, 1.x GUI live bridge |
+   | T6 | `ew mcp`: `query`, `sql_query`, `find`, `run_checks`, `preview_command`, `commit_preview` | read tools | ask-first commits | MVP read (Could), 1.0 writes and GUI live bridge (owner, 2026-12-28) |
    | T7 | WASM component plugins | WIT queries, `sql-query` | `submit` | 1.x |
    | T8 | Python wheel (pyo3 0.30.1) of the headless core | Session API | Session API | 1.x |
 
