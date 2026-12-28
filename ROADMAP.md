@@ -41,7 +41,7 @@ that is running and the open work are in [docs/plan/](docs/plan/README.md).
 | M4 | Closed: 0.4.0 was released on 2026-12-05, from the schematic to the built cabinet ([plan and log](https://github.com/Ironkode787/ElektraWatt/blob/724e53a3181bc7957ad38ec102ab2cae1b32c329/docs/plan/m4.md)) |
 | M4.5 | Closed: 0.4.5 was released on 2026-12-16, fixes and hygiene, with the window's code taken apart by area ([plan and log](https://github.com/Ironkode787/ElektraWatt/blob/992989e2fda6651b7c7280a17c89f0557702bcb8/docs/plan/m4.5.md)) |
 | M5 | Closed: 0.5.0 was released on 2026-12-26, fluid power ([plan and log](https://github.com/Ironkode787/ElektraWatt/blob/a475d4dac132018858b0c149b10dc7cf20360a51/docs/plan/m5.md)) |
-| M5.5 | Running since 2026-12-25: hygiene, release 0.5.5 ([plan](docs/plan/m5.5.md)) |
+| M5.5 | Closed: 0.5.5 was released on 2026-12-28, hygiene ([plan and log](https://github.com/Ironkode787/ElektraWatt/blob/581de672ea5ad54d033f82ffc3030079dc9b86c3/docs/plan/m5.5.md)) |
 | M5.6 | Planned on 2026-12-27, not started: release 0.5.6 ([plan](docs/plan/m5.6.md)) |
 | M6, M7, 1.x | Not started |
 

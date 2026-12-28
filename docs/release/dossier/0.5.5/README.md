@@ -8,7 +8,7 @@ SPDX-License-Identifier: CC-BY-4.0
 The record of the eighth release: its candidate, the candidate's checklist and the go. It is kept at an early
 alpha's size. The procedure is [the release procedure](../../README.md); the release notes are
 [`docs/release-notes/0.5.5.md`](../../../release-notes/0.5.5.md); what the release holds is the plan of
-[M5.5](../../../plan/m5.5.md). People are named by their role only.
+[M5.5](https://github.com/Ironkode787/ElektraWatt/blob/581de672ea5ad54d033f82ffc3030079dc9b86c3/docs/plan/m5.5.md). People are named by their role only.
 
 0.5.5 is the release of M5.5, a hygiene pass with no new functions: a number that can be read two ways is refused
 or asked about, lists and pages are right in more cases, the program's words are plainer and the Dutch window
