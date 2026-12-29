@@ -564,12 +564,17 @@ fn the_release_writes_the_archive_and_the_record() {
             .as_str()
             .is_some_and(|g| g.starts_with("ElektraWatt "))
     );
+    assert!(
+        record.wires.as_ref().is_some_and(|w| !w.is_empty()),
+        "the release record holds the numbered wires"
+    );
     let mut without_archive = record.clone();
     without_archive.archive = None;
+    without_archive.wires = None;
     assert_eq!(
         serde_json::from_value::<ReleaseRecord>(description["release"].clone()).expect("a record"),
         without_archive,
-        "the archive carries the record's facts"
+        "the archive carries the record's facts (without archive and wires)"
     );
     let check: serde_json::Value = serde_json::from_slice(&entries["check/report.json"]).expect("JSON");
     assert_eq!(check["scheme"], "pre-delivery");

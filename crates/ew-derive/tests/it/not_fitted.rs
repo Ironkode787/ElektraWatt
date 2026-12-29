@@ -580,9 +580,9 @@ const CASES: &[Case] = &[
         state: NOT_FITTED,
         lost: "parts: TRM-6, parts: EPL-1, parts: CLP-1, parts: CLP-1, labels: X3, labels: X3:1, blocks: bracket X3, \
                blocks: bracket X3",
-        // The strip is measured from its first bracket, so it starts further along the rail without one.
-        comes_out: "RemoveTerminal X3:1, ChangeParts X3, Slide ?",
-        goes_in: "AddTerminal X3:1, ChangeParts X3, Slide ?",
+        // The strip's kept point is its clip point, so losing its end brackets produces no false Slide row (A9).
+        comes_out: "RemoveTerminal X3:1, ChangeParts X3",
+        goes_in: "AddTerminal X3:1, ChangeParts X3",
     },
     Case {
         case: "one terminal of two levels: both its markers, one row",

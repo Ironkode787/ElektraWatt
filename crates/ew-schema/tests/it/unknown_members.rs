@@ -164,7 +164,7 @@ const REFUSES: &str = "\
     part/variants/description part/variants/name placement/carrier placement/pose potential_def/at \
     project/master/description project/settings/text_styles report_block/empty \
     report_block/empty/one_page report_block/source report_block/title revision/description \
-    revision/page_notes/description revision/release/page_digests section/title \
+    revision/page_notes/description revision/release/page_digests revision/release/wires/number section/title \
     structure_node/description surface_feature/hole \
     surface_feature/purpose symbol/anchor symbol/graphics symbol/graphics/rect/stroke/colour \
     symbol/graphics/rect/stroke/pen symbol/grid symbol/name symbol/text_slots/kind waiver/reason";
