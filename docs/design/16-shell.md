@@ -423,8 +423,8 @@ with its reason while the name or folder is missing or taken.
 
 **The job** holds four fields named as Project properties' rows: Job number, Drawing number, Customer and End
 user. Drawing number follows the job number and End user the customer while empty: the field shows that value in grey
-with "Leave empty to use the job number" or "as the customer" at its right, and Create writes it; one emptied follows again. A line
-under the group says where they print. A number of two lines is refused under its field ("A job number is one line."),
+with "Leave empty to use the job number" or "as the customer" at its right, and Create writes it; one emptied follows
+again. A line under the group says where they print. A number of two lines is refused under its field ("A job number is one line."),
 and Create waits.
 
 **Company standards…** (`templates.*`; the card of the start page and Project ▸ Company standards) is a list dialog (16a

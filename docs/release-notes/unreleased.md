@@ -15,8 +15,8 @@ When a release branch is cut, `docs/release-notes/<X.Y.Z>.md` is written from th
 from this file on both branches. From then on a fix to a candidate writes its line in `<X.Y.Z>.md`, and every other
 change here.
 
-- `behaviour-change`: Import… in Parts now offers all file types it reads (CSV, XLSX, DXF, EPLAN parts files and symbol files) in the file dialog, first together as Parts files and then per kind.
-- `behaviour-change`: Right-clicking a front page no longer offers Wire colours and sizes…; it remains in Output ▸ Lists on the command bar and in the Output menu.
-- `text-change`: The title block's field `project.document_title` is now labelled "Subtitle" (Dutch "Ondertitel") with updated help text describing it as the second line on the cover.
-- `text-change`: On New project, the drawing number box now says "Leave empty to use the job number" (Dutch "Laat leeg voor het opdrachtnummer") instead of "as the job number".
-- `behaviour-change`: A small toolbar button that stands alone in its place (such as New symbol) now responds across the full height of its place in the row for clicks, hover fill and keyboard focus.
+- `behaviour-change`: Import… in Parts shows every file it reads in the file dialog: Excel and CSV tables, DXF outlines, EPLAN parts files and symbol files. It showed CSV files only.
+- `behaviour-change`: The right-click menu of a front page no longer offers Wire colours and sizes…. The command is in Output ▸ Lists.
+- `text-change`: The project's field Document title is now named Subtitle (Dutch "Ondertitel"), because it is the second line on the cover.
+- `text-change`: The box of the drawing number on New project says "Leave empty to use the job number" (Dutch "Laat leeg voor het opdrachtnummer") instead of "as the job number".
+- `behaviour-change`: A toolbar button that stands alone in its place, such as New symbol, takes a click over its whole height. It took one on the middle part only.
