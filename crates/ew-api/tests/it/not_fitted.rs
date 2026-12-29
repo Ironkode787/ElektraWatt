@@ -70,6 +70,44 @@ fn not_judged(s: &Session) -> String {
         .unwrap_or_default()
 }
 
+/// The motor cable `-103W1` and its part carry no core cross-section.
+fn unsized_motor_cable(s: &mut Session) {
+    let (project, mut records, mut lib) = sample_records();
+    let cable = device(s, "-103W1");
+    for doc in &mut lib {
+        if let LibDocument::Part(p) = doc
+            && p.item.part_number.as_str() == "EW-GEN-CBL-25"
+        {
+            for core in &mut p.item.sections.cable_cores {
+                core.csa = None;
+            }
+        }
+    }
+    for rec in &mut records {
+        if let ew_schema::Record::Conductor(c) = rec
+            && c.cable.as_uuid() == cable
+            && !c.shield
+        {
+            c.csa = None;
+        }
+    }
+    *s = session_of(project, records, lib);
+}
+
+/// Whether the wire list's lacks name `-103W1`'s part for lacking core cross-sections.
+fn unsized_cable_lack(s: &Session) -> String {
+    s.package_plan(&ew_api::PackageAsk::default())
+        .members
+        .into_iter()
+        .find(|m| m.member == ew_api::PackageMember::List("wire_list"))
+        .into_iter()
+        .flat_map(|m| m.lacks)
+        .map(|l| l.text.english())
+        .find(|t| t.starts_with("EW-GEN-CBL-25:"))
+        .map(|_| "EW-GEN-CBL-25".to_owned())
+        .unwrap_or_default()
+}
+
 /// What Contents says of the list `file`.
 fn contents_of(s: &Session, file: &str) -> String {
     let (_, entries) = package(s, &ask());
@@ -344,6 +382,22 @@ const CASES: &[Case] = &[
         says: wires_not_counted,
         fitted: "0",
         not_fitted: "4",
+    },
+    Case {
+        case: "wire list lacks omit an unsized cable that is not fitted",
+        change: unsized_motor_cable,
+        device: "-103W1",
+        says: unsized_cable_lack,
+        fitted: "EW-GEN-CBL-25",
+        not_fitted: "",
+    },
+    Case {
+        case: "wire list lacks omit an unsized cable whose cores are not laid",
+        change: unsized_motor_cable,
+        device: "-103M1",
+        says: unsized_cable_lack,
+        fitted: "EW-GEN-CBL-25",
+        not_fitted: "",
     },
     Case {
         case: "why Properties makes no end of its wire",

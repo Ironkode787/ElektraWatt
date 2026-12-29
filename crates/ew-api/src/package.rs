@@ -444,7 +444,7 @@ fn wire_list_lacks(q: &Q) -> Vec<PackageLack> {
         .get::<WireRecordSet>(())
         .iter()
         .filter_map(|r| {
-            if r.csa.is_some() {
+            if !r.laid() || r.csa.is_some() {
                 return None;
             }
             let core = q.conductors().get(r.wire.core?)?;
