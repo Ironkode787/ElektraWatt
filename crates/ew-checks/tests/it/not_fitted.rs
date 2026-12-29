@@ -162,6 +162,22 @@ fn cases() -> Vec<(&'static str, &'static str, Fx, u128)> {
         );
         fx
     };
+    let clamp = |pin: serde_json::Value, wires: u128, wire: serde_json::Value| {
+        let mut fx = Fx::base();
+        fx.part(
+            0x7220,
+            "BOX-1",
+            &json!({"cp_pattern": [pin, {"idx": 1, "designation": "2"}]}),
+        );
+        fx.device(0x3001, "A", Some(1)).with_parts(0x3001, &[0x7220]);
+        fx.drawn_function(0x1001, 0x3001, P1, [0, 0]);
+        fx.rec_mut(&us(0x1001))["kind"] = json!("black_box");
+        for n in 0..wires {
+            fx.func(0x1100 + n, P1);
+            fx.conn(0x2001 + n, P1, Ep::Cp(0x1001, 0), Ep::Cp(0x1100 + n, 0), &wire);
+        }
+        fx
+    };
     let mut between = layout::plate();
     between.rec_mut(&us(layout::PL_U4))["pose"] = layout::rail_pose(200.0);
     layout::place(
@@ -304,6 +320,26 @@ fn cases() -> Vec<(&'static str, &'static str, Fx, u128)> {
             layout::STRIP,
         ),
         ("EW-MFG-021", "a bridge without a part", bridged, layout::STRIP),
+        (
+            "EW-POT-010",
+            "a clamp whose second wire goes to a device not fitted",
+            clamp(
+                json!({"idx": 0, "designation": "1", "clamp_type": "screw", "max_conductors": 1}),
+                2,
+                json!({}),
+            ),
+            0x21100,
+        ),
+        (
+            "EW-POT-010",
+            "a clamp whose oversized wire goes to a device not fitted",
+            clamp(
+                json!({"idx": 0, "designation": "1", "clamp_type": "screw", "csa_min": "0.5", "csa_max": "1.5"}),
+                1,
+                json!({"overrides": {"csa": "2.5"}}),
+            ),
+            0x21100,
+        ),
         (
             "EW-POT-024",
             "a cable behind a breaker with a core below its rating",
