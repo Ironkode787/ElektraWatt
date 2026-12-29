@@ -88,7 +88,7 @@ pub struct ReplacePlan {
     /// What the device is drawn as now and then, where it differs, read from the preview the command makes.
     pub drawn: Option<DrawnChange>,
     /// The items of the devices' rails whose place on their rail changes, each by how far along it (nm), in placement
-    /// order ([`moved_along`] says what a place is). A replaced device is among them only where it is pushed; one that
+    /// order ([`kept_point`] says what a place is). A replaced device is among them only where it is pushed; one that
     /// grows where it stands is not.
     pub moves: Vec<(Id<Device>, i128)>,
     /// The devices whose own placement leaves its rail or its face, in placement order.
@@ -97,7 +97,7 @@ pub struct ReplacePlan {
     /// (`true`: the device keeps its own place) or for the device's own place.
     pub gone: Vec<(Id<Placement>, bool)>,
     /// What happens on the layout, one sentence each, worded from [`ReplacePlan::moves`] and
-    /// [`ReplacePlan::leaving`]: what moves by how much, what leaves its rail, a face's placement that keeps its corner;
+    /// [`ReplacePlan::leaving`]: what moves by how much, what leaves its rail, a face's placement that keeps its middle;
     /// where none of those, whose pins stand elsewhere on them, else that nothing moves; for a cabinet each of its sizes
     /// that changes ([`crate::output::EnclosurePartPlan::size_lines`]).
     pub layout: Vec<crate::Text>,
@@ -1178,7 +1178,7 @@ type LayoutChanges = (
 
 /// What moves on the layout, the one answer Replace's dialog and Save's and Update's question give (doc 07 §5.4,
 /// §5.11): what a change from `before` to `after`, whose command gave the notices `notices`, does around the `devices`'
-/// placements. Each item of their rails whose place on its rail changes, by how far ([`moved_along`]: the devices' own
+/// placements. Each item of their rails whose place on its rail changes, by how far ([`kept_point`]: the devices' own
 /// among them where they are pushed, never for growing where they stand); each device of theirs whose placement leaves
 /// its rail or its face; those in words, the distance the largest of the moves named,
 /// with a placement on a face itself (a door, a side) that keeps its place said by the face; and where the rail cannot

@@ -45,7 +45,8 @@
 //!
 //! A counter is held once on its page: by a wire that stores it, or by a number of one's own written in the page's
 //! form (`102.20` on page 102 holds 20, [`page_counter`]). [`counters_on_page`] reads them; the next free number of a
-//! page is one above the highest.
+//! page is one above the highest of these and of the last released revision's ([`next_counter`]), and a wire drawn
+//! again between two connection points of that revision gets its number back ([`released_number`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;

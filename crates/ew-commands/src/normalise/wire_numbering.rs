@@ -13,13 +13,15 @@
 //! - a wire made from wires before (cut in two, two joined, an end put on another pin) keeps a number of one's own
 //!   if one of them had one, else the lowest number: each wire before gives its number to the wire that holds its
 //!   From end, else to the wire that keeps its ID, else to the one that holds its To end;
-//! - any other wire is new and takes the next free counter of its page: one above the highest counter in use there
-//!   (`ew_derive::counters_on_page`), in the drawing order of the new wires, never by ID. A wire pasted or copied
-//!   with a counter keeps it where it is free on its page.
+//! - any other wire is new. Drawn again between the two connection points of a wire that the last released revision
+//!   had and the project no longer has, it gets that wire's number back (`ew_derive::released_number`). Else it takes
+//!   the next free counter of its page (`ew_derive::next_counter`: one above the highest in use there or in that
+//!   revision), in the drawing order of the new wires, never by ID.
 //!
 //! A wire whose page changed (Move to page, a paste, a page renumbered or reordered that makes the other end of a wire
-//! to another page its From end) keeps its counter where no other wire of the page holds it, else takes the next free
-//! one; a wire that stayed never changes for one that arrives. Every other constituent of a wire
+//! to another page its From end) gets its number of the last released revision back in the same way, else keeps its
+//! counter where no other wire of the page holds it, now or in that revision, else takes the next free one; a wire
+//! that stayed never changes for one that arrives. Every other constituent of a wire
 //! holds no number, and neither a core nor a wire drawn on no page holds one the program gave; a fluid line is left alone
 //! (`tube_tags` keeps the line tags). Idempotent: a second run finds every number in place.
 
