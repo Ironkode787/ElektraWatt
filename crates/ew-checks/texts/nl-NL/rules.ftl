@@ -1440,14 +1440,14 @@ rule-ew-pot-024 = { $form ->
         [unknown] Kabel { $cable } heeft geen doorsnede voor { $count ->
             [one] ader { $cores }
            *[many] aders { $cores }
-        } en wordt daarom niet getoetst aan de nominale stroom van { DECIMAL($current) } A van { $device }. Die stroom vraagt { DECIMAL($needed) } (IEC 60204-1 tabel 6, methode B2). Vul de doorsnede van de aders in bij Onderdelen, of kies een andere kabel.
+        } en wordt daarom niet getoetst aan de nominale stroom van { DECIMAL($current) } A van { $device }. Die stroom vraagt { DECIMAL($needed) } (IEC 60204-1 tabel 6, methode B2). Vul de doorsnede van de aders in bij Artikelen, of kies een andere kabel.
        *[small] Kabel { $cable } heeft { $count ->
             [one] ader { $cores }
            *[many] aders { $cores }
         } van { DECIMAL($size) }, kleiner dan de { DECIMAL($needed) } die nodig is voor de nominale stroom van { DECIMAL($current) } A van { $device } (IEC 60204-1 tabel 6, methode B2). Kies een kabel met dikkere aders, of beveilig hem met een apparaat met een lagere nominale stroom.
     }
     .title = Kabeladers te dun of zonder doorsnede
-    .hint = Kies een ander artikel voor de kabel, of beveilig de kabel met een apparaat met een lagere nominale stroom. Heeft de kabel geen artikel, gebruik dan Kabel… om een grotere doorsnede in te vullen. Hebben de aders geen doorsnede, vul die dan in bij Onderdelen.
+    .hint = Kies een ander artikel voor de kabel, of beveilig de kabel met een apparaat met een lagere nominale stroom. Heeft de kabel geen artikel, gebruik dan Kabel… om een grotere doorsnede in te vullen. Hebben de aders geen doorsnede, vul die dan in bij Artikelen.
 
 rule-ew-pot-025 = { $protection ->
         [unrated] { $origin } heeft geen nominale stroom. De doorsnede van { $count ->

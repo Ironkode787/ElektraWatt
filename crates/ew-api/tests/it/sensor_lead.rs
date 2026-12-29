@@ -1472,11 +1472,11 @@ fn starter_sensor_cable_prints_its_own_size_and_ferrule_on_lists_and_consumables
 
 /// A cable whose part states no cross-section (a bus cable part on non-lead wires) never takes the wire rule's size:
 /// page 906 notes "no cross-section" on the cable's row and prints no size on its cores, the wire list prints no size
-/// and proposes no ferrule, consumables count no ferrule for those cores, and a size typed by hand on a wire or core
-/// stays and prints.
+/// Table test for cores without a cross-section (section 3 of the design): per scenario checks EW-POT-024, the
+/// consumables/order-list ferrule row, the wire list's end, and package wire-list lacks; keeps the -104W1 0.75 count
+/// and hand-typed size checks.
 #[test]
-fn a_cable_without_cross_section_prints_no_rule_size_counts_no_ferrule_and_keeps_hand_size() {
-    let mut s = common::sample();
+fn a_core_without_cross_section_is_said_counted_and_keeps_hand_size() {
     let csv = |s: &Session, kind: &str| -> String {
         ew_api::output::row_export(
             &s.query(),
@@ -1494,6 +1494,454 @@ fn a_cable_without_cross_section_prints_no_rule_size_counts_no_ferrule_and_keeps
             .and_then(|n| n.parse().ok())
             .unwrap_or_else(|| panic!("EW-GEN-FER-0.75 row in:\n{c}"))
     };
+    let no_csa_count = |c: &str| -> u64 {
+        c.lines()
+            .find(|l| l.contains("no ferrule chosen, core without a cross-section"))
+            .and_then(|l| l.split(",pc,").next())
+            .and_then(|head| head.rsplit(',').next())
+            .and_then(|n| n.parse().ok())
+            .unwrap_or(0)
+    };
+    let pot024_on = |s: &Session, cable: Id<Device>| -> Vec<ew_api::checks::Finding> {
+        s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release)
+            .findings
+            .into_iter()
+            .filter(|f| {
+                f.is_open()
+                    && f.rule == "EW-POT-024"
+                    && f.targets.iter().any(|t| t.id.as_uuid() == cable.as_uuid())
+            })
+            .collect()
+    };
+    let pkg_wire_lacks = |s: &Session| -> Vec<String> {
+        s.package_plan(&ew_api::PackageAsk::default())
+            .members
+            .into_iter()
+            .find(|m| m.member == ew_api::PackageMember::List("wire_list"))
+            .map(|m| m.lacks.into_iter().map(|l| l.text.english()).collect())
+            .unwrap_or_default()
+    };
+    // Find a motor cable behind >= 10 A (16 A breaker in the sample) and its non-shield wired cores.
+    let motor_cable_and_cores =
+        |s: &Session| -> (Id<Device>, Vec<Id<ew_schema::Conductor>>, Vec<Id<Connection>>) {
+            let q = s.query();
+            let mut cores = Vec::new();
+            let mut conns = Vec::new();
+            let mut cable = None;
+            for (id, c) in q.connections().iter() {
+                let ConnectionKind::Core(core) = c.kind else {
+                    continue;
+                };
+                let Some(p) = [&c.a, &c.b]
+                    .into_iter()
+                    .find_map(ew_model::EndpointKey::of)
+                    .and_then(|e| ew_derive::potential_id_at(&q, e))
+                else {
+                    continue;
+                };
+                let wires = q.get::<ew_derive::PhysicalWiresOf>(p);
+                let rated = (wires.wires.iter().find(|w| w.constituents.contains(&id)))
+                    .and_then(|w| ew_derive::required_rating(&q, p, w))
+                    .is_some_and(|r| {
+                        r.current >= ew_units::Dec3(10_000) && matches!(r.by, ew_derive::Protector::Device(_))
+                    });
+                if rated && let Some(k) = q.conductors().get(core).filter(|k| !k.shield) {
+                    let c_id = *cable.get_or_insert(k.cable);
+                    if k.cable == c_id {
+                        cores.push(core);
+                        conns.push(id);
+                    }
+                }
+            }
+            (cable.expect("a cable behind a 16 A breaker"), cores, conns)
+        };
+    let set_all_cores = |s: &mut Session, cable: Id<Device>, csa: Value| {
+        let ids: Vec<String> = {
+            let q = s.query();
+            q.conductors()
+                .iter()
+                .filter(|(_, c)| c.cable == cable && !c.shield)
+                .map(|(id, _)| id.to_string())
+                .collect()
+        };
+        run_cmd(
+            s,
+            "fields.set",
+            json!({"kind": "conductor", "targets": ids, "path": "csa", "value": csa}),
+        );
+    };
+    let own_cable_with = |s: &mut Session, cable: Id<Device>, new_no: &str, n: u128, edit: fn(&mut Value)| {
+        let base_no = {
+            let q = s.query();
+            let copy = q.devices().get(cable).unwrap().own_part().unwrap().part.copy;
+            q.parts().get(copy).unwrap().item.part_number.as_str().to_owned()
+        };
+        own_part_with(s, &base_no, new_no, n, edit)
+    };
+    let assign_part = |s: &mut Session, cable: Id<Device>, part: Id<ew_schema::Part>| {
+        run_cmd(
+            s,
+            "part.assign",
+            json!({"devices": [cable.to_string()], "part": part.to_string(), "mode": "replace"}),
+        );
+    };
+
+    // Baseline: sample has no unsized core ferrule row (including its bus cables on bus lines/plugs).
+    let base = common::sample();
+    assert_eq!(no_csa_count(&csv(&base, "consumables")), 0);
+    assert_eq!(no_csa_count(&csv(&base, "order_list")), 0);
+
+    // Table of project scenarios.
+    enum Scenario {
+        OwnPowerNoSize16A,
+        OwnPowerOneCoreNoSize16A,
+        OwnPowerNoSize6A,
+        OwnShieldedSized,
+        BusCableOnMotor16A,
+        NoPartBehind16A,
+        NoSizePartWireTyped034,
+        NoSizeSpringClamp,
+        PreAssembledOneEndOnTerminals,
+    }
+    let cases = [
+        ("own power, no size, 16 A", Scenario::OwnPowerNoSize16A),
+        (
+            "own power, one core without size, 16 A",
+            Scenario::OwnPowerOneCoreNoSize16A,
+        ),
+        ("own power, no size, 6 A", Scenario::OwnPowerNoSize6A),
+        ("own shielded, all cores sized", Scenario::OwnShieldedSized),
+        ("bus cable on motor, 16 A", Scenario::BusCableOnMotor16A),
+        ("cable without part, no size, 16 A", Scenario::NoPartBehind16A),
+        (
+            "no size in part, 0.34 typed on wire, 16 A",
+            Scenario::NoSizePartWireTyped034,
+        ),
+        (
+            "spring clamp, not into spring clamps",
+            Scenario::NoSizeSpringClamp,
+        ),
+        (
+            "pre-assembled, no size, one end on terminals",
+            Scenario::PreAssembledOneEndOnTerminals,
+        ),
+    ];
+    for (name, case) in cases {
+        let mut s = common::sample();
+        match case {
+            Scenario::OwnPowerNoSize16A => {
+                let (cable, _, conns) = motor_cable_and_cores(&s);
+                let part = own_cable_with(&mut s, cable, "OWN-PWR-0", 61, |p| {
+                    for c in p["sections"]["cable_cores"].as_array_mut().unwrap() {
+                        c.as_object_mut().unwrap().remove("csa");
+                    }
+                });
+                assign_part(&mut s, cable, part);
+                set_all_cores(&mut s, cable, Value::Null);
+                let hits = pot024_on(&s, cable);
+                assert_eq!(hits.len(), 1, "{name}: {hits:?}");
+                assert!(hits[0].fix.is_none(), "{name}: Edit part… expected");
+                assert_eq!(
+                    hits[0].part_lack.map(|l| l.field),
+                    Some("sections.cable_cores[].csa"),
+                    "{name}"
+                );
+                let count = conns.len() as u64 * 2;
+                let site = s
+                    .query()
+                    .get::<WireRecordSet>(())
+                    .iter()
+                    .filter(|r| conns.iter().any(|c| r.wire.constituents.contains(c)))
+                    .flat_map(|r| r.ends.iter())
+                    .filter(|e| e.site)
+                    .count() as u64;
+                assert_eq!(no_csa_count(&csv(&s, "consumables")), count - site, "{name}");
+                assert_eq!(no_csa_count(&csv(&s, "order_list")), count - site, "{name}");
+                let wl = csv(&s, "wire_list");
+                let ctag = tag(&s, cable);
+                assert!(
+                    wl.lines()
+                        .any(|l| l.starts_with(&format!("data,{ctag} ")) && l.contains(",?,")),
+                    "{name}:\n{wl}"
+                );
+                assert!(
+                    pkg_wire_lacks(&s).iter().any(|l| l.contains("OWN-PWR-0:")),
+                    "{name}: {:?}",
+                    pkg_wire_lacks(&s)
+                );
+            }
+            Scenario::OwnPowerOneCoreNoSize16A => {
+                let (cable, cores, _) = motor_cable_and_cores(&s);
+                let part = own_cable_with(&mut s, cable, "OWN-PWR-1", 62, |p| {
+                    if let Some(first) = p["sections"]["cable_cores"].as_array_mut().unwrap().first_mut() {
+                        first.as_object_mut().unwrap().remove("csa");
+                    }
+                });
+                assign_part(&mut s, cable, part);
+                let one = cores[0];
+                let core_name = s.query().conductors().get(one).unwrap().core.to_string();
+                run_cmd(
+                    &mut s,
+                    "fields.set",
+                    json!({"kind": "conductor", "targets": [one.to_string()], "path": "csa", "value": null}),
+                );
+                let hits = pot024_on(&s, cable);
+                assert_eq!(hits.len(), 1, "{name}: {hits:?}");
+                assert!(
+                    hits[0].message().contains(&format!("for core {core_name}")),
+                    "{name}: {}",
+                    hits[0].message()
+                );
+                assert!(no_csa_count(&csv(&s, "consumables")) > 0, "{name}");
+                assert!(
+                    pkg_wire_lacks(&s).iter().any(|l| l.contains("OWN-PWR-1:")),
+                    "{name}"
+                );
+            }
+            Scenario::OwnPowerNoSize6A => {
+                let (cable, _, _) = motor_cable_and_cores(&s);
+                // Lower the protecting breaker's rated current to 6 A (<= 8.5 A threshold).
+                let breaker = {
+                    let q = s.query();
+                    let p_id = q
+                        .connections()
+                        .iter()
+                        .find_map(|(_, c)| {
+                            let ConnectionKind::Core(k) = c.kind else {
+                                return None;
+                            };
+                            if q.conductors().get(k)?.cable != cable {
+                                return None;
+                            }
+                            [&c.a, &c.b]
+                                .into_iter()
+                                .find_map(ew_model::EndpointKey::of)
+                                .and_then(|e| ew_derive::potential_id_at(&q, e))
+                        })
+                        .expect("potential");
+                    let w = q
+                        .get::<ew_derive::PhysicalWiresOf>(p_id)
+                        .wires
+                        .iter()
+                        .find(|w| {
+                            w.core
+                                .and_then(|k| q.conductors().get(k))
+                                .is_some_and(|k| k.cable == cable)
+                        })
+                        .expect("wire")
+                        .clone();
+                    match ew_derive::required_rating(&q, p_id, &w).expect("rating").by {
+                        ew_derive::Protector::Device(d) => d,
+                        other => panic!("{name}: unexpected protector {other:?}"),
+                    }
+                };
+                let b_part = s
+                    .query()
+                    .devices()
+                    .get(breaker)
+                    .unwrap()
+                    .own_part()
+                    .unwrap()
+                    .part
+                    .copy;
+                let base_no = s
+                    .query()
+                    .parts()
+                    .get(b_part)
+                    .unwrap()
+                    .item
+                    .part_number
+                    .as_str()
+                    .to_owned();
+                let b6 = own_part_with(&mut s, &base_no, "OWN-BRK-6", 63, |p| {
+                    for t in p["tech_data"].as_array_mut().unwrap() {
+                        if t["key"] == "rated_current" {
+                            t["value"] = json!("6");
+                        }
+                    }
+                });
+                run_cmd(
+                    &mut s,
+                    "part.assign",
+                    json!({"devices": [breaker.to_string()], "part": b6.to_string(), "mode": "replace"}),
+                );
+                set_all_cores(&mut s, cable, Value::Null);
+                assert!(pot024_on(&s, cable).is_empty(), "{name}: must be silent at 6 A");
+                assert!(
+                    no_csa_count(&csv(&s, "consumables")) > 0,
+                    "{name}: row still counted"
+                );
+            }
+            Scenario::OwnShieldedSized => {
+                let (cable, _, _) = motor_cable_and_cores(&s);
+                let part = own_cable_with(&mut s, cable, "OWN-SHD-OK", 64, |_| {});
+                assign_part(&mut s, cable, part);
+                assert_eq!(no_csa_count(&csv(&s, "consumables")), 0, "{name}");
+                assert!(
+                    !pkg_wire_lacks(&s).iter().any(|l| l.contains("OWN-SHD-OK:")),
+                    "{name}"
+                );
+            }
+            Scenario::BusCableOnMotor16A => {
+                let (cable, _, _) = motor_cable_and_cores(&s);
+                let bus = own_cable_with(&mut s, cable, "OWN-BUS-0", 66, |p| {
+                    for c in p["sections"]["cable_cores"].as_array_mut().unwrap() {
+                        c.as_object_mut().unwrap().remove("csa");
+                    }
+                    p["sections"]["bus"] = json!({"cable_for": ["profibus_dp"]});
+                });
+                assign_part(&mut s, cable, bus);
+                set_all_cores(&mut s, cable, Value::Null);
+                let hits = pot024_on(&s, cable);
+                assert_eq!(hits.len(), 1, "{name}: {hits:?}");
+                assert!(hits[0].fix.is_none(), "{name}");
+                assert!(no_csa_count(&csv(&s, "consumables")) > 0, "{name}");
+                assert!(
+                    !pkg_wire_lacks(&s).iter().any(|l| l.contains("OWN-BUS-0:")),
+                    "{name}: bus cable not Incomplete in package"
+                );
+            }
+            Scenario::NoPartBehind16A => {
+                let (cable, _, _) = motor_cable_and_cores(&s);
+                set(&mut s, cable, "parts", json!([]));
+                set_all_cores(&mut s, cable, Value::Null);
+                let hits = pot024_on(&s, cable);
+                assert_eq!(hits.len(), 1, "{name}: {hits:?}");
+                assert!(hits[0].part_lack.is_none(), "{name}");
+                assert_eq!(
+                    hits[0].fix.as_ref().map(|f| f.command.as_str()),
+                    Some("part.choose"),
+                    "{name}"
+                );
+                assert!(no_csa_count(&csv(&s, "consumables")) > 0, "{name}");
+            }
+            Scenario::NoSizePartWireTyped034 => {
+                let (cable, _, conns) = motor_cable_and_cores(&s);
+                set_all_cores(&mut s, cable, Value::Null);
+                for w in &conns {
+                    run_cmd(
+                        &mut s,
+                        "fields.set",
+                        json!({"kind": "connection", "targets": [w.to_string()], "path": "overrides.csa", "value": "0.34"}),
+                    );
+                }
+                let hits = pot024_on(&s, cable);
+                assert_eq!(hits.len(), 1, "{name}: {hits:?}");
+                assert!(
+                    hits[0].message().contains("of 0.34 mm²"),
+                    "{name}: {}",
+                    hits[0].message()
+                );
+                assert_eq!(
+                    hits[0].fix.as_ref().map(|f| f.command.as_str()),
+                    Some("part.choose"),
+                    "{name}"
+                );
+                assert_eq!(no_csa_count(&csv(&s, "consumables")), 0, "{name}");
+            }
+            Scenario::NoSizeSpringClamp => {
+                // On a sensor lead whose cabinet end is a terminal, give that terminal spring clamps:
+                // under the default "not into spring clamps" rule the end is bare, so no unsized row is added.
+                let (mut s2, [b1, _]) = sample();
+                let lead = lead_of(&mut s2, b1);
+                let terms: Vec<Id<Device>> = {
+                    let q = s2.query();
+                    q.get::<WireRecordSet>(())
+                        .iter()
+                        .filter(|r| {
+                            r.wire
+                                .core
+                                .and_then(|k| q.conductors().get(k))
+                                .is_some_and(|k| k.cable == lead)
+                        })
+                        .flat_map(|r| r.wire.ends.iter())
+                        .filter_map(|e| q.functions().get(e.cp.function)?.device)
+                        .filter(|d| *d != b1)
+                        .collect()
+                };
+                assert!(!terms.is_empty(), "{name}: terminal ends");
+                let term_part = s2
+                    .query()
+                    .devices()
+                    .get(terms[0])
+                    .unwrap()
+                    .own_part()
+                    .unwrap()
+                    .part
+                    .copy;
+                let base_no = s2
+                    .query()
+                    .parts()
+                    .get(term_part)
+                    .unwrap()
+                    .item
+                    .part_number
+                    .as_str()
+                    .to_owned();
+                let spring = own_part_with(&mut s2, &base_no, "OWN-TRM-SPR", 65, |p| {
+                    for c in p["cp_pattern"].as_array_mut().unwrap() {
+                        c["clamp_type"] = json!("spring");
+                    }
+                });
+                let ids: Vec<String> = terms.iter().map(|d| d.to_string()).collect();
+                run_cmd(
+                    &mut s2,
+                    "part.assign",
+                    json!({"devices": ids, "part": spring.to_string(), "mode": "replace"}),
+                );
+                set_all_cores(&mut s2, lead, Value::Null);
+                let q = s2.query();
+                let ends: Vec<_> = q
+                    .get::<WireRecordSet>(())
+                    .iter()
+                    .filter(|r| {
+                        r.wire
+                            .core
+                            .and_then(|k| q.conductors().get(k))
+                            .is_some_and(|k| k.cable == lead)
+                    })
+                    .flat_map(|r| r.ends.iter())
+                    .filter(|e| e.treated_by != TreatedBy::Maker)
+                    .map(|e| e.treatment)
+                    .collect();
+                drop(q);
+                assert!(
+                    ends.iter().all(|t| matches!(t, EndTreatment::Bare)),
+                    "{name}: {ends:?}"
+                );
+                assert_eq!(no_csa_count(&csv(&s2, "consumables")), 0, "{name}");
+            }
+            Scenario::PreAssembledOneEndOnTerminals => {
+                let (mut s2, [b1, _]) = sample();
+                let lead = lead_of(&mut s2, b1);
+                set_all_cores(&mut s2, lead, Value::Null);
+                let q = s2.query();
+                let expected = q
+                    .get::<WireRecordSet>(())
+                    .iter()
+                    .filter(|r| {
+                        r.wire
+                            .core
+                            .and_then(|k| q.conductors().get(k))
+                            .is_some_and(|k| k.cable == lead)
+                    })
+                    .flat_map(|r| r.ends.iter())
+                    .filter(|e| !e.site && e.treated_by != TreatedBy::Maker)
+                    .count() as u64;
+                drop(q);
+                assert_eq!(expected, 3, "{name}: three terminal ends alone");
+                assert_eq!(
+                    no_csa_count(&csv(&s2, "consumables")),
+                    expected,
+                    "{name}: terminal end alone"
+                );
+            }
+        }
+    }
+
+    // Existing -104W1 bus-cable scenario: keeps the 0.75 count drop and hand-typed size assertions,
+    // and now counts the 2 unsized core ends in consumables without guessing 0.75.
+    let mut s = common::sample();
     let before_075 = fer_075(&csv(&s, "consumables"));
     let old_cable = device(&s, "-104W1");
     let ws: Vec<ew_ids::Uuid> = s
@@ -1515,7 +1963,6 @@ fn a_cable_without_cross_section_prints_no_rule_size_counts_no_ferrule_and_keeps
     let cable_id = s.cable_of_wire(ws[0]).expect("new cable");
     let cable_tag = tag(&s, Id::from_uuid(cable_id));
 
-    // Page 906: cable overview row says "no cross-section" and empty mm²; cores print no size.
     let cable_csv = csv(&s, "cable_overview_diagrams");
     let overview_row = cable_csv
         .lines()
@@ -1536,8 +1983,6 @@ fn a_cable_without_cross_section_prints_no_rule_size_counts_no_ferrule_and_keeps
             "core row must not print wire rule's 0.75: {row}"
         );
     }
-
-    // Wire list: no cross-section, no ferrule proposed.
     let wire_csv = csv(&s, "wire_list");
     let wire_rows: Vec<&str> = wire_csv
         .lines()
@@ -1548,33 +1993,50 @@ fn a_cable_without_cross_section_prints_no_rule_size_counts_no_ferrule_and_keeps
         assert!(!row.contains(",0.75,"), "wire list must not print 0.75: {row}");
         assert!(
             !row.contains("ferrule") && !row.contains("EW-GEN-FER-"),
-            "wire list must propose no ferrule without cross-section: {row}"
+            "no ferrule proposed: {row}"
         );
     }
-
-    // Consumables: the 2 cabinet ends of the replaced cable are no longer counted as 0.75 ferrules and
-    // no "no ferrule found" row is created.
     let cons_csv = csv(&s, "consumables");
     assert_eq!(
         fer_075(&cons_csv),
         before_075 - 2,
-        "0.75 ferrules must drop by 2 from {before_075}:\n{cons_csv}"
+        "0.75 ferrules drop by 2:\n{cons_csv}"
     );
-    assert!(
-        !cons_csv.contains("no ferrule found"),
-        "must not count unsized cores as no ferrule found:\n{cons_csv}"
+    assert_eq!(
+        no_csa_count(&cons_csv),
+        2,
+        "2 unsized cabinet ends counted:\n{cons_csv}"
     );
-
-    // Checks do not judge a size that is not there (and EW-MFG-008 does not fire).
-    for rule in ["EW-POT-024", "EW-POT-022", "EW-POT-006", "EW-MFG-008"] {
+    for rule in ["EW-POT-022", "EW-POT-006", "EW-MFG-008"] {
         let hits: Vec<String> = findings(&s, rule, "")
             .into_iter()
             .filter(|t| t.contains(&cable_tag))
             .collect();
         assert_eq!(hits, Vec::<String>::new(), "{rule} must not fire: {hits:?}");
     }
+    // Check whether -104W1 stands behind > 8.5 A in the sample: EW-POT-024 agrees with required_rating.
+    let over_85 = {
+        let q = s.query();
+        q.get::<WireRecordSet>(()).iter().any(|r| {
+            r.wire.constituents.iter().any(|c| ws.contains(&c.as_uuid()))
+                && [
+                    &q.connections().get(r.wire.id).unwrap().a,
+                    &q.connections().get(r.wire.id).unwrap().b,
+                ]
+                .into_iter()
+                .find_map(ew_model::EndpointKey::of)
+                .and_then(|e| ew_derive::potential_id_at(&q, e))
+                .and_then(|p| ew_derive::required_rating(&q, p, &r.wire))
+                .is_some_and(|prot| ew_derive::csa_short_of(ew_units::Dec3::ZERO, prot.current).is_some())
+        })
+    };
+    assert_eq!(
+        !pot024_on(&s, Id::from_uuid(cable_id)).is_empty(),
+        over_85,
+        "-104W1 EW-POT-024 vs rating"
+    );
 
-    // A size typed by hand on the wire (ws[0] -> 0.5) and on the conductor (core of ws[1] -> 1) stays and prints.
+    // Hand-typed sizes stay and print.
     run_cmd(
         &mut s,
         "fields.set",
@@ -1601,21 +2063,18 @@ fn a_cable_without_cross_section_prints_no_rule_size_counts_no_ferrule_and_keeps
         wire_rows2
             .iter()
             .any(|r| r.contains(",0.5,") && r.contains("ferrule 0.5")),
-        "hand-typed wire size 0.5 must print and take 0.5 ferrule:\n{wire_rows2:?}"
+        "{wire_rows2:?}"
     );
     assert!(
         wire_rows2
             .iter()
             .any(|r| r.contains(",1,") && r.contains("ferrule 1")),
-        "hand-typed core size 1 must print and take 1 ferrule:\n{wire_rows2:?}"
+        "{wire_rows2:?}"
     );
     let cable_csv2 = csv(&s, "cable_overview_diagrams");
     let overview_row2 = cable_csv2
         .lines()
         .find(|l| l.starts_with(&format!("data,{cable_tag},EW-GEN-CBL-2")))
         .expect("overview row after typing sizes");
-    assert!(
-        !overview_row2.contains("no cross-section"),
-        "once every core has a size, no cross-section disappears: {overview_row2}"
-    );
+    assert!(!overview_row2.contains("no cross-section"), "{overview_row2}");
 }

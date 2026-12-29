@@ -205,4 +205,21 @@ fn a_cable_with_cores_below_its_breakers_rating_is_one_finding() {
         message.contains(&format!(" has core {core} of 0.34 mm²")),
         "{message}"
     );
+    // Clearing the cores' size gives one finding with Edit part… (no quick fix) and discriminator csa_unknown.
+    common::run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "conductor", "targets": of_it, "path": "csa", "value": null}),
+    );
+    let unknown = found(&s);
+    assert_eq!(unknown.len(), 1, "one finding for cleared cores: {unknown:?}");
+    let u = &unknown[0];
+    assert!(u.fix.is_none(), "no quick fix when Edit part… applies: {u:?}");
+    let lack = u.part_lack.expect("Edit part… target for missing core csa");
+    assert_eq!(lack.field, "sections.cable_cores[].csa");
+    assert!(
+        u.message().contains("has no cross-section for"),
+        "{}",
+        u.message()
+    );
 }

@@ -20,3 +20,4 @@ change here.
 - `text-change`: The project's field Document title is now named Subtitle (Dutch "Ondertitel"), because it is the second line on the cover.
 - `text-change`: The box of the drawing number on New project says "Leave empty to use the job number" (Dutch "Laat leeg voor het opdrachtnummer") instead of "as the job number".
 - `behaviour-change`: A toolbar button that stands alone in its place, such as New symbol, takes a click over its whole height. It took one on the middle part only.
+- `behaviour-change`: A cable core without a cross-section is now reported by EW-POT-024 (above 8.5 A, with Edit part… when the cable has a part and Choose part… without one), counted in the consumables and order list as "no ferrule chosen, core without a cross-section", and flagged as Incomplete in Parts and the package for non-bus cable parts; EW-POT-024 now also reads a cross-section typed on the core's wire.

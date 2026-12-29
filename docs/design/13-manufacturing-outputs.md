@@ -385,7 +385,8 @@ To marker are editable there (§12).
 - **A core** is a row of the wire list: the fitter treats, lands and (where the shop does) marks its ends. It is cut
   with its cable, which the cable list and the cut list carry; its Length cell says `cable`. A core prints the
   cross-section its cable's part states for it (or one set by hand) and nothing where none is stated: no potential
-  definition, size row or built-in gives a core a size, no ferrule is proposed or counted without one, and the cable
+  definition, size row or built-in gives a core a size, no ferrule is chosen without one (the consumables and order
+  list count those ends as "no ferrule chosen, core without a cross-section"), and the cable
   overview's Cable type cell notes "no cross-section". **A cable's shield** prints the colour its part states for it
   the same way and its ends take no ferrule (§4.2, row 5).
 

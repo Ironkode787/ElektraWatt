@@ -38,7 +38,7 @@ Three groups, in this order:
 | Group | One row per | Quantity |
 |---|---|---|
 | Wire | wire part, else size and colour | the summed lengths in metres, exact to the millimetre; "0.45 and 6 wires without a length" while some have none, "length missing for 7 wires" while none has one |
-| Ferrules and lugs | ferrule or lug part | the ends it is crimped on, a twin ferrule counted once (by the wire with the lower ID); ends left without a part count under their size and form as "no ferrule found", "no ring lug found" |
+| Ferrules and lugs | ferrule or lug part | the ends it is crimped on, a twin ferrule counted once (by the wire with the lower ID); ends left without a part count under their size and form as "no ferrule found", "no ring lug found", and ends on cores without a cross-section as "no ferrule chosen, core without a cross-section" |
 | Markers | marker part | the labels it prints; For names its label set, or each set with its labels where one part marks several ("Wire markers 82, Tube markers 14"); a set without a part is a row of its own |
 
 An end outside the cabinet is made on site, a wire's and a cable core's alike (one answer, the end's `site`): the
