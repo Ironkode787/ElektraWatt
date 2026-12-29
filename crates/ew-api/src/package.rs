@@ -404,7 +404,7 @@ fn wire_list_lacks(q: &Q) -> Vec<PackageLack> {
     let mut out: Vec<PackageLack> = c
         .ends
         .iter()
-        .filter(|e| e.part.is_none())
+        .filter(|e| e.part.is_none() && !e.sizes.is_empty())
         .map(|e| {
             let sizes: Vec<String> = e
                 .sizes
@@ -439,6 +439,25 @@ fn wire_list_lacks(q: &Q) -> Vec<PackageLack> {
         q,
         stock,
         &[PartFeature::FerruleChoice, PartFeature::StockMatch],
+    ));
+    let unsized_cables: Vec<_> = q
+        .get::<WireRecordSet>(())
+        .iter()
+        .filter_map(|r| {
+            if r.csa.is_some() {
+                return None;
+            }
+            let core = q.conductors().get(r.wire.core?)?;
+            if core.shield {
+                return None;
+            }
+            Some(q.devices().get(core.cable)?.own_part()?.part.copy)
+        })
+        .collect();
+    out.extend(part_lacks(
+        q,
+        unsized_cables.into_iter(),
+        &[PartFeature::CableCores],
     ));
     out
 }
