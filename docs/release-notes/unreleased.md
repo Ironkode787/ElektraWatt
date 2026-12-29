@@ -35,3 +35,8 @@ change here.
 - `behaviour-change`: The two cards in the company standard that show how a contact refers to its coil have one height. Their pictures are readable in the dark theme.
 - `behaviour-change`: A revision can have any word as its label, such as Draft, beside a label such as V1.0. This holds in the company standard, in Title block fields… and in Properties. Labels such as V1.0 must still go up, and the next label proposed after Draft is V1.0. In a git repository the tag of a label with spaces has underscores, as its archive has. The revision overview lists the revisions by date, and two of one day in the order they were released.
 - `behaviour-change`: The notice in the title block takes as many lines as fit its cell. The company standard has a new field Text height (mm) under the notice, and Text styles… has the style Title block notice. When a notice is still too long, the company standard and the project say so.
+- `behaviour-change`: A device that gets another part keeps each drawn contact's kind: an NC stays an NC and an NO an NO, and a main pole stays a main pole. A contact keeps its numbers where the new part has them.
+- `behaviour-change`: What follows, the question of Save and the Update card name the contacts on the pages that the part does not have, and the message after the step says it again. Such a contact keeps its symbol and its pin names.
+- `behaviour-change`: A part with no free contact of the same kind for a wired contact is greyed out, with the pins.
+- `behaviour-change`: A contact that is neither drawn nor wired goes when the part no longer has it, and a contact that the new part has in addition is free to place.
+- `behaviour-change`: Remove part and Type not known yet leave each contact its numbers.

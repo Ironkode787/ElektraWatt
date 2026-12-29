@@ -107,8 +107,9 @@ lists last:
    step over every device that uses the part, the piece that would lose the pin stays in the project as it is, and a
    line of What changes names the device, what is attached and the pin ([14](14-eplan-dxf-step.md) §5.2.3 rule 8). A function that
    follows another part of its device (two parts that share a definition) does not follow this one: a replacement of
-   the device's own part follows its own functions only, one of an added part only that part's functions, entry by
-   entry whatever an entry's main flag. **A renamed pin** belongs to the pin, never to the name it replaced: Replace,
+   the device's own part follows its own functions only, one of an added part only that part's functions, each to the
+   piece [07-behaviour-libraries](07-behaviour-libraries.md) §3.3.1 pairs it with. **A renamed pin** belongs to the pin,
+   never to the name it replaced: Replace,
    Save and Update find a pin by the name its part gives it, Save and Update a pin the part itself names anew by its
    place in the part, so a rename never blocks the change and stays on its pin through it; it goes only with its pin, which the outcome then says.
    **A part of another kind** for a device's own part keeps its reason, and the right side offers **Add it to -Q1

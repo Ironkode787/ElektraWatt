@@ -28,7 +28,8 @@ made your own.
 2. Choose **Edit ▸ Replace part…**. In Parts, **Replace** on the bar does the same for every device of the project
    that uses the open part.
 3. Move through the list with the arrow keys. The right side says, for the part under the cursor, the values that
-   differ, what moves on the cabinet layout or leaves its rail, the wires that change and the parts list's lines.
+   differ, what moves on the cabinet layout or leaves its rail, the wires that change, which contacts on the pages the
+   part does not have and the parts list's lines.
    Where the others on the rail would move, choose instead to take the device off the rail.
 4. Confirm with **Replace**. One **Undo** takes the part and the layout back.
 

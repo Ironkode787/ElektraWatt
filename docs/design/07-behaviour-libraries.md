@@ -329,6 +329,23 @@ pub type PartPin = (u16, Option<u16>);
    as it is and its piece is left free. A function for which no piece is left stays too: its wired points are looked up
    by name as before, and EW-CORE-045 counts a contact too many.
 
+**A function that had a piece** of the part before is paired again by `pieces_after`, beside `part_pins`. Every route
+asks it: the fit, the command that replaces or corrects a part, the symbols it brings, and the move of the wires.
+
+- **Another part:** rules 1 and 2, each piece once. The main function chooses first, then the drawn or wired ones, then
+  the rest, each in the old part's order. A contact is a main pole where its part prints contacts 1-2 and 3-4 (5-6 and
+  7-8 too, with or without /L1 and /T1). A pole takes a pole first. An auxiliary contact that the old part numbered
+  takes no pole, unless it prints the pole's pins.
+- **The same part corrected:** each piece is paired by the pins they share, then by the same function, then by the same
+  kind. Two pieces that share no pin are of one contact kind, so an NC never becomes an NO.
+- **No piece left:** the main function takes the new main entry. Any other takes none, never a piece by its index. One
+  neither drawn nor wired goes. Any other keeps its symbol and the pins it printed, stored as names the program gave
+  (`by_program`), and names no entry of the part, as a contact joined beyond the part's does. One line per device names
+  the drawn ones, before the choice (What follows, Save's question, the Update card) and after it. A contact with a
+  wire on it greys the part: "It has no free contact of the same kind for -K1:21-22, which is wired." A part without
+  pieces, Remove part and Type not known yet leave the contacts so too, without a line. A piece no function takes gets
+  an undrawn one.
+
 **Why in this order.** What is drawn here has its function's names, so a holds for it always, and its symbol and its
 part never cross. b is what is written on the device: a point the file calls 1 is the screw marked 1. Before,
 `prints_alike` chose the piece *because* the names agree, and `stand` then paired the points without asking them: the
@@ -371,7 +388,7 @@ member and prints the same.
   Properties, by Rename connection point… or by a script has no mark, and Reset takes the mark with the name.
 - **When a function gets another piece** (its first part, or a part that replaces its part; a new version of its part is
   none) its marked names go, and `name_pins` is asked again for what still doubles: a contact beyond the part's, an
-  added block.
+  added block. A contact left without a piece keeps its names.
 - **A typed name stays,** on its pin. Where the part prints another there, the step says it, in What follows and in the
   toast: "-1K1 keeps the pin names you gave: 33 and 34, where K-2NO prints 43 and 44." Properties ▸ Connection points
   shows it as overridden, with Reset. No finding: a name typed over the part's is a person's right ("1 / L1").
@@ -381,7 +398,7 @@ member and prints the same.
 | Place today | Becomes |
 |---|---|
 | `take_entries`, `take_entry` (`part_functions`): their own choice of the piece; points paired with the part's printed names; every `black_box` definition left out | ask `part_pins`, with the names from before the step; only rule 4's box keeps its definition; the marked names go, then `name_pins` for the functions left |
-| `part_functions` on a replaced part: a contact beyond the old part's never gets a piece of the new one | after the followers, such a contact (one whose piece another function has) takes a piece left, by `part_pins`; nothing else is made |
+| `part_functions` on a replaced part: a contact beyond the old part's never gets a piece of the new one | after the followers, such a contact (one whose piece another function has) takes a piece left, by `part_pins`; a piece no function has gets an undrawn one |
 | `part_functions` on a replaced part: a marked name stays on its pin | goes, by the rule above; a typed one follows its pin as before |
 | `pin_of` (`part_fit`): the printed name, else any piece whose function names it so | goes. A function without a piece asks `part_pins`, and its clamp is that piece's; one that has a piece is looked up by the name its part gives the pin (`base_cp_designation`), so that a rename never blocks |
 | `stand` (`part_pins`): asks `pins_of` with the function's names alone | gives it what the piece prints too, from `ends` |
@@ -402,6 +419,10 @@ member and prints the same.
 | The same with 11/14 and 21/24 | 11/14 and 21/24 |
 | The same with one contact, 13/14 | it can stand; the second stays 23/24, and EW-CORE-045 says that the relay has too few |
 | Then replace that relay by the one with 13/14 and 43/44 | the second takes 43/44 |
+| Contacts drawn at 13/14 and 43/44 of a relay with two NO and two NC; a relay with 13/14 and 43/44 alone, or with 13/14 and 23/24 | they keep their numbers where the new part has them, else they take the two it has |
+| An NC drawn; a part with no NC contact | "-K1 is drawn with 21-22 at 104-B3, which K-2NO does not have. The symbol keeps its old pin names." |
+| A contact neither drawn nor wired that the new part lacks (in another part, or taken out in Parts) | it goes |
+| Remove part, or Type not known yet | each contact keeps its numbers, without a line |
 | He typed 33/34 at the second, then the relay with 13/14 and 43/44 | it can stand; 33/34 stays, and the step says what the relay prints there |
 | Join device… for a contact, then a part | as a placed one |
 | Join device… for an auxiliary block with its part, 13/14, onto a contactor with 13/14 | 23/24, as before; its block replaced by one with 53/54, it prints 53/54 |
