@@ -49,7 +49,9 @@ consumables and the order list do not count them." A project without such an end
 wire, which is cut, laid and landed on site, its cabinet end too, are not counted, and the head says so; a cable's core
 is cut with its cable, so its metres are the cable's. Wire markers are counted for every end, as the label files print
 them, so that the list orders what the labels are printed on; the head says that beside the metres left out. In a project
-without a drawn cabinet it counts what both ends take, and the head says that instead.
+without a drawn cabinet it counts what both ends take, and the head says that instead. A wire that is not laid, one
+that goes to a device that is not fitted ([13](13-manufacturing-outputs.md) §3.3), counts in no row and no head: no
+metres, ferrule, lug or marker.
 The row prints the part's number and description, or the wire's size and colour as the lists print them; the For cell
 says what it serves ("12 wires", "2.5 mm²", "Wire markers"). Nothing is rounded here: a wire's length is the wire
 list's, and the order list (§3.7) prints the same metres. A length along a way that no longer holds

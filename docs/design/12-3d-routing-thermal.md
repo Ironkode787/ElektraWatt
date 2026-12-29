@@ -406,6 +406,7 @@ wins:
 
 | Source | When | Length | Length from |
 |---|---|---|---|
+| `NotLaid(device)` | the core's cable, or the device at an end, is not fitted ([03](03-foundations.md) §4.2) | `not laid` or `not connected` | the device, `-F2 not fitted` |
 | `Typed(n)` | a constituent connection carries `WireOverrides.length` | n, as typed, never rounded | typed |
 | `WithCable(cable)` | the wire is a core | `cable` | cable |
 | `Routed{length, run}` | the wire has a stored way that holds | L | routed |

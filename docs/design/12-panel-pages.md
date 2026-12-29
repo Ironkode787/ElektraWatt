@@ -77,7 +77,7 @@ surface, carriers, placements, features and dims plus the shared frame, labels, 
 |---|---|
 | `surface` | the plate's page: the enclosure outline, the plate outline and the usable polygon thin dashed; any other surface's page: its sheet's outline and its edge margin thin dashed; a door's hinge as a row of short ticks outside its hinge edge with the word "Hinge"; the datum mark at the datum corner (two short arrows along the edges, "0"); and, on every page but the plate's (a plate is always seen from the front), under the drawing the caption, the surface seen from its side: "Door, seen from outside", "Bottom, seen from below; the door's edge at the top"; on the top's, the bottom's and a side's page "Door's edge" outside the edge that meets the door (along a side's upright edge, reading bottom to top); the caption in `text.normal`, the hinge's word, the door's edge and the datum's "0" in `data.small`, so that they read at the page's fit zoom |
 | `carriers` | per carrier by ID its outline rectangles and a rail's axis as a chain line, drawn whole |
-| `placements` | per placement by ID its `front_2d` outline, else its front shape (a rectangle, or a circle for `round`), else its footprint rectangle (an unknown footprint dashed); a screwed part on a door's or a wall's page dashed, since it sits inside |
+| `placements` | per placement by ID its `front_2d` outline, else its front shape (a rectangle, or a circle for `round`), else its footprint rectangle (an unknown footprint dashed); a screwed part on a door's or a wall's page dashed, since it sits inside; a device that is not fitted a ghost (below) |
 | `labels` | first the ground of every text below, then the page's notes, a duct's "W×H" in millimetres per carrier by ID, the labels (§5.3) and the glands' tags |
 | `features` | per hole of `surface_features`: a round hole as its circle at true size, a rectangle as its outline with its corner radius, each with a centre mark; thin solid where no footprint covers it, thin dashed under a footprint (a hidden line); a hole by hand carries its `SurfaceFeature`'s entity, a derived one its owner's; a cable's gland also draws the room of its nut thin dashed and its cable's tag under it |
 | `dims` | empty: dimensions are not built (§5.5) |
@@ -89,6 +89,14 @@ surface, carriers, placements, features and dims plus the shared frame, labels, 
 and the corner. It draws the zero corner and the holes as every surface's page does, and so does the plate's page of a
 project made before 0.4.0: its rails' and ducts' fixing holes, its parts' holes and the "0" appear on it, and nothing on
 it moves (owner, 2026-11-27).
+
+**A device that is not fitted** ([03](03-foundations.md) §4.2) stays in its place as a ghost (owner, 2026-12-29): the
+lines of its placement, and of a strip's end brackets, in the thin pen, 4:2 dashed in the dashes of `P052`, and its
+tag in brackets, "(-F2)". No cross and no word; it prints and reaches the DXF, with no hole and no item number. The
+**dashed lines** of a panel page are told apart by their pen and their dash: a size that is not known (`P026`, its own
+dashes), what lies under or behind something else (thin, in the dashes of `P026`: a hole under a footprint, and on a
+door's page, on screen only and in grey, the footprints behind it), and a device that is not fitted (thin, the long
+dash).
 
 Carrier outlines and duct labels carry the carrier's entity, footprints and labels the placement's; the surface
 outlines and a rail's axis carry none, so a click on a footprint selects the placement. **Texts stand on a ground of

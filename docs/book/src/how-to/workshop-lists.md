@@ -19,6 +19,8 @@ the Output tab.
    goes on it (such as "ferrule 1.5, black collar", or "twin 2.5, blue collar · 101.6" where two wires share a twin ferrule), that
    ferrule's part, the strip length and the marker. A device in the door prints "(door)" after its tag, a cable's core
    prints its cable and core (such as "-101W1 BN") and "cable" for its length, and a wire without a length prints "—".
+   A wire that goes to a device set Not fitted prints "not laid", or "not connected" for a core of a cable that is
+   fitted. Do not make it.
 2. To print the engineering columns as well, choose **Output ▸ List columns…** on the list's page and tick them:
    Potential, Source, Via, Wire part and Length from. A list with columns of its own prints each wire on one line.
 3. A project without a wire list opens **Report block…** on the wire list instead; **Create** makes it.

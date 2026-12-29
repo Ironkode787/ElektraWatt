@@ -318,9 +318,11 @@ Every link field declares a delete policy, generated into `ew-model` (arch §4.6
   mounted on a cylinder keeps its own state. What is bought, cut, drilled, labelled or mounted reads as if the device
   were not there: it has no line in the parts list, no hole, label, cut-list row, legend row or assembly-list row, waits
   for no place, and no rule asks for its part, its data or its length. In the rework list a device that is no longer
-  fitted comes out, and one that is fitted since goes in. What is drawn keeps it, with its wires, and a list that has a
-  row for it says "not fitted" where its part or its state goes. A terminal alone that is not fitted stays a row of its
-  strip's assembly list, with that note. A person who prepares a place and its hole for later sets `Reserved`.
+  fitted comes out, and one that is fitted since goes in. The pages keep it, a panel page as a ghost
+  ([12](12-panel-pages.md) §5.2), and its wires stay in the wire list as not laid
+  ([13](13-manufacturing-outputs.md) §3.3). A list that has a row for it says "not fitted" where its part or its state
+  goes. A terminal alone that is not fitted stays a row of its strip's assembly list, with that note. A person who
+  prepares a place and its hole for later sets `Reserved`.
 - `Channel.state`: optional; a channel whose module or target device is not fitted has the effective state
   `NotFitted`, winning over used, spare and deactivated, and stays in every PLC list with its reserved address.
   Otherwise an explicit `Spare`, `Reserved` or `Deactivated` wins, else the effective state `Used`, `Spare`,

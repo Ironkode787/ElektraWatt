@@ -404,7 +404,7 @@ with natural sort for tags.
 |---|---|---|---|
 | `plc_overview` (FR-PLC-022, FR-REP-019) | one per channel of a station or module, all states | module DT, part, address, channel number, clamp, kind, symbol, function text (else the tracked process tag, §3.4), process tag, passed terminals, target DT, state, link to the main representation; the designation where ticked | MVP |
 | `io_list` (FR-PLC-023) | one per channel; default filter `state != Deactivated` | configuration project, CPU, station and bus address, rack.slot.subslot, module DT and part, channel number, designation, kind, address, symbol, data type, comment, function text (else the tracked process tag, §3.4), process tag, target DT and pin, target page and cell, passed terminals, signal range, F-address, state | MVP (target columns from 1.0) |
-| `plc_card_list` (FR-REP-045) | one per module | station, slot path, module DT, part, type ident, start and length per direction, used / spare / reserved / deactivated counts | 1.0 |
+| `plc_card_list` (FR-REP-045) | one per module | station, slot path, module DT, part, type ident, start and length per direction, used / spare / reserved / deactivated / not fitted / TBD counts, which add up to the module's channels | 1.0 |
 | `network_address_list` (FR-BUS-008) | one per port with an address | logical net, station DT, device type, address or name, IP, mask, master flag, rate, configuration project, `Tbd` flag | 1.0 |
 | `bus_overview` (FR-REP-020, FR-BUS-007) | per logical net, then per segment member | position, station DT, port, address, connector DT, termination, cable DT, cable length, external flag | 1.0 |
 | `bus_cable_list` (FR-BUS-008) | one per bus cable | cable DT, bus system, part, length (source), from, to, segment | 1.0 |

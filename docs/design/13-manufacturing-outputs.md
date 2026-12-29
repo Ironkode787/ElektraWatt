@@ -299,8 +299,8 @@ treatment or marker: it is mounted with its strip ([the workshop lists](13-works
 | `via` | Via | how the wire is joined: its junction and wiring, a daisy chain, the interruption points passed | |
 | `part` | Wire part | the wire part's number | |
 | `pages` | Pages | the pages the wire is drawn on | yes |
-| `length` | Length mm | the length in mm, a number; `cable` for a core; `—` without one; a stale length after `≈` (§3.3) | yes |
-| `length_source` | Length from | typed, cable, routed, stale or missing; site for a field wire without a length of a cabinet Route has laid | |
+| `length` | Length mm | the length in mm, a number; `cable` for a core; `—` without one; a stale length after `≈`; `not laid` or `not connected` for a wire that is not laid (§3.3) | yes |
+| `length_source` | Length from | typed, cable, routed, stale or missing; site for a field wire without a length of a cabinet Route has laid; for a wire that is not laid the device that is not fitted (`-F2 not fitted`) | |
 | `from_end`, `to_end` | From end, To end | the end's treatment (§4.4): `ferrule 1.5, black collar`, `twin 2.5, blue collar · 102.8`, `ring lug M6`, `bare` | yes |
 | `from_part`, `to_part` | From part, To part | the part number of the end's ferrule or ring lug | yes |
 | `from_strip`, `to_strip` | From strip length mm, To strip length mm | the strip length in mm, a number: the ferrule's sleeve | yes |
@@ -324,7 +324,8 @@ with columns of its own prints a wire on one line.
 first wire, a line each, how to read the papers (`ReportKindDef::head`, the wire list's `reading_notes`). A line
 stands only where it is true of the project: what Length holds, by the lengths it prints (a routed one the way and
 the reserve at each end, the door loop too where a way crosses a hinge, from the project's settings,
-[12-3d](12-3d-routing-thermal.md) §9; a typed one as typed), what `≈` and `—` mean where a length prints them, what a
+[12-3d](12-3d-routing-thermal.md) §9; a typed one as typed), what `≈` and `—` mean where a length prints them, that a
+wire whose length is `not laid` or `not connected` is not to be made, what a
 marker says by the project's marking and which wires carry none where the project has them (§5.1), the key of the
 colour codes its wires print, each code with its words in the project's language ("Colours: BK black, DBU dark blue,
 GNYE green-yellow": an IEC 60757 code by its word, two joined by a hyphen, a company code by the base and the shade
@@ -394,11 +395,16 @@ To marker are editable there (§12).
 
 | `WireLength` | When | Length | Length from |
 |---|---|---|---|
+| `NotLaid(device)` | the core's cable, or the device at an end, is not fitted ([03](03-foundations.md) §4.2); before every other row | `not laid`; `not connected` for a core of a fitted cable | `-F2 not fitted` |
 | `Typed(n)` | a constituent connection carries `WireOverrides.length` | n, as typed | typed |
 | `WithCable(cable)` | the wire is a core | `cable` | cable |
 | `Routed{length, run}` | the wire has a stored way that holds | L | routed |
 | `Stale{length, run, why}` | the wire has a stored way that no longer holds | `≈` L | stale |
 | `Missing` | none of these | `—` | missing; site for a field wire |
+
+**A wire that is not laid** keeps its row, and a wire is cut, bought, marked, made and routed by nobody: its ends
+print `—` and carry no ferrule or marker, it is in no cut, order, consumable or label list and no duct holds it, and
+the rework list pulls it ([rework list](13-rework-list.md)). `WireRecord::laid` is the one answer every paper reads.
 
 The table is [12-3d](12-3d-routing-thermal.md) §9's, which makes L from the stored way's run, the reserve at each end and
 a door way's loop; nothing is estimated. **Rounding happens once**: a length the program computes is rounded up to the project's cut increment

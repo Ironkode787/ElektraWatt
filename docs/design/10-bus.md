@@ -47,7 +47,9 @@ present only on a connector or device with a termination switch (FR-BUS-004).
   line's ends, and Connect cores… offers none of them; a cable with a length entered counts it in the parts list.
   A new cable chosen for lines whose cable then carries nothing (no other line, no core, no drawing) removes that
   cable in the same step, and the form proposes the tag the numbering then gives. A plug at an end without a device
-  (an interruption point) counts with the line's cable, else with the device at the other end.
+  (an interruption point) counts with the line's cable, else with the device at the other end. A plug at an end whose
+  device is not fitted counts with the line's cable too, and nowhere without one; a line whose cable is not fitted has
+  no plugs.
 - `NetAddress` types `profinet {name, ip?, mask?, gateway?}`, `ethercat {position?, alias?}`
   and `io_link_port` besides `profibus` (new values that an older reader keeps as `Unknown`); `BusPort` has the
   optional `mrp` (`manager`, `client`). The P1/P2 neighbours of FR-BUS-010 are the ports' `Bus` connections, read from
