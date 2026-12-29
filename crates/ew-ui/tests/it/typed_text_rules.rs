@@ -189,7 +189,7 @@ fn a_field_behind_a_tab_gives_its_text() {
         dispatch(&mut h, "props.project", json!({}));
         settle(&mut h);
         settle(&mut h);
-        crate::grid_typing::row_key(&h, "Document title")
+        crate::grid_typing::row_key(&h, "Subtitle")
     };
     dispatch(&mut h, "props.edit", json!({ "row": row }));
     settle(&mut h);

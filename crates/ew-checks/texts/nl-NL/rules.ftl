@@ -1806,7 +1806,7 @@ fix-text-style-minimum = Op 1,2 mm zetten
 # De woorden die een regel afdrukt waar een record geen eigen naam heeft, per sleutel; een regel geeft ze
 # bij hun sleutel aan zijn patroon door.
 title-field-object = Naam op de tekeningen
-title-field-document-title = Documenttitel
+title-field-document-title = Ondertitel
 title-field-description = Projectomschrijving
 title-field-long-description = Lange omschrijving
 title-field-drawing-id = Tekeningnummer

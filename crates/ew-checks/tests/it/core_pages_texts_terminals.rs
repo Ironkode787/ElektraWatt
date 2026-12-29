@@ -290,6 +290,7 @@ fn core028_reports_the_empty_cells_of_a_title_page_only() {
     let cells = [
         "{project.drawing_id}",
         "{project.object}",
+        "{project.document_title}",
         "{project.supply}",
         "{project.logo}",
         "Rev. {project.drawing_id}",
@@ -302,14 +303,14 @@ fn core028_reports_the_empty_cells_of_a_title_page_only() {
         texts(&f),
         [(
             "folio 101".to_owned(),
-            "title page 101 has empty cells: Drawing number, Name on the drawings, End user. Fill them in with Title block fields…"
+            "title page 101 has empty cells: Drawing number, Name on the drawings, Subtitle, End user. Fill them in with Title block fields…"
                 .to_owned()
         )]
     );
     assert_eq!(
         dutch(&m, "EW-CORE-028"),
         [
-            "voorblad 101 heeft lege cellen: Tekeningnummer, Naam op de tekeningen, Eindgebruiker. Vul ze in met Titelblokvelden…"
+            "voorblad 101 heeft lege cellen: Tekeningnummer, Naam op de tekeningen, Ondertitel, Eindgebruiker. Vul ze in met Titelblokvelden…"
         ]
     );
     assert_eq!(f[0].severity, Severity::Info);

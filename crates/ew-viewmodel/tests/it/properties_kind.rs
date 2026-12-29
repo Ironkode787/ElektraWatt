@@ -351,5 +351,25 @@ fn the_project_shows_what_a_drafter_fills_first_as_its_key_rows() {
         .filter(|k| want.contains(k))
         .collect();
     assert_eq!(first, want, "{key:?}");
+    let label = |s: &ShellModel| -> String {
+        let v = s
+            .properties_rows()
+            .into_iter()
+            .find(|v| v.row.key == "project/master.document_title")
+            .expect("subtitle row");
+        ew_viewmodel::properties::row_label(v.section, v.row)
+    };
+    assert_eq!(label(&s), "Subtitle");
+    assert_eq!(
+        ew_viewmodel::strings::field_help("project", "master.document_title"),
+        Some("The second line on the cover, under the name on the drawings.")
+    );
+    done(&mut s, "view.language", json!({ "value": "nl" }));
+    done(&mut s, "props.project", json!({}));
+    assert_eq!(label(&s), "Ondertitel");
+    assert_eq!(
+        ew_viewmodel::strings::field_help("project", "master.document_title"),
+        Some("De tweede regel op het voorblad, onder de naam op de tekeningen.")
+    );
     s.shutdown();
 }

@@ -1,7 +1,7 @@
 ## What it checks
 
 A title page whose frame prints a field of the project that nobody filled in: the job's name on the drawings, the
-document title, the long description, the drawing number, the job number, the date it was made or the name of a person
+subtitle, the long description, the drawing number, the job number, the date it was made or the name of a person
 or a company. One finding per title page, which names the fields in the order of their cells. The project's description
 stands for the long description while that is empty, so either of the two fills that cell. The address under a name,
 the logo and the company's notice are not judged.

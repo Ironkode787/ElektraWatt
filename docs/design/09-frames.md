@@ -112,7 +112,7 @@ SAMPLE-E"):
     file picker cleanly without losing the caption.
   Tab and the arrow keys move to the next cell while the editor is closed.
 - **Shows**, the value it prints, a list in words, never a path: Project (description, long description, reference,
-  drawing number, object, document title, created, saved, supply, notice), Page (title, description, number,
+  drawing number, object, subtitle, created, saved, supply, notice), Page (title, description, number,
   previous, next, `=` function, `+` location, scale, changed in revision, position, number of pages), Revision (label,
   date, state, designer, checker), People (each role ▸ name, street, postcode, city, country), Custom fields
   (each field, then New custom field…), Other (Company logo, A picture…, Text only). It writes the cell's

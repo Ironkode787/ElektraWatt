@@ -1847,7 +1847,7 @@ fix-text-style-minimum = Set to 1.2 mm
 # The words a rule prints where a record has no name of its own: a rule passes them to its pattern by key,
 # and each language prints its own.
 title-field-object = Name on the drawings
-title-field-document-title = Document title
+title-field-document-title = Subtitle
 title-field-description = Project description
 title-field-long-description = Long description
 title-field-drawing-id = Drawing number

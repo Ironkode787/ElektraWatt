@@ -306,7 +306,7 @@ fn save_takes_the_property_its_click_left() {
     dispatch(&mut h, "props.project", json!({}));
     settle(&mut h);
     settle(&mut h);
-    let row = row_key(&h, "Document title");
+    let row = row_key(&h, "Subtitle");
     dispatch(&mut h, "props.edit", json!({ "row": row }));
     settle(&mut h);
     for c in "Clamp station".chars() {

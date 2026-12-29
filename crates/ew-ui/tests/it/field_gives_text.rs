@@ -74,12 +74,12 @@ pub(crate) fn in_page_table(h: &mut Harness<'_, App>, text: &str) {
     retype(h, text);
 }
 
-/// Opens the project's Document title in Properties and types `text` in it; its row.
+/// Opens the project's Subtitle in Properties and types `text` in it; its row.
 fn in_properties(h: &mut Window, text: &str) -> String {
     dispatch(h, "props.project", json!({}));
     settle(h);
     settle(h);
-    let row = row_key(h, "Document title");
+    let row = row_key(h, "Subtitle");
     dispatch(h, "props.edit", json!({ "row": row }));
     settle(h);
     retype(h, text);
@@ -240,7 +240,7 @@ fn a_command_of_a_script_waits_for_the_field_too() {
         let mut h = on_sample(&tmp, "102");
         dispatch(&mut h, "props.project", json!({}));
         settle(&mut h);
-        let row = row_key(&h, "Document title");
+        let row = row_key(&h, "Subtitle");
         h.state_mut().shell_mut().shutdown();
         row
     };

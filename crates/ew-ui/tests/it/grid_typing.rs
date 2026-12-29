@@ -174,7 +174,7 @@ fn tab_in_properties_takes_the_value_and_opens_the_next_field() {
     dispatch(&mut h, "props.project", json!({}));
     settle(&mut h);
     settle(&mut h);
-    let title = row_key(&h, "Document title");
+    let title = row_key(&h, "Subtitle");
     dispatch(&mut h, "props.edit", json!({ "row": title }));
     settle(&mut h);
     type_keys(&mut h, "Clamp station");
