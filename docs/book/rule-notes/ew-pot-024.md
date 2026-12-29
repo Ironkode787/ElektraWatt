@@ -5,10 +5,10 @@ that protects the potential of the core's wire (for a PE core, the highest ratin
 circuit, the device that protects the circuit; the return of several is not checked), its rated current, and the current
 table's least cross-section that carries it. The size read is the core's effective cross-section (the cable core's, or
 one typed on its wire). A core below the table's first row (0.34 mm²) or without a cross-section is reported where the
-rating is above what that row carries, 8.5 A. One finding per cable, on the core that falls furthest short, online and
-at release; it names every core that matches behind the same device. The shield, a core without a wire and a cable
-behind no rated device are not judged. A missing cross-section uses a separate waiver discriminator so waiving it does
-not hide a thin core later.
+rating is above what that row carries, 8.5 A. One finding per cable for its thin cores and one for its cores without a
+cross-section, each on the core that falls furthest short, online and at release; it names every core that is as thin,
+or also has no cross-section, behind the same device. Waiving one of the two leaves the other open. The shield, a core
+without a wire and a cable behind no rated device are not judged.
 
 ## Why
 

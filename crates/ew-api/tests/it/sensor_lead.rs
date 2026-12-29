@@ -1470,11 +1470,10 @@ fn starter_sensor_cable_prints_its_own_size_and_ferrule_on_lists_and_consumables
     );
 }
 
-/// A cable whose part states no cross-section (a bus cable part on non-lead wires) never takes the wire rule's size:
-/// page 906 notes "no cross-section" on the cable's row and prints no size on its cores, the wire list prints no size
-/// Table test for cores without a cross-section (section 3 of the design): per scenario checks EW-POT-024, the
-/// consumables/order-list ferrule row, the wire list's end, and package wire-list lacks; keeps the -104W1 0.75 count
-/// and hand-typed size checks.
+/// A core whose cable gives it no cross-section takes none from a rule, and every paper says so: per case EW-POT-024, the
+/// ferrule row of the consumables and the order list, the wire list's end and what the package names. Then a bus cable
+/// part on -104W1: page 906 notes "no cross-section" and prints no size, no 0.75 ferrule is guessed, and a size typed by
+/// hand on a wire or a core stays and prints.
 #[test]
 fn a_core_without_cross_section_is_said_counted_and_keeps_hand_size() {
     let csv = |s: &Session, kind: &str| -> String {
@@ -1637,7 +1636,6 @@ fn a_core_without_cross_section_is_said_counted_and_keeps_hand_size() {
                     }
                 });
                 assign_part(&mut s, cable, part);
-                set_all_cores(&mut s, cable, Value::Null);
                 let hits = pot024_on(&s, cable);
                 assert_eq!(hits.len(), 1, "{name}: {hits:?}");
                 assert!(hits[0].fix.is_none(), "{name}: Edit part… expected");
@@ -1678,13 +1676,14 @@ fn a_core_without_cross_section_is_said_counted_and_keeps_hand_size() {
                     }
                 });
                 assign_part(&mut s, cable, part);
-                let one = cores[0];
-                let core_name = s.query().conductors().get(one).unwrap().core.to_string();
-                run_cmd(
-                    &mut s,
-                    "fields.set",
-                    json!({"kind": "conductor", "targets": [one.to_string()], "path": "csa", "value": null}),
-                );
+                let core_name = {
+                    let q = s.query();
+                    let name = (cores.iter())
+                        .filter_map(|c| q.conductors().get(*c))
+                        .find(|c| c.csa.is_none())
+                        .map(|c| c.core.to_string());
+                    name.expect("the core the part gives no size")
+                };
                 let hits = pot024_on(&s, cable);
                 assert_eq!(hits.len(), 1, "{name}: {hits:?}");
                 assert!(
@@ -1697,6 +1696,24 @@ fn a_core_without_cross_section_is_said_counted_and_keeps_hand_size() {
                     pkg_wire_lacks(&s).iter().any(|l| l.contains("OWN-PWR-1:")),
                     "{name}"
                 );
+                // Its other cores too thin besides: a finding of their own, so that neither hides the other.
+                let sized: Vec<String> = {
+                    let q = s.query();
+                    (cores.iter())
+                        .filter(|c| q.conductors().get(**c).is_some_and(|c| c.csa.is_some()))
+                        .map(|c| c.to_string())
+                        .collect()
+                };
+                run_cmd(
+                    &mut s,
+                    "fields.set",
+                    json!({"kind": "conductor", "targets": sized, "path": "csa", "value": "0.34"}),
+                );
+                let both: Vec<String> = pot024_on(&s, cable).iter().map(|f| f.message()).collect();
+                assert_eq!(both.len(), 2, "{name}: {both:?}");
+                for says in ["of 0.34 mm²".to_owned(), format!("no cross-section for core {core_name}")] {
+                    assert!(both.iter().any(|m| m.contains(&says)), "{name}: {says}: {both:?}");
+                }
             }
             Scenario::OwnPowerNoSize6A => {
                 let (cable, _, _) = motor_cable_and_cores(&s);
@@ -1791,7 +1808,6 @@ fn a_core_without_cross_section_is_said_counted_and_keeps_hand_size() {
                     p["sections"]["bus"] = json!({"cable_for": ["profibus_dp"]});
                 });
                 assign_part(&mut s, cable, bus);
-                set_all_cores(&mut s, cable, Value::Null);
                 let hits = pot024_on(&s, cable);
                 assert_eq!(hits.len(), 1, "{name}: {hits:?}");
                 assert!(hits[0].fix.is_none(), "{name}");
@@ -2007,35 +2023,13 @@ fn a_core_without_cross_section_is_said_counted_and_keeps_hand_size() {
         2,
         "2 unsized cabinet ends counted:\n{cons_csv}"
     );
-    for rule in ["EW-POT-022", "EW-POT-006", "EW-MFG-008"] {
+    for rule in ["EW-POT-024", "EW-POT-022", "EW-POT-006", "EW-MFG-008"] {
         let hits: Vec<String> = findings(&s, rule, "")
             .into_iter()
             .filter(|t| t.contains(&cable_tag))
             .collect();
         assert_eq!(hits, Vec::<String>::new(), "{rule} must not fire: {hits:?}");
     }
-    // Check whether -104W1 stands behind > 8.5 A in the sample: EW-POT-024 agrees with required_rating.
-    let over_85 = {
-        let q = s.query();
-        q.get::<WireRecordSet>(()).iter().any(|r| {
-            r.wire.constituents.iter().any(|c| ws.contains(&c.as_uuid()))
-                && [
-                    &q.connections().get(r.wire.id).unwrap().a,
-                    &q.connections().get(r.wire.id).unwrap().b,
-                ]
-                .into_iter()
-                .find_map(ew_model::EndpointKey::of)
-                .and_then(|e| ew_derive::potential_id_at(&q, e))
-                .and_then(|p| ew_derive::required_rating(&q, p, &r.wire))
-                .is_some_and(|prot| ew_derive::csa_short_of(ew_units::Dec3::ZERO, prot.current).is_some())
-        })
-    };
-    assert_eq!(
-        !pot024_on(&s, Id::from_uuid(cable_id)).is_empty(),
-        over_85,
-        "-104W1 EW-POT-024 vs rating"
-    );
-
     // Hand-typed sizes stay and print.
     run_cmd(
         &mut s,

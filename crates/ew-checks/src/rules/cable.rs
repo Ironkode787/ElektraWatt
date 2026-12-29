@@ -1033,12 +1033,13 @@ type Shortfall = (Option<Csa>, Csa, Dec3, ew_derive::Protector);
 /// EW-POT-024: a cable with a core whose effective cross-section (`WirePropsOf`) is below what the rating of the device
 /// that protects its wire needs by the current table, or missing above the table's first row, read as EW-POT-022 reads a
 /// wire's size set by hand (`required_rating`, `csa_short_of`): a core takes its size from the cable a person chose, not
-/// from the rating, so nothing else says it is too small or unchecked. One finding per cable, on the core that falls
-/// furthest short (the first in printed order of equal ones), whatever the number of its cores and their potentials; it
-/// names every core that matches behind the same device, a PE core alone too. A core without a wire or without a rated
-/// device before it is not judged, nor is the shield. For a missing size the discriminator is `csa_unknown`, so waiving
-/// it does not hide a thin core later; with a part it points to `sections.cable_cores[].csa` for Edit part… (no quick
-/// fix), without a part its fix opens `part.choose`. A sized core that is too small uses `csa` and `part.choose`.
+/// from the rating, so nothing else says it is too small or unchecked. One finding per cable for its thin cores and one
+/// for its cores without a size, each on the core that falls furthest short (the first in printed order of equal ones),
+/// whatever the number of its cores and their potentials; it names every core that matches behind the same device, a PE
+/// core alone too. A core without a wire or without a rated device before it is not judged, nor is the shield. For a
+/// missing size the discriminator is `csa_unknown`, so waiving it hides no thin core; with a part it points to
+/// `sections.cable_cores[].csa` for Edit part… (no quick fix), without a part its fix opens `part.choose`. A sized core
+/// that is too small uses `csa` and `part.choose`.
 #[derive(Clone, Copy, Debug)]
 pub struct CoresBelowProtection;
 
@@ -1087,60 +1088,65 @@ impl Rule for CoresBelowProtection {
                 short.push((name.clone(), (csa, needed, current, by)));
             }
         }
-        let mut worst: Option<&Shortfall> = None;
-        for (_, s) in &short {
-            if worst.is_none_or(|w| s.1.area_mm2() > w.1.area_mm2()) {
-                worst = Some(s);
+        // Thin cores and cores without a size are two findings: neither hides the other, nor does its waiver.
+        let mut out = Vec::new();
+        for unknown in [false, true] {
+            let mut worst: Option<&Shortfall> = None;
+            for s in short.iter().map(|(_, s)| s).filter(|s| s.0.is_none() == unknown) {
+                if worst.is_none_or(|w| s.1.area_mm2() > w.1.area_mm2()) {
+                    worst = Some(s);
+                }
             }
-        }
-        let Some(worst) = worst else {
-            return Vec::new();
-        };
-        let mut cores: Vec<String> = (short.iter().filter(|(_, s)| s == worst))
-            .map(|(name, _)| name.clone())
-            .collect();
-        cores.dedup();
-        let (size, needed, current, by) = worst;
-        let tag = device_tag(q, cable);
-        let (disc, form) = if size.is_some() {
-            ("csa", "small")
-        } else {
-            ("csa_unknown", "unknown")
-        };
-        let mut finding = Finding::new(
-            &CORES_BELOW_PROTECTION,
-            [Target::new(Kind::Device, cable)],
-            disc,
-            tag.clone(),
-        )
-        .arg("form", form)
-        .arg("cable", tag)
-        .arg("count", if cores.len() == 1 { "one" } else { "many" })
-        .arg("cores", and_listed(cores))
-        .arg("needed", csa_with_unit(needed).unwrap_or_default())
-        .arg("current", current.to_string())
-        .arg("device", by.words(q));
-        if let Some(size) = size {
-            finding = finding
-                .arg("size", csa_with_unit(size).unwrap_or_default())
-                .with_fix(QuickFix {
+            let Some(worst) = worst else {
+                continue;
+            };
+            let mut cores: Vec<String> = (short.iter().filter(|(_, s)| s == worst))
+                .map(|(name, _)| name.clone())
+                .collect();
+            cores.dedup();
+            let (size, needed, current, by) = worst;
+            let tag = device_tag(q, cable);
+            let (disc, form) = if unknown {
+                ("csa_unknown", "unknown")
+            } else {
+                ("csa", "small")
+            };
+            let mut finding = Finding::new(
+                &CORES_BELOW_PROTECTION,
+                [Target::new(Kind::Device, cable)],
+                disc,
+                tag.clone(),
+            )
+            .arg("form", form)
+            .arg("cable", tag)
+            .arg("count", if cores.len() == 1 { "one" } else { "many" })
+            .arg("cores", and_listed(cores))
+            .arg("needed", csa_with_unit(needed).unwrap_or_default())
+            .arg("current", current.to_string())
+            .arg("device", by.words(q));
+            if let Some(size) = size {
+                finding = finding
+                    .arg("size", csa_with_unit(size).unwrap_or_default())
+                    .with_fix(QuickFix {
+                        label: text!("fix-choose-part"),
+                        command: "part.choose".to_owned(),
+                        params: serde_json::json!({ "cable": cable.to_string() }),
+                    });
+            } else if let Some(use_part) = q.devices().get(cable).and_then(|d| d.own_part()) {
+                finding = finding.lacking(Some(ew_derive::part_fields::PartLack {
+                    copy: use_part.part.copy,
+                    field: "sections.cable_cores[].csa",
+                }));
+            } else {
+                finding = finding.with_fix(QuickFix {
                     label: text!("fix-choose-part"),
                     command: "part.choose".to_owned(),
                     params: serde_json::json!({ "cable": cable.to_string() }),
                 });
-        } else if let Some(use_part) = q.devices().get(cable).and_then(|d| d.own_part()) {
-            finding = finding.lacking(Some(ew_derive::part_fields::PartLack {
-                copy: use_part.part.copy,
-                field: "sections.cable_cores[].csa",
-            }));
-        } else {
-            finding = finding.with_fix(QuickFix {
-                label: text!("fix-choose-part"),
-                command: "part.choose".to_owned(),
-                params: serde_json::json!({ "cable": cable.to_string() }),
-            });
+            }
+            out.push(finding);
         }
-        vec![finding]
+        out
     }
 }
 
