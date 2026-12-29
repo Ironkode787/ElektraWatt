@@ -692,19 +692,56 @@ fn xref_comparison_cards(ui: &mut Ui, selected: &str, events: &mut Vec<Event>) {
     ui.add_space(t.space_2);
     let qet_target = xref_example("qet");
     let eplan_target = xref_example("eplan");
+    let specs = [
+        (
+            "qet",
+            qet_target.as_str(),
+            strings::text(key!("wizard-xref-qet-note")),
+        ),
+        (
+            "eplan",
+            eplan_target.as_str(),
+            strings::text(key!("wizard-xref-eplan-note")),
+        ),
+    ];
     ui.columns(2, |cols| {
-        let specs = [
-            (
-                "qet",
-                qet_target.as_str(),
-                strings::text(key!("wizard-xref-qet-note")),
-            ),
-            (
-                "eplan",
-                eplan_target.as_str(),
-                strings::text(key!("wizard-xref-eplan-note")),
-            ),
-        ];
+        // Keep `inner_margin + stroke` equal on selected (2 px stroke) and unselected (1 px stroke) cards so both
+        // share the same inner width, diagram baseline, and outer height with no shift on selection.
+        let unselected_margin = egui::Margin::same(theme::margin_px(t.space_3));
+        let selected_margin = egui::Margin::same(theme::margin_px((t.space_3 - t.border_width).max(0.0)));
+        let inset = f32::from(unselected_margin.left) + t.border_width;
+        let inner_w = (cols[0].available_width() - 2.0 * inset).max(0.0);
+        let target_h = specs
+            .iter()
+            .map(|(_, target, _)| {
+                let text: egui::WidgetText = RichText::new(*target)
+                    .font(theme::font(&t.type_body))
+                    .strong()
+                    .into();
+                text.into_galley(
+                    &cols[0],
+                    Some(egui::TextWrapMode::Wrap),
+                    inner_w,
+                    egui::TextStyle::Body,
+                )
+                .size()
+                .y
+            })
+            .fold(0.0_f32, f32::max);
+        let note_h = specs
+            .iter()
+            .map(|(_, _, note)| {
+                let text: egui::WidgetText = components::small_secondary(&t, *note).into();
+                text.into_galley(
+                    &cols[0],
+                    Some(egui::TextWrapMode::Wrap),
+                    inner_w,
+                    egui::TextStyle::Body,
+                )
+                .size()
+                .y
+            })
+            .fold(0.0_f32, f32::max);
         for (col, (choice, target, note)) in cols.iter_mut().zip(specs) {
             let is_selected = selected == choice;
             let border = if is_selected {
@@ -717,29 +754,48 @@ fn xref_comparison_cards(ui: &mut Ui, selected: &str, events: &mut Vec<Event>) {
             } else {
                 t.surface_panel.color32()
             };
+            let margin = if is_selected {
+                selected_margin
+            } else {
+                unselected_margin
+            };
             let resp = egui::Frame::new()
                 .fill(card_bg)
                 .stroke(border)
                 .corner_radius(theme::radius(t.radius_md))
-                .inner_margin(t.space_3)
+                .inner_margin(margin)
                 .show(col, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.label(
-                        RichText::new(target)
-                            .font(theme::font(&t.type_body))
-                            .strong()
-                            .color(if is_selected {
-                                t.accent.color32()
-                            } else {
-                                t.text_primary.color32()
-                            }),
+                    let avail = ui.available_width();
+                    ui.set_width(avail);
+                    ui.allocate_ui_with_layout(
+                        Vec2::new(avail, target_h),
+                        Layout::top_down(Align::LEFT),
+                        |ui| {
+                            ui.set_min_height(target_h);
+                            ui.label(
+                                RichText::new(target)
+                                    .font(theme::font(&t.type_body))
+                                    .strong()
+                                    .color(if is_selected {
+                                        t.accent.color32()
+                                    } else {
+                                        t.text_primary.color32()
+                                    }),
+                            );
+                        },
                     );
                     ui.add_space(t.space_2);
-                    let (diagram, _) =
-                        ui.allocate_exact_size(Vec2::new(ui.available_width(), 54.0), egui::Sense::hover());
+                    let (diagram, _) = ui.allocate_exact_size(Vec2::new(avail, 54.0), egui::Sense::hover());
                     paint_xref_diagram(ui.painter(), diagram, target, &t);
                     ui.add_space(t.space_1);
-                    secondary(ui, &t, note);
+                    ui.allocate_ui_with_layout(
+                        Vec2::new(avail, note_h),
+                        Layout::top_down(Align::LEFT),
+                        |ui| {
+                            ui.set_min_height(note_h);
+                            secondary(ui, &t, note);
+                        },
+                    );
                 })
                 .response
                 .interact(egui::Sense::click())
@@ -923,5 +979,69 @@ mod tests {
             )),
             "clicking EPLAN card should emit wizard.set xref=eplan: {emitted:?}"
         );
+    }
+
+    #[test]
+    fn xref_comparison_cards_have_equal_height_across_widths_and_languages() {
+        struct ResetLocale(&'static str);
+        impl Drop for ResetLocale {
+            fn drop(&mut self) {
+                strings::set_locale(self.0);
+            }
+        }
+        let _guard = ResetLocale(strings::locale());
+        for lang in ["en", "nl"] {
+            assert!(strings::set_locale(lang));
+            let qet_note = strings::text(key!("wizard-xref-qet-note"));
+            let eplan_note = strings::text(key!("wizard-xref-eplan-note"));
+            for selected in ["qet", "eplan"] {
+                for width in [260.0, 340.0, 400.0, 460.0, 520.0, 620.0, 800.0] {
+                    let t =
+                        crate::theme::tokens(crate::theme::Theme::Light, crate::theme::Density::Comfortable);
+                    let mut ready = false;
+                    let mut h = Harness::builder()
+                        .with_size(egui::Vec2::new(width, 320.0))
+                        .build_ui(move |ui| {
+                            if !ready {
+                                crate::fonts::install(ui.ctx());
+                                crate::theme::install(ui.ctx(), &t);
+                                ready = true;
+                                return;
+                            }
+                            let mut events = Vec::new();
+                            xref_comparison_cards(ui, selected, &mut events);
+                        });
+                    h.run();
+                    let qet = h.get_by_role_and_label(egui::Role::Button, qet_note).rect();
+                    let eplan = h.get_by_role_and_label(egui::Role::Button, eplan_note).rect();
+                    assert!(
+                        (qet.height() - eplan.height()).abs() < 0.5,
+                        "lang={lang} selected={selected} width={width}: QET card height {} != EPLAN card height {}",
+                        qet.height(),
+                        eplan.height()
+                    );
+                    assert!(
+                        (qet.width() - eplan.width()).abs() < 0.5,
+                        "lang={lang} selected={selected} width={width}: QET card width {} != EPLAN card width {}",
+                        qet.width(),
+                        eplan.width()
+                    );
+                    assert!(
+                        (qet.top() - eplan.top()).abs() < 0.5,
+                        "lang={lang} selected={selected} width={width}: QET card top {} != EPLAN card top {}",
+                        qet.top(),
+                        eplan.top()
+                    );
+                    let qet_target = h.get_by_label_contains(&xref_example("qet")).rect();
+                    let eplan_target = h.get_by_label_contains(&xref_example("eplan")).rect();
+                    assert!(
+                        (qet_target.top() - eplan_target.top()).abs() < 0.5,
+                        "lang={lang} selected={selected} width={width}: target tops {} != {}",
+                        qet_target.top(),
+                        eplan_target.top()
+                    );
+                }
+            }
+        }
     }
 }
