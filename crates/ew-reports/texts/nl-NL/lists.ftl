@@ -718,6 +718,7 @@ cell-order-without-length = { $count ->
        *[other] { $count } stuks
     } zonder lengte
 cell-no-ferrule = geen adereindhuls gevonden
+cell-no-ferrule-no-csa = geen adereindhuls gekozen, ader zonder doorsnede
 cell-no-twin-ferrule = geen twin-adereindhuls gevonden
 cell-no-ring-lug = geen ringkabelschoen gevonden
 cell-no-marker = geen merker gevonden

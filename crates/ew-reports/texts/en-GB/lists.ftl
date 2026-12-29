@@ -728,6 +728,7 @@ cell-order-without-length = { $count ->
        *[other] { $count } pieces
     } without a length
 cell-no-ferrule = no ferrule found
+cell-no-ferrule-no-csa = no ferrule chosen, core without a cross-section
 cell-no-twin-ferrule = no twin ferrule found
 cell-no-ring-lug = no ring lug found
 cell-no-marker = no marker found

@@ -139,6 +139,9 @@ impl ReportKindDef for Consumables {
                     None => (
                         Cell::Empty,
                         words_cell(&match e.form {
+                            EndForm::Ferrule | EndForm::TwinFerrule if e.sizes.is_empty() => {
+                                text!("cell-no-ferrule-no-csa")
+                            }
                             EndForm::Ferrule => text!("cell-no-ferrule"),
                             EndForm::TwinFerrule => text!("cell-no-twin-ferrule"),
                             EndForm::RingLug => text!("cell-no-ring-lug"),
