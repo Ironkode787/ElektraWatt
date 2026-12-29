@@ -556,7 +556,6 @@ cell-gap-to-end = to the rail's end
 cell-surface-heading = { $p0 }, page { $p1 }, { $p2 } · devices without a rail, centres measured from the { $p3 } corner
 cell-cable-gland = Cable gland
 cell-at-xy = X { $p0 }, Y { $p1 }
-cell-centre-at = centre at { $p0 }
 cell-at-xy-span = X { $p0 }–{ $p1 }, Y { $p2 }–{ $p3 }
 cell-plate-heading = { $p0 } · Mounting plate, page { $p1 } · position in the enclosure, measured from the { $p2 } corner of the enclosure, seen from the front
 cell-enclosure = Enclosure

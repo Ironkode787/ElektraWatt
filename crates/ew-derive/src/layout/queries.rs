@@ -955,6 +955,8 @@ pub struct PlacementGeom {
     /// The footprint: the part's `W × H` rectangle at its pose, axis-parallel (a quarter turn swaps `W` and `H`); a
     /// strip's terminals side by side; the unknown 20 × 20 mm square about the pose when [`PlacementGeom::unknown`].
     pub footprint: Rect,
+    /// The stored point in the surface frame: the clip point on a rail, the stored origin on a surface.
+    pub point: (i128, i128),
     /// The part's turn on the surface: a rail's direction followed by the pose's 0° or 180°, or a surface pose's
     /// `k · 90°`.
     pub turn: Quarter,
@@ -1247,6 +1249,7 @@ fn placement_geom(q: &Q, key: Id<Placement>) -> Option<PlacementGeom> {
         return Some(PlacementGeom {
             surface,
             footprint,
+            point: anchor,
             turn,
             unknown: true,
             outline: Vec::new(),
@@ -1275,6 +1278,7 @@ fn placement_geom(q: &Q, key: Id<Placement>) -> Option<PlacementGeom> {
     Some(PlacementGeom {
         surface,
         footprint,
+        point: anchor,
         turn,
         unknown: false,
         outline,

@@ -16,7 +16,8 @@ use crate::layout::{
     StripLayout, duct_assembly, face_of, from_datum, rail_assembly, strip_terminals, surface_datum,
 };
 use crate::text::{
-    carrier_label, corner_in_sentence, made, mm, mm_tenth_short, rail_start, surface_folio, surface_on_page,
+    carrier_label, corner_in_sentence, made, mm, mm_tenth_short, rail_span, rail_start, surface_folio,
+    surface_on_page,
 };
 use crate::{Naming, Q};
 
@@ -59,14 +60,15 @@ fn measured(q: &Q, surface: Id<MountingSurface>, at: (i128, i128)) -> (i128, i12
 }
 
 /// A device that passed a neighbour on its rail: the rail once, from where to where, `was` from the end the rail is
-/// measured from now.
-pub(super) fn along_rail(now: &Q, to: &DevicePlace, was: (i128, i128), name: &Naming) -> Text {
+/// measured from now (with whether its size was unknown).
+pub(super) fn along_rail(now: &Q, to: &DevicePlace, was: (i128, i128, bool), name: &Naming) -> Text {
     let DevicePlace::Rail {
         surface,
         number,
         start,
         from,
         to: end,
+        unknown,
     } = to
     else {
         return crate::text::device_place(now, to, name);
@@ -79,10 +81,8 @@ pub(super) fn along_rail(now: &Q, to: &DevicePlace, was: (i128, i128), name: &Na
         "rework-move-rail",
         rail,
         surface_on_page(now, *surface),
-        mm(was.0),
-        mm(was.1),
-        mm(*from),
-        mm(*end),
+        rail_span(was.0, was.1, was.2),
+        rail_span(*from, *end, *unknown),
         rail_start(*start)
     )
 }
@@ -124,9 +124,13 @@ pub(super) fn slide(now: &Q, rail: Id<Carrier>, by: i128, items: &[Mounted], nam
     let face = surface_on_page(now, assembly.surface);
     let end = rail_start(assembly.start);
     let items = joined(
-        items
-            .iter()
-            .map(|i| text!("rework-slide-item", name(i.device, None), mm(i.from))),
+        items.iter().map(|i| {
+            if i.unknown {
+                text!("rework-slide-item-centre", name(i.device, None), mm(i.clip))
+            } else {
+                text!("rework-slide-item", name(i.device, None), mm(i.from))
+            }
+        }),
         ", ",
     );
     Some(if by > 0 {

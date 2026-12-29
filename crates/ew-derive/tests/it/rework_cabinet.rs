@@ -1667,9 +1667,45 @@ fn walk_place(base: &Fx, at: &Value) -> usize {
         (
             "has another part of another size there",
             Box::new(|fx| {
+                // Keep the placement's kept point as `follow_device_parts` does: left edge on a rail, middle on a face.
+                let q_was = Q::new(&fx.build());
+                let pl_id: ew_ids::Id<ew_schema::Placement> =
+                    at["id"].as_str().expect("an ID").parse().expect("an ID");
+                let old_geom = q_was.get::<ew_derive::layout::PlacementGeometry>(pl_id);
                 if let Some(parts) = edit(fx, device).get_mut("parts").and_then(Value::as_array_mut) {
                     let part = if on_rail { LARGE } else { LARGE_FACE };
                     parts[0]["part"] = json!({"copy": uid(part)});
+                }
+                if let Some(gb) = old_geom.as_ref().as_ref() {
+                    let q_now = Q::new(&fx.build());
+                    if let Some(gn) = q_now
+                        .get::<ew_derive::layout::PlacementGeometry>(pl_id)
+                        .as_ref()
+                        .as_ref()
+                    {
+                        let pl = edit(fx, &at["id"]);
+                        if on_rail {
+                            let old_w = (gb.footprint.max().x.0 - gb.footprint.min().x.0)
+                                .max(gb.footprint.max().y.0 - gb.footprint.min().y.0);
+                            let new_w = (gn.footprint.max().x.0 - gn.footprint.min().x.0)
+                                .max(gn.footprint.max().y.0 - gn.footprint.min().y.0);
+                            let s = pl["pose"]["t"][0].as_i64().expect("s");
+                            pl["pose"]["t"][0] = json!(s + (new_w - old_w) / 2);
+                        } else {
+                            let mid = |r: ew_units::Rect| {
+                                (
+                                    (i128::from(r.min().x.0) + i128::from(r.max().x.0)).div_euclid(2),
+                                    (i128::from(r.min().y.0) + i128::from(r.max().y.0)).div_euclid(2),
+                                )
+                            };
+                            let (mx, my) = mid(gb.footprint);
+                            let (nx, ny) = mid(gn.footprint);
+                            let u = pl["pose"]["t"][0].as_i64().expect("u");
+                            let v = pl["pose"]["t"][1].as_i64().expect("v");
+                            pl["pose"]["t"][0] = json!(u + (mx - nx) as i64);
+                            pl["pose"]["t"][1] = json!(v + (my - ny) as i64);
+                        }
+                    }
                 }
             }),
             false,
@@ -2219,10 +2255,11 @@ fn a_strip_whose_terminals_are_all_gone_is_not_relabelled() {
     assert_eq!(of(&rows, A::RemoveDevice).len(), 1, "{rows:?}");
 }
 
-/// A device on a rail that only loses its part does not move, so it gets no Slide row; one that also moves, or whose
-/// rail is reversed, gets its row with the true distance; a neighbour moved for a wider part still slides.
+/// Every place case A1–A13 (doc 13-rework-cabinet; `layout::kept_point` and D2): on a rail, on a plate, in a door,
+/// on a strip, for a device with a person's own part and for one without a part.
 #[test]
 fn a_device_that_only_loses_its_part_does_not_slide() {
+    // Original five rail cases, with the three D2 centre texts updated.
     let rows = work(|fx| fx.record(F1)["parts"] = json!([]));
     assert_eq!(of(&rows, A::Slide), Vec::<&str>::new(), "{rows:?}");
     assert_eq!(of(&rows, A::MoveDevice), Vec::<&str>::new(), "{rows:?}");
@@ -2244,14 +2281,14 @@ fn a_device_that_only_loses_its_part_does_not_slide() {
         base
     };
 
-    // Input 1: 36 mm device moved 8 mm left while losing its part (its left edge stays at 82 mm, its clip moves -8 mm).
+    // Input 1: 36 mm device moved 8 mm left while losing its part (clip moves -8 mm).
     let (_, left) = work_on(&wide(), |fx| {
         put(fx, F1, 92, 0, 0);
         fx.record(F1)["parts"] = json!([]);
     });
     assert_eq!(
         of(&left, A::Slide),
-        ["Mounting plate of +CAB1 · 8 mm nearer to its left end: -F1 now from 82 mm"],
+        ["Mounting plate of +CAB1 · 8 mm nearer to its left end: -F1 now with its centre at 92 mm"],
         "{left:?}"
     );
 
@@ -2267,19 +2304,19 @@ fn a_device_that_only_loses_its_part_does_not_slide() {
     assert_eq!(
         of(&reversed, A::MoveDevice),
         [
-            "take off part BRK-18; Rail 1 · Mounting plate of +CAB1 · 91–109 → 390–410 mm from its left end; turn it 180°"
+            "take off part BRK-18; Rail 1 · Mounting plate of +CAB1 · 91–109 → centre at 400 mm from its left end; turn it 180°"
         ],
         "{reversed:?}"
     );
 
-    // Input 3: 36 mm device moved 10 mm right while losing its part (edge moves +18 mm, clip moves +10 mm).
+    // Input 3: 36 mm device moved 10 mm right while losing its part (clip moves +10 mm).
     let (_, right) = work_on(&wide(), |fx| {
         put(fx, F1, 110, 0, 0);
         fx.record(F1)["parts"] = json!([]);
     });
     assert_eq!(
         of(&right, A::Slide),
-        ["Mounting plate of +CAB1 · 10 mm further from its left end: -F1 now from 100 mm"],
+        ["Mounting plate of +CAB1 · 10 mm further from its left end: -F1 now with its centre at 110 mm"],
         "{right:?}"
     );
 
@@ -2331,6 +2368,447 @@ fn a_device_that_only_loses_its_part_does_not_slide() {
         of(&cleared_slim, A::MoveDevice),
         Vec::<&str>::new(),
         "{cleared_slim:?}"
+    );
+
+    // Table of cases A1–A13: each row checks its Move/Slide row and its wire CheckLength row.
+    const P_OWN_60: u128 = 0xa2d; // own part 60 × 40, hole at centre (30, 20)
+    const P_OWN_40: u128 = 0xa2e; // own part 40 × 40
+    const P_OWN_NOSIZE: u128 = 0xa2f; // own part without width/height
+    const P_WIDE_200: u128 = 0xa60; // own part 200 × 90 on rail
+    const P_BRK_6: u128 = 0xa61; // 6 mm end bracket
+    const P_BRK_12: u128 = 0xa62; // 12 mm end bracket
+    let add_parts = |fx: &mut Fx| {
+        let own = |fx: &mut Fx, n: u128, number: &str, kind: &str, mech: Value| {
+            fx.lib_item(
+                "part",
+                n,
+                json!({"meta": {}, "kind": kind, "part_number": number, "mech": mech,
+                    "manufacturer": {"library": uid(LIBRARY), "item": uid(0x9000), "version_req": "^1", "key": "Maker A"}}),
+            );
+        };
+        own(
+            fx,
+            P_OWN_60,
+            "OWN-LMP-60",
+            "device",
+            json!({"width": 60 * MM, "height": 40 * MM, "mount_kind": "door_cutout",
+                "holes": [{"x": 30 * MM, "y": 20 * MM, "hole": {"round": {"d": 22_300_000}}}]}),
+        );
+        own(
+            fx,
+            P_OWN_40,
+            "OWN-LMP-40",
+            "device",
+            json!({"width": 40 * MM, "height": 40 * MM, "mount_kind": "door_cutout"}),
+        );
+        own(
+            fx,
+            P_OWN_NOSIZE,
+            "OWN-NOSIZE",
+            "device",
+            json!({"mount_kind": "door_cutout"}),
+        );
+        own(
+            fx,
+            P_WIDE,
+            "BRK-36",
+            "device",
+            json!({"width": 36 * MM, "height": 90 * MM, "mount_kind": "ts35x7_5"}),
+        );
+        own(
+            fx,
+            P_WIDE_200,
+            "OWN-WIDE-200",
+            "device",
+            json!({"width": 200 * MM, "height": 90 * MM, "mount_kind": "ts35x7_5"}),
+        );
+        own(
+            fx,
+            P_BRK_6,
+            "BRK-6",
+            "end_bracket",
+            json!({"width": 6 * MM, "height": 50 * MM}),
+        );
+        own(
+            fx,
+            P_BRK_12,
+            "BRK-12",
+            "end_bracket",
+            json!({"width": 12 * MM, "height": 50 * MM}),
+        );
+    };
+    let wire_actions = |items: &[ReworkItem]| -> Vec<A> {
+        items
+            .iter()
+            .filter(|i| matches!(i.subject, ReworkSubject::Wire(_)) && i.action != A::Reconnect)
+            .map(|i| i.action)
+            .collect()
+    };
+    let plate_lamp = || {
+        let mut fx = wired(None);
+        add_parts(&mut fx);
+        fx.record(HEATER)["parts"] = json!([{"part": {"copy": uid(P_OWN_60)}, "qty": "1"}]);
+        put(&mut fx, HEATER, 210, 220, 0); // centre (240, 240)
+        fx
+    };
+    let door_lamp = || {
+        let mut fx = release();
+        add_parts(&mut fx);
+        fx.page(0xb21, 101, None, "multi_line", &[], "page");
+        fx.push(
+            json!({"$k": "connection", "id": uid(WIRE), "page": uid(0xb21), "kind": "wire",
+            "a": {"cp": [uid(F1 + 0x1000), 1]}, "b": {"cp": [uid(LAMP + 0x1000), 1]},
+            "number": {"assigned": {"counter": 1}}}),
+        );
+        fx.record(LAMP)["parts"] = json!([{"part": {"copy": uid(P_OWN_60)}, "qty": "1"}]);
+        put(&mut fx, LAMP, 210, 220, 0); // centre (240, 240)
+        fx
+    };
+    let strip_wired = || {
+        let mut fx = release();
+        add_parts(&mut fx);
+        fx.page(0xb21, 101, None, "multi_line", &[], "page");
+        fx.push(
+            json!({"$k": "connection", "id": uid(WIRE), "page": uid(0xb21), "kind": "wire",
+            "a": {"cp": [uid(F1 + 0x1000), 1]}, "b": {"cp": [uid(T + 2 + 0x1000), 1]},
+            "number": {"assigned": {"counter": 1}}}),
+        );
+        fx.record(STRIP)["strip"] = json!({"accessories": [
+            {"part": {"copy": uid(P_BRK_6)}, "after_seq": 40, "kind": "end_clamp"}
+        ]});
+        fx
+    };
+    type Case = (
+        &'static str,
+        Fx,
+        Box<dyn Fn(&mut Fx)>,
+        Option<(A, &'static str)>,
+        bool,
+    );
+    let cases: Vec<Case> = vec![
+        // A1: own part 60×40 loses its part, stays at centre (240, 240); even with 10 mm reserve, no CheckLength.
+        (
+            "A1: loses part and stays (reserve 10 mm)",
+            {
+                let mut b = plate_lamp();
+                b.project_set("settings", json!({"workshop": {"reserve": 10 * MM}}));
+                b
+            },
+            Box::new(|fx| {
+                fx.record(HEATER)["parts"] = json!([]);
+                put(fx, HEATER, 240, 240, 0);
+            }),
+            None,
+            false,
+        ),
+        // A2: placed without a part at (240, 240), then own part 60×40 is chosen -> no Move, hole at (240, 240).
+        (
+            "A2: placed without part, then part chosen",
+            {
+                let mut b = plate_lamp();
+                b.record(HEATER)["parts"] = json!([]);
+                put(&mut b, HEATER, 240, 240, 0);
+                b
+            },
+            Box::new(|fx| {
+                fx.record(HEATER)["parts"] = json!([{"part": {"copy": uid(P_OWN_60)}, "qty": "1"}]);
+                put(fx, HEATER, 210, 220, 0);
+            }),
+            None,
+            false,
+        ),
+        // A3: loses part, goes 20 mm right -> Move X 240 → X 260, no CheckLength (reserve 50 mm).
+        (
+            "A3: loses part, goes 20 mm right",
+            plate_lamp(),
+            Box::new(|fx| {
+                fx.record(HEATER)["parts"] = json!([]);
+                put(fx, HEATER, 260, 240, 0);
+            }),
+            Some((
+                A::MoveDevice,
+                "take off part OWN-LMP-60; Mounting plate of +CAB1 · X 240, Y 240 → X 260, Y 240 mm from its bottom-left corner",
+            )),
+            false,
+        ),
+        // A4: loses part, goes 60 mm right -> Move X 240 → X 300 AND CheckLength.
+        (
+            "A4: loses part, goes 60 mm right",
+            plate_lamp(),
+            Box::new(|fx| {
+                fx.record(HEATER)["parts"] = json!([]);
+                put(fx, HEATER, 300, 240, 0);
+            }),
+            Some((
+                A::MoveDevice,
+                "take off part OWN-LMP-60; Mounting plate of +CAB1 · X 240, Y 240 → X 300, Y 240 mm from its bottom-left corner",
+            )),
+            true,
+        ),
+        // A5: own part made without a size, size 60×40 typed later in Parts (middle stays (240, 240)).
+        (
+            "A5: own part without size gets size in Parts",
+            {
+                let mut b = plate_lamp();
+                b.record(HEATER)["parts"] = json!([{"part": {"copy": uid(P_OWN_NOSIZE)}, "qty": "1"}]);
+                put(&mut b, HEATER, 240, 240, 0);
+                b
+            },
+            Box::new(|fx| {
+                for p in &mut fx.lib {
+                    if p["part_number"] == json!("OWN-NOSIZE") {
+                        p["mech"]["width"] = json!(60 * MM);
+                        p["mech"]["height"] = json!(40 * MM);
+                    }
+                }
+                put(fx, HEATER, 210, 220, 0);
+            }),
+            None,
+            false,
+        ),
+        // A6: another size on a rail measured from the far end (rail drawn right-to-left, datum bottom-left).
+        (
+            "A6: another size on a rail measured from the far end",
+            {
+                let mut b = wired(None);
+                add_parts(&mut b);
+                let path = b.record(RAIL)["path"].as_array().expect("path").clone();
+                b.record(RAIL)["path"] = json!([path[1], path[0]]);
+                put(&mut b, F1, 100, 0, 0);
+                put(&mut b, F2, 300, 0, 0);
+                put(&mut b, F3, 318, 0, 0);
+                b
+            },
+            Box::new(|fx| {
+                fx.record(F1)["parts"] = json!([{"part": {"copy": uid(P_WIDE)}, "qty": "1"}]);
+                // Keep s0 towards path[0] (91 mm from right end): clip moves +9 mm along path.
+                put(fx, F1, 109, 0, 0);
+            }),
+            None,
+            false,
+        ),
+        // A7a: on a rail, loses part and stays -> no Move/Slide, no CheckLength.
+        (
+            "A7a: on a rail, loses part and stays",
+            wired(None),
+            Box::new(|fx| fx.record(F1)["parts"] = json!([])),
+            None,
+            false,
+        ),
+        // A7b: device without a part on a rail slides 20 mm -> Slide prints "now with its centre at 120 mm".
+        (
+            "A7b: device without a part on a rail slides 20 mm",
+            {
+                let mut b = wired(None);
+                b.record(F1)["parts"] = json!([]);
+                put(&mut b, F2, 200, 0, 0);
+                put(&mut b, F3, 218, 0, 0);
+                b
+            },
+            Box::new(|fx| put(fx, F1, 120, 0, 0)),
+            Some((
+                A::Slide,
+                "Mounting plate of +CAB1 · 20 mm further from its left end: -F1 now with its centre at 120 mm",
+            )),
+            false,
+        ),
+        // A7c: device without a part on a face goes 60 mm right -> Move AND CheckLength.
+        (
+            "A7c: device without a part on a face goes 60 mm right",
+            {
+                let mut b = plate_lamp();
+                b.record(HEATER)["parts"] = json!([]);
+                put(&mut b, HEATER, 240, 240, 0);
+                b
+            },
+            Box::new(|fx| put(fx, HEATER, 300, 240, 0)),
+            Some((
+                A::MoveDevice,
+                "Mounting plate of +CAB1 · X 240, Y 240 → X 300, Y 240 mm from its bottom-left corner",
+            )),
+            true,
+        ),
+        // A8: on a rail, 200 mm wide, loses part, goes 60 mm right -> Slide with centre at 160 AND CheckLength.
+        (
+            "A8: 200 mm device on rail loses part, goes 60 mm",
+            {
+                let mut b = wired(None);
+                add_parts(&mut b);
+                b.record(F1)["parts"] = json!([{"part": {"copy": uid(P_WIDE_200)}, "qty": "1"}]);
+                put(&mut b, F1, 100, 0, 0);
+                put(&mut b, F2, 350, 0, 0);
+                put(&mut b, F3, 368, 0, 0);
+                b
+            },
+            Box::new(|fx| {
+                fx.record(F1)["parts"] = json!([]);
+                put(fx, F1, 160, 0, 0);
+            }),
+            Some((
+                A::Slide,
+                "Mounting plate of +CAB1 · 60 mm further from its left end: -F1 now with its centre at 160 mm",
+            )),
+            true,
+        ),
+        // A9a: strip whose end bracket gets another width -> no Slide.
+        (
+            "A9a: strip end bracket gets wider",
+            strip_wired(),
+            Box::new(|fx| {
+                fx.record(STRIP)["strip"] = json!({"accessories": [
+                    {"part": {"copy": uid(P_BRK_12)}, "after_seq": 40, "kind": "end_clamp"}
+                ]});
+            }),
+            None,
+            false,
+        ),
+        // A9b: strip whose only terminal is Not fitted -> no Slide.
+        (
+            "A9b: strip whose only terminal is Not fitted",
+            {
+                let mut b = strip_wired();
+                for i in 2..=4 {
+                    take_out(&mut b, T + i);
+                }
+                b.records.retain(|r| r["id"] != json!(uid(WIRE)));
+                b
+            },
+            Box::new(|fx| {
+                fx.record(T + 1)["state"] = json!("not_fitted");
+            }),
+            None,
+            false,
+        ),
+        // A10: terminal of a strip where another terminal loses its size -> no off-by-10 shift (even at reserve 5 mm).
+        (
+            "A10: terminal of a strip when another terminal loses its size",
+            {
+                let mut b = strip_wired();
+                b.project_set("settings", json!({"workshop": {"reserve": 5 * MM}}));
+                b
+            },
+            Box::new(|fx| {
+                fx.record(T + 4)["parts"] = json!([]);
+            }),
+            None,
+            false,
+        ),
+        // A11a: lamp in a door loses part and goes 60 mm right -> Move in door frame AND CheckLength.
+        (
+            "A11a: lamp in a door loses part, goes 60 mm",
+            door_lamp(),
+            Box::new(|fx| {
+                fx.record(LAMP)["parts"] = json!([]);
+                put(fx, LAMP, 300, 240, 0);
+            }),
+            Some((
+                A::MoveDevice,
+                "take off part OWN-LMP-60; Door of +CAB1 · X 240, Y 240 → X 300, Y 240 mm from its bottom-left corner",
+            )),
+            true,
+        ),
+        // A11b: added part (handle) in a door keeps middle when resized -> no Move, no CheckLength.
+        (
+            "A11b: added part in door resized keeping middle",
+            {
+                let mut b = with_switch();
+                add_parts(&mut b);
+                b.record(SWITCH)["parts"] = json!([
+                    {"part": {"copy": uid(P_BREAKER)}, "qty": "1"},
+                    {"part": {"copy": uid(P_OWN_60)}, "qty": "1", "added": 1}
+                ]);
+                b.record(HANDLE)["part"] = json!({"copy": uid(P_OWN_60)});
+                b.record(HANDLE)["pose"] = pose(210 * MM, 220 * MM, 0);
+                b
+            },
+            Box::new(|fx| {
+                fx.record(SWITCH)["parts"] = json!([
+                    {"part": {"copy": uid(P_BREAKER)}, "qty": "1"},
+                    {"part": {"copy": uid(P_OWN_40)}, "qty": "1", "added": 1}
+                ]);
+                fx.record(HANDLE)["part"] = json!({"copy": uid(P_OWN_40)});
+                fx.record(HANDLE)["pose"] = pose(220 * MM, 220 * MM, 0); // centre stays (240, 240)
+            }),
+            None,
+            false,
+        ),
+        // A12: turned in place on face -> MoveDevice (turn) AND CheckLength.
+        (
+            "A12: turned on face",
+            plate_lamp(),
+            Box::new(|fx| {
+                // Keep centre (240, 240), turn 90°: corner (260, 210).
+                put(fx, HEATER, 260, 210, 1);
+            }),
+            Some((A::MoveDevice, "turn it 90° anti-clockwise in place")),
+            true,
+        ),
+        // A13: part changed on a face in 0.5.5 with corner kept (60×40 -> 40×40 at corner (210, 220)) -> Move X 240 → X 230.
+        (
+            "A13: part changed in 0.5.5 with corner kept",
+            plate_lamp(),
+            Box::new(|fx| {
+                fx.record(HEATER)["parts"] = json!([{"part": {"copy": uid(P_OWN_40)}, "qty": "1"}]);
+            }),
+            Some((
+                A::ReplaceDevice,
+                "part OWN-LMP-60 → OWN-LMP-40; Mounting plate of +CAB1 · X 240, Y 240 → X 230, Y 240 mm from its bottom-left corner; the holes are not known. The part has no hole data.",
+            )),
+            false,
+        ),
+    ];
+    for (name, base, change, expected_place, check_len) in cases {
+        let (items, rows) = work_on(&base, change);
+        let slides = of(&rows, A::Slide);
+        let moves = of(&rows, A::MoveDevice);
+        let replaces = of(&rows, A::ReplaceDevice);
+        match expected_place {
+            None => {
+                assert!(slides.is_empty() && moves.is_empty(), "{name}: {rows:?}");
+            }
+            Some((A::Slide, text)) => {
+                assert_eq!(slides, [text], "{name}: {rows:?}");
+                assert!(moves.is_empty(), "{name}: {rows:?}");
+            }
+            Some((A::MoveDevice, text)) => {
+                assert_eq!(moves, [text], "{name}: {rows:?}");
+                assert!(slides.is_empty(), "{name}: {rows:?}");
+            }
+            Some((A::ReplaceDevice, text)) => {
+                assert_eq!(replaces, [text], "{name}: {rows:?}");
+                assert!(slides.is_empty() && moves.is_empty(), "{name}: {rows:?}");
+            }
+            _ => unreachable!(),
+        }
+        let expected_wire = if check_len { vec![A::CheckLength] } else { vec![] };
+        assert_eq!(wire_actions(&items), expected_wire, "{name}: {items:?}");
+    }
+
+    // D2: a device without a part on a rail prints "centre at 100 mm" in device_places (and device labels).
+    let mut partless = release();
+    partless.record(F1)["parts"] = json!([]);
+    let q = Q::new(&partless.build());
+    let f1_id: ew_ids::Id<ew_schema::Device> = uid(F1).parse().expect("id");
+    let places = ew_derive::layout::device_places(&q, f1_id);
+    assert_eq!(places.len(), 1);
+    assert_eq!(
+        ew_derive::text::device_place(&q, &places[0], &|_, _| String::new()).english(),
+        "Rail 1 · Mounting plate of +CAB1 · centre at 100 mm from its left end"
+    );
+
+    // A2 hole check: choosing OWN-LMP-60 puts its Ø 22.3 hole at X 240, Y 240.
+    let mut a2_base = plate_lamp();
+    a2_base.record(HEATER)["parts"] = json!([]);
+    put(&mut a2_base, HEATER, 240, 240, 0);
+    let (_, a2_rows) = work_on(&a2_base, |fx| {
+        fx.record(HEATER)["parts"] = json!([{"part": {"copy": uid(P_OWN_60)}, "qty": "1"}]);
+        put(fx, HEATER, 210, 220, 0);
+    });
+    assert!(
+        of(&a2_rows, A::MakeHoles)
+            .iter()
+            .any(|r| r.contains("X 240 Y 240")),
+        "A2 hole at (240, 240): {a2_rows:?}"
     );
 }
 

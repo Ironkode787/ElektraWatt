@@ -13,6 +13,8 @@
 //!   stays without a part: it is the device's place); on a rail a part the rail no longer takes is unplaced, a changed
 //!   footprint keeps its edge towards the rail's start, and a wider one pushes the items after it by the cascade of a growing strip.
 //!   The changed devices of one rail are laid together, in rail order; a size unknown before or after moves nothing.
+//!   On a surface (a plate or a door), a placement moves its stored point so that its footprint's middle stays (a strip
+//!   keeps its stored start).
 //!   A strip whose terminal's part or whose accessories changed and widened it pushes as a growing strip does
 //!   ([`crate::commands::layout::push_after_growth`]).
 //!

@@ -24,6 +24,7 @@ use super::carrier::RailAxis;
 use super::glands::{CableGlands, gland_nut, gland_section, hole_nut};
 use super::holes::{Owner, SurfaceFeatures};
 use super::legend::{CarrierLabelKind, carrier_label, carrier_length};
+use super::pose::Quarter;
 use super::queries::{Occupied, PlacementGeometry, RailOccupancy};
 use super::surfaces::{from_datum, surface_datum};
 use crate::Q;
@@ -104,6 +105,8 @@ pub struct Mounted {
     pub from: i128,
     /// Where it ends.
     pub to: i128,
+    /// Where it starts and ends without end brackets, in nanometres from the rail's start.
+    pub(crate) bare: (i128, i128),
     /// Where its clip point stands, in nanometres from the rail's start.
     pub(crate) clip: i128,
     /// Whether the interval holds end brackets beside the terminals.
@@ -243,6 +246,7 @@ fn mounted(q: &Q, rail: Id<Carrier>, m: &Measure) -> Vec<Mounted> {
         .map(|o| {
             let (s0, s1) = with_brackets(q, rail, o);
             let (from, to) = m.span(s0, s1);
+            let bare = m.span(o.s0, o.s1);
             let s_clip = placements
                 .get(o.placement)
                 .map_or(s0, |p| i128::from(p.pose.t[0].0));
@@ -256,6 +260,7 @@ fn mounted(q: &Q, rail: Id<Carrier>, m: &Measure) -> Vec<Mounted> {
                     .and_then(|g| g.part.clone()),
                 from,
                 to,
+                bare,
                 clip,
                 brackets: (s0, s1) != (o.s0, o.s1),
                 unknown: o.unknown,
@@ -606,10 +611,71 @@ pub fn surface_glands(q: &Q, surface: Id<MountingSurface>) -> Vec<OnSurfaceGland
     out
 }
 
+/// The point of `placement` in its surface's frame that the layout keeps when its part changes (doc 12 §3.5):
+///
+/// - on a rail: the edge towards the rail path's start (`s0` on the rail axis); for a strip, for one turned 180° on
+///   its rail, and where `sized` is false (a size unknown in either state, or turned between the two), the clip point;
+/// - on a face (in a door too): the footprint's middle; of a strip its stored start.
+///
+/// The one answer shared by Replace part… and the rework list; `None` for a placement without geometry.
+pub fn kept_point(q: &Q, placement: Id<Placement>, sized: bool) -> Option<(i128, i128)> {
+    let pl = q.table::<Placement>().get(placement)?;
+    let geom = q.get::<PlacementGeometry>(placement);
+    let g = geom.as_ref().as_ref()?;
+    let strip = q
+        .devices()
+        .get(pl.device)
+        .is_some_and(|d| d.aspects.strip.is_some() && pl.part.is_none());
+    match pl.carrier {
+        CarrierRef::Carrier(c) => {
+            if !sized || g.unknown || strip || Quarter::of(pl.pose.q) != Some(Quarter::NONE) {
+                return Some(g.point);
+            }
+            let carrier = q.table::<Carrier>().get(c)?;
+            let axis = RailAxis::of(&carrier.path)?;
+            let s0 = q
+                .get::<RailOccupancy>(c)
+                .iter()
+                .find(|o| o.placement == placement)?
+                .s0;
+            Some(axis.point_at(s0))
+        }
+        CarrierRef::Surface(_) => {
+            if strip {
+                Some(g.point)
+            } else {
+                let (min, max) = (g.footprint.min(), g.footprint.max());
+                Some((
+                    (i128::from(min.x.0) + i128::from(max.x.0)).div_euclid(2),
+                    (i128::from(min.y.0) + i128::from(max.y.0)).div_euclid(2),
+                ))
+            }
+        }
+        CarrierRef::Unknown(_) => None,
+    }
+}
+
+/// Distance of a surface point `point` along `rail` from its end `start`, in nanometres; `None` without a straight
+/// rail axis.
+pub(crate) fn along_from(q: &Q, rail: Id<Carrier>, start: RailStart, point: (i128, i128)) -> Option<i128> {
+    let carrier = q.table::<Carrier>().get(rail)?;
+    let surface = q.table::<MountingSurface>().get(carrier.surface)?;
+    let mut m = Measure::of(q, carrier, surface)?;
+    let across = |s: RailStart| matches!(s, RailStart::Left | RailStart::Right);
+    if across(m.start) == across(start) && m.start != start {
+        m.start = start;
+        m.flipped = !m.flipped;
+    }
+    let (du, dv) = m.axis.dir.rotate((1, 0));
+    let s = (point.0 - i128::from(m.axis.start.x.0)) * du + (point.1 - i128::from(m.axis.start.y.0)) * dv;
+    Some(if m.flipped { m.axis.length - s } else { s })
+}
+
 /// One place of a device ([`device_places`]).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum DevicePlace {
-    /// On a rail: the rail's surface and number, the end it is measured from and from–to from it.
+    /// On a rail: the rail's surface and number, the end it is measured from, and from–to from it (or its centre
+    /// when `unknown` is true).
     Rail {
         /// The rail's surface.
         surface: Id<MountingSurface>,
@@ -621,6 +687,9 @@ pub enum DevicePlace {
         from: i128,
         /// Where it ends.
         to: i128,
+        /// Its footprint is unknown (its part has no width): `from..to` is the placeholder's, and its centre is where
+        /// it stands.
+        unknown: bool,
     },
     /// On a surface itself: its centre from the datum corner and the holes it sits in.
     Surface {
@@ -691,12 +760,18 @@ pub(crate) fn place_of(q: &Q, p: Id<Placement>) -> Option<DevicePlace> {
         CarrierRef::Carrier(c) => {
             let rail = rail_assembly(q, c)?;
             let item = rail.items.iter().find(|i| i.placement == p)?;
+            let (from, to) = if item.unknown {
+                item.bare
+            } else {
+                (item.from, item.to)
+            };
             Some(DevicePlace::Rail {
                 surface: rail.surface,
                 number: rail.number,
                 start: rail.start,
-                from: item.from,
-                to: item.to,
+                from,
+                to,
+                unknown: item.unknown,
             })
         }
         CarrierRef::Surface(s) => {

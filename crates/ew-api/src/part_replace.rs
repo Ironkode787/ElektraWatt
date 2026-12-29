@@ -12,7 +12,7 @@ use std::collections::BTreeSet;
 use ew_commands::commands::{AssignPart, OnRail};
 use ew_commands::normalise::LEVEL_NOTICE;
 use ew_derive::layout::{
-    CabinetWire, PinSpots, Quarter, RailOccupancy, RouteStatus, cabinet_wires, route_status,
+    CabinetWire, PinSpots, PlacementGeometry, RailAxis, RouteStatus, cabinet_wires, kept_point, route_status,
 };
 use ew_ids::Id;
 use ew_schema::{CarrierRef, Connection, Device, Enclosure, Kind, LayoutSpace, MountingSurface, Placement};
@@ -1220,9 +1220,9 @@ fn layout_changes(
         (was.iter())
             .any(|(id, p)| p.device == d && now.get(id).is_none() && added_part_of(before, p).is_none())
     };
-    // A placement of theirs on a face itself: it keeps its corner, said by the face a person looks at. One that goes is
-    // read per placement: an added part's own goes with the added part taken off, the device stays where it stands
-    // unless its own goes as well.
+    // A placement of theirs on a face itself: it keeps its place (its middle), said by the face a person looks at. One
+    // that goes is read per placement: an added part's own goes with the added part taken off, the device stays where
+    // it stands unless its own goes as well.
     for (id, p) in was.iter().filter(|(_, p)| at_home(p.device)) {
         if let CarrierRef::Surface(face) = p.carrier {
             let tag = ew_derive::short_tag(before, p.device);
@@ -1273,7 +1273,27 @@ fn layout_changes(
                 }
             },
             Some(n) => {
-                let by = moved_along(before, after, id, p, n);
+                let known = |q: &ew_derive::Q| {
+                    q.get::<PlacementGeometry>(id)
+                        .as_ref()
+                        .as_ref()
+                        .is_some_and(|g| !g.unknown)
+                };
+                let sized = known(before) && known(after) && p.pose.q == n.pose.q;
+                let by = match (
+                    kept_point(before, id, sized),
+                    kept_point(after, id, sized),
+                    before
+                        .table::<ew_schema::Carrier>()
+                        .get(c)
+                        .and_then(|r| RailAxis::of(&r.path)),
+                ) {
+                    (Some(a), Some(b), Some(axis)) => {
+                        let (du, dv) = axis.dir.rotate((1, 0));
+                        (b.0 - a.0) * du + (b.1 - a.1) * dv
+                    }
+                    _ => i128::from(n.pose.t[0].0) - i128::from(p.pose.t[0].0),
+                };
                 if by != 0 {
                     moved.push((p.device, by));
                 }
@@ -1385,7 +1405,7 @@ fn pins_elsewhere(
 /// words. The rules' own findings are read ([`ew_checks::CheckOf`]), so what is said is what the next check reports,
 /// whatever grew and however it stands: a device pushed past its rail's end, one that grows where it stands because
 /// it is turned or its size was not known, an added part's own placement, a strip whose terminals grow, a part on a
-/// plate or a door that keeps its corner. Two devices that overlap ("-102F1 overlaps -X1021", one of `homes` first)
+/// plate or a door that keeps its middle. Two devices that overlap ("-102F1 overlaps -X1021", one of `homes` first)
 /// and a thing past its rail's end, itself, its clip point or a strip's end bracket ("-X1031 stands past the end of
 /// rail 3"), are each said once. Any other new finding of the two rules (an end bracket over its neighbour, a thing
 /// outside its plate, a duct, the closed door) names its thing as the check does ("The check then reports
@@ -1471,37 +1491,6 @@ fn layout_faults(before: &ew_derive::Q, after: &ew_derive::Q, homes: &[Id<Device
         }
     }
     out
-}
-
-/// How far the placement `id` moved along its rail from `before` (`was`) to `after` (`now`), in nanometres: the change
-/// of the place it stands at, which is the point a part of another size leaves where it is (doc 12 §3.5), so that a
-/// thing that only grows or shrinks there has not moved. Upright on its rail (turned 0°) with a known size, that point
-/// is its edge towards the rail's start: of a device placed itself and of an added part's own placement, whose clip
-/// point shifts with the width while the edge stays, and of a strip as a whole, which is clipped on at that end and
-/// through which its terminals stand. Turned, or of a size unknown before or after, a placement keeps its clip point
-/// (the pose; a strip turned 180° its other end, from which it grows towards the rail's start), and that is compared.
-fn moved_along(
-    before: &ew_derive::Q,
-    after: &ew_derive::Q,
-    id: Id<Placement>,
-    was: &Placement,
-    now: &Placement,
-) -> i128 {
-    let edge = |q: &ew_derive::Q, p: &Placement| -> Option<i128> {
-        let CarrierRef::Carrier(c) = p.carrier else {
-            return None;
-        };
-        if Quarter::of(p.pose.q) != Some(Quarter::NONE) {
-            return None;
-        }
-        (q.get::<RailOccupancy>(c).iter())
-            .find(|o| o.placement == id && !o.unknown)
-            .map(|o| o.s0)
-    };
-    match (edge(before, was), edge(after, now)) {
-        (Some(a), Some(b)) => b - a,
-        _ => i128::from(now.pose.t[0].0) - i128::from(was.pose.t[0].0),
-    }
 }
 
 /// What a change of the part copies the `devices` use does in the cabinet (doc 07 §5.4), read from the preview its

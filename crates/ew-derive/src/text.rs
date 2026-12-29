@@ -2157,9 +2157,25 @@ pub fn carrier_on_page(q: &crate::Q, carrier: ew_ids::Id<ew_schema::Carrier>) ->
     ))
 }
 
+/// "centre at 100": where a device without a width stands along its rail (doc 13 §6.1), shared by the assembly list,
+/// the rework list and device labels.
+pub fn centre_at(centre: i128) -> Text {
+    text!("place-centre-at", mm(centre))
+}
+
+/// Along a rail: `from–to` when sized, or `centre at <mid>` when unknown.
+pub(crate) fn rail_span(from: i128, to: i128, unknown: bool) -> Text {
+    if unknown {
+        centre_at((from + to).div_euclid(2))
+    } else {
+        text!("place-span", mm(from), mm(to))
+    }
+}
+
 /// A place of a device in the layout (doc 13 §6.1), as the rework list's Mount device and Remove device rows name it,
-/// in the assembly list's words: "Rail 2 · Mounting plate, page 902 · 25–70 mm from its left end", "Door, page 904 ·
-/// X 360, Y 560 mm from its bottom-left corner, in hole H5". The device it stands on is written by `name`.
+/// in the assembly list's words: "Rail 2 · Mounting plate, page 902 · 25–70 mm from its left end", "Rail 1 · Mounting
+/// plate, page 902 · centre at 100 mm from its left end", "Door, page 904 · X 360, Y 560 mm from its bottom-left
+/// corner, in hole H5". The device it stands on is written by `name`.
 pub fn device_place(q: &crate::Q, place: &crate::layout::DevicePlace, name: &crate::Naming) -> Text {
     use crate::layout::DevicePlace;
     match place {
@@ -2169,6 +2185,7 @@ pub fn device_place(q: &crate::Q, place: &crate::layout::DevicePlace, name: &cra
             start,
             from,
             to,
+            unknown,
         } => {
             text!(
                 "place-on-rail",
@@ -2177,8 +2194,7 @@ pub fn device_place(q: &crate::Q, place: &crate::layout::DevicePlace, name: &cra
                     n: *number,
                 }),
                 surface_on_page(q, *surface),
-                mm(*from),
-                mm(*to),
+                rail_span(*from, *to, *unknown),
                 rail_start(*start)
             )
         }

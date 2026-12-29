@@ -43,3 +43,5 @@ change here.
 - `behaviour-change`: A contact that is neither drawn nor wired goes when the part no longer has it, and a contact that the new part has in addition is free to place.
 - `behaviour-change`: Remove part and Type not known yet leave each contact its numbers.
 - `behaviour-change`: Known limit: the lines above about contacts hold for a device's own part. An added contact block that gets another part still takes its contacts by pin order, so a wire can move to another contact. The message after the step names it.
+- `behaviour-change`: On a plate or in a door, choosing, removing, replacing or resizing a device's part keeps its footprint's middle (a strip keeps its start); the rework list and Replace part… measure every placement by the same kept point, so a device that gains or loses its part no longer reports a false move or drops a needed Check length row.
+- `text-change`: A device without a width on a rail is printed by its centre (`centre at … mm`, `now with its centre at … mm`) on the rework list and on device labels, matching the assembly list.

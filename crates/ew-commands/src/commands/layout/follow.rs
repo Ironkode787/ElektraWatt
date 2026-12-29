@@ -137,7 +137,9 @@ type Changed = (Id<Placement>, RailExtent, RailExtent);
 /// placements of one rail are laid in the rail's order before the step, so that a neighbour that grows too keeps the
 /// place the push gave it, and an item whose part did not change between two that grow is pushed by the first and
 /// pushes the second. A narrower part moves nothing else; a size unknown before or after moves nothing (as a strip of
-/// unknown size pushes nothing); on a surface nothing moves. Whether it changed anything (idempotent over any number of
+/// unknown size pushes nothing). On a surface (a plate or a door), a placement moves its stored point so that its
+/// footprint's middle stays (a strip keeps its stored start), reckoned from the snapshot before the step. Whether it
+/// changed anything (idempotent over any number of
 /// changed placements of one rail: a changed placement is read from the snapshot before the transaction and laid after
 /// the item before it where that item stands moved, the others where the transaction holds them, so that a later pass
 /// lays what the first laid).
@@ -163,6 +165,7 @@ pub(crate) fn follow_device_parts(tx: &mut TxBuilder<'_>, changed: &[Id<Device>]
     };
     // The placements whose extent along their rail changed, by rail: each with its extent before and now.
     let mut on_rails: BTreeMap<Id<Carrier>, Vec<Changed>> = BTreeMap::new();
+    let mut writes: Vec<(Id<Placement>, Pose3)> = Vec::new();
     for device in changed {
         let (Some(dev), Some(was_dev)) = (
             tx.get::<Device>(*device).map(|d| (*d).clone()),
@@ -177,8 +180,52 @@ pub(crate) fn follow_device_parts(tx: &mut TxBuilder<'_>, changed: &[Id<Device>]
             ) else {
                 continue;
             };
-            let CarrierRef::Carrier(c) = row.carrier else {
-                continue;
+            let c = match row.carrier {
+                CarrierRef::Carrier(c) => c,
+                CarrierRef::Surface(_) => {
+                    // On a face (in a door too), keep the footprint's middle when a part is chosen, removed,
+                    // replaced or resized (doc 12 §3.5); a strip keeps its stored start. Reckoned from the base
+                    // snapshot, so a second pass writes the exact same pose.
+                    if row.carrier != was.carrier
+                        || row.pose.q != was.pose.q
+                        || (dev.aspects.strip.is_some() && row.part.is_none())
+                    {
+                        continue;
+                    }
+                    let (Some(gb), Some(gn)) = (
+                        qb.get::<PlacementGeometry>(p).as_ref().as_ref().cloned(),
+                        qn.get::<PlacementGeometry>(p).as_ref().as_ref().cloned(),
+                    ) else {
+                        continue;
+                    };
+                    let was_mid = (
+                        (i128::from(gb.footprint.min().x.0) + i128::from(gb.footprint.max().x.0))
+                            .div_euclid(2),
+                        (i128::from(gb.footprint.min().y.0) + i128::from(gb.footprint.max().y.0))
+                            .div_euclid(2),
+                    );
+                    // Signed span from the stored point to the opposite footprint corner (0 when unknown),
+                    // independent of where the placement currently sits in the transaction.
+                    let du = (i128::from(gn.footprint.min().x.0) + i128::from(gn.footprint.max().x.0))
+                        - 2 * i128::from(row.pose.t[0].0);
+                    let dv = (i128::from(gn.footprint.min().y.0) + i128::from(gn.footprint.max().y.0))
+                        - 2 * i128::from(row.pose.t[1].0);
+                    let (Ok(u), Ok(v)) = (
+                        i64::try_from(was_mid.0 - du.div_euclid(2)),
+                        i64::try_from(was_mid.1 - dv.div_euclid(2)),
+                    ) else {
+                        continue;
+                    };
+                    let pose = Pose3 {
+                        t: [Nm(u), Nm(v), row.pose.t[2]],
+                        q: row.pose.q,
+                    };
+                    if pose != row.pose {
+                        writes.push((p, pose));
+                    }
+                    continue;
+                }
+                CarrierRef::Unknown(_) => continue,
             };
             let Some(CarrierParams::Rail(rail)) = tx.get::<Carrier>(c).map(|r| r.params.clone()) else {
                 continue;
@@ -208,7 +255,6 @@ pub(crate) fn follow_device_parts(tx: &mut TxBuilder<'_>, changed: &[Id<Device>]
             on_rails.entry(c).or_default().push((p, ext_was, ext_now));
         }
     }
-    let mut writes: Vec<(Id<Placement>, Pose3)> = Vec::new();
     for (c, changed_here) in on_rails {
         let Some(axis) = tx.get::<Carrier>(c).and_then(|r| RailAxis::of(&r.path)) else {
             continue;

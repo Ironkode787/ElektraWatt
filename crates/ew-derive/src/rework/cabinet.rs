@@ -34,10 +34,11 @@ use super::{
 use crate::Q;
 use crate::layout::{
     CarrierGeometry, DevicePlace, DuctGraph, DuctLine, Feature, MEET, Made, Mounted, Owner,
-    PlacementGeometry, StripItemKind, StripLayout, SurfaceFeatures, Unplaced, UnplacedUse, carrier_label,
-    carrier_labels, carrier_length, carrier_pieces, carriers_in_order, choice_for, device_placement,
-    device_places, door_crossing, face_of, fitted_elsewhere, meets, mounted_from, part_holes, place_of,
-    placement_holes, placement_of_function, rail_assembly, strip_terminals, surface_page,
+    PlacementGeometry, StripItemKind, StripLayout, SurfaceFeatures, Unplaced, UnplacedUse, along_from,
+    carrier_label, carrier_labels, carrier_length, carrier_pieces, carriers_in_order, choice_for,
+    device_placement, device_places, door_crossing, face_of, fitted_elsewhere, kept_point, meets,
+    mounted_from, part_holes, place_of, placement_holes, placement_of_function, rail_assembly,
+    strip_terminals, surface_page,
 };
 
 /// The metal of a face of now, as the release knows it.
@@ -68,6 +69,7 @@ struct Spot {
     footprint: Rect,
     turn: u8,
     part: Option<PartKey>,
+    unknown: bool,
 }
 
 /// How far a thing went between the two states: nothing for one that stands as it did.
@@ -203,6 +205,7 @@ fn spot(q: &Q, now: &Q, p: Id<Placement>) -> Option<Spot> {
         footprint: g.footprint,
         turn: g.turn.k(),
         part: g.part.as_ref().and_then(|x| part_key(q, now, x)),
+        unknown: g.unknown,
     })
 }
 
@@ -443,14 +446,27 @@ impl<'a> Cabinet<'a> {
         }
     }
 
+    /// The kept points of the paired placements `b` (in the release) and `a` (now) in their surface's frame:
+    /// sized only when both footprints have a known size and the placement did not turn between the two.
+    fn kept_pair(&self, b: Id<Placement>, a: Id<Placement>) -> Option<((i128, i128), (i128, i128))> {
+        let (gb, ga) = (
+            self.base.get::<PlacementGeometry>(b),
+            self.now.get::<PlacementGeometry>(a),
+        );
+        let (gb, ga) = (gb.as_ref().as_ref()?, ga.as_ref().as_ref()?);
+        let sized = !gb.unknown && !ga.unknown && gb.turn == ga.turn;
+        Some((kept_point(self.base, b, sized)?, kept_point(self.now, a, sized)?))
+    }
+
     /// Whether the placement `b` of the release stands in `a` where it stood, as the same part.
     fn stays(&self, b: Id<Placement>, a: Id<Placement>) -> bool {
         match (spot(self.base, self.now, b), spot(self.now, self.now, a)) {
-            (Some(b), Some(a)) => {
-                b.surface == a.surface
-                    && b.turn == a.turn
-                    && b.part == a.part
-                    && step(b.footprint, a.footprint) <= MEET * MEET
+            (Some(sb), Some(sa)) => {
+                sb.surface == sa.surface
+                    && sb.turn == sa.turn
+                    && sb.part == sa.part
+                    && sb.unknown == sa.unknown
+                    && self.kept_pair(b, a).is_some_and(|(kb, ka)| meets(kb, ka))
             }
             (b, a) => b.is_none() && a.is_none(),
         }
@@ -460,26 +476,23 @@ impl<'a> Cabinet<'a> {
     fn pair_rails(&mut self) {
         for surface in faces(self.now) {
             for rail in carriers_in_order(self.now, surface) {
-                let (Some(was), Some(is)) = (self.carriers.get(&rail), rail_assembly(self.now, rail)) else {
+                let (Some(&was_rail), Some(is)) = (self.carriers.get(&rail), rail_assembly(self.now, rail))
+                else {
                     continue;
                 };
-                let mut was = mounted_from(self.base, *was, is.start);
-                was.sort_by_key(|w| (w.clip, w.from, w.placement));
+                let mut was = mounted_from(self.base, was_rail, is.start);
+                was.sort_by_key(|w| (w.clip, w.bare.0, w.placement));
                 let mut items = is.items;
-                items.sort_by_key(|i| (i.clip, i.from, i.placement));
+                items.sort_by_key(|i| (i.clip, i.bare.0, i.placement));
                 let kept: Vec<(usize, i128, Mounted)> = items
                     .into_iter()
                     .filter_map(|i| {
-                        let b = self.placed.get(&i.placement)?;
-                        let k = was.iter().position(|w| w.placement == *b)?;
-                        // Where either side has an unknown width, compare clip points from the rail's start
-                        // rather than the placeholder's edge.
-                        let by = if i.unknown || was[k].unknown {
-                            i.clip - was[k].clip
-                        } else {
-                            i.from - was[k].from
-                        };
-                        Some((k, by, i))
+                        let b = *self.placed.get(&i.placement)?;
+                        let k = was.iter().position(|w| w.placement == b)?;
+                        let (kb, ka) = self.kept_pair(b, i.placement)?;
+                        let sb = along_from(self.base, was_rail, is.start, kb)?;
+                        let sa = along_from(self.now, rail, is.start, ka)?;
+                        Some((k, sa - sb, i))
                     })
                     .collect();
                 let order: Vec<_> = kept.iter().map(|(k, by, _)| (*k, by.abs() <= MEET)).collect();
@@ -506,16 +519,6 @@ impl<'a> Cabinet<'a> {
                 self.slides.extend(run);
             }
         }
-    }
-
-    /// Whether the placements `b` of the release and `a` of now stand at the same pose coordinate.
-    fn same_pose(&self, b: Id<Placement>, a: Id<Placement>) -> bool {
-        let at = |q: &Q, p| {
-            q.table::<Placement>()
-                .get(p)
-                .map(|x| Pt2::new(x.pose.t[0], x.pose.t[1]))
-        };
-        matches!((at(self.base, b), at(self.now, a)), (Some(x), Some(y)) if meet(x, y))
     }
 
     /// Whether the placement `a` of now is turned since the release.
@@ -662,19 +665,24 @@ impl<'a> Cabinet<'a> {
                 && let Some(x) = (rail_b.map(|c| mounted_from(self.base, c, assembly.start)))
                     .and_then(|items| items.into_iter().find(|i| i.placement == b))
             {
+                let (was_from, was_to) = if x.unknown { x.bare } else { (x.from, x.to) };
                 out.push(words::along_rail(
                     self.now,
                     &to,
-                    (x.from, x.to),
+                    (was_from, was_to, x.unknown),
                     &self.names(self.now),
                 ));
             }
         } else if rail_b.is_none() && rail_a.is_none() && was.surface == is.surface {
-            // A part of another size on the same place is not moved: its placement says so.
-            let same_pose = self.same_pose(b, a);
-            let (cb, ca) = (centre(was.footprint), centre(is.footprint));
-            if !meets(cb, ca) && !(same_pose && was.part != is.part && was.turn == is.turn) {
-                out.push(words::across_face(self.now, &to, cb, &self.names(self.now)));
+            if let Some((kb, ka)) = self.kept_pair(b, a)
+                && !meets(kb, ka)
+            {
+                out.push(words::across_face(
+                    self.now,
+                    &to,
+                    centre(was.footprint),
+                    &self.names(self.now),
+                ));
             }
         } else {
             out.push(words::from_to(
@@ -807,8 +815,9 @@ impl<'a> Cabinet<'a> {
         }
         let at = |q: &Q| self.place(q, d, f).and_then(|p| Some((p, spot(q, self.now, p)?)));
         match (at(self.base), at(self.now)) {
-            (Some((_, b)), Some((_, a))) if b.surface == a.surface && b.turn == a.turn => {
-                let (x, y) = displaced(b.footprint, a.footprint);
+            (Some((pb, b)), Some((pa, a))) if b.surface == a.surface && b.turn == a.turn => {
+                let (kb, ka) = self.kept_pair(pb, pa)?;
+                let (x, y) = (ka.0 - kb.0, ka.1 - kb.1);
                 (!meets((x, y), (0, 0))).then_some(Shift::By(x, y))
             }
             (Some(_), _) => Some(Shift::Moved),
@@ -1050,21 +1059,17 @@ impl<'a> Cabinet<'a> {
         None
     }
 
-    /// How far a terminal that went `along` its strip lies from where it lay on the face: the strip runs from its start,
-    /// the way it is turned. `None` for a strip without a place in both states.
+    /// How far a terminal that went `along` its strip lies from where it lay on the face: the strip's kept start plus
+    /// its way along the strip, the way the strip is turned. `None` for a strip without a place in both states.
     fn with_strip(&self, strip: Id<Device>, along: i128) -> Option<(i128, i128)> {
-        let at = |q: &Q| spot(q, self.now, self.place(q, strip, None)?);
-        let (was, is) = (at(self.base)?, at(self.now)?);
-        let (x, y) = displaced(was.footprint, is.footprint);
-        let went = |edge: fn(Rect) -> ew_units::Nm| {
-            i128::from(edge(is.footprint).0) - i128::from(edge(was.footprint).0)
-        };
-        Some(match is.turn {
-            0 => (went(|r| r.min().x) + along, y),
-            1 => (x, went(|r| r.min().y) + along),
-            2 => (went(|r| r.max().x) - along, y),
-            _ => (x, went(|r| r.max().y) - along),
-        })
+        let (pb, pa) = (
+            self.place(self.base, strip, None)?,
+            self.place(self.now, strip, None)?,
+        );
+        let (kb, ka) = self.kept_pair(pb, pa)?;
+        let turn = self.now.get::<PlacementGeometry>(pa).as_ref().as_ref()?.turn;
+        let (dx, dy) = turn.rotate((along, 0));
+        Some((ka.0 - kb.0 + dx, ka.1 - kb.1 + dy))
     }
 
     /// How far a kept terminal went along its strip.
@@ -1591,33 +1596,6 @@ fn same_cut_place(b: &[Pt2], a: &[Pt2], length_b: Option<i128>, length_a: Option
 /// point (doc 13-rework-cabinet §3.5.9, rule 2).
 fn far((x, y): (i128, i128), least: i128) -> bool {
     x * x + y * y > least * least
-}
-
-/// How far a footprint went: the smaller of what its two far corners went, so that a strip that grew at one end did not
-/// move, and nothing where they went apart or together: a part of another size on its place.
-fn displaced(b: Rect, a: Rect) -> (i128, i128) {
-    let less = |lo: i128, hi: i128| match lo.signum() * hi.signum() {
-        1 if lo.abs() <= hi.abs() => lo,
-        1 => hi,
-        _ => 0,
-    };
-    let d = |a: ew_units::Nm, b: ew_units::Nm| i128::from(a.0) - i128::from(b.0);
-    (
-        less(d(a.min().x, b.min().x), d(a.max().x, b.max().x)),
-        less(d(a.min().y, b.min().y), d(a.max().y, b.max().y)),
-    )
-}
-
-/// The square of how far the farther of two corners of a footprint went.
-fn step(b: Rect, a: Rect) -> i128 {
-    let d = |a: Pt2, b: Pt2| {
-        let (x, y) = (
-            i128::from(a.x.0) - i128::from(b.x.0),
-            i128::from(a.y.0) - i128::from(b.y.0),
-        );
-        x * x + y * y
-    };
-    d(a.min(), b.min()).max(d(a.max(), b.max()))
 }
 
 /// Where a device stands that the layout does not place: a plate in its enclosure, an enclosure in its location, a

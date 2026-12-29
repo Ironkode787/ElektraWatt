@@ -151,14 +151,15 @@ lists last:
    names them and what the rail keeps free ("It is 18 mm wider. Strip -X1021, -103Q1 and -103F1 move 18 mm along
    rail 1. Rail 1 keeps 43 mm free at its end"); several devices of one rail replaced in one step push in the rail's
    order, an item between two of them pushed by the first and pushing the second, none overlapping another; the wires
-   whose ways Route must find again are counted. **A thing moves when the place it stands at on its rail changes,**
-   and that place is the point the layout keeps when its part gets another size: upright on its rail, its edge
-   towards the rail's start (a device placed itself, an added part's own placement, and a strip, through which its
-   terminals stand); turned, or of a size not known before or after, the point it is clipped on at (a strip turned
-   180° keeps its other end and grows towards the rail's start). So a device that grows where it stands is not said
-   to move, though its middle shifts by half of what it grew; a replaced device that another pushes is named among
-   those that move, by how far its edge went; and the distance of the line is the largest move of the things it
-   names. Save's and Update's question read the same (§5.4). **Where
+   whose ways Route must find again are counted. **A thing moves when the place it stands at changes,** and that place
+   is the one point the layout keeps when its part gets another size (`ew_derive::layout::kept_point`, shared with the
+   rework list): upright on its rail, its edge towards the rail's start (a device placed itself, an added part's own
+   placement, and a strip, through which its terminals stand); turned, or of a size not known before or after, the point
+   it is clipped on at (a strip turned 180° keeps its other end and grows towards the rail's start); on a plate or in a
+   door, its footprint's middle (a strip its stored start). So a device that grows where it stands is not said to move,
+   though its middle on a rail or its corner on a face shifts by half of what it grew; a replaced device that another
+   pushes is named among those that move, by how far its edge went; and the distance of the line is the largest move of
+   the things it names. Save's and Update's question read the same (§5.4). **Where
    making room moves other items** the right side offers a choice of two (`part.assign`'s `on_rail`): **Move the
    others to make room**; **Take it off the rail instead**, which leaves the others where they are and lists the
    device under Unplaced devices. A part the rail does not take at all leaves it, and the line says so; where it
@@ -179,8 +180,9 @@ lists last:
    along the rail; the pins of -X1021:8 stand elsewhere, as the part places them").
    A part that mounts another way (a part for a
    cut-out where a rail part stood) leaves its place and waits in Unplaced devices, and the line says where it
-   goes. On a plate or in a door the part keeps its corner, and an overlap is named with its neighbour before it is
-   made. No Replace leaves a placement that names a part its device no longer has. **What goes is read per
+   goes. On a plate or in a door the part keeps its footprint's middle (a strip keeps its stored start), and an overlap
+   is named with its neighbour before it is made. No Replace leaves a placement that names a part its device no longer
+   has. **What goes is read per
    placement:** an added part's own placement goes with the added part taken off and is said so ("AUX-W of -102F1
    leaves its rail with the added part; -102F1 stays where it stands."; where -102F1 is taken off its rail as well,
    "AUX-W of -102F1 leaves its rail along with -102F1."), a device leaves only where its own placement goes, and what

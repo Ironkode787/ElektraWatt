@@ -41,6 +41,10 @@ const ITEM_G_RAIL: u128 = 0xd008;
 const ITEM_LABEL: u128 = 0xd009;
 /// A TS 35 part that gives no width or height.
 const ITEM_MCB_UNSIZED: u128 = 0xd00a;
+/// A 60 × 40 mm screw-mounted part for face tests (A1–A5).
+const ITEM_FACE_60: u128 = 0xd00b;
+/// A screw-mounted own part without width or height (A5).
+const ITEM_FACE_NOSIZE: u128 = 0xd00c;
 
 /// The enclosure device (-UC1), its plate child, two MCBs, a G-rail device, a second enclosure device (-UC20, no
 /// plate child) and an empty location.
@@ -94,6 +98,15 @@ fn copies() -> Vec<LibCopy<Part>> {
                 width: None,
                 height: None,
                 ..mech(MountKind::Ts35x7_5, 18, 90)
+            },
+        ),
+        device(ITEM_FACE_60, mech(MountKind::Screw, 60, 40)),
+        device(
+            ITEM_FACE_NOSIZE,
+            MechData {
+                width: None,
+                height: None,
+                ..mech(MountKind::Screw, 60, 40)
             },
         ),
     ]
@@ -1346,4 +1359,185 @@ fn moving_layout_space_carries_page_and_section_inherited_devices_and_undoes() {
     assert_eq!(get(&e, DEV_K4).unwrap().structure.location, None);
     assert_eq!(get(&e, DEV_K2).unwrap().structure.location, None);
     assert_eq!(get(&e, DEV_K3).unwrap().structure.location, Some(Slot::Node(LOC)));
+}
+
+/// Reproducing A3, A4, A5 through real commands (D1): on a face a device keeps its footprint's middle when its part is
+/// cleared, chosen or sized in Parts.
+#[test]
+fn a_face_placement_keeps_its_middle_when_its_part_changes() {
+    use ew_commands::commands::{EditPartCopy, ShiftThings};
+    use ew_derive::ReworkAction as A;
+    let Layout { mut e, surface, .. } = layout();
+    let p_60_id = copy_id(ITEM_FACE_60);
+    let p_nosize_id = copy_id(ITEM_FACE_NOSIZE);
+    let centre_of = |e: &Engine, pl: Id<Placement>| -> (i128, i128) {
+        let q = Q::new(e.model());
+        ew_derive::layout::surface_items(&q, surface)
+            .into_iter()
+            .find(|i| i.placement == pl)
+            .expect("on surface")
+            .at
+    };
+    // Give -K1 the 60 × 40 part and place it on the surface with corner (210, 220) -> centre (240, 240).
+    e.execute(&ew_commands::commands::SetFields {
+        kind: KindName::Device,
+        targets: vec![DEV_K1.cast()],
+        path: "parts".into(),
+        value: serde_json::json!([{"part": {"copy": p_60_id.to_string()}, "qty": "1"}]),
+        copies: Vec::new(),
+    })
+    .unwrap();
+    let pl: Id<Placement> = made(
+        e.execute(&PlaceDevice {
+            device: DEV_K1,
+            function: None,
+            part: None,
+            added: None,
+            carrier: PlaceOnParam::Surface(surface),
+            pose: Pose3 {
+                t: [Nm(210 * MM), Nm(220 * MM), Nm::ZERO],
+                q: Quat9::IDENTITY,
+            },
+            mode: None,
+        })
+        .unwrap(),
+    );
+    let base_a3 = e.model().clone();
+    assert_eq!(centre_of(&e, pl), (240 * i128::from(MM), 240 * i128::from(MM)));
+
+    // A3: loses its part, goes 20 mm right -> paper X 260, Y 240, rework MoveDevice X 240 → X 260.
+    e.execute(&ew_commands::commands::SetFields {
+        kind: KindName::Device,
+        targets: vec![DEV_K1.cast()],
+        path: "parts".into(),
+        value: serde_json::json!([]),
+        copies: Vec::new(),
+    })
+    .unwrap();
+    e.execute(&ShiftThings {
+        things: vec![pl.cast()],
+        by: Pt2::new(Nm(20 * MM), Nm::ZERO),
+    })
+    .unwrap();
+    let a3_centre = centre_of(&e, pl);
+    let rework_a3 = ew_derive::rework(&Q::new(&base_a3), &Q::new(e.model()));
+    let moves_a3: Vec<_> = rework_a3
+        .iter()
+        .filter(|i| i.action == A::MoveDevice)
+        .map(|i| ew_derive::text::rework_changes(&i.changes).english())
+        .collect();
+
+    // Undo back to base_a3, then A5: own part without a size at (240, 240), size 60 × 40 typed later in Parts.
+    e.undo(&Origin::Gui).unwrap();
+    e.undo(&Origin::Gui).unwrap();
+    e.execute(&ew_commands::commands::SetFields {
+        kind: KindName::Device,
+        targets: vec![DEV_K1.cast()],
+        path: "parts".into(),
+        value: serde_json::json!([{"part": {"copy": p_nosize_id.to_string()}, "qty": "1"}]),
+        copies: Vec::new(),
+    })
+    .unwrap();
+    // Put at (240, 240) directly so base_a5 has centre (240, 240) regardless of step 1.
+    e.execute(&MovePlacement {
+        placement: pl,
+        carrier: Some(PlaceOnParam::Surface(surface)),
+        part: None,
+        added: None,
+        pose: Pose3 {
+            t: [Nm(240 * MM), Nm(240 * MM), Nm::ZERO],
+            q: Quat9::IDENTITY,
+        },
+        mode: None,
+    })
+    .unwrap();
+    let base_a5 = e.model().clone();
+    assert_eq!(centre_of(&e, pl), (240 * i128::from(MM), 240 * i128::from(MM)));
+    let copy = e
+        .model()
+        .table::<LibCopy<Part>>()
+        .get(&p_nosize_id)
+        .expect("copy")
+        .as_ref()
+        .clone();
+    let mut part_val = serde_json::to_value(&copy.item).unwrap();
+    part_val["mech"]["width"] = serde_json::json!(60 * MM);
+    part_val["mech"]["height"] = serde_json::json!(40 * MM);
+    let preview = e
+        .preview(&EditPartCopy {
+            copy: p_nosize_id,
+            part: part_val,
+            copies: Vec::new(),
+            redraw: Vec::new(),
+        })
+        .unwrap();
+    e.commit(preview).unwrap();
+    let a5_centre = centre_of(&e, pl);
+    let rework_a5 = ew_derive::rework(&Q::new(&base_a5), &Q::new(e.model()));
+    let moves_a5: Vec<_> = rework_a5
+        .iter()
+        .filter(|i| i.action == A::MoveDevice)
+        .map(|i| ew_derive::text::rework_changes(&i.changes).english())
+        .collect();
+    assert_eq!(
+        (a3_centre, moves_a3, a5_centre, moves_a5),
+        (
+            (260 * i128::from(MM), 240 * i128::from(MM)),
+            vec!["take off part DEV; Mounting plate of +J-E-2416 · X 240, Y 240 → X 260, Y 240 mm from its bottom-left corner".to_owned()],
+            (240 * i128::from(MM), 240 * i128::from(MM)),
+            Vec::<String>::new(),
+        ),
+        "A3 and A5"
+    );
+
+    // A1 (loses part, stays) and A2 (placed without a part, then part chosen) both keep centre (240, 240),
+    // including when turned 90° on the face, and Undo puts the exact stored corner back.
+    let turned_pose = Pose3 {
+        t: [Nm(260 * MM), Nm(210 * MM), Nm::ZERO],
+        q: ew_derive::layout::Quarter::new(1).quat(),
+    };
+    e.execute(&MovePlacement {
+        placement: pl,
+        carrier: Some(PlaceOnParam::Surface(surface)),
+        part: None,
+        added: None,
+        pose: turned_pose,
+        mode: None,
+    })
+    .unwrap();
+    assert_eq!(centre_of(&e, pl), (240 * i128::from(MM), 240 * i128::from(MM)));
+    e.execute(&ew_commands::commands::SetFields {
+        kind: KindName::Device,
+        targets: vec![DEV_K1.cast()],
+        path: "parts".into(),
+        value: serde_json::json!([]),
+        copies: Vec::new(),
+    })
+    .unwrap();
+    assert_eq!(centre_of(&e, pl), (240 * i128::from(MM), 240 * i128::from(MM)));
+    assert_eq!(
+        get(&e, pl).unwrap().pose.t,
+        [Nm(240 * MM), Nm(240 * MM), Nm::ZERO]
+    );
+    // Re-assigning the 60 × 40 part restores the turned corner so the middle stays (240, 240).
+    e.execute(&AssignPart {
+        devices: vec![DEV_K1],
+        part: p_60_id,
+        copies: Vec::new(),
+        mode: AssignModeParam::ReplaceAll,
+        from: None,
+        added: None,
+        qty: None,
+        variant: None,
+        on_rail: Default::default(),
+        take_off: Vec::new(),
+    })
+    .unwrap();
+    assert_eq!(centre_of(&e, pl), (240 * i128::from(MM), 240 * i128::from(MM)));
+    assert_eq!(get(&e, pl).unwrap().pose, turned_pose);
+    e.undo(&Origin::Gui).unwrap();
+    assert_eq!(
+        get(&e, pl).unwrap().pose.t,
+        [Nm(240 * MM), Nm(240 * MM), Nm::ZERO]
+    );
 }

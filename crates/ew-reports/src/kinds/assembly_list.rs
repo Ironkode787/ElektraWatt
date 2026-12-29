@@ -397,8 +397,10 @@ fn rail_block(q: &Q, set: &mut RowSet, r: &RailAssembly, folio: &str) {
         put(&columns, &mut cells, "width", width);
         // Without a width the interval is the page's placeholder: only its centre is where the device stands.
         let position = if item.unknown {
-            let centre = mm_tenth_short(item.from + (item.to - item.from) / 2);
-            measured_cell(q, &text!("cell-centre-at", centre))
+            measured_cell(
+                q,
+                &ew_derive::text::centre_at(item.from + (item.to - item.from) / 2),
+            )
         } else {
             from_to(q, item.from, item.to)
         };
