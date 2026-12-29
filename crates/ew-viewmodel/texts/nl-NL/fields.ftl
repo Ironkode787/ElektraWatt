@@ -588,6 +588,7 @@ field-word-earthing = Aarding
 field-word-edited = Opgeslagen
 field-word-embedded = Ingebed
 field-word-empty = Leeg
+field-word-ends = Einden
 field-word-env = Omgeving
 field-word-exclude = Uitsluiten
 field-word-field-side = Veldzijde
@@ -665,6 +666,7 @@ field-word-parties = Personen en organisaties
 field-word-path = Pad
 field-word-personal-data = Persoonsgegevens
 field-word-phases = Fasen
+field-word-pin = Aansluiting
 field-word-pin-map = Aansluitingstoewijzing
 field-word-plc-module = PLC-module
 field-word-plc-station = PLC-station
@@ -1724,6 +1726,7 @@ field-word-configs-item = Configuratie
 field-word-connections-item = Verbinding
 field-word-cp-overrides-item = Aanpassing aansluitpunt
 field-word-covers-item = Opgenomen apparaat
+field-word-ends-item = Einde
 field-word-entries-item = Bevinding
 field-word-exclude-item = Weggelaten rij
 field-word-fields-item = Veld
@@ -1758,6 +1761,7 @@ field-word-usable-item = Punt
 field-word-user-prop-defs-item = Eigen veld
 field-word-user-props-item = Eigen veld
 field-word-waivers-ack-item = Erkende vrijstelling
+field-word-wires-item = Draad
 
 # De uitleg bij de rijen die de layout van haar records maakt (een plaatsing, een drager, een montagevlak, een gat): de tooltip van
 # het label van de rij en zijn regel in het eigenschappenoverzicht.

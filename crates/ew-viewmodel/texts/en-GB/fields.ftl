@@ -597,6 +597,7 @@ field-word-earthing = Earthing
 field-word-edited = Saved
 field-word-embedded = Embedded
 field-word-empty = Empty
+field-word-ends = Ends
 field-word-env = Environment
 field-word-exclude = Exclude
 field-word-field-side = Field side
@@ -674,6 +675,7 @@ field-word-parties = Parties
 field-word-path = Path
 field-word-personal-data = Personal data
 field-word-phases = Phases
+field-word-pin = Pin
 field-word-pin-map = Pin map
 field-word-plc-module = PLC module
 field-word-plc-station = PLC station
@@ -1735,6 +1737,7 @@ field-word-configs-item = Configuration
 field-word-connections-item = Connection
 field-word-cp-overrides-item = Connection point change
 field-word-covers-item = Covered device
+field-word-ends-item = End
 field-word-entries-item = Finding
 field-word-exclude-item = Left-out row
 field-word-fields-item = Field
@@ -1769,6 +1772,7 @@ field-word-usable-item = Point
 field-word-user-prop-defs-item = Custom field
 field-word-user-props-item = Custom field
 field-word-waivers-ack-item = Acknowledged waiver
+field-word-wires-item = Wire
 
 # The explanations of the rows the layout makes of its records (a placement, a carrier, a mounting surface, a hole): the tooltip of the
 # row's label and its entry in the properties reference.
