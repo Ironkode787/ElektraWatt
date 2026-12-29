@@ -26,6 +26,7 @@
 
 use std::fmt;
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -54,7 +55,7 @@ pub const MAX_LOGO_BYTES: usize = 512 * 1024;
 pub const COMPANY_MEMBER: &str = "ew.company";
 
 /// The encoding of an asset.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum AssetFormat {
     /// SVG, drawn as vectors by EW's own pipeline and never executed.
@@ -129,6 +130,11 @@ impl AssetFormat {
     pub const fn is_image(self) -> bool {
         matches!(self, AssetFormat::Svg | AssetFormat::Png | AssetFormat::Jpeg)
     }
+
+    /// Whether the format is a part document (PDF, PNG, JPEG; doc 07 §2.2, §3.6).
+    pub const fn is_document(self) -> bool {
+        matches!(self, AssetFormat::Pdf | AssetFormat::Png | AssetFormat::Jpeg)
+    }
 }
 
 /// The largest embedded underlay source (a PDF or a DXF): 64 MiB.
@@ -143,7 +149,7 @@ pub const MAX_TYPEFACE_BYTES: usize = 2_560 * 1024;
 /// How a record names an asset: its content hash, its encoding and, when known, its intrinsic size (width and
 /// height in pixels or SVG user units; only their ratio is used). Encoded as
 /// `{"sha256": "sha256:<64 hex>", "format": "svg", "size": [w, h]}`, `size` absent when unknown.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Serialize, Deserialize, JsonSchema)]
 pub struct AssetRef {
     /// SHA-256 of the file's bytes.
     pub sha256: Sha256,

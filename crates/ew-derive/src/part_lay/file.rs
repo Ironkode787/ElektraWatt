@@ -750,10 +750,14 @@ impl Lay<'_> {
             let now = AsRead {
                 pieces: remembers,
                 pins,
+                documents: was.documents,
                 extra: was.extra,
             };
-            part.as_read =
-                (!now.pieces.is_empty() || !now.pins.is_empty() || !now.extra.is_empty()).then_some(now);
+            part.as_read = (!now.pieces.is_empty()
+                || !now.pins.is_empty()
+                || !now.documents.is_empty()
+                || !now.extra.is_empty())
+            .then_some(now);
         }
         // As the file numbers its pieces.
         if let Some(n) = box_at {

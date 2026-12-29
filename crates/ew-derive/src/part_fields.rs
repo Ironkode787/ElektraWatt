@@ -29,6 +29,8 @@ pub use pneumatic::{Pieces, PneuKind, acting_drawn, is_fluid, pneumatic_kind, so
 pub enum Group {
     /// The maker, the number, the kind, the description.
     Identity,
+    /// Datasheets, manuals, drawings and web addresses of the part.
+    Documents,
     /// How it is drawn on a schematic page: its pieces, its pins, its box.
     Schematic,
     /// The clamps of its pins.
@@ -76,6 +78,7 @@ impl Group {
     pub fn word(self) -> &'static str {
         match self {
             Group::Identity => key!("part-group-identity"),
+            Group::Documents => key!("part-group-documents"),
             Group::Schematic => key!("part-group-schematic"),
             Group::Cabinet => key!("part-group-cabinet"),
             Group::Connections => key!("part-group-connections"),
@@ -103,6 +106,7 @@ impl Group {
     pub fn name(self) -> &'static str {
         match self {
             Group::Identity => "identity",
+            Group::Documents => "documents",
             Group::Schematic => "schematic",
             Group::Cabinet => "cabinet",
             Group::Connections => "connections",
@@ -366,6 +370,8 @@ fn leaves_out(kind: Option<PneuKind>, group: Group, p: &Part, pieces: &Pieces) -
 pub enum Form {
     /// The maker, typed by name and offered from the makers known.
     Maker,
+    /// The part's documents (files and web addresses).
+    Documents,
     /// Drawn as: the pieces with their pins and symbols.
     Pieces,
     /// The pins, and a terminal's levels and clamps.

@@ -15,6 +15,7 @@ const LIST: &[Reader] = &[r(Ft::PartsList, Printed, key!("part-says-printed-list
 // The order number is no lack: the order list prints the maker and the part number beside it, by which a buyer orders.
 const ORDER: &[Reader] = &[r(Ft::PartsList, Printed, key!("part-says-order-number"))];
 const IDENTITY: &[Reader] = &[r(Ft::PartsList, Refused, key!("part-says-identity"))];
+const DOCUMENTS: &[Reader] = &[r(Ft::PartCard, Printed, key!("part-says-documents"))];
 const ABOUT: &[Reader] = &[r(Ft::About, Printed, key!("part-says-about"))];
 const PIECES: &[Reader] = &[r(Ft::Placing, Refused, key!("part-says-pieces"))];
 // A part that is not drawn on a schematic page (an end plate, a bridge, a plug) has its pins for its clamps alone.
@@ -283,6 +284,55 @@ pub static PART_FIELDS: &[PartField] = &[
         Has::Every,
         Field,
         LIST,
+    ),
+    // Documents
+    f(
+        "documents[].title",
+        key!("part-field-documents-title"),
+        G::Documents,
+        Has::Every,
+        F(Form::Documents),
+        DOCUMENTS,
+    ),
+    f(
+        "documents[].kind",
+        key!("part-field-documents-kind"),
+        G::Documents,
+        Has::Every,
+        F(Form::Documents),
+        DOCUMENTS,
+    ),
+    f(
+        "documents[].file.sha256",
+        key!("part-field-documents-file-sha256"),
+        G::Documents,
+        Has::Every,
+        F(Form::Documents),
+        DOCUMENTS,
+    ),
+    f(
+        "documents[].file.format",
+        key!("part-field-documents-file-format"),
+        G::Documents,
+        Has::Every,
+        F(Form::Documents),
+        DOCUMENTS,
+    ),
+    f(
+        "documents[].file.size",
+        key!("part-field-documents-file-size"),
+        G::Documents,
+        Has::Every,
+        F(Form::Documents),
+        DOCUMENTS,
+    ),
+    f(
+        "documents[].url",
+        key!("part-field-documents-url"),
+        G::Documents,
+        Has::Every,
+        F(Form::Documents),
+        DOCUMENTS,
     ),
     // On the schematic
     f(

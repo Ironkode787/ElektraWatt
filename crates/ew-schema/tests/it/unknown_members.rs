@@ -170,14 +170,14 @@ const REFUSES: &str = "\
     symbol/graphics/rect/stroke/pen symbol/grid symbol/name symbol/text_slots/kind waiver/reason";
 
 /// The objects that take an unknown member and lose it: the forms of a choice written with their members in place (a
-/// hole, a valve's path, an actuator, a change of the medium) and a message kind inside another have no place for one. An
-/// entry goes when its form has.
+/// hole, a valve's path, an actuator, a change of the medium), a `Copy` asset reference (`part/documents/file`), and a
+/// message kind inside another have no place for one. An entry goes when its form has.
 const LOSES: &str = "\
     fndef/valve_model/sections/actuation/actuator/manual_override \
     fndef/valve_model/sections/actuation/actuator/pilot \
     fndef/valve_model/sections/actuation/actuator/solenoid \
     fndef/valve_model/sections/positions/paths/flow fndef/valve_model/sections/positions/paths/open \
-    import_run/entries/args/reason part/sections/fluid/transform/ejector \
+    import_run/entries/args/reason part/documents/file part/sections/fluid/transform/ejector \
     part/sections/fluid/transform/regulator surface_feature/hole/rect surface_feature/hole/round";
 
 fn examples() -> Vec<(String, bool)> {

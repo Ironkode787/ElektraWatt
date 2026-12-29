@@ -231,6 +231,7 @@ pub fn taken(p: &Part, defs: Defs<'_>) -> Option<AsRead> {
             .filter(|c| !pieces.iter().any(|x| x.has(c.idx)))
             .map(|c| c.designation.clone())
             .collect(),
+        documents: Vec::new(),
         extra: Default::default(),
     };
     (!out.pieces.is_empty() || !out.pins.is_empty()).then_some(out)

@@ -1820,6 +1820,7 @@ open_enum!(
     FrontShape,
     AccessoryPer,
     AlternativeKind,
+    DocumentKind,
     FormKind,
     Counting,
     Overflow,

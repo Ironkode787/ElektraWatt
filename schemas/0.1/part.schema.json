@@ -108,6 +108,13 @@
       "additionalProperties": true,
       "description": "What a part took from the readings of a maker's file ([`Part::as_read`], doc 14 §5.2.3).",
       "properties": {
+        "documents": {
+          "description": "The document files it took from a maker's file.",
+          "items": {
+            "$ref": "#/$defs/AsReadDocument"
+          },
+          "type": "array"
+        },
         "pieces": {
           "description": "The pieces it took.",
           "items": {
@@ -123,6 +130,25 @@
           "type": "array"
         }
       },
+      "type": "object"
+    },
+    "AsReadDocument": {
+      "additionalProperties": true,
+      "description": "One document file a part took from a maker's file ([`AsRead::documents`], doc 14 §5.2.3).",
+      "properties": {
+        "name": {
+          "description": "The file's name as the archive carried it.",
+          "type": "string"
+        },
+        "sha256": {
+          "$ref": "#/$defs/Sha256",
+          "description": "SHA-256 of the file's bytes as read."
+        }
+      },
+      "required": [
+        "name",
+        "sha256"
+      ],
       "type": "object"
     },
     "AsReadPiece": {
@@ -143,6 +169,85 @@
       },
       "required": [
         "fndef"
+      ],
+      "type": "object"
+    },
+    "AssetFormat": {
+      "description": "The encoding of an asset.",
+      "oneOf": [
+        {
+          "const": "svg",
+          "description": "SVG, drawn as vectors by EW's own pipeline and never executed.",
+          "type": "string"
+        },
+        {
+          "const": "png",
+          "description": "PNG; prints rasterised (D-07).",
+          "type": "string"
+        },
+        {
+          "const": "jpeg",
+          "description": "JPEG; prints rasterised.",
+          "type": "string"
+        },
+        {
+          "const": "pdf",
+          "description": "A PDF, the embedded source of an underlay (never an image).",
+          "type": "string"
+        },
+        {
+          "const": "dxf",
+          "description": "A DXF drawing, the embedded source of an underlay (never an image).",
+          "type": "string"
+        },
+        {
+          "const": "ttf",
+          "description": "A font of one typeface with TrueType outlines (or an sfnt of version `true`): the project's typeface (doc 09\n§4.8; never an image).",
+          "type": "string"
+        },
+        {
+          "const": "otf",
+          "description": "A font of one typeface with PostScript outlines (`OTTO`): the project's typeface (never an image).",
+          "type": "string"
+        }
+      ]
+    },
+    "AssetRef": {
+      "description": "How a record names an asset: its content hash, its encoding and, when known, its intrinsic size (width and\nheight in pixels or SVG user units; only their ratio is used). Encoded as\n`{\"sha256\": \"sha256:<64 hex>\", \"format\": \"svg\", \"size\": [w, h]}`, `size` absent when unknown.",
+      "properties": {
+        "format": {
+          "$ref": "#/$defs/AssetFormat",
+          "description": "The encoding."
+        },
+        "sha256": {
+          "$ref": "#/$defs/Sha256",
+          "description": "SHA-256 of the file's bytes."
+        },
+        "size": {
+          "description": "The intrinsic width and height, if known.",
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          ],
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "sha256",
+        "format"
       ],
       "type": "object"
     },
@@ -931,6 +1036,46 @@
         {
           "const": "left",
           "description": "Left (−x).",
+          "type": "string"
+        }
+      ]
+    },
+    "DocumentKind": {
+      "description": "What sort of document a [`PartDocument`] is (doc 07 §2.5).",
+      "oneOf": [
+        {
+          "const": "datasheet",
+          "description": "Datasheet.",
+          "type": "string"
+        },
+        {
+          "const": "manual",
+          "description": "Manual.",
+          "type": "string"
+        },
+        {
+          "const": "design_guide",
+          "description": "Design guide.",
+          "type": "string"
+        },
+        {
+          "const": "certificate",
+          "description": "Certificate.",
+          "type": "string"
+        },
+        {
+          "const": "drawing",
+          "description": "Drawing.",
+          "type": "string"
+        },
+        {
+          "const": "picture",
+          "description": "Picture.",
+          "type": "string"
+        },
+        {
+          "const": "document",
+          "description": "Any other document (the default).",
           "type": "string"
         }
       ]
@@ -2679,6 +2824,42 @@
       ],
       "type": "object"
     },
+    "PartDocument": {
+      "additionalProperties": true,
+      "description": "One document attached to a part ([`Part::documents`], doc 07 §2.5, §3.6): a title, a kind, and either a file\nkept in the library (`assets/<sha256>.<ext>`) or a web address.",
+      "properties": {
+        "file": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AssetRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A PDF, PNG or JPEG kept in the library (mutually exclusive with [`PartDocument::url`])."
+        },
+        "kind": {
+          "$ref": "#/$defs/DocumentKind",
+          "description": "What sort of document it is; default `document`."
+        },
+        "title": {
+          "description": "Title shown to the user (\"Datasheet\", \"Manual (German)\").",
+          "type": "string"
+        },
+        "url": {
+          "description": "A web address (mutually exclusive with [`PartDocument::file`]).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "type": "object"
+    },
     "PartHole": {
       "additionalProperties": true,
       "description": "One hole of a part's drilling pattern ([`MechData::holes`]): its centre in the part frame (`x` right, `y` up, from\nthe front's bottom-left corner).",
@@ -4268,6 +4449,13 @@
     "description": {
       "$ref": "#/$defs/MlText",
       "description": "A noun phrase, never ratings (D-35)."
+    },
+    "documents": {
+      "description": "Documents attached to the part (doc 07 §2.5, §3.6): datasheets, manuals, drawings and web addresses.\nAbsent when empty so hashes of parts without documents stay unchanged. An optional member without cascade\nsemantics (ADR-0011 amendment 10): an older build keeps it in `extra`.",
+      "items": {
+        "$ref": "#/$defs/PartDocument"
+      },
+      "type": "array"
     },
     "free_props": {
       "description": "Free properties, keyed by `key`.",

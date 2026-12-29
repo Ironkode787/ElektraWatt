@@ -521,6 +521,7 @@ pub(crate) fn emit(
             bus_symbol: None,
             accessory_kind,
             as_read: None,
+            documents: Vec::new(),
             extra: Default::default(),
         };
         let item_id = record_id::<LibItem>("parts", &key);

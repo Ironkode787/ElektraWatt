@@ -114,7 +114,8 @@ mod waiver;
 pub use asset::{
     AssetError, AssetFormat, AssetRef, COMPANY_MEMBER, MAX_LOGO_BYTES, MAX_RASTER_BYTES, MAX_RASTER_PIXELS,
     MAX_SVG_BYTES, MAX_SVG_DEPTH, MAX_SVG_NODES, MAX_SVG_NUMBER, MAX_SVG_REF_DEPTH, MAX_TYPEFACE_BYTES,
-    SvgHazard, base64_decode, base64_encode, company_logo, pixel_limit, sha256_mentions, sniff, svg_hazard,
+    MAX_UNDERLAY_BYTES, SvgHazard, base64_decode, base64_encode, company_logo, pixel_limit, sha256_mentions,
+    sniff, svg_hazard,
 };
 pub use bus::{
     AddrValue, BusMedium, BusPort, BusRate, BusSection, BusSystem, EtherCatAddress, IoLinkDevice, LogicalNet,
@@ -152,20 +153,21 @@ pub use layout::{
 pub use library::STOCK_KINDS;
 pub use library::{
     AccessoryPer, Actuation, Actuator, Align, AlternativeKind, AlternativeRef, AnchorPolicy, ArcPrim,
-    Arrangement, AsRead, AsReadPiece, CategoryKey, CirclePrim, ClampKey, ClampType, Clearance, Colour,
-    Confidence, Configured, ConfiguredComponent, ContactKind, Counting, CpData, CpDef, Dash, DataArea,
-    Deprecation, Dir4, Discipline, EXTRA_SHOW_GRID, EllipsePrim, ExtraVariant, ExtraVariantKind,
-    FluidPortRole, FnDef, FnFlags, FormCell, FormDef, FormKind, FrameColumns, FrameGrid, FrameRows, FreeProp,
-    FrontShape, HOUSE_ROW_HEIGHT, HOUSE_ROWS_PER_PAGE, ImagePrim, InternalKind, InternalLinkDef, ItemMeta,
-    ItemStatus, LibCopy, LibItem, Library, LinePrim, MacroDef, MacroInstance, MacroKind, MacroLink,
-    MacroVariant, Manufacturer, MechData, MountKind, NamedPoint, OrderUnit, Overflow,
-    PLACEHOLDER_PART_NUMBER, Part, PartAccessory, PartBox, PartBoxPin, PartHole, PartKind, PartVariant,
-    PassThroughSpec, Pen, PinFace, PinOutput, PlaceholderGroup, PlcAllocation, PlcAllocationStart,
-    PlcAreaMnemonics, PlcMnemonics, PlcParse, PlcProfileDef, PlcProfilePin, PlcRender, PlcSizeMnemonics,
-    PolygonPrim, PolylinePrim, Primitive, RectPrim, RepType, Rgb, RowTemplate, RowTemplates, SheetSpec,
-    SheetTransform, ShrinkSpec, Side, SlotFallback, SlotKind, Stroke, SwitchPos, SymbolCp, SymbolDef,
-    TableStyle, TemplateFn, TextPrim, TextSlot, ValueSet, ValveModel, ValvePath, ValveSection, VarBinding,
-    VarDef, VarType, WrapPolicy, is_plain_semver, next_by_last_number, next_minor, next_patch, semver_core,
+    Arrangement, AsRead, AsReadDocument, AsReadPiece, CategoryKey, CirclePrim, ClampKey, ClampType,
+    Clearance, Colour, Confidence, Configured, ConfiguredComponent, ContactKind, Counting, CpData, CpDef,
+    Dash, DataArea, Deprecation, Dir4, Discipline, DocumentKind, EXTRA_SHOW_GRID, EllipsePrim, ExtraVariant,
+    ExtraVariantKind, FluidPortRole, FnDef, FnFlags, FormCell, FormDef, FormKind, FrameColumns, FrameGrid,
+    FrameRows, FreeProp, FrontShape, HOUSE_ROW_HEIGHT, HOUSE_ROWS_PER_PAGE, ImagePrim, InternalKind,
+    InternalLinkDef, ItemMeta, ItemStatus, LibCopy, LibItem, Library, LinePrim, MacroDef, MacroInstance,
+    MacroKind, MacroLink, MacroVariant, Manufacturer, MechData, MountKind, NamedPoint, OrderUnit, Overflow,
+    PLACEHOLDER_PART_NUMBER, Part, PartAccessory, PartBox, PartBoxPin, PartDocument, PartHole, PartKind,
+    PartVariant, PassThroughSpec, Pen, PinFace, PinOutput, PlaceholderGroup, PlcAllocation,
+    PlcAllocationStart, PlcAreaMnemonics, PlcMnemonics, PlcParse, PlcProfileDef, PlcProfilePin, PlcRender,
+    PlcSizeMnemonics, PolygonPrim, PolylinePrim, Primitive, RectPrim, RepType, Rgb, RowTemplate,
+    RowTemplates, SheetSpec, SheetTransform, ShrinkSpec, Side, SlotFallback, SlotKind, Stroke, SwitchPos,
+    SymbolCp, SymbolDef, TableStyle, TemplateFn, TextPrim, TextSlot, ValueSet, ValveModel, ValvePath,
+    ValveSection, VarBinding, VarDef, VarType, WrapPolicy, is_plain_semver, next_by_last_number, next_minor,
+    next_patch, semver_core,
 };
 pub use list_area::ListArea;
 pub use listed::listed_under;

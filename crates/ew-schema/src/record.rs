@@ -743,9 +743,21 @@ impl LibDocument {
         result.map(|d| (d, malformed))
     }
 
-    /// Checks that the document's serialisation has no repeated member name; see [`Record::validate`].
+    /// Checks that the document's serialisation has no repeated member name and that every part document carries
+    /// exactly one of `file` and `url`; see [`Record::validate`].
     pub fn validate(&self) -> Result<(), SchemaError> {
-        validate_written(self)
+        validate_written(self)?;
+        if let LibDocument::Part(copy) = self {
+            for (i, doc) in copy.item.documents.iter().enumerate() {
+                if doc.file.is_some() == doc.url.is_some() {
+                    return Err(SchemaError::Invalid {
+                        path: format!("/documents/{i}"),
+                        message: "a part document needs exactly one of `file` and `url`".into(),
+                    });
+                }
+            }
+        }
+        Ok(())
     }
 
     fn read(value: Value) -> Result<LibDocument, SchemaError> {

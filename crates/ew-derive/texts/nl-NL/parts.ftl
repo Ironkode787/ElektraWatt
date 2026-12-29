@@ -6,6 +6,7 @@
 ## De groepen van het blad van een artikel
 
 part-group-identity = Identiteit
+part-group-documents = Documenten
 part-group-schematic = Op het schema
 part-group-cabinet = In de kast
 part-group-connections = Aansluitpunten
@@ -54,6 +55,21 @@ part-field-category-in = categorie
 part-field-unit = Verkoopeenheid
     .was = Verkocht per
 part-field-unit-in = verkoopeenheid
+
+## Documenten
+
+part-field-documents-title = Titel
+part-field-documents-title-in = titel
+part-field-documents-kind = Soort
+part-field-documents-kind-in = soort
+part-field-documents-file-sha256 = Bestandshash
+part-field-documents-file-sha256-in = bestandshash
+part-field-documents-file-format = Bestandsformaat
+part-field-documents-file-format-in = bestandsformaat
+part-field-documents-file-size = Afbeeldingsgrootte
+part-field-documents-file-size-in = afbeeldingsgrootte
+part-field-documents-url = Webadres
+part-field-documents-url-in = webadres
 
 ## Over
 
@@ -607,6 +623,7 @@ part-says-duct-size = Zonder { $p0 } wordt de kabelgoot getekend op de maat uit 
 part-says-depth = Zonder diepte wordt de ruimte die het artikel achter een deur of een wand nodig heeft, niet getekend.
 part-says-mount = Zonder montagewijze kan de layout niet controleren of het artikel op een rail past.
 part-says-mass = Afgedrukt op de artikelkaart.
+part-says-documents = Getoond op de artikelkaart en het artikelblad, zodat u het met één klik kunt openen.
 part-says-clearance = Vrij gehouden naast het artikel in de layout.
 part-says-rail-line = Waar het op zijn rail klikt.
 part-says-front = Hoe zijn voorkant op een deur of een wand wordt getekend.

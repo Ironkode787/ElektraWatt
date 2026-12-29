@@ -212,6 +212,12 @@ fn what_a_newer_format_adds_is_kept_as_it_stands() {
             ),
             2,
         ),
+        (
+            part(
+                r#""as_read":{"documents":[{"name":"doc.pdf","sha256":"@HASH","zz_meta":1}]},"documents":[{"title":"Guide","kind":"wiring_diagram","url":"https://example.invalid/g","zz_lang":"de"}]"#,
+            ),
+            3,
+        ),
         // the bus: the section is written after the typed ones and before the unknown ones
         (
             part(
@@ -349,6 +355,14 @@ fn a_default_and_an_empty_member_are_not_written() {
             part(r#""sections":{"plc":{"role":"module"}}"#),
         ),
         (
+            part(r#""as_read":{"documents":[]},"documents":[]"#),
+            part(r#""as_read":{}"#),
+        ),
+        (
+            part(r#""documents":[{"title":"Note","kind":"document","url":"https://example.invalid/n"}]"#),
+            part(r#""documents":[{"title":"Note","url":"https://example.invalid/n"}]"#),
+        ),
+        (
             project(
                 r#"{"text_styles":{},"workshop":{"fixing":"tapped","stock":[],"cut_increment":5000000}}"#,
             ),
@@ -429,6 +443,20 @@ fn a_line_without_a_required_member_is_refused() {
             "text_styles".to_owned(),
         ),
         (styles(r#"{"marker":{"size":1.5}}"#), "float".to_owned()),
+        (
+            part(r#""documents":[{"url":"https://example.invalid/x"}]"#),
+            missing("title"),
+        ),
+        (
+            part(r#""documents":[{"title":"Empty"}]"#),
+            "exactly one of `file` and `url`".to_owned(),
+        ),
+        (
+            part(
+                r#""documents":[{"title":"Both","file":{"sha256":"@HASH","format":"pdf"},"url":"https://example.invalid/x"}]"#,
+            ),
+            "exactly one of `file` and `url`".to_owned(),
+        ),
     ] {
         let refusal = read(&line).expect_err(&line).to_string();
         assert!(refusal.contains(&says), "{refusal}: {line}");

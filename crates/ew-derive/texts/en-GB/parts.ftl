@@ -8,6 +8,7 @@
 ## The groups of a part's sheet, in its order
 
 part-group-identity = Identity
+part-group-documents = Documents
 part-group-schematic = On the schematic
 part-group-cabinet = In the cabinet
 part-group-connections = Connection points
@@ -54,6 +55,21 @@ part-field-category-in = category
 part-field-unit = Sales unit
     .was = Sold by
 part-field-unit-in = sales unit
+
+## Documents
+
+part-field-documents-title = Title
+part-field-documents-title-in = title
+part-field-documents-kind = Kind
+part-field-documents-kind-in = kind
+part-field-documents-file-sha256 = File hash
+part-field-documents-file-sha256-in = file hash
+part-field-documents-file-format = File format
+part-field-documents-file-format-in = file format
+part-field-documents-file-size = Image size
+part-field-documents-file-size-in = image size
+part-field-documents-url = Web address
+part-field-documents-url-in = web address
 
 ## About
 
@@ -605,6 +621,7 @@ part-says-duct-size = Without { $p0 }, the duct is drawn at the size in the Draw
 part-says-depth = Without a depth, the space the part needs behind a door or a wall is not drawn.
 part-says-mount = Without a mounting method, the layout cannot check whether the part fits on a rail.
 part-says-mass = Printed on the part card.
+part-says-documents = Shown on the part card and the part sheet so you can open it with one click.
 part-says-clearance = Kept free beside it on the layout.
 part-says-rail-line = Where it clips onto its rail.
 part-says-front = How its front is drawn on a door or a wall.

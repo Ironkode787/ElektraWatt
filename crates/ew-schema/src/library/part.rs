@@ -12,10 +12,9 @@ use super::*;
 /// compact JSON in declaration order, so the order is fixed once, before the first format release, including the
 /// places of the members that are not typed yet. The MVP data levels L0 to L3 are typed: identity, technical
 /// data, CP pattern, function template, mechanical data, the cable-core, PLC and carrier
-/// sections, alternatives, the configured product and macro links. Classification (after `category`), 3D
-/// model, 3D CPs and drilling (after `mech`), accessories (before `alternatives`), variants (after
-/// `configured`), commercial, logistics and documents (after `macros`) arrive with their work packages and
-/// are kept in `extra` (or in `sections.extra`) until then.
+/// sections, accessories, alternatives, the configured product, variants, macro links and documents.
+/// Classification (after `category`), 3D model, 3D CPs and drilling (after `mech`), commercial and logistics
+/// arrive with their work packages and are kept in `extra` (or in `sections.extra`) until then.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 pub struct Part {
     /// Provenance.
@@ -111,9 +110,98 @@ pub struct Part {
     /// older build keeps it unread.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub as_read: Option<AsRead>,
+    /// Documents attached to the part (doc 07 §2.5, §3.6): datasheets, manuals, drawings and web addresses.
+    /// Absent when empty so hashes of parts without documents stay unchanged. An optional member without cascade
+    /// semantics (ADR-0011 amendment 10): an older build keeps it in `extra`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub documents: Vec<PartDocument>,
     /// Unknown members and plugin keys.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,
+}
+
+/// One document attached to a part ([`Part::documents`], doc 07 §2.5, §3.6): a title, a kind, and either a file
+/// kept in the library (`assets/<sha256>.<ext>`) or a web address.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, JsonSchema)]
+pub struct PartDocument {
+    /// Title shown to the user ("Datasheet", "Manual (German)").
+    pub title: String,
+    /// What sort of document it is; default `document`.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub kind: DocumentKind,
+    /// A PDF, PNG or JPEG kept in the library (mutually exclusive with [`PartDocument::url`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<crate::AssetRef>,
+    /// A web address (mutually exclusive with [`PartDocument::file`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    /// Unknown members.
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+impl<'de> Deserialize<'de> for PartDocument {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let Value::Object(mut map) = buffer(deserializer)? else {
+            return Err(raise(invalid("expected a part document object")));
+        };
+        let read = || -> Result<PartDocument, SchemaError> {
+            let title: String = match map.remove("title") {
+                Some(value) => de_member("title", &value)?,
+                None => return Err(invalid("missing field `title`")),
+            };
+            let kind: DocumentKind = match map.remove("kind") {
+                Some(value) => de_member("kind", &value)?,
+                None => DocumentKind::default(),
+            };
+            let file: Option<crate::AssetRef> = match map.remove("file") {
+                Some(value) => de_member("file", &value)?,
+                None => None,
+            };
+            let url: Option<String> = match map.remove("url") {
+                Some(value) => de_member("url", &value)?,
+                None => None,
+            };
+            if file.is_some() == url.is_some() {
+                return Err(invalid("a part document needs exactly one of `file` and `url`"));
+            }
+            let extra = de_extra(crate::track::ValueDe(&Value::Object(map))).map_err(|e| e.0)?;
+            Ok(PartDocument {
+                title,
+                kind,
+                file,
+                url,
+                extra,
+            })
+        };
+        read().map_err(raise)
+    }
+}
+
+/// What sort of document a [`PartDocument`] is (doc 07 §2.5).
+#[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[serde(remote = "Self")]
+#[schemars(rename = "DocumentKind")]
+pub enum DocumentKind {
+    /// Datasheet.
+    Datasheet,
+    /// Manual.
+    Manual,
+    /// Design guide.
+    DesignGuide,
+    /// Certificate.
+    Certificate,
+    /// Drawing.
+    Drawing,
+    /// Picture.
+    Picture,
+    /// Any other document (the default).
+    #[default]
+    Document,
+    /// A value of a newer format, kept verbatim.
+    #[serde(skip)]
+    Unknown(Value),
 }
 
 /// What a part took from the readings of a maker's file ([`Part::as_read`], doc 14 §5.2.3).
@@ -126,6 +214,21 @@ pub struct AsRead {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[schemars(with = "Vec<IdentS>")]
     pub pins: Vec<Ident>,
+    /// The document files it took from a maker's file.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub documents: Vec<AsReadDocument>,
+    /// Unknown members.
+    #[serde(flatten, deserialize_with = "de_extra")]
+    pub extra: Extra,
+}
+
+/// One document file a part took from a maker's file ([`AsRead::documents`], doc 14 §5.2.3).
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+pub struct AsReadDocument {
+    /// The file's name as the archive carried it.
+    pub name: String,
+    /// SHA-256 of the file's bytes as read.
+    pub sha256: Sha256,
     /// Unknown members.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,
