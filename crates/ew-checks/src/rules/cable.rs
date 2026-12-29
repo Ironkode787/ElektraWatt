@@ -14,8 +14,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ew_derive::{
     CpRef, DeviceTag, DrawnPageOrder, EndKind, FunctionCps, IpInfoOf, Member, PageRef, PhysicalWire,
-    PhysicalWiresOf, PotentialPartition, Q, SettingsMember, WireNumbers, company_codes, csa_short_of,
-    csa_with_unit, potential_id_at, required_rating,
+    PhysicalWiresOf, PotentialPartition, Q, SettingsMember, WireNumbers, WirePropsOf, company_codes,
+    csa_short_of, csa_with_unit, potential_id_at, required_rating,
 };
 use ew_ids::Id;
 use ew_mltext::natural_cmp;
@@ -1013,7 +1013,7 @@ impl Rule for PreAssembledByTheMetre {
 // ---------------------------------------------------------------------------------------------------------
 // EW-POT-024
 
-/// EW-POT-024 "Cable cores below their protection" (doc 15 §4.3): safety, o r, warning, cable.
+/// EW-POT-024 "Cable cores too small or without a cross-section" (doc 15 §4.3): safety, o r, warning, cable.
 pub const CORES_BELOW_PROTECTION: RuleMeta = RuleMeta {
     id: "EW-POT-024",
     message: key!("rule-ew-pot-024"),
@@ -1026,16 +1026,19 @@ pub const CORES_BELOW_PROTECTION: RuleMeta = RuleMeta {
     supersedes: &[],
 };
 
-/// What a core falls short of: its size, the size needed, the current and the device that protects its wire.
-type Shortfall = (Csa, Csa, Dec3, ew_derive::Protector);
+/// What a core falls short of: its effective size (`None` where none is given), the size needed, the current and the
+/// device that protects its wire.
+type Shortfall = (Option<Csa>, Csa, Dec3, ew_derive::Protector);
 
-/// EW-POT-024: a cable with a core whose cross-section is below what the rating of the device that protects its wire
-/// needs by the current table, read as EW-POT-022 reads a wire's size set by hand (`required_rating`, `csa_short_of`): a
-/// core takes its size from the cable a person chose, not from the rating, so nothing else says it is too small. One
-/// finding per cable, on the core that falls furthest short (the first in printed order of equal ones), whatever the
-/// number of its cores and their potentials; it names every core that is as thin behind the same device, a PE core
-/// alone too. A core without a wire, without a cross-section or without a rated device
-/// before it is not judged, nor is the shield. Its fix opens the choice of the cable's part, whose cores come with it.
+/// EW-POT-024: a cable with a core whose effective cross-section (`WirePropsOf`) is below what the rating of the device
+/// that protects its wire needs by the current table, or missing above the table's first row, read as EW-POT-022 reads a
+/// wire's size set by hand (`required_rating`, `csa_short_of`): a core takes its size from the cable a person chose, not
+/// from the rating, so nothing else says it is too small or unchecked. One finding per cable, on the core that falls
+/// furthest short (the first in printed order of equal ones), whatever the number of its cores and their potentials; it
+/// names every core that matches behind the same device, a PE core alone too. A core without a wire or without a rated
+/// device before it is not judged, nor is the shield. For a missing size the discriminator is `csa_unknown`, so waiving
+/// it does not hide a thin core later; with a part it points to `sections.cable_cores[].csa` for Edit part… (no quick
+/// fix), without a part its fix opens `part.choose`. A sized core that is too small uses `csa` and `part.choose`.
 #[derive(Clone, Copy, Debug)]
 pub struct CoresBelowProtection;
 
@@ -1048,15 +1051,12 @@ impl Rule for CoresBelowProtection {
         let Scope::Cable(cable) = *scope else {
             return Vec::new();
         };
-        let sized: Vec<(Id<Conductor>, String, Csa, Dec3)> = (conductors_of(q, cable).into_iter())
+        let cores: Vec<(Id<Conductor>, String)> = (conductors_of(q, cable).into_iter())
             .filter(|(_, c)| !c.shield)
-            .filter_map(|(id, c)| {
-                let area = c.csa.as_ref()?.area_mm2()?;
-                Some((id, c.core.to_string(), c.csa?, area))
-            })
+            .map(|(id, c)| (id, c.core.to_string()))
             .collect();
         let mut short: Vec<(String, Shortfall)> = Vec::new();
-        for (core, name, csa, area) in sized {
+        for (core, name) in cores {
             for w in wires_of_core(q, core).into_keys() {
                 let potential = (q.connections().get(w))
                     .and_then(|c| [&c.a, &c.b].into_iter().find_map(EndpointKey::of))
@@ -1069,10 +1069,22 @@ impl Rule for CoresBelowProtection {
                 let Some(ew_derive::Protection { current, by, .. }) = required_rating(q, p, wire) else {
                     continue;
                 };
+                let csa = q
+                    .get::<WirePropsOf>(p)
+                    .wires
+                    .get(&w)
+                    .and_then(|props| props.csa.as_ref().map(|c| c.value.clone()));
+                let area = match &csa {
+                    Some(c) => match c.area_mm2() {
+                        Some(a) => a,
+                        None => continue,
+                    },
+                    None => Dec3::ZERO,
+                };
                 let Some(needed) = csa_short_of(area, current) else {
                     continue;
                 };
-                short.push((name.clone(), (csa.clone(), needed, current, by)));
+                short.push((name.clone(), (csa, needed, current, by)));
             }
         }
         let mut worst: Option<&Shortfall> = None;
@@ -1090,24 +1102,44 @@ impl Rule for CoresBelowProtection {
         cores.dedup();
         let (size, needed, current, by) = worst;
         let tag = device_tag(q, cable);
-        let finding = Finding::new(
+        let (disc, form) = if size.is_some() {
+            ("csa", "small")
+        } else {
+            ("csa_unknown", "unknown")
+        };
+        let mut finding = Finding::new(
             &CORES_BELOW_PROTECTION,
             [Target::new(Kind::Device, cable)],
-            "csa",
+            disc,
             tag.clone(),
         )
+        .arg("form", form)
         .arg("cable", tag)
         .arg("count", if cores.len() == 1 { "one" } else { "many" })
         .arg("cores", and_listed(cores))
-        .arg("size", csa_with_unit(size).unwrap_or_default())
         .arg("needed", csa_with_unit(needed).unwrap_or_default())
         .arg("current", current.to_string())
-        .arg("device", by.words(q))
-        .with_fix(QuickFix {
-            label: text!("fix-choose-part"),
-            command: "part.choose".to_owned(),
-            params: serde_json::json!({ "cable": cable.to_string() }),
-        });
+        .arg("device", by.words(q));
+        if let Some(size) = size {
+            finding = finding
+                .arg("size", csa_with_unit(size).unwrap_or_default())
+                .with_fix(QuickFix {
+                    label: text!("fix-choose-part"),
+                    command: "part.choose".to_owned(),
+                    params: serde_json::json!({ "cable": cable.to_string() }),
+                });
+        } else if let Some(use_part) = q.devices().get(cable).and_then(|d| d.own_part()) {
+            finding = finding.lacking(Some(ew_derive::part_fields::PartLack {
+                copy: use_part.part.copy,
+                field: "sections.cable_cores[].csa",
+            }));
+        } else {
+            finding = finding.with_fix(QuickFix {
+                label: text!("fix-choose-part"),
+                command: "part.choose".to_owned(),
+                params: serde_json::json!({ "cable": cable.to_string() }),
+            });
+        }
         vec![finding]
     }
 }

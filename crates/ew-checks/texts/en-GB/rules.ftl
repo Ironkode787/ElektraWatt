@@ -1459,12 +1459,18 @@ rule-ew-pot-023 = No supply is connected to { $devices }{ $more ->
     .title = No supply
     .hint = Right-click the terminals that feed the device and choose Mark incoming supply…, or place the supply with Draw ▸ Supply….
 
-rule-ew-pot-024 = Cable { $cable } has { $count ->
-        [one] core { $cores }
-       *[many] cores { $cores }
-    } of { DECIMAL($size) }, below the { DECIMAL($needed) } required for the { DECIMAL($current) } A rating of { $device } (IEC 60204-1 Table 6, method B2). Choose a cable with larger cores, or protect it with a device with a lower rating.
-    .title = Cable cores too small for the protection
-    .hint = Choose another part for the cable, or protect it with a device with a lower rating. If the cable has no part, use Cable… to enter a larger size.
+rule-ew-pot-024 = { $form ->
+        [unknown] Cable { $cable } has no cross-section for { $count ->
+            [one] core { $cores }
+           *[many] cores { $cores }
+        }, so it is not checked against the { DECIMAL($current) } A rating of { $device }. That rating needs { DECIMAL($needed) } (IEC 60204-1 Table 6, method B2). Enter the cross-section of the cores in Parts, or choose another cable.
+       *[small] Cable { $cable } has { $count ->
+            [one] core { $cores }
+           *[many] cores { $cores }
+        } of { DECIMAL($size) }, below the { DECIMAL($needed) } required for the { DECIMAL($current) } A rating of { $device } (IEC 60204-1 Table 6, method B2). Choose a cable with larger cores, or protect it with a device with a lower rating.
+    }
+    .title = Cable cores too small or without a cross-section
+    .hint = Choose another part for the cable, or protect it with a device with a lower rating. If the cable has no part, use Cable… to enter a larger size. If the cores have no cross-section, enter it in Parts.
 
 rule-ew-pot-025 = { $protection ->
         [unrated] { $origin } has no rated current, so the size of { $count ->
