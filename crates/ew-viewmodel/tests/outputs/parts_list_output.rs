@@ -168,3 +168,52 @@ fn parts_list_fits_the_page_selects_its_row_and_dismisses_the_export_toast() {
     // of the sample has a part, so no toast says one is unlisted (`parts_unlisted`).
     assert_eq!(toasts(&shell), ["edit"]);
 }
+
+/// FT-3098: right-clicking the cover page does not offer Wire colours and sizes, while the Output tab of the
+/// command bar (Lists group) and the Output menu keep it.
+#[test]
+fn cover_page_menu_omits_wire_standard_and_bar_and_menu_keep_it() {
+    use ew_viewmodel::actions::{Menu, MenuEntry, menu_model};
+    use ew_viewmodel::command_bar::{Group, MenuSpot, Tab, canvas_menu, command_bar_of};
+
+    let tmp = Tmp::new("ft3098-cover-menu");
+    let shell = tmp.sample_shell("1");
+    assert_eq!(
+        shell.page_rows().get(shell.page_index()).map(|p| &p.kind),
+        Some(&ew_api::PageType::TitlePage),
+        "folio 1 is the cover page"
+    );
+    let bar = command_bar_of(&shell, Tab::Output);
+    assert!(
+        bar.groups
+            .iter()
+            .filter(|g| g.group == Group::Lists)
+            .flat_map(|g| g.buttons.iter())
+            .any(|b| b.id == "report_block.wire_standard"),
+        "Wire colours and sizes stays on Output ▸ Lists in the command bar"
+    );
+    let menu = menu_model(&shell);
+    let output = menu.iter().find(|m| m.menu == Menu::Output).expect("Output menu");
+    let has_in_entries = |entries: &[MenuEntry]| -> bool {
+        fn find(entries: &[MenuEntry]) -> bool {
+            entries.iter().any(|e| match e {
+                MenuEntry::Item(i) => i.id == "report_block.wire_standard",
+                MenuEntry::Submenu { items, .. } => {
+                    items.iter().any(|i| i.id == "report_block.wire_standard")
+                }
+                MenuEntry::Group { entries, .. } => find(entries),
+                MenuEntry::Separator => false,
+            })
+        }
+        find(entries)
+    };
+    assert!(
+        has_in_entries(&output.entries),
+        "Wire colours and sizes stays in the Output menu"
+    );
+    let cover_menu = canvas_menu(&shell, MenuSpot::Sheet, None);
+    assert!(
+        !cover_menu.iter().any(|i| i.id == "report_block.wire_standard"),
+        "cover page context menu must not offer report_block.wire_standard: {cover_menu:?}"
+    );
+}

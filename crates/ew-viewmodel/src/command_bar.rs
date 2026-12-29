@@ -954,9 +954,6 @@ pub fn canvas_menu(model: &Whole, spot: MenuSpot, at: Option<(i64, i64)>) -> Vec
         }
         // A schematic page offers New station… (the rack comes first).
         let kind = model.page_rows().get(model.page_index()).map(|r| &r.kind);
-        if kind == Some(&ew_api::PageType::TitlePage) {
-            items.extend(item("report_block.wire_standard"));
-        }
         if kind.is_some_and(ew_api::PageType::is_schematic) {
             items.extend(item("plc.new_station"));
         }

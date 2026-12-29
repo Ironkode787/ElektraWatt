@@ -265,7 +265,6 @@ mend.
 - FT-3095 `ew-ui` (the owner's test of 0.5.5): In the company standard's editor the cards that choose how a contact refers to its coil have different sizes.
 - FT-3096 `ew-commands, ew-viewmodel` (the owner's test of 0.5.5): A revision's label must be a number with a V, so "Draft" cannot be the first row of the revision table. Wanted: a label of free text too.
 - FT-3097 `ew-viewmodel` (the owner's test of 0.5.5): On New project the box of the drawing number shows "As the job number", which does not say what the drawing number becomes when the box stays empty.
-- FT-3098 `ew-viewmodel` (the owner's test of 0.5.5): The menu of a right click on a front page offers the wire colours and sizes, which have nothing to do with that page.
 - FT-3099 `ew-checks, ew-viewmodel` (the owner's test of 0.5.5): The title block's field named "Document title" is the subtitle.
 - FT-3100 `ew-ui` (the owner's test of 0.5.5): A toolbar button that stands alone in its place, as New symbol does, takes a click on a part of its height only. Wanted: the whole height of the bar under it.
 - FT-3101 `ew-ui, ew-viewmodel` (the owner's test of 0.5.5): Many entries of the ElektraWatt menu have no icon.

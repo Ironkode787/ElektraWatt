@@ -368,7 +368,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     // Output ▸ Lists ▸ Wire colours and sizes, under Order list: the project's wire colour and size table, else its
     // form (on the cover where it has room, else on a page of its own); without a profile its toast offers Project
-    // properties, in a read-only project it says why it makes none. The cover's menu offers it too.
+    // properties, in a read-only project it says why it makes none.
     with_params(
         "place?:enum(cover|page), folio?:text",
         placed(

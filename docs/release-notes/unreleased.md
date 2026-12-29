@@ -16,3 +16,4 @@ from this file on both branches. From then on a fix to a candidate writes its li
 change here.
 
 - `behaviour-change`: Import… in Parts now offers all file types it reads (CSV, XLSX, DXF, EPLAN parts files and symbol files) in the file dialog, first together as Parts files and then per kind.
+- `behaviour-change`: Right-clicking a front page no longer offers Wire colours and sizes…; it remains in Output ▸ Lists on the command bar and in the Output menu.

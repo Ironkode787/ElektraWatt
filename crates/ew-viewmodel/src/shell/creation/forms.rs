@@ -739,7 +739,7 @@ impl Whole {
         self.form_done(REPORT_NEW.action, out)
     }
 
-    /// `report_block.wire_standard {place?, folio?}` (Output ▸ Lists ▸ Wire colours and sizes, Cover context menu):
+    /// `report_block.wire_standard {place?, folio?}` (Output ▸ Lists ▸ Wire colours and sizes):
     /// embeds `profile_tables` on the cover page or creates it as a separate report page. A project holds one such
     /// table: where it has one, the action goes to its page and says where it is instead of making a second. A project
     /// without colour or size profile rows is refused in a toast that offers Project properties at its Colour profile.
