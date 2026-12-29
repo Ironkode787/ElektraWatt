@@ -1447,7 +1447,7 @@ rule-ew-pot-024 = { $form ->
         } van { DECIMAL($size) }, kleiner dan de { DECIMAL($needed) } die nodig is voor de nominale stroom van { DECIMAL($current) } A van { $device } (IEC 60204-1 tabel 6, methode B2). Kies een kabel met dikkere aders, of beveilig hem met een apparaat met een lagere nominale stroom.
     }
     .title = Kabeladers te dun of zonder doorsnede
-    .hint = Kies een ander artikel voor de kabel, of beveilig de kabel met een apparaat met een lagere nominale stroom. Heeft de kabel geen artikel, gebruik dan Kabel… om een grotere doorsnede in te vullen. Hebben de aders geen doorsnede, vul die dan in bij Artikelen.
+    .hint = Kies een ander artikel voor de kabel, of beveilig de kabel met een apparaat met een lagere nominale stroom. Heeft de kabel geen artikel, gebruik dan Kabel… om de benodigde doorsnede in te vullen. Hebben de aders geen doorsnede, vul die dan in bij Artikelen.
 
 rule-ew-pot-025 = { $protection ->
         [unrated] { $origin } heeft geen nominale stroom. De doorsnede van { $count ->

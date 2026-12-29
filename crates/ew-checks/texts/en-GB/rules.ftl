@@ -1470,7 +1470,7 @@ rule-ew-pot-024 = { $form ->
         } of { DECIMAL($size) }, below the { DECIMAL($needed) } required for the { DECIMAL($current) } A rating of { $device } (IEC 60204-1 Table 6, method B2). Choose a cable with larger cores, or protect it with a device with a lower rating.
     }
     .title = Cable cores too small or without a cross-section
-    .hint = Choose another part for the cable, or protect it with a device with a lower rating. If the cable has no part, use Cable… to enter a larger size. If the cores have no cross-section, enter it in Parts.
+    .hint = Choose another part for the cable, or protect it with a device with a lower rating. If the cable has no part, use Cable… to enter the size it needs. If the cores have no cross-section, enter it in Parts.
 
 rule-ew-pot-025 = { $protection ->
         [unrated] { $origin } has no rated current, so the size of { $count ->
