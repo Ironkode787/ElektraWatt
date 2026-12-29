@@ -261,29 +261,49 @@ fn the_geometry_at_1920_by_1080_in_both_densities() {
         );
         let model = command_bar(h.state().shell());
         let mut seen = (0, 0);
-        for b in model.groups.iter().flat_map(|g| &g.buttons) {
-            // The bar's own button (the HUD's Text is no button of the bar).
-            let Some(r) = h
-                .query_all_by_label(&b.bar_label)
-                .find(|n| n.accesskit_node().role() == egui::Role::Button && bar_rect.contains_rect(n.rect()))
-                .map(|n| n.rect())
-            else {
-                continue;
-            };
-            assert!(
-                r.top() >= bar_rect.top() + 32.0 - 0.5 && r.bottom() <= bar_rect.top() + 32.0 + row + 0.5,
-                "{density}: {} sits in the command row: {r:?}",
-                b.id
-            );
-            match b.size {
-                CommandSize::Large => {
-                    assert!(close(r.height(), large_h), "{density}: {} {r:?}", b.id);
-                    assert!(r.width() >= large_w - 0.5, "{density}: {} {r:?}", b.id);
-                    seen.0 += 1;
-                }
-                CommandSize::Small => {
-                    assert!(close(r.height(), 24.0), "{density}: {} {r:?}", b.id);
-                    seen.1 += 1;
+        for g in &model.groups {
+            let mut i = 0;
+            while i < g.buttons.len() {
+                let b = &g.buttons[i];
+                let paired = density != "compact"
+                    && b.size == CommandSize::Small
+                    && g.buttons.get(i + 1).is_some_and(|n| n.size == CommandSize::Small);
+                let slice = if paired {
+                    &g.buttons[i..i + 2]
+                } else {
+                    &g.buttons[i..i + 1]
+                };
+                i += slice.len();
+                for b in slice {
+                    // The bar's own button (the HUD's Text is no button of the bar).
+                    let Some(r) = h
+                        .query_all_by_label(&b.bar_label)
+                        .find(|n| {
+                            n.accesskit_node().role() == egui::Role::Button
+                                && bar_rect.contains_rect(n.rect())
+                        })
+                        .map(|n| n.rect())
+                    else {
+                        continue;
+                    };
+                    assert!(
+                        r.top() >= bar_rect.top() + 32.0 - 0.5
+                            && r.bottom() <= bar_rect.top() + 32.0 + row + 0.5,
+                        "{density}: {} sits in the command row: {r:?}",
+                        b.id
+                    );
+                    match b.size {
+                        CommandSize::Large => {
+                            assert!(close(r.height(), large_h), "{density}: {} {r:?}", b.id);
+                            assert!(r.width() >= large_w - 0.5, "{density}: {} {r:?}", b.id);
+                            seen.0 += 1;
+                        }
+                        CommandSize::Small => {
+                            let expected_h = if paired { 24.0 } else { large_h };
+                            assert!(close(r.height(), expected_h), "{density}: {} {r:?}", b.id);
+                            seen.1 += 1;
+                        }
+                    }
                 }
             }
         }

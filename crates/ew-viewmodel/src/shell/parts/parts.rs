@@ -280,8 +280,8 @@ impl Area<State> {
                 .as_deref()
                 .is_some_and(|place| place.shelf_symbols);
         let kind = match extension.as_deref() {
+            Some("") | None if drawing => Some(PartsImportKind::Symbol),
             Some(ext) => parts_import_kind(ext, drawing),
-            None if drawing => Some(PartsImportKind::Symbol),
             None => None,
         };
         if kind == Some(PartsImportKind::Symbol) {
