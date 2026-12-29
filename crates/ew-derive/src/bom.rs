@@ -359,8 +359,8 @@ impl Query for DevicePartLines {
                 }
             }
         }
-        // A cable carries the plugs of its bus lines' ends that sit on no device (an interruption point, a port of no
-        // device yet).
+        // A cable carries the plugs of its bus lines' ends that no device counts ([`plug_owner`]): an interruption point,
+        // a port of no device yet, a device that is not fitted.
         if dev.aspects.cable.is_some() {
             let mut carried: Vec<_> = q
                 .connections()
@@ -377,7 +377,7 @@ impl Query for DevicePartLines {
                 };
                 for (end, plug) in [(&conn.a, &line.plug_a), (&conn.b, &line.plug_b)] {
                     if let Some(p) = plug
-                        && end_device(q, end).is_none()
+                        && plug_owner(q, &conn, end) == Some(*key)
                     {
                         push(
                             &p.part,
@@ -420,17 +420,26 @@ fn end_device(q: &Q, end: &ew_schema::Endpoint) -> Option<Id<Device>> {
 }
 
 /// The device whose part lines count the plug at end `end` of the bus line `conn` (a plug at an end without a
-/// device was in no list): the device at that end, else the line's cable, else the device at the other end.
+/// device was in no list): the device at that end, else the line's cable, else the device at the other end. A device
+/// that is not fitted gives its plug to the line's cable, which is made with it, and a line whose cable is not fitted
+/// has no plugs.
 fn plug_owner(q: &Q, conn: &ew_schema::Connection, end: &ew_schema::Endpoint) -> Option<Id<Device>> {
     let ew_schema::ConnectionKind::Bus(line) = &conn.kind else {
         return None;
     };
+    if line.cable.is_some_and(|c| !crate::is_fitted(q, c)) {
+        return None;
+    }
     let other = if std::ptr::eq(end, &conn.a) {
         &conn.b
     } else {
         &conn.a
     };
-    end_device(q, end).or(line.cable).or_else(|| end_device(q, other))
+    match end_device(q, end) {
+        Some(d) if crate::is_fitted(q, d) => Some(d),
+        Some(_) => line.cable,
+        None => line.cable.or_else(|| end_device(q, other)),
+    }
 }
 
 /// The device a tube's part is listed under: the device of its from end, else of its to end (a tube from a tee);
@@ -1199,7 +1208,7 @@ struct Acc {
     counted: Vec<(CountedFrom, BTreeSet<Id<Device>>)>,
 }
 
-/// The pages of the bus lines with a plug of part `part` at an end of no device that `device` counts
+/// The pages of the bus lines with a plug of part `part` that `device` counts for an end that is not its own
 /// ([`plug_owner`]): the place of such a plug in the Folios cell.
 fn plug_pages(q: &Q, device: Id<Device>, part: Id<Part>) -> Vec<Id<Page>> {
     q.connections()
@@ -1212,7 +1221,7 @@ fn plug_pages(q: &Q, device: Id<Device>, part: Id<Part>) -> Vec<Id<Page>> {
                 .into_iter()
                 .any(|(end, plug)| {
                     plug.as_ref().is_some_and(|p| p.part.copy == part)
-                        && end_device(q, end).is_none()
+                        && end_device(q, end) != Some(device)
                         && plug_owner(q, c, end) == Some(device)
                 });
             here.then_some(c.page).flatten()

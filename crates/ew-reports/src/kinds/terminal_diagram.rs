@@ -329,7 +329,7 @@ fn served_text(q: &Q, rec: &WireRecord, at: CpRef) -> MlText {
 }
 
 /// What the wire `rec` ending at `at` leads to: the far end, an external point with where it comes from ("ext. L1
-/// (+Supply / -X0)"), and the cable and core when it is a core.
+/// (+Supply / -X0)"), the cable and core when it is a core, and that it is not laid when it is not ("-M9:1 (not laid)").
 fn target_text(q: &Q, rec: &WireRecord, at: CpRef, names: &Names) -> MlText {
     let far = rec
         .wire
@@ -348,8 +348,16 @@ fn target_text(q: &Q, rec: &WireRecord, at: CpRef, names: &Names) -> MlText {
             " via {}",
             ew_derive::core_name(core, &|d, level| names.name(d, level))
         );
-        ew_derive::map_ml(&text, |s| format!("{s}{via}"))
-    } else {
-        text
+        text = ew_derive::map_ml(&text, |s| format!("{s}{via}"));
+    }
+    match ew_derive::text::not_laid_word(q, rec) {
+        Some(word) => {
+            let word = ew_derive::text::in_languages(&word);
+            MlText::from_langs(word.languages().map(|l| {
+                let said = format!("{} ({})", text.text_in(Some(l)), word.text_in(Some(l)));
+                (l.clone(), said)
+            }))
+        }
+        None => text,
     }
 }

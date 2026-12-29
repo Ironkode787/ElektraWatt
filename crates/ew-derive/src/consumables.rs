@@ -116,9 +116,10 @@ pub fn wires_without_part(q: &Q) -> Vec<(Id<Connection>, Csa, ColourSpec)> {
         .collect()
 }
 
-/// Whether the shop cuts the wire `r`: not one the fitter makes on site, and no core, which is cut with its cable.
-fn cut_in_the_shop(r: &WireRecord) -> bool {
-    !r.flags.field && !matches!(r.length, WireLength::WithCable(_))
+/// Whether the shop cuts the wire `r`: one that is laid, not one the fitter makes on site, and no core, which is cut
+/// with its cable.
+pub(crate) fn cut_in_the_shop(r: &WireRecord) -> bool {
+    r.laid() && !r.flags.field && !matches!(r.length, WireLength::WithCable(_))
 }
 
 /// `consumable_rows()`: what the wires consume (see the module documentation).

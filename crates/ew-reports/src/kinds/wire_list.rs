@@ -217,12 +217,10 @@ pub(super) fn wire_row(q: &Q, wires: &Wires, rec: &WireRecord) -> Row {
     set("via", via);
     set("part", part);
     set("pages", pages_cell(&w.pages));
-    set("length", length_cell(rec.length));
+    set("length", length_cell(q, rec));
     set(
         "length_source",
-        Cell::Text(ew_derive::text::in_languages(&ew_derive::text::wire_length_from(
-            q, rec,
-        ))),
+        Names::words(q, |name| ew_derive::text::wire_length_from(q, rec, name)),
     );
     for (end, key) in rec.ends.iter().zip(["from_marker", "to_marker"]) {
         // The lines a marker label carries, joined by ` / ` (doc 13 §5.2); none where the end carries none.
@@ -300,8 +298,10 @@ pub(super) fn wire_no(q: &Q, rec: &WireRecord, name: &ew_derive::Naming) -> Opti
 }
 
 /// A wire's length as the Length mm cell prints it (doc 13 §3.3, doc 12 §9): the millimetres as a number, as typed or
-/// routed, after "≈" along a way that no longer holds, `cable` for a core, `—` without one.
-fn length_cell(length: WireLength) -> Cell {
+/// routed, after "≈" along a way that no longer holds, `cable` for a core, `—` without one, and for a wire that is not
+/// laid what the lists print for it ([`ew_derive::text::not_laid_word`]).
+fn length_cell(q: &Q, rec: &WireRecord) -> Cell {
+    let length = rec.length;
     match length {
         WireLength::Typed(n) | WireLength::Routed { length: n, .. } | WireLength::Stale { length: n, .. } => {
             Cell::stale_if(Cell::Qty(Dec3(n.0 / 1_000), QtyUnit::None), !length.exact())
@@ -310,6 +310,9 @@ fn length_cell(length: WireLength) -> Cell {
             &ew_derive::text::wire_length_source(&length),
         )),
         WireLength::Missing => Cell::ident("—"),
+        WireLength::NotLaid(_) => {
+            ew_derive::text::not_laid_word(q, rec).map_or(Cell::Empty, |t| words_cell(&t))
+        }
     }
 }
 
@@ -349,6 +352,10 @@ fn bridge_row(q: &Q, b: &Bridge) -> Row {
         }),
     );
     set("from_end", kind);
+    // A strip that is not fitted keeps its bridges' rows, as its wires keep theirs.
+    if !ew_derive::is_fitted(q, b.strip) {
+        set("length", words_cell(&text!("cell-not-fitted")));
+    }
     // A bridge without a part prints TBD (doc 13 §6.1), as the assembly list's bridge block does.
     set(
         "part",
@@ -421,6 +428,9 @@ pub fn reading_notes(q: &Q, markers: bool, name: &ew_derive::Naming) -> Vec<Text
     marks.extend(stale_note(any(&|r| !r.length.exact())));
     if any(&|r| r.length == WireLength::Missing) {
         marks.push(text!("read-length-missing"));
+    }
+    if any(&|r| !r.laid()) {
+        marks.push(text!("read-not-laid"));
     }
     if !marks.is_empty() {
         out.push(sentences(marks, " "));
@@ -500,7 +510,7 @@ pub(super) fn cut_on_site(q: &Q) -> Option<&'static str> {
     let wire = q
         .get::<ew_derive::WireRecordSet>(())
         .iter()
-        .any(|r| r.wire.core.is_none() && r.flags.field);
+        .any(|r| r.laid() && r.wire.core.is_none() && r.flags.field);
     let tube = q.get::<ew_derive::TubeRows>(()).iter().any(|t| t.site);
     match (wire, tube) {
         (true, true) => Some("both"),

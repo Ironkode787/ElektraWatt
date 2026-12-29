@@ -71,9 +71,12 @@ pub use toc::Toc;
 pub(crate) use toc::toc_set;
 pub use wire_list::{WireList, reading_notes};
 
-/// How many bridges the project has, as the wire list lists them under its own heading (doc 08 §6.5).
+/// How many bridges the shop fits, of those the wire list lists under its own heading (doc 08 §6.5): not those of a strip
+/// that is not fitted.
 pub fn bridge_count(q: &ew_derive::Q) -> usize {
-    conn::bridges(q).len()
+    (conn::bridges(q).iter())
+        .filter(|b| ew_derive::is_fitted(q, b.strip))
+        .count()
 }
 
 /// The names of the kinds the package for the workshop carries ([`ReportKindDef::workshop`]), in the order the kinds are

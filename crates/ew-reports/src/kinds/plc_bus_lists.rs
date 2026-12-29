@@ -87,6 +87,8 @@ impl ReportKindDef for PlcCardList {
             ColumnDef::new("spare", CellType::Number, text!("column-spare")).weighted(5),
             ColumnDef::new("reserved", CellType::Number, text!("column-reserved")).weighted(6),
             ColumnDef::new("deactivated", CellType::Number, text!("column-deactivated")).weighted(7),
+            ColumnDef::new("not_fitted", CellType::Number, text!("column-not-fitted")).weighted(7),
+            ColumnDef::new("tbd", CellType::Number, text!("column-tbd")).weighted(5),
         ]
     }
 
@@ -154,6 +156,8 @@ impl ReportKindDef for PlcCardList {
                     ("spare", EffectiveState::Spare),
                     ("reserved", EffectiveState::Reserved),
                     ("deactivated", EffectiveState::Deactivated),
+                    ("not_fitted", EffectiveState::NotFitted),
+                    ("tbd", EffectiveState::Tbd),
                 ] {
                     put(
                         c,

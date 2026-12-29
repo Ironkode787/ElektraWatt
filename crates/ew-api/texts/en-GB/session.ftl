@@ -1123,6 +1123,7 @@ via-set-by-hand = set manually
 via-workshop-marking = the project's marking
 via-workshop-stock = workshop stock
 via-made-outside = made outside the project
+via-not-made = not made: { $p0 } is not fitted
 via-made-by-maker = made by the cable manufacturer
 via-rule-unverified = rule (unverified)
 via-rule-assumed-class = rule (unverified): fine-stranded wire

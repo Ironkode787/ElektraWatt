@@ -645,16 +645,17 @@ impl ReworkItem {
     }
 }
 
-/// The rework list between the release `base` and `now` (doc 13 §3.5): the wires of [`wire_changes`], a wire gone and
-/// a new one that are the same wire for the fitter read as one ([`same_wire`]), as the fitter's work, by the step of
-/// the work, then by action, then in the numbering order of the state each row prints. What it compares beside them:
+/// The rework list between the release `base` and `now` (doc 13 §3.5): the wires of [`wire_changes`] that are laid
+/// ([`wired`]), a wire gone and a new one that are the same wire for the fitter read as one ([`same_wire`]), as the
+/// fitter's work, by the step of the work, then by action, then in the numbering order of the state each row prints.
+/// What it compares beside them:
 /// the labels ([`label_work`]), the parts and the place of every device in both states ([`part_work`]), the ends that come off an
 /// exchanged device and go back on ([`reconnects`]), the plugs
 /// ([`moved::plug_work`]), the bus cables ([`moved::bus_work`]) and the tubes ([`tube_work`]); [`rework_scope`] says for
 /// every kind of record which of them compares it, or that the list names it as not compared. Every device it names, of the
 /// release too, is named against one heading, that of the project as it is now ([`Cabinet::names`]).
 pub fn rework(base: &Q, now: &Q) -> Vec<ReworkItem> {
-    let (before, after) = (base.get::<WireRecordSet>(()), now.get::<WireRecordSet>(()));
+    let (before, after) = (wired(base, base, now), wired(now, base, now));
     let numbers = |set: &[WireRecord]| -> BTreeMap<Id<Connection>, Option<String>> {
         set.iter().map(|r| (r.wire.id, r.number.clone())).collect()
     };
@@ -756,6 +757,23 @@ pub fn rework(base: &Q, now: &Q) -> Vec<ReworkItem> {
     items
 }
 
+/// Whether `d` stands in both states and is fitted in one of them alone: its own row says it goes in or comes out.
+fn goes(base: &Q, now: &Q, d: Id<Device>) -> bool {
+    [base, now].iter().all(|q| q.devices().get(d).is_some())
+        && crate::is_fitted(base, d) != crate::is_fitted(now, d)
+}
+
+/// The wires of the state `q`, one of `base` and `now`, that are work for the fitter: the laid ones, so that a device set
+/// Not fitted has its wires pulled and one fitted again has them added, without the cores of a cable that goes in or
+/// comes out, whose own row says so.
+fn wired(q: &Q, base: &Q, now: &Q) -> Vec<WireRecord> {
+    let of_cable = |r: &WireRecord| r.wire.core.and_then(|c| Some(q.conductors().get(c)?.cable));
+    (q.get::<WireRecordSet>(()).iter())
+        .filter(|r| r.laid() && !of_cable(r).is_some_and(|cable| goes(base, now, cable)))
+        .cloned()
+        .collect()
+}
+
 /// What the list between `base` and `now` says of each cabinet and face the release has no layout of ([`LeftOut`]).
 pub(crate) fn left_out(base: &Q, now: &Q) -> Vec<Text> {
     (cabinet::left_out(base, now).iter())
@@ -824,7 +842,9 @@ fn same_wire<'a>(base: &Q, now: &Q, pairs: Vec<WirePair<'a>>) -> Vec<WirePair<'a
 fn laid_alike(spare: i128, was: WireLength, is: WireLength) -> bool {
     let laid = |l: WireLength| match l {
         WireLength::Routed { length, .. } | WireLength::Stale { length, .. } => Some(i128::from(length.0)),
-        WireLength::Typed(_) | WireLength::WithCable(_) | WireLength::Missing => None,
+        WireLength::Typed(_) | WireLength::WithCable(_) | WireLength::Missing | WireLength::NotLaid(_) => {
+            None
+        }
     };
     (laid(was).zip(laid(is))).is_some_and(|(was, is)| (is - was).abs() <= spare)
 }
@@ -848,7 +868,8 @@ fn cable_ends(cabinet: &Cabinet<'_>) -> BTreeMap<Id<Device>, Vec<reach::End>> {
     let q = cabinet.now();
     let name = cabinet.names(q);
     let mut out: BTreeMap<Id<Device>, Vec<reach::End>> = BTreeMap::new();
-    for r in q.get::<WireRecordSet>(()).iter() {
+    // A core that is not laid lands on neither end, so names none its cable must reach.
+    for r in q.get::<WireRecordSet>(()).iter().filter(|r| r.laid()) {
         if let Some(core) = r.wire.core.and_then(|c| q.conductors().get(c)) {
             out.entry(core.cable).or_default().extend(wire_ends(q, r, &name));
         }
@@ -929,10 +950,6 @@ impl Ids {
 /// wire and tube ends are the wires' and the tubes' (Re-mark, [`tube_work`]).
 fn label_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q) -> Vec<ReworkItem> {
     let (before, after) = (base.get::<LabelRows>(()), now.get::<LabelRows>(()));
-    let goes = |d| {
-        [base, now].iter().all(|q| q.devices().get(d).is_some())
-            && crate::is_fitted(base, d) != crate::is_fitted(now, d)
-    };
     let kept = |l: &&LabelRecord| {
         matches!(
             l.set,
@@ -941,7 +958,7 @@ fn label_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q) -> Vec<ReworkItem> {
                 | LabelSet::CableMarkers
                 | LabelSet::DeviceLabels
                 | LabelSet::Plates
-        ) && !l.target.device().is_some_and(goes)
+        ) && !l.target.device().is_some_and(|d| goes(base, now, d))
     };
     let key = |l: &LabelRecord| (l.set, l.target.clone());
     let find = |rows: &[LabelRecord], l: &LabelRecord| rows.iter().find(|x| key(x) == key(l)).cloned();

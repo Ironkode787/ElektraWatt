@@ -698,7 +698,11 @@ impl Session {
                     super::properties::wire_of_selection(&q, &records, &selection, *c)
                         .ok()
                         .flatten()
-                        .filter(|r| !matches!(r.length, ew_derive::WireLength::WithCable(_)))
+                        // A core has none, laid or not.
+                        .filter(|r| {
+                            !matches!(r.length, ew_derive::WireLength::WithCable(_))
+                                && (r.laid() || r.wire.core.is_none())
+                        })
                         .and_then(|r| r.own().first().map(|own| own.cast()))
                 };
                 let Some(mut targets) = selection.iter().map(holder).collect::<Option<Vec<_>>>() else {

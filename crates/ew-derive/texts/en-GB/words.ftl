@@ -200,6 +200,9 @@ length-source-missing = missing
 length-source-routed = routed
 length-source-stale = outdated
 length-source-site = site
+length-source-not-laid = not laid
+length-not-connected = not connected
+length-not-fitted = { $p0 } not fitted
 length-source-estimate = estimate
 
 ## A wire's way in its cabinet and its length (doc 12 §8, §9)

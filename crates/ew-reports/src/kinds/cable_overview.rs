@@ -556,6 +556,10 @@ fn one_core_row(
     {
         row_id = row_id.with(RowKey::Entity(w.wire.id.as_uuid()));
     }
+    // Under the cable's length: that the core is not laid, as the wire list says it.
+    let not_laid = wire
+        .and_then(|w| ew_derive::text::not_laid_word(q, w))
+        .map_or(Cell::Empty, |t| Cell::Text(ew_derive::text::in_languages(&t)));
     let mut r = Row::data(
         row_id,
         vec![
@@ -578,7 +582,7 @@ fn one_core_row(
                 end(0, from)
             },
             end(1, to),
-            Cell::Empty,
+            not_laid,
         ],
     );
     r.sources = vec![cable.cast()];

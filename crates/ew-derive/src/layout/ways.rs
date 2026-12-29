@@ -1022,10 +1022,10 @@ pub fn cabinet_wire(q: &Q, space: Id<LayoutSpace>, wire: &PhysicalWire) -> Optio
 }
 
 /// What a wire is to the cabinet of the location `loc`, by where its ends lie ([`end_place`]); `None` for a wire with
-/// no end in it.
+/// no end in it, and for one that is not laid ([`crate::wire_record::not_laid`]).
 fn classify(q: &Q, wire: &PhysicalWire, loc: Id<ew_schema::StructureNode>) -> Option<CabinetWire> {
     let at = wire.ends.map(|e| end_place(q, &e, loc));
-    if !at.contains(&EndPlace::Inside) {
+    if !at.contains(&EndPlace::Inside) || crate::wire_record::not_laid(q, wire).is_some() {
         return None;
     }
     Some(match at {

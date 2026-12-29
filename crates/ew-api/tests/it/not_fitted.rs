@@ -9,11 +9,12 @@ use ew_api::checks::{CheckMode, PRE_DELIVERY};
 use ew_api::output::NavKind;
 use ew_api::sql::Profile;
 use ew_commands::Origin;
+use ew_derive::WireRecordSet;
 use ew_ids::{Id, Uuid};
 use ew_schema::LibDocument;
 use serde_json::json;
 
-use crate::common::{run_cmd as run, sample, sample_records, session_of};
+use crate::common::{chip, run_cmd as run, sample, sample_records, session_of};
 use crate::package::{ask, entry, package};
 use crate::regulator::function;
 
@@ -69,14 +70,54 @@ fn not_judged(s: &Session) -> String {
         .unwrap_or_default()
 }
 
-/// What Contents says of the assembly lists.
-fn contents(s: &Session) -> String {
+/// What Contents says of the list `file`.
+fn contents_of(s: &Session, file: &str) -> String {
     let (_, entries) = package(s, &ask());
     let text = String::from_utf8(entry(&entries, |n| n == "Contents.txt").data.clone()).expect("UTF-8");
-    let line = text.lines().find(|l| l.contains("Assembly lists.xlsx"));
-    line.and_then(|l| l.split("goes: ").nth(1))
-        .unwrap_or_default()
-        .to_owned()
+    let line = text.lines().find_map(|l| l.split_once(file));
+    line.map(|(_, says)| says.trim().to_owned()).unwrap_or_default()
+}
+
+/// What Contents says of the assembly lists' devices.
+fn contents(s: &Session) -> String {
+    let says = contents_of(s, "Assembly lists.xlsx");
+    let goes = says.split_once("goes: ");
+    goes.map(|(_, goes)| goes.to_owned()).unwrap_or_default()
+}
+
+/// How many wires of the project Contents leaves out of the wire list's count.
+fn wires_not_counted(s: &Session) -> String {
+    let all = s.query().get::<WireRecordSet>(()).len();
+    let line = contents_of(s, "Wire list.xlsx");
+    let made: usize = line.split(' ').next().and_then(|n| n.parse().ok()).expect(&line);
+    (all - made).to_string()
+}
+
+/// What Properties says of the ends of a wire of -101F1 where nobody makes them.
+fn ends_not_made(s: &Session) -> String {
+    let f1 = Id::from_uuid(device(s, "-101F1"));
+    let wire = {
+        let q = s.query();
+        let on = |e: &ew_derive::WireEnd| q.functions().get(e.cp.function).and_then(|f| f.device) == Some(f1);
+        let records = q.get::<WireRecordSet>(());
+        let record = records.iter().find(|r| r.wire.ends.iter().any(on));
+        record.expect("a wire of -101F1").wire.id
+    };
+    let sheet = s.property_sheet(&[wire.as_uuid()]);
+    let mut said: Vec<String> = (sheet.sections.iter().flat_map(|x| x.rows.iter()))
+        .filter(|r| ["connection/derived.from_end", "connection/derived.to_end"].contains(&r.key.as_str()))
+        .map(|r| chip(&r.provenance).1)
+        .filter(|words| words.starts_with("not made"))
+        .collect();
+    said.dedup();
+    said.join(" ")
+}
+
+fn wires_not_laid_sql(s: &Session) -> String {
+    sql(
+        s,
+        "SELECT COUNT(*) FROM api_v1_wire WHERE length_source = 'not laid'",
+    )
 }
 
 fn proposed_plugs(s: &Session) -> String {
@@ -287,6 +328,30 @@ const CASES: &[Case] = &[
         says: contents,
         fitted: "2 rails, 4 strips.",
         not_fitted: "2 rails, 3 strips.",
+    },
+    Case {
+        case: "Contents counts the wires that are made",
+        change: nothing,
+        device: "-101F1",
+        says: wires_not_counted,
+        fitted: "0",
+        not_fitted: "4",
+    },
+    Case {
+        case: "why Properties makes no end of its wire",
+        change: nothing,
+        device: "-101F1",
+        says: ends_not_made,
+        fitted: "",
+        not_fitted: "not made: -101F1 is not fitted",
+    },
+    Case {
+        case: "the SQL view of its wires",
+        change: nothing,
+        device: "-101F1",
+        says: wires_not_laid_sql,
+        fitted: "0",
+        not_fitted: "4",
     },
     Case {
         case: "Propose fittings: a plug in a valve of the terminal",

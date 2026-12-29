@@ -509,7 +509,7 @@ impl Rule for ClampCapacity {
                     (None, Some(b)) => format!("≤ {b}"),
                     (None, None) => String::new(),
                 };
-                for r in records.iter() {
+                for r in records.iter().filter(|r| r.laid()) {
                     // A size in AWG or kcmil by its standard area (FT-2549).
                     let Some(size) = r.csa.as_ref().and_then(|c| c.value.area_mm2()) else {
                         continue;

@@ -602,7 +602,7 @@ fn length_row(q: &Q, cx: &SheetCx<'_>, conns: &[Id<Connection>]) -> Built {
                 }
                 (Some(Value::from(n.0)), Provenance::Overridden { note })
             }
-            WireLength::WithCable(_) => (None, Provenance::Derived { via: note }),
+            WireLength::WithCable(_) | WireLength::NotLaid(_) => (None, Provenance::Derived { via: note }),
             WireLength::Routed { length, .. } | WireLength::Stale { length, .. } => {
                 can_override = true;
                 (Some(Value::from(length.0)), Provenance::Derived { via: note })
@@ -656,7 +656,7 @@ fn length_row(q: &Q, cx: &SheetCx<'_>, conns: &[Id<Connection>]) -> Built {
 /// none of the four); the part with "set by hand" and Reset, else the workshop stock's. The selected connections must be
 /// of one wire: a row then sets that wire's end by hand from any of them, through `Session::layout_edit`, on the wire's
 /// own connection that holds it (`EndRecord::hand_at`). On a stretch several wires share the rows are read-only and say
-/// so.
+/// so, and so are those of a wire that is not laid, whose ends nobody makes.
 fn end_rows(q: &Q, cx: &SheetCx<'_>, conns: &[Id<Connection>]) -> Vec<Built> {
     let records = q.get::<WireRecordSet>(());
     let shared = conns
@@ -669,6 +669,7 @@ fn end_rows(q: &Q, cx: &SheetCx<'_>, conns: &[Id<Connection>]) -> Vec<Built> {
         .collect();
     wires.dedup();
     let one_wire = wires.len() == 1 && conns.iter().all(|c| wire_of(c).is_some());
+    let unlaid = conns.iter().any(|c| wire_of(c).is_some_and(|r| !r.laid()));
     let mut out = Vec::new();
     for (i, category, names) in [
         (
@@ -708,6 +709,17 @@ fn end_rows(q: &Q, cx: &SheetCx<'_>, conns: &[Id<Connection>]) -> Vec<Built> {
                 continue;
             };
             let end_marker = &record.ends[i];
+            // An end of a wire that is not laid: nobody makes it, marks it or takes a part for it.
+            if let WireLength::NotLaid(device) = record.length {
+                let p = Provenance::Derived {
+                    via: text!("via-not-made", device_tag_text(q, device)),
+                };
+                holder |= end_marker.hand_at.is_some();
+                ends.push((None, p.clone()));
+                parts.push((None, p.clone()));
+                markers.push((None, p));
+                continue;
+            }
             by_hand_marker |= end_marker.marked_by == ew_derive::MarkedBy::Hand;
             markers.push((
                 ew_derive::marker_to_edit(q, end_marker).map(Value::from),
@@ -768,7 +780,7 @@ fn end_rows(q: &Q, cx: &SheetCx<'_>, conns: &[Id<Connection>]) -> Vec<Built> {
                 .to_vec(),
         }));
         let part = FieldType::Optional(Box::new(FieldType::Link { kind: "part".into() }));
-        let editable = one_wire && holder;
+        let editable = one_wire && holder && !unlaid;
         let [
             (end_name, end_label),
             (part_name, part_label),
@@ -786,7 +798,7 @@ fn end_rows(q: &Q, cx: &SheetCx<'_>, conns: &[Id<Connection>]) -> Vec<Built> {
         ] {
             let (value, provenance) = merge(cx, &ty, per);
             let mut actions = Vec::new();
-            if !shared {
+            if !shared && !unlaid {
                 actions.push(RowAction::Edit);
             }
             if by_hand && !shared {
@@ -975,6 +987,7 @@ fn length_note(q: &Q, r: &ew_derive::WireRecord) -> crate::Text {
             RouteStatus::None => ew_derive::text!("length-typed-by-hand"),
         },
         WireLength::WithCable(cable) => ew_derive::text!("length-with-cable", device_tag_text(q, cable)),
+        WireLength::NotLaid(_) => ew_derive::text::wire_length_from(q, r, &|d, _| device_tag_text(q, d)),
         WireLength::Routed { .. } | WireLength::Stale { .. } => {
             let words =
                 ew_derive::text::length_words(q, r.length).unwrap_or_else(|| ew_derive::text!("length-none"));

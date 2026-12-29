@@ -49,7 +49,10 @@ impl Length {
         match l {
             WireLength::Typed(n) => Length::Typed(n),
             WireLength::Routed { run, door, .. } => Length::Laid(routed_length(base, run, door)),
-            WireLength::Stale { .. } | WireLength::WithCable(_) | WireLength::Missing => Length::Unknown,
+            WireLength::Stale { .. }
+            | WireLength::WithCable(_)
+            | WireLength::Missing
+            | WireLength::NotLaid(_) => Length::Unknown,
         }
     }
 }

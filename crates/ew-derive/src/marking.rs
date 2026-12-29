@@ -203,7 +203,8 @@ pub(crate) fn mark(q: &Q, records: &mut [WireRecord]) {
     let workshop = &q.project().settings.workshop;
     let part = wire_marker_part(q);
     let (lines, chars) = part.unwrap_or((None, None));
-    for r in records.iter_mut() {
+    // A wire that is not laid gets no marker.
+    for r in records.iter_mut().filter(|r| r.laid()) {
         let device_of = |e: usize| {
             q.functions()
                 .get(r.wire.ends[e].cp.function)

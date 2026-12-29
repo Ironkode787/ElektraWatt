@@ -196,6 +196,9 @@ length-source-missing = ontbreekt
 length-source-routed = gerouteerd
 length-source-stale = verouderd
 length-source-site = ter plaatse
+length-source-not-laid = niet gelegd
+length-not-connected = niet aangesloten
+length-not-fitted = { $p0 } niet geplaatst
 length-source-estimate = schatting
 
 ## A wire's way in its cabinet and its length (doc 12 §8, §9)

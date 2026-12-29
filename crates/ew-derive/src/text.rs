@@ -537,7 +537,8 @@ pub fn line_kind(kind: &LineKind) -> Text {
     }
 }
 
-/// Where a wire's length comes from (doc 13 §3.3, doc 12 §9): "typed", "cable", "routed", "stale", "missing".
+/// Where a wire's length comes from (doc 13 §3.3, doc 12 §9): "typed", "cable", "routed", "stale", "missing", "not
+/// laid".
 pub fn wire_length_source(length: &WireLength) -> Text {
     LengthFrom::of_length(length).text()
 }
@@ -558,6 +559,8 @@ pub enum LengthFrom {
     Missing,
     /// Made on site: a field wire without a length of a cabinet Route has laid.
     Site,
+    /// Not laid: a device it needs is not fitted.
+    NotLaid,
 }
 
 impl LengthFrom {
@@ -569,6 +572,7 @@ impl LengthFrom {
             WireLength::Routed { .. } => LengthFrom::Routed,
             WireLength::Stale { .. } => LengthFrom::Stale,
             WireLength::Missing => LengthFrom::Missing,
+            WireLength::NotLaid(_) => LengthFrom::NotLaid,
         }
     }
 
@@ -597,6 +601,7 @@ impl LengthFrom {
             LengthFrom::Stale => "stale",
             LengthFrom::Missing => "missing",
             LengthFrom::Site => "site",
+            LengthFrom::NotLaid => "not laid",
         }
     }
 
@@ -609,6 +614,7 @@ impl LengthFrom {
             LengthFrom::Stale => text!("length-source-stale"),
             LengthFrom::Missing => text!("length-source-missing"),
             LengthFrom::Site => text!("length-source-site"),
+            LengthFrom::NotLaid => text!("length-source-not-laid"),
         }
     }
 }
@@ -884,7 +890,7 @@ pub fn rework_change(change: &ReworkChange) -> Text {
             let value = |l: &WireLength, unit: bool| -> TextArg {
                 match l {
                     WireLength::WithCable(_) => wire_length_source(l).into(),
-                    WireLength::Missing => NONE.into(),
+                    WireLength::Missing | WireLength::NotLaid(_) => NONE.into(),
                     _ => {
                         let n = l.value().map_or(0, |n| i128::from(n.0));
                         let n = if unit {
@@ -2506,7 +2512,9 @@ pub fn length_words(q: &crate::Q, length: WireLength) -> Option<Text> {
         WireLength::Stale { why, .. } => {
             Some(text!("length-stale", stale_why(q, why, &crate::short_names(q))))
         }
-        WireLength::Typed(_) | WireLength::WithCable(_) | WireLength::Missing => None,
+        WireLength::Typed(_) | WireLength::WithCable(_) | WireLength::Missing | WireLength::NotLaid(_) => {
+            None
+        }
     }
 }
 
@@ -2602,9 +2610,26 @@ pub fn way_words(q: &crate::Q, way: &[ew_schema::WayStep]) -> String {
 }
 
 /// Where a wire's length comes from as the wire list's Length from prints it (doc 13 §3.1, doc 12 §9): the source's
-/// word ([`wire_length_source`]), and "site" for a field wire without a length that a cabinet Route has laid makes on
+/// word ([`wire_length_source`]), "site" for a field wire without a length that a cabinet Route has laid makes on
 /// site (a cabinet without a stored way prints "missing" as before; a wire between two cabinets is made on site for
-/// both).
-pub fn wire_length_from(q: &crate::Q, r: &crate::WireRecord) -> Text {
-    LengthFrom::of(q, r).text()
+/// both), and for a wire that is not laid the device that is not fitted, written by `name` ("-F2 not fitted").
+pub fn wire_length_from(q: &crate::Q, r: &crate::WireRecord, name: &crate::Naming) -> Text {
+    match r.length {
+        WireLength::NotLaid(device) => text!("length-not-fitted", name(device, None)),
+        _ => LengthFrom::of(q, r).text(),
+    }
+}
+
+/// What a list prints at a wire that is not laid, in its length or beside its far end: "not connected" for the core of a
+/// cable that is fitted, else "not laid"; `None` for a wire that is laid.
+pub fn not_laid_word(q: &crate::Q, r: &crate::WireRecord) -> Option<Text> {
+    let WireLength::NotLaid(device) = r.length else {
+        return None;
+    };
+    let cable = r.wire.core.and_then(|c| q.conductors().get(c)).map(|c| c.cable);
+    Some(if cable.is_some_and(|c| c != device) {
+        text!("length-not-connected")
+    } else {
+        LengthFrom::NotLaid.text()
+    })
 }

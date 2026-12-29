@@ -65,6 +65,12 @@ impl WireRecord {
     pub fn own(&self) -> &[Id<Connection>] {
         &self.wire.own
     }
+
+    /// Whether the wire is laid: one that a device keeps from being laid ([`WireLength::NotLaid`]) is cut, bought,
+    /// marked, made and routed by nobody, and the lists that keep it say so.
+    pub fn laid(&self) -> bool {
+        !matches!(self.length, WireLength::NotLaid(_))
+    }
 }
 
 impl AsRef<PhysicalWire> for WireRecord {
@@ -102,6 +108,9 @@ pub enum WireLength {
     },
     /// None of these.
     Missing,
+    /// Not laid, whatever else its length would be: a device it needs is not fitted (doc 03), its cable or the one at
+    /// its From end or at its To end.
+    NotLaid(Id<Device>),
 }
 
 impl WireLength {
@@ -118,7 +127,7 @@ impl WireLength {
             WireLength::Typed(n)
             | WireLength::Routed { length: n, .. }
             | WireLength::Stale { length: n, .. } => Some(n),
-            WireLength::WithCable(_) | WireLength::Missing => None,
+            WireLength::WithCable(_) | WireLength::Missing | WireLength::NotLaid(_) => None,
         }
     }
 }
@@ -164,9 +173,24 @@ pub struct EndRecord {
     pub joined_on_site: Option<Id<Connection>>,
 }
 
-/// The length of a wire (doc 13 §3.3, doc 12 §9): typed, else a core's cable, else its stored way's (routed, or stale
-/// where the way no longer holds), else missing. A typed length is never rounded; a routed one is rounded once, here.
+/// The device that keeps the wire `w` from being laid (doc 03): its core's cable, else the device at its From end, else
+/// the one at its To end, whichever first is not fitted. An open end, a page link and a function without a device count
+/// as fitted.
+pub(crate) fn not_laid(q: &Q, w: &PhysicalWire) -> Option<Id<Device>> {
+    let cable = w.core.and_then(|c| q.conductors().get(c)).map(|c| c.cable);
+    let ends = (w.ends.iter())
+        .filter(|e| e.kind == EndKind::Device)
+        .filter_map(|e| q.functions().get(e.cp.function)?.device);
+    cable.into_iter().chain(ends).find(|d| !crate::is_fitted(q, *d))
+}
+
+/// The length of a wire (doc 13 §3.3, doc 12 §9): none for a wire that is not laid, else typed, else a core's cable, else
+/// its stored way's (routed, or stale where the way no longer holds), else missing. A typed length is never rounded; a
+/// routed one is rounded once, here.
 pub fn wire_length(q: &Q, w: &PhysicalWire) -> WireLength {
+    if let Some(device) = not_laid(q, w) {
+        return WireLength::NotLaid(device);
+    }
     if let Some(n) = w.overrides.length {
         return WireLength::Typed(n);
     }

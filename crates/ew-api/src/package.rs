@@ -884,7 +884,7 @@ impl Session {
         Ok(match made {
             Some(K::WireList) => counted2(
                 key!("package-holds-wire-list"),
-                q.get::<WireRecordSet>(()).len(),
+                q.get::<WireRecordSet>(()).iter().filter(|r| r.laid()).count(),
                 ew_reports::kinds::bridge_count(q),
             ),
             Some(K::AssemblyList) => {

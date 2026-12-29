@@ -33,7 +33,7 @@ use crate::fluid_rows::TubeRows;
 use crate::layout::carriers_in_order;
 use crate::part_text::printed_number;
 use crate::tag::short_tag;
-use crate::wire_record::{WireLength, WireRecordSet};
+use crate::wire_record::WireRecordSet;
 
 /// The cut increment when the project sets none (doc 13 §9.3): 5 mm.
 pub const CUT_INCREMENT: ew_units::Nm = ew_units::Nm(5_000_000);
@@ -316,7 +316,7 @@ fn wire_rows(q: &Q) -> Vec<CutRow> {
     let records = q.get::<WireRecordSet>(());
     let mut rows: Vec<(WireKey, CutRow)> = records
         .iter()
-        .filter(|r| !r.flags.field && !matches!(r.length, WireLength::WithCable(_)))
+        .filter(|r| crate::consumables::cut_in_the_shop(r))
         .map(|r| {
             let key: WireKey = match &r.wire_part {
                 Some(p) => (Some(p.clone()), None, None),

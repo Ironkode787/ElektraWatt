@@ -304,6 +304,10 @@ pub(crate) fn treat(q: &Q, records: &mut [WireRecord]) {
     };
     let mut clamps: BTreeMap<CpRef, Option<ClampData>> = BTreeMap::new();
     for (n, r) in records.iter_mut().enumerate() {
+        // A wire that is not laid has no end anybody makes, and so no place in a twin.
+        if !r.laid() {
+            continue;
+        }
         let csa = mm2(r);
         let class = class_of(r);
         let core = r.wire.core.and_then(|c| q.conductors().get(c));
@@ -351,7 +355,7 @@ pub(crate) fn treat(q: &Q, records: &mut [WireRecord]) {
         }
     }
     pair(records, &clamps, &workshop.two_wires);
-    for (r, hand) in records.iter_mut().zip(&hands) {
+    for (r, hand) in records.iter_mut().zip(&hands).filter(|(r, _)| r.laid()) {
         let csa = mm2(r);
         for (i, h) in hand.iter().enumerate() {
             let by_hand = h.as_ref().and_then(|o| o.part.as_ref()).map(|p| p.copy);
@@ -581,7 +585,7 @@ pub fn stock_part(q: &Q, treatment: &EndTreatment, csa: Option<Dec3>) -> Option<
 /// EW-POT-010 compares with the clamp's maximum.
 pub fn clamp_conductors(records: &[WireRecord]) -> BTreeMap<CpRef, usize> {
     let mut out: BTreeMap<CpRef, (usize, usize, usize)> = BTreeMap::new();
-    for r in records {
+    for r in records.iter().filter(|r| r.laid()) {
         for (i, end) in r.wire.ends.iter().enumerate() {
             if end.kind != EndKind::Device {
                 continue;

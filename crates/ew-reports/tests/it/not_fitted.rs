@@ -13,7 +13,22 @@ use ew_schema::ReportBlock;
 use serde_json::json;
 
 /// Per list the device set Not fitted, the column that says it, the words and how many rows say them.
-const CASES: [(&str, &str, &str, &str, usize); 25] = [
+const CASES: [(&str, &str, &str, &str, usize); 32] = [
+    // Its wires stay in the list and are not made: of a terminal strip the bridges too, and a core of a fitted cable is
+    // left unconnected.
+    ("wire_list", "-101F1", "length", "not laid", 4),
+    ("wire_list", "-101F1", "length_source", "+CAB-101F1 not fitted", 4),
+    ("wire_list", "-X1021", "length", "not fitted", 2),
+    ("wire_list", "-103M1", "length", "not connected", 5),
+    (
+        "terminal_diagram",
+        "-101F1",
+        "side1",
+        "+CAB-101F1:3 (not laid)",
+        1,
+    ),
+    ("cable_overview_diagrams", "-103M1", "length", "not connected", 5),
+    ("plc_card_list", "-104A1-A2", "not_fitted", "8", 1),
     ("device_list", "-101F1", "parts", "not fitted", 1),
     ("structure_overview", "-101F1", "part", "not fitted", 1),
     ("cable_overview_diagrams", "-103W1", "part", "not fitted", 1),
@@ -102,6 +117,18 @@ fn a_list_that_keeps_a_device_not_fitted_says_so() {
             if more != want {
                 wrong.push(format!("{kind} of {tag}, {state}: {more} rows say {says:?}"));
             }
+        }
+    }
+    // The head line on wires that are not to be made stands only where there is such a wire.
+    for (state, want) in [("used", false), ("not_fitted", true)] {
+        let mut records = sample();
+        let id = device(&model(&records), "-101F1");
+        record(&mut records, &id)["state"] = json!(state);
+        let m = model(&records);
+        let q = Q::new(&m);
+        let notes = ew_reports::kinds::reading_notes(&q, false, &ew_derive::short_names(&q));
+        if notes.iter().any(|t| t.english().contains("not laid")) != want {
+            wrong.push(format!("the wire list's head, -101F1 {state}: {notes:?}"));
         }
     }
     // A cable set Not fitted prints no "length missing" in either cable list.

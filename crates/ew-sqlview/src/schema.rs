@@ -366,7 +366,7 @@ pub const WIRE: View = View {
         ),
         t(
             "length_source",
-            "where the length comes from: typed, cable, routed, stale, missing, or site for a field wire without a length of a cabinet Route has laid",
+            "where the length comes from: typed, cable, routed, stale, missing, site for a field wire without a length of a cabinet Route has laid, or not laid for a wire that goes to a device that is not fitted",
         ),
         t("cable_id", "the cable of a core wire; NULL otherwise"),
         t("cable_tag", "the list form of that cable's tag"),

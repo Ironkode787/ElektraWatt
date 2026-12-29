@@ -1094,6 +1094,7 @@ via-set-by-hand = handmatig ingesteld
 via-workshop-marking = de merkertekst van het project
 via-workshop-stock = werkplaatsvoorraad
 via-made-outside = buiten het project gemaakt
+via-not-made = niet gemaakt: { $p0 } is niet geplaatst
 via-made-by-maker = door de fabrikant van de kabel gemaakt
 via-rule-unverified = regel (niet bevestigd)
 via-rule-assumed-class = regel (niet bevestigd): fijndradige draad

@@ -2,28 +2,30 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Does a device set Not fitted still count (doc 03)? One table: what each kind of device takes with it from what is
-//! bought, cut, drilled, labelled and mounted, and its rows of the rework list in both directions. The project is the
-//! cabinet of `rework_cabinet` with a second strip that shares an end bracket with the first, a cable with a gland, a
-//! valve terminal by order code and a cylinder with a sensor, all of parts a person made.
+//! bought, cut, wired, drilled, labelled and mounted, and its rows of the rework list in both directions. The project is
+//! the cabinet of `rework_cabinet` with a second strip that shares an end bracket with the first, a cable with a gland, a
+//! valve terminal by order code and a cylinder with a sensor, all of parts a person made, with wires between them and
+//! three bus lines.
 
 use std::collections::BTreeMap;
 
 use crate::common;
 use crate::rework_cabinet::{
-    DOOR, ENCLOSURE, F1, FN, HOME, LAMP, P_BREAKER, P_LAMP, P_TERMINAL, PLATE, RAIL, RAIL_2, SPACE, STRIP, T,
-    cabinet, face, place, pose, rail, tag, take_out,
+    DOOR, ENCLOSURE, F1, F2, F3, FN, HEATER, HOME, LAMP, P_BREAKER, P_LAMP, P_TERMINAL, PLAIN, PLATE, RAIL,
+    RAIL_2, SPACE, STRIP, T, cabinet, face, place, pose, rail, tag, take_out,
 };
 
 use common::{Fx, LIBRARY, id, uid};
 use ew_derive::layout::{
-    CableGlands, LegendItem, Owner, SurfaceFeatures, Unplaced, layout_legend, on_parents, rail_assembly,
-    surface_glands, surface_items, unlocated, unlocated_drawn,
+    CableGlands, LegendItem, Owner, SurfaceFeatures, Unplaced, cabinet_wires, layout_legend, on_parents,
+    rail_assembly, surface_glands, surface_items, unlocated, unlocated_drawn,
 };
 use ew_derive::{
-    AirRows, BomMode, BomRows, CutFor, LabelRows, LabelSet, LabelTarget, Q, ReworkSubject, rework,
+    AirRows, BomMode, BomRows, CutFor, EndTreatment, LabelRows, LabelSet, LabelTarget, Q, ReworkAction,
+    ReworkSubject, WireRecord, WireRecordSet, rework,
 };
 use ew_ids::Id;
-use ew_schema::{Device, OrderUnit};
+use ew_schema::{Connection, Device, OrderUnit};
 use serde_json::{Value, json};
 
 const MM: i64 = 1_000_000;
@@ -63,6 +65,15 @@ const LAST_1: u128 = 0xb2f;
 const P_LAST: u128 = 0xb1a;
 const P_END_PLATE: u128 = 0xb1b;
 const P_CLAMP: u128 = 0xb1c;
+const P_PLUG: u128 = 0xb40; // … 0xb45: PLG-1 … PLG-6
+const BUS_1: u128 = 0xb50; // the devices of the bus lines
+const BUS_2: u128 = 0xb51;
+const BUS_3: u128 = 0xb52;
+const BUS_4: u128 = 0xb53;
+const BUS_CABLE: u128 = 0xb54;
+const LINK_CABLE: u128 = 0xb55;
+const PAGE_LINK: u128 = 0xb56;
+const P_BUS_CABLE: u128 = 0xb57;
 
 fn project() -> Fx {
     let mut fx = Fx::new();
@@ -202,7 +213,7 @@ fn project() -> Fx {
         .with("cable", json!({"length": {"manual": 5_000 * MM}}))
         .with("gland", json!({"copy": uid(P_GLAND)}))
         .with("parts", json!([{"part": {"copy": uid(P_CABLE)}, "qty": "1"}]));
-    fx.push(json!({"$k": "conductor", "id": uid(0xb31), "cable": uid(CABLE), "core": "BN"}));
+    fx.push(json!({"$k": "conductor", "id": uid(0xb31), "cable": uid(CABLE), "core": "BN", "csa": "1.5"}));
     fx.push(
         json!({"$k": "connection", "id": uid(0xb32), "page": uid(PAGE), "kind": {"core": uid(0xb31)},
         "a": {"cp": [uid(F1 + 0x1000), 2]}, "b": {"cp": [uid(MOTOR + 0x1000), 1]}}),
@@ -229,12 +240,113 @@ fn project() -> Fx {
         json!({"$k": "device_link", "id": uid(0xb33), "from": uid(SENSOR), "to": uid(CYLINDER), "kind": "senses",
         "at": "retracted"}),
     );
+
+    // Wires: the feed from breaker to breaker, a second wire in -F1's clamp, one of a typed length, one to the lamp
+    // without a part, one between two terminals of a strip, one to the sensor on the machine, one to the door lamp and
+    // one to the module of the valve terminal.
+    let wire = |fx: &mut Fx, n: u128, a: (u128, u16), b: (u128, u16), kind: Option<Value>| {
+        let cp = |(d, idx): (u128, u16)| json!({"cp": [uid(d + 0x1000), idx]});
+        let mut record = json!({"$k": "connection", "id": uid(n), "page": uid(PAGE), "a": cp(a), "b": cp(b),
+            "overrides": {"csa": "1.5"}});
+        if let Some(k) = kind {
+            record["kind"] = k;
+        }
+        fx.push(record);
+    };
+    for (n, a, b) in [
+        (0xb60, (F1, 1), (F2, 1)),
+        (0xb61, (F1, 1), (PLAIN, 1)),
+        (0xb62, (F2, 2), (F3, 1)),
+        (0xb63, (F3, 2), (LAMP_3, 1)),
+        (0xb64, (T + 1, 2), (T + 2, 2)),
+        (0xb65, (HEATER, 1), (SENSOR, 1)),
+        (0xb66, (HEATER, 2), (LAMP, 1)),
+        (0xb67, (PLAIN, 2), (MODULE, 1)),
+    ] {
+        wire(&mut fx, n, a, b, None);
+    }
+    fx.record(0xb62)["overrides"]["length"] = json!(300 * MM);
+
+    // Three bus lines with a plug of its own at each end: -K5 to -K6 on a cable, -K7 to -K8 without one, and -K8 on to a
+    // page link on a cable.
+    for i in 0..6 {
+        part(
+            &mut fx,
+            P_PLUG + i,
+            &format!("PLG-{}", i + 1),
+            "accessory",
+            json!({}),
+        );
+    }
+    for (n, counter) in [(BUS_1, 5), (BUS_2, 6), (BUS_3, 7), (BUS_4, 8)] {
+        let p = (n == BUS_1).then_some(P_BREAKER);
+        device(&mut fx, n, ("K", counter), home, p);
+    }
+    let bus_cable = json!({"unit": "m", "sections": {"cable": {"outer_diameter": 8 * MM}}});
+    part(&mut fx, P_BUS_CABLE, "BUS-8", "cable", bus_cable);
+    for (n, counter) in [(BUS_CABLE, 2), (LINK_CABLE, 3)] {
+        fx.device(n, "W", Some(counter))
+            .with("tag", tag("W", counter))
+            .with("cable", json!({"length": {"manual": 3_000 * MM}}))
+            .with("parts", json!([{"part": {"copy": uid(P_BUS_CABLE)}, "qty": "1"}]));
+    }
+    fx.push(json!({"$k": "function", "id": uid(PAGE_LINK), "def": uid(FN),
+        "kind": {"ip": {"name": "DP", "direction": "source"}}}));
+    fx.rep(PAGE_LINK + 0x2000, PAGE, SYM, &[PAGE_LINK], 0, 0);
+    let at = |f: u128, idx: u16| json!({"cp": [uid(f), idx]});
+    for (n, a, b, cable, plug) in [
+        (
+            0xb70,
+            at(BUS_1 + 0x1000, 1),
+            at(BUS_2 + 0x1000, 1),
+            Some(BUS_CABLE),
+            0,
+        ),
+        (0xb71, at(BUS_3 + 0x1000, 1), at(BUS_4 + 0x1000, 1), None, 2),
+        (
+            0xb72,
+            at(BUS_4 + 0x1000, 2),
+            at(PAGE_LINK, 0),
+            Some(LINK_CABLE),
+            4,
+        ),
+    ] {
+        let plug = |i: u128| json!({"part": {"copy": uid(P_PLUG + plug + i)}});
+        let mut bus = json!({"plug_a": plug(0), "plug_b": plug(1)});
+        if let Some(c) = cable {
+            bus["cable"] = json!(uid(c));
+        }
+        fx.push(
+            json!({"$k": "connection", "id": uid(n), "page": uid(PAGE), "a": a, "b": b,
+            "kind": {"bus": bus}}),
+        );
+    }
     fx
 }
 
-/// What every list holds, one entry per thing: a part as often as it is bought, everything else by its device.
+/// The devices the two ends of a wire are on, From first.
+fn on(q: &Q, r: &WireRecord) -> [String; 2] {
+    r.wire.ends.map(|e| {
+        let d = q.functions().get(e.cp.function).and_then(|f| f.device);
+        d.map_or_else(
+            || "?".to_owned(),
+            |d| ew_derive::short_tag(q, d).trim_start_matches('-').to_owned(),
+        )
+    })
+}
+
+/// A wire by the devices it lands on, "F1-F2".
+fn wire_name(q: &Q, r: &WireRecord) -> String {
+    let mut ends = on(q, r);
+    ends.sort();
+    ends.join("-")
+}
+
+/// What every list holds, one entry per thing: a part as often as it is bought, everything else by its device or wire.
 fn lists(q: &Q) -> BTreeMap<&'static str, Vec<String>> {
     let tag = |d: Id<Device>| ew_derive::short_tag(q, d).trim_start_matches('-').to_owned();
+    let wires = q.get::<WireRecordSet>(());
+    let record = |c: Id<Connection>| wires.iter().find(|r| r.wire.id == c).expect("a wire");
     let mut out: BTreeMap<&'static str, Vec<String>> = BTreeMap::new();
     let mut add = |list, what: String| out.entry(list).or_default().push(what);
     for r in q.get::<BomRows>(BomMode::Assembly).iter() {
@@ -249,8 +361,28 @@ fn lists(q: &Q) -> BTreeMap<&'static str, Vec<String>> {
             (LabelSet::Plates, LabelTarget::Device(d)) => add("labels", format!("plate {}", tag(*d))),
             (_, LabelTarget::Device(d)) => add("labels", tag(*d)),
             (_, LabelTarget::TerminalLevel(d, level)) => add("labels", format!("{} level {level}", tag(*d))),
+            (_, LabelTarget::WireEnd(c, end)) => {
+                let r = record(*c);
+                add(
+                    "markers",
+                    format!("{} at {}", wire_name(q, r), on(q, r)[usize::from(*end)]),
+                );
+            }
             _ => {}
         }
+    }
+    for r in wires.iter() {
+        for (at, end) in on(q, r).into_iter().zip(&r.ends) {
+            let made = match end.treatment {
+                EndTreatment::External => continue,
+                EndTreatment::TwinFerrule { .. } => "twin",
+                _ => "ferrule",
+            };
+            add("ends", format!("{} {made} at {at}", wire_name(q, r)));
+        }
+    }
+    for (r, _) in cabinet_wires(q, id(SPACE)) {
+        add("route", wire_name(q, &r));
     }
     let placements = q.table::<ew_schema::Placement>();
     let by_hand = q.table::<ew_schema::SurfaceFeature>();
@@ -293,8 +425,10 @@ fn lists(q: &Q) -> BTreeMap<&'static str, Vec<String>> {
         add("glands", tag(g.cable));
     }
     for r in ew_derive::cut_rows(q).into_iter().flat_map(|(_, rows)| rows) {
-        if let CutFor::Cable(d) = r.what_for {
-            add("cut", tag(d));
+        match r.what_for {
+            CutFor::Cable(d) => add("cut", tag(d)),
+            CutFor::Wire(_) => add("cut", wire_name(q, record(r.source.cast()))),
+            _ => {}
         }
     }
     for u in q.get::<Unplaced>(id(SPACE)).iter() {
@@ -342,6 +476,11 @@ fn rows(was: &Q, now: &Q) -> Vec<String> {
             let d = match &i.subject {
                 ReworkSubject::Device(d) => Some(*d),
                 ReworkSubject::Label(_, t) => t.device(),
+                // A wire that is gone is named as the release had it.
+                ReworkSubject::Wire(w) => {
+                    let q = if i.action == ReworkAction::Pull { was } else { now };
+                    return format!("{:?} {}", i.action, wire_name(q, w));
+                }
                 _ => None,
             };
             let of = d.map_or_else(|| "?".to_owned(), |d| ew_derive::short_tag(now, d));
@@ -381,17 +520,20 @@ const CASES: &[Case] = &[
         case: "a door lamp of a person's own part with a cut-out, beside one of the same part",
         device: LAMP,
         state: NOT_FITTED,
-        lost: "parts: LMP-22, labels: H1, labels: plate H1, holes: H1, mounted: H1, legend: H1",
-        comes_out: "RemoveDevice H1, CloseHole H1",
-        goes_in: "MakeHoles H1, MountDevice H1",
+        lost: "parts: LMP-22, labels: H1, labels: plate H1, holes: H1, mounted: H1, legend: H1, cut: E1-H1, \
+               route: E1-H1, ends: E1-H1 ferrule at E1, ends: E1-H1 ferrule at H1, markers: E1-H1 at E1, \
+               markers: E1-H1 at H1",
+        comes_out: "RemoveDevice H1, CloseHole H1, Pull E1-H1",
+        goes_in: "MakeHoles H1, MountDevice H1, Add E1-H1",
     },
     Case {
         case: "a lamp without a part or a place",
         device: LAMP_3,
         state: NOT_FITTED,
-        lost: "waits: H3, no part: H3",
-        comes_out: "RemoveDevice H3",
-        goes_in: "MountDevice H3",
+        lost: "waits: H3, no part: H3, cut: F3-H3, route: F3-H3, ends: F3-H3 ferrule at F3, \
+               ends: F3-H3 ferrule at H3, markers: F3-H3 at F3, markers: F3-H3 at H3",
+        comes_out: "RemoveDevice H3, Pull F3-H3",
+        goes_in: "MountDevice H3, Add F3-H3",
     },
     Case {
         case: "a drawn lamp without a location",
@@ -407,9 +549,11 @@ const CASES: &[Case] = &[
         state: NOT_FITTED,
         lost: "parts: TRM-5, parts: TRM-5, parts: TRM-5, parts: TRM-5, parts: BRG-2, parts: BRK-6, \
                labels: X1, labels: X1:1, labels: X1:2, labels: X1:3, labels: X1:4 level 1, labels: X1:4 level 2, \
-               mounted: X1, blocks: X1, blocks: bracket X1, legend: X1",
-        comes_out: "RemoveDevice X1",
-        goes_in: "MountDevice X1",
+               mounted: X1, blocks: X1, blocks: bracket X1, legend: X1, cut: X1:1-X1:2, route: X1:1-X1:2, \
+               ends: X1:1-X1:2 ferrule at X1:1, ends: X1:1-X1:2 ferrule at X1:2, markers: X1:1-X1:2 at X1:1, \
+               markers: X1:1-X1:2 at X1:2",
+        comes_out: "RemoveDevice X1, Pull X1:1-X1:2",
+        goes_in: "MountDevice X1, Add X1:1-X1:2",
     },
     Case {
         case: "a strip whose neighbour shares its bracket: the neighbour gets one of its own",
@@ -421,12 +565,13 @@ const CASES: &[Case] = &[
         goes_in: "MountDevice X2, ChangeParts X1",
     },
     Case {
-        case: "one bridged terminal: the bridge and the strip stay",
+        case: "one bridged terminal: the bridge and the strip stay, its wire is not laid",
         device: T + 2,
         state: NOT_FITTED,
-        lost: "parts: TRM-5, labels: X1:2",
-        comes_out: "RemoveTerminal X1:2",
-        goes_in: "AddTerminal X1:2",
+        lost: "parts: TRM-5, labels: X1:2, cut: X1:1-X1:2, route: X1:1-X1:2, ends: X1:1-X1:2 ferrule at X1:1, \
+               ends: X1:1-X1:2 ferrule at X1:2, markers: X1:1-X1:2 at X1:1, markers: X1:1-X1:2 at X1:2",
+        comes_out: "RemoveTerminal X1:2, Pull X1:1-X1:2",
+        goes_in: "AddTerminal X1:2, Add X1:1-X1:2",
     },
     Case {
         case: "the only terminal of a strip takes the end plate and the brackets its part names",
@@ -451,7 +596,7 @@ const CASES: &[Case] = &[
         device: CABLE,
         state: NOT_FITTED,
         lost: "parts: CBL-8 5 m, parts: GLD-20, labels: W1, holes: W1, mounted: gland W1, legend: W1, glands: W1, \
-               cut: W1",
+               cut: W1, route: F1-M9, ends: F1-M9 ferrule at F1, ends: F1-M9 ferrule at M9",
         comes_out: "RemoveCable W1, CloseHole W1",
         goes_in: "AddCable W1, MakeHoles W1",
     },
@@ -460,9 +605,10 @@ const CASES: &[Case] = &[
         device: TERMINAL,
         state: NOT_FITTED,
         lost: "parts: SET-1, labels: K1, labels: K2, labels: Q1, holes: K1, mounted: K1, mounted: K2, mounted: Q1, \
-               legend: K1",
-        comes_out: "RemoveDevice K1, RemoveDevice K2, RemoveDevice Q1",
-        goes_in: "MakeHoles K1, MountDevice K1, MountDevice K2, MountDevice Q1",
+               legend: K1, cut: E2-K2, route: E2-K2, ends: E2-K2 ferrule at E2, ends: E2-K2 ferrule at K2, \
+               markers: E2-K2 at E2, markers: E2-K2 at K2",
+        comes_out: "RemoveDevice K1, RemoveDevice K2, RemoveDevice Q1, Pull E2-K2",
+        goes_in: "MakeHoles K1, MountDevice K1, MountDevice K2, MountDevice Q1, Add E2-K2",
     },
     Case {
         case: "a cylinder: the sensor on it keeps its own state",
@@ -471,6 +617,67 @@ const CASES: &[Case] = &[
         lost: "parts: CYL-32, labels: M1, air: M1",
         comes_out: "RemoveDevice M1",
         goes_in: "MountDevice M1",
+    },
+    Case {
+        case: "a breaker in the middle of the feed: neither of its wires is laid, and the wire that shared a clamp of \
+               -F1 with one takes a ferrule of its own",
+        device: F2,
+        state: NOT_FITTED,
+        lost: "parts: BRK-18, labels: F2, mounted: F2, legend: F2, route: F1-F2, route: F2-F3, cut: F1-F2, \
+               cut: F2-F3, ends: F1-F2 twin at F1, ends: F1-F2 ferrule at F2, ends: F2-F3 ferrule at F2, \
+               ends: F2-F3 ferrule at F3, ends: E2-F1 twin at F1, ends: + E2-F1 ferrule at F1, markers: F1-F2 at F1, \
+               markers: F1-F2 at F2, markers: F2-F3 at F2, markers: F2-F3 at F3",
+        comes_out: "RemoveDevice F2, Pull F1-F2, Pull F2-F3, RemakeEnd E2-F1",
+        goes_in: "MountDevice F2, Add F1-F2, Add F2-F3, RemakeEnd E2-F1",
+    },
+    Case {
+        case: "the motor at the far end of a cable: its core is not connected, the cable is cut whole",
+        device: MOTOR,
+        state: NOT_FITTED,
+        lost: "parts: BRK-18, labels: M9, route: F1-M9, ends: F1-M9 ferrule at F1, ends: F1-M9 ferrule at M9",
+        comes_out: "RemoveDevice M9, Pull F1-M9",
+        goes_in: "MountDevice M9, Add F1-M9",
+    },
+    Case {
+        case: "a sensor on the machine: its wire is not laid, and the end in the cabinet takes no ferrule",
+        device: SENSOR,
+        state: NOT_FITTED,
+        lost: "parts: SNS-1, labels: B1, route: B1-E1, ends: B1-E1 ferrule at E1, ends: B1-E1 ferrule at B1, \
+               markers: B1-E1 at E1, markers: B1-E1 at B1",
+        comes_out: "RemoveDevice B1, Pull B1-E1",
+        goes_in: "MountDevice B1, Add B1-E1",
+    },
+    Case {
+        case: "a device on a bus cable: its plug goes with the cable",
+        device: BUS_1,
+        state: NOT_FITTED,
+        lost: "parts: BRK-18, labels: K5, waits: K5",
+        comes_out: "RemoveDevice K5",
+        goes_in: "MountDevice K5",
+    },
+    Case {
+        case: "a bus cable takes the plugs at both its ends",
+        device: BUS_CABLE,
+        state: NOT_FITTED,
+        lost: "parts: BUS-8 6 m, parts: + BUS-8 3 m, parts: PLG-1, parts: PLG-2, labels: W2, cut: W2",
+        comes_out: "RemoveCable W2",
+        goes_in: "AddCable W2",
+    },
+    Case {
+        case: "a device on a bus line without a cable takes its plug",
+        device: BUS_3,
+        state: NOT_FITTED,
+        lost: "parts: PLG-3, no part: K7, waits: K7",
+        comes_out: "RemoveDevice K7",
+        goes_in: "MountDevice K7",
+    },
+    Case {
+        case: "a device with a line to a page link: the plug at the link stays on its cable",
+        device: BUS_4,
+        state: NOT_FITTED,
+        lost: "parts: PLG-4, no part: K8, waits: K8",
+        comes_out: "RemoveDevice K8",
+        goes_in: "MountDevice K8",
     },
     Case {
         case: "a reserved lamp keeps its hole and its label",
@@ -519,10 +726,24 @@ fn a_device_not_fitted_is_in_no_list_of_what_is_there() {
     // New since the release and not fitted: nobody mounts it.
     let (mut before, mut now) = (project(), project());
     take_out(&mut before, LAMP);
+    before.records.retain(|r| r["id"] != json!(uid(0xb66)));
     now.record(LAMP)["state"] = json!(NOT_FITTED);
     let (before, now) = (before.build(), now.build());
     let case = "a lamp drawn since the release and not fitted";
     check(case, "rework", rows(&Q::new(&before), &Q::new(&now)), "");
+    // Both ends of a bus cable and the cable not fitted: no plug is left.
+    let mut none = project();
+    for d in [BUS_1, BUS_2, BUS_CABLE] {
+        none.record(d)["state"] = json!(NOT_FITTED);
+    }
+    let case = "a bus line with neither of its devices nor its cable";
+    check(
+        case,
+        "the lists lose",
+        lost(&Q::new(&fitted), &Q::new(&none.build())),
+        "parts: BRK-18, labels: K5, waits: K5, no part: K6, waits: K6, parts: BUS-8 6 m, parts: + BUS-8 3 m, \
+         parts: PLG-1, parts: PLG-2, labels: W2, cut: W2",
+    );
     // What holds a strip holds its terminals.
     let mut held = project();
     held.record(LAST)["parent"] = json!(uid(LAMP_3));
