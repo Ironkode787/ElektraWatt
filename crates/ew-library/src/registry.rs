@@ -1354,14 +1354,16 @@ impl Registry {
                     sha256_mentions(bytes, &mut mentioned);
                 }
                 let mut scan_ok = true;
-                for path in base.files.keys() {
+                for (path, hash) in &base.files {
                     if replaced.contains(path) || !matches!(classify(path), Ok(PathRole::Records(_))) {
                         continue;
                     }
                     match read_file(dir, path, self.limits.max_file_bytes) {
-                        Ok(bytes) => sha256_mentions(&bytes, &mut mentioned),
-                        Err(_) => {
-                            // Conservatively keep assets if an untouched shard cannot be read.
+                        Ok(bytes) if FileHash::Sha256(*hash).matches(&bytes) => {
+                            sha256_mentions(&bytes, &mut mentioned);
+                        }
+                        _ => {
+                            // Conservatively keep assets if an untouched shard cannot be read or fails its hash.
                             scan_ok = false;
                             break;
                         }

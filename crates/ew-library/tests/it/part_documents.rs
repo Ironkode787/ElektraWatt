@@ -747,3 +747,69 @@ fn library_of_0_5_5_form_opens_and_writes_without_documents_unchanged() {
     assert!(!shard.contains("\"documents\""), "{shard}");
     assert!(!dir.join("assets").exists());
 }
+
+/// If an untouched record shard is truncated or damaged on disk (so its bytes no longer match its SHA-256 in
+/// `library.json`), deleting a part in another shard conservatively keeps any shared document file rather than
+/// dropping it based on a damaged scan.
+#[test]
+fn truncated_untouched_shard_keeps_referenced_document_conservatively() {
+    let root = ew_testdir::Tmp::new("ew-lib-docs-damaged-shard");
+    let tiers = LibraryTiers::under(&root.join("data"), &root.join("cache"), Vec::new(), Vec::new());
+    let mut reg = Registry::open(&tiers).unwrap();
+    let dir = tiers.user.join("mine.ewlib");
+    let lib = reg.create(&dir, "mine", "My parts", "CC0-1.0").unwrap();
+
+    let maker = Uuid::from_u128(0x1001);
+    let part_a = Uuid::from_u128(0xa001);
+    let part_b = Uuid::from_u128(0xa002);
+    let manual = pdf_bytes("shared-manual-damaged-shard");
+    let manual_ref = check_document("manual.pdf", &manual).unwrap();
+
+    reg.write_with_files(
+        lib,
+        &[
+            manufacturer_doc(lib, maker),
+            part_doc(
+                lib,
+                part_a,
+                "1.0.0",
+                "EW-DMG-1",
+                maker,
+                vec![file_doc("Manual", DocumentKind::Manual, manual_ref)],
+            ),
+            part_doc(
+                lib,
+                part_b,
+                "1.0.0",
+                "EW-DMG-2",
+                maker,
+                vec![file_doc("Manual", DocumentKind::Manual, manual_ref)],
+            ),
+        ],
+        &[DocumentFile {
+            name: "manual.pdf",
+            bytes: &manual,
+        }],
+    )
+    .unwrap();
+
+    // Truncate part_b's shard (`parts/02.2.jsonl`) on disk without updating `library.json`.
+    let shard_b = dir.join("parts/02.2.jsonl");
+    assert!(shard_b.is_file());
+    std::fs::write(&shard_b, b"").unwrap();
+
+    // Removing part_a must NOT delete the manual, because part_b's shard failed its hash check.
+    let report = reg.remove(lib, Kind::Part, &[part_a]).unwrap();
+    assert_eq!(report.deleted, [part_a]);
+    assert!(
+        !report.removed.contains(&manual_ref.path()),
+        "{:?}",
+        report.removed
+    );
+    assert!(dir.join(manual_ref.path()).is_file());
+    assert!(read_manifest(&dir).files.contains_key(&manual_ref.path()));
+    assert_eq!(
+        reg.document(&manual_ref.sha256).unwrap(),
+        (AssetFormat::Pdf, manual)
+    );
+}
