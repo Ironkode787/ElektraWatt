@@ -54,7 +54,7 @@ sample project, rendered with the current choices on a fork by `ew-render-cpu`.
 | 4 Wire cross-sections | csa per circuit class; PE rule; the cover note toggle | `SizeProfile` | control 0.75 mm², mains 1.5 mm² |
 | 5 Identifiers and numbering | identifier set; device, strip and child schemes; order; wire numbering; xref format; IP pairing | `ProjectSettings` | EN 81346-2:2009 letters (ADR-0026); page-based `{page}{letter}{counter}` (tokens of [03](03-domain-model.md) §8.2) |
 | 6 Structure and sections | function and location templates, aspect signs, sections with folio ranges and dividers | `StructureNode` templates, `Section` | `=`, `+`, `-` |
-| 7 Revisions | label format, first label | revision settings | "V{major}.{minor}", V1.0 |
+| 7 Revisions | first label: one in the label format, or a word such as Draft | revision settings | V1.0 |
 | 8 Languages and formats | source language, date format, decimal separator; translation languages (1.0) | `ProjectLanguages`, `Formatting` | UI locale; the decimal separator the window's, as New project's |
 | 9 Reports and checks | report blocks with folios; check scheme | `ReportBlock`s, `CheckSchemeRef` | the standard layout |
 | 10 Manufacturing (1.0) | marker text, ferrules, two wires in one clamp, reserve per end | `WorkshopSettings` | destination marking, ferrules on every fine-stranded end, twin ferrules, 50 mm per end |
