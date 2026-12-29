@@ -1711,7 +1711,10 @@ fn a_core_without_cross_section_is_said_counted_and_keeps_hand_size() {
                 );
                 let both: Vec<String> = pot024_on(&s, cable).iter().map(|f| f.message()).collect();
                 assert_eq!(both.len(), 2, "{name}: {both:?}");
-                for says in ["of 0.34 mm²".to_owned(), format!("no cross-section for core {core_name}")] {
+                for says in [
+                    "of 0.34 mm²".to_owned(),
+                    format!("no cross-section for core {core_name}"),
+                ] {
                     assert!(both.iter().any(|m| m.contains(&says)), "{name}: {says}: {both:?}");
                 }
             }
