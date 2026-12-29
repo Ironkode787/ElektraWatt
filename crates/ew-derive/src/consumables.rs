@@ -10,8 +10,9 @@
 //!   length counted apart. A cable's core is cut with its cable and a field wire on site: neither adds to the metres.
 //! - **Ferrules and lugs**: one row per ferrule or lug part, the ends it is crimped on, a twin ferrule once for its two
 //!   wires (the wire whose ID is the lower counts it); an end the treatment gives a ferrule or a lug and the stock no
-//!   part counts under its size and form without one. A site end ([`crate::EndRecord::site`]), a wire's or a cable
-//!   core's, is not the shop's: what it takes is counted apart, for the lists that say what they leave out.
+//!   part counts under its size and form without one, and an end on a core without a cross-section as a ferrule without
+//!   a size. A site end ([`crate::EndRecord::site`]), a wire's or a cable core's, is not the shop's: what it takes is
+//!   counted apart, for the lists that say what they leave out.
 //! - **Markers**: one row per label set and marker part, the labels it prints (their copies).
 //!
 //! Nothing is rounded: a wire's length is the wire list's, and an order quantity belongs to the order list.
@@ -59,7 +60,7 @@ pub enum EndForm {
 /// One row of the Ferrules and lugs group.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct EndUse {
-    /// The ferrule's or lug's part; `None`: the stock has none for these ends.
+    /// The ferrule's or lug's part; `None`: the stock has none for these ends, or their core has no size to choose by.
     pub part: Option<Id<Part>>,
     /// What the ends are given.
     pub form: EndForm,
