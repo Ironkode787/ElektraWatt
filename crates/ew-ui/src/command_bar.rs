@@ -136,12 +136,13 @@ fn button_size(ui: &Ui, t: &Tokens, b: &CommandButton) -> Vec2 {
     }
 }
 
-/// The size of a menu button named `label` with an icon and a chevron (a collapsed group, More).
+/// The size of a menu button named `label` with an icon and a chevron (a collapsed group, More): it stands alone in
+/// its place, so it answers over the height of a large button, as a small one without a partner does.
 fn menu_button_size(ui: &Ui, t: &Tokens, label: &str) -> Vec2 {
     let w = crate::components::text_width(ui, label, theme::font(&t.type_small));
     vec2(
         2.0 * t.space_icon + t.icon_sm + t.space_icon + w + t.space_1 + t.icon_sm,
-        t.size_command_small,
+        t.size_command_large_height,
     )
 }
 

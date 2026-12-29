@@ -386,7 +386,7 @@ padding). Spacing tokens (a subset of Carbon's scale plus `space.icon`):
 | `size.tab_row` | 32 | 32 | Command tabs and quick access |
 | `size.command_row` | 52 | 36 | The row of command groups |
 | `size.command.large` | 46 × ≥ 52 | 28 high | Comfortable: icon 20 over label, 2-px gap; Compact: icon 20 beside label |
-| `size.command.small` | 24 | 24 | Icon 16 and label beside it |
+| `size.command.small` | 24 | 24 | Icon 16 and label beside it; one that stands alone in its place answers over the height of a large one |
 | `size.quick_access` | 28 × 24 | 28 × 24 | Save, Undo, Redo |
 | `size.search` | 280 × 24 | 280 × 24 | The command search field's least width; it is 0.2 of the tab row, 384 at 1920 and 512 at 2560 (§2) |
 | `size.panel_header` | 32 | 32 | Navigator, Properties and palette headers |
@@ -460,7 +460,7 @@ Two modes in View ▸ Density, stored in the user settings (`density = "comforta
 - **Comfortable** (default): 28-px rows, the command row with large labelled buttons for each group's frequent
   commands. For learning and for the pilot preview.
 - **Compact**: 24-px rows and a 36-px command row in which every command shows its label beside the icon (large
-  commands 28 high with icon 20, small ones 24 high in one row). Rails, tabs, panels and the status bar keep their
+  commands 28 high with icon 20, small ones with icon 16, all in one row). Rails, tabs, panels and the status bar keep their
   sizes. For experts and small screens (the JetBrains "compact mode" precedent).
 
 Density changes sizes only; colours, type sizes and the order of everything stay the same.

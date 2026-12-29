@@ -736,10 +736,14 @@ fn at_1280_by_800_every_command_is_reached_and_the_page_keeps_half_the_window() 
                 folded += 1;
                 let before = entries(&h, b.name());
                 // The group's own button, else the More menu's submenu of the group.
+                // Either stands alone in its place and answers over the height of a large button.
                 if let Some(group) = bar_node(&h, &g.label) {
+                    assert!(close(group.rect().height(), 46.0), "{tab:?}: {}", g.label);
                     group.click();
                 } else {
-                    bar_node(&h, &more).expect("the More button").click();
+                    let button = bar_node(&h, &more).expect("the More button");
+                    assert!(close(button.rect().height(), 46.0), "{tab:?}: {more}");
+                    button.click();
                     settle(&mut h);
                     support::menu_node(&h, &g.label).click();
                 }

@@ -90,7 +90,8 @@ breadcrumb in the palette. Inside a group:
   side padding, `radius.md`, at most two per group, for the commands the user reaches for most (`size = Large` in the
   registry). In Compact they are 28 px high with the icon beside the label.
 - **Small buttons**: `icon.sm` and a label in `type.small` side by side with `space.icon` between, 24 px high,
-  stacked two to a column in Comfortable, in one row in Compact.
+  stacked two to a column in Comfortable. One that stands alone in its place (New symbol, a folded group, More, every
+  small button in Compact) takes the click, the hover fill and the focus ring over the height of a large button.
 - **Labels in the bar** are the short form of the registry label, without the ellipsis ("Device" for "Device from
   part…", "Renumber" for "Renumber devices…"); the tooltip, the menus and the palette carry the full label.
 - **Active and toggled commands** (the running tool, Grid, Wire numbers) show `color.accent.subtle` fill with the icon and
