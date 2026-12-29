@@ -97,48 +97,34 @@ pub fn four_eyes(q: &Q, input: &GateInput) -> Vec<Finding> {
     out
 }
 
-/// EW-REL-004's gate half (doc 15 §4.8, §5.2; FR-REV-002): every revision label in the project's format, and the open
-/// revision's label after every other one in the format's order (the prevent half is `revision.create`'s and `fields.set
-/// label`'s refusal). Withdrawal records repeat the label they withdraw and are passed over; a format of a newer build
-/// is not judged. One finding per revision: discriminator `format` or `order`.
+/// EW-REL-004's gate half (doc 15 §4.8, §5.2; FR-REV-002): when the open revision's label follows the project's
+/// format, it must come after every other revision whose label follows the format (the prevent half is
+/// `revision.create`'s and `fields.set label`'s refusal). Free labels (outside the format) are allowed and not
+/// compared for order; withdrawal records repeat the label they withdraw and are passed over; a format of a newer
+/// build is not judged.
 pub fn label_order(q: &Q) -> Vec<Finding> {
     let format = q.project().settings.revision_label_format();
     if matches!(format, LabelFormat::Unknown(_)) {
         return Vec::new();
     }
     let table = q.table::<Revision>();
-    let current: Vec<&std::sync::Arc<Revision>> = table
+    let current: Vec<&Revision> = table
         .iter()
-        .map(|(_, r)| r)
+        .map(|(_, r)| r.as_ref())
         .filter(|r| !r.is_withdrawal())
         .collect();
     let mut out = Vec::new();
-    for r in &current {
-        if format.order_key(r.label.as_str()).is_none() {
-            out.push(
-                Finding::new(
-                    &LABEL_ORDER,
-                    [Target::new(Kind::Revision, r.id)],
-                    "format",
-                    text!("subject-revision", r.label.to_string()),
-                )
-                .arg("form", "format")
-                .arg("revision", r.label.to_string())
-                .arg("pattern", format.pattern().to_string()),
-            );
-        }
-    }
     // The open revision as the title blocks and EW-REL-001 take it: the newest live revision, if it is open.
     let open_id = ew_derive::open_revision(q).map(|r| r.id);
-    let open = current.iter().find(|r| Some(r.id) == open_id);
+    let open = current.iter().copied().find(|r| Some(r.id) == open_id);
     if let Some((open, key)) = open.and_then(|o| format.order_key(o.label.as_str()).map(|k| (o, k))) {
-        let later = current
-            .iter()
-            .filter(|r| r.id != open.id)
-            .filter_map(|r| format.order_key(r.label.as_str()).map(|k| (k, r)))
-            .filter(|(k, _)| *k >= key)
-            .max_by_key(|(k, r)| (*k, r.id));
-        if let Some((_, r)) = later {
+        let later = format
+            .order_revisions(current.iter().copied().filter(|r| r.id != open.id))
+            .into_iter()
+            .rev()
+            .find(|r| format.order_key(r.label.as_str()).is_some())
+            .filter(|r| format.order_key(r.label.as_str()) >= Some(key));
+        if let Some(r) = later {
             out.push(
                 Finding::new(
                     &LABEL_ORDER,
@@ -146,7 +132,6 @@ pub fn label_order(q: &Q) -> Vec<Finding> {
                     "order",
                     text!("subject-revision", open.label.to_string()),
                 )
-                .arg("form", "order")
                 .arg("revision", open.label.to_string())
                 .arg("later", r.label.to_string()),
             );

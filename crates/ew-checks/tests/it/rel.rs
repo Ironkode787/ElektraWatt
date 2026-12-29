@@ -209,26 +209,26 @@ fn label_order_cases() {
             .collect()
     };
     assert!(only(gated(ok, Some(digest(1)))).is_empty());
+    // Free labels (like "Draft") are accepted in the gate without a finding, open or released.
+    let free_ok = vec![
+        revision(1, "Draft", "released", json!({})),
+        revision(2, "V1.0", "released", json!({})),
+        revision(3, "Final", "open", json!({"author": "engineer"})),
+    ];
+    assert!(only(gated(free_ok, Some(digest(1)))).is_empty());
     let bad = vec![
         revision(1, "V3.0", "released", json!({})),
-        revision(2, "2", "released", json!({})),
+        revision(2, "Draft", "released", json!({})),
         revision(3, "V2.0", "open", json!({"author": "engineer"})),
     ];
     assert_eq!(
         only(gated(bad.clone(), Some(digest(1)))),
-        [
-            (
-                "format".to_owned(),
-                "revision 2: the label is not in the project's revision label format V{major}.{minor}"
-                    .to_owned()
-            ),
-            (
-                // The later revision by its label, never by its ID.
-                "order".to_owned(),
-                "revision V2.0: the label of the open revision does not come after V3.0. Revision labels must increase, and the open revision comes last."
-                    .to_owned()
-            ),
-        ]
+        [(
+            // Only labels in the project's format are compared; Draft is passed over.
+            "order".to_owned(),
+            "revision V2.0: the label of the open revision does not come after V3.0. Revision labels must increase, and the open revision comes last."
+                .to_owned()
+        )]
     );
     let m = model_with(json!({"revision_label": "base36"}), bad);
     let q = Q::new(&m);

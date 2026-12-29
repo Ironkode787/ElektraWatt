@@ -42,8 +42,9 @@ pub struct TitleBlockFacts {
     /// Whether the page's frame or title block writes texts of its own (a cell without a placeholder, as an
     /// imported QElectroTech template does): they are not fields.
     pub fixed_texts: bool,
-    /// The next free revision label in the project's label format: after the greatest label of a revision (a
-    /// withdrawal record passed over), else the format's first; `None` for a format of a newer build.
+    /// The next proposed revision label in the project's label format: after the last label that follows the
+    /// format (free labels and withdrawal records passed over), else the format's first; `None` for a format of a
+    /// newer build.
     pub revision_next: Option<String>,
     /// The fields of the project's own the page's frame and title block print (doc 09 §2.10), the page's first, then
     /// the project's, each in the order of their cells.

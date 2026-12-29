@@ -101,3 +101,78 @@ fn the_project_rows_a_cell_prints_are_named_as_the_cell() {
     }
     assert!(strings::set_locale("en"));
 }
+
+/// Free revision labels ("Draft") are accepted by the title block popover, by the revision's label field in
+/// Properties, and by the company-standard wizard; a formatted label that goes backwards is still refused.
+#[test]
+fn free_revision_label_works_in_popover_properties_and_wizard() {
+    let tmp = Tmp::new("free-rev-routes");
+    // 1. Wizard accepts "Draft" and sets it on the company standard.
+    let mut w = tmp.open_sample(false);
+    done(&mut w, "file.close", json!({}));
+    done(&mut w, "tools.company_standard", json!({}));
+    done(
+        &mut w,
+        "wizard.set",
+        json!({"field": "first_revision", "value": "Draft"}),
+    );
+    assert_eq!(w.wizard().expect("wizard").draft().get("first_revision"), "Draft");
+    done(&mut w, "wizard.cancel", json!({"answer": "discard"}));
+
+    // 2. Title block popover and Properties field on a writable copy of the sample.
+    let mut s = tmp.open_sample(true);
+    done(&mut s, "page.goto", json!({"folio": "101"}));
+    // First, rename the sample's open V1.0 to "Draft" via the title block popover.
+    done(
+        &mut s,
+        "page.title_block",
+        json!({"revision.current.label": "Draft"}),
+    );
+    assert_eq!(s.open_revision_label().as_deref(), Some("Draft"));
+
+    // Rename back to V2.0 and add historic released V1.0, then test Properties field and popover refusals.
+    done(
+        &mut s,
+        "page.title_block",
+        json!({"revision.current.label": "V2.0"}),
+    );
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "revision.create", "params": {"label": "V1.0", "state": "released"}}),
+    );
+    // Title block popover accepts "Draft" and refuses backwards formatted "V0.5".
+    done(
+        &mut s,
+        "page.title_block",
+        json!({"revision.current.label": "Draft"}),
+    );
+    assert_eq!(s.open_revision_label().as_deref(), Some("Draft"));
+    let out = s.dispatch("page.title_block", &json!({"revision.current.label": "V0.5"}));
+    assert!(
+        matches!(out, ew_viewmodel::shell::Outcome::Failed { ref message } if message.contains("does not come after revision V1.0")),
+        "popover should refuse backwards formatted label: {out:?}"
+    );
+
+    // Properties field (`props.set` on revision/label) accepts "Review" and refuses backwards "V0.5".
+    let rev_file = s.project_folder().expect("folder").join("revisions.jsonl");
+    let open_id: String = std::fs::read_to_string(&rev_file)
+        .expect("revisions.jsonl")
+        .lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .find(|v| v["state"] == "open")
+        .and_then(|v| v["id"].as_str().map(str::to_owned))
+        .expect("open revision id");
+    done(&mut s, "select.set", json!({"ids": [open_id]}));
+    done(
+        &mut s,
+        "props.set",
+        json!({"row": "revision/label", "value": "Review"}),
+    );
+    assert_eq!(s.open_revision_label().as_deref(), Some("Review"));
+    let out = s.dispatch("props.set", &json!({"row": "revision/label", "value": "V0.5"}));
+    assert!(
+        matches!(out, ew_viewmodel::shell::Outcome::Failed { ref message } if message.contains("does not come after revision V1.0")),
+        "properties field should refuse backwards formatted label: {out:?}"
+    );
+}

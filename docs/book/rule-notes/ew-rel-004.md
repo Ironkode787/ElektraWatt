@@ -1,7 +1,8 @@
 ## What it checks
 
-A revision label that does not follow the project's label format, or does not come after every earlier label. It runs
-in the gate; the commands refuse such a label when it is set.
+An open revision whose label follows the project's label format but does not come after every earlier label in that
+format. Free labels (outside the project's format, such as "Draft") are accepted without an order check. It runs in
+the gate; the commands refuse an out-of-order label when it is set.
 
 ## Why
 

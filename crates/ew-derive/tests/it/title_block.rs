@@ -490,9 +490,9 @@ fn current_revision_cases() {
             Some("superseded"),
         ),
         (
-            "an undated revision counts as newest within its state",
+            "between two formatted released revisions, the format order decides",
             vec![v1(), rev(2, "V0.9", None, "released")],
-            "V0.9",
+            "V1.0",
             None,
         ),
     ];
@@ -513,23 +513,26 @@ fn current_revision_cases() {
     }
 }
 
-/// The revisions rank in the project's label order (`ew_derive::revision_label_key`): in the `letter` format
-/// `AA` follows `Z` (natural order would put it first), and a label outside the format ranks below every label in it.
+/// The revisions rank by `LabelFormat::order_revisions`: in the `letter` format `AA` follows `Z`, while free
+/// labels stand in the order in which they were made (after `AA` when made last, before `V1.0` when made first).
 #[test]
 fn the_current_revision_follows_the_project_label_order_past_z() {
     let rev = |n: u128, label: &str| json!({"$k": "revision", "id": uid(n), "label": label, "state": "released", "date": "2026-01-05"});
     let mut fx = Fx::new();
     fx.project_set("settings", json!({"revision_label": "letter"}));
-    for (n, label) in [(1, "AA"), (2, "Z"), (3, "Y"), (4, "zz-imported")] {
+    for (n, label) in [(1, "Draft"), (2, "AA"), (3, "Z"), (4, "Y")] {
         fx.push(rev(n, label));
     }
     assert_eq!(label_of(&fx), Some(text("AA")));
-    // The same labels under the default format are all outside it: the natural order decides, as before.
+    // A free label made last is current.
+    fx.push(rev(5, "Final"));
+    assert_eq!(label_of(&fx), Some(text("Final")));
+    // The same labels under the default format are all free labels: creation order decides.
     let mut fx = Fx::new();
     for (n, label) in [(1, "AA"), (2, "Z"), (3, "Y")] {
         fx.push(rev(n, label));
     }
-    assert_eq!(label_of(&fx), Some(text("Z")));
+    assert_eq!(label_of(&fx), Some(text("Y")));
 }
 
 #[test]

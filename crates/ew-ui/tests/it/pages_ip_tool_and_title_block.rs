@@ -471,13 +471,19 @@ fn prelude_window(tmp: &Tmp) -> egui_kittest::Harness<'static, ew_ui::app::App> 
 }
 
 /// Title block fields… on the prelude's first page: the Revision field
-/// says the project's form and the next free label before Apply; a "B" refused leaves its line under the fields, and
-/// when the field changes and the line goes, the dialog keeps its height, so Apply stays under the pointer; the word on
-/// Checked stands at the foot of the form, under the last field, not over the first.
+/// says the project's form and the next label before Apply; an out-of-order formatted label refused leaves its line
+/// under the fields, and when the field changes and the line goes, the dialog keeps its height, so Apply stays under
+/// the pointer; the word on Checked stands at the foot of the form, under the last field, not over the first.
 #[test]
 fn title_block_fields_say_the_revision_rule_first_and_apply_stays_put() {
     let tmp = Tmp::new();
     let mut h = prelude_window(&tmp);
+    dispatch(
+        &mut h,
+        "command.run",
+        json!({"cmd": "revision.create", "params": {"label": "V0.5", "state": "released"}}),
+    );
+    settle(&mut h);
     h.get_by_label("Title block fields…").click();
     settle(&mut h);
     let field = |h: &egui_kittest::Harness<'_, ew_ui::app::App>, name: &str| {
@@ -487,7 +493,7 @@ fn title_block_fields_say_the_revision_rule_first_and_apply_stays_put() {
             .rect()
     };
     let hint = h
-        .query_all_by_label_contains("The label follows the format of the project. The next free label is ")
+        .query_all_by_label_contains("Enter a label in the project's format, such as ")
         .next()
         .expect("the Revision field's rule")
         .rect();
@@ -506,7 +512,7 @@ fn title_block_fields_say_the_revision_rule_first_and_apply_stays_put() {
         fields.iter().all(|f| checked.top() >= f.bottom()),
         "the word on Checked stands under the last field"
     );
-    // B, Apply: refused, its line under the fields.
+    // V0.4 (before released V0.5), Apply: refused, its line under the fields.
     h.get_all_by_role(egui::Role::TextInput)
         .find(|n| n.accesskit_node().label().as_deref() == Some("Revision"))
         .unwrap()
@@ -516,7 +522,7 @@ fn title_block_fields_say_the_revision_rule_first_and_apply_stays_put() {
     h.get_all_by_role(egui::Role::TextInput)
         .find(|n| n.accesskit_node().label().as_deref() == Some("Revision"))
         .unwrap()
-        .type_text("B");
+        .type_text("V0.4");
     settle(&mut h);
     h.get_by_label("Apply").click();
     settle(&mut h);
@@ -526,7 +532,7 @@ fn title_block_fields_say_the_revision_rule_first_and_apply_stays_put() {
         }
         other => panic!("{other:?}"),
     };
-    let refused = refused.expect("B is refused");
+    let refused = refused.expect("V0.4 is refused");
     assert!(refused.contains("The next free label is "), "{refused}");
     // The line under the fields starts as a sentence; the form keeps the command's words.
     let shown = ew_viewmodel::strings::sentence_start(&refused).into_owned();

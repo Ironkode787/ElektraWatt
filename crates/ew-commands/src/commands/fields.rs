@@ -54,7 +54,8 @@ use ew_l10n::{Text, TextArg};
 /// every origin, because the author is set by `revision.set_author` and the checker by approval. A `page_notes`
 /// value names existing pages, one note per page (EW-INV-019), and its notes take no member other than `page` and
 /// `description`. A `label` runs EW-REL-004's prevent half as `revision.create` does for an open revision
-/// (`CmdError::Prevented`): it is in the project's label format and follows every other revision's label.
+/// (`CmdError::Prevented`): free labels are accepted, and a label in the project's label format follows every
+/// other revision's formatted label.
 ///
 /// An interruption point's `name`, `direction`, `sort` and `star_source` are settable on its function as
 /// `kind.ip.<member>` (renaming an interruption point from the grid); on any other function they are refused

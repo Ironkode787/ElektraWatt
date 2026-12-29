@@ -363,7 +363,7 @@ pub use text::{
 pub use text_frame::{TextFrame, shown_by_hand, slot_shown, tag_slot_shown, terminal_symbol, text_frame};
 pub use title_block::{
     TbValue, TitleBlock, TitleBlockValues, current_revision, form_shows, last_changed_in,
-    last_released_revision, open_revision, placeholder_paths, recorded_changed_pages, revision_label_key,
+    last_released_revision, open_revision, placeholder_paths, recorded_changed_pages,
 };
 pub use toc::{TocRow, TocRows};
 pub use tracker::{DepKey, Recorded, RecordingTracker};

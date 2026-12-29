@@ -25,11 +25,18 @@ changes state (FR-REV-009): withdrawing it adds a separate record in state `With
 
 ### 5.2 Labels
 
-- **One format per project** (FR-REV-002), set in the company basic project. Supported forms are `V{major}.{minor}`
-  (V1.0, V2.0), `{nn}` (01, 02) and `{A}` (A, B … Z, AA, skipping I and O).
-- **Next label.** The proposal bumps the major part (after V2.0 the system proposes V3.0). A minor bump is offered
-  for internal issues.
-- **Ordering.** Labels must increase in natural order (EW-REL-004). "2" under `V{major}.{minor}` is rejected.
+- **One format per project, plus free labels** (FR-REV-002), set in the company basic project. Supported forms are
+  `V{major}.{minor}` (V1.0, V2.0), `{nn}` (01, 02) and `{A}` (A, B … Z, AA, skipping I and O). A revision label
+  either follows the project's format or is a **free label** (any non-empty single-line identifier without leading or
+  trailing spaces, such as `"Draft"`). Free labels keep the same limits (non-empty, unique in the project) and are
+  never refused for their order.
+- **Next label.** The proposal (`LabelFormat::next_after`) bumps the major part of the last label that follows the
+  format (after V2.0 the system proposes V3.0), or proposes the format's first label when no existing revision follows
+  the format (after `"Draft"` in a `V` project: `V1.0`). A minor bump is offered for internal issues.
+- **Ordering.** Revisions are ordered by `LabelFormat::order_revisions`: revisions stand in the order in which they
+  were made wherever a label gives no order, while between any two labels that follow the format, the format's order
+  holds (`V2.0 < V10.0`, `09 < 10`, `Z < AA`). EW-REL-004 compares only labels that follow the format and rejects
+  one that goes backwards.
 
 ### 5.3 Opening the next revision and printing it
 

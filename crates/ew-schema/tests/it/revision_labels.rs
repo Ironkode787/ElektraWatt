@@ -4,7 +4,7 @@
 //! The revision label format (doc 15 §5.2, FR-REV-002): the three forms' order and next label,
 //! and the `revision_label` project setting (absent means `v_major_minor`).
 
-use ew_schema::{LabelFormat, ProjectSettings};
+use ew_schema::{LabelFormat, ProjectSettings, Revision};
 use proptest::prelude::*;
 use serde_json::{Value, json};
 
@@ -92,6 +92,179 @@ fn the_next_label_after_existing_labels() {
     assert_eq!(after(&LabelFormat::TwoDigit, &[]).as_deref(), Some("01"));
     assert_eq!(after(&LabelFormat::Letter, &["Y", "Z"]).as_deref(), Some("AA"));
     assert_eq!(after(&LabelFormat::Unknown(json!("roman")), &["V1.0"]), None);
+}
+
+/// Table test of `LabelFormat::order_revisions` and `LabelFormat::next_after` across all three formats:
+/// only labels of the form, "Draft" first and then the first formatted label, a free label between two of
+/// the form, two free labels, and a free label last.
+#[test]
+fn order_revisions_and_next_after_table() {
+    let rev = |n: u128, label: &str| -> Revision {
+        serde_json::from_value(json!({
+            "id": ew_ids::Uuid::from_u128(n).hyphenated().to_string(),
+            "label": label,
+            "state": "released",
+        }))
+        .unwrap()
+    };
+    struct Case {
+        format: LabelFormat,
+        name: &'static str,
+        input: &'static [(u128, &'static str)],
+        expected_order: &'static [&'static str],
+        expected_next: &'static str,
+    }
+    let case = |format, name, input, expected_order, expected_next| Case {
+        format,
+        name,
+        input,
+        expected_order,
+        expected_next,
+    };
+    let cases = [
+        // VMajorMinor
+        case(
+            LabelFormat::VMajorMinor,
+            "v: only labels of the form",
+            &[(1, "V10.0"), (2, "V2.0"), (3, "V1.0")],
+            &["V1.0", "V2.0", "V10.0"],
+            "V11.0",
+        ),
+        case(
+            LabelFormat::VMajorMinor,
+            "v: Draft first then V1.0",
+            &[(1, "Draft"), (2, "V1.0")],
+            &["Draft", "V1.0"],
+            "V2.0",
+        ),
+        case(
+            LabelFormat::VMajorMinor,
+            "v: free label between two of the form",
+            &[(1, "V1.0"), (2, "Interim"), (3, "V2.0")],
+            &["V1.0", "Interim", "V2.0"],
+            "V3.0",
+        ),
+        case(
+            LabelFormat::VMajorMinor,
+            "v: two free labels",
+            &[(1, "Review"), (2, "Draft")],
+            &["Review", "Draft"],
+            "V1.0",
+        ),
+        case(
+            LabelFormat::VMajorMinor,
+            "v: free label last",
+            &[(1, "V1.0"), (2, "V2.0"), (3, "Draft")],
+            &["V1.0", "V2.0", "Draft"],
+            "V3.0",
+        ),
+        // TwoDigit
+        case(
+            LabelFormat::TwoDigit,
+            "nn: only labels of the form",
+            &[(1, "10"), (2, "02"), (3, "01")],
+            &["01", "02", "10"],
+            "11",
+        ),
+        case(
+            LabelFormat::TwoDigit,
+            "nn: Draft first then 01",
+            &[(1, "Draft"), (2, "01")],
+            &["Draft", "01"],
+            "02",
+        ),
+        case(
+            LabelFormat::TwoDigit,
+            "nn: free label between two of the form",
+            &[(1, "01"), (2, "Interim"), (3, "02")],
+            &["01", "Interim", "02"],
+            "03",
+        ),
+        case(
+            LabelFormat::TwoDigit,
+            "nn: two free labels",
+            &[(1, "Review"), (2, "Draft")],
+            &["Review", "Draft"],
+            "01",
+        ),
+        case(
+            LabelFormat::TwoDigit,
+            "nn: free label last",
+            &[(1, "01"), (2, "02"), (3, "Draft")],
+            &["01", "02", "Draft"],
+            "03",
+        ),
+        // Letter
+        case(
+            LabelFormat::Letter,
+            "letter: only labels of the form",
+            &[(1, "AA"), (2, "Z"), (3, "Y")],
+            &["Y", "Z", "AA"],
+            "AB",
+        ),
+        case(
+            LabelFormat::Letter,
+            "letter: Draft first then A",
+            &[(1, "Draft"), (2, "A")],
+            &["Draft", "A"],
+            "B",
+        ),
+        case(
+            LabelFormat::Letter,
+            "letter: free label between two of the form",
+            &[(1, "A"), (2, "Interim"), (3, "B")],
+            &["A", "Interim", "B"],
+            "C",
+        ),
+        case(
+            LabelFormat::Letter,
+            "letter: two free labels",
+            &[(1, "Review"), (2, "Draft")],
+            &["Review", "Draft"],
+            "A",
+        ),
+        case(
+            LabelFormat::Letter,
+            "letter: free label last",
+            &[(1, "A"), (2, "B"), (3, "Draft")],
+            &["A", "B", "Draft"],
+            "C",
+        ),
+    ];
+    for c in &cases {
+        let revs: Vec<Revision> = c.input.iter().map(|(n, l)| rev(*n, l)).collect();
+        let ordered: Vec<&str> = c
+            .format
+            .order_revisions(revs.iter())
+            .into_iter()
+            .map(|r| r.label.as_str())
+            .collect();
+        assert_eq!(ordered, c.expected_order, "order_revisions failed for {}", c.name);
+        let next = c
+            .format
+            .next_after(revs.iter().map(|r| r.label.as_str()))
+            .map(|l| l.as_str().to_owned());
+        assert_eq!(
+            next.as_deref(),
+            Some(c.expected_next),
+            "next_after failed for {}",
+            c.name
+        );
+    }
+    // Single "Draft" alone proposes each format's first label.
+    for (format, first) in [
+        (LabelFormat::VMajorMinor, "V1.0"),
+        (LabelFormat::TwoDigit, "01"),
+        (LabelFormat::Letter, "A"),
+    ] {
+        assert_eq!(
+            format
+                .next_after(["Draft"])
+                .as_ref()
+                .map(ew_mltext::Ident::as_str),
+            Some(first)
+        );
+    }
 }
 
 /// The setting: absent means `v_major_minor`, so a project without it (Golden A) reads as before; the three forms

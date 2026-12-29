@@ -52,7 +52,7 @@ pub struct Revision {
     /// Per-kind schema version `$v`, omitted when 1.
     #[serde(rename = "$v", default = "v1", skip_serializing_if = "is_v1")]
     pub v: u16,
-    /// The label in the project's one format ("V2.0"; FR-REV-002).
+    /// The label: in the project's format ("V2.0") or free text ("Draft"; FR-REV-002).
     #[schemars(with = "IdentS")]
     pub label: Ident,
     /// The revision date; an open revision may have none yet.
@@ -366,10 +366,12 @@ impl JsonSchema for Digest128 {
 /// absent means [`LabelFormat::VMajorMinor`], so every file written before the setting existed
 /// reads as it did.
 ///
-/// Labels increase in the format's own order ([`LabelFormat::order_key`]): `V2.0 < V10.0`, `09 < 10`, `Z < AA`.
-/// That is not the natural (text) order everywhere: natural order puts `AA` before `Z`, so every ranking of
-/// revisions orders by this key (labels outside the format, which it does not order, by their natural order).
-/// The proposal for the next revision bumps the major part ([`LabelFormat::next`]).
+/// A revision label either follows this format or is a free label (any valid [`Ident`], such as `"Draft"`).
+/// Labels in the format increase in the format's own order ([`LabelFormat::order_key`]): `V2.0 < V10.0`,
+/// `09 < 10`, `Z < AA`. Revisions of a project are ordered by [`LabelFormat::order_revisions`]: revisions
+/// stand in the order in which they were made wherever a label gives no order, while between any two
+/// revisions whose labels follow the format, the format's order holds. The proposal for the next revision
+/// bumps the major part ([`LabelFormat::next`], [`LabelFormat::next_after`]).
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 #[serde(remote = "Self")]
@@ -487,9 +489,44 @@ impl LabelFormat {
         text.parse().ok()
     }
 
+    /// Orders `revisions` from earliest to latest in the project's revision order.
+    ///
+    /// Non-open revisions come before the open revision. Within each group, revisions stand in the order in which
+    /// they were made (`release.generation`, then record `id`) wherever a label gives no order; between any two
+    /// revisions whose labels follow this format, the format's own order ([`LabelFormat::order_key`]) holds.
+    pub fn order_revisions<'a>(
+        &self,
+        revisions: impl IntoIterator<Item = &'a Revision>,
+    ) -> Vec<&'a Revision> {
+        let mut out: Vec<&'a Revision> = revisions.into_iter().collect();
+        let made = |r: &Revision| {
+            (
+                r.is_open(),
+                r.release.as_ref().and_then(|rel| rel.generation),
+                r.id,
+            )
+        };
+        out.sort_by_key(|r| made(r));
+        let split = out.partition_point(|r| !r.is_open());
+        let (closed, open) = out.split_at_mut(split);
+        for group in [closed, open] {
+            let mut formatted: Vec<(usize, (u64, u64), &'a Revision)> = group
+                .iter()
+                .enumerate()
+                .filter_map(|(i, r)| self.order_key(r.label.as_str()).map(|k| (i, k, *r)))
+                .collect();
+            let slots: Vec<usize> = formatted.iter().map(|(i, _, _)| *i).collect();
+            formatted.sort_by_key(|(_, k, r)| (*k, made(r)));
+            for (slot, (_, _, rev)) in slots.into_iter().zip(formatted) {
+                group[slot] = rev;
+            }
+        }
+        out
+    }
+
     /// The label of the next revision after `labels` (the labels of the existing revisions): the proposal after
-    /// the greatest label in the format, or the first label when none is in the format. Labels out of the
-    /// format are passed over (they are EW-REL-004's findings, not an input). `None` for a newer format.
+    /// the greatest label in the format, or the first label when none is in the format. Free labels (those outside
+    /// the format, such as `"Draft"`) are passed over. `None` for a newer format.
     pub fn next_after<'a>(&self, labels: impl IntoIterator<Item = &'a str>) -> Option<Ident> {
         if matches!(self, LabelFormat::Unknown(_)) {
             return None;

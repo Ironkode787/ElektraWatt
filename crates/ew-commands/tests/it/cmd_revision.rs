@@ -521,19 +521,13 @@ fn scripted() -> [Origin; 3] {
     ]
 }
 
-/// Under `V{major}.{minor}` "2" is refused with the rule and the next
-/// label; an open revision follows every label; a historic released revision precedes the open one.
+/// Free labels (such as "Draft" or "2") are accepted without an order check; among labels in `V{major}.{minor}`,
+/// an open revision must follow every earlier formatted label, and a historic released revision must precede the open one.
 #[test]
 fn create_prevents_a_label_out_of_format_or_order() {
     let mut e = engine(mini_model());
-    let (rule, finding) = prevented(e.execute(&create("2", NewRevisionState::Open)).unwrap_err());
-    assert_eq!(rule, LABEL_ORDER_RULE);
-    // A refusal text is words, with no JSON pointer, UUID, requirement ID or nanometres ... and ends
-    // with what the user can do
-    assert_eq!(
-        finding,
-        "the label 2 is not in the revision label format V{major}.{minor} of the project. Enter a label in that format. The next free label is V1.0."
-    );
+    e.execute(&create("Draft", NewRevisionState::Released))
+        .expect("a free label is accepted");
     e.execute(&create("V2.0", NewRevisionState::Released))
         .expect("V2.0");
     let (rule, finding) = prevented(e.execute(&create("V1.5", NewRevisionState::Open)).unwrap_err());
@@ -556,18 +550,12 @@ fn create_prevents_a_label_out_of_format_or_order() {
         .expect("history before the open revision");
 }
 
-/// For `fields.set label` on the open revision: a label out of the format or not after every other
-/// revision's is prevented with the rule and nothing changes; an in-order label is accepted.
+/// For `fields.set label` on the open revision: a formatted label not after every other formatted revision's
+/// is prevented with the rule and nothing changes; a free label or an in-order formatted label is accepted.
 #[test]
 fn fields_set_label_prevents_a_label_out_of_format_or_order() {
     let (mut e, _, v2) = with_history();
     let before = lines(e.model());
-    let (rule, finding) = prevented(e.execute(&set(&[v2], "label", json!("2"))).unwrap_err());
-    assert_eq!(rule, LABEL_ORDER_RULE);
-    assert_eq!(
-        finding,
-        "the label 2 is not in the revision label format V{major}.{minor} of the project. Enter a label in that format. The next free label is V3.0."
-    );
     let (rule, finding) = prevented(e.execute(&set(&[v2], "label", json!("V0.5"))).unwrap_err());
     assert_eq!(rule, LABEL_ORDER_RULE);
     assert_eq!(
@@ -575,29 +563,38 @@ fn fields_set_label_prevents_a_label_out_of_format_or_order() {
         "the label V0.5 does not come after revision V1.0. Enter a later label. The next free label is V3.0."
     );
     assert_eq!(lines(e.model()), before, "a prevented label writes nothing");
+    e.execute(&set(&[v2], "label", json!("Draft")))
+        .expect("a free label is accepted");
+    assert_eq!(revision(&e, v2).label.as_str(), "Draft");
     e.execute(&set(&[v2], "label", json!("V3.0")))
         .expect("an in-order label is accepted");
     assert_eq!(revision(&e, v2).label.as_str(), "V3.0");
 }
 
-/// In the other formats: `two_digit` proposes 03 after 02, `letter` J after H (I is skipped, so "I" is out of
-/// the format); a format of a newer build is not judged.
+/// In the other formats: `two_digit` proposes 03 after 02 and refuses 01, `letter` proposes J after H and
+/// refuses G (while free labels like "Draft" or "I" are accepted); a format of a newer build is not judged.
 #[test]
 fn create_follows_the_project_label_format() {
     let mut e = engine(model_with(
         Some(LabelFormat::TwoDigit),
         vec![raw(0x7101, "02", RevisionState::Released)],
     ));
-    let (_, finding) = prevented(e.execute(&create("V3.0", NewRevisionState::Open)).unwrap_err());
+    let (_, finding) = prevented(e.execute(&create("01", NewRevisionState::Open)).unwrap_err());
     assert!(finding.contains("The next free label is 03"), "{finding}");
     e.execute(&create("03", NewRevisionState::Open)).expect("03");
     let mut e = engine(model_with(
         Some(LabelFormat::Letter),
         vec![raw(0x7101, "H", RevisionState::Released)],
     ));
-    let (_, finding) = prevented(e.execute(&create("I", NewRevisionState::Open)).unwrap_err());
+    let (_, finding) = prevented(e.execute(&create("G", NewRevisionState::Open)).unwrap_err());
     assert!(finding.contains("The next free label is J"), "{finding}");
     e.execute(&create("J", NewRevisionState::Open)).expect("J");
+    let mut e = engine(model_with(
+        Some(LabelFormat::Letter),
+        vec![raw(0x7101, "H", RevisionState::Released)],
+    ));
+    e.execute(&create("Draft", NewRevisionState::Open))
+        .expect("free label in letter project");
     let newer = LabelFormat::Unknown(json!("roman"));
     let mut e = engine(model_with(
         Some(newer),
@@ -605,6 +602,32 @@ fn create_follows_the_project_label_format() {
     ));
     e.execute(&create("2", NewRevisionState::Open))
         .expect("not judged");
+}
+
+/// Free labels (such as "Draft") are accepted by `revision.create` and `fields.set`, a content edit after a
+/// released free label opens the format's first label (V1.0), and a formatted label that goes backwards is still
+/// refused.
+#[test]
+fn free_label_draft_accepted_and_backwards_formatted_refused() {
+    // 1. revision.create takes "Draft" as first revision (released), then a content edit opens V1.0.
+    let mut e = engine(mini_model());
+    e.execute(&create("Draft", NewRevisionState::Released))
+        .expect("Draft accepted by revision.create");
+    e.execute(&device_edit("Feed")).expect("content edit");
+    let open = open_revision(&e).expect("V1.0 opened after Draft");
+    assert_eq!(open.label.as_str(), "V1.0");
+    // 2. fields.set can rename the open revision to a free label ("Review"), and back to a formatted label,
+    // while a formatted label that goes backwards after a released formatted label is still refused.
+    e.execute(&set(&[open.id], "label", json!("Review")))
+        .expect("Review accepted by fields.set");
+    assert_eq!(revision(&e, open.id).label.as_str(), "Review");
+    let (mut e2, _, v2) = with_history();
+    e2.execute(&set(&[v2], "label", json!("Draft")))
+        .expect("Draft accepted by fields.set");
+    assert_eq!(revision(&e2, v2).label.as_str(), "Draft");
+    let (rule, finding) = prevented(e2.execute(&set(&[v2], "label", json!("V0.5"))).unwrap_err());
+    assert_eq!(rule, LABEL_ORDER_RULE);
+    assert!(finding.contains("does not come after revision V1.0"), "{finding}");
 }
 
 /// With V1.0 released and nothing open, a content edit opens V2.0 in the same transaction, with the ID

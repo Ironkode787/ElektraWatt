@@ -204,25 +204,26 @@ impl Session {
             .unwrap_or(ReworkError::NoRelease)
     }
 
-    /// The released revisions, newest first.
+    /// The released revisions, newest first in the project's revision order
+    /// ([`ew_schema::LabelFormat::order_revisions`]).
     pub(crate) fn released(&self) -> Vec<ReworkRelease> {
         let q = self.query();
-        let mut out: Vec<(Option<Date>, String, ReworkRelease)> = q
-            .table::<Revision>()
-            .iter()
-            .filter(|(_, r)| r.state == RevisionState::Released)
-            .map(|(id, r)| {
-                let released_on = crate::release::release_day(r);
-                let release = ReworkRelease {
-                    revision: id,
-                    label: r.label.as_str().to_owned(),
-                    released_on,
-                };
-                (released_on, r.label.as_str().to_owned(), release)
+        let format = q.project().settings.revision_label_format();
+        format
+            .order_revisions(
+                q.table::<Revision>()
+                    .iter()
+                    .map(|(_, r)| r.as_ref())
+                    .filter(|r| r.state == RevisionState::Released),
+            )
+            .into_iter()
+            .rev()
+            .map(|r| ReworkRelease {
+                revision: r.id,
+                label: r.label.as_str().to_owned(),
+                released_on: crate::release::release_day(r),
             })
-            .collect();
-        out.sort_by(|a, b| (b.0, &b.1).cmp(&(a.0, &a.1)));
-        out.into_iter().map(|(_, _, r)| r).collect()
+            .collect()
     }
 
     /// The as-built archive of the released revision `revision` (doc 05 §14.2): the file its release record names in

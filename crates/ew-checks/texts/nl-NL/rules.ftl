@@ -1572,12 +1572,9 @@ rule-ew-rel-001 = revisie { $revision }: { $form ->
     .title = Vierogenprincipe
     .hint = Stel de auteur in en laat daarna een ander de opgeslagen revisie goedkeuren. Keur de revisie opnieuw goed na een inhoudelijke wijziging.
 
-rule-ew-rel-004 = revisie { $revision }: { $form ->
-        [format] het label volgt niet de notatie van revisielabels van het project, { $pattern }
-       *[order] het label van de open revisie komt niet na { $later }. Revisielabels moeten oplopen, met de open revisie als laatste.
-    }
+rule-ew-rel-004 = revisie { $revision }: het label van de open revisie komt niet na { $later }. Revisielabels moeten oplopen, met de open revisie als laatste.
     .title = Volgorde van de revisielabels
-    .hint = Vul een label in volgens het labelformaat van het project dat na alle eerdere labels komt.
+    .hint = Vul een label in volgens het labelformaat van het project dat na alle eerdere labels komt, of vul een vrij label in.
 
 rule-ew-term-001 = een klem van { $strip } heeft geen aanduiding
     .title = Klem zonder aanduiding

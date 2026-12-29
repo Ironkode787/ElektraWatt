@@ -1610,12 +1610,9 @@ rule-ew-rel-001 = revision { $revision }: { $form ->
     .title = Four-eyes principle
     .hint = Set the author, then let another party approve the saved revision. Approve it again after the content is edited.
 
-rule-ew-rel-004 = revision { $revision }: { $form ->
-        [format] the label is not in the project's revision label format { $pattern }
-       *[order] the label of the open revision does not come after { $later }. Revision labels must increase, and the open revision comes last.
-    }
+rule-ew-rel-004 = revision { $revision }: the label of the open revision does not come after { $later }. Revision labels must increase, and the open revision comes last.
     .title = Revision label order
-    .hint = Enter a label in the project's label format that comes after all earlier labels.
+    .hint = Enter a label in the project's label format that comes after all earlier labels, or enter a free label.
 
 ## EW-TERM: terminals
 

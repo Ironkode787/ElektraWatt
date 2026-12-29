@@ -79,15 +79,16 @@ pub struct RevisionPageNote {
 /// once a revision has a release record (the typed `release` member): a historic release precedes
 /// ElektraWatt's first release and never bypasses the release gate of `revision.release`. Prevented by
 /// **EW-REL-004** (the prevent half of the label rule, doc 15 §4.8 and §5.2; its release-gate half is in the
-/// release gate): a label that is not in the project's label format (`settings.revision_label`, absent
-/// meaning `V{major}.{minor}`); for an open revision, a label that does not follow every label in the format
-/// in natural order (the refusal names the next label); for a historic released revision, a label that does
-/// not precede the open revision's, so the open revision stays the last in order. A label format of a newer
-/// build is not judged. The command never changes an existing revision. Outcome: the revision.
+/// release gate): for a label in the project's label format (`settings.revision_label`, absent meaning
+/// `V{major}.{minor}`), an open revision's label that does not follow every label in the format (the refusal
+/// names the next label), or a historic released revision's label that does not precede the open revision's
+/// when both follow the format. Free labels (outside the format, such as "Draft") are accepted without an
+/// order check. A label format of a newer build is not judged. The command never changes an existing revision.
+/// Outcome: the revision.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CreateRevision {
-    /// The label in the project's one format ("V2.0").
+    /// The label: in the project's format ("V2.0") or free text ("Draft").
     #[schemars(with = "IdentS")]
     pub label: Ident,
     /// `open` (the default) or `released` (historic).
@@ -211,10 +212,10 @@ pub(crate) fn refuse_label_edit_out_of_order(
 }
 
 /// The prevent half of EW-REL-004 (doc 15 §4.8, §5.2; FR-REV-002) for a new revision in `state` among `revisions`:
-/// the label is in `format`; an open revision's label follows every label in the format (the refusal names the next
-/// free label, the one after every label of `taken`); a historic released
-/// revision's label precedes the open revision's, so the open revision stays the last in order (withdrawal records
-/// repeat a label and are passed over; labels out of the format are the gate's findings, not a bound). A format of a
+/// a free label (outside `format`) is never refused for its order; when `label` follows `format`, an open
+/// revision's label must follow every label in `format` (the refusal names the next label from
+/// [`LabelFormat::next_after`]), and a historic released revision's label must precede the open revision's label
+/// when that label also follows `format` (withdrawal records repeat a label and are passed over). A format of a
 /// newer build is not judged.
 fn refuse_label_out_of_order(
     format: &LabelFormat,
@@ -226,9 +227,28 @@ fn refuse_label_out_of_order(
     if matches!(format, LabelFormat::Unknown(_)) {
         return Ok(());
     }
+    let Some(key) = format.order_key(label.as_str()) else {
+        // A free label (outside the project's format) is never refused for its order.
+        return Ok(());
+    };
     let opening = *state == RevisionState::Open;
-    let current = || revisions.iter().filter(|r| !r.is_withdrawal());
-    // The finding by key, its English the one the CLI prints.
+    let ordered = format.order_revisions(revisions.iter().filter(|r| !r.is_withdrawal()).map(Arc::as_ref));
+    let bound = if opening {
+        ordered
+            .into_iter()
+            .rev()
+            .find(|r| format.order_key(r.label.as_str()).is_some())
+            .filter(|r| format.order_key(r.label.as_str()) >= Some(key))
+    } else {
+        ordered
+            .into_iter()
+            .rev()
+            .find(|r| r.is_open())
+            .filter(|r| format.order_key(r.label.as_str()).is_some_and(|k| k <= key))
+    };
+    let Some(r) = bound else {
+        return Ok(());
+    };
     let next = || -> Option<ew_l10n::Text> {
         opening
             .then(|| {
@@ -241,36 +261,6 @@ fn refuse_label_out_of_order(
             })
             .flatten()
             .map(|n| text!("refusal-rel-label-next", n.to_string()))
-    };
-    let prevented = |text: ew_l10n::Text, keys| CmdError::Prevented {
-        rule: LABEL_ORDER_RULE.into(),
-        keys,
-        text: Box::new(text),
-    };
-    let Some(key) = format.order_key(label.as_str()) else {
-        let finding = match next() {
-            Some(n) => text!(
-                "refusal-rel-label-format-next",
-                label.to_string(),
-                format.pattern().to_string(),
-                n
-            ),
-            None => text!(
-                "refusal-rel-label-format",
-                label.to_string(),
-                format.pattern().to_string()
-            ),
-        };
-        return Err(prevented(finding, Vec::new()));
-    };
-    let keyed = current().filter_map(|r| format.order_key(r.label.as_str()).map(|k| (k, r)));
-    let bound = if opening {
-        keyed.max_by_key(|(k, r)| (*k, r.id)).filter(|(k, _)| *k >= key)
-    } else {
-        keyed.filter(|(_, r)| r.is_open()).find(|(k, _)| *k <= key)
-    };
-    let Some((_, r)) = bound else {
-        return Ok(());
     };
     let finding = if opening {
         match next() {
@@ -289,7 +279,11 @@ fn refuse_label_out_of_order(
             r.label.to_string()
         )
     };
-    Err(prevented(finding, vec![(Kind::Revision, r.id.cast())]))
+    Err(CmdError::Prevented {
+        rule: LABEL_ORDER_RULE.into(),
+        keys: vec![(Kind::Revision, r.id.cast())],
+        text: Box::new(finding),
+    })
 }
 
 /// `revision.set_author` (`SetRevisionAuthor`): sets the author of the open revision, the one

@@ -288,24 +288,23 @@ impl Session {
         ew_derive::open_revision(&self.query()).map(|r| (r.id, r.author.clone(), r.checker.clone()))
     }
 
-    /// The labels of the released revisions that are not withdrawn, in label order (the Withdraw
-    /// dialog offers the last one).
+    /// The labels of the released revisions that are not withdrawn, in the project's revision order
+    /// ([`ew_schema::LabelFormat::order_revisions`]; the Withdraw dialog offers the last one).
     pub fn released_labels(&self) -> Vec<String> {
         let q = self.query();
         let table = q.table::<Revision>();
+        let format = q.project().settings.revision_label_format();
         let withdrawn: std::collections::BTreeSet<Id<Revision>> =
             table.iter().filter_map(|(_, r)| r.withdraws).collect();
-        let mut labels: Vec<String> = table
-            .iter()
-            .filter(|(_, r)| {
+        format
+            .order_revisions(table.iter().map(|(_, r)| r.as_ref()).filter(|r| {
                 r.state == ew_schema::RevisionState::Released
                     && !r.is_withdrawal()
                     && !withdrawn.contains(&r.id)
-            })
-            .map(|(_, r)| r.label.as_str().to_owned())
-            .collect();
-        labels.sort();
-        labels
+            }))
+            .into_iter()
+            .map(|r| r.label.as_str().to_owned())
+            .collect()
     }
 
     /// The released revision labelled `label` (not a withdrawal record), which `revision.withdraw` names

@@ -48,11 +48,16 @@ impl Normaliser for RevisionEnsureOpen {
             return Ok(false);
         }
         let format = tx.project().settings.revision_label_format();
-        let Some(latest) = revisions
-            .iter()
-            .filter(|r| r.state == RevisionState::Released)
-            .max_by_key(|r| (format.order_key(r.label.as_str()), r.id))
-            .map(Arc::clone)
+        let Some(latest) = format
+            .order_revisions(
+                revisions
+                    .iter()
+                    .filter(|r| r.state == RevisionState::Released)
+                    .map(Arc::as_ref),
+            )
+            .into_iter()
+            .last()
+            .cloned()
         else {
             return Ok(false);
         };

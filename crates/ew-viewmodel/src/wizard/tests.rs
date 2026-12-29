@@ -197,13 +197,19 @@ fn validation_refuses_bad_values_with_a_reason() {
     assert_eq!(d.set("function_node", ""), Ok(()));
     assert_eq!(d.set("xref", "kicad"), Err(key!("wizard-error-choice").into()));
     assert_eq!(
-        d.set("first_revision", "V 1"),
+        d.set("first_revision", ""),
         Err(key!("wizard-error-revision").into())
     );
     assert_eq!(
-        d.set("first_revision", "01"),
+        d.set("first_revision", " Draft"),
         Err(key!("wizard-error-revision").into())
     );
+    assert_eq!(
+        d.set("first_revision", "123456789012345678901"),
+        Err(key!("wizard-error-revision").into())
+    );
+    assert_eq!(d.set("first_revision", "Draft"), Ok(()));
+    assert_eq!(d.set("first_revision", "01"), Ok(()));
     assert_eq!(d.set("first_revision", "V0.1"), Ok(()));
     assert_eq!(
         d.set("sections", "1 100-99 X"),

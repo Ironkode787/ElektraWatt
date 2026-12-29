@@ -613,9 +613,9 @@ pub fn validate(meta: &FieldMeta, value: &str) -> Result<(), Key<'static>> {
                 Err(key!("wizard-error-text"))
             }
         }
-        // A new project has the default label format, which `revision.create` holds the label to (EW-REL-004).
+        // A revision label follows the project's format or is free text (any valid Ident up to 20 characters).
         (_, "first_revision") => {
-            if value.len() <= 20 && ew_api::LabelFormat::VMajorMinor.order_key(value).is_some() {
+            if value.chars().count() <= 20 && value.parse::<ew_api::symbols::Ident>().is_ok() {
                 Ok(())
             } else {
                 Err(key!("wizard-error-revision"))

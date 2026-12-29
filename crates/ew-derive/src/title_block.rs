@@ -28,10 +28,10 @@
 //! - `revision.current.*`: the typed `revision` records (doc 03 §18): `label`, `date`, `state`
 //!   (printed as its stored name; a state of a newer format as its text), `author` and `checker`.
 //!   Withdrawal records (state `withdrawn`) are ignored, and so is the revision whose label a withdrawal
-//!   record names by ID in `withdraws` (it stays `released`, EW-INV-020). The current revision is the greatest by (open
-//!   before any other state, undated before dated, `date`, the label order of [`revision_label_key`], `id`): the open
-//!   revision (EW-INV-016: at most one) wins over released ones, and a missing date counts as newest
-//!   within its state. Author and checker are party roles; the first party with that role gives the name.
+//!   record names by ID in `withdraws` (it stays `released`, EW-INV-020). The revisions are ordered by
+//!   [`ew_schema::LabelFormat::order_revisions`]: the open revision (EW-INV-016: at most one) comes last,
+//!   and non-open revisions stand in creation order wherever a label gives no order while formatted labels
+//!   keep the format's order. Author and checker are party roles; the first party with that role gives the name.
 //!
 //! # Supply text
 //!
@@ -56,11 +56,11 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use ew_ids::Id;
-use ew_mltext::{MlText, NaturalKey, natural_key};
+use ew_mltext::MlText;
 use ew_rds::{Aspect, RdsSyntax};
 use ew_schema::{
-    Date, LabelFormat, Page, Party, PartyRole, Project, Revision, RevisionState, Scale, SupplySpec,
-    UserPropKind, UserPropScope, UserPropValue,
+    Date, Page, Party, PartyRole, Project, Revision, RevisionState, Scale, SupplySpec, UserPropKind,
+    UserPropScope, UserPropValue,
 };
 
 use crate::Q;
@@ -423,62 +423,6 @@ pub fn form_shows(form: &ew_schema::FormDef, is: &dyn Fn(&str) -> bool) -> bool 
     })
 }
 
-/// The order of revision labels everywhere they are ranked (the title block's current revision, `r_last`, the
-/// revision overview's rows; doc 15 §5.2, FR-REV-002): a label in the project's label `format` by
-/// [`LabelFormat::order_key`] (`Y < Z < AA` in the `letter` format), after every label outside the format, which
-/// keep their natural order ([`natural_key`]) among themselves, as the open-revision normaliser ranks them. Two
-/// labels of one position (`V1.0` twice) fall back to the natural order too; callers break the rest by ID.
-pub fn revision_label_key(format: &LabelFormat, label: &str) -> (Option<(u64, u64)>, NaturalKey) {
-    (format.order_key(label), natural_key(label))
-}
-
-/// What this query reads of one `revision` record.
-struct RevisionView<'q> {
-    rev: &'q Revision,
-    /// The label's place in the project's label order ([`revision_label_key`]).
-    label: (Option<(u64, u64)>, NaturalKey),
-    /// The pages named in `page_notes`.
-    noted_pages: Vec<Id<Page>>,
-    /// `release.changed_pages`, if that member is present (the typed release record).
-    changed_pages: Option<Vec<Id<Page>>>,
-}
-
-impl<'q> RevisionView<'q> {
-    fn read(rev: &'q Revision, format: &LabelFormat) -> RevisionView<'q> {
-        RevisionView {
-            rev,
-            label: revision_label_key(format, rev.label.as_str()),
-            noted_pages: rev.page_notes.iter().map(|n| n.page).collect(),
-            changed_pages: rev.release.as_ref().and_then(|r| r.changed_pages.clone()),
-        }
-    }
-
-    fn is_open(&self) -> bool {
-        self.rev.is_open()
-    }
-
-    /// Ranking: open above everything else; within a rank a missing date is newest, then the date, the label
-    /// order ([`revision_label_key`]) and the id.
-    #[allow(clippy::type_complexity)]
-    fn order_key(
-        &self,
-    ) -> (
-        bool,
-        bool,
-        Option<Date>,
-        (Option<(u64, u64)>, NaturalKey),
-        Id<Revision>,
-    ) {
-        (
-            self.is_open(),
-            self.rev.date.is_none(),
-            self.rev.date,
-            self.label.clone(),
-            self.rev.id,
-        )
-    }
-}
-
 /// The printed form of a revision state: its stored name, or a newer format's value as text.
 fn state_text(state: &RevisionState) -> Option<String> {
     match state {
@@ -489,8 +433,9 @@ fn state_text(state: &RevisionState) -> Option<String> {
     }
 }
 
-/// The revisions that are neither withdrawal records nor withdrawn by one (`withdraws` names the ID).
-fn live_revisions(q: &Q) -> Vec<RevisionView<'_>> {
+/// The revisions that are neither withdrawal records nor withdrawn by one (`withdraws` names the ID), ordered
+/// from earliest to latest by [`ew_schema::LabelFormat::order_revisions`].
+fn live_revisions(q: &Q) -> Vec<&Revision> {
     let table = q.table::<Revision>();
     let format = q.project().settings.revision_label_format();
     let withdrawn: Vec<Id<Revision>> = table
@@ -498,11 +443,12 @@ fn live_revisions(q: &Q) -> Vec<RevisionView<'_>> {
         .filter(|(_, r)| r.state == RevisionState::Withdrawn)
         .filter_map(|(_, r)| r.withdraws)
         .collect();
-    table
-        .iter()
-        .filter(|(_, r)| r.state != RevisionState::Withdrawn && !withdrawn.contains(&r.id))
-        .map(|(_, r)| RevisionView::read(r, &format))
-        .collect()
+    format.order_revisions(
+        table
+            .iter()
+            .map(|(_, r)| r.as_ref())
+            .filter(|r| r.state != RevisionState::Withdrawn && !withdrawn.contains(&r.id)),
+    )
 }
 
 /// The path of the current revision's author's name, which prints the project's designer while no revision names one.
@@ -510,10 +456,9 @@ const AUTHOR_PATH: &str = "revision.current.author.name";
 
 fn revision_scope(out: &mut Out, q: &Q, project: &Project) {
     let revisions = live_revisions(q);
-    let Some(current) = revisions.iter().max_by_key(|r| r.order_key()) else {
+    let Some(&rev) = revisions.last() else {
         return;
     };
-    let rev = current.rev;
     out.text("revision.current.label", rev.label.as_str());
     if let Some(s) = state_text(&rev.state) {
         out.text("revision.current.state", &s);
@@ -556,32 +501,29 @@ pub fn recorded_changed_pages(rev: &Revision) -> Vec<Id<Page>> {
         .unwrap_or_else(|| rev.page_notes.iter().map(|n| n.page).collect())
 }
 
-/// `r_last` of doc 15 §5.6: the latest released revision that no withdrawal record withdraws, in the title block's
-/// rank (date, then the label order of [`revision_label_key`], then the ID).
+/// `r_last` of doc 15 §5.6: the latest released revision that no withdrawal record withdraws, in the project's
+/// revision order ([`ew_schema::LabelFormat::order_revisions`]).
 pub fn last_released_revision(q: &Q) -> Option<Arc<Revision>> {
     live_revisions(q)
         .into_iter()
-        .filter(|r| r.rev.state == RevisionState::Released)
-        .max_by_key(RevisionView::order_key)
-        .map(|r| Arc::new(r.rev.clone()))
+        .rev()
+        .find(|r| r.state == RevisionState::Released)
+        .map(|r| Arc::new(r.clone()))
 }
 
 /// The open revision `o` of doc 15 §5.6, if the current revision is open (EW-INV-016: at most one is).
 pub fn open_revision(q: &Q) -> Option<Arc<Revision>> {
     live_revisions(q)
         .into_iter()
-        .max_by_key(RevisionView::order_key)
-        .filter(RevisionView::is_open)
-        .map(|r| Arc::new(r.rev.clone()))
+        .last()
+        .filter(|r| r.is_open())
+        .map(|r| Arc::new(r.clone()))
 }
 
 /// The current revision, open or not: the one whose `revision.current.*` a title block prints. `None` without
 /// revisions.
 pub fn current_revision(q: &Q) -> Option<Arc<Revision>> {
-    live_revisions(q)
-        .into_iter()
-        .max_by_key(RevisionView::order_key)
-        .map(|r| Arc::new(r.rev.clone()))
+    live_revisions(q).into_iter().last().map(|r| Arc::new(r.clone()))
 }
 
 /// `last_changed_in(p)` of doc 15 §5.6: the open revision's label if `p` is changed now; else the latest released
@@ -593,22 +535,22 @@ pub fn current_revision(q: &Q) -> Option<Arc<Revision>> {
 /// `page_notes` name it. Withdrawal records, and the revisions they withdraw, take no part.
 pub fn last_changed_in(q: &Q, page: Id<Page>, changed_now: Option<bool>) -> Option<String> {
     let revisions = live_revisions(q);
-    let open_id = open_revision(q).map(|r| r.id);
-    let open = revisions.iter().find(|r| Some(r.rev.id) == open_id);
-    let changed = |r: &RevisionView<'_>| match changed_now {
+    let open = revisions.last().copied().filter(|r| r.is_open());
+    let changed = |r: &Revision| match changed_now {
         Some(now) => now,
-        None => r.noted_pages.contains(&page),
+        None => r.page_notes.iter().any(|n| n.page == page),
     };
     let released = revisions
         .iter()
+        .rev()
+        .copied()
         .filter(|r| !r.is_open())
-        .filter(|r| r.changed_pages.as_ref().unwrap_or(&r.noted_pages).contains(&page))
-        .max_by_key(|r| r.order_key());
-    let label = match open {
+        .find(|r| recorded_changed_pages(r).contains(&page));
+    let rev = match open {
         Some(o) if changed(o) => Some(o),
-        _ => released.or_else(|| revisions.iter().min_by_key(|r| r.order_key())),
+        _ => released.or_else(|| revisions.first().copied()),
     };
-    label.map(|r| r.rev.label.as_str().to_owned())
+    rev.map(|r| r.label.as_str().to_owned())
 }
 
 #[cfg(test)]

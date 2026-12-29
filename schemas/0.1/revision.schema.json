@@ -456,7 +456,7 @@
     },
     "label": {
       "$ref": "#/$defs/Ident",
-      "description": "The label in the project's one format (\"V2.0\"; FR-REV-002)."
+      "description": "The label: in the project's format (\"V2.0\") or free text (\"Draft\"; FR-REV-002)."
     },
     "page_notes": {
       "description": "The pages the revision declares as changed, each with an optional description (FR-REV-012), in\nauthored order, at most one note per page. They decide the changed pages of a release whose\npredecessor has no page digests (doc 15 §5.6).",

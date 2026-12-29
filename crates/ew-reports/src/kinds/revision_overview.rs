@@ -4,7 +4,7 @@
 //! `revision_overview`: the revisions and their changed pages (FR-REP-018, folio 911 of the standard layout;
 //! doc 09 §2.4, doc 15 §5.6).
 
-use ew_derive::{DrawnPageOrder, PageRef, Q, recorded_changed_pages, revision_label_key};
+use ew_derive::{DrawnPageOrder, PageRef, Q, recorded_changed_pages};
 use ew_ids::Id;
 use ew_schema::{Page, PartyRole, ReportBlock, ReportKind, Revision, RevisionState, Section};
 
@@ -43,11 +43,10 @@ impl ReportKindDef for RevisionOverview {
 
 /// `revision_rows`: one row per `revision` record.
 ///
-/// **Order.** The revisions in label order (the project's label order, [`ew_derive::revision_label_key`]: a label in
-/// the project's format by its position, `Y < Z < AA`, after the labels outside it in natural order; then the ID);
-/// a withdrawal record
-/// directly after the revision it withdraws (doc 15 §5.10), several in ID order; a withdrawal record whose revision
-/// does not exist in its own label's place, after the revisions of that label.
+/// **Order.** The revisions in the project's revision order ([`ew_schema::LabelFormat::order_revisions`]:
+/// creation order wherever a label gives no order, and the format's order between formatted labels, `Y < Z < AA`);
+/// a withdrawal record directly after the revision it withdraws (doc 15 §5.10), several in ID order; a withdrawal
+/// record whose revision does not exist in its own place.
 ///
 /// **Cells.** `label`; `date` (empty without one); `author` and `checker`, the name of the first party of that role
 /// (empty without the role or the party); `state`, the stored name (`open`, `released`, `withdrawn`; a state of a
@@ -65,13 +64,12 @@ pub fn revision_rows(q: &Q) -> RowSet {
     let mut set = RowSet::new(columns);
     let table = q.table::<Revision>();
     let format = q.project().settings.revision_label_format();
-    let key = |r: &Revision| (revision_label_key(&format, r.label.as_str()), r.id);
-    let mut main: Vec<&Revision> = table
-        .iter()
-        .map(|(_, r)| r.as_ref())
-        .filter(|r| !is_withdrawal_of_existing(q, r))
-        .collect();
-    main.sort_by_key(|r| key(r));
+    let main: Vec<&Revision> = format.order_revisions(
+        table
+            .iter()
+            .map(|(_, r)| r.as_ref())
+            .filter(|r| !is_withdrawal_of_existing(q, r)),
+    );
     let mut withdrawals: Vec<&Revision> = table
         .iter()
         .map(|(_, r)| r.as_ref())
@@ -151,15 +149,16 @@ mod tests {
         Uuid::from_u128(n).hyphenated().to_string()
     }
 
-    /// Released revisions labelled in the `letter` format past Z, stored out of order, plus a label outside the
-    /// format; all undated, so only the label decides.
+    /// Released revisions labelled in the `letter` format past Z, stored out of order, plus free labels at the
+    /// start ("Draft") and end ("pre-1"); all undated, so the project's revision order decides.
     fn model() -> ew_model::Model {
         let project: Project = serde_json::from_value(json!({
             "id": uid(1), "derivation_profile": "2027.1", "settings": {"revision_label": "letter"},
         }))
         .unwrap();
         let records: Vec<Record> = [
-            (0x10u128, "AA"),
+            (0x05u128, "Draft"),
+            (0x10, "AA"),
             (0x11, "Z"),
             (0x12, "Y"),
             (0x13, "AB"),
@@ -176,8 +175,8 @@ mod tests {
         ew_model::Model::from_records(project, records, []).unwrap()
     }
 
-    /// Folio 911 lists the revisions in the project's label order (`Y < Z < AA < AB`), not the natural order
-    /// that puts `AA` before `Z`; a label outside the format comes first.
+    /// Folio 911 lists the revisions in `LabelFormat::order_revisions` order: formatted labels in format order
+    /// (`Y < Z < AA < AB`) and free labels in the order in which they were made.
     #[test]
     fn the_rows_follow_the_project_label_order_past_z() {
         let m = model();
@@ -190,6 +189,6 @@ mod tests {
                 other => panic!("label cell {other:?}"),
             })
             .collect();
-        assert_eq!(labels, ["pre-1", "Y", "Z", "AA", "AB"]);
+        assert_eq!(labels, ["Draft", "Y", "Z", "AA", "AB", "pre-1"]);
     }
 }
