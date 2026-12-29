@@ -24,7 +24,7 @@ that is running and the open work are in [docs/plan/](docs/plan/README.md).
 | M4.5 | Fixes and hygiene: release 0.4.5 | No features: what 0.4.0 brought made to hold in the hand (the owner's test of 0.4.0, a test that every kind of part survives Save, a test that every preview says what its command does, the open rows a person meets), and the build and test loop made cheaper before M5 |
 | M5 | Fluid power | Pneumatics designed, not only drawn: makers' parts by kind, cylinders with their sensors wired or plugged into an input, the actuator list, valve terminals sized when placed, filled from a table and drawn over several pages, a cylinder driven from a valve position in one step, air consumption and force, and tubes with their numbers, sizes, lengths, fittings, cut list and labels |
 | M5.5 | Hygiene | No features: every question that several places in the code answer gets one place that answers it, starting from a count of them; what was built beyond what a person can meet is taken out; documents, checks and tests that nobody reads or that guard nothing go |
-| M5.6 | Papers one can build from | No features: four groups of open rows where a list or a drawing is quietly wrong are made right (a device set Not fitted in the papers, the rework list between two revisions, a relay's contacts under another part, a cable core without a size) |
+| M5.6 | Papers one can build from | No features: four groups of open rows where a list or a drawing is quietly wrong are made right (a device set Not fitted in the papers, the rework list between two revisions, a relay's contacts under another part, a cable core without a size). With it what the owner met in his test of 0.5.5, and one new function he asked for: a part holds its documents (owner, 2026-12-29) |
 | M6 | 1.0 feature complete (beta) | Every 1.0 feature merged; beta releases for the pilot and early adopters. The MCP server whole, for an AI agent of the person's choice: reading, changes the person approves, and the bridge to the open window, with the part designer first (owner, 2026-12-28) |
 | M7 | 1.0 release | The format freeze and external acceptance. What the first release leaves for 1.0 comes in here: signed releases, the per-machine installer and the `.deb` package, the update check and the crash report with minidump, and the CRA processes |
 | 1.x | Backlog | Work that follows 1.0 and is not yet split into packages |
@@ -42,7 +42,7 @@ that is running and the open work are in [docs/plan/](docs/plan/README.md).
 | M4.5 | Closed: 0.4.5 was released on 2026-12-16, fixes and hygiene, with the window's code taken apart by area ([plan and log](https://github.com/Ironkode787/ElektraWatt/blob/992989e2fda6651b7c7280a17c89f0557702bcb8/docs/plan/m4.5.md)) |
 | M5 | Closed: 0.5.0 was released on 2026-12-26, fluid power ([plan and log](https://github.com/Ironkode787/ElektraWatt/blob/a475d4dac132018858b0c149b10dc7cf20360a51/docs/plan/m5.md)) |
 | M5.5 | Closed: 0.5.5 was released on 2026-12-28, hygiene ([plan and log](https://github.com/Ironkode787/ElektraWatt/blob/581de672ea5ad54d033f82ffc3030079dc9b86c3/docs/plan/m5.5.md)) |
-| M5.6 | Planned on 2026-12-27, not started: release 0.5.6 ([plan](docs/plan/m5.6.md)) |
+| M5.6 | Running since 2026-12-29: release 0.5.6 ([plan](docs/plan/m5.6.md)) |
 | M6, M7, 1.x | Not started |
 
 What works today, in short: the desktop window opens, edits and checks a project, with navigators, table mode, a

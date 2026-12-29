@@ -1,7 +1,7 @@
 # The plan
 
-**Running:** no milestone. **Next:** M5.6, papers one can build from ([m5.6.md](m5.6.md)), planned; it starts on
-the owner's word. The rows that 0.5.5 left are in [the backlog](backlog.md). **Done:**
+**Running:** M5.6, papers one can build from ([m5.6.md](m5.6.md)), since 2026-12-29. The rows that 0.5.5 left
+are in [the backlog](backlog.md). **Done:**
 M5.5, hygiene, closed with the release of 0.5.5 on 2026-12-28 ([m5.5.md](https://github.com/Ironkode787/ElektraWatt/blob/581de672ea5ad54d033f82ffc3030079dc9b86c3/docs/plan/m5.5.md));
 M5, fluid power, closed with the release of 0.5.0 on 2026-12-26 ([m5.md](https://github.com/Ironkode787/ElektraWatt/blob/a475d4dac132018858b0c149b10dc7cf20360a51/docs/plan/m5.md));
 M4.5, fixes and hygiene, closed with the release of 0.4.5 on 2026-12-16 ([m4.5.md](https://github.com/Ironkode787/ElektraWatt/blob/992989e2fda6651b7c7280a17c89f0557702bcb8/docs/plan/m4.5.md),
@@ -15,7 +15,7 @@ M2.5, maintenance, closed on 2026-11-11 ([m2.5.md](https://github.com/Ironkode78
 
 | File | What it is |
 |---|---|
-| [m5.6.md](m5.6.md) | The next milestone, planned: four groups of rows where a paper is quietly wrong |
+| [m5.6.md](m5.6.md) | The running milestone: four groups of rows where a paper is quietly wrong, and the owner's test of 0.5.5 |
 | [backlog.md](backlog.md) | Open work, one row each, by milestone. A finished row is deleted |
 | [backlog-later.md](backlog-later.md) | Unscheduled rows: a seed for planning, not a commitment; at its end the unbuilt work packages of 1.0 and later |
 | [../../ROADMAP.md](../../ROADMAP.md) | The milestones by name and content |

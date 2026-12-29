@@ -171,7 +171,7 @@ the download.
 | | |
 |---|---|
 | **Released** | [0.5.5](docs/release-notes/0.5.5.md) (2026-12-28): a hygiene release with no new functions, in which a number that can be read two ways is refused or asked about, lists and pages are right in more cases, and the window's words are plainer in English and Dutch |
-| **Next** | Papers one can build from, 0.5.6, planned and not started ([roadmap](ROADMAP.md)) |
+| **Next** | Papers one can build from, 0.5.6, in work ([roadmap](ROADMAP.md)) |
 
 The aim for 1.0 is the scope of the established tools of this class, with schematics, PLC and I/O, fluid power, a 3D
 panel layout and manufacturing outputs ([vision](docs/design/00-vision-and-scope.md)). The 3D panel layout is not
