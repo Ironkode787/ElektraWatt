@@ -726,6 +726,14 @@ fn submenu_items(submenu: Submenu, metas: &[&ActionMeta], model: &Whole) -> Vec<
                     item.label =
                         strings::text(Key::run_time(&format!("graphic-{}", shape.word()))).to_owned();
                     item.params = json!({ "shape": shape.word() });
+                    item.icon = Some(match shape {
+                        GraphicShape::Line => "ew-shape-line",
+                        GraphicShape::Polyline => "ew-shape-polyline",
+                        GraphicShape::Rect => "ew-shape-rectangle",
+                        GraphicShape::Circle => "ew-shape-circle",
+                        GraphicShape::Arc => "ew-shape-arc",
+                        GraphicShape::Polygon => "ew-shape-polygon",
+                    });
                     item.shortcut = String::new();
                     item.checked = active == Some(shape.word());
                     item
