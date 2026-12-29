@@ -16,7 +16,7 @@ use ew_derive::Q;
 use ew_derive::layout::{
     Fit, Mountable, PathError, PlacementGeometry, PoseError, PoseOn, Profile, Quarter, RailAxis, RailExtent,
     RailItem, Resolution, SnapError, SnapMode, Unplaced, carrier_label, cascade, cascade_mirrored,
-    check_path, check_pose, clip_offset, fits_rail, member_order, member_slot, min_gap, next_fit,
+    check_path, check_pose, clip_offset, fits_rail, kept_point, member_order, member_slot, min_gap, next_fit,
     placement_words, plate_frame, rail_extent, rail_items, rehome_pose, resolve, strip_size, use_key,
 };
 use ew_derive::part_fields::{Feature as PartFeature, PartLack};

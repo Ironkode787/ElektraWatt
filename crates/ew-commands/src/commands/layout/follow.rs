@@ -192,27 +192,13 @@ pub(crate) fn follow_device_parts(tx: &mut TxBuilder<'_>, changed: &[Id<Device>]
                     {
                         continue;
                     }
-                    let (Some(gb), Some(gn)) = (
-                        qb.get::<PlacementGeometry>(p).as_ref().as_ref().cloned(),
-                        qn.get::<PlacementGeometry>(p).as_ref().as_ref().cloned(),
-                    ) else {
+                    let (Some(stood), Some(stands)) = (kept_point(&qb, p, true), kept_point(&qn, p, true))
+                    else {
                         continue;
                     };
-                    let was_mid = (
-                        (i128::from(gb.footprint.min().x.0) + i128::from(gb.footprint.max().x.0))
-                            .div_euclid(2),
-                        (i128::from(gb.footprint.min().y.0) + i128::from(gb.footprint.max().y.0))
-                            .div_euclid(2),
-                    );
-                    // Signed span from the stored point to the opposite footprint corner (0 when unknown),
-                    // independent of where the placement currently sits in the transaction.
-                    let du = (i128::from(gn.footprint.min().x.0) + i128::from(gn.footprint.max().x.0))
-                        - 2 * i128::from(row.pose.t[0].0);
-                    let dv = (i128::from(gn.footprint.min().y.0) + i128::from(gn.footprint.max().y.0))
-                        - 2 * i128::from(row.pose.t[1].0);
                     let (Ok(u), Ok(v)) = (
-                        i64::try_from(was_mid.0 - du.div_euclid(2)),
-                        i64::try_from(was_mid.1 - dv.div_euclid(2)),
+                        i64::try_from(i128::from(row.pose.t[0].0) + stood.0 - stands.0),
+                        i64::try_from(i128::from(row.pose.t[1].0) + stood.1 - stands.1),
                     ) else {
                         continue;
                     };
