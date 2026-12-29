@@ -111,7 +111,7 @@ pub use migrate::{FormatStep, KindStep, MIGRATIONS, Migration, MigrationError, M
 pub use order::LineKey;
 pub use path::{
     FilePath, LIB_JSON_DIRS, LOCK, MANIFEST, MAX_PATH, OpaqueKind, PathClass, PathError, ROOT_FILES,
-    RecordFile, STALE_LOCK_PREFIX, TEMP_INFIX, classify, is_device_name, is_plain_file_name,
+    RecordFile, STALE_LOCK_PREFIX, TEMP_INFIX, classify, is_device_name, is_plain_file_name, sanitise,
 };
 pub use read::{
     EntryKind, Kept, KeptDocument, KeptLine, Loaded, ReadPlan, crlf_to_lf, drop_part_contacts,

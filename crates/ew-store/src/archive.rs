@@ -50,7 +50,7 @@ use std::io;
 use std::path::{Component, Path, PathBuf};
 use std::time::SystemTime;
 
-use ew_format::{FileHash, Manifest, hash_text, sha256};
+use ew_format::{FileHash, Manifest, hash_text, sanitise, sha256};
 
 use crate::vfs::Vfs;
 use ew_format::EntryKind;
@@ -70,36 +70,6 @@ pub const PROJECT_PREFIX: &str = "project/";
 pub const EXTENSION: &str = "ewarchive";
 /// The suffix of the default archive root beside the project directory.
 pub const ROOT_SUFFIX: &str = ".ew-archive";
-
-/// `text` as a file-name part (doc 05 §14.2): every character outside `[A-Za-z0-9._-]` becomes `_`, and a Windows
-/// reserved device name (`CON`, `PRN`, `AUX`, `NUL`, `COM1` … `COM9`, `LPT1` … `LPT9`, any case, before the first
-/// `.`) gets a `_` prefix.
-///
-/// ```
-/// use ew_store::archive::sanitise;
-///
-/// assert_eq!(sanitise("V2.0"), "V2.0");
-/// assert_eq!(sanitise("Rev A/1 ü"), "Rev_A_1__");
-/// assert_eq!(sanitise("con"), "_con");
-/// assert_eq!(sanitise("LPT1.x"), "_LPT1.x");
-/// ```
-pub fn sanitise(text: &str) -> String {
-    let out: String = text
-        .chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect();
-    if ew_format::is_device_name(&out) {
-        format!("_{out}")
-    } else {
-        out
-    }
-}
 
 /// The archive's file name for a release labelled `label`: `<sanitised label>.ewarchive`.
 pub fn file_name(label: &str) -> String {

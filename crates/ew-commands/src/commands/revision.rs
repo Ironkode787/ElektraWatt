@@ -590,7 +590,7 @@ pub struct ReleasedArchive {
 /// `execute` and `preview`. The command checks what the snapshot decides. Rejected: a revision that does not exist, or
 /// is not open (at `/revision`); an open revision without a sign-off or a checker (at `/revision`: approve it first,
 /// `revision.approve`); an archive name that is not a plain `<name>.ewarchive` file name (at `/archive/name`); a git tag
-/// other than `ew/rev/<label>` (at `/git_tag`).
+/// other than `ew/rev/<label>`, the label written as in the archive's name (at `/git_tag`).
 ///
 /// **Exposure `HumanOnly`** (doc 15 §5.5, ADR-0008 amendment 3): command logs, scripts, MCP and plugins get
 /// `CmdError::Exposure`. **Not undoable** (`undoable: false`, `Confirmation::Destructive`): a released revision is
@@ -672,7 +672,7 @@ impl Command for ReleaseRevision {
             ));
         }
         if let Some(tag) = &self.git_tag {
-            let expected = format!("ew/rev/{}", revision.label.as_str());
+            let expected = format!("ew/rev/{}", ew_format::sanitise(revision.label.as_str()));
             if tag.as_str() != expected {
                 return Err(CmdError::invalid_params(
                     Self::NAME,

@@ -263,6 +263,36 @@ pub fn is_device_name(segment: &str) -> bool {
             && matches!(base.as_bytes()[3], b'1'..=b'9')
 }
 
+/// `text` as a file-name part (doc 05 §14.2): every character outside `[A-Za-z0-9._-]` becomes `_`, and a Windows
+/// reserved device name (`CON`, `PRN`, `AUX`, `NUL`, `COM1` … `COM9`, `LPT1` … `LPT9`, any case, before the first
+/// `.`) gets a `_` prefix.
+///
+/// ```
+/// use ew_format::sanitise;
+///
+/// assert_eq!(sanitise("V2.0"), "V2.0");
+/// assert_eq!(sanitise("Rev A/1 ü"), "Rev_A_1__");
+/// assert_eq!(sanitise("con"), "_con");
+/// assert_eq!(sanitise("LPT1.x"), "_LPT1.x");
+/// ```
+pub fn sanitise(text: &str) -> String {
+    let out: String = text
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if is_device_name(&out) {
+        format!("_{out}")
+    } else {
+        out
+    }
+}
+
 /// Whether `name` is a plain file name: joined to a folder, it names a file in that folder, on every platform. It is
 /// a [`FilePath`] of one segment (not empty, no separator of either kind, no drive or other `:`, not `.` or `..`, no
 /// control character, at most [`MAX_PATH`] bytes) and no device name ([`is_device_name`]), so an absolute name, a

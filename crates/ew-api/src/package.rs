@@ -564,11 +564,11 @@ fn without_length(q: &Q) -> Vec<NoLength> {
     out
 }
 
-/// `name` as a file's name: each of its words made safe for a file system ([`ew_store::archive::sanitise`]), the
+/// `name` as a file's name: each of its words made safe for a file system ([`ew_format::sanitise`]), the
 /// spaces between them kept, as the label files are named.
 fn file_words(name: &str) -> String {
     name.split(' ')
-        .map(ew_store::archive::sanitise)
+        .map(ew_format::sanitise)
         .collect::<Vec<_>>()
         .join(" ")
 }

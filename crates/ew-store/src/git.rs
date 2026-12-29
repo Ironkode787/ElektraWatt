@@ -100,7 +100,7 @@ impl fmt::Display for GitError {
             },
             GitError::TagName { label } => write!(
                 f,
-                "the label `{label}` cannot be part of a git tag name (letters, digits, `.`, `_` and `-` only)"
+                "the label `{label}` cannot be part of a git tag name (it starts with `.` or `-`, ends with `.` or `.lock`, or holds `..`)"
             ),
         }
     }
@@ -117,30 +117,30 @@ pub enum Committed {
     Clean,
 }
 
-/// The tag name of the release labelled `label`: `ew/rev/<label>`.
+/// The tag name of the release labelled `label`: `ew/rev/<label>`, a free label's characters outside
+/// `[A-Za-z0-9._-]` written as in its archive's name ([`ew_format::sanitise`]: "As built" is `As_built`).
 ///
 /// # Errors
 ///
-/// [`GitError::TagName`] for a label outside `[A-Za-z0-9._-]`, one that starts with `.` or `-`, ends with `.` or
-/// `.lock`, or holds `..` (git's reference rules, kept strict).
+/// [`GitError::TagName`] for a label that starts with `.` or `-`, ends with `.` or `.lock`, or holds `..` (git's
+/// reference rules, kept strict).
 ///
 /// ```
 /// use ew_store::git::tag_name;
 ///
 /// assert_eq!(tag_name("V1.0").unwrap(), "ew/rev/V1.0");
-/// assert!(tag_name("V 1").is_err() && tag_name("..").is_err() && tag_name("x.lock").is_err());
+/// assert_eq!(tag_name("As built").unwrap(), "ew/rev/As_built");
+/// assert!(tag_name("..").is_err() && tag_name("x.lock").is_err());
 /// ```
 pub fn tag_name(label: &str) -> Result<String, GitError> {
-    let ok = !label.is_empty()
-        && label
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
-        && !label.starts_with(['.', '-'])
-        && !label.ends_with('.')
-        && !label.ends_with(".lock")
-        && !label.contains("..");
+    let name = ew_format::sanitise(label);
+    let ok = !name.is_empty()
+        && !name.starts_with(['.', '-'])
+        && !name.ends_with('.')
+        && !name.ends_with(".lock")
+        && !name.contains("..");
     if ok {
-        Ok(format!("{TAG_PREFIX}{label}"))
+        Ok(format!("{TAG_PREFIX}{name}"))
     } else {
         Err(GitError::TagName {
             label: label.to_owned(),
@@ -1013,7 +1013,16 @@ mod tests {
     fn tag_names() {
         assert_eq!(tag_name("02").unwrap(), "ew/rev/02");
         assert_eq!(tag_name("A").unwrap(), "ew/rev/A");
-        for bad in ["", "-x", ".x", "x.", "a..b", "a/b", "a b", "a:b", "x.lock", "ü"] {
+        // A free label is a tag as it is an archive's name: a release in a git repository takes it.
+        for (label, tag) in [
+            ("As built", "As_built"),
+            ("a/b", "a_b"),
+            ("a:b", "a_b"),
+            ("ü1", "_1"),
+        ] {
+            assert_eq!(tag_name(label).unwrap(), format!("ew/rev/{tag}"));
+        }
+        for bad in ["", "-x", ".x", "x.", "a..b", "x.lock"] {
             assert!(tag_name(bad).is_err(), "{bad}");
         }
     }

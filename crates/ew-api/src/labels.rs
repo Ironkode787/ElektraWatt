@@ -11,8 +11,8 @@ use std::io;
 use std::path::Path;
 
 use ew_derive::{LabelRecord, LabelSet, LabelTarget, ReworkAction, ReworkChange, ReworkItem, ReworkSubject};
+use ew_format::sanitise;
 use ew_schema::{Delimiter, DeviceLabels, FileForm};
-use ew_store::archive::sanitise;
 
 use crate::output::PdfDate;
 use crate::{ReworkBase, ReworkError, Session};

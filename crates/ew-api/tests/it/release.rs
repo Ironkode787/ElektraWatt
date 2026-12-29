@@ -1258,6 +1258,49 @@ fn a_git_failure_leaves_the_revision_open() {
     }
 }
 
+/// A free label with a space is released in a git worktree: its tag is written as its archive's name is.
+#[test]
+fn a_free_label_is_released_in_a_git_worktree() {
+    let base = ew_testdir::Tmp::new("ew-release-free-label");
+    let dir = base.join("release-min");
+    common::copy_dir(&fixture(), &dir);
+    let (mut s, integrity) = open(&dir, &base.join("state"));
+    let id = s
+        .query()
+        .table::<Revision>()
+        .iter()
+        .next()
+        .expect("one revision")
+        .0;
+    run(
+        &mut s,
+        "fields.set",
+        serde_json::json!({
+            "kind": "revision", "targets": [id.to_string()], "path": "label", "value": "As built",
+        }),
+    );
+    s.save().expect("the label saves");
+    let approval = Approval {
+        label: "As built".into(),
+        checker: PartyRole::Checker,
+        date: date(),
+        waivers_ack: Vec::new(),
+    };
+    s.approve(&approval, &integrity).expect("approved");
+    s.save().expect("the sign-off saves");
+    let git = FakeGit::default();
+    let ctx = ReleaseContext {
+        label: "As built".into(),
+        ..context()
+    };
+    let released = s
+        .release(&ctx, &integrity, &options(&git, None))
+        .expect("released");
+    assert_eq!(released.git.expect("in a worktree").1, "ew/rev/As_built");
+    assert!(released.archive.ends_with("As_built.ewarchive"));
+    s.close();
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // What a discard may remove (a shared archive root, a shared tag namespace)
 

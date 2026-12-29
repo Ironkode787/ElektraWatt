@@ -1302,8 +1302,8 @@ impl Session {
         Ok((
             format!(
                 "pdf/{}_{}.pdf",
-                archive::sanitise(&drawing),
-                archive::sanitise(&ctx.label)
+                ew_format::sanitise(&drawing),
+                ew_format::sanitise(&ctx.label)
             ),
             pdf.bytes,
         ))
