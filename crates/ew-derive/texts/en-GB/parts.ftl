@@ -622,6 +622,7 @@ part-says-plate-size = Without { $p0 } the plate has no area to place devices on
 part-says-rail-profile = A rail cannot be drawn or offered until its profile is entered.
 part-says-cores = A cable cannot be drawn with this part until the cores are entered.
 part-says-core-data = Printed for each core in the cable lists.
+part-says-core-csa = Without a core cross-section, the cores are not checked against the rating of their protective device, and no ferrules are chosen for their ends.
 part-says-cable-pre-assembled = Cable… ticks Pre-assembled for this cable. The manufacturer has made the ends, so they get no gland and no ferrules. A cable sold by the metre is never ticked.
 part-says-lead-moulded = The cable comes with the part. On the drawing, Cable… ticks Pre-assembled for the wires and asks for the length and the cores. For a connecting cable with a plug, use Add accessory below instead.
 part-says-cable-diameter = Without an outer diameter no gland is proposed for a cable of this part.

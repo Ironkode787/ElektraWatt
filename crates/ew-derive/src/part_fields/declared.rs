@@ -76,6 +76,15 @@ const DOORS: &[Reader] = &[r(Ft::Surfaces, Assumed, key!("part-says-doors"))];
 const PLATE: &[Reader] = &[r(Ft::PlateFrame, Refused, key!("part-says-plate-size"))];
 const CORES: &[Reader] = &[r(Ft::CableCores, Refused, key!("part-says-cores"))];
 const CORE_DATA: &[Reader] = &[r(Ft::CableCores, Printed, key!("part-says-core-data"))];
+const CORE_CSA: &[Reader] = &[
+    CORE_DATA[0],
+    r_on(
+        Ft::CableCores,
+        Skipped,
+        key!("part-says-core-csa"),
+        Has::NonBusCores,
+    ),
+];
 const WIRE: &[Reader] = &[r(Ft::StockMatch, Refused, key!("part-says-wire"))];
 const FERRULE: &[Reader] = &[r(Ft::FerruleChoice, Refused, key!("part-says-ferrule"))];
 const FERRULE_DATA: &[Reader] = &[r(Ft::WireEnds, Printed, key!("part-says-ferrule-data"))];
@@ -770,7 +779,7 @@ pub static PART_FIELDS: &[PartField] = &[
         G::Cable,
         CABLE,
         F(Form::Cores),
-        CORE_DATA,
+        CORE_CSA,
     ),
     f(
         "sections.cable_cores[].shield",

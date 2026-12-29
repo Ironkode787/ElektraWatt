@@ -214,6 +214,8 @@ pub enum Has {
     Cylinder,
     /// A part that holds cylinder data not said to be single-acting: its retracting stroke reads the rod.
     DoubleActing,
+    /// A cable part with cores (other than a shield) that is not for a bus (`sections.bus.cable_for`).
+    NonBusCores,
 }
 
 impl Has {
@@ -330,6 +332,11 @@ impl Has {
                 .as_ref()
                 .and_then(|f| f.cylinder.as_ref())
                 .is_some_and(|c| c.acting != Some(ew_schema::CylinderActing::Single)),
+            Has::NonBusCores => {
+                p.kind == K::Cable
+                    && p.sections.cable_cores.iter().any(|c| !c.shield)
+                    && p.sections.bus.as_ref().is_none_or(|b| b.cable_for.is_empty())
+            }
         }
     }
 }
@@ -966,7 +973,14 @@ struct Read {
 
 impl Read {
     fn of(p: &Part, pieces: &Pieces) -> Read {
-        let whole = serde_json::to_value(p).unwrap_or(Value::Null);
+        let mut whole = serde_json::to_value(p).unwrap_or(Value::Null);
+        // A shield has no cross-section (or colour of a core): leave shields out before checking what is present.
+        if let Some(cores) = whole
+            .pointer_mut("/sections/cable_cores")
+            .and_then(Value::as_array_mut)
+        {
+            cores.retain(|c| !c.get("shield").and_then(Value::as_bool).unwrap_or(false));
+        }
         let mut clamps = whole.clone();
         if let Some(pins) = clamps.get_mut("cp_pattern").and_then(Value::as_array_mut) {
             pins.retain(|c| {
@@ -1099,7 +1113,8 @@ impl Has {
             | Has::StemlessFitting
             | Has::Electric
             | Has::Supply
-            | Has::Gives => key!("part-not-here-kind"),
+            | Has::Gives
+            | Has::NonBusCores => key!("part-not-here-kind"),
             Has::Mounted => key!("part-not-here-mounted"),
             Has::Brings => key!("part-not-here-brings"),
             Has::Placed => key!("part-not-here-placed"),
@@ -1531,5 +1546,45 @@ mod tests {
         );
         let outline = serde_json::json!({"mech": {"front_2d": [[{"x": 0, "y": 0}]]}});
         assert!(present(&outline, "mech.front_2d[][]"));
+    }
+
+    #[test]
+    fn a_non_bus_cable_without_core_sizes_lacks_csa_ignoring_shields() {
+        let cases = [
+            (
+                "no size",
+                serde_json::json!({"sections": {"cable_cores": [{"core": "1"}, {"core": "2"}]}}),
+                true,
+            ),
+            (
+                "one core without",
+                serde_json::json!({"sections": {"cable_cores": [{"core": "1", "csa": "1.5"}, {"core": "2"}]}}),
+                true,
+            ),
+            (
+                "shielded and sized",
+                serde_json::json!({"sections": {"cable_cores": [{"core": "1", "csa": "1.5"}, {"core": "2", "csa": "1.5"}, {"core": "SH", "shield": true}]}}),
+                false,
+            ),
+            (
+                "bus cable",
+                serde_json::json!({"sections": {"cable_cores": [{"core": "A"}, {"core": "B"}], "bus": {"cable_for": ["profibus_dp"]}}}),
+                false,
+            ),
+            (
+                "bus cable with a shield",
+                serde_json::json!({"sections": {"cable_cores": [{"core": "A"}, {"core": "B"}, {"core": "SH", "shield": true}], "bus": {"cable_for": ["profibus_dp"]}}}),
+                false,
+            ),
+        ];
+        for (name, more, expects_lack) in cases {
+            let p = part("cable", more);
+            let lacked: Vec<&str> = lacking(&p, &Pieces::default(), Feature::CableCores)
+                .into_iter()
+                .map(|f| f.path)
+                .collect();
+            let has_csa = lacked.contains(&"sections.cable_cores[].csa");
+            assert_eq!(has_csa, expects_lack, "{name}: {lacked:?}");
+        }
     }
 }

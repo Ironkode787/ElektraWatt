@@ -624,6 +624,7 @@ part-says-plate-size = Zonder { $p0 } heeft de plaat geen ruimte om apparaten op
 part-says-rail-profile = Een rail kan pas getekend of aangeboden worden als het profiel is ingevuld.
 part-says-cores = Een kabel kan pas met dit artikel getekend worden als de aders zijn ingevuld.
 part-says-core-data = Per ader afgedrukt in de kabellijsten.
+part-says-core-csa = Zonder aderdoorsnede worden de aders niet getoetst aan de nominale stroom van hun beveiliging, en worden er geen adereindhulzen voor hun einden gekozen.
 part-says-cable-pre-assembled = Kabel… vinkt Voorgemonteerd aan voor deze kabel. De fabrikant heeft de uiteinden gemaakt, dus die krijgen geen wartel en geen adereindhulzen. Een kabel die per meter wordt verkocht, krijgt nooit een vinkje.
 part-says-lead-moulded = De kabel wordt met het artikel meegeleverd. Op de tekening vinkt Kabel… Voorgemonteerd aan voor de draden en vraagt om de lengte en de aders. Een aansluitkabel met een stekker voegt u hieronder toe, met Toebehoren toevoegen.
 part-says-cable-diameter = Zonder buitendiameter wordt voor een kabel van dit artikel geen wartel voorgesteld.
