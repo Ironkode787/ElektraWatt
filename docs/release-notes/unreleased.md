@@ -19,3 +19,4 @@ change here.
 - `behaviour-change`: Right-clicking a front page no longer offers Wire colours and sizes…; it remains in Output ▸ Lists on the command bar and in the Output menu.
 - `text-change`: The title block's field `project.document_title` is now labelled "Subtitle" (Dutch "Ondertitel") with updated help text describing it as the second line on the cover.
 - `text-change`: On New project, the drawing number box now says "Leave empty to use the job number" (Dutch "Laat leeg voor het opdrachtnummer") instead of "as the job number".
+- `behaviour-change`: A small toolbar button that stands alone in its place (such as New symbol) now responds across the full height of its place in the row for clicks, hover fill and keyboard focus.

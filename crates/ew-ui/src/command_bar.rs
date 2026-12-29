@@ -147,8 +147,9 @@ fn menu_button_size(ui: &Ui, t: &Tokens, label: &str) -> Vec2 {
 
 /// Lays out one button or a pair of small buttons at `(x, cy)`: in Comfortable mode (`!compact(t)`), a pair of
 /// small buttons stacks vertically with zero gap, matched to the wider button's width and centred on `cy`; in Compact
-/// mode (or for a single button), buttons sit on one row centred on `cy`, `space.1` apart horizontally.
-/// Returns `(first_rect, second_rect, next_x)`.
+/// mode, a pair sits on one row centred on `cy`, `space.1` apart horizontally. A button without a partner spans at
+/// least `size.command.large.height` centred on `cy`, so its click target, hover fill and focus ring fill its place
+/// in the row while its icon and label stay centred. Returns `(first_rect, second_rect, next_x)`.
 fn layout_pair(
     t: &Tokens,
     x: f32,
@@ -167,7 +168,12 @@ fn layout_pair(
             x + w,
         );
     }
-    let top_rect = Rect::from_min_size(pos2(x, cy - top_size.y / 2.0), top_size);
+    let top_h = if bottom_size.is_none() {
+        top_size.y.max(t.size_command_large_height)
+    } else {
+        top_size.y
+    };
+    let top_rect = Rect::from_min_size(pos2(x, cy - top_h / 2.0), vec2(top_size.x, top_h));
     let mut next_x = x + top_size.x;
     let bottom_rect = bottom_size.map(|below| {
         next_x += t.space_1;
@@ -596,6 +602,8 @@ pub(crate) fn stacked_pair(
         && let Some(below) = bottom_size
     {
         top_size.y + below.y
+    } else if bottom_size.is_none() {
+        top_size.y.max(t.size_command_large_height)
     } else {
         top_size.y.max(bottom_size.map_or(0.0, |b| b.y))
     };
@@ -1467,5 +1475,29 @@ mod tests {
             main > t.size_search_width && extension > main,
             "{main} {extension}"
         );
+    }
+
+    /// FT-3100: a lone small button spans the full command-button height in the row (centred on `cy`), while a pair
+    /// of small buttons stays at `size.command.small` each.
+    #[test]
+    fn a_lone_small_button_fills_the_row_height_while_a_pair_stays_small() {
+        for density in [Density::Comfortable, Density::Compact] {
+            let t = theme::tokens(theme::Theme::Light, density);
+            let small = vec2(80.0, t.size_command_small);
+            let partner = vec2(90.0, t.size_command_small);
+            let cy = 100.0;
+
+            let (lone, second, next_x) = layout_pair(&t, 10.0, cy, small, None);
+            assert!(second.is_none());
+            assert_eq!(lone.width(), small.x, "{density:?}");
+            assert_eq!(lone.height(), t.size_command_large_height, "{density:?}");
+            assert_eq!(lone.center().y, cy, "{density:?}");
+            assert_eq!(next_x, 10.0 + small.x, "{density:?}");
+
+            let (first, second, _) = layout_pair(&t, 10.0, cy, small, Some(partner));
+            let second = second.expect("pair has two rectangles");
+            assert_eq!(first.height(), t.size_command_small, "{density:?}");
+            assert_eq!(second.height(), t.size_command_small, "{density:?}");
+        }
     }
 }
