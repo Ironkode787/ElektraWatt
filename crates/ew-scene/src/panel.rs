@@ -26,7 +26,7 @@
 //! | [`Layer::Surface`](ew_dl::Layer::Surface) | the enclosure outline ([`Pen::P052`]), the plate outline ([`Pen::P026`]), the usable polygon thin dashed ([`Pen::P013`], 4:2) |
 //! | [`Layer::Carriers`](ew_dl::Layer::Carriers) | per carrier by ID: its outline rectangles ([`Pen::P026`]); a rail's axis as a chain line ([`Pen::P013`], dash-dot) |
 //! | [`Layer::Features`](ew_dl::Layer::Features) | per hole of the surface ([`FeatureDraw`]): a round hole as its circle at true size, a rectangle as its outline, each with a centre cross ([`Pen::P013`]); dashed under a footprint (thin, in the dashes of [`Pen::P026`], so that they show at 1:5); a cable's gland with its nut's room thin dashed; its cable's tag is a label of [`Layer::Labels`](ew_dl::Layer::Labels), under the room with a leader and crowded as the placements' labels are |
-//! | [`Layer::Placements`](ew_dl::Layer::Placements) | per placement by ID: its `front_2d` outline (FR-LAY-011), else its footprint rectangle ([`Pen::P026`]; an unknown footprint 4:2 dashed); then each derived end bracket ([`BracketDraw`]) as a rectangle in the footprints' pen ([`Pen::P026`]), by its strip's placement, then its rectangle |
+//! | [`Layer::Placements`](ew_dl::Layer::Placements) | per placement by ID: its `front_2d` outline (FR-LAY-011), else its footprint rectangle ([`Pen::P026`]; an unknown footprint 4:2 dashed); then each derived end bracket ([`BracketDraw`]) as a rectangle in the footprints' pen ([`Pen::P026`]), by its strip's placement, then its rectangle. What is not fitted, brackets too, is a ghost: the same lines thin ([`Pen::P013`]), 4:2 dashed in the dashes of [`Pen::P052`] |
 //! | [`Layer::Labels`](ew_dl::Layer::Labels) | first the ground of every text below (see "The ground"), then the page items' texts, then per carrier by ID a duct's "W×H" in mm, in the layout-label style, centred on its longest segment and turned to read bottom to top on a vertical one, then per placement by ID its label (see below) |
 //!
 //! Carrier outlines and duct labels carry the carrier's entity, placement and label items the placement's (an end
@@ -296,6 +296,8 @@ pub struct PlacementDraw {
     pub outline: Vec<Vec<Pt2>>,
     /// The front is round (doc 12 §2.5): the footprint's inscribed circle is drawn instead of its rectangle.
     pub round: bool,
+    /// Its device is not fitted: it is drawn as a ghost in its place, its lines thin and dashed.
+    pub not_fitted: bool,
 }
 
 /// One derived end bracket (`group_accessories`): a rectangle of the bracket's width along the rail by
@@ -1360,6 +1362,18 @@ impl Builder<'_> {
         let p = panel.projection;
         let mut placements: Vec<&PlacementDraw> = panel.placements.iter().collect();
         placements.sort_by_key(|d| d.placement);
+        // What is not fitted stays in its place as a ghost, thin and dashed (doc 12 §5.2). Its dashes are twice as long
+        // as an unknown footprint's and those of what sits inside a door, so that it is not read as either.
+        let pen = |not_fitted: bool, plain: Stroke| {
+            if not_fitted {
+                Stroke {
+                    dash: Some(DashPattern::Dash42.scaled(Pen::P052.width())),
+                    ..Stroke::pen(Pen::P013)
+                }
+            } else {
+                plain
+            }
+        };
         for d in placements {
             let entity = EntityRef(d.placement.as_uuid());
             // With a legend page, the device is where its row's link lands (doc 12 §5.4).
@@ -1374,9 +1388,9 @@ impl Builder<'_> {
             match outline {
                 Some(lines) if !lines.is_empty() => {
                     for line in lines.iter().filter(|l| l.len() >= 2) {
+                        let stroke = pen(d.not_fitted, Stroke::pen(Pen::P026));
                         self.push(linked(
-                            Item::path(Path::polyline(line), Some(Stroke::pen(Pen::P026)), None)
-                                .with_entity(entity),
+                            Item::path(Path::polyline(line), Some(stroke), None).with_entity(entity),
                         ));
                     }
                 }
@@ -1387,6 +1401,7 @@ impl Builder<'_> {
                     } else {
                         Stroke::pen(Pen::P026)
                     };
+                    let stroke = pen(d.not_fitted, stroke);
                     let path = front_path(r, d.round && !d.unknown);
                     self.push(linked(Item::path(path, Some(stroke), None).with_entity(entity)));
                 }
@@ -1404,9 +1419,11 @@ impl Builder<'_> {
         });
         for b in brackets {
             let Some(r) = p.rect(b.rect) else { continue };
+            // A strip's end bracket is as its strip is.
+            let not_fitted = (panel.placements.iter()).any(|d| d.placement == b.placement && d.not_fitted);
+            let stroke = pen(not_fitted, Stroke::pen(Pen::P026));
             self.push(
-                Item::path(Path::rect(r), Some(Stroke::pen(Pen::P026)), None)
-                    .with_entity(EntityRef(b.placement.as_uuid())),
+                Item::path(Path::rect(r), Some(stroke), None).with_entity(EntityRef(b.placement.as_uuid())),
             );
         }
     }

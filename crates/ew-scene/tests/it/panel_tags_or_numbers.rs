@@ -71,6 +71,7 @@ fn page(show: LabelShow, linked: bool) -> PageView {
                     unknown: false,
                     outline: Vec::new(),
                     round: false,
+                    not_fitted: false,
                 })
                 .collect(),
             brackets: Vec::new(),

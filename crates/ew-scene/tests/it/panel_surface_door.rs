@@ -5,7 +5,7 @@
 //! edge with their word, the datum's "0" at its corner and the caption under the drawing; the plate's footprints behind
 //! the door are in the highlights layer, which no export reads.
 
-use ew_dl::{DisplayList, Item, ItemKind, Layer};
+use ew_dl::{DashPattern, DisplayList, Item, ItemKind, Layer, Pen, Stroke};
 use ew_ids::{Id, Uuid};
 use ew_scene::page::{PageKind, PageView, page_display_list};
 use ew_scene::panel::{PanelView, Projection, SurfaceOutline};
@@ -126,6 +126,7 @@ fn a_front_s_tag_stands_outside_it_a_gland_names_its_cable_and_the_door_s_edge_i
         unknown: false,
         outline: Vec::new(),
         round: true,
+        not_fitted: false,
     });
     panel.labels.push(PanelLabel {
         placement,
@@ -163,6 +164,18 @@ fn a_front_s_tag_stands_outside_it_a_gland_names_its_cable_and_the_door_s_edge_i
     // The door's edge above the sheet's upper edge (paper y 90 mm).
     let edge = word(&texts(&v, Layer::Surface), "Door's edge");
     assert!(edge.max().y <= Nm(90_000_000), "above the upper edge: {edge:?}");
+    // The front of a device that is not fitted is a ghost: thin, in longer dashes than an unknown footprint's.
+    v.panel.as_mut().unwrap().placements.last_mut().unwrap().not_fitted = true;
+    let drawn = page_display_list(&v, Layer::Placements, bundled(), builtin()).list;
+    let mut lines = drawn.items.iter().filter_map(|i| match &i.kind {
+        ItemKind::Path(p) => p.stroke.clone(),
+        _ => None,
+    });
+    let ghost = Stroke {
+        dash: Some(DashPattern::Dash42.scaled(Pen::P052.width())),
+        ..Stroke::pen(Pen::P013)
+    };
+    assert!(lines.any(|s| s == ghost), "{:?}", drawn.items);
 }
 
 /// A side's page names the edge that meets the door outside it, reading bottom to top (a left side's right edge, a

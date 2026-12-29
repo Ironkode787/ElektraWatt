@@ -113,6 +113,14 @@ fn ends_not_made(s: &Session) -> String {
     said.join(" ")
 }
 
+/// The tag the cabinet's panel page draws at -101F1.
+fn tag_on_the_panel_page(s: &Session) -> String {
+    let f1 = device(s, "-101F1");
+    let panel = s.panel_tables("902").expect("902's panel");
+    let placement = panel.placements.iter().find(|p| p.device == f1);
+    placement.expect("-101F1 on 902").label.clone()
+}
+
 fn wires_not_laid_sql(s: &Session) -> String {
     sql(
         s,
@@ -344,6 +352,14 @@ const CASES: &[Case] = &[
         says: ends_not_made,
         fitted: "",
         not_fitted: "not made: -101F1 is not fitted",
+    },
+    Case {
+        case: "its tag on the panel page",
+        change: nothing,
+        device: "-101F1",
+        says: tag_on_the_panel_page,
+        fitted: "-101F1",
+        not_fitted: "(-101F1)",
     },
     Case {
         case: "the SQL view of its wires",

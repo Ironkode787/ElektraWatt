@@ -88,6 +88,7 @@ fn view(labels: bool) -> PageView {
                     unknown: false,
                     outline: Vec::new(),
                     round: false,
+                    not_fitted: false,
                 })
                 .collect(),
             brackets: Vec::new(),
@@ -275,6 +276,7 @@ fn a_ground_stays_inside_the_drawing_area() {
         unknown: false,
         outline: Vec::new(),
         round: false,
+        not_fitted: false,
     });
     panel.labels.push(PanelLabel {
         placement: Id::from_uuid(Uuid::from_u128(0x63)),

@@ -350,9 +350,25 @@ fn placements(q: &Q, ids: &[Id<Placement>]) -> Vec<PlacementDraw> {
                 unknown: g.unknown,
                 outline: g.outline.clone(),
                 round: g.round,
+                not_fitted: not_fitted(q, *id),
             })
         })
         .collect()
+}
+
+/// Whether the device the placement `id` places is not fitted.
+fn not_fitted(q: &Q, id: Id<Placement>) -> bool {
+    (q.table::<Placement>().get(id)).is_some_and(|p| !ew_derive::is_fitted(q, p.device))
+}
+
+/// The label `page` draws at the placement `id` ([`LayoutLabel`]): in brackets where its device is not fitted.
+fn drawn_label(q: &Q, id: Id<Placement>, page: Id<Page>, mode: LabelMode) -> String {
+    let text = q.get::<LayoutLabel>((id, page, mode));
+    if not_fitted(q, id) && !text.is_empty() {
+        format!("({text})")
+    } else {
+        text.as_ref().clone()
+    }
 }
 
 /// The derived end brackets of a surface's rails, carrier by ID then in `group_accessories`' order: each
@@ -451,7 +467,7 @@ fn labels(q: &Q, page: Id<Page>, view: &SurfaceViewOf, ids: &[Id<Placement>]) ->
         .filter_map(|id| {
             let g = q.get::<PlacementGeometry>(*id);
             let g = g.as_ref().as_ref()?;
-            let text = q.get::<LayoutLabel>((*id, page, view.mode)).as_ref().clone();
+            let text = drawn_label(q, *id, page, view.mode);
             let shaped = (!text.is_empty()).then(|| q.get::<ShapedText>((text.clone(), style)));
             Some(PanelLabel {
                 placement: *id,
@@ -474,12 +490,7 @@ pub(crate) fn label_keys(q: &Q, page: Id<Page>) -> Vec<(String, TextStyle)> {
     let style = label_style(q);
     placements_on(q, view.surface)
         .into_iter()
-        .map(|id| {
-            (
-                q.get::<LayoutLabel>((id, page, view.mode)).as_ref().clone(),
-                style,
-            )
-        })
+        .map(|id| (drawn_label(q, id, page, view.mode), style))
         .filter(|(t, _)| !t.is_empty())
         .collect()
 }
@@ -1123,7 +1134,7 @@ fn placements_of(q: &Q, page: Id<Page>, surface: Id<MountingSurface>) -> Vec<Pan
             id: pid.as_uuid(),
             placement: pid,
             device: pl.device.as_uuid(),
-            label: q.get::<LayoutLabel>((pid, page, view.mode)).as_ref().clone(),
+            label: drawn_label(q, pid, page, view.mode),
             label_box: labels.panel_labels.get(&pid.as_uuid()).copied(),
             label_moved: pl.label_at.is_some(),
             tag: device_tag(q, pl.device),

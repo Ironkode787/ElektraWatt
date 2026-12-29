@@ -44,6 +44,7 @@ fn row(show: LabelShow, moved: Option<Pt2>) -> PageView {
                     unknown: false,
                     outline: Vec::new(),
                     round: false,
+                    not_fitted: false,
                 })
                 .collect(),
             brackets: Vec::new(),
