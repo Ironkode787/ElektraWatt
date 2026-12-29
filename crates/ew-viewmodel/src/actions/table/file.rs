@@ -292,7 +292,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     with_params(
         "dir?:path",
         with_icon(
-            "file-symlink",
+            "file-export",
             act(
                 "file.save_as",
                 Command,

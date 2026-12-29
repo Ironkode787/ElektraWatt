@@ -1224,7 +1224,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     with_params(
         "confirm?:bool",
         with_icon(
-            "circle-minus",
+            "trash-x",
             act(
                 "parts.remove",
                 Command,

@@ -1513,7 +1513,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     keeps_banner(with_params(
         "direction?:enum(source|target|undirected)",
         in_canvas(with_icon(
-            "compass",
+            "arrows-left-right",
             act(
                 "tool.ip_direction",
                 View,
@@ -2012,7 +2012,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     with_params(
         "part?:text",
         with_icon(
-            "git-branch",
+            "plus",
             act(
                 "cable.new",
                 Command,

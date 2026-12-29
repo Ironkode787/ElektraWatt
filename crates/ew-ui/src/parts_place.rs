@@ -211,7 +211,7 @@ pub(crate) fn toolbar(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) 
             ("parts.keep", strings::text(key!("parts-keep")), "folder-plus"),
             // Another part for every device of this project that uses it (doc 07 §5.11).
             ("part.replace", strings::text(key!("parts-replace")), "refresh"),
-            ("parts.remove", strings::text(key!("parts-remove")), "trash"),
+            ("parts.remove", strings::text(key!("parts-remove")), "trash-x"),
         ] {
             // With no project nothing is kept from one.
             if id == "parts.keep" && shell.parts_without_project() {

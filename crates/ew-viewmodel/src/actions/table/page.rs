@@ -388,7 +388,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     keeps_banner(with_params(
         "group?:uint",
         in_canvas(with_icon(
-            "arrow-narrow-right",
+            "square-arrow-right",
             act(
                 "nav.next_link",
                 View,
@@ -403,7 +403,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     keeps_banner(with_params(
         "group?:uint",
         in_canvas(with_icon(
-            "arrow-narrow-left",
+            "square-arrow-left",
             act(
                 "nav.previous_link",
                 View,
