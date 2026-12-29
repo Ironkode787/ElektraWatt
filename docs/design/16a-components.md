@@ -425,7 +425,9 @@ dialog takes its first focus on its Primary, as every other dialog does.
 `color.surface.raised`, `elevation.1`, `radius.md`, `space.2` padding, rows of `size.row`: a 16-px icon column (empty
 when the item has no icon, so labels align), the label, the key in `color.text.secondary` right-aligned, a chevron for
 a submenu. Hover and keyboard highlight use the hover overlay, not the accent; a checked item shows a check icon in the
-icon column. Separators are 1-px `color.border.subtle` lines with `space.2` above and below. Disabled items keep their
+icon column. In the app menu every entry that runs an action or opens a submenu has an icon; a switch needs none beside
+its check, and a heading has none. Separators are 1-px `color.border.subtle` lines with `space.2` above and below.
+Disabled items keep their
 place and show their reason as tooltip; in a right-click menu and in a button's menu (a command bar button's, a panel's
 More) the reason also stands on a caption line under the entry, while the
 app menu keeps it in the tooltip, where a line under every greyed command would bury the tree. Clicking a disabled menu
