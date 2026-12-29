@@ -1574,7 +1574,7 @@ rule-ew-rel-001 = revisie { $revision }: { $form ->
 
 rule-ew-rel-004 = revisie { $revision }: het label van de open revisie komt niet na { $later }. Revisielabels moeten oplopen, met de open revisie als laatste.
     .title = Volgorde van de revisielabels
-    .hint = Vul een label in volgens het labelformaat van het project dat na alle eerdere labels komt, of vul een vrij label in.
+    .hint = Vul een label in volgens het labelformaat van het project dat na alle eerdere labels komt, of een woord zoals Concept.
 
 rule-ew-term-001 = een klem van { $strip } heeft geen aanduiding
     .title = Klem zonder aanduiding

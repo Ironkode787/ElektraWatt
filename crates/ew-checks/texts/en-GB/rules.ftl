@@ -1612,7 +1612,7 @@ rule-ew-rel-001 = revision { $revision }: { $form ->
 
 rule-ew-rel-004 = revision { $revision }: the label of the open revision does not come after { $later }. Revision labels must increase, and the open revision comes last.
     .title = Revision label order
-    .hint = Enter a label in the project's label format that comes after all earlier labels, or enter a free label.
+    .hint = Enter a label in the project's label format that comes after all earlier labels, or a word such as Draft.
 
 ## EW-TERM: terminals
 
