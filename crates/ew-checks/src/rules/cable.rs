@@ -1052,6 +1052,9 @@ impl Rule for CoresBelowProtection {
         let Scope::Cable(cable) = *scope else {
             return Vec::new();
         };
+        if !ew_derive::is_fitted(q, cable) {
+            return Vec::new();
+        }
         let cores: Vec<(Id<Conductor>, String)> = (conductors_of(q, cable).into_iter())
             .filter(|(_, c)| !c.shield)
             .map(|(id, c)| (id, c.core.to_string()))

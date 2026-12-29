@@ -126,6 +126,42 @@ fn cases() -> Vec<(&'static str, &'static str, Fx, u128)> {
     pre_metre.cable(0x6000, 1);
     pre_metre.rec_mut(&us(0x6000))["cable"]["pre_assembled"] = json!(true);
     pre_metre.with_parts(0x6000, &[0x7200]);
+    let protected_cable = |csa: Option<&str>| {
+        let mut fx = Fx::base();
+        fx.fndef_with(
+            0x560,
+            0x561,
+            &[(0, "1", serde_json::Value::Null), (1, "2", serde_json::Value::Null)],
+            &json!([{"a": 0, "b": 1, "kind": {"pass_through": {"opens": true}}}]),
+            &json!({"category": ["ProtectionOvercurrent", "MCB", "1P"]}),
+        );
+        fx.part(
+            0x7210,
+            "MCB-16",
+            &json!({"tech_data": [{"key": "rated_current", "value": {"value": "16", "unit": "A"}}]}),
+        );
+        fx.func_of(0x1001, 0x560, 0x561, P1);
+        fx.with_parts(0x21001, &[0x7210]);
+        fx.ip(0x1101, P1, "L1", "target");
+        fx.push(json!({"$k": "external_ref", "id": us(0x950), "device": "X0"}));
+        fx.rec_mut(&us(0x1101))["kind"]["ip"]["external"] = json!(us(0x950));
+        fx.conn(0x2002, P1, Ep::Cp(0x1101, 0), Ep::Cp(0x1001, 0), &serde_json::Value::Null);
+        fx.func(0x1002, P1);
+        fx.cable(0x6000, 1);
+        let mut core = json!({"$k": "conductor", "id": us(0x6001), "cable": us(0x6000), "core": "1"});
+        if let Some(size) = csa {
+            core["csa"] = json!(size);
+        }
+        fx.push(core);
+        fx.conn(
+            0x2001,
+            P1,
+            Ep::Cp(0x1001, 1),
+            Ep::Cp(0x1002, 0),
+            &json!({"kind": {"core": us(0x6001)}}),
+        );
+        fx
+    };
     let mut between = layout::plate();
     between.rec_mut(&us(layout::PL_U4))["pose"] = layout::rail_pose(200.0);
     layout::place(
@@ -268,6 +304,18 @@ fn cases() -> Vec<(&'static str, &'static str, Fx, u128)> {
             layout::STRIP,
         ),
         ("EW-MFG-021", "a bridge without a part", bridged, layout::STRIP),
+        (
+            "EW-POT-024",
+            "a cable behind a breaker with a core below its rating",
+            protected_cable(Some("0.75")),
+            0x6000,
+        ),
+        (
+            "EW-POT-024",
+            "a cable behind a breaker with a core without a cross-section",
+            protected_cable(None),
+            0x6000,
+        ),
         (
             "EW-TERM-003",
             "the strip of a spare terminal wired in the field",
