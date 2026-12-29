@@ -1431,9 +1431,10 @@ fn menu_entries(shell: &ShellModel, editor: &SymbolEditor) -> Vec<MenuEntry> {
     if editor.variant == 0 {
         let words: Vec<&str> = TOOLS.iter().map(|(word, ..)| *word).collect();
         entries.push(MenuEntry::Group {
-            // A group of the command bar by its type alone: the menu draws the label and the entries.
+            // A group of the command bar by its type alone: the menu draws the label, the icon and the entries.
             group: ew_viewmodel::command_bar::Group::Select,
             label: strings::text(ew_viewmodel::command_bar::Tab::Draw.label_key()).to_owned(),
+            icon: ew_viewmodel::actions::menu_icon(ew_viewmodel::actions::Menu::Draw),
             entries: tool_items(shell, editor, &words)
                 .into_iter()
                 .map(MenuEntry::Item)

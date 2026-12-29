@@ -125,11 +125,12 @@ pub(crate) fn entries_fitted(ui: &mut Ui, list: &[MenuEntry], events: &mut Vec<E
                 crate::components::submenu(ui, (icon, label.as_str()), |ui| items(ui, list, events));
             }
             MenuEntry::Group {
-                group,
                 label,
+                icon,
                 entries: inner,
+                ..
             } => {
-                let icon = icon_column(ui, ew_viewmodel::actions::group_icon(*group));
+                let icon = icon_column(ui, icon);
                 crate::components::submenu(ui, (icon, label.as_str()), |ui| {
                     entries_fitted(ui, inner, events)
                 });
@@ -233,9 +234,7 @@ fn item_in(ui: &mut Ui, item: &ActionItem, icons: bool, events: &mut Vec<Event>)
     let icon = if item.checked {
         Some(IconId::check)
     } else if icons {
-        item.icon
-            .or_else(|| ew_viewmodel::actions::find(item.id).and_then(|m| m.icon))
-            .and_then(IconId::from_key)
+        item.icon.and_then(IconId::from_key)
     } else {
         None
     };
@@ -324,9 +323,10 @@ pub(crate) fn entries(ui: &mut Ui, list: &[MenuEntry], icons: bool, events: &mut
             MenuEntry::Group {
                 group,
                 label,
+                icon,
                 entries: inner,
             } => {
-                let icon = icon_column(ui, ew_viewmodel::actions::group_icon(*group));
+                let icon = icon_column(ui, icon);
                 let icons = icons && *group != Group::Show;
                 crate::components::submenu(ui, (icon, label.as_str()), |ui| {
                     entries(ui, inner, icons, events)
@@ -497,74 +497,52 @@ mod tests {
     }
 
     /// Every entry of the app menu that runs an action and is no switch has a known icon, and every row that opens a
-    /// submenu has one too.
+    /// submenu has one too; a heading, which runs nothing, has none.
     #[test]
     fn every_app_menu_action_and_submenu_has_an_icon() {
-        use ew_viewmodel::actions::{MenuEntry, group_icon, is_switch, menu_icon, menu_model, submenu_icon};
+        use ew_viewmodel::actions::{MenuEntry, is_switch, menu_icon, menu_model, submenu_icon};
         use ew_viewmodel::shell::ShellModel;
 
-        fn check_entries(
-            model: &ShellModel,
-            menu_name: &str,
-            entries: &[MenuEntry],
-            missing: &mut Vec<String>,
-        ) {
-            for entry in entries {
+        fn known(at: &str, icon: Option<&str>, wrong: &mut Vec<String>) {
+            if icon.and_then(crate::icons::IconId::from_key).is_none() {
+                wrong.push(format!("{at}: {icon:?}"));
+            }
+        }
+        fn item(model: &ShellModel, at: &str, item: &ActionItem, wrong: &mut Vec<String>) {
+            let at = format!("{at} > {} ({})", item.label, item.id);
+            if item.params.is_null() {
+                if item.icon.is_some() {
+                    wrong.push(format!("{at}: a heading with an icon"));
+                }
+            } else if !is_switch(model, item.id) {
+                known(&at, item.icon, wrong);
+            }
+        }
+        fn entries(model: &ShellModel, at: &str, list: &[MenuEntry], wrong: &mut Vec<String>) {
+            for entry in list {
                 match entry {
                     MenuEntry::Separator => {}
-                    MenuEntry::Item(item) => {
-                        let is_heading = item.params.is_null() && !item.enabled && item.reason.is_none();
-                        if is_heading || is_switch(model, item.id) {
-                            continue;
-                        }
-                        let key = item
-                            .icon
-                            .or_else(|| ew_viewmodel::actions::find(item.id).and_then(|m| m.icon));
-                        match key {
-                            Some(k) if crate::icons::IconId::from_key(k).is_some() => {}
-                            Some(k) => missing.push(format!("{menu_name} :: {} unknown icon {k:?}", item.id)),
-                            None => missing.push(format!("{menu_name} :: {} has no icon", item.id)),
-                        }
-                    }
+                    MenuEntry::Item(i) => item(model, at, i, wrong),
                     MenuEntry::Submenu {
                         submenu,
                         label,
                         items,
                     } => {
-                        let k = submenu_icon(*submenu);
-                        if crate::icons::IconId::from_key(k).is_none() {
-                            missing.push(format!("{menu_name} :: submenu {label} unknown icon {k:?}"));
-                        }
-                        for item in items {
-                            let is_heading = item.params.is_null() && !item.enabled && item.reason.is_none();
-                            if is_heading || is_switch(model, item.id) {
-                                continue;
-                            }
-                            let key = item
-                                .icon
-                                .or_else(|| ew_viewmodel::actions::find(item.id).and_then(|m| m.icon));
-                            match key {
-                                Some(k) if crate::icons::IconId::from_key(k).is_some() => {}
-                                Some(k) => missing.push(format!(
-                                    "{menu_name} :: {label} :: {} unknown icon {k:?}",
-                                    item.id
-                                )),
-                                None => {
-                                    missing.push(format!("{menu_name} :: {label} :: {} has no icon", item.id))
-                                }
-                            }
+                        let at = format!("{at} > {label}");
+                        known(&at, Some(submenu_icon(*submenu)), wrong);
+                        for i in items {
+                            item(model, &at, i, wrong);
                         }
                     }
                     MenuEntry::Group {
-                        group,
                         label,
+                        icon,
                         entries: inner,
+                        ..
                     } => {
-                        let k = group_icon(*group);
-                        if crate::icons::IconId::from_key(k).is_none() {
-                            missing.push(format!("{menu_name} :: group {label} unknown icon {k:?}"));
-                        }
-                        check_entries(model, menu_name, inner, missing);
+                        let at = format!("{at} > {label}");
+                        known(&at, Some(*icon), wrong);
+                        entries(model, &at, inner, wrong);
                     }
                 }
             }
@@ -575,18 +553,11 @@ mod tests {
             &tmp.path("config"),
             "0.0.0-test",
         ));
-        let mut missing = Vec::new();
+        let mut wrong = Vec::new();
         for menu in menu_model(&model) {
-            let k = menu_icon(menu.menu);
-            if crate::icons::IconId::from_key(k).is_none() {
-                missing.push(format!("menu {} unknown icon {k:?}", menu.label));
-            }
-            check_entries(&model, &menu.label, &menu.entries, &mut missing);
+            known(&menu.label, Some(menu_icon(menu.menu)), &mut wrong);
+            entries(&model, &menu.label, &menu.entries, &mut wrong);
         }
-        assert!(
-            missing.is_empty(),
-            "missing or unknown menu icons:\n{}",
-            missing.join("\n")
-        );
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }
 }

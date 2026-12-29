@@ -291,7 +291,7 @@ pub struct ActionItem {
     pub reason: Option<String>,
     /// Whether the item shows a check mark (the current UI scale or workspace).
     pub checked: bool,
-    /// The icon key when the item shows an icon of its own (`None` falls back to [`ActionMeta::icon`]).
+    /// The icon key; `None` leaves the icon column empty (a heading).
     pub icon: Option<&'static str>,
     /// The documentation topic of the action ([`crate::help`]): its tooltip ends with "F1: help".
     pub topic: Option<&'static str>,
@@ -320,6 +320,9 @@ pub enum MenuEntry {
         group: Group,
         /// Its label (the group's name).
         label: String,
+        /// Its icon key: the group's own in the app menu, the button's where a menu button of the command bar stands
+        /// in a collapsed group.
+        icon: &'static str,
         /// Its entries.
         entries: Vec<MenuEntry>,
     },
@@ -454,7 +457,7 @@ pub fn submenu_icon(submenu: Submenu) -> &'static str {
 }
 
 /// The icon key of a command-bar group shown as a submenu row.
-pub fn group_icon(group: Group) -> &'static str {
+fn group_icon(group: Group) -> &'static str {
     match group {
         Group::Project => "folder-cog",
         Group::Parts => "packages",
@@ -558,7 +561,8 @@ fn heading_item(meta: &ActionMeta, model: &Whole, what: Key<'static>) -> ActionI
     heading(meta, model, strings::text(what).to_owned())
 }
 
-/// A greyed line `label` of a menu that only says something (a heading): no action runs from it, it has no key.
+/// A greyed line `label` of a menu that only says something (a heading): no action runs from it, it has no key and no
+/// icon.
 pub(crate) fn heading(meta: &ActionMeta, model: &Whole, label: String) -> ActionItem {
     let mut item = item_of(meta, model);
     item.label = label;
@@ -566,6 +570,7 @@ pub(crate) fn heading(meta: &ActionMeta, model: &Whole, label: String) -> Action
     item.shortcut = String::new();
     item.enabled = false;
     item.reason = None;
+    item.icon = None;
     item
 }
 
@@ -1170,6 +1175,7 @@ pub fn menu_model(model: &Whole) -> Vec<MenuModel> {
                         entries.push(MenuEntry::Group {
                             group,
                             label: strings::text(Key::run_time(&group.label_key())).to_owned(),
+                            icon: group_icon(group),
                             entries: block,
                         });
                     } else {

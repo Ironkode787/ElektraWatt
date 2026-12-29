@@ -646,6 +646,7 @@ fn group_menu(ui: &mut Ui, g: &GroupModel, events: &mut Vec<Event>) {
             ButtonKind::Menu(items) => entries.push(MenuEntry::Group {
                 group: g.group,
                 label: b.label.clone(),
+                icon: b.icon,
                 entries: items.iter().cloned().map(MenuEntry::Item).collect(),
             }),
             ButtonKind::Plain | ButtonKind::Split(_) => {
