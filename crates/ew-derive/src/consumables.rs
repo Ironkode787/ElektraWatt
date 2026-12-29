@@ -23,7 +23,7 @@ use ew_schema::{ColourSpec, Connection, Csa, Part, PartRef};
 use crate::Q;
 use crate::labels::{LabelRows, LabelSet};
 use crate::part_text::printed_number;
-use crate::treatment::EndTreatment;
+use crate::treatment::{EndTreatment, Undecided};
 use crate::wire_record::{WireLength, WireRecord, WireRecordSet};
 
 /// One row of the Wire group.
@@ -159,7 +159,10 @@ pub fn consumable_rows(q: &Q) -> Consumables {
         }
         for end in &r.ends {
             let form = match &end.treatment {
-                EndTreatment::Ferrule { .. } => EndForm::Ferrule,
+                EndTreatment::Ferrule { .. }
+                | EndTreatment::Unknown {
+                    reason: Undecided::NoCrossSection,
+                } => EndForm::Ferrule,
                 EndTreatment::TwinFerrule { partner, .. } => {
                     // A twin ferrule is crimped once on its two wires: the wire with the lower ID counts it.
                     if partner.is_some_and(|p| p < r.wire.id) {
