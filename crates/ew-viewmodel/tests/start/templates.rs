@@ -532,7 +532,7 @@ fn new_project_asks_for_the_job_and_the_drawings_print_it() {
     let text = shell.describe();
     for line in [
         "field \"Job number\": \"2612\"",
-        "field \"Drawing number\": \"2612\" (as the job number)",
+        "field \"Drawing number\": \"2612\" (Leave empty to use the job number)",
         "field \"End user\": \"Example Machines and Mixing Plants of the Northern Region\" (as the customer)",
     ] {
         assert!(text.contains(line), "{line}: {text}");

@@ -42,7 +42,7 @@ fn small(ui: &mut Ui, t: &theme::Tokens, text: &str) {
 
 /// A one-line text field that dispatches `new_project.set {<param>: text}` as it is typed; Enter in it presses
 /// Create (`submit`). `focus`: it takes the keyboard focus. `follows`: while nothing is typed, the value it follows in
-/// grey and, at its right, whose value that is ("as the job number").
+/// grey and, at its right, whose value that is ("Leave empty to use the job number").
 #[allow(clippy::too_many_arguments)]
 fn text_field(
     ui: &mut Ui,
