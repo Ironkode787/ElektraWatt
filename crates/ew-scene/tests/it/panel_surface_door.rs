@@ -165,7 +165,13 @@ fn a_front_s_tag_stands_outside_it_a_gland_names_its_cable_and_the_door_s_edge_i
     let edge = word(&texts(&v, Layer::Surface), "Door's edge");
     assert!(edge.max().y <= Nm(90_000_000), "above the upper edge: {edge:?}");
     // The front of a device that is not fitted is a ghost: thin, in longer dashes than an unknown footprint's.
-    v.panel.as_mut().unwrap().placements.last_mut().unwrap().not_fitted = true;
+    v.panel
+        .as_mut()
+        .unwrap()
+        .placements
+        .last_mut()
+        .unwrap()
+        .not_fitted = true;
     let drawn = page_display_list(&v, Layer::Placements, bundled(), builtin()).list;
     let mut lines = drawn.items.iter().filter_map(|i| match &i.kind {
         ItemKind::Path(p) => p.stroke.clone(),
