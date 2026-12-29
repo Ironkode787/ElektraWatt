@@ -967,6 +967,7 @@ misfit-of = Past niet bij { $p0 } van { $p1 }, zoals { $p2 }: { $p3 }
 misfit-function = Een artikel van een andere soort. De functie is anders dan die van het apparaat.
 misfit-function-kinds = Een artikel van een andere soort: { $p0 }, geen { $p1 }
 misfit-pin = Het heeft geen aansluiting { $p0 }, maar { $p1 }:{ $p0 } is bedraad
+misfit-contact = Het heeft geen vrij contact van dezelfde soort voor { $p0 }:{ $p1 }, dat bedraad is.
 misfit-clamp = Klem { $p0 } is geschikt voor { DECIMAL($p1) } tot { DECIMAL($p2) } mm², maar draad { $p3 } is { DECIMAL($p4) }
 misfit-clamp-unnumbered = Klem { $p0 } is geschikt voor { DECIMAL($p1) } tot { DECIMAL($p2) } mm², maar een draad erop is { DECIMAL($p3) }
 

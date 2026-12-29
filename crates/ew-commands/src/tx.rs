@@ -404,7 +404,8 @@ impl<'a> TxBuilder<'a> {
         self.settled_boxes.insert(f);
     }
 
-    /// Whether box function `f` already had its pins mapped onto its new part in this transaction.
+    /// Whether function `f` already had its pins mapped onto its new part, or took its piece of it, in this
+    /// transaction.
     pub(crate) fn box_settled(&self, f: Id<Function>) -> bool {
         self.settled_boxes.contains(&f)
     }

@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Which pin of a part each point of a device is (doc 07 §3.3.1): [`part_pins`], the one answer of the fit
-//! ([`crate::fit_report`]) and of the normaliser that gives a device its part's functions (`ew-commands`'
+//! Which pin of a part each point of a device is (doc 07 §3.3.1): [`part_pins`] for functions that had no piece of
+//! the part, and [`pieces_after`] for those that had one once the part draws otherwise. Each is the one answer of the
+//! fit ([`crate::fit_report`]) and of the normaliser that gives a device its part's functions (`ew-commands`'
 //! `part_functions`), so that a part that can stand there prints what the fit judged. A point means a pin of its
 //! function, by its name there or the one the part prints; the part says what is printed. It reads and writes nothing.
 
@@ -10,11 +11,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ew_ids::Id;
 use ew_mltext::natural_key;
-use ew_schema::{ContactKind, FnDef, FnRole, Function, FunctionKind, LibRef, Part, starter};
+use ew_schema::{
+    ContactKind, FnDef, FnRole, Function, FunctionKind, LibRef, Part, starter, template_entry_of_function,
+};
 
 use crate::Q;
 use crate::cps::{FunctionCps, base_cp_designation};
-use crate::part_lay::{End, ends};
+use crate::part_lay::{self, End, ends};
 
 /// A function of a device, as [`part_pins`] reads it.
 #[derive(Clone, PartialEq, Debug)]
@@ -94,9 +97,21 @@ pub fn part_pins(
     part: &Part,
     def_of: &dyn Fn(&LibRef) -> Option<FnDef>,
 ) -> Vec<Option<TakenPiece>> {
+    let mut taken: BTreeSet<usize> = functions.iter().filter_map(|f| f.piece).collect();
+    take(functions, part, def_of, &mut taken, &|_, _| Some(0))
+}
+
+/// [`part_pins`] where the pieces `taken` are gone, the ones taken here added to them, and `rank` says which of the
+/// rest function `k` may take, the lower first.
+fn take(
+    functions: &[OwnFunction],
+    part: &Part,
+    def_of: &dyn Fn(&LibRef) -> Option<FnDef>,
+    taken: &mut BTreeSet<usize>,
+    rank: &dyn Fn(usize, usize) -> Option<u8>,
+) -> Vec<Option<TakenPiece>> {
     let template = &part.function_template;
     let defs: Vec<Option<FnDef>> = template.iter().map(|t| def_of(&t.fndef)).collect();
-    let mut taken: BTreeSet<usize> = functions.iter().filter_map(|f| f.piece).collect();
     let mut out: Vec<Option<TakenPiece>> = (functions.iter())
         .map(|f| {
             let n = f.piece?;
@@ -112,10 +127,10 @@ pub fn part_pins(
             let f = &functions[*k];
             let mut entries: Vec<(usize, &FnDef)> = (defs.iter().enumerate())
                 .filter_map(|(n, d)| Some((n, d.as_ref()?)))
-                .filter(|(n, d)| !taken.contains(n) && of_one_kind(&f.def, d))
+                .filter(|(n, d)| !taken.contains(n) && of_one_kind(&f.def, d) && rank(*k, *n).is_some())
                 .filter(|(n, d)| !by_name || prints_alike(f, &ends(part, *n, Some(d))))
                 .collect();
-            entries.sort_by_key(|(n, _)| (template[*n].main != f.main, *n));
+            entries.sort_by_key(|(n, _)| (rank(*k, *n), template[*n].main != f.main, *n));
             let stands: Vec<TakenPiece> = (entries.into_iter()).map(|(n, d)| stand(f, part, n, d)).collect();
             let whole = stands.iter().find(|t| t.whole);
             if let Some(t) = whole {
@@ -126,6 +141,209 @@ pub fn part_pins(
         });
     }
     out
+}
+
+/// A function that had a piece of its device's part, as [`pieces_after`] reads it.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Former {
+    /// The function.
+    pub f: Id<Function>,
+    /// As [`part_pins`] reads it.
+    pub own: OwnFunction,
+    /// The piece of the part it had.
+    pub was: usize,
+    /// Whether it is drawn or has a wire on it.
+    pub used: bool,
+}
+
+/// The functions of `device` that have a piece of the part copy `copy`, among its part uses of the added part `group`
+/// (`None`: its own), each piece owned by one function ([`piece_owners`]), in ID order. Each prints here the names its
+/// part gives it, without those given on the device.
+pub fn formers(q: &Q, device: Id<ew_schema::Device>, group: Option<u16>, copy: Id<Part>) -> Vec<Former> {
+    let Some(dev) = q.devices().get(device) else {
+        return Vec::new();
+    };
+    let parts = q.parts();
+    let uses =
+        (dev.parts.iter()).filter_map(|u| parts.get(u.part.copy).map(|p| (u.part.copy, u.added, &p.item)));
+    let rows: Vec<(Id<Function>, usize, &Function)> = (q.idx().functions_of_device(device))
+        .filter_map(|f| Some((f, &**q.functions().get(f)?)))
+        .filter(|(_, func)| {
+            let its = func
+                .added
+                .filter(|n| dev.parts.iter().any(|u| u.added == Some(*n)));
+            its == group
+                && matches!(func.kind, FunctionKind::Normal | FunctionKind::BlackBox)
+                && func.bus_port.is_none()
+                && !left_over(func)
+        })
+        .filter_map(|(f, func)| {
+            let names = |t: &ew_schema::TemplateFn| {
+                let def: Id<FnDef> =
+                    ew_ids::v5::lib_copy_id(t.fndef.library.as_uuid(), t.fndef.item.as_uuid());
+                def == func.def
+            };
+            let (of, _, n) =
+                template_entry_of_function(uses.clone(), func.added, func.template_entry, names)?;
+            (of == copy).then_some((f, n, func))
+        })
+        .collect();
+    let owners = piece_owners(rows.iter().copied());
+    (owners.into_iter())
+        .filter_map(|(f, was)| {
+            let mut own = own_function(q, f, None)?;
+            for (idx, _, printed) in &mut own.points {
+                if let Some(name) = base_cp_designation(q, f, *idx) {
+                    *printed = name;
+                }
+            }
+            Some(Former {
+                f,
+                own,
+                was,
+                used: q.idx().reps_of_function(f).next().is_some()
+                    || !q.idx().connected_cps_of_function(f).is_empty(),
+            })
+        })
+        .collect()
+}
+
+/// Whether function `f` is a contact without a piece of its device's part: it names none and prints names the program
+/// gave (doc 07 §3.3.1 rule 5).
+pub fn left_over(f: &Function) -> bool {
+    f.template_entry.is_none() && f.cp_overrides.iter().any(|o| o.by_program)
+}
+
+/// Where each point of the former `f` stands in piece `n` of `new`, by the name its part gave it: a name counts only
+/// among the pins of the piece. The fit judges its wired points by it.
+pub(crate) fn stands_after(
+    f: &Former,
+    new: &Part,
+    n: usize,
+    def_of: &dyn Fn(&LibRef) -> Option<FnDef>,
+) -> TakenPiece {
+    let def = new.function_template.get(n).and_then(|t| def_of(&t.fndef));
+    let after = ends(new, n, def.as_ref());
+    let pins: Vec<_> = (f.own.points.iter())
+        .map(|(idx, _, printed)| {
+            let key = natural_key(printed);
+            let end = after.iter().find(|e| natural_key(&e.name) == key);
+            (*idx, end.map(|e| (e.idx, e.pin)))
+        })
+        .collect();
+    TakenPiece {
+        entry: n,
+        whole: pins.iter().all(|(_, to)| to.is_some()),
+        pins,
+    }
+}
+
+/// The piece of `new` that each of `formers`, which had a piece of `old`, has once its device's part draws as `new`
+/// does; `None`: `new` has none for it. `version`: `new` is `old` corrected ([`part_lay::is_version_of`]). The one
+/// answer of every way a part comes to draw otherwise (doc 07 §3.3.1).
+///
+/// - A part corrected: the piece its own pairs with ([`part_lay::pairs`]).
+/// - Another part: of its category and contact kind, first the piece that prints what it prints, then the first left,
+///   each once ([`part_pins`]). The main function, the drawn and the wired ones choose before the rest, within each in
+///   the old part's order. A main pole (a contact 1-2, 3-4, … of a part that has 1-2 and 3-4) takes a pole first, and
+///   an auxiliary contact takes none, unless it prints that pole's pins.
+/// - The main function takes the new main entry where no piece is left for it; any other has none.
+pub fn pieces_after(
+    formers: &[Former],
+    old: &Part,
+    new: &Part,
+    version: bool,
+    def_of: &dyn Fn(&LibRef) -> Option<FnDef>,
+) -> Vec<Option<usize>> {
+    let mut out = if version {
+        let pairs = part_lay::pairs(old, new, def_of);
+        (formers.iter())
+            .map(|f| pairs.get(f.was).copied().flatten())
+            .collect()
+    } else {
+        of_another_part(formers, old, new, def_of)
+    };
+    let template = &new.function_template;
+    let main = (template.iter().position(|t| t.main)).or((!template.is_empty()).then_some(0));
+    for (k, f) in formers.iter().enumerate() {
+        if f.own.main && out[k].is_none() && !out.contains(&main) {
+            out[k] = main;
+        }
+    }
+    out
+}
+
+/// [`pieces_after`] for another part than the functions had a piece of.
+fn of_another_part(
+    formers: &[Former],
+    old: &Part,
+    new: &Part,
+    def_of: &dyn Fn(&LibRef) -> Option<FnDef>,
+) -> Vec<Option<usize>> {
+    let (old_poles, new_poles) = (poles(old, def_of), poles(new, def_of));
+    let mut order: Vec<usize> = (0..formers.len()).collect();
+    order.sort_by_key(|k| (!formers[*k].own.main, !formers[*k].used, formers[*k].was));
+    let (first, rest): (Vec<usize>, Vec<usize>) =
+        (order.into_iter()).partition(|k| formers[*k].own.main || formers[*k].used);
+    let mut taken = BTreeSet::new();
+    let mut out = vec![None; formers.len()];
+    for chosen in [first, rest] {
+        let functions: Vec<OwnFunction> = chosen.iter().map(|k| formers[*k].own.clone()).collect();
+        let rank = |i: usize, n: usize| -> Option<u8> {
+            let pole = new_poles.get(n) == Some(&Some(true));
+            match old_poles.get(formers[chosen[i]].was).copied().flatten() {
+                // The old part gave it no numbers, so nothing tells what it was.
+                None => Some(0),
+                Some(true) => Some(u8::from(!pole)),
+                Some(false) => {
+                    let def = new.function_template.get(n).and_then(|t| def_of(&t.fndef));
+                    (!pole || prints_alike(&functions[i], &ends(new, n, def.as_ref()))).then_some(0)
+                }
+            }
+        };
+        let pieces = take(&functions, new, def_of, &mut taken, &rank);
+        for (k, piece) in chosen.iter().zip(pieces) {
+            out[*k] = piece.filter(|t| t.whole).map(|t| t.entry);
+        }
+    }
+    out
+}
+
+/// Per piece of part `p` whether it is a main pole: a contact of the pins 1-2, 3-4, 5-6 or 7-8 (`1/L1`, `2/T1` count as
+/// 1 and 2), in a part that has contacts 1-2 and 3-4. A part stores no such mark, so the numbers tell. `None` for a
+/// piece that names no pins of the part.
+fn poles(p: &Part, def_of: &dyn Fn(&LibRef) -> Option<FnDef>) -> Vec<Option<bool>> {
+    let pairs: Vec<Option<Option<u8>>> = (p.function_template.iter().enumerate())
+        .map(|(n, t)| {
+            let def = def_of(&t.fndef);
+            let ends = ends(p, n, def.as_ref());
+            if ends.iter().all(|e| e.pin.is_none()) {
+                return None;
+            }
+            let contact = def.is_some_and(|d| matches!(d.contact_kind, ContactKind::No | ContactKind::Nc));
+            let mut numbers: Vec<u8> = (ends.iter())
+                .filter_map(|e| e.name.split('/').next()?.parse().ok())
+                .collect();
+            numbers.sort_unstable();
+            Some(match numbers[..] {
+                [a, b] if contact && ends.len() == 2 && a % 2 == 1 && a <= 7 && b == a + 1 => Some(a),
+                _ => None,
+            })
+        })
+        .collect();
+    let has = |first: u8| pairs.contains(&Some(Some(first)));
+    let has_poles = has(1) && has(3);
+    (pairs.iter())
+        .map(|p| p.map(|pair| has_poles && pair.is_some()))
+        .collect()
+}
+
+/// The pieces of `new` that no piece of `old`, the same part before, pairs with: those the correction added.
+pub fn new_pieces(old: &Part, new: &Part, def_of: &dyn Fn(&LibRef) -> Option<FnDef>) -> Vec<usize> {
+    let pairs = part_lay::pairs(old, new, def_of);
+    (0..new.function_template.len())
+        .filter(|n| !pairs.contains(&Some(*n)))
+        .collect()
 }
 
 /// Whether functions `a` and `b` are of one category and contact kind: one can be the other's piece.

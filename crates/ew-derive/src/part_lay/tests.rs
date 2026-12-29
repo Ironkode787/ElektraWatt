@@ -483,3 +483,86 @@ fn what_names_a_pin_follows_its_new_name() {
     let ports = &laid.part().sections.fluid.as_ref().expect("ports").ports;
     assert_eq!(ports[0].designation.as_str(), "1");
 }
+
+/// The piece of the new part each piece of the old one's functions takes, the first of them the main function (doc 07
+/// §3.3.1 rule 5): a pole takes a pole, a numbered contact of the poles' look takes none, a kind is never changed.
+#[test]
+fn a_pole_takes_a_pole_and_a_contact_never_one() {
+    use crate::part_pins::{Former, OwnFunction, pieces_after};
+    let had = |old: &Part| -> Vec<Former> {
+        (old.function_template.iter().enumerate())
+            .map(|(was, t)| {
+                let def = defs(&t.fndef).expect("a definition");
+                let points = (ends(old, was, Some(&def)).iter())
+                    .map(|e| (e.idx, e.name.clone(), e.name.clone()))
+                    .collect();
+                Former {
+                    f: Id::from_uuid(ew_ids::Uuid::nil()),
+                    own: OwnFunction {
+                        main: was == 0,
+                        piece: None,
+                        def,
+                        points,
+                    },
+                    was,
+                    used: true,
+                }
+            })
+            .collect()
+    };
+    type Row = (
+        &'static [&'static str],
+        &'static [&'static str],
+        bool,
+        &'static [Option<usize>],
+    );
+    let rows: [Row; 6] = [
+        // The auxiliary 13-14 takes no pole, though one is of its kind.
+        (
+            &["coil A1 A2", "no 1 2", "no 13 14"],
+            &["coil A1 A2", "no 1 2", "no 3 4", "nc 21 22"],
+            false,
+            &[Some(0), Some(1), None],
+        ),
+        // A pole takes a pole, whatever it prints and wherever the new part lists its auxiliary.
+        (
+            &["coil A1 A2", "no 1 2", "no 3 4"],
+            &["coil A1 A2", "no 13 14", "no 1/L1 2/T1", "no 3/L2 4/T2"],
+            false,
+            &[Some(0), Some(2), Some(3)],
+        ),
+        // A contact of no numbers takes any of its kind.
+        (
+            &["coil", "no"],
+            &["coil A1 A2", "no 1 2", "no 3 4"],
+            false,
+            &[Some(0), Some(1)],
+        ),
+        // Without both 1-2 and 3-4 the pins 1-2 are no pole's.
+        (
+            &["coil A1 A2", "no 13 14"],
+            &["coil A1 A2", "no 1 2"],
+            false,
+            &[Some(0), Some(1)],
+        ),
+        // A kind is never changed.
+        (
+            &["coil A1 A2", "nc 21 22"],
+            &["coil A1 A2", "no 13 14", "no 23 24"],
+            false,
+            &[Some(0), None],
+        ),
+        // The same part corrected: a pair that shares no pin is of one kind.
+        (
+            &["coil A1 A2", "no 13 14", "nc 21 22"],
+            &["coil A1 A2", "no 23 24", "no 13 14"],
+            true,
+            &[Some(0), Some(2), None],
+        ),
+    ];
+    for (old, new, version, want) in rows {
+        let (old, new) = (part(old, ""), part(new, ""));
+        let got = pieces_after(&had(&old), &old, &new, version, &defs);
+        assert_eq!(got, want, "{:?} to {:?}", said(&old), said(&new));
+    }
+}

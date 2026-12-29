@@ -591,7 +591,14 @@ impl PartSheet {
     fn pins_from_rows(&mut self) {
         let named = self.named_pins();
         let waiting = self.waiting_pins();
-        let mut next = self.pins.iter().map(|p| p.idx + 1).max().unwrap_or(0);
+        // A new pin takes no index the part had: a row removed and another added is not a pin renamed, which the
+        // devices' contacts would follow.
+        let had = self.original.cp_pattern.iter().map(|c| c.idx);
+        let mut next = (self.pins.iter().map(|p| p.idx))
+            .chain(had)
+            .map(|idx| idx + 1)
+            .max()
+            .unwrap_or(0);
         // A new name takes the place of a pin no row names any more: a pin renamed in its cell keeps its index, so a
         // device's wires stay on it.
         let mut gone: std::collections::VecDeque<PinRow> = self

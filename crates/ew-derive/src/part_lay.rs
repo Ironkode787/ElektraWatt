@@ -374,8 +374,14 @@ fn shared(a: &[Pin], b: &[Pin], same: &dyn Fn(&Pin, &Pin) -> bool) -> usize {
 }
 
 /// The piece of `b` each piece of `a` pairs with (rule 3): by the most pins they share, then by the same function, then
-/// by the same kind, each piece once; within a step the pieces of `a` go in order, each to the first free one.
-fn pair_pieces(a: &[Piece<'_>], b: &[Piece<'_>], same: &dyn Fn(&Pin, &Pin) -> bool) -> Vec<Option<usize>> {
+/// by the same kind, each piece once; within a step the pieces of `a` go in order, each to the first free one. Two that
+/// share no pin pair only where `may` says so.
+fn pair_pieces(
+    a: &[Piece<'_>],
+    b: &[Piece<'_>],
+    same: &dyn Fn(&Pin, &Pin) -> bool,
+    may: &dyn Fn(&Piece<'_>, &Piece<'_>) -> bool,
+) -> Vec<Option<usize>> {
     let mut out = vec![None; a.len()];
     let mut free = vec![true; b.len()];
     let mut counts: Vec<(usize, usize, usize)> = Vec::new();
@@ -399,7 +405,7 @@ fn pair_pieces(a: &[Piece<'_>], b: &[Piece<'_>], same: &dyn Fn(&Pin, &Pin) -> bo
     for step in steps {
         for (i, x) in a.iter().enumerate() {
             if out[i].is_none()
-                && let Some(j) = (0..b.len()).find(|j| free[*j] && step(x, &b[*j]))
+                && let Some(j) = (0..b.len()).find(|j| free[*j] && step(x, &b[*j]) && may(x, &b[*j]))
             {
                 out[i] = Some(j);
                 free[j] = false;
@@ -431,41 +437,14 @@ pub fn is_version_of(old: &LibCopy<Part>, new: &Part) -> bool {
 }
 
 /// The piece of `new` each piece of its older version `old` is now (rules 3 and 10): a function follows its piece by
-/// it.
-pub fn pairs(old: &Part, new: &Part, defs: Defs<'_>) -> Vec<Option<usize>> {
-    pair_pieces(&read(old, defs), &read(new, defs), &same_pin(old, new))
-}
-
-/// The entry a function follows once its part draws otherwise. Between two versions of a part (`pairs`, of
-/// [`pairs`]) the one its piece `was` pairs with; else, where no piece pairs with it, by its place: a
-/// function of an added part (`added`) the entry at its own index whatever that entry's `main` flag; the main one for
-/// the main function, and for another the entry at its own index where that entry is no main entry. The one rule: the
-/// normaliser follows it, and `ew-api` reads it to know which symbols a part's command carries.
-pub fn entry_after(
-    template: &[TemplateFn],
-    pairs: Option<&[Option<usize>]>,
-    was: usize,
-    main: bool,
-    added: bool,
-) -> Option<usize> {
-    let pair = pairs.and_then(|p| p.get(was).copied().flatten());
-    pair.or_else(|| {
-        entry_for(template, main, Some(was), added).filter(|n| pairs.is_none_or(|p| !p.contains(&Some(*n))))
-    })
-}
-
-/// The entry of a function by its place ([`entry_after`]).
-fn entry_for(template: &[TemplateFn], main: bool, at: Option<usize>, added: bool) -> Option<usize> {
-    if added {
-        at.filter(|i| *i < template.len())
-    } else if main {
-        template
-            .iter()
-            .position(|t| t.main)
-            .or((!template.is_empty()).then_some(0))
-    } else {
-        at.filter(|i| template.get(*i).is_some_and(|t| !t.main))
-    }
+/// it ([`crate::pieces_after`]). Two that share no pin are of one contact kind.
+pub(crate) fn pairs(old: &Part, new: &Part, defs: Defs<'_>) -> Vec<Option<usize>> {
+    pair_pieces(
+        &read(old, defs),
+        &read(new, defs),
+        &same_pin(old, new),
+        &|a, b| a.def.as_ref().map(|d| &d.contact_kind) == b.def.as_ref().map(|d| &d.contact_kind),
+    )
 }
 
 /// A connection point a piece gives its function.

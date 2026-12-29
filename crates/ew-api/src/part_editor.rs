@@ -1849,6 +1849,19 @@ impl Session {
             (self.drawing_docs(&part, Some(draft.copy), &users).iter())
                 .filter_map(|d| serde_json::to_value(d).ok()),
         );
+        // A piece of a kind the project holds no definition of comes with it: a device's function is made on it.
+        for r in part.function_template.iter().map(|t| &t.fndef) {
+            let held = ew_ids::v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
+            if !self.query().fndefs().contains(held)
+                && let Ok(docs) = self.closure_docs(std::slice::from_ref(r))
+            {
+                for d in docs.iter().filter_map(|d| serde_json::to_value(d).ok()) {
+                    if !copies.contains(&d) {
+                        copies.push(d);
+                    }
+                }
+            }
+        }
         let cmd = EditPartCopy {
             copy: Id::from_uuid(draft.copy),
             part: serde_json::to_value(&part).expect("a part has a JSON form"),

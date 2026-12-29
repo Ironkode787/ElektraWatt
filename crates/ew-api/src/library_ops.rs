@@ -813,7 +813,7 @@ impl Session {
 
     /// The symbols the normaliser `part_functions` draws the functions of `devices` with once their part draws as `part`
     /// does (doc 07 §5.11), where the project holds none: for each normal function, the entry of `part` it would follow
-    /// (`ew_derive::part_lay::entry_after`; `of` is the copy `part` is a new version of, else its maker and number
+    /// ([`ew_derive::pieces_after`]; `of` is the copy `part` is a new version of, else its maker and number
     /// tell) where that entry names another FnDef; its own symbol where it names one
     /// and a library holds it, and for each representation of the function the symbol that draws the entry as its type
     /// on its page's grid ([`symbol_to_bring`]). A part's command carries them (`part.assign`, `library.update`,
@@ -840,37 +840,25 @@ impl Session {
             let Some(device) = q.devices().get(Id::from_uuid(*d)) else {
                 continue;
             };
-            for f in q.idx().functions_of_device(Id::from_uuid(*d)) {
+            // The entry each function that had a piece of a part of the device would follow.
+            let after: Vec<(Id<ew_schema::Function>, Option<usize>)> = (device.parts.iter())
+                .filter_map(|u| Some((u, q.parts().get(u.part.copy)?)))
+                .flat_map(|(u, c)| {
+                    let had = ew_derive::formers(&q, device.id, u.added, u.part.copy);
+                    let version =
+                        of == Some(u.part.copy.as_uuid()) || ew_derive::part_lay::is_version_of(c, part);
+                    let now = ew_derive::pieces_after(&had, &c.item, part, version, &defs);
+                    had.into_iter().map(|f| f.f).zip(now)
+                })
+                .collect();
+            for (f, n) in after {
                 let Some(func) = q.functions().get(f) else {
                     continue;
                 };
                 if func.kind != ew_schema::FunctionKind::Normal {
                     continue;
                 }
-                let uses = (device.parts.iter()).filter_map(|u| {
-                    q.parts()
-                        .get(u.part.copy)
-                        .map(|p| (u.part.copy, u.added, &p.item))
-                });
-                let follows =
-                    ew_schema::template_entry_of_function(uses, func.added, func.template_entry, |t| {
-                        entry_def(t) == func.def
-                    });
-                let Some((copy, _, was)) = follows else { continue };
-                let pairs = (q.parts().get(copy))
-                    .filter(|c| of == Some(copy.as_uuid()) || ew_derive::part_lay::is_version_of(c, part))
-                    .map(|c| ew_derive::part_lay::pairs(&c.item, part, &defs));
-                // A function of another part whose FnDef the part still draws keeps its symbols.
-                if pairs.is_none() && template.iter().any(|t| entry_def(t) == func.def) {
-                    continue;
-                }
-                let main = func.role == ew_schema::FnRole::Main;
-                let added = func
-                    .added
-                    .is_some_and(|n| device.parts.iter().any(|u| u.added == Some(n)));
-                let Some(n) = ew_derive::part_lay::entry_after(template, pairs.as_deref(), was, main, added)
-                    .filter(|n| entry_def(&template[*n]) != func.def)
-                else {
+                let Some(n) = n.filter(|n| entry_def(&template[*n]) != func.def) else {
                     continue;
                 };
                 let entry = &template[n];

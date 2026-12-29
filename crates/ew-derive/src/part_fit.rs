@@ -6,7 +6,7 @@
 //! (`ew-api`'s `part_offers`) asks it for every offer and words the first reason found. Whether the part's function is
 //! the device's is the caller's (it ranks the offers by it already) and comes in as `function_fits`. Nothing is stored.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ew_ids::Id;
 use ew_mltext::natural_key;
@@ -20,7 +20,10 @@ use ew_units::Dec3;
 use crate::Q;
 use crate::cps::FunctionCps;
 use crate::part_lay;
-use crate::part_pins::{OwnFunction, TakenPiece, own_function, part_pins, piece_owners};
+use crate::part_pins::{
+    Former, OwnFunction, TakenPiece, formers, own_function, part_pins, piece_owners, pieces_after,
+    stands_after,
+};
 use crate::potentials::PotentialPartition;
 use crate::wire_props::WirePropsOf;
 
@@ -32,6 +35,11 @@ pub enum Misfit {
         /// The FnDef of the part's main template function (its first `main` entry, else its first), whose kind the
         /// sentence names beside the device's; `None` for a part without a template.
         part: Option<LibRef>,
+    },
+    /// The part has no free contact of the same kind for a wired contact of the part it replaces.
+    Contact {
+        /// The pins the contact prints (`21-22`).
+        pins: String,
     },
     /// The part has no pin of the designation `pin`, which the device has wired.
     MissingPin {
@@ -61,16 +69,20 @@ enum Judged<'p> {
     Missing,
 }
 
-/// The own functions of `device` as `part` would find them: `None` for one that has a piece of the part it replaces, or
-/// that is of a new version of it, whose pins are looked up by the name that part gives them, so that a rename on the
-/// device never blocks; else what [`part_pins`] gives it, the pieces of the others being theirs.
+/// The piece of a part per function of a device.
+type Pieces = BTreeMap<Id<Function>, Option<TakenPiece>>;
+
+/// The own functions of `device` as `part` would find them, and those that had a contact of the part it replaces for
+/// which `part` has none. One that had a piece stands in the piece [`pieces_after`] gives it, a pin found there by the
+/// name the old part gave it, so that a rename on the device never blocks; any other takes what [`part_pins`] gives it,
+/// the pieces of the others being theirs.
 fn pieces_of(
     q: &Q,
     device: &Device,
     functions: &[Id<Function>],
     part: &Part,
     def_of: &dyn Fn(&LibRef) -> Option<FnDef>,
-) -> BTreeMap<Id<Function>, Option<TakenPiece>> {
+) -> (Pieces, BTreeSet<Id<Function>>) {
     let names = |f: &Function, t: &TemplateFn| {
         ew_ids::v5::lib_copy_id::<FnDef>(t.fndef.library.as_uuid(), t.fndef.item.as_uuid()) == f.def
     };
@@ -89,47 +101,52 @@ fn pieces_of(
         })
         .collect();
     let old = device.own_part().map(|u| u.part.copy);
-    // A bare box (a definition without points of its own) always pairs its pins by name through `part_pins`.
-    let had = piece_owners(rows.iter().filter_map(|(id, f)| {
-        if q.fndefs().get(f.def).is_some_and(|d| d.item.cps.is_empty()) {
-            return None;
+    let mut out = BTreeMap::new();
+    let mut gone = BTreeSet::new();
+    let mut takes: BTreeMap<Id<Function>, usize> = BTreeMap::new();
+    let mut had: Vec<Former> = Vec::new();
+    if let Some(was) = old.and_then(|copy| parts.get(copy)) {
+        had = formers(q, device.id, None, was.id);
+        // A bare box pairs its pins by name through `part_pins`.
+        had.retain(|f| functions.contains(&f.f) && !f.own.def.cps.is_empty());
+        let version = part_lay::is_version_of(was, part);
+        let now = pieces_after(&had, &was.item, part, version, def_of);
+        for (f, n) in had.iter().zip(now) {
+            match n {
+                Some(n) => {
+                    takes.insert(f.f, n);
+                    out.insert(f.f, Some(stands_after(f, part, n, def_of)));
+                }
+                None => {
+                    gone.insert(f.f);
+                }
+            }
         }
-        let (_, n) = follows.get(id).filter(|(copy, _)| Some(*copy) == old)?;
-        Some((*id, *n, *f))
-    }));
-    let version = |old| {
-        parts
-            .get(old)
-            .is_some_and(|old| part_lay::is_version_of(old, part))
-    };
-    if !had.is_empty() && had.len() == rows.len() && old.is_some_and(version) {
-        return BTreeMap::new();
+    }
+    let had: BTreeSet<Id<Function>> = had.into_iter().map(|f| f.f).collect();
+    // Where none had a piece, one that names an entry of the part keeps it. A bare box pairs its pins by name.
+    if had.is_empty() {
+        let template = &part.function_template;
+        takes = piece_owners(rows.iter().filter_map(|(id, f)| {
+            if q.fndefs().get(f.def).is_some_and(|d| d.item.cps.is_empty()) {
+                return None;
+            }
+            let n = f.template_entry.map(usize::from)?;
+            template
+                .get(n)
+                .is_some_and(|t| names(f, t))
+                .then_some((*id, n, *f))
+        }));
     }
     // One that follows another part of the device stays with it.
     let elsewhere = |id: &Id<Function>| follows.get(id).is_some_and(|(copy, _)| Some(*copy) != old);
-    let template = &part.function_template;
-    let takes = piece_owners(rows.iter().filter_map(|(id, f)| {
-        if q.fndefs().get(f.def).is_some_and(|d| d.item.cps.is_empty()) {
-            return None;
-        }
-        let own = f.template_entry.map(usize::from);
-        let named = own.filter(|n| template.get(*n).is_some_and(|t| names(f, t)));
-        let n = match had.get(id) {
-            Some(was) => (named.or_else(|| template.iter().position(|t| names(f, t))))
-                .or_else(|| part_lay::entry_after(template, None, *was, f.role == FnRole::Main, false))?,
-            None if had.is_empty() => named?,
-            None => return None,
-        };
-        Some((*id, n, *f))
-    }));
     let own: Vec<(Id<Function>, OwnFunction)> = (functions.iter())
-        .filter(|f| !elsewhere(f))
+        .filter(|f| !elsewhere(f) && !gone.contains(f))
         .filter_map(|f| Some((*f, own_function(q, *f, takes.get(f).copied())?)))
         .collect();
     let (ids, own): (Vec<_>, Vec<_>) = own.into_iter().unzip();
-    (ids.into_iter().zip(part_pins(&own, part, def_of)))
-        .filter(|(f, _)| !had.contains_key(f))
-        .collect()
+    out.extend((ids.into_iter().zip(part_pins(&own, part, def_of))).filter(|(f, _)| !had.contains(f)));
+    (out, gone)
 }
 
 /// The pin of `part` that connection point `cp` of function `f` is, `piece` being what [`pieces_of`] says of `f`.
@@ -347,10 +364,15 @@ pub fn fit_report(
         .filter(|f| !beside_the_pattern(q, *f) && !added(*f))
         .collect();
     functions.sort();
-    let pieces = pieces_of(q, dev, &functions, part, def_of);
+    let (pieces, gone) = pieces_of(q, dev, &functions, part, def_of);
     for f in functions {
         let cps = q.get::<FunctionCps>(f);
-        for (idx, mut conns) in q.idx().connected_cps_of_function(f) {
+        let wired = q.idx().connected_cps_of_function(f);
+        if gone.contains(&f) && !wired.is_empty() {
+            let pins: Vec<&str> = cps.iter().map(|c| c.designation.as_str()).collect();
+            return (Some(Misfit::Contact { pins: pins.join("-") }), false);
+        }
+        for (idx, mut conns) in wired {
             let Some(cp) = cps.iter().find(|c| c.idx == idx) else {
                 continue;
             };

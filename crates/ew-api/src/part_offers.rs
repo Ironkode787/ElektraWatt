@@ -1246,6 +1246,10 @@ impl Session {
                     _ => text!("misfit-function"),
                 }
             }
+            ew_derive::Misfit::Contact { pins } => {
+                let tag = ew_derive::short_tag(&q, Id::from_uuid(device));
+                text!("misfit-contact", tag, pins.clone())
+            }
             ew_derive::Misfit::MissingPin { pin } => {
                 text!(
                     "misfit-pin",

@@ -280,7 +280,7 @@ fn follow_part(tx: &mut TxBuilder<'_>, dev: &Device, part: &LibCopy<Part>) -> Re
             });
         }
         let overrides = KeyedList::from_vec(overrides).expect("one override");
-        if !insert_entry(tx, dev.id, i, &copy, role, overrides)? {
+        if !insert_entry(tx, dev.id, i, &copy, role, overrides, None)? {
             return tx.reject(text!(
                 "refusal-valve-functions-no-id",
                 words::device(tx, device),

@@ -23,7 +23,7 @@ use crate::commands::library::{check_copy, read_copy};
 use crate::error::CmdError;
 use crate::geometry::{RepCp, rep_cps, sub};
 use crate::meta::CommandMeta;
-use crate::normalise::part_functions::{FollowedEnds, followed, followed_ends, piece_pairs};
+use crate::normalise::part_functions::{FollowedEnds, def_of, followed, followed_ends};
 use crate::proxy::UuidS;
 use crate::tx::TxBuilder;
 use ew_l10n::{Text, TextArg};
@@ -595,32 +595,49 @@ fn template_anchors(
 type CpMove = (u16, String, Option<u16>, Option<String>);
 
 /// How a new version `new` of the part copy `held` moves the CPs of a function that follows a piece of it: the function
-/// follows its piece (`pairs`), and each CP the pin of the piece (`ew_derive::part_lay::follow_ends`), the explicit pairs
-/// first and a pin renamed and moved last, by the patterns' mapping (`target`). With whether the command moves them: the
-/// normaliser `part_functions` moves those of a function drawn otherwise. `None` for a function that follows no piece
-/// of the copy.
+/// follows its piece (`ew_derive::pieces_after`), and each CP the pin of the piece (`ew_derive::part_lay::follow_ends`),
+/// the explicit pairs first and a pin renamed and moved last, by the patterns' mapping (`target`). One the version has
+/// no piece for stays on its pins, as a contact left over does already (`part_functions` leaves it so), except one
+/// with something on a pin, which refuses. With whether the command moves them: the normaliser `part_functions` moves
+/// those of a function drawn otherwise. `None` for a function that follows no piece of the copy.
 fn piece_moves(
     tx: &TxBuilder<'_>,
     f: Id<Function>,
     held: &LibCopy<Part>,
     new: &Part,
-    pairs: &[Option<usize>],
     (explicit, target): (&BTreeMap<u16, u16>, &BTreeMap<u16, u16>),
 ) -> Option<(bool, Vec<CpMove>)> {
     let func = tx.get::<Function>(f)?;
     let device = tx.get::<Device>(func.device?)?;
     let (_, was) = followed(tx, &device.parts, &func, None).filter(|(copy, _)| *copy == held.id)?;
-    let added = func
-        .added
-        .is_some_and(|n| device.parts.iter().any(|u| u.added == Some(n)));
-    let main = func.role == ew_schema::FnRole::Main;
-    let n = ew_derive::part_lay::entry_after(&new.function_template, Some(pairs), was, main, added);
+    if ew_derive::left_over(&func) {
+        return Some((false, Vec::new()));
+    }
+    let own = ew_derive::own_function(&ew_derive::Q::new(tx.base_model()), f, None)?;
+    let former = ew_derive::Former {
+        f,
+        own,
+        was,
+        used: false,
+    };
+    let defs = |r: &ew_schema::LibRef| def_of(tx, r);
+    let n = ew_derive::pieces_after(&[former], &held.item, new, true, &defs)
+        .into_iter()
+        .next()
+        .flatten();
     let FollowedEnds {
         same,
         old,
         new: now,
         mut to,
     } = followed_ends(tx, &func, (&held.item, was), (new, n));
+    if n.is_none() && now.is_empty() {
+        let moves = old.iter().map(|end| {
+            let stays = attached(tx, f, end.idx).is_empty().then_some(end.idx);
+            (end.idx, end.name.clone(), stays, None)
+        });
+        return Some((false, moves.collect()));
+    }
     let end_of = |pin: Option<&u16>| now.iter().position(|e| e.pin.is_some() && e.pin.as_ref() == pin);
     for (i, end) in old.iter().enumerate() {
         let Some(pin) = end.pin else { continue };
@@ -816,10 +833,6 @@ pub(crate) fn pin_moves(
     // Per device: its first function (which names the device) and its pins taken by position.
     type Pins = (Id<Function>, Vec<TextArg>);
     let mut by_device: BTreeMap<Option<Id<Device>>, Pins> = BTreeMap::new();
-    let pairs = match (held, new) {
-        (LibDocument::Part(h), LibDocument::Part(c)) => piece_pairs(tx, &h.item, &c.item),
-        _ => Vec::new(),
-    };
     for f in affected_functions(tx, held, new) {
         let moves = match (held, new) {
             (LibDocument::Part(h), LibDocument::Part(c)) => {
@@ -829,7 +842,7 @@ pub(crate) fn pin_moves(
                     }
                     Some((true, box_moves))
                 } else {
-                    piece_moves(tx, f, h, &c.item, &pairs, (explicit, &target))
+                    piece_moves(tx, f, h, &c.item, (explicit, &target))
                 }
             }
             _ => None,

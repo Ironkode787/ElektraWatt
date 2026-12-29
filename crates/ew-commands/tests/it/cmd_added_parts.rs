@@ -656,19 +656,6 @@ fn a_replacement_follows_its_own_group_only() {
         notices(&r)
     );
     assert!(get::<ew_schema::Connection>(&e, CON_S2).is_some());
-    // Without the wire the NC follows the second NO entry.
-    e.undo(&Origin::Gui).expect("undo");
-    e.execute(&ew_commands::commands::DeleteConnections {
-        connections: vec![CON_S2],
-    })
-    .expect("connection.delete");
-    e.execute(&block).expect("part.assign replace");
-    let nc = get::<Function>(&e, FN_S2_NC).expect("the contact");
-    assert_eq!(
-        (nc.def, nc.template_entry, nc.added),
-        (def(ITEM_NO), Some(1), Some(1))
-    );
-    assert_eq!(pins(&e, FN_S2_NC), ["63", "64"]);
     // Replace of the own part leaves the block's functions as they were.
     let mut e = engine(the_model());
     e.execute(&join(REP_S2, DEV_K1)).expect("rep.join_device");
@@ -681,10 +668,9 @@ fn a_replacement_follows_its_own_group_only() {
     );
 }
 
-/// A renamed pin belongs to the pin: a wired renamed pin does not block the replacement, the rename follows its pin;
-/// a rename on a pin the new part lacks goes with a notice.
+/// A renamed pin belongs to the pin: a wired renamed pin does not block the replacement, the rename follows its pin.
 #[test]
-fn a_renamed_pin_follows_its_pin_and_goes_only_with_it() {
+fn a_renamed_pin_follows_its_pin() {
     let mut e = engine(the_model());
     e.execute(&set_fields(
         KindName::Function,
@@ -698,24 +684,6 @@ fn a_renamed_pin_follows_its_pin_and_goes_only_with_it() {
     e.execute(&replace(DEV_S2, PART_AUX, PART_AUX20))
         .expect("part.assign replace");
     assert_eq!(pins(&e, FN_S2_NC)[0], "X61");
-    // Unwired, the NC follows the NO entry: its pin 61 is gone and the name with it, which a notice says.
-    let mut e = engine(the_model());
-    e.execute(&set_fields(
-        KindName::Function,
-        FN_S2_NC.cast(),
-        "cp_overrides",
-        serde_json::json!([rename(1, "X62")]),
-    ))
-    .expect("a rename");
-    e.execute(&ew_commands::commands::DeleteConnections {
-        connections: vec![CON_S2],
-    })
-    .expect("connection.delete");
-    let r = e
-        .execute(&replace(DEV_S2, PART_AUX, PART_AUX20))
-        .expect("part.assign replace");
-    assert_eq!(pins(&e, FN_S2_NC), ["63", "64"]);
-    assert!(notices(&r).contains("X62"), "{}", notices(&r));
 }
 
 /// An added part that leaves by `fields.set` of `parts` takes its free functions along; one that is drawn refuses the

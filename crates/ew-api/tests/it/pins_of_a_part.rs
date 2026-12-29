@@ -541,7 +541,9 @@ fn contacts_placed_onto_a_relay_take_the_pins_of_the_part_chosen_after() {
 
 #[test]
 fn a_contact_more_than_the_relay_has_stays_and_takes_a_piece_of_the_next_relay() {
-    for (one, free) in [(["13", "14"], ["23", "24"]), (["11", "14"], ["21", "24"])] {
+    for one in [["13", "14"], ["11", "14"]] {
+        // The contact the relay has no piece for keeps the pins it printed.
+        let free = ["23", "24"];
         for wired in [false, true] {
             let (mut s, k) = relay_here(2, wired);
             own_relay(&mut s, "K-1NO", &[(NO, one)]);
@@ -1446,6 +1448,548 @@ fn check_project_names_an_imported_drawing_whose_numbers_are_not_the_parts() {
     relay(&mut s, "K-CO", &["9", "1", "5"]);
     choose(&mut s, k, "K-CO");
     assert_eq!(found(&s, RULE).len(), 0);
+}
+
+const NC: &str = "ew.fn.contact-nc";
+
+/// A contact of a part: what it is and its pins.
+type Contact = (&'static str, &'static [&'static str]);
+
+/// A way the part of a device comes to draw otherwise.
+#[derive(Clone, Copy, Debug)]
+enum Route {
+    /// Replace part: K-NEW chosen.
+    Replace,
+    /// K-OLD corrected in Parts and saved.
+    Save,
+    /// K-OLD corrected in a newer version, then Update them….
+    Update,
+    /// Remove part.
+    Remove,
+    /// Type not known yet….
+    Unknown,
+}
+
+/// What a route leaves of a relay: the pins its drawn contacts print, those at the contacts' wires, its free contacts,
+/// the pins the line names, and whether EW-CORE-045 speaks. Each list is in name order, a contact's pins joined by `-`.
+struct Left {
+    drawn: &'static str,
+    wired: &'static str,
+    free: &'static str,
+    said: &'static str,
+    check: bool,
+}
+
+/// A row of the table: a relay with K-OLD of the contacts `old`, of which `shown` are drawn (by their place in `old`;
+/// `true`: with a wire at its second pin), and what each route to the contacts `new` leaves.
+struct Row {
+    case: u8,
+    old: &'static [Contact],
+    shown: &'static [(usize, bool)],
+    new: &'static [Contact],
+    by: &'static [(&'static [Route], Left)],
+}
+
+/// A part of one's own with the coil and `contacts`.
+fn relay_part(s: &mut Session, number: &str, contacts: &[Contact]) {
+    let pieces: Vec<_> = [COIL].into_iter().chain(contacts.iter().copied()).collect();
+    own_part(s, number, &pieces);
+}
+
+/// A relay drawn here with K-OLD, the contacts of `shown` placed and wired.
+fn shown_relay(row: &Row) -> (Session, Id<Device>) {
+    let (mut s, k) = drawn();
+    // Every contact's definition is in the project.
+    own_part(
+        &mut s,
+        "K-ALL",
+        &[(NO, &["1", "2"]), (NC, &["3", "4"]), (CO, &["5", "6", "7"])],
+    );
+    relay_part(&mut s, "K-OLD", row.old);
+    choose(&mut s, k, "K-OLD");
+    for (n, (i, wired)) in (0..).zip(row.shown) {
+        let (what, pins) = row.old[*i];
+        let free = functions(&s, k).into_iter().find(|f| !f.2 && f.1 == pins);
+        let contact = free.expect("the contact is free").0;
+        let symbol = match what {
+            NO => "ew.iec.contact-no@qet10",
+            NC => "ew.iec.contact-nc@qet10",
+            _ => "ew.iec.contact-co@qet10",
+        };
+        let target = json!({"existing_function": {"function": contact.to_string()}});
+        place(&mut s, symbol, 30 + 10 * n, &target);
+        if *wired {
+            let lamp = lamp(&mut s, 70 + 10 * n);
+            connect(&mut s, (contact, 1), (lamp, 0));
+        }
+    }
+    (s, k)
+}
+
+/// The sheet of K-OLD corrected to the contacts `new`: a row whose pins stay takes what it is, a row that is not among
+/// them is removed, and a row is added for each new one.
+fn corrected(s: &Session, row: &Row) -> ew_api::PartSheet {
+    let mut d = s.part_draft(part_copy(s, "K-OLD")).expect("its sheet");
+    for (i, (what, pins)) in row.old.iter().enumerate().rev() {
+        match row.new.iter().find(|n| n.1 == *pins) {
+            None => {
+                d.remove_piece(i + 1);
+            }
+            Some(n) if n.0 != *what => {
+                let field = format!("pieces[{}].what", i + 1);
+                s.set_draft_field(&mut d, &field, n.0).expect("a kind");
+            }
+            Some(_) => {}
+        }
+    }
+    for (what, pins) in row.new.iter().filter(|n| !row.old.iter().any(|o| o.1 == n.1)) {
+        let i = d.pieces.len();
+        d.add_piece();
+        s.set_draft_field(&mut d, &format!("pieces[{i}].what"), what)
+            .expect("a kind");
+        for (k, pin) in pins.iter().enumerate() {
+            s.set_draft_field(&mut d, &format!("pieces[{i}].pins[{k}]"), pin)
+                .expect("a pin");
+        }
+    }
+    d
+}
+
+/// The copy of K-OLD in a newer version that draws as `command` (its Save) writes it.
+fn newer_version(s: &Session, command: &AnyCommand) -> ew_schema::LibDocument {
+    let copy = part_copy(s, "K-OLD");
+    let held = {
+        let q = s.query();
+        let c = q.parts().get(Id::from_uuid(copy)).expect("held");
+        ew_schema::LibDocument::Part((**c).clone())
+    };
+    let mut doc = serde_json::to_value(held).expect("JSON");
+    for member in ["function_template", "cp_pattern"] {
+        doc[member] = command.params["part"][member].clone();
+    }
+    doc["version"] = json!("9.0.0");
+    let parsed = ew_schema::LibDocument::from_value(doc.clone()).expect("a part document");
+    doc["sha256"] = json!(ew_schema::Sha256(ew_format::library_copy_hash(&parsed).unwrap()).to_string());
+    ew_schema::LibDocument::from_value(doc).expect("a part document")
+}
+
+/// Runs `cmd` and returns what it says.
+fn said_by(s: &mut Session, cmd: &AnyCommand) -> Vec<String> {
+    let english = |n: &[ew_api::Text]| n.iter().map(ew_api::Text::english).collect();
+    match s.execute(cmd) {
+        Err(ew_api::CmdError::NeedsPreview { .. }) => {
+            let p = s.preview(cmd).expect("a preview");
+            let said = english(&p.outcome().notices);
+            s.commit(p).expect("committed");
+            said
+        }
+        done => english(&done.expect("committed").outcome.notices),
+    }
+}
+
+/// The lines about contacts the part does not have, of `said`.
+fn kept_lines(said: Vec<String>) -> Vec<String> {
+    (said.into_iter())
+        .filter(|t| t.contains("is drawn with"))
+        .collect()
+}
+
+/// What `route` does with the relay of `row`, held against `want`: what differs, else nothing.
+fn after(row: &Row, route: Route, want: &Left) -> Vec<String> {
+    let (mut s, k) = shown_relay(row);
+    let number = match route {
+        Route::Replace => "K-NEW",
+        _ => "K-OLD",
+    };
+    // The line where the choice is made (What follows, Save's question, the Update card), and after it.
+    let (planned, toast) = match route {
+        Route::Replace => {
+            relay_part(&mut s, "K-NEW", row.new);
+            let planned = follows(&s, k, "K-NEW");
+            let pick = offer(&s, k, "K-NEW").pick;
+            let target = PartTarget::Devices {
+                devices: vec![k.as_uuid()],
+                mode: AssignMode::Own,
+            };
+            let cmd = s.part_pick_command(&target, &pick).expect("the pick's command");
+            (Some(planned), said_by(&mut s, &cmd))
+        }
+        Route::Save => {
+            let plan = s.part_edit_plan(&corrected(&s, row)).expect("a plan");
+            let planned = plan.kept.iter().map(ew_api::Text::english).collect();
+            (Some(planned), said_by(&mut s, &plan.command))
+        }
+        Route::Update => {
+            let save = s.part_edit_plan(&corrected(&s, row)).expect("a plan").command;
+            let plan = s
+                .update_from_documents(&[newer_version(&s, &save)], &[])
+                .expect("an update");
+            let planned = plan.kept.iter().map(ew_api::Text::english).collect();
+            (Some(planned), said_by(&mut s, &plan.command))
+        }
+        Route::Remove => {
+            let gone = json!({"kind": "device", "targets": [k.to_string()], "path": "parts", "value": []});
+            (None, said_by(&mut s, &command("fields.set", gone)))
+        }
+        Route::Unknown => {
+            let unknown =
+                json!({"devices": [k.to_string()], "description": "A relay", "mode": "replace_all"});
+            (None, said_by(&mut s, &command("part.placeholder", unknown)))
+        }
+    };
+    let contacts: Vec<_> = (functions(&s, k).into_iter())
+        .filter(|f| s.coil_or_contact(f.0.as_uuid()) == Some(false))
+        .collect();
+    let printed = |shown: bool| {
+        let mut out: Vec<String> = (contacts.iter())
+            .filter(|f| f.2 == shown)
+            .map(|f| f.1.join("-"))
+            .collect();
+        out.sort();
+        out.join(" ")
+    };
+    let mut at: Vec<String> = wires(&s).into_iter().map(|w| w.0).collect();
+    at.sort();
+    let got = [printed(true), at.join(" "), printed(false)];
+    let mut wrong = Vec::new();
+    let held = [want.drawn, want.wired, want.free];
+    if got != held {
+        wrong.push(format!("drawn, wired, free: {got:?}, not {held:?}"));
+    }
+    if doubled(&s).is_empty() == want.check {
+        wrong.push(format!("EW-CORE-045: {:?}", doubled(&s)));
+    }
+    let tag = s.device_tag(k.as_uuid()).expect("a tag");
+    let says = |lines: &[String]| {
+        let (some, many) = (
+            want.said.split(' ').filter(|p| !p.is_empty()),
+            want.said.contains(' '),
+        );
+        let end = if many {
+            "The symbols keep their old pin names."
+        } else {
+            "The symbol keeps its old pin names."
+        };
+        match lines {
+            [] => want.said.is_empty(),
+            [line] => {
+                !want.said.is_empty()
+                    && line.starts_with(&format!("{tag} is drawn with "))
+                    && line.contains(&format!(", which {number} does not have."))
+                    && line.ends_with(end)
+                    && some.clone().all(|p| line.contains(&format!("{p} at ")))
+            }
+            _ => false,
+        }
+    };
+    for (where_, lines) in [("before", planned), ("after", Some(toast))] {
+        let lines = lines.map(kept_lines);
+        if let Some(lines) = lines.filter(|l| !says(l)) {
+            wrong.push(format!("said {where_}: {lines:?}, not {:?}", want.said));
+        }
+    }
+    wrong
+}
+
+fn check_rows(rows: &[Row]) {
+    let mut wrong = Vec::new();
+    for row in rows {
+        for (routes, want) in row.by {
+            for route in *routes {
+                for w in after(row, *route, want) {
+                    wrong.push(format!("case {} by {route:?}: {w}", row.case));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// Which contact of the new part a drawn contact is, a row per case, by every route that reaches it: the pins it prints,
+/// its wire, the contacts left free, what is said, and EW-CORE-045.
+#[test]
+fn a_drawn_contact_stays_the_contact_it_was_under_another_part() {
+    use Route::{Remove, Replace, Save, Unknown, Update};
+    const N13: Contact = (NO, &["13", "14"]);
+    const N23: Contact = (NO, &["23", "24"]);
+    const N33: Contact = (NO, &["33", "34"]);
+    const N43: Contact = (NO, &["43", "44"]);
+    const C21: Contact = (NC, &["21", "22"]);
+    const C31: Contact = (NC, &["31", "32"]);
+    const POLES: [Contact; 3] = [
+        (NO, &["1/L1", "2/T1"]),
+        (NO, &["3/L2", "4/T2"]),
+        (NO, &["5/L3", "6/T3"]),
+    ];
+    const TWO_AND_TWO: &[Contact] = &[N13, C21, C31, N43];
+    /// Both drawn contacts keep their numbers and nothing is said.
+    const fn fine(drawn: &'static str, wired: &'static str, free: &'static str) -> Left {
+        Left {
+            drawn,
+            wired,
+            free,
+            said: "",
+            check: false,
+        }
+    }
+    check_rows(&[
+        Row {
+            case: 1,
+            old: TWO_AND_TWO,
+            shown: &[(0, false), (3, false)],
+            new: &[N13, N43],
+            by: &[(&[Replace, Save, Update], const { fine("13-14 43-44", "", "") })],
+        },
+        Row {
+            case: 3,
+            old: TWO_AND_TWO,
+            shown: &[(0, false), (3, false)],
+            new: &[N13, N23],
+            by: &[(&[Replace], const { fine("13-14 23-24", "", "") })],
+        },
+        // Parts keeps a piece with a wire on it, so no line is owed.
+        Row {
+            case: 4,
+            old: TWO_AND_TWO,
+            shown: &[(0, false), (3, true)],
+            new: &[N13, N23],
+            by: &[(&[Save, Update], const { fine("13-14 43-44", "44", "") })],
+        },
+        // The dialog refuses this one (below); a command that names the part all the same keeps the NC and says so.
+        Row {
+            case: 6,
+            old: &[N13, C21],
+            shown: &[(1, true)],
+            new: &[N13, (NO, &["21", "22"])],
+            by: &[(
+                &[Replace],
+                Left {
+                    drawn: "21-22",
+                    wired: "22",
+                    free: "13-14 21-22",
+                    said: "21-22",
+                    check: true,
+                },
+            )],
+        },
+        Row {
+            case: 5,
+            old: TWO_AND_TWO,
+            shown: &[(1, false)],
+            new: &[N13, N43],
+            by: &[(
+                &[Replace],
+                Left {
+                    drawn: "21-22",
+                    wired: "",
+                    free: "13-14 43-44",
+                    said: "21-22",
+                    check: true,
+                },
+            )],
+        },
+        // The NC's row is replaced by an NO's on the sheet: the NC does not become the NO.
+        Row {
+            case: 5,
+            old: &[N13, C21],
+            shown: &[(1, false)],
+            new: &[N13, N23],
+            by: &[(
+                &[Save, Update],
+                Left {
+                    drawn: "21-22",
+                    wired: "",
+                    free: "13-14 23-24",
+                    said: "21-22",
+                    check: true,
+                },
+            )],
+        },
+        Row {
+            case: 7,
+            old: &[N13, N23, N33, N43],
+            shown: &[(2, false), (3, false)],
+            new: &[N13, N23],
+            by: &[(&[Replace], const { fine("13-14 23-24", "", "") })],
+        },
+        Row {
+            case: 9,
+            old: &[N13, N23],
+            shown: &[(0, false)],
+            new: &[N13],
+            by: &[(&[Replace, Save, Update], const { fine("13-14", "", "") })],
+        },
+        Row {
+            case: 11,
+            old: &[N13],
+            shown: &[(0, false)],
+            new: &[N13, N23],
+            by: &[(&[Replace, Save, Update], const { fine("13-14", "", "23-24") })],
+        },
+        Row {
+            case: 12,
+            old: &[POLES[0], POLES[1], POLES[2], N13],
+            shown: &[(3, false)],
+            new: &[POLES[0], POLES[1], POLES[2], C21],
+            by: &[(
+                &[Replace, Save],
+                Left {
+                    drawn: "13-14",
+                    wired: "",
+                    free: "1/L1-2/T1 21-22 3/L2-4/T2 5/L3-6/T3",
+                    said: "13-14",
+                    check: true,
+                },
+            )],
+        },
+        Row {
+            case: 14,
+            old: &[N13],
+            shown: &[(0, false)],
+            new: &[(CO, &["11", "12", "14"])],
+            by: &[(
+                &[Replace],
+                Left {
+                    drawn: "13-14",
+                    wired: "",
+                    free: "11-12-14",
+                    said: "13-14",
+                    check: true,
+                },
+            )],
+        },
+        Row {
+            case: 2,
+            old: TWO_AND_TWO,
+            shown: &[(0, true), (3, true)],
+            new: &[N13, N43],
+            by: &[(
+                &[Replace, Save, Update],
+                Left {
+                    drawn: "13-14 43-44",
+                    wired: "14 44",
+                    free: "",
+                    said: "",
+                    check: false,
+                },
+            )],
+        },
+        Row {
+            case: 8,
+            old: &[N13, N23],
+            shown: &[(0, false), (1, false)],
+            new: &[N13],
+            by: &[(
+                &[Replace, Save, Update],
+                Left {
+                    drawn: "13-14 23-24",
+                    wired: "",
+                    free: "",
+                    said: "23-24",
+                    check: true,
+                },
+            )],
+        },
+        Row {
+            case: 10,
+            old: &[N13, N23],
+            shown: &[(0, true), (1, true)],
+            new: &[],
+            by: &[(
+                &[Remove, Unknown],
+                Left {
+                    drawn: "13-14 23-24",
+                    wired: "14 24",
+                    free: "",
+                    said: "",
+                    check: false,
+                },
+            )],
+        },
+    ]);
+}
+
+/// The cases of the table that are no drawn contacts of one part's: a part the dialog refuses for a wire, an added
+/// block, and a name a person typed on a contact the part does not have.
+#[test]
+fn a_contact_without_a_piece_is_refused_wired_and_left_as_it_was_unwired() {
+    const N13: Contact = (NO, &["13", "14"]);
+    const N23: Contact = (NO, &["23", "24"]);
+    const C21: Contact = (NC, &["21", "22"]);
+    let relay = |old: &'static [Contact], shown, new: &'static [Contact]| {
+        let row = Row {
+            case: 0,
+            old,
+            shown,
+            new,
+            by: &[],
+        };
+        let (mut s, k) = shown_relay(&row);
+        relay_part(&mut s, "K-NEW", new);
+        (s, k)
+    };
+    // Case 4: the wired 43-44 has no pin in the new part. Case 6: the new part prints the wired NC's pins on an NO.
+    for (old, new, why) in [
+        (
+            &[N13, (NO, &["43", "44"])],
+            &[N13, N23],
+            "MissingPin { pin: \"44\" }",
+        ),
+        (
+            &[N13, C21],
+            &[N13, (NO, &["21", "22"])],
+            "Contact { pins: \"21-22\" }",
+        ),
+    ] {
+        let (s, k) = relay(old, &[(1, true)], new);
+        let said = stands(&s, k, "K-NEW").expect_err("refused");
+        assert!(said.contains(why), "{said}");
+    }
+
+    // Case 13: the NC of an added block stays when the block that takes its place has NO contacts only.
+    let (mut s, k) = drawn();
+    own_relay(&mut s, "K-13", &[(NO, ["13", "14"])]);
+    own_part(&mut s, "BLK-1", &[(NO, &["53", "54"]), (NC, &["61", "62"])]);
+    own_part(&mut s, "BLK-2", &[(NO, &["53", "54"]), (NO, &["63", "64"])]);
+    choose(&mut s, k, "K-13");
+    let add = pick(&s, &[k], AssignMode::Append, "BLK-1");
+    run(&mut s, &add);
+    let nc = (functions(&s, k).into_iter())
+        .find(|f| f.1 == ["61", "62"])
+        .expect("the block's NC")
+        .0;
+    let target = json!({"existing_function": {"function": nc.to_string()}});
+    place(&mut s, "ew.iec.contact-nc@qet10", 45, &target);
+    let (from, added) = (offer(&s, k, "BLK-1").pick.copy(), {
+        (s.query().devices().get(k)).and_then(|d| d.parts.iter().find_map(|u| u.added))
+    });
+    let instead = AssignMode::Replace { from, added };
+    let cmd = pick(&s, &[k], instead, "BLK-2");
+    let said = kept_lines(said_by(&mut s, &cmd));
+    assert!(
+        matches!(&said[..], [one] if one.contains("61-62 at ") && one.contains("BLK-2")),
+        "{said:?}"
+    );
+    let now = functions(&s, k);
+    let left = now.iter().find(|f| f.0 == nc).expect("the NC stays");
+    assert_eq!((&left.1[..], left.2), (&strs(&[&["61", "62"]])[0][..], true));
+
+    // Case 16: a name a person typed stays on a contact the part does not have, and the line names it.
+    let (mut s, k) = relay(&[N13, N23], &[(0, false), (1, false)], &[N13]);
+    let second = (functions(&s, k).into_iter())
+        .find(|f| f.2 && !f.1.contains(&"A1".to_owned()) && f.1 == ["23", "24"])
+        .expect("the drawn NO")
+        .0;
+    type_names(&mut s, second, &["33", "34"]);
+    let cmd = pick(&s, &[k], AssignMode::Own, "K-NEW");
+    let said = kept_lines(said_by(&mut s, &cmd));
+    assert!(
+        matches!(&said[..], [one] if one.contains("33-34 at ")),
+        "{said:?}"
+    );
+    let now = functions(&s, k);
+    let left = now.iter().find(|f| f.0 == second).expect("it stays");
+    assert_eq!(left.1, ["33", "34"]);
 }
 
 /// A name an older project holds says not who gave it: it stays, as a person's.

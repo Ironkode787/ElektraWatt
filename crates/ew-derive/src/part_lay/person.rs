@@ -9,7 +9,7 @@ use super::*;
 pub(super) fn lay(held: &Part, new: &Part, used: &[UsedPin], defs: Defs<'_>) -> Laid {
     let (ours, theirs) = (read(held, defs), read(new, defs));
     let same = same_pin(held, new);
-    let pair = pair_pieces(&ours, &theirs, &same);
+    let pair = pair_pieces(&ours, &theirs, &same, &|_, _| true);
     let pins = same_pins(held, new);
     let mut lines = Vec::new();
     // Rule 8: the held pieces that stay whole, and the new ones that would share a pin with one.

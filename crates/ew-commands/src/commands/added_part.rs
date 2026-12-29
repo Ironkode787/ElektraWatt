@@ -216,6 +216,28 @@ fn two_digits(s: &str) -> bool {
     s.len() == 2 && s.bytes().all(|b| b.is_ascii_digit())
 }
 
+/// Gives pin `idx` the name `name` among `overrides` as the program's ([`CpOverride::by_program`]); a name the person
+/// typed stays.
+pub(crate) fn program_name(overrides: &mut Vec<CpOverride>, idx: u16, name: Ident) {
+    match overrides.iter_mut().find(|o| o.idx == idx) {
+        Some(o) if o.designation.is_some() && !o.by_program => {}
+        Some(o) => {
+            o.designation = Some(name);
+            o.by_program = true;
+        }
+        None => overrides.push(CpOverride {
+            idx,
+            designation: Some(name),
+            alias: None,
+            description: None,
+            unused: false,
+            closure: None,
+            by_program: true,
+            extra: Extra::new(),
+        }),
+    }
+}
+
 /// Override `o` without a name the program gave (doc 07 §3.3.1); `None` where nothing is left of it.
 pub(crate) fn unmarked(mut o: CpOverride) -> Option<CpOverride> {
     if o.by_program {
@@ -328,22 +350,7 @@ pub(crate) fn name_pins(
         };
         let func = tx.require::<Function>(*f)?;
         let mut overrides: Vec<CpOverride> = func.cp_overrides.iter().cloned().collect();
-        match overrides.iter_mut().find(|o| o.idx == *idx) {
-            Some(o) => {
-                o.designation = Some(designation);
-                o.by_program = true;
-            }
-            None => overrides.push(CpOverride {
-                idx: *idx,
-                designation: Some(designation),
-                alias: None,
-                description: None,
-                unused: false,
-                closure: None,
-                by_program: true,
-                extra: Extra::new(),
-            }),
-        }
+        program_name(&mut overrides, *idx, designation);
         let overrides = KeyedList::from_vec(overrides)
             .map_err(|e| CmdError::internal(format!("the pin names of {f}: {e}")))?;
         tx.update::<Function>(*f, |func| func.cp_overrides = overrides)?;
