@@ -354,3 +354,145 @@ pub fn typed_own_values(
     }
     out
 }
+
+/// The notice sentence when the project's notice does not fit its cell in the title block (FT-3094).
+pub fn notice_cut_text() -> crate::Text {
+    text!("notice-titleblock-notice-cut")
+}
+
+/// Whether `notice` overflows any `{project.notice}` cell in `(frame, title_block)` when laid out with `fonts` and
+/// `styles`.
+fn notice_overflows_in(
+    notice: &str,
+    frame: &ew_schema::FormDef,
+    title_block: Option<&ew_schema::FormDef>,
+    fonts: &ew_text::FontSet,
+    styles: &ew_text::TextStyleTable,
+) -> bool {
+    if notice.trim().is_empty() {
+        return false;
+    }
+    let mut bindings = ew_scene::forms::PageBindings::new();
+    let _ = bindings.text("project.notice", notice);
+    let out = ew_scene::forms::lower_form(frame, title_block, &bindings, fonts, styles);
+    out.findings.iter().any(|f| {
+        let ew_scene::forms::FormFinding::Overflow { cell, .. } = f else {
+            return false;
+        };
+        let form = match cell.owner {
+            ew_scene::forms::CellOwner::Form => Some(frame),
+            ew_scene::forms::CellOwner::TitleBlock => title_block,
+        };
+        form.and_then(|f| f.cells.get(cell.index))
+            .and_then(|c| c.value.as_deref())
+            .is_some_and(|v| v.contains("{project.notice}"))
+    })
+}
+
+/// Whether `notice` overflows any `{project.notice}` cell in the given shipped/JSON `(frame, title_block)` form
+/// pairs at `notice_em` (or the default `titleblock.notice` height when `None`). Used by the company-standard
+/// wizard so the preview warning follows the exact same layout engine as a project's title block.
+pub fn notice_overflows_json(
+    notice: &str,
+    notice_em: Option<ew_units::Nm>,
+    forms: &[(&str, Option<&str>)],
+) -> bool {
+    if notice.trim().is_empty() {
+        return false;
+    }
+    let mut settings = ew_schema::ProjectSettings {
+        text_styles: ew_schema::new_project_text_styles(),
+        ..ew_schema::ProjectSettings::default()
+    };
+    if let Some(em) = notice_em
+        && let Ok(key) = ew_schema::NOTICE_STYLE.parse()
+    {
+        settings.text_styles.insert(
+            key,
+            ew_schema::TextStyleSpec {
+                size: em,
+                face: None,
+                weight: None,
+                extra: Default::default(),
+            },
+        );
+    }
+    let effective = ew_schema::effective_text_styles(&settings);
+    let table = ew_text::TextStyleTable::from_rows(effective.iter().map(|s| {
+        let weight = if s.is_bold() {
+            ew_text::Weight::Bold
+        } else {
+            ew_text::Weight::Regular
+        };
+        let family = match s.face {
+            ew_schema::Typeface::Narrow => ew_text::Family::Narrow,
+            ew_schema::Typeface::Mono => ew_text::Family::Mono,
+            ew_schema::Typeface::TechnicalDrawing => ew_text::Family::Technical,
+            ew_schema::Typeface::Standard | ew_schema::Typeface::Unknown(_) => ew_text::Family::Default,
+        };
+        (s.key.as_str(), s.em, weight, family)
+    }));
+    let fonts = ew_text::bundled();
+    for (frame_json, tb_json) in forms {
+        let Ok(frame) = serde_json::from_str::<ew_schema::FormDef>(frame_json) else {
+            continue;
+        };
+        let tb = tb_json.and_then(|j| serde_json::from_str::<ew_schema::FormDef>(j).ok());
+        if notice_overflows_in(notice, &frame, tb.as_ref(), fonts, &table) {
+            return true;
+        }
+    }
+    false
+}
+
+impl Session {
+    /// Whether the project's notice text is cut in any `{project.notice}` cell of its pages' title blocks or
+    /// frames (or its default frame + title block when the project has no drawn pages yet).
+    pub fn notice_overflows(&self) -> bool {
+        let q = self.query();
+        let project = q.project();
+        let notice = project
+            .extra
+            .get(ew_schema::COMPANY_MEMBER)
+            .and_then(|c| c.get("notice"))
+            .and_then(|v| serde_json::from_value::<MlText>(v.clone()).ok())
+            .map(|ml| ew_derive::printed_text(&q, &ml).to_owned())
+            .unwrap_or_default();
+        if notice.trim().is_empty() {
+            return false;
+        }
+        let styles = super::layers::text_style_table(&q);
+        let fonts = super::fonts(&q);
+        let mut seen: Vec<ew_ids::Id<ew_schema::FormDef>> = Vec::new();
+        let mut checked_any = false;
+        for (page_id, _) in q.pages().iter() {
+            let page_ref = PageRef::Drawn(page_id);
+            let Some(frame_id) = ew_derive::page_frame_form(&q, &page_ref) else {
+                continue;
+            };
+            checked_any = true;
+            if seen.contains(&frame_id) {
+                continue;
+            }
+            seen.push(frame_id);
+            let Some(forms) = q.get::<PageFrameOf>(page_ref).as_ref().clone() else {
+                continue;
+            };
+            if notice_overflows_in(&notice, &forms.form, forms.title_block.as_deref(), fonts, &styles) {
+                return true;
+            }
+        }
+        if !checked_any {
+            // A project with no pages yet: check its default schematic frame and title block, if held.
+            if let Some(frame_id) = ew_derive::frame_form_of(&q, None, &ew_schema::PageType::MultiLine, true)
+                && let Some(frame) = q.forms().get(frame_id)
+            {
+                let tb = frame.item.title_block.and_then(|id| q.forms().get(id));
+                if notice_overflows_in(&notice, &frame.item, tb.map(|c| &c.item), fonts, &styles) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+}

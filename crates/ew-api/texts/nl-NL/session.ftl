@@ -1979,6 +1979,7 @@ pins-on-one-point = { $p0 } staat op { $p1 }, maar op de pagina is er geen draad
 pins-on-one-point-tube = { $p0 } staat op { $p1 }, maar op de pagina is er geen slang tussen.
 texts-of-ip = onderbrekingspunt { $p0 }
 texts-of-sensor-mark = de markering van sensor { $p0 }
+notice-titleblock-notice-cut = De mededeling past niet op haar plaats in het titelblok. Kort haar in of kies een kleinere teksthoogte.
 
 # Het soort van een pagina, zoals de paginalijst, de paginatabel, Eigenschappen en Nieuwe pagina het noemen.
 choice-title-page = Voorblad

@@ -1311,6 +1311,7 @@ pub fn text_style_name(key: &str) -> Text {
         "xref.device" => text!("text-style-xref-device"),
         "marker" => text!("text-style-marker"),
         "terminal" => text!("text-style-terminal"),
+        "titleblock.notice" => text!("text-style-titleblock-notice"),
         "text.normal" => text!("text-style-text-normal"),
         "field.label" => text!("text-style-field-label"),
         "box.title" => text!("text-style-box-title"),

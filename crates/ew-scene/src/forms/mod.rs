@@ -398,11 +398,20 @@ impl Lowerer<'_> {
             self.out.findings.push(FormFinding::UnknownAlign { site });
             (0, 0)
         });
-        let max_lines = cell
-            .extra
-            .get(EXTRA_MAX_LINES)
-            .and_then(Value::as_u64)
-            .map_or(1, |n| n.clamp(1, 64) as usize);
+        // A notice cell wraps to as many lines as its height holds at the size in use, regardless of whether the
+        // form wrote a fixed `ew.cell.max_lines` (so both shipped forms and a user's own form behave the same).
+        let notice_cell = cell
+            .value
+            .as_deref()
+            .is_some_and(|v| v.contains("{project.notice}"));
+        let max_lines = if notice_cell {
+            usize::MAX
+        } else {
+            cell.extra
+                .get(EXTRA_MAX_LINES)
+                .and_then(Value::as_u64)
+                .map_or(1, |n| n.clamp(1, 64) as usize)
+        };
         let padding = cell
             .extra
             .get(EXTRA_INSET)

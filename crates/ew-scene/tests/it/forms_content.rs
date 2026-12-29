@@ -293,8 +293,15 @@ fn the_cells_of_every_form_stand_apart_and_read_in_both_languages() {
                 );
             }
             if value == "{project.notice}" {
-                let lines = cell.extra.get("ew.cell.max_lines").and_then(Value::as_i64);
-                assert!(lines > Some(1), "{who}: a notice cut after its first line");
+                assert_eq!(
+                    cell.style.as_str(),
+                    ew_schema::NOTICE_STYLE,
+                    "{who}: notice cell uses its own text style"
+                );
+                assert!(
+                    !cell.extra.contains_key("ew.cell.max_lines"),
+                    "{who}: notice cell takes as many lines as its height holds"
+                );
             }
         }
     }

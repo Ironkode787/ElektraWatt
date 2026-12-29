@@ -176,6 +176,7 @@ wizard-placeholder-company_name = Acme Controls Ltd
 wizard-placeholder-company_notice = © Acme Controls Ltd. Not to be copied or passed on without our permission.
 wizard-field-company-name = Company name
 wizard-field-company-notice = Notice text for the title block
+wizard-field-company-notice-height = Text height (mm)
 wizard-field-frame = Frame and title block
 wizard-field-colour = Colour profile
 wizard-field-size = Wire cross-sections

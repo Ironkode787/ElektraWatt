@@ -1101,8 +1101,8 @@ fn the_wizard_shows_each_steps_result_by_clicks_and_keys_and_creates_the_standar
     assert!(shows(&d, "1. Company") && shows(&d, "10. Review and create"));
     assert!(result(&mut d, "Company: -"));
     // The company name by keys: Shift+Tab from no focus walks back from the last control (the logo's Browse…, the
-    // logo, the notice, the name).
-    for _ in 0..4 {
+    // logo, the notice text height, the notice, the name).
+    for _ in 0..5 {
         d.input(&key("shift+tab"));
     }
     d.input(&Input::Type {

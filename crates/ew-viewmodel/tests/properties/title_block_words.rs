@@ -176,3 +176,40 @@ fn free_revision_label_works_in_popover_properties_and_wizard() {
         "properties field should refuse backwards formatted label: {out:?}"
     );
 }
+
+/// FT-3094: setting a notice that overflows the title block later via `project.company.set` surfaces the exact
+/// same warning sentence as the company-standard wizard, while a 190-character notice fits cleanly.
+#[test]
+fn company_notice_overflow_surfaces_warning_when_set_later() {
+    let tmp = Tmp::new("notice-cut-later");
+    let mut s = tmp.open_sample(true);
+    done(&mut s, "page.goto", json!({"folio": "101"}));
+    let notice_190 = "All rights reserved by Northwind Controls Ltd. This technical drawing remains our sole property and must not be copied, modified, or disclosed to third parties without prior written consent.";
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "project.company.set", "params": {"notice": notice_190}}),
+    );
+    assert!(
+        !s.notifications().visible().iter().any(|n| n
+            .text
+            .contains("The notice does not fit its place in the title block.")),
+        "190-character notice should not trigger overflow warning: {:?}",
+        s.notifications().visible()
+    );
+    let too_long = format!(
+        "{notice_190} Any unauthorized reproduction, distribution, or commercial exploitation in whole or in part is strictly prohibited and subject to legal action."
+    );
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "project.company.set", "params": {"notice": too_long}}),
+    );
+    assert!(
+        s.notifications().visible().iter().any(|n| n.text.contains(
+            "The notice does not fit its place in the title block. Shorten it or set a smaller text height."
+        )),
+        "too-long notice should surface overflow warning: {:?}",
+        s.notifications().visible()
+    );
+}

@@ -3,8 +3,8 @@
   "id": "83caeb04-5891-5be1-92f9-4e3a2d48c676",
   "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
   "item_id": "9776c33c-a4f5-5e0c-8a1f-73d5c171826e",
-  "version": "1.2.1",
-  "sha256": "sha256:f158ba8351a8b610c9134e93942c837b0355a7220fe9e6ede245087c673b9d9e",
+  "version": "1.3.0",
+  "sha256": "sha256:1592c2d2b86d11179e4149adaed7b29a0dcce5ea5778bb589cfc0896a20cbd50",
   "kind": "title_block",
   "sheet": {
     "width": 402166667,
@@ -584,10 +584,9 @@
         ]
       ],
       "value": "{project.notice}",
-      "style": "xref.device",
+      "style": "titleblock.notice",
       "align": "centre",
-      "overflow": "ellipsis",
-      "ew.cell.max_lines": 4
+      "overflow": "ellipsis"
     }
   ],
   "meta": {

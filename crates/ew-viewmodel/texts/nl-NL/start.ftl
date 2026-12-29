@@ -170,6 +170,7 @@ wizard-placeholder-company_name = Acme Besturingen B.V.
 wizard-placeholder-company_notice = © Acme Besturingen B.V. Niet kopiëren of aan derden geven zonder onze toestemming.
 wizard-field-company-name = Bedrijfsnaam
 wizard-field-company-notice = Mededeling voor het titelblok
+wizard-field-company-notice-height = Teksthoogte (mm)
 wizard-field-frame = Kader en titelblok
 wizard-field-colour = Kleurprofiel
 wizard-field-size = Draaddoorsneden

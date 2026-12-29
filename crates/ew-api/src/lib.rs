@@ -322,8 +322,8 @@ pub use ew_schema::{DecimalSeparator, Delimiter, FileForm, PotentialType};
 /// The text styles (ADR-0032): what a new project starts with, the effective table, the faces, the groups and the
 /// cap height the Text styles page shows and edits.
 pub use ew_schema::{
-    EffectiveStyle, MIN_CAP_HEIGHT, TEXT_STYLE_MAX_SIZE, TEXT_STYLE_MIN_SIZE, TYPEFACES, TextStyleGroup,
-    TextStyleSpec, TextWeight, Typeface, cap_height, effective_text_styles, em_for_cap,
+    EffectiveStyle, MIN_CAP_HEIGHT, NOTICE_STYLE, TEXT_STYLE_MAX_SIZE, TEXT_STYLE_MIN_SIZE, TYPEFACES,
+    TextStyleGroup, TextStyleSpec, TextWeight, Typeface, cap_height, effective_text_styles, em_for_cap,
     new_project_text_styles, standard_text_style, text_style_entry, text_style_group,
 };
 /// The read-only SQL projection (`ew sql`, the acceptance SQL, ADR-0017): views, sandbox, results.
@@ -1258,8 +1258,9 @@ impl Session {
     pub fn execute(&mut self, cmd: &dyn DynCommand) -> Result<Receipt, CmdError> {
         self.approval_only(cmd.name(), &self.submit_origin)?;
         let before = self.engine.model().clone();
-        let result = self.engine.execute(cmd);
+        let mut result = self.engine.execute(cmd);
         self.committed(&before, cmd.name());
+        self.note_notice_overflow(&before, cmd.name(), &mut result);
         result
     }
 
@@ -1267,8 +1268,9 @@ impl Session {
     pub fn execute_with(&mut self, cmd: &dyn DynCommand, submit: Submit) -> Result<Receipt, CmdError> {
         self.approval_only(cmd.name(), &submit.origin)?;
         let before = self.engine.model().clone();
-        let result = self.engine.execute_with(cmd, submit);
+        let mut result = self.engine.execute_with(cmd, submit);
         self.committed(&before, cmd.name());
+        self.note_notice_overflow(&before, cmd.name(), &mut result);
         result
     }
 
@@ -1514,9 +1516,35 @@ impl Session {
         }
         let before = self.engine.model().clone();
         let name = preview.command().name.clone();
-        let result = self.engine.commit(preview);
+        let mut result = self.engine.commit(preview);
         self.committed(&before, &name);
+        self.note_notice_overflow(&before, &name, &mut result);
         result
+    }
+
+    /// Appends the title-block notice overflow notice (`notice-titleblock-notice-cut`) whenever
+    /// `project.company.set` or `project.settings.set` changes the notice or text styles and the notice is now cut
+    /// in a title block or cover cell.
+    fn note_notice_overflow(&self, before: &Model, cmd_name: &str, result: &mut Result<Receipt, CmdError>) {
+        let Ok(receipt) = result.as_mut() else {
+            return;
+        };
+        if cmd_name != commands::SetCompany::NAME && cmd_name != commands::SetProjectSettings::NAME {
+            return;
+        }
+        let qb = Q::new(before);
+        let qa = Q::new(self.engine.model());
+        fn notice_of(q: &Q) -> Option<&serde_json::Value> {
+            q.project()
+                .extra
+                .get(ew_schema::COMPANY_MEMBER)
+                .and_then(|v| v.get("notice"))
+        }
+        let notice_changed = notice_of(&qb) != notice_of(&qa);
+        let styles_changed = qb.project().settings.text_styles != qa.project().settings.text_styles;
+        if (notice_changed || styles_changed) && self.notice_overflows() {
+            receipt.outcome.notices.push(output::notice_cut_text());
+        }
     }
 
     /// Undoes the last step as a new revision; returns the editor context to restore.

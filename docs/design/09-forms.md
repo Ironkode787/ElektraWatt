@@ -44,9 +44,12 @@ v0 has no tab stops. `ShrinkToFit` reduces the style size down to `min_cap_heigh
 page-to-sheet transform (§2.8); text that still does not fit is drawn at that size and overflows the cell, and the
 form finding `Overflow` reports it, because clipping is forbidden. `Ellipsis` cuts the text, appends "…" and reports
 it; in a form whose other cells shrink to fit, it first shrinks as they do, down to the smallest `min_cap_height`
-among them, and cuts only what still does not fit there, its lines kept, so the text never leaves its cell. The
+among them, and cuts only what still does not fit there, its lines kept, so the text never leaves its cell; a cell
+whose value includes `{project.notice}` wraps to as many lines as its height holds, closing line pitch down to 1 em when
+needed so the block lies inside the cell. The
 cells the job fills (the name on the drawings, the job and drawing numbers, the customer, the end user, the shop's
-name and notice) take it in the shipped title blocks (since A4 1.2.0, A3 1.1.0) and the cover (1.2.0); a project that holds
+name and notice) take it in the shipped title blocks (since A4 1.2.0, A3 1.1.0; notice style `titleblock.notice` without
+a fixed line cap since A4 1.4.0, A3 1.3.0) and the cover (1.2.0; notice style `titleblock.notice` since 1.3.0); a project that holds
 an older copy prints as before. `ew` names each cut text after its count of texts too long for their cells. `Error`
 draws the text unshrunk and reports it. `FitWidth` (`"fit_width"`) is QElectroTech's `hadjust`, which a
 QElectroTech title block's cells take ([14](14-interop.md) §4.10): its lines are never wrapped, and a text wider
@@ -167,11 +170,11 @@ tracked reads only (FR-EXT-011).
   fields… ("Prints in the cell …") name the cell. `project.document_title` prints on the cover frame only, which its row
   says. The Checker row does not feed "Checked:": that cell is the sign-off and prints the checker who approves the
   current revision, empty until then.
-- **The starter cover** (`ew.frame.qet-a4-landscape-cover`, version 1.2.0): the name on the drawings large across the
+- **The starter cover** (`ew.frame.qet-a4-landscape-cover`, version 1.3.0): the name on the drawings large across the
   top (`project.object`), the subtitle, the project data box at the left (customer, description, drawing number, job
   number, end user and address, supply, dates, engineer) and in its right half one centred column: the company's
   logo (`project.logo`), the company's name under it (`party.panel_builder.name`, which the company standard's
-  Company step sets) and its notice (`project.notice`, wrapped to three lines). A long name shrinks in its cell. A
+  Company step sets) and its notice (`project.notice`, style `titleblock.notice`, wrapped to as many lines as its cell holds). A long name shrinks in its cell. A
   project or a company standard made with an older copy of the cover keeps that copy, embedded as every form is, and
   prints its right half empty: the shipped forms are embedded when a project or a standard is made and are no item of
   a library, so Libraries offers no update of them. A company standard the wizard makes, and every new project from the

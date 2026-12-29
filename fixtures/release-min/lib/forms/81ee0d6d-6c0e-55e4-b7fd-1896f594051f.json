@@ -3,8 +3,8 @@
   "id": "81ee0d6d-6c0e-55e4-b7fd-1896f594051f",
   "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
   "item_id": "29099ec6-0549-51c8-8ea4-c372b103111e",
-  "version": "1.2.0",
-  "sha256": "sha256:0e927832d2c7b4200e1beb500e515af463cb14cedbd866663746945b8c45530a",
+  "version": "1.3.0",
+  "sha256": "sha256:8136d5189ec25b419b95451fbe5cf17667c677a25d9851c9d11c80caa0d3f912",
   "kind": "frame",
   "sheet": {"width": 297000000, "height": 210000000},
   "page_to_sheet": {"scale_ppb": 986282578, "offset": [9790000, 9790000]},
@@ -230,10 +230,9 @@
     {
       "rect": [[119854089, 99575925], [263829054, 115798456]],
       "value": "{project.notice}",
-      "style": "text.normal",
+      "style": "titleblock.notice",
       "align": "centre",
-      "overflow": "ellipsis",
-      "ew.cell.max_lines": 3
+      "overflow": "ellipsis"
     }
   ],
   "meta": {

@@ -2019,6 +2019,7 @@ pins-on-one-point = { $p0 } is on { $p1 }, but the page has no wire between them
 pins-on-one-point-tube = { $p0 } is on { $p1 }, but the page has no tube between them.
 texts-of-ip = interruption point { $p0 }
 texts-of-sensor-mark = the mark of sensor { $p0 }
+notice-titleblock-notice-cut = The notice does not fit its place in the title block. Shorten it or set a smaller text height.
 
 # A page's type, as the Pages list, the Pages table, Properties and New page word it.
 choice-title-page = Title page

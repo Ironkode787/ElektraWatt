@@ -134,6 +134,7 @@ text-style-pin = Pentekst
 text-style-xref-device = Kruisverwijzing
 text-style-marker = Draadmerker
 text-style-terminal = Klemnummer
+text-style-titleblock-notice = Titelblokmededeling
 text-style-text-normal = Normale tekst
 text-style-field-label = Veldlabel
 text-style-box-title = Tabeltitel

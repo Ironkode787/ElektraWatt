@@ -1109,3 +1109,64 @@ fn a_dutch_window_writes_the_cross_sections_with_a_comma() {
     assert!(review.contains(&"2,5".to_owned()), "{review:?}");
     assert!(strings::set_locale("en"));
 }
+
+/// FT-3094: a 190-character two-sentence notice fits the shipped title blocks at the starting text height without
+/// warning; a notice too long for the floor gives the editor's exact warning in English and Dutch (without refusing
+/// the field); lowering `company_notice_height` clears the warning and writes the `titleblock.notice` style.
+#[test]
+fn notice_height_and_overflow_warning_in_wizard() {
+    assert!(strings::set_locale("en"));
+    let notice_190 = "All rights reserved by Northwind Controls Ltd. This technical drawing remains our sole property and must not be copied, modified, or disclosed to third parties without prior written consent.";
+    assert_eq!(notice_190.chars().count(), 190);
+    let mut w = Wizard::new(Draft::default(), Step::Company);
+    w.draft.set("company_notice", notice_190).unwrap();
+    assert_eq!(
+        w.notice_warning(None),
+        None,
+        "190-character notice should fit at the starting height without warning"
+    );
+
+    let too_long = format!(
+        "{notice_190} Any unauthorized reproduction, distribution, or commercial exploitation in whole or in part is strictly prohibited and subject to legal action."
+    );
+    w.draft.set("company_notice", &too_long).unwrap();
+    assert_eq!(
+        w.notice_warning(None).as_deref(),
+        Some(
+            "The notice does not fit its place in the title block. Shorten it or set a smaller text height."
+        ),
+        "English overflow warning"
+    );
+    assert!(strings::set_locale("nl"));
+    assert_eq!(
+        w.notice_warning(None).as_deref(),
+        Some(
+            "De mededeling past niet op haar plaats in het titelblok. Kort haar in of kies een kleinere teksthoogte."
+        ),
+        "Dutch overflow warning"
+    );
+    assert!(strings::set_locale("en"));
+
+    // Lowering text height to 0.9 mm clears the warning and writes `titleblock.notice` into `text_styles`.
+    w.draft.set(NOTICE_HEIGHT_FIELD, "0.9").unwrap();
+    assert_eq!(
+        w.notice_warning(None),
+        None,
+        "lowering text height clears the overflow warning"
+    );
+    let styles_cmd = w
+        .draft
+        .preview_commands()
+        .into_iter()
+        .find_map(|c| {
+            let j = c.to_json().ok()?;
+            (c.name() == "project.settings.set" && j["member"] == "text_styles").then_some(j)
+        })
+        .expect("text_styles command");
+    assert!(
+        styles_cmd["value"][ew_api::NOTICE_STYLE]["size"]
+            .as_i64()
+            .is_some(),
+        "titleblock.notice style written: {styles_cmd}"
+    );
+}

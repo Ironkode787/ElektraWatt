@@ -498,3 +498,45 @@ fn a_name_of_35_characters_prints_whole_in_the_title_block() {
         }
     }
 }
+
+/// A two-sentence 190-character notice prints whole in the shipped A4 and A3 title blocks (and cover) at the
+/// starting text height, without being cut.
+#[test]
+fn a_notice_of_190_characters_prints_whole_in_the_title_block() {
+    let notice = "All rights reserved by Northwind Controls Ltd. This technical drawing remains our sole property and must not be copied, modified, or disclosed to third parties without prior written consent.";
+    assert_eq!(notice.chars().count(), 190);
+    let a3_frame = form(include_str!(
+        "../../../../content/forms/ew.frame.qet-a3-landscape-grid.json"
+    ));
+    let a3_block = form(include_str!(
+        "../../../../content/forms/ew.titleblock.qet-a3.json"
+    ));
+    for (frame, tb, what) in [
+        (grid_frame(), title_block(), "A4"),
+        (a3_frame, a3_block, "A3"),
+        (cover_frame(), title_block(), "cover"),
+    ] {
+        let mut b = bindings();
+        b.text("project.notice", notice).unwrap();
+        let out = lower_form(&frame, Some(&tb), &b, bundled(), builtin());
+        let notice_runs: Vec<(String, i64)> = out
+            .display_list
+            .items
+            .iter()
+            .filter_map(|i| match &i.kind {
+                ItemKind::Glyphs(r)
+                    if r.text.contains("Northwind") || r.text.contains("consent") || r.text.contains('…') =>
+                {
+                    Some((r.text.clone(), r.size.0))
+                }
+                _ => None,
+            })
+            .collect();
+        let cut: Vec<_> = out
+            .findings
+            .iter()
+            .filter(|f| matches!(f, FormFinding::Overflow { .. }))
+            .collect();
+        assert!(cut.is_empty(), "{what}: cut={cut:?}, runs={notice_runs:?}");
+    }
+}

@@ -183,6 +183,7 @@ pub const BUILTIN_TEXT_STYLES: &[(&str, u16, TextWeight, TextStyleGroup)] = &[
     ("cp.small", 5, TextWeight::Regular, TextStyleGroup::Devices),
     ("marker", 5, TextWeight::Regular, TextStyleGroup::Wires),
     ("terminal", 13, TextWeight::Regular, TextStyleGroup::Terminals),
+    ("titleblock.notice", 7, TextWeight::Regular, TextStyleGroup::Page),
 ];
 
 /// Whether `symbol`, drawn for the function definition `def`, draws one terminal ([`slot_default_style`]): the
@@ -211,6 +212,10 @@ pub fn slot_default_style(terminal: bool, kind: &crate::SlotKind) -> &'static st
 /// The text style of a wire's number and a wire marker's text, one place for the page scene and the column of Drive a
 /// cylinder, which makes room for its tubes' numbers.
 pub const MARKER_STYLE: &str = "marker";
+
+/// The text style of the title-block and cover notice cell (`{project.notice}`): 7 QET px (1.32 mm cap height),
+/// matching the shipped look while independent of cross-references.
+pub const NOTICE_STYLE: &str = "titleblock.notice";
 
 /// The group of style `key`: its built-in row's; a style a project adds is the page's own.
 pub fn text_style_group(key: &str) -> TextStyleGroup {

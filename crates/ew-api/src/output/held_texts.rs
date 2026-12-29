@@ -118,7 +118,10 @@ fn met(page: &DraftPage) -> BTreeMap<(PartId, PartId), [PinId; 2]> {
 /// the edit did not touch stepped aside (§5.5 rule 9), that it set two pins on one point ([`pins_on_one_point`]), or
 /// that a cable took the cores of its part ([`takes_cores`]).
 pub fn said_after_any_edit(notice: &Text) -> bool {
-    notice.key().starts_with("texts-stepped-aside") || pins_on_one_point(notice) || takes_cores(notice)
+    notice.key().starts_with("texts-stepped-aside")
+        || pins_on_one_point(notice)
+        || takes_cores(notice)
+        || notice.key() == "notice-titleblock-notice-cut"
 }
 
 /// Whether `notice` says that a cable took the cores of its part (doc 08 §7.1), a notice for each cable.

@@ -138,6 +138,7 @@ text-style-pin = Pin text
 text-style-xref-device = Cross-reference
 text-style-marker = Wire marker
 text-style-terminal = Terminal number
+text-style-titleblock-notice = Title block notice
 text-style-text-normal = Normal text
 text-style-field-label = Field label
 text-style-box-title = Box title

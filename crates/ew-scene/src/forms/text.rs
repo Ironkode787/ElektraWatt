@@ -132,6 +132,43 @@ pub(crate) struct BoxSpec<'a> {
     pub pixel: Option<Nm>,
 }
 
+/// Returns the line pitch (at most the face's own `line_pitch`, at least `style.size` = 1 em, ~1.4× cap height)
+/// at which `n` wrapped lines fit vertically inside `spec.rect`, or `None` if `n` lines do not fit even at 1 em.
+/// Single-line text or text whose face `line_pitch * n <= avail_h` keeps the face's own pitch unchanged.
+fn fitted_pitch(fonts: &FontSet, n: usize, style: &TextStyle, spec: &BoxSpec<'_>) -> Option<Nm> {
+    let m = fonts.vertical_metrics(style);
+    let avail_h = spec.rect.height();
+    if n <= 1 || Nm(m.line_pitch.0.saturating_mul(n as i64)) <= avail_h {
+        return Some(m.line_pitch);
+    }
+    if spec.valign == BASELINE {
+        return None;
+    }
+    let gaps = (n as i64) - 1;
+    let max_last =
+        match spec.valign {
+            -1 | 1 => Nm(avail_h.0 - spec.padding.0 - m.ascent.0 - m.descent.0),
+            _ => Nm((avail_h.0 + m.cap_height.0 - 2 * m.ascent.0)
+                .min(avail_h.0 - m.cap_height.0 - 2 * m.descent.0)),
+        };
+    if max_last.0 <= 0 {
+        return None;
+    }
+    let mut pitch = Nm((max_last.0 / gaps).min(m.line_pitch.0));
+    if pitch < style.size {
+        return None;
+    }
+    let inside = |p: Nm| {
+        let last = Nm(p.0.saturating_mul(gaps));
+        let b0 = first_baseline(&m, last, spec);
+        b0 - m.ascent >= spec.rect.min().y && b0 + last + m.descent <= spec.rect.max().y
+    };
+    while pitch >= style.size && !inside(pitch) {
+        pitch = Nm(pitch.0 - 1);
+    }
+    (pitch >= style.size).then_some(pitch)
+}
+
 /// Lays `text` into `spec.rect` (see the module documentation of [`crate::forms`]).
 pub(crate) fn lay_out(fonts: &FontSet, text: &str, style: &TextStyle, spec: &BoxSpec<'_>) -> Laid {
     let avail_w = Nm((spec.rect.width().0 - 2 * spec.padding.0).max(0));
@@ -140,11 +177,9 @@ pub(crate) fn lay_out(fonts: &FontSet, text: &str, style: &TextStyle, spec: &Box
     let fit_width = matches!(spec.overflow, Some(Overflow::FitWidth));
     let wrap = (spec.max_lines > 1 && !fit_width).then_some(avail_w);
     let fits = |s: &Shaped, st: &TextStyle| {
-        let m = fonts.vertical_metrics(st);
         let n = s.lines.len();
         s.advance() <= avail_w
-            && (fit_width
-                || n <= spec.max_lines.max(1) && (n <= 1 || Nm(m.line_pitch.0 * n as i64) <= avail_h))
+            && (fit_width || (n <= spec.max_lines.max(1) && fitted_pitch(fonts, n, st, spec).is_some()))
     };
     // A screen layout's pixel scales with the text, as a smaller text is the layout drawn smaller.
     let full = style.size;
@@ -294,6 +329,13 @@ pub(crate) fn lay_out(fonts: &FontSet, text: &str, style: &TextStyle, spec: &Box
                 size = Nm(size.0 - (size.0 / 200).max(1));
             }
         }
+    }
+    if !fit_width
+        && shaped.lines.len() >= 2
+        && let Some(pitch) = fitted_pitch(fonts, shaped.lines.len(), &style, spec)
+        && pitch < fonts.vertical_metrics(&style).line_pitch
+    {
+        shaped = restacked(shaped, pitch);
     }
     let items = if fit_width && style.size < full && !height_fit {
         place(

@@ -68,6 +68,12 @@ pub const NAME_FIELD: &str = "name";
 /// The field of the company logo: the path of an SVG, PNG or JPEG file.
 pub const LOGO_FIELD: &str = "company_logo";
 
+/// The field of the notice's text height in millimetres (sets the `titleblock.notice` text style).
+pub const NOTICE_HEIGHT_FIELD: &str = "company_notice_height";
+
+/// The starting notice text height (mm cap height): matches built-in `titleblock.notice` (7 QET px, 1.32 mm).
+const DEFAULT_NOTICE_HEIGHT: &str = "1.32";
+
 /// The `$schema` of the draft file.
 pub const DRAFT_SCHEMA: &str = "ew.wizard-draft/1";
 
@@ -285,6 +291,14 @@ pub static FIELDS: &[FieldMeta] = &[
         key!("wizard-field-company-notice"),
         Multiline,
         "",
+        true,
+    ),
+    field(
+        Step::Company,
+        NOTICE_HEIGHT_FIELD,
+        key!("wizard-field-company-notice-height"),
+        Text,
+        DEFAULT_NOTICE_HEIGHT,
         true,
     ),
     field(
@@ -572,6 +586,38 @@ pub(crate) fn format_refusal(text: &str) -> Option<Key<'static>> {
     })
 }
 
+/// Parses a notice text height (a cap height in mm, in `comma`'s decimal mark) into its canonical dot-decimal
+/// string and corresponding em height in nm, enforcing the text-style bounds ([`ew_api::TEXT_STYLE_MIN_SIZE`] to
+/// [`ew_api::TEXT_STYLE_MAX_SIZE`]).
+fn notice_height_parse(text: &str, comma: bool) -> Result<(String, ew_units::Nm), Refusal> {
+    if let Some(why) = ew_api::output::two_readings(text, comma) {
+        return Err(Refusal::Said(why));
+    }
+    let cap = ew_api::output::read_mm(text, Some(comma))
+        .ok()
+        .filter(|nm| *nm > 0)
+        .and_then(|nm| i64::try_from(nm).ok())
+        .map(ew_units::Nm)
+        .ok_or_else(|| {
+            Refusal::Said(strings::keyed(
+                key!("error-text-style-height"),
+                vec![text.to_owned().into()],
+            ))
+        })?;
+    let em = ew_api::em_for_cap(cap);
+    if em < ew_api::TEXT_STYLE_MIN_SIZE || em > ew_api::TEXT_STYLE_MAX_SIZE {
+        let fmt = |nm: ew_units::Nm| ew_api::output::mm_sheet(i128::from(ew_api::cap_height(nm).0), comma);
+        return Err(Refusal::Said(strings::keyed(
+            key!("error-text-style-height-range"),
+            vec![
+                fmt(ew_api::TEXT_STYLE_MIN_SIZE).into(),
+                fmt(ew_api::TEXT_STYLE_MAX_SIZE).into(),
+            ],
+        )));
+    }
+    Ok((ew_api::output::mm_sheet(i128::from(cap.0), false), em))
+}
+
 /// Checks a value for a field.
 ///
 /// # Errors
@@ -590,6 +636,10 @@ pub fn validate(meta: &FieldMeta, value: &str) -> Result<(), Key<'static>> {
             // As stored: the mm² text with a point.
             mm2_csa(value, false).map(|_| ()).ok_or(key!("wizard-error-csa"))
         }
+        (_, NOTICE_HEIGHT_FIELD) => notice_height_parse(value, strings::LengthOf::Library.comma())
+            .or_else(|_| notice_height_parse(value, false))
+            .map(|_| ())
+            .map_err(|_| key!("error-text-style-height")),
         (_, "device_format" | "strip_format") => format_refusal(value).map_or(Ok(()), Err),
         (_, "function_node") => {
             if is_node_code(value) {
@@ -790,6 +840,11 @@ impl Draft {
                     return Err(Refusal::Said(why));
                 }
                 mm2_csa(value, comma)
+            }
+            NOTICE_HEIGHT_FIELD => {
+                let comma = strings::LengthOf::Library.comma();
+                let (canon, _) = notice_height_parse(value, comma)?;
+                Some(canon)
             }
             _ => None,
         };
@@ -1323,8 +1378,66 @@ impl Draft {
         }
         // A template starts with the readable text styles of a new project (ADR-0032 decision 3): no project made
         // from it is born with a warning about its own styles. Text styles… changes them in the template.
-        out.push(set("text_styles", json!(ew_api::new_project_text_styles())));
+        let mut text_styles = ew_api::new_project_text_styles();
+        if let Some(em) = self.notice_style_em()
+            && let Ok(key) = ew_api::NOTICE_STYLE.parse()
+        {
+            text_styles.insert(
+                key,
+                ew_api::TextStyleSpec {
+                    size: em,
+                    face: None,
+                    weight: None,
+                    extra: Default::default(),
+                },
+            );
+        }
+        out.push(set("text_styles", json!(text_styles)));
         out
+    }
+
+    /// The custom em height for `titleblock.notice` when `company_notice_height` differs from its starting value.
+    fn notice_style_em(&self) -> Option<ew_units::Nm> {
+        let raw = self.get(NOTICE_HEIGHT_FIELD);
+        if raw.is_empty() || raw == DEFAULT_NOTICE_HEIGHT {
+            return None;
+        }
+        notice_height_parse(raw, false).ok().map(|(_, em)| em)
+    }
+
+    /// Whether the notice text (using optional live-typed overrides) is cut in the title block or cover of the
+    /// chosen frame.
+    pub fn notice_overflows(&self, notice_override: Option<&str>, height_override: Option<&str>) -> bool {
+        let notice = notice_override.unwrap_or_else(|| self.get("company_notice"));
+        if notice.trim().is_empty() {
+            return false;
+        }
+        let em = match height_override {
+            Some(raw) => {
+                let comma = strings::LengthOf::Library.comma();
+                if raw.trim() == DEFAULT_NOTICE_HEIGHT {
+                    None
+                } else if let Ok((canon, em)) = notice_height_parse(raw, comma) {
+                    (canon != DEFAULT_NOTICE_HEIGHT).then_some(em)
+                } else {
+                    self.notice_style_em()
+                }
+            }
+            None => self.notice_style_em(),
+        };
+        let (frame_key, tb_key) = if self.get("frame") == "qet-a3-grid" {
+            (A3_GRID_FRAME, "ew.titleblock.qet-a3")
+        } else {
+            (GRID_FRAME, TITLE_BLOCK)
+        };
+        let mut forms: Vec<(&str, Option<&str>)> = Vec::new();
+        if let Some(frame) = shipped_form_str(frame_key) {
+            forms.push((frame, shipped_form_str(tb_key)));
+        }
+        if let Some(cover) = shipped_form_str("ew.frame.qet-a4-landscape-cover") {
+            forms.push((cover, shipped_form_str(TITLE_BLOCK)));
+        }
+        ew_api::output::notice_overflows_json(notice, em, &forms)
     }
 
     /// Every command that builds the basic project from the built-in one: the embedding of the shipped forms, the
@@ -1467,7 +1580,7 @@ impl Draft {
     pub fn shown(&self, key: &str) -> String {
         let v = self.get(key);
         match key {
-            "csa_control" | "csa_mains" if strings::LengthOf::Library.comma() => {
+            "csa_control" | "csa_mains" | NOTICE_HEIGHT_FIELD if strings::LengthOf::Library.comma() => {
                 ew_l10n::render::decimal_with_comma(v)
             }
             _ => v.to_owned(),
@@ -1494,6 +1607,16 @@ impl Draft {
             _ => self.shown(f.key).replace('\n', "; "),
         }
     }
+}
+
+/// The raw JSON string of the shipped form with `key` ([`SHIPPED_FORMS`]).
+fn shipped_form_str(key: &str) -> Option<&'static str> {
+    SHIPPED_FORMS.iter().copied().find(|text| {
+        serde_json::from_str::<Value>(text)
+            .ok()
+            .and_then(|v| v.pointer("/meta/key")?.as_str().map(|k| k == key))
+            .unwrap_or(false)
+    })
 }
 
 /// The library document of the shipped form with `key` ([`SHIPPED_FORMS`]).
@@ -1951,6 +2074,16 @@ impl Wizard {
     /// The draft.
     pub fn draft(&self) -> &Draft {
         &self.draft
+    }
+
+    /// Warning sentence when the company notice does not fit its cell in the title block at the chosen text height
+    /// (with `typed` for live feedback while typing); `None` when it fits or is empty. Never blocks stepping on.
+    pub fn notice_warning(&self, typed: Option<(&str, &str)>) -> Option<String> {
+        let notice_override = typed.and_then(|(k, v)| (k == "company_notice").then_some(v));
+        let height_override = typed.and_then(|(k, v)| (k == NOTICE_HEIGHT_FIELD).then_some(v));
+        self.draft
+            .notice_overflows(notice_override, height_override)
+            .then(|| strings::render(&ew_api::output::notice_cut_text()))
     }
 
     /// The text of the last refused edit or failed finish in the window's language, if any.

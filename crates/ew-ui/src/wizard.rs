@@ -18,8 +18,8 @@ use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::strings;
 use ew_viewmodel::wizard::{
-    CHECK_SCHEME_FIELD, FieldKind, FieldMeta, LOGO_FIELD, NAME_FIELD, Step, USE_FOR_NEW_FIELD, Wizard,
-    fields_of, level_sentence, validate_field, xref_example,
+    CHECK_SCHEME_FIELD, FieldKind, FieldMeta, LOGO_FIELD, NAME_FIELD, NOTICE_HEIGHT_FIELD, Step,
+    USE_FOR_NEW_FIELD, Wizard, fields_of, level_sentence, validate_field, xref_example,
 };
 use serde_json::{Value, json};
 
@@ -65,10 +65,15 @@ fn text_field(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>, meta: &F
             }
             ui.add(e.desired_width(width)).labelled_by(caption.id)
         });
-        // The first revision's result shows on the steps beside it: it follows each key that makes one.
+        // Live preview fields: follow each key that produces a valid value (for notice height, only when the text
+        // does not end in a decimal separator so typing "1.0" is never disrupted).
         if response.changed()
-            && meta.key == "first_revision"
+            && matches!(
+                meta.key,
+                "first_revision" | "company_notice" | NOTICE_HEIGHT_FIELD
+            )
             && let Some(text) = crate::fields::just_typed(events)
+            && !(meta.key == NOTICE_HEIGHT_FIELD && text.ends_with(['.', ',', '0']))
             && validate_field(meta.key, &text).is_ok()
         {
             set(events, meta.key, &text);
@@ -294,6 +299,10 @@ fn step_form(ui: &mut Ui, shell: &ShellModel, wizard: &Wizard, events: &mut Vec<
         review(ui, shell, wizard, events);
         return;
     }
+    let typed = shell.typed().and_then(|t| match &t.field {
+        Field::WizardText { name } => Some((name.as_str(), t.text.as_str())),
+        _ => None,
+    });
     for meta in fields_of(step) {
         let value = wizard.draft().shown(meta.key);
         match meta.kind {
@@ -315,6 +324,11 @@ fn step_form(ui: &mut Ui, shell: &ShellModel, wizard: &Wizard, events: &mut Vec<
         if let Some(error) = shell.refused_in(&Field::WizardText { name }) {
             ui.add_space(t.space_1);
             ui.add(egui::Label::new(RichText::new(error).color(t.error.color32())).wrap());
+        } else if meta.key == NOTICE_HEIGHT_FIELD
+            && let Some(warning) = wizard.notice_warning(typed)
+        {
+            ui.add_space(t.space_1);
+            ui.add(egui::Label::new(RichText::new(warning).color(t.warning.color32())).wrap());
         }
         ui.add_space(t.space_5);
     }
@@ -334,10 +348,6 @@ fn step_form(ui: &mut Ui, shell: &ShellModel, wizard: &Wizard, events: &mut Vec<
         strings::text(key!("wizard-example-heading")),
     ));
     ui.add_space(t.space_2);
-    let typed = shell.typed().and_then(|t| match &t.field {
-        Field::WizardText { name } => Some((name.as_str(), t.text.as_str())),
-        _ => None,
-    });
     for line in wizard.example(typed) {
         ui.add(egui::Label::new(line).wrap());
     }
