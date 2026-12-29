@@ -12,7 +12,7 @@ use std::path::{Component, Path, PathBuf};
 
 use ew_format::Limits;
 use ew_ids::Uuid;
-use ew_schema::{Kind, LibDocument, Sha256, normalize_nfc, parse_value};
+use ew_schema::{AssetFormat, Kind, LibDocument, Sha256, normalize_nfc, parse_value};
 use serde_json::{Map, Value};
 
 /// The record directories of a library and their kinds, in byte order of the names: the directory of each library
@@ -29,6 +29,21 @@ pub(crate) fn kind_dirs() -> Vec<(&'static str, Kind)> {
 
 /// The manufacturer master file's stem (`manufacturers.jsonl`, `manufacturers.<generation>.jsonl`).
 pub(crate) const MANUFACTURERS: &str = "manufacturers";
+/// The content-addressed assets directory (`assets/<sha256>.<ext>`).
+pub(crate) const ASSETS_DIR: &str = "assets";
+
+/// Parses a content-addressed asset path `assets/<64 lower-case hex>.<ext>` into its SHA-256 and format;
+/// `None` for any other path.
+pub(crate) fn asset_path(path: &str) -> Option<(Sha256, AssetFormat)> {
+    let name = path.strip_prefix("assets/")?;
+    if name.contains('/') {
+        return None;
+    }
+    let (hex, ext) = name.rsplit_once('.')?;
+    let sha = Sha256::from_hex(hex)?;
+    let format = AssetFormat::from_ext(ext)?;
+    Some((sha, format))
+}
 
 /// The longest path inside a library (doc 05 §2.1's bound for paths inside a project).
 const MAX_PATH: usize = 1024;
@@ -399,6 +414,18 @@ mod tests {
             ShardKey::of(Kind::Manufacturer, ITEM).file(7),
             "manufacturers.7.jsonl"
         );
+        let hex = "ab".repeat(32);
+        assert_eq!(
+            asset_path(&format!("assets/{hex}.pdf")),
+            Some((Sha256([0xab; 32]), AssetFormat::Pdf))
+        );
+        assert_eq!(
+            asset_path(&format!("assets/{hex}.jpg")),
+            Some((Sha256([0xab; 32]), AssetFormat::Jpeg))
+        );
+        assert_eq!(asset_path(&format!("assets/{}.pdf", hex.to_uppercase())), None);
+        assert_eq!(asset_path("assets/readme.txt"), None);
+        assert_eq!(asset_path(&format!("assets/sub/{hex}.pdf")), None);
     }
 
     #[test]

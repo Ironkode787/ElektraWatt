@@ -138,7 +138,7 @@ company-std.ewlib/                 # example name; content is UUID-named
   manufacturers.jsonl                # manufacturer master records
   fndefs/<xx>.jsonl                  # 256 shards by last id byte, as projects
   symbols/<xx>.jsonl  parts/<xx>.jsonl  macros/<xx>.jsonl  forms/<xx>.jsonl
-  assets/<sha256>.svg|png            # previews, logos, part images whose licence allows storage
+  assets/<sha256>.pdf|png|jpg|svg    # part documents (PDF, PNG, JPEG) and images, content-addressed
   REUSE.toml  LICENSES/              # per-path licences (NFR-LIC-01)
 ```
 
@@ -160,9 +160,16 @@ question 1).
 `ew-library` opens the four tiers (system: the
 compiled-in libraries of §2.1 and `content/libraries/*.ewlib`; community; company, from the settings' paths and a
 repeatable `--company`; user). The `.ewlib` reader applies the project loader's limits and reads only the files `library.json` lists; a records
-file of the directory that it does not list is a note of the library, which `ew lib list` prints. The writer writes the shards
-first and `library.json` last; a library lock follows [05](05-project-format-and-persistence.md) §7.4: a live lock is
-`Locked`, a stale one `Stale`, taken over only on explicit confirmation. The per-user SQLite FTS5 index lives in the
+file of the directory that it does not list is a note of the library, which `ew lib list` prints. The writer writes new
+content-addressed part document files (`assets/<sha256>.pdf|png|jpg`) first, then the changed shards and `library.json`
+last; a library lock follows [05](05-project-format-and-persistence.md) §7.4: a live lock is
+`Locked`, a stale one `Stale`, taken over only on explicit confirmation. `Registry::write_with_files` checks every file
+by content (`ew_schema::sniff`) and byte limit (64 MiB for PDF, 16 MiB for PNG and JPEG) before locking, fetches any
+document file a part names that the target lacks from any installed library (so `Registry::write` carries files along
+when a part is copied between libraries), and deletes a document file after `library.json` commits once no record line
+in that library mentions its hash (`sha256_mentions`). `Registry::document(sha256)` reads a document from any installed
+library in tier order and verifies both the manifest entry and the file's bytes against `sha256`. A project copy keeps
+only the reference (`Part.documents`), never the file bytes. The per-user SQLite FTS5 index lives in the
 cache directory. A session opens the tiers at its first library use and falls back to the compiled-in libraries,
 saying why, when they cannot be opened. `ew lib list|search|index --rebuild|create` drive it from the command line.
 

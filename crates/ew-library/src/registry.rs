@@ -9,16 +9,17 @@ use std::sync::{Arc, Mutex};
 
 use ew_format::{FileHash, Limits};
 use ew_ids::Uuid;
-use ew_schema::{Kind, LibDocument, LibRef, semver_core};
+use ew_schema::{AssetFormat, AssetRef, Kind, LibDocument, LibRef, Sha256, semver_core, sha256_mentions};
 use rusqlite::Transaction;
 use serde_json::Value;
 
+use crate::document::{DocumentError, DocumentFile, check_document, document_limit};
 use crate::index::{INDEX_FILE, Index, IndexState, LibState, MfrText, texts};
 use crate::lock::{self, LockPolicy};
 use crate::manifest::{LibManifest, MANIFEST};
 use crate::record::{
-    Entry, Parsed, PathRole, ShardKey, classify, identity, join, parse_records, read_file, record_line,
-    records_file,
+    ASSETS_DIR, Entry, Parsed, PathRole, ShardKey, asset_path, classify, identity, join, parse_records,
+    read_file, record_line, records_file,
 };
 use crate::search::{ItemHit, ItemQuery, PartHit, PartQuery};
 use crate::{FormatError, LibraryError, LibraryTiers, Tier};
@@ -1002,18 +1003,95 @@ impl Registry {
         Ok(())
     }
 
-    /// Writes documents into a writable library: under the library's lock, every changed shard as a
-    /// new file, then `library.json` with the next generation, last; then the files the old manifest named and the
-    /// new one does not, and leftovers of an interrupted write, are removed. Each document's `library_id` must be
-    /// the library's; its copy ID and hash are recomputed. A document of other content under a version the library
-    /// holds is [`LibraryError::Immutable`], one under a version older than the one held [`LibraryError::Downgrade`],
-    /// and nothing is written. Lines of a rewritten shard that this reader cannot type are kept as they are; such a
-    /// line for an item being written refuses the write ([`LibraryError::Format`]), as it may be a newer record this
-    /// reader would lose.
+    /// Reads a content-addressed part document (`assets/<sha256>.pdf|png|jpg`) by its SHA-256 from any installed
+    /// library in tier order, checking both the manifest entry and the file's actual bytes against `sha256`.
+    ///
+    /// # Errors
+    ///
+    /// - [`LibraryError::NotFound`] when no installed library lists a document file for `sha256`.
+    /// - [`LibraryError::Format`] (`FormatError::Damaged`) when the file is unreadable, exceeds its format's byte
+    ///   limit, is a link, or its bytes do not match `sha256`.
+    pub fn document(&self, sha256: &Sha256) -> Result<(AssetFormat, Vec<u8>), LibraryError> {
+        for lib in &self.libs {
+            let Some(manifest) = &lib.manifest else {
+                continue;
+            };
+            let found = manifest.files.iter().find_map(|(path, hash)| {
+                let (path_sha, format) = asset_path(path)?;
+                (path_sha == *sha256 && format.is_document()).then_some((path.as_str(), *hash, format))
+            });
+            let Some((path, manifest_hash, format)) = found else {
+                continue;
+            };
+            if manifest_hash != sha256.0 {
+                return Err(LibraryError::Format(FormatError::Damaged(format!(
+                    "{path}: its hash in library.json does not match its file name ({sha256})"
+                ))));
+            }
+            let max_bytes = document_limit(format).unwrap_or(0) as u64;
+            let bytes = match (lib.dir(), lib.compiled) {
+                (Some(dir), _) => read_file(dir, path, max_bytes)
+                    .map_err(|m| LibraryError::Format(FormatError::Damaged(m)))?,
+                (None, Some(files)) => files
+                    .iter()
+                    .find(|(p, _)| *p == path)
+                    .map(|(_, text)| text.as_bytes().to_vec())
+                    .ok_or_else(|| {
+                        LibraryError::Format(FormatError::Damaged(format!("{path}: not compiled in")))
+                    })?,
+                (None, None) => {
+                    return Err(LibraryError::Format(FormatError::Damaged(format!(
+                        "{path}: the library has no directory"
+                    ))));
+                }
+            };
+            if !FileHash::Sha256(sha256.0).matches(&bytes) {
+                return Err(LibraryError::Format(FormatError::Damaged(format!(
+                    "{path}: file bytes do not match its SHA-256 hash ({sha256})"
+                ))));
+            }
+            return Ok((format, bytes));
+        }
+        Err(LibraryError::NotFound)
+    }
+
+    /// Writes documents into a writable library without new file payloads: any document file named by a part that
+    /// the target library lacks is fetched from any installed library. See [`Registry::write_with_files`].
     pub fn write(&mut self, library: Uuid, docs: &[LibDocument]) -> Result<WriteReport, LibraryError> {
+        self.write_with_files(library, docs, &[])
+    }
+
+    /// Writes documents and any accompanying part document files into a writable library: under the library's lock,
+    /// new asset files (`assets/<sha256>.<ext>`) first, then every changed shard as a new file, then `library.json`
+    /// with the next generation, last; after the manifest commits, replaced shards, document files no record line
+    /// names any more, and leftovers of an interrupted write are removed.
+    ///
+    /// Every file in `files` is checked by content (PDF, PNG or JPEG) and byte limit (64 MiB for PDF, 16 MiB for
+    /// PNG/JPEG) before anything is locked or written. A document file named by a part that the target library lacks
+    /// is taken from `files`, else fetched from any installed library ([`Registry::document`]).
+    ///
+    /// Each document's `library_id` must be the library's; its copy ID and hash are recomputed. A document of other
+    /// content under a version the library holds is [`LibraryError::Immutable`], one under a version older than the
+    /// one held [`LibraryError::Downgrade`], and nothing is written. Lines of a rewritten shard that this reader
+    /// cannot type are kept as they are; such a line for an item being written refuses the write
+    /// ([`LibraryError::Format`]), as it may be a newer record this reader would lose.
+    pub fn write_with_files(
+        &mut self,
+        library: Uuid,
+        docs: &[LibDocument],
+        files: &[DocumentFile<'_>],
+    ) -> Result<WriteReport, LibraryError> {
         let (i, dir) = self.writable(library)?;
-        // The new lines by shard, checked before anything is locked or read.
+        // Validate every provided document file before anything is locked or written.
+        let mut provided: BTreeMap<Sha256, (AssetRef, &[u8])> = BTreeMap::new();
+        for file in files {
+            let asset = check_document(file.name, file.bytes)
+                .map_err(|e| LibraryError::Format(FormatError::Damaged(e.to_string())))?;
+            provided.insert(asset.sha256, (asset, file.bytes));
+        }
+        // The new lines by shard and the document assets they name, checked before anything is locked or read.
         let mut incoming: Incoming = BTreeMap::new();
+        let mut needed_assets: BTreeMap<Sha256, AssetRef> = BTreeMap::new();
         for doc in docs {
             let kind = doc.kind().ok_or(LibraryError::Format(FormatError::UnknownKind))?;
             let (lib_id, item, version) =
@@ -1031,19 +1109,46 @@ impl Registry {
                     error: Box::new(error),
                 })
             })?;
+            if let LibDocument::Part(copy) = doc {
+                for part_doc in &copy.item.documents {
+                    if let Some(asset) = part_doc.file {
+                        if !asset.format.is_document() {
+                            return Err(LibraryError::Format(FormatError::Damaged(
+                                DocumentError::UnsupportedFormat {
+                                    name: part_doc.title.clone(),
+                                }
+                                .to_string(),
+                            )));
+                        }
+                        if let Some(prev) = needed_assets.get(&asset.sha256)
+                            && prev.format != asset.format
+                        {
+                            return Err(LibraryError::Format(FormatError::Damaged(format!(
+                                "{}: format {} disagrees with {} for {}",
+                                part_doc.title,
+                                asset.format.name(),
+                                prev.format.name(),
+                                asset.sha256
+                            ))));
+                        }
+                        needed_assets.insert(asset.sha256, asset);
+                    }
+                }
+            }
             let line = record_line(doc).map_err(|m| LibraryError::Format(FormatError::Record(m)))?;
             let shard = incoming.entry(ShardKey::of(kind, item)).or_default();
             if shard.insert(item, Some((version, line))).is_some() {
                 return Err(LibraryError::Format(FormatError::Twice(item)));
             }
         }
-        self.write_lines(i, &dir, incoming)
+        self.write_lines(i, &dir, incoming, &provided, &needed_assets)
     }
 
     /// Takes items of kind `kind` out of a writable library, all or nothing, as [`Registry::write`] writes: under the
     /// library's lock each shard that held one as a new file without it, then `library.json` with the next
-    /// generation, last. An item the library does not hold is not in the report's `deleted`; a line of one that this
-    /// reader cannot type refuses the removal ([`LibraryError::Format`]), as it may be a newer record.
+    /// generation, last; any document file that no record line names any more is removed after the manifest commits.
+    /// An item the library does not hold is not in the report's `deleted`; a line of one that this reader cannot
+    /// type refuses the removal ([`LibraryError::Format`]), as it may be a newer record.
     pub fn remove(&mut self, library: Uuid, kind: Kind, items: &[Uuid]) -> Result<WriteReport, LibraryError> {
         let (i, dir) = self.writable(library)?;
         let mut incoming: Incoming = BTreeMap::new();
@@ -1053,7 +1158,7 @@ impl Registry {
                 .or_default()
                 .insert(*item, None);
         }
-        self.write_lines(i, &dir, incoming)
+        self.write_lines(i, &dir, incoming, &BTreeMap::new(), &BTreeMap::new())
     }
 
     /// The index and the directory of writable library `library`.
@@ -1070,12 +1175,19 @@ impl Registry {
         Ok((i, dir))
     }
 
-    /// [`Registry::write`]'s and [`Registry::remove`]'s step under the library's lock.
-    fn write_lines(&mut self, i: usize, dir: &Path, incoming: Incoming) -> Result<WriteReport, LibraryError> {
+    /// [`Registry::write_with_files`]'s and [`Registry::remove`]'s step under the library's lock.
+    fn write_lines(
+        &mut self,
+        i: usize,
+        dir: &Path,
+        incoming: Incoming,
+        provided: &BTreeMap<Sha256, (AssetRef, &[u8])>,
+        needed_assets: &BTreeMap<Sha256, AssetRef>,
+    ) -> Result<WriteReport, LibraryError> {
         let dir = dir.to_path_buf();
         lock::acquire(&dir, &self.me, &LockPolicy::default())?;
         self.held_locks.insert(dir.clone());
-        let result = self.write_locked(i, &dir, incoming);
+        let result = self.write_locked(i, &dir, incoming, provided, needed_assets);
         let _ = lock::release(&dir, &self.me);
         self.held_locks.remove(&dir);
         result
@@ -1086,6 +1198,8 @@ impl Registry {
         i: usize,
         dir: &Path,
         incoming: Incoming,
+        provided: &BTreeMap<Sha256, (AssetRef, &[u8])>,
+        needed_assets: &BTreeMap<Sha256, AssetRef>,
     ) -> Result<WriteReport, LibraryError> {
         // The manifest on disk now, not the one of the open: another writer may have written since.
         let base =
@@ -1100,8 +1214,9 @@ impl Registry {
             ..WriteReport::default()
         };
         let generation = base.generation + 1;
-        let mut new_files: Vec<(String, Vec<u8>)> = Vec::new();
+        let mut new_shard_files: Vec<(String, Vec<u8>)> = Vec::new();
         let mut replaced: Vec<String> = Vec::new();
+        let mut lost_hashes: BTreeSet<Sha256> = BTreeSet::new();
         for (key, items) in &incoming {
             let mut lines: BTreeMap<Uuid, (String, String)> = BTreeMap::new();
             let mut kept: Vec<String> = Vec::new();
@@ -1121,7 +1236,10 @@ impl Registry {
             for (item, change) in items {
                 // An item taken out (`Registry::remove`).
                 let Some((version, line)) = change else {
-                    if lines.remove(item).is_some() {
+                    if let Some((_, old_line)) = lines.remove(item) {
+                        if key.kind == Kind::Part {
+                            sha256_mentions(old_line.as_bytes(), &mut lost_hashes);
+                        }
                         report.deleted.push(*item);
                         changed = true;
                     }
@@ -1147,7 +1265,16 @@ impl Registry {
                             held: v.clone(),
                         });
                     }
-                    Some(_) => {
+                    Some((_, old_line)) => {
+                        if key.kind == Kind::Part {
+                            let mut old_mentions = BTreeSet::new();
+                            let mut new_mentions = BTreeSet::new();
+                            sha256_mentions(old_line.as_bytes(), &mut old_mentions);
+                            sha256_mentions(line.as_bytes(), &mut new_mentions);
+                            for h in old_mentions.difference(&new_mentions) {
+                                lost_hashes.insert(*h);
+                            }
+                        }
                         report.updated.push(*item);
                         changed = true;
                     }
@@ -1162,7 +1289,7 @@ impl Registry {
                 let mut all: Vec<(Uuid, String)> = lines.into_iter().map(|(id, (_, l))| (id, l)).collect();
                 all.extend(kept.into_iter().map(|l| (kept_line_id(&l), l)));
                 let bytes = records_file(all.iter().map(|(id, l)| (*id, l.as_str())));
-                new_files.push((key.file(generation), bytes));
+                new_shard_files.push((key.file(generation), bytes));
                 replaced.extend(shards.get(key).into_iter().flatten().cloned());
             }
         }
@@ -1174,10 +1301,98 @@ impl Registry {
         ] {
             v.sort();
         }
-        if new_files.is_empty() {
+        // Resolve every document asset named by incoming parts that the target library lacks: first from `provided`,
+        // else from any installed library (`Registry::document`).
+        let mut new_asset_files: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+        for (sha, asset_ref) in needed_assets {
+            let rel = asset_ref.path();
+            if base.files.get(&rel) == Some(&sha.0) {
+                continue;
+            }
+            if let Some((prov_ref, bytes)) = provided.get(sha) {
+                if prov_ref.format != asset_ref.format {
+                    return Err(LibraryError::Format(FormatError::Damaged(format!(
+                        "{rel}: file content is {}, not {}",
+                        prov_ref.format.name(),
+                        asset_ref.format.name()
+                    ))));
+                }
+                new_asset_files.insert(rel, bytes.to_vec());
+            } else {
+                match self.document(sha) {
+                    Ok((fmt, bytes)) => {
+                        if fmt != asset_ref.format {
+                            return Err(LibraryError::Format(FormatError::Damaged(format!(
+                                "{rel}: installed copy is {}, not {}",
+                                fmt.name(),
+                                asset_ref.format.name()
+                            ))));
+                        }
+                        new_asset_files.insert(rel, bytes);
+                    }
+                    Err(LibraryError::NotFound) => {}
+                    Err(e) => return Err(e),
+                }
+            }
+        }
+        // Only when a changed or deleted part line lost a hash do we scan the library's record shards to drop
+        // document files that no remaining line mentions.
+        let mut dropped_assets: Vec<String> = Vec::new();
+        if !lost_hashes.is_empty() {
+            let candidates: Vec<(String, Sha256)> = base
+                .files
+                .keys()
+                .filter_map(|path| {
+                    let (sha, fmt) = asset_path(path)?;
+                    (fmt.is_document() && lost_hashes.contains(&sha) && !new_asset_files.contains_key(path))
+                        .then(|| (path.clone(), sha))
+                })
+                .collect();
+            if !candidates.is_empty() {
+                let mut mentioned: BTreeSet<Sha256> = BTreeSet::new();
+                for (_, bytes) in &new_shard_files {
+                    sha256_mentions(bytes, &mut mentioned);
+                }
+                let mut scan_ok = true;
+                for path in base.files.keys() {
+                    if replaced.contains(path) || !matches!(classify(path), Ok(PathRole::Records(_))) {
+                        continue;
+                    }
+                    match read_file(dir, path, self.limits.max_file_bytes) {
+                        Ok(bytes) => sha256_mentions(&bytes, &mut mentioned),
+                        Err(_) => {
+                            // Conservatively keep assets if an untouched shard cannot be read.
+                            scan_ok = false;
+                            break;
+                        }
+                    }
+                }
+                if scan_ok {
+                    for (path, sha) in candidates {
+                        if !mentioned.contains(&sha) {
+                            dropped_assets.push(path);
+                        }
+                    }
+                }
+            }
+        }
+        if new_shard_files.is_empty() && new_asset_files.is_empty() && dropped_assets.is_empty() {
             return Ok(report);
         }
-        for (path, bytes) in &new_files {
+        // Crash-safe write order:
+        // 1. New content-addressed asset files (`assets/<sha256>.<ext>`), atomically replaced.
+        // 2. New generation-stamped record shards (`parts/<xx>.<g+1>.jsonl`, etc.), atomically replaced.
+        // 3. `library.json` staged, synced and atomically renamed last (the single commit point).
+        // 4. Unreferenced shards, dropped document files and crash leftovers removed only after commit.
+        for (path, bytes) in &new_asset_files {
+            let full = join(dir, path);
+            if let Some(parent) = full.parent() {
+                std::fs::create_dir_all(parent).map_err(io)?;
+            }
+            write_replacing(&full, bytes).map_err(io)?;
+            report.written.push(path.clone());
+        }
+        for (path, bytes) in &new_shard_files {
             let full = join(dir, path);
             if let Some(parent) = full.parent() {
                 std::fs::create_dir_all(parent).map_err(io)?;
@@ -1190,7 +1405,13 @@ impl Registry {
         for p in &replaced {
             manifest.files.remove(p);
         }
-        for (path, bytes) in &new_files {
+        for p in &dropped_assets {
+            manifest.files.remove(p);
+        }
+        for (path, bytes) in &new_asset_files {
+            manifest.files.insert(path.clone(), ew_format::sha256(bytes));
+        }
+        for (path, bytes) in &new_shard_files {
             manifest.files.insert(path.clone(), ew_format::sha256(bytes));
         }
         let manifest_path = dir.join(MANIFEST);
@@ -1217,8 +1438,8 @@ impl Registry {
         Ok(report)
     }
 
-    /// Removes the files `old` named and `new` does not, and the records and temporary files no manifest names
-    /// (an interrupted write's leftovers); never another file.
+    /// Removes the files `old` named and `new` does not, and the records, unreferenced document files and temporary
+    /// files no manifest names (an interrupted write's leftovers); never another file.
     fn remove_unreferenced(&self, dir: &Path, old: &LibManifest, new: &LibManifest) -> Vec<String> {
         let mut gone: BTreeSet<String> = old
             .files
@@ -1237,7 +1458,9 @@ impl Registry {
                 }
                 let name = e.file_name().to_string_lossy().into_owned();
                 let rel = rel_dir.map_or_else(|| name.clone(), |d| format!("{d}/{name}"));
-                let leftover = name.contains(".tmp-") || matches!(classify(&rel), Ok(PathRole::Records(_)));
+                let leftover = name.contains(".tmp-")
+                    || matches!(classify(&rel), Ok(PathRole::Records(_)))
+                    || asset_path(&rel).is_some_and(|(_, fmt)| fmt.is_document());
                 if leftover && !new.files.contains_key(&rel) && rel != MANIFEST {
                     gone.insert(rel);
                 }
@@ -1247,12 +1470,14 @@ impl Registry {
         for (d, _) in crate::record::kind_dirs() {
             scan(Some(d));
         }
+        scan(Some(ASSETS_DIR));
         let mut removed = Vec::new();
         for rel in gone {
             if classify(&rel).is_ok() && std::fs::remove_file(join(dir, &rel)).is_ok() {
                 removed.push(rel);
             }
         }
+        let _ = std::fs::remove_dir(dir.join(ASSETS_DIR));
         removed
     }
 

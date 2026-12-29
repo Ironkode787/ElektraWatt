@@ -9,9 +9,10 @@
 //!   (`<data dir>/libraries`). System and community libraries refuse writes ([`LibraryError::ReadOnly`]).
 //! - **The `.ewlib` directory** (doc 07 §2.2): `library.json` ([`LibManifest`]) written last, records in
 //!   `parts/<xx>.<generation>.jsonl`, `symbols/`, `fndefs/`, `forms/`, `macros/` and
-//!   `manufacturers.<generation>.jsonl`, one canonical line per item sorted by item ID. Reading follows the project
-//!   loader: the limits of doc 05 §3.6, regular files only, no links followed, the manifest's hashes checked; what
-//!   fails is skipped with a finding.
+//!   `manufacturers.<generation>.jsonl`, one canonical line per item sorted by item ID, and content-addressed part
+//!   documents under `assets/<sha256>.pdf|png|jpg` written before `library.json` ([`Registry::write_with_files`])
+//!   and hash-verified on read ([`Registry::document`]). Reading follows the project loader: the limits of doc 05
+//!   §3.6, regular files only, no links followed, the manifest's hashes checked; what fails is skipped with a finding.
 //! - **The lock** ([`lock`]): `library.lock` with the project lock's record and stale rule; a stale lock is taken
 //!   over only after the user confirmed ([`Registry::take_over_stale`]).
 //! - **The index**: one SQLite file per user in the cache directory ([`INDEX_FILE`]), never on a share, never
@@ -23,6 +24,7 @@
 
 #![forbid(unsafe_code)]
 
+mod document;
 mod error;
 mod index;
 pub mod lock;
@@ -34,6 +36,7 @@ pub mod starter;
 mod starter_parts;
 mod tiers;
 
+pub use document::{DocumentError, DocumentFile, check_document};
 pub use error::{FormatError, LibraryError};
 pub use index::{INDEX_FILE, IndexState};
 pub use lock::LockPolicy;
