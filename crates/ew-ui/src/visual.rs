@@ -309,7 +309,7 @@ impl Platform for VisualPlatform {
             Prompt::Folder => Pick::Path(self.base.clone()),
             Prompt::SavePlcExchange(extension) => Pick::Path(self.base.join(format!("plc.{extension}"))),
             Prompt::OpenQet
-            | Prompt::OpenPartsTable
+            | Prompt::OpenPartsFile
             | Prompt::OpenImage
             | Prompt::OpenFont
             | Prompt::OpenOutline
@@ -326,7 +326,7 @@ impl Platform for VisualPlatform {
                 self.answer.take().map_or(Pick::Cancelled, Pick::Path)
             }
             Prompt::OpenQet
-            | Prompt::OpenPartsTable
+            | Prompt::OpenPartsFile
             | Prompt::OpenImage
             | Prompt::OpenFont
             | Prompt::OpenOutline

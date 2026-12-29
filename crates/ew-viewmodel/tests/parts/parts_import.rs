@@ -256,13 +256,82 @@ fn the_window_asks_for_the_file_and_headless_needs_the_parameter() {
     done(&mut gui, "parts.import", json!({}));
     let prompt = gui.take_prompt().expect("a prompt for the window");
     assert_eq!(prompt.action, "parts.import");
-    assert_eq!(prompt.prompt, Prompt::OpenPartsTable);
+    assert_eq!(prompt.prompt, Prompt::OpenPartsFile);
     assert_eq!(prompt.param, "path");
     // On the Symbols shelf Import… asks for a symbol file.
     done(&mut gui, "parts.find", json!({"shelf": "symbols"}));
     done(&mut gui, "parts.import", json!({}));
     let prompt = gui.take_prompt().expect("a prompt for the window");
     assert_eq!(prompt.prompt, Prompt::OpenSymbol);
+    gui.shutdown();
+}
+
+/// The first filter of Import… in Parts lists every extension `parts.import` takes, and every extension it offers is
+/// accepted by the action as a known kind (not refused with the wrong-kind message).
+#[test]
+fn parts_import_dialog_filters_match_the_action() {
+    let tmp = Tmp::new("parts-prompt-filters");
+    let mut gui = ShellModel::new(Mode::Gui, ShellConfig::in_dir(&tmp.0.join("config"), VERSION));
+    done(&mut gui, "parts.open", json!({}));
+    done(&mut gui, "parts.import", json!({}));
+    let prompt = gui.take_prompt().expect("a prompt for the window");
+    let spec = prompt.prompt.spec();
+    let (all_name, all_exts) = spec.filters.first().expect("at least one filter");
+    assert!(
+        !all_name.is_empty(),
+        "the first filter has a name in the window's language"
+    );
+    let mut expected: Vec<&str> = vec!["csv", "xlsx", "dxf"];
+    for (ext, _) in ew_viewmodel::shell::EplanKind::EXTENSIONS {
+        if !expected.contains(&ext) {
+            expected.push(ext);
+        }
+    }
+    for ext in ew_viewmodel::shell::symbol_document::FILE_EXTENSIONS {
+        if !expected.contains(&ext) {
+            expected.push(ext);
+        }
+    }
+    for ext in &expected {
+        assert!(
+            all_exts.contains(ext),
+            "expected extension `{ext}` in first filter {all_exts:?}"
+        );
+    }
+    // Subsequent filters cover every kind separately.
+    let later_exts: Vec<&str> = spec.filters[1..]
+        .iter()
+        .flat_map(|(_, exts)| exts.iter().copied())
+        .collect();
+    assert!(!later_exts.is_empty(), "one filter per kind after the first");
+    for ext in &expected {
+        assert!(
+            later_exts.contains(ext),
+            "expected extension `{ext}` in a per-kind filter: {:?}",
+            &spec.filters[1..]
+        );
+    }
+    // Every extension the first filter offers is taken by the action (never refused as an unknown file kind).
+    let wrong_kind = match gui.dispatch(
+        "parts.import",
+        &json!({"path": tmp.0.join("unknown.zzz").to_string_lossy()}),
+    ) {
+        Outcome::Refused { reason } => reason,
+        other => panic!("expected refusal for unknown extension, got {other:?}"),
+    };
+    for ext in all_exts {
+        let file = tmp.0.join(format!("sample.{ext}"));
+        let out = gui.dispatch(
+            "parts.import",
+            &json!({"path": file.to_string_lossy(), "terms": true}),
+        );
+        if let Outcome::Refused { reason } = out {
+            assert_ne!(
+                reason, wrong_kind,
+                "extension `{ext}` from the first filter was refused as an unknown file kind"
+            );
+        }
+    }
     gui.shutdown();
 }
 

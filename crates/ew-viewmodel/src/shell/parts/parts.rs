@@ -230,6 +230,8 @@ pub fn row_chip(status: &SetStatus) -> &'static str {
     })
 }
 
+use crate::shell::imports::{PartsImportKind, parts_import_kind};
+
 impl Area<State> {
     /// The EPLAN report's column mapping card while it is open.
     pub fn parts_map(&self) -> Option<&PartsMap> {
@@ -277,14 +279,12 @@ impl Area<State> {
                 .parts_place
                 .as_deref()
                 .is_some_and(|place| place.shelf_symbols);
-        let parts_too =
-            |e: &str| matches!(e, "csv" | "xlsx" | "dxf") || crate::shell::EplanKind::of(e).is_some();
-        let symbol = match extension.as_deref() {
-            Some(e) if crate::shell::symbol_document::FILE_EXTENSIONS.contains(&e) && !parts_too(e) => true,
-            Some("csv" | "xlsx") => false,
-            _ => drawing,
+        let kind = match extension.as_deref() {
+            Some(ext) => parts_import_kind(ext, drawing),
+            None if drawing => Some(PartsImportKind::Symbol),
+            None => None,
         };
-        if symbol {
+        if kind == Some(PartsImportKind::Symbol) {
             // A drawing in hand with changes not saved: the window asks Save symbol, Discard or Cancel first, as every
             // way in that replaces it does.
             if let Some(out) = self.in_hand_asks("parts.import", p) {
@@ -299,22 +299,17 @@ impl Area<State> {
         let path = match string_param(p, "path") {
             Err(e) => return e,
             Ok(Some(path)) => PathBuf::from(path),
-            Ok(None) => return self.need_path("parts.import", Prompt::OpenPartsTable, "path", p),
+            Ok(None) => return self.need_path("parts.import", Prompt::OpenPartsFile, "path", p),
         };
         let file = path
             .file_name()
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-        let extension = path
-            .extension()
-            .map(|e| e.to_string_lossy().to_ascii_lowercase())
-            .unwrap_or_default();
-        match extension.as_str() {
-            "csv" | "xlsx" => self.import_table(path, file, p),
-            "dxf" => self.act_parts_outline(p),
-            e if crate::shell::EplanKind::of(e).is_some_and(|k| k != crate::shell::EplanKind::Report) => {
-                self.import_eplan_parts(path, file, p)
-            }
-            _ => Outcome::refused(key!("reason-import-kind")),
+        match kind {
+            Some(PartsImportKind::Table) => self.import_table(path, file, p),
+            Some(PartsImportKind::Outline) => self.act_parts_outline(p),
+            Some(PartsImportKind::EplanParts) => self.import_eplan_parts(path, file, p),
+            Some(PartsImportKind::Symbol) => unreachable!("handled above"),
+            None => Outcome::refused(key!("reason-import-kind")),
         }
     }
 

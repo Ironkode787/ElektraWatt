@@ -232,3 +232,70 @@ pub(super) fn import_extensions() -> Vec<&'static str> {
         .chain(EplanKind::EXTENSIONS.iter().map(|(e, _)| *e))
         .collect()
 }
+
+/// What `parts.import` does with a file, decided by its extension and whether Parts stands on the drawing or the
+/// Symbols shelf.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(in crate::shell) enum PartsImportKind {
+    Table,
+    Outline,
+    EplanParts,
+    Symbol,
+}
+
+/// The spreadsheet extensions `parts.import` reads as a parts table.
+pub(in crate::shell) const PARTS_TABLE_EXTENSIONS: [&str; 2] = ["xlsx", "csv"];
+
+/// The drawing extension `parts.import` reads as a part's front outline.
+pub(in crate::shell) const PARTS_OUTLINE_EXTENSIONS: [&str; 1] = ["dxf"];
+
+/// The EPLAN extensions `parts.import` reads as parts (not reports, which go to the table reader).
+pub(in crate::shell) fn eplan_parts_extensions() -> Vec<&'static str> {
+    EplanKind::EXTENSIONS
+        .iter()
+        .filter(|(_, k)| *k != EplanKind::Report)
+        .map(|(e, _)| *e)
+        .collect()
+}
+
+/// Every extension `parts.import` takes, in filter order, with no duplicates. Both the file dialog and the action
+/// consult this list (via [`parts_import_kind`]) so they cannot disagree.
+pub(in crate::shell) fn parts_import_extensions() -> Vec<&'static str> {
+    let mut out = Vec::new();
+    for ext in PARTS_TABLE_EXTENSIONS
+        .into_iter()
+        .chain(PARTS_OUTLINE_EXTENSIONS)
+        .chain(eplan_parts_extensions())
+        .chain(super::symbol_document::FILE_EXTENSIONS)
+    {
+        if !out.contains(&ext) {
+            out.push(ext);
+        }
+    }
+    out
+}
+
+/// What `parts.import` does with a file of `ext` (any case). `drawing` is true on the symbol editor or the Symbols
+/// shelf, where a format read by both parts and symbols goes to the symbol editor.
+pub(in crate::shell) fn parts_import_kind(ext: &str, drawing: bool) -> Option<PartsImportKind> {
+    let ext = ext.to_ascii_lowercase();
+    if PARTS_TABLE_EXTENSIONS.contains(&ext.as_str()) {
+        Some(PartsImportKind::Table)
+    } else if PARTS_OUTLINE_EXTENSIONS.contains(&ext.as_str()) {
+        Some(if drawing {
+            PartsImportKind::Symbol
+        } else {
+            PartsImportKind::Outline
+        })
+    } else if EplanKind::of(&ext).is_some_and(|k| k != EplanKind::Report) {
+        Some(if drawing {
+            PartsImportKind::Symbol
+        } else {
+            PartsImportKind::EplanParts
+        })
+    } else if super::symbol_document::FILE_EXTENSIONS.contains(&ext.as_str()) {
+        Some(PartsImportKind::Symbol)
+    } else {
+        None
+    }
+}

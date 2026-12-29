@@ -14,3 +14,5 @@ When a release branch is cut, `docs/release-notes/<X.Y.Z>.md` is written from th
 (`## In short`, at most 30 one-line bullets for a draughtsman: docs/release/README.md, section 3), and the lines go
 from this file on both branches. From then on a fix to a candidate writes its line in `<X.Y.Z>.md`, and every other
 change here.
+
+- `behaviour-change`: Import… in Parts now offers all file types it reads (CSV, XLSX, DXF, EPLAN parts files and symbol files) in the file dialog, first together as Parts files and then per kind.

@@ -24,8 +24,9 @@ pub enum Prompt {
     SaveDxf,
     /// An existing QElectroTech project file (Import).
     OpenQet,
-    /// An existing parts table, `parts.csv` (Import, Parts table).
-    OpenPartsTable,
+    /// An existing parts file: a CSV or XLSX table, a DXF outline, an EPLAN parts file or a symbol file (Import… in
+    /// Parts).
+    OpenPartsFile,
     /// An image file the asset store accepts: SVG, PNG or JPEG (Insert, Image).
     OpenImage,
     /// A font file of one typeface, TTF or OTF (Text styles' Choose a font file…).
@@ -112,12 +113,27 @@ impl Prompt {
                 None,
                 vec![filter("QElectroTech", &["qet"])],
             ),
-            Prompt::OpenPartsTable => (
-                title(key!("prompt-open-parts-title")),
-                PickKind::File,
-                None,
-                vec![filter("CSV", &["csv"])],
-            ),
+            Prompt::OpenPartsFile => {
+                let mut filters = vec![filter(
+                    strings::text(key!("prompt-parts-filter")),
+                    &super::imports::parts_import_extensions(),
+                )];
+                for ext in super::imports::PARTS_TABLE_EXTENSIONS {
+                    filters.push(filter(&ext.to_ascii_uppercase(), &[ext]));
+                }
+                filters.push(filter("DXF", &super::imports::PARTS_OUTLINE_EXTENSIONS));
+                filters.push(filter("EPLAN", &super::imports::eplan_parts_extensions()));
+                filters.push(filter(
+                    strings::text(key!("prompt-symbol-filter")),
+                    &super::symbol_document::FILE_EXTENSIONS,
+                ));
+                (
+                    title(key!("prompt-open-parts-title")),
+                    PickKind::File,
+                    None,
+                    filters,
+                )
+            }
             Prompt::OpenImage => (
                 title(key!("prompt-open-image-title")),
                 PickKind::File,
