@@ -18,12 +18,7 @@ yanked = "deny"
 # "Unmaintained" advisories fail for crates the workspace depends on directly. Each one needs an owner
 # decision within 90 days (replace, vendor with an owner, or a dated `ignore` entry with a reason).
 unmaintained = "workspace"
-ignore = [
-    # zbus 5.13.2 stops reading when a peer on the bus sends a header field it does not know. The fix is in
-    # zbus 6.9.0 alone, and accesskit_unix 0.23 and ashpd 0.13 hold zbus 5. On a desktop it costs the screen
-    # reader's connection and the print portal until a restart, and only on Linux.
-    "RUSTSEC-2026-0724", # no fixed zbus 5; owner the release manager; expires 2027-03-20
-]
+ignore = []
 
 [licenses]
 # The NFR-LIC-04 allowlist (shared by ADR-0023 and ADR-0024). Native Windows clipboard now reaches

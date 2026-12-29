@@ -24,3 +24,4 @@ change here.
 - `behaviour-change`: every action and submenu row of the ElektraWatt menu now shows an icon (switches keep their check and show no icon), and entries of the same menu no longer share an icon.
 - `behaviour-change`: every entry of the ElektraWatt menu that does something or opens a submenu now has an icon.
 - format-variant: part documents and as_read.documents: a part's documents (`title`, `kind`, and either a content-addressed `file` or a `url`) and the documents read from a maker's file (`name`, `sha256`), optional and absent when empty; an older project or library opens unchanged and keeps them in `extra`.
+- `dependency`: `zbus` 5.13.2 becomes 5.19.2 and `zvariant` 5.15.1 becomes 5.15.2, on Linux alone. They mend three advisories (RUSTSEC-2026-0724, -0740 and -0741): a message on the bus could end the connection of the screen reader and the print dialog, or use up memory. The waiver for the first is gone, and so is the known limit of 0.5.5 for it.
