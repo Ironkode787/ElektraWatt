@@ -827,8 +827,9 @@ fn paint_xref_diagram(painter: &egui::Painter, rect: egui::Rect, xref_text: &str
         theme::stroke(t.border_width, t.border_subtle),
         egui::StrokeKind::Inside,
     );
-    let sym = theme::stroke(1.5 * t.border_width, t.text_primary);
-    let wire = theme::stroke(t.border_width, t.text_secondary);
+    // The sheet is white in every theme, so its inks are the sheet's and not the theme's text colours.
+    let sym = theme::stroke(1.5 * t.border_width, t.canvas_measure);
+    let wire = theme::stroke(t.border_width, t.canvas_measure);
     let cy = rect.center().y - 6.0;
     let left_x = rect.left() + 26.0;
     // Coil box + vertical leads on the left.
@@ -841,7 +842,7 @@ fn paint_xref_diagram(painter: &egui::Painter, rect: egui::Rect, xref_text: &str
         egui::Align2::LEFT_CENTER,
         strings::text(key!("wizard-xref-coil")),
         theme::font(&t.type_small),
-        t.text_secondary.color32(),
+        t.canvas_measure.color32(),
     );
     // Dashed cross-reference arrow from coil area to contact on the right.
     let contact_x = rect.right() - 48.0;
@@ -872,7 +873,7 @@ fn paint_xref_diagram(painter: &egui::Painter, rect: egui::Rect, xref_text: &str
         egui::Align2::CENTER_TOP,
         xref_text,
         theme::font(&t.type_body),
-        t.accent.color32(),
+        t.canvas_selection.color32(),
     );
 }
 
