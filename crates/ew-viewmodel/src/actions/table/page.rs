@@ -112,14 +112,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // Use the frames of a template…: the frame's Properties row, and the palette.
     with_params(
         "template?:path",
-        act(
-            "frame.adopt",
-            Command,
-            Menu::Page,
-            &[],
-            writable,
-            slot(Menu::Page),
-            |s, p| s.lens_mut::<pages::State>().act_frame_adopt(p),
+        with_icon(
+            "template",
+            act(
+                "frame.adopt",
+                Command,
+                Menu::Page,
+                &[],
+                writable,
+                slot(Menu::Page),
+                |s, p| s.lens_mut::<pages::State>().act_frame_adopt(p),
+            ),
         ),
     ),
     with_params(
@@ -182,7 +185,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // Move the legend to its own page: an older legend box becomes its layout's legend page (doc 12 §5.4); in Page ▸
     // Order and the legend's context menu, no button.
     with_icon(
-        "file-arrow-right",
+        "table-export",
         act(
             "report_block.legend_to_page",
             Command,
@@ -264,50 +267,62 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             }),
         ),
     ),
-    act(
-        "page.next",
-        View,
-        Menu::Page,
-        &["Page Down"],
-        has_next,
-        grp(Group::Go),
-        |s, _| {
-            let next = s.page_index() + 1;
-            s.walk(next)
-        },
+    with_icon(
+        "chevron-right",
+        act(
+            "page.next",
+            View,
+            Menu::Page,
+            &["Page Down"],
+            has_next,
+            grp(Group::Go),
+            |s, _| {
+                let next = s.page_index() + 1;
+                s.walk(next)
+            },
+        ),
     ),
-    act(
-        "page.previous",
-        View,
-        Menu::Page,
-        &["Page Up"],
-        has_previous,
-        grp(Group::Go),
-        |s, _| {
-            let previous = s.page_index().saturating_sub(1);
-            s.walk(previous)
-        },
+    with_icon(
+        "chevron-left",
+        act(
+            "page.previous",
+            View,
+            Menu::Page,
+            &["Page Up"],
+            has_previous,
+            grp(Group::Go),
+            |s, _| {
+                let previous = s.page_index().saturating_sub(1);
+                s.walk(previous)
+            },
+        ),
     ),
-    act(
-        "page.first",
-        View,
-        Menu::Page,
-        &[],
-        has_pages,
-        grp(Group::Go),
-        |s, _| s.walk(0),
+    with_icon(
+        "chevrons-left",
+        act(
+            "page.first",
+            View,
+            Menu::Page,
+            &[],
+            has_pages,
+            grp(Group::Go),
+            |s, _| s.walk(0),
+        ),
     ),
-    act(
-        "page.last",
-        View,
-        Menu::Page,
-        &[],
-        has_pages,
-        grp(Group::Go),
-        |s, _| {
-            let last = s.page_count().saturating_sub(1);
-            s.walk(last)
-        },
+    with_icon(
+        "chevrons-right",
+        act(
+            "page.last",
+            View,
+            Menu::Page,
+            &[],
+            has_pages,
+            grp(Group::Go),
+            |s, _| {
+                let last = s.page_count().saturating_sub(1);
+                s.walk(last)
+            },
+        ),
     ),
     with_params(
         "text?:text",
@@ -372,64 +387,79 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     )),
     keeps_banner(with_params(
         "group?:uint",
-        in_canvas(act(
-            "nav.next_link",
-            View,
-            Menu::Page,
-            &["Shift+F"],
-            has_pages,
-            grp(Group::Go),
-            |s, p| s.act_link_step(p, true),
+        in_canvas(with_icon(
+            "arrow-narrow-right",
+            act(
+                "nav.next_link",
+                View,
+                Menu::Page,
+                &["Shift+F"],
+                has_pages,
+                grp(Group::Go),
+                |s, p| s.act_link_step(p, true),
+            ),
         )),
     )),
     keeps_banner(with_params(
         "group?:uint",
-        in_canvas(act(
-            "nav.previous_link",
-            View,
-            Menu::Page,
-            &["Ctrl+Shift+F"],
-            has_pages,
-            grp(Group::Go),
-            |s, p| s.act_link_step(p, false),
+        in_canvas(with_icon(
+            "arrow-narrow-left",
+            act(
+                "nav.previous_link",
+                View,
+                Menu::Page,
+                &["Ctrl+Shift+F"],
+                has_pages,
+                grp(Group::Go),
+                |s, p| s.act_link_step(p, false),
+            ),
         )),
     )),
     // Keyboard tool input: the connection points in reading order; `[` and `]` are matched as the
     // physical keys by the window, so they need no AltGr on QWERTZ and AZERTY (doc 16 §4.4).
     keeps_banner(with_params(
         "group?:uint",
-        in_canvas(act(
-            "cp.next",
-            View,
-            Menu::Page,
-            &["]", "Alt+N"],
-            has_pages,
-            grp(Group::Go),
-            |s, p| s.act_cp_step(p, crate::shell::tools::CpStep::Next),
+        in_canvas(with_icon(
+            "circle-arrow-right",
+            act(
+                "cp.next",
+                View,
+                Menu::Page,
+                &["]", "Alt+N"],
+                has_pages,
+                grp(Group::Go),
+                |s, p| s.act_cp_step(p, crate::shell::tools::CpStep::Next),
+            ),
         )),
     )),
     keeps_banner(with_params(
         "group?:uint",
-        in_canvas(act(
-            "cp.previous",
-            View,
-            Menu::Page,
-            &["[", "Alt+Shift+N"],
-            has_pages,
-            grp(Group::Go),
-            |s, p| s.act_cp_step(p, crate::shell::tools::CpStep::Previous),
+        in_canvas(with_icon(
+            "circle-arrow-left",
+            act(
+                "cp.previous",
+                View,
+                Menu::Page,
+                &["[", "Alt+Shift+N"],
+                has_pages,
+                grp(Group::Go),
+                |s, p| s.act_cp_step(p, crate::shell::tools::CpStep::Previous),
+            ),
         )),
     )),
     keeps_banner(with_params(
         "group?:uint",
-        in_canvas(act(
-            "cp.next_unconnected",
-            View,
-            Menu::Page,
-            &["N"],
-            has_pages,
-            grp(Group::Go),
-            |s, p| s.act_cp_step(p, crate::shell::tools::CpStep::NextUnconnected),
+        in_canvas(with_icon(
+            "plug-connected-x",
+            act(
+                "cp.next_unconnected",
+                View,
+                Menu::Page,
+                &["N"],
+                has_pages,
+                grp(Group::Go),
+                |s, p| s.act_cp_step(p, crate::shell::tools::CpStep::NextUnconnected),
+            ),
         )),
     )),
     keeps_banner(with_params(

@@ -34,8 +34,8 @@ mod table;
 pub use enabled::enabled_with;
 pub(crate) use enabled::{SaveFront, editable_page, page_type_reason, save_front};
 pub use menu::{
-    ActionItem, MenuEntry, MenuModel, group_metas, menu_model, shortcut_text, station_menu, station_tools,
-    workspace_label,
+    ActionItem, MenuEntry, MenuModel, group_icon, group_metas, is_switch, menu_icon, menu_model,
+    shortcut_text, station_menu, station_tools, submenu_icon, workspace_label,
 };
 pub(crate) use menu::{heading, item_of, page_choices, submenu_entries, switch_on};
 

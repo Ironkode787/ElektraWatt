@@ -103,14 +103,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     )),
     keeps_banner(with_params(
         "letter?:text, tag?:text, dialog?:bool",
-        act(
-            "strip.new",
-            Command,
-            Menu::Draw,
-            &[],
-            editable_page,
-            grp(Group::Place),
-            |s, p| s.lens_mut::<schematic::State>().act_strip_new(p),
+        with_icon(
+            "layout-list",
+            act(
+                "strip.new",
+                Command,
+                Menu::Draw,
+                &[],
+                editable_page,
+                grp(Group::Place),
+                |s, p| s.lens_mut::<schematic::State>().act_strip_new(p),
+            ),
         ),
     )),
     // Project Structure pane (split button in Project bar), node creation, and unified structure actions.
@@ -240,16 +243,19 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     with_params(
         "location?:text, device?:text, connection?:text, project?:text",
-        with_aliases(
-            &[("location", ParamForm::Whole)],
-            act(
-                "external_ref.new",
-                Command,
-                Menu::Project,
-                &[],
-                writable,
-                grp(Group::Project),
-                |s, p| s.act_external_ref_new(p),
+        with_icon(
+            "external-link",
+            with_aliases(
+                &[("location", ParamForm::Whole)],
+                act(
+                    "external_ref.new",
+                    Command,
+                    Menu::Project,
+                    &[],
+                    writable,
+                    grp(Group::Project),
+                    |s, p| s.act_external_ref_new(p),
+                ),
             ),
         ),
     ),
@@ -431,7 +437,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ),
     ))),
     keeps_banner(in_canvas(with_icon(
-        "rotate-clockwise",
+        "rotate-2",
         act(
             "tool.rotate_ccw",
             Command,
@@ -492,7 +498,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ),
     ))),
     keeps_banner(in_canvas(with_icon(
-        "versions",
+        "repeat",
         act(
             "tool.next_rep_type",
             View,
@@ -507,7 +513,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ),
     ))),
     keeps_banner(in_canvas(with_icon(
-        "arrows-sort",
+        "arrows-move",
         act(
             "tool.move",
             Command,
@@ -559,7 +565,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     reads_clipboard(with_params(
         "text?:text",
         in_canvas(with_icon(
-            "clipboard-list",
+            "clipboard",
             act(
                 "edit.paste_clip",
                 Command,
@@ -576,7 +582,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     reads_clipboard(with_params(
         "text?:text",
         in_canvas(with_icon(
-            "clipboard-list",
+            "clipboard-plus",
             act(
                 "edit.paste_in_place",
                 Command,
@@ -608,32 +614,41 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             ),
         ))),
     ),
-    in_canvas(act(
-        "edit.duplicate",
-        Command,
-        Menu::Edit,
-        &["Ctrl+D"],
-        selection_on_page,
-        slot(Menu::Edit),
-        |s, _| s.act_duplicate(),
+    in_canvas(with_icon(
+        "copy-plus",
+        act(
+            "edit.duplicate",
+            Command,
+            Menu::Edit,
+            &["Ctrl+D"],
+            selection_on_page,
+            slot(Menu::Edit),
+            |s, _| s.act_duplicate(),
+        ),
     )),
-    in_canvas(act(
-        "edit.copy_tags",
-        View,
-        Menu::Edit,
-        &[],
-        selection_shown,
-        slot(Menu::Edit),
-        |s, _| s.act_copy_tags(),
+    in_canvas(with_icon(
+        "tags",
+        act(
+            "edit.copy_tags",
+            View,
+            Menu::Edit,
+            &[],
+            selection_shown,
+            slot(Menu::Edit),
+            |s, _| s.act_copy_tags(),
+        ),
     )),
-    in_canvas(act(
-        "edit.select_all",
-        View,
-        Menu::Edit,
-        &["Ctrl+A"],
-        page_shown,
-        slot(Menu::Edit),
-        |s, _| s.lens_mut::<properties::State>().act_select_all(),
+    in_canvas(with_icon(
+        "select-all",
+        act(
+            "edit.select_all",
+            View,
+            Menu::Edit,
+            &["Ctrl+A"],
+            page_shown,
+            slot(Menu::Edit),
+            |s, _| s.lens_mut::<properties::State>().act_select_all(),
+        ),
     )),
     with_params(
         "text:text",
@@ -650,7 +665,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     keeps_banner(with_params(
         "symbol?:text",
         in_canvas(with_icon(
-            "circuit-switch-open",
+            "replace",
             with_aliases(
                 &[("symbol", ParamForm::Whole)],
                 act(
@@ -1497,27 +1512,33 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     )),
     keeps_banner(with_params(
         "direction?:enum(source|target|undirected)",
-        in_canvas(act(
-            "tool.ip_direction",
-            View,
-            Menu::Draw,
-            &["D"],
-            editable_page,
-            grp(Group::Connect),
-            |s, p| s.lens_mut::<schematic::State>().act_ip_direction(p),
+        in_canvas(with_icon(
+            "compass",
+            act(
+                "tool.ip_direction",
+                View,
+                Menu::Draw,
+                &["D"],
+                editable_page,
+                grp(Group::Connect),
+                |s, p| s.lens_mut::<schematic::State>().act_ip_direction(p),
+            ),
         )),
     )),
-    keeps_banner(in_canvas(act(
-        "tool.star_source",
-        View,
-        Menu::Draw,
-        &[],
-        editable_page,
-        grp(Group::Connect),
-        |s, _| {
-            s.lens_mut::<schematic::State>()
-                .act_ip_key(crate::tools::ToolKey::ToggleStar)
-        },
+    keeps_banner(in_canvas(with_icon(
+        "star",
+        act(
+            "tool.star_source",
+            View,
+            Menu::Draw,
+            &[],
+            editable_page,
+            grp(Group::Connect),
+            |s, _| {
+                s.lens_mut::<schematic::State>()
+                    .act_ip_key(crate::tools::ToolKey::ToggleStar)
+            },
+        ),
     ))),
     keeps_banner(with_params(
         "text:text",
@@ -1550,21 +1571,24 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // What it is… of an imported element (its right-click menu, Properties and the part dialog).
     keeps_banner(with_params(
         "function?:text, points?:json, element?:text",
-        act(
-            "symbol.set_function",
-            Command,
-            Menu::Draw,
-            &[],
-            element_to_say,
-            grp(Group::Connect),
-            |s, p| s.lens_mut::<schematic::State>().act_set_element_function(p),
+        with_icon(
+            "math-function",
+            act(
+                "symbol.set_function",
+                Command,
+                Menu::Draw,
+                &[],
+                element_to_say,
+                grp(Group::Connect),
+                |s, p| s.lens_mut::<schematic::State>().act_set_element_function(p),
+            ),
         ),
     )),
     // Mark incoming supply… on the selected terminals or interruption points (their right-click menu and Properties).
     keeps_banner(with_params(
         "system?:enum(@SUPPLY_SYSTEMS), names?:text, voltage?:text, conductors?:json, location?:text, device?:text, remove?:bool, group?:bool",
         in_canvas(with_icon(
-            "ew-supply",
+            "bolt",
             act(
                 "ip.supply_in",
                 Command,
@@ -1593,14 +1617,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     )),
     keeps_banner(with_params(
         "by?:enum(name|potential), chain_order?:bool",
-        in_canvas(act(
-            "ip.arrange_selected",
-            Command,
-            Menu::Draw,
-            &[],
-            two_ips,
-            grp(Group::Connect),
-            |s, p| s.lens_mut::<schematic::State>().act_ip_arrange(p),
+        in_canvas(with_icon(
+            "arrows-vertical",
+            act(
+                "ip.arrange_selected",
+                Command,
+                Menu::Draw,
+                &[],
+                two_ips,
+                grp(Group::Connect),
+                |s, p| s.lens_mut::<schematic::State>().act_ip_arrange(p),
+            ),
         )),
     )),
     // Add pin: a pin of the one selected box where it stands, its name asked in place; a box of a part opens
@@ -1633,7 +1660,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     )),
     // Centre the pins: the one selected black box's pins centred on each side, its size kept.
     keeps_banner(in_canvas(with_icon(
-        "layout-align-left",
+        "layout-align-center",
         act(
             "box.centre_pins",
             Command,
@@ -1662,7 +1689,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     keeps_banner(with_params(
         "shape?:enum(line|polyline|rect|circle|arc|polygon)",
         in_canvas(with_icon(
-            "pencil",
+            "shape",
             act(
                 "tool.graphic",
                 Command,
@@ -1687,7 +1714,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ))),
     )),
     keeps_banner(in_canvas(with_icon(
-        "pencil",
+        "letter-case",
         act(
             "text.edit",
             Command,
@@ -1848,7 +1875,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     with_params(
         "strip?:text",
         with_icon(
-            "ew-terminal-strip",
+            "transfer-in",
             act(
                 "terminal.to_strip",
                 Command,
@@ -1875,14 +1902,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     // Swap two cores of one cable (FR-CBL-016). The navigators have no row menu yet, so it sits
     // in the Edit menu with the strip editor's gestures.
-    in_navigator(act(
-        "cable.swap_cores",
-        Command,
-        Menu::Edit,
-        &[],
-        cables_editor,
-        slot(Menu::Edit),
-        |s, _| s.act_cable_swap_cores(),
+    in_navigator(with_icon(
+        "switch-horizontal",
+        act(
+            "cable.swap_cores",
+            Command,
+            Menu::Edit,
+            &[],
+            cables_editor,
+            slot(Menu::Edit),
+            |s, _| s.act_cable_swap_cores(),
+        ),
     )),
     // The generic half: Delete and F2 in a navigator tree (`table.clear` and `table.edit` in tree mode run these,
     // `Whole::shortcut_action`).
@@ -1938,17 +1968,20 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // ends named (`a`, `b`), it needs only the editable page.
     keeps_banner(with_params(
         "kind?:enum(pelv_0v_pe|fe_pe|equipotential|shield), a?:text, b?:text",
-        in_canvas(enabled_when_named(
-            &["a", "b"],
-            |m, _| editable_page(m),
-            act(
-                "bond.draw",
-                Command,
-                Menu::Draw,
-                &[],
-                bond_ends,
-                grp_sub(Group::Connect, Submenu::Bond),
-                |s, p| s.lens_mut::<schematic::State>().act_bond_draw(p),
+        in_canvas(with_icon(
+            "circuit-ground",
+            enabled_when_named(
+                &["a", "b"],
+                |m, _| editable_page(m),
+                act(
+                    "bond.draw",
+                    Command,
+                    Menu::Draw,
+                    &[],
+                    bond_ends,
+                    grp_sub(Group::Connect, Submenu::Bond),
+                    |s, p| s.lens_mut::<schematic::State>().act_bond_draw(p),
+                ),
             ),
         )),
     )),
@@ -1978,26 +2011,32 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // cores… (the selected wires become the cable's cores, by order), each through its form.
     with_params(
         "part?:text",
-        act(
-            "cable.new",
-            Command,
-            Menu::Draw,
-            &[],
-            writable,
-            grp(Group::Connect),
-            |s, p| s.lens_mut::<schematic::State>().act_cable_new(p),
+        with_icon(
+            "git-branch",
+            act(
+                "cable.new",
+                Command,
+                Menu::Draw,
+                &[],
+                writable,
+                grp(Group::Connect),
+                |s, p| s.lens_mut::<schematic::State>().act_cable_new(p),
+            ),
         ),
     ),
     with_params(
         "cable?:text",
-        in_canvas(act(
-            "cable.connect_cores",
-            Command,
-            Menu::Draw,
-            &[],
-            selection_editable,
-            grp(Group::Connect),
-            |s, p| s.lens_mut::<schematic::State>().act_cable_connect_cores(p),
+        in_canvas(with_icon(
+            "plug-connected",
+            act(
+                "cable.connect_cores",
+                Command,
+                Menu::Draw,
+                &[],
+                selection_editable,
+                grp(Group::Connect),
+                |s, p| s.lens_mut::<schematic::State>().act_cable_connect_cores(p),
+            ),
         )),
     ),
     // Draw ▸ Connect ▸ Cable…: the selected wires as a cable's cores in one form, on the bar after Route
@@ -2164,14 +2203,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     )),
     keeps_banner(with_params(
         "mode:enum(per_wire|all|deviations|explicit|none)",
-        act(
-            "project.marker_mode",
-            Command,
-            Menu::Draw,
-            &[],
-            writable,
-            grp_sub(Group::Connect, Submenu::WireMarkers),
-            |s, p| s.lens_mut::<schematic::State>().act_marker_mode(p),
+        with_icon(
+            "tags",
+            act(
+                "project.marker_mode",
+                Command,
+                Menu::Draw,
+                &[],
+                writable,
+                grp_sub(Group::Connect, Submenu::WireMarkers),
+                |s, p| s.lens_mut::<schematic::State>().act_marker_mode(p),
+            ),
         ),
     )),
     // End.
@@ -2331,28 +2373,34 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     with_params(
         "confirm?:bool",
-        act(
-            "project.purge_assets",
-            Command,
-            Menu::Project,
-            &[],
-            writable,
-            slot_sep(Menu::Project),
-            |s, p| s.act_purge_assets(p),
+        with_icon(
+            "photo-x",
+            act(
+                "project.purge_assets",
+                Command,
+                Menu::Project,
+                &[],
+                writable,
+                slot_sep(Menu::Project),
+                |s, p| s.act_purge_assets(p),
+            ),
         ),
     ),
     // Project ▸ New custom field…: a value the title block prints that the program does not know (doc 09 §2.10);
     // also the last row of Project properties ▸ Custom fields and the end of a title-block cell's Shows.
     with_params(
         "name?:text, for?:enum(@FIELD_SCOPES), value?:text",
-        act(
-            "field.new",
-            Command,
-            Menu::Project,
-            &[],
-            writable,
-            slot(Menu::Project),
-            |s, p| s.lens_mut::<properties::State>().act_field_new(p),
+        with_icon(
+            "text-plus",
+            act(
+                "field.new",
+                Command,
+                Menu::Project,
+                &[],
+                writable,
+                slot(Menu::Project),
+                |s, p| s.lens_mut::<properties::State>().act_field_new(p),
+            ),
         ),
     ),
     // A field's Rename… and Remove, its row's menu in Project or Page properties.

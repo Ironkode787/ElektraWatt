@@ -99,31 +99,40 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     )),
     // Edit, Find…, Find and replace… and Replace all. macOS's ⌥⌘F (doc 16 §4.4) needs a
     // per-platform binding: `Ctrl+Alt+F` would be a Ctrl+Alt+letter chord, which NFR-I18N-06 forbids.
-    keeps_banner(act(
-        "find.open",
-        View,
-        Menu::Edit,
-        &["Ctrl+F"],
-        project_open,
-        slot_sep(Menu::Edit),
-        |s, _| s.act_find_open(false),
+    keeps_banner(with_icon(
+        "search",
+        act(
+            "find.open",
+            View,
+            Menu::Edit,
+            &["Ctrl+F"],
+            project_open,
+            slot_sep(Menu::Edit),
+            |s, _| s.act_find_open(false),
+        ),
     )),
-    keeps_banner(act(
-        "find.open_replace",
-        View,
-        Menu::Edit,
-        &["Ctrl+H"],
-        project_open,
-        slot(Menu::Edit),
-        |s, _| s.act_find_open(true),
+    keeps_banner(with_icon(
+        "replace",
+        act(
+            "find.open_replace",
+            View,
+            Menu::Edit,
+            &["Ctrl+H"],
+            project_open,
+            slot(Menu::Edit),
+            |s, _| s.act_find_open(true),
+        ),
     )),
-    keeps_banner(in_find(act(
-        "find.replace_all",
-        Command,
-        Menu::Edit,
-        &["Ctrl+Enter"],
-        find_writable,
-        slot(Menu::Edit),
-        |s, _| s.act_find_replace_all(),
+    keeps_banner(in_find(with_icon(
+        "arrows-exchange",
+        act(
+            "find.replace_all",
+            Command,
+            Menu::Edit,
+            &["Ctrl+Enter"],
+            find_writable,
+            slot(Menu::Edit),
+            |s, _| s.act_find_replace_all(),
+        ),
     ))),
 ];

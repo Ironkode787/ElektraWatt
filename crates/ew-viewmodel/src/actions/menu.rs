@@ -396,6 +396,109 @@ pub(crate) fn item_of(meta: &ActionMeta, model: &Whole) -> ActionItem {
     }
 }
 
+/// Whether `id` is a switch (a view toggle or pane shown or hidden).
+pub fn is_switch(model: &Whole, id: &str) -> bool {
+    switch_on(model, id).is_some()
+}
+
+/// The icon key of a top-level menu row in the app menu.
+pub fn menu_icon(menu: Menu) -> &'static str {
+    match menu {
+        Menu::File => "file",
+        Menu::Edit => "pencil",
+        Menu::Project => "folder",
+        Menu::Page => "files",
+        Menu::Draw => "ruler-measure",
+        Menu::Plc => "cpu",
+        Menu::Fluid => "droplet",
+        Menu::Check => "list-check",
+        Menu::Output => "printer",
+        Menu::View => "eye",
+        Menu::Window => "app-window",
+        Menu::Help => "help-circle",
+    }
+}
+
+/// The icon key of a submenu row.
+pub fn submenu_icon(submenu: Submenu) -> &'static str {
+    match submenu {
+        Submenu::OpenRecent => "history",
+        Submenu::UiScale => "text-size",
+        Submenu::Theme => "sun-moon",
+        Submenu::Density => "baseline-density-medium",
+        Submenu::Workspace => "layout-board",
+        Submenu::Pan => "arrows-move",
+        Submenu::PageNavigator => "list-tree",
+        Submenu::Navigators => "layout-sidebar",
+        Submenu::Graphic => "shape",
+        Submenu::WireMarkers => "tags",
+        Submenu::WireNumbers => "ew-wire-number",
+        Submenu::CommandTab => "layout-navbar",
+        Submenu::Bond => "circuit-ground",
+        Submenu::Language => "language",
+        Submenu::MinFont => "typography",
+        Submenu::Tutorials => "school",
+        Submenu::Guides => "books",
+        Submenu::RackEditor => "server",
+        Submenu::AttachCards => "cards",
+        Submenu::ModuleParts => "package",
+        Submenu::ModulePages => "files",
+        Submenu::PositionFill => "droplet-half-2",
+        Submenu::PositionState => "circle-dot",
+        Submenu::PartPages => "file-arrow-right",
+        Submenu::PlcAddressing => "hash",
+        Submenu::SymbolPolicy => "code",
+        Submenu::InstrumentList => "file-spreadsheet",
+        Submenu::BusPorts => "plug",
+    }
+}
+
+/// The icon key of a command-bar group shown as a submenu row.
+pub fn group_icon(group: Group) -> &'static str {
+    match group {
+        Group::Project => "folder-cog",
+        Group::Parts => "packages",
+        Group::Standards => "file-stack",
+        Group::Import => "file-import",
+        Group::Pages => "files",
+        Group::Frame => "frame",
+        Group::Order => "list-numbers",
+        Group::Go => "compass",
+        Group::Select => "pointer",
+        Group::Place => "circle-plus",
+        Group::Connect => "plug-connected",
+        Group::PanelLayout => "layout-board",
+        Group::Annotate => "typography",
+        Group::Arrange => "transform",
+        Group::Station => "server",
+        Group::Addresses => "hash",
+        Group::Bus => "topology-bus",
+        Group::PlcLists => "layout-grid",
+        Group::Exchange => "arrows-exchange",
+        Group::PlcWorkspace => "app-window",
+        Group::Tubes => "pipeline",
+        Group::FluidPlace => "droplet-half-2",
+        Group::Media => "flask",
+        Group::FluidLists => "table",
+        Group::FluidWorkspace => "app-window",
+        Group::Run => "list-check",
+        Group::Findings => "messages",
+        Group::Numbering => "sort-ascending-numbers",
+        Group::Trace => "highlight",
+        Group::Revision => "versions",
+        Group::Pdf => "file-type-pdf",
+        Group::Reports => "report",
+        Group::Lists => "list-details",
+        Group::Workshop => "tool",
+        Group::Jobs => "activity",
+        Group::Zoom => "zoom-in",
+        Group::Show => "eye",
+        Group::Panels => "layout-sidebar",
+        Group::Layout => "layout-dashboard",
+        Group::Appearance => "sun-moon",
+    }
+}
+
 /// The on or off state of a switch (a view toggle, a pane shown or hidden): the menu item's check, the command-bar
 /// button's lit state and the palette entry's state; `None` for an action that is no switch.
 pub(crate) fn switch_on(model: &Whole, id: &str) -> Option<bool> {

@@ -203,14 +203,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     keeps_banner(with_params(
         "group:uint, index:uint",
-        hidden(act(
-            "tab.activate",
-            View,
-            Menu::Window,
-            &[],
-            has_pages,
-            None,
-            |s, p| s.act_tab_activate(p),
+        hidden(with_icon(
+            "file",
+            act(
+                "tab.activate",
+                View,
+                Menu::Window,
+                &[],
+                has_pages,
+                None,
+                |s, p| s.act_tab_activate(p),
+            ),
         )),
     )),
     keeps_banner(with_params(
@@ -489,14 +492,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // card's value set; Edit ▸ Save as macro…; the Libraries navigator's Update…; a property row's Make variable.
     with_params(
         "key?:text",
-        in_canvas(act(
-            "macros.insert",
-            Command,
-            Menu::Draw,
-            &[],
-            editable_page,
-            grp(Group::Place),
-            |s, p| s.lens_mut::<parts::State>().act_macros_insert(p),
+        in_canvas(with_icon(
+            "puzzle",
+            act(
+                "macros.insert",
+                Command,
+                Menu::Draw,
+                &[],
+                editable_page,
+                grp(Group::Place),
+                |s, p| s.lens_mut::<parts::State>().act_macros_insert(p),
+            ),
         )),
     ),
     with_params(
@@ -540,33 +546,39 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         "name?:text, key?:text, description?:text, library?:text, kind?:text, pages?:list(text), x_mm?:mm, \
          y_mm?:mm, value_sets?:json, confirm?:bool",
         // Pages named by folio (`pages`) need no selection or marked page.
-        in_canvas(enabled_when_named(
-            &["pages"],
-            |m, _| has_pages(m),
-            act(
-                "macros.save",
-                Command,
-                Menu::Edit,
-                &[],
-                macro_scope_shown,
-                slot(Menu::Edit),
-                |s, p| s.lens_mut::<parts::State>().act_macros_save(p),
+        in_canvas(with_icon(
+            "device-floppy",
+            enabled_when_named(
+                &["pages"],
+                |m, _| has_pages(m),
+                act(
+                    "macros.save",
+                    Command,
+                    Menu::Edit,
+                    &[],
+                    macro_scope_shown,
+                    slot(Menu::Edit),
+                    |s, p| s.lens_mut::<parts::State>().act_macros_save(p),
+                ),
             ),
         )),
     ),
     with_params(
         "keys?:list(text)",
-        in_navigator(enabled_when_named(
-            &["keys"],
-            |m, _| writable(m),
-            act(
-                "libraries.update",
-                Command,
-                Menu::Project,
-                &[],
-                libraries_updatable,
-                slot(Menu::Project),
-                |s, p| s.lens_mut::<parts::State>().act_libraries_update(p),
+        in_navigator(with_icon(
+            "refresh",
+            enabled_when_named(
+                &["keys"],
+                |m, _| writable(m),
+                act(
+                    "libraries.update",
+                    Command,
+                    Menu::Project,
+                    &[],
+                    libraries_updatable,
+                    slot(Menu::Project),
+                    |s, p| s.lens_mut::<parts::State>().act_libraries_update(p),
+                ),
             ),
         )),
     ),
@@ -750,26 +762,32 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // through the Preview tab; in the table's Columns menu and the Output menu.
     with_params(
         "path?:path, format?:enum(xlsx|csv), preset?:text, replace?:bool, wait?:bool",
-        act(
-            "navigator.export_table",
-            Command,
-            Menu::Output,
-            &[],
-            table_shown,
-            grp(Group::Lists),
-            |s, p| s.act_export_table(p),
+        with_icon(
+            "file-export",
+            act(
+                "navigator.export_table",
+                Command,
+                Menu::Output,
+                &[],
+                table_shown,
+                grp(Group::Lists),
+                |s, p| s.act_export_table(p),
+            ),
         ),
     ),
     with_params(
         "path?:path, take_file?:bool",
-        act(
-            "navigator.import_table",
-            Command,
-            Menu::Output,
-            &[],
-            table_shown,
-            grp(Group::Lists),
-            |s, p| s.act_import_table(p),
+        with_icon(
+            "table-import",
+            act(
+                "navigator.import_table",
+                Command,
+                Menu::Output,
+                &[],
+                table_shown,
+                grp(Group::Lists),
+                |s, p| s.act_import_table(p),
+            ),
         ),
     ),
     keeps_banner(with_params(

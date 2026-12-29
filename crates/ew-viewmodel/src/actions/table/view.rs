@@ -81,50 +81,62 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     )),
     keeps_banner(with_params(
         "group?:uint",
-        act(
-            "view.pan_left",
-            View,
-            Menu::View,
-            &["Ctrl+Arrow Left"],
-            has_pages,
-            grp_sub(Group::Zoom, Submenu::Pan),
-            |s, p| s.act_pan_step(p, -1.0, 0.0),
+        with_icon(
+            "arrow-left",
+            act(
+                "view.pan_left",
+                View,
+                Menu::View,
+                &["Ctrl+Arrow Left"],
+                has_pages,
+                grp_sub(Group::Zoom, Submenu::Pan),
+                |s, p| s.act_pan_step(p, -1.0, 0.0),
+            ),
         ),
     )),
     keeps_banner(with_params(
         "group?:uint",
-        act(
-            "view.pan_right",
-            View,
-            Menu::View,
-            &["Ctrl+Arrow Right"],
-            has_pages,
-            grp_sub(Group::Zoom, Submenu::Pan),
-            |s, p| s.act_pan_step(p, 1.0, 0.0),
+        with_icon(
+            "arrow-right",
+            act(
+                "view.pan_right",
+                View,
+                Menu::View,
+                &["Ctrl+Arrow Right"],
+                has_pages,
+                grp_sub(Group::Zoom, Submenu::Pan),
+                |s, p| s.act_pan_step(p, 1.0, 0.0),
+            ),
         ),
     )),
     keeps_banner(with_params(
         "group?:uint",
-        act(
-            "view.pan_up",
-            View,
-            Menu::View,
-            &["Ctrl+Arrow Up"],
-            has_pages,
-            grp_sub(Group::Zoom, Submenu::Pan),
-            |s, p| s.act_pan_step(p, 0.0, -1.0),
+        with_icon(
+            "arrow-up",
+            act(
+                "view.pan_up",
+                View,
+                Menu::View,
+                &["Ctrl+Arrow Up"],
+                has_pages,
+                grp_sub(Group::Zoom, Submenu::Pan),
+                |s, p| s.act_pan_step(p, 0.0, -1.0),
+            ),
         ),
     )),
     keeps_banner(with_params(
         "group?:uint",
-        act(
-            "view.pan_down",
-            View,
-            Menu::View,
-            &["Ctrl+Arrow Down"],
-            has_pages,
-            grp_sub(Group::Zoom, Submenu::Pan),
-            |s, p| s.act_pan_step(p, 0.0, 1.0),
+        with_icon(
+            "arrow-down",
+            act(
+                "view.pan_down",
+                View,
+                Menu::View,
+                &["Ctrl+Arrow Down"],
+                has_pages,
+                grp_sub(Group::Zoom, Submenu::Pan),
+                |s, p| s.act_pan_step(p, 0.0, 1.0),
+            ),
         ),
     )),
     keeps_banner(placed(
@@ -142,14 +154,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     )),
     keeps_banner(with_params(
         "mode:enum(flat|section)",
-        act(
-            "pages.mode",
-            View,
-            Menu::View,
-            &[],
-            has_pages,
-            grp_sub(Group::Panels, Submenu::PageNavigator),
-            |s, p| s.act_pages_mode(p),
+        with_icon(
+            "layout-list",
+            act(
+                "pages.mode",
+                View,
+                Menu::View,
+                &[],
+                has_pages,
+                grp_sub(Group::Panels, Submenu::PageNavigator),
+                |s, p| s.act_pages_mode(p),
+            ),
         ),
     )),
     keeps_banner(with_params(
@@ -897,14 +912,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // the settings `min_font_pt` and `reduce_motion`.
     with_params(
         "pt:uint",
-        act(
-            "view.min_font",
-            View,
-            Menu::View,
-            &[],
-            always,
-            sub(Menu::View, Submenu::MinFont, true),
-            |s, p| s.act_min_font(p),
+        with_icon(
+            "typography",
+            act(
+                "view.min_font",
+                View,
+                Menu::View,
+                &[],
+                always,
+                sub(Menu::View, Submenu::MinFont, true),
+                |s, p| s.act_min_font(p),
+            ),
         ),
     ),
     with_params(
@@ -1005,17 +1023,20 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // The command bar's tab and its collapse (Ctrl+F1, a tab's double click), view actions.
     keeps_banner(with_params(
         "tab:enum(@TABS)",
-        enabled_when_named(
-            &["tab"],
-            tab_named,
-            act(
-                "view.command_tab",
-                View,
-                Menu::View,
-                &[],
-                always,
-                grp_sub(Group::Layout, Submenu::CommandTab),
-                |s, p| s.lens_mut::<start::State>().act_command_tab(p),
+        with_icon(
+            "layout-navbar",
+            enabled_when_named(
+                &["tab"],
+                tab_named,
+                act(
+                    "view.command_tab",
+                    View,
+                    Menu::View,
+                    &[],
+                    always,
+                    grp_sub(Group::Layout, Submenu::CommandTab),
+                    |s, p| s.lens_mut::<start::State>().act_command_tab(p),
+                ),
             ),
         ),
     )),
@@ -1049,14 +1070,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     with_params(
         "name?:text",
-        act(
-            "view.workspace_save",
-            View,
-            Menu::View,
-            &[],
-            always,
-            grp_sub(Group::Layout, Submenu::Workspace),
-            |s, p| s.act_workspace_save(p),
+        with_icon(
+            "device-floppy",
+            act(
+                "view.workspace_save",
+                View,
+                Menu::View,
+                &[],
+                always,
+                grp_sub(Group::Layout, Submenu::Workspace),
+                |s, p| s.act_workspace_save(p),
+            ),
         ),
     ),
     placed(

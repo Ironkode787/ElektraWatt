@@ -16,27 +16,33 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     with_params(
         "dir?:path, template?:path, pages?:bool, wire_numbers?:bool, object?:text, reference?:text, \
          drawing_id?:text, customer?:text, end_user?:text, discard?:bool",
-        leaves_project(act(
-            "file.new",
-            Command,
-            Menu::File,
-            &["Ctrl+N"],
-            always,
-            slot(Menu::File),
-            |s, p| s.lens_mut::<start::State>().act_new(p),
-        )),
+        with_icon(
+            "file-plus",
+            leaves_project(act(
+                "file.new",
+                Command,
+                Menu::File,
+                &["Ctrl+N"],
+                always,
+                slot(Menu::File),
+                |s, p| s.lens_mut::<start::State>().act_new(p),
+            )),
+        ),
     ),
     with_params(
         "dir?:path, read_only?:bool, take_over?:bool, discard?:bool",
-        leaves_project(act(
-            "file.open",
-            Command,
-            Menu::File,
-            &["Ctrl+O"],
-            always,
-            slot(Menu::File),
-            |s, p| s.lens_mut::<start::State>().act_open(p),
-        )),
+        with_icon(
+            "folder-open",
+            leaves_project(act(
+                "file.open",
+                Command,
+                Menu::File,
+                &["Ctrl+O"],
+                always,
+                slot(Menu::File),
+                |s, p| s.lens_mut::<start::State>().act_open(p),
+            )),
+        ),
     ),
     // File ▸ Import…, beside Open: a QElectroTech project starts the import, an `.ewz` its Open .ewz dialog.
     // It takes every file the program imports and goes on by what the file is: a QElectroTech project, a
@@ -44,15 +50,18 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // drawing…, Import EPLAN data…) are out of the menus and the bar; the command search finds each by its name.
     with_params(
         "file?:path, dir?:path, discard?:bool",
-        leaves_project(act(
-            "file.import",
-            Command,
-            Menu::File,
-            &[],
-            always,
-            slot(Menu::File),
-            |s, p| s.lens_mut::<start::State>().act_import(p),
-        )),
+        with_icon(
+            "file-import",
+            leaves_project(act(
+                "file.import",
+                Command,
+                Menu::File,
+                &[],
+                always,
+                slot(Menu::File),
+                |s, p| s.lens_mut::<start::State>().act_import(p),
+            )),
+        ),
     ),
     // A DXF, DWG or PDF drawing as a new page or an underlay of the shown page; File ▸ Import… reaches it.
     with_params(
@@ -95,27 +104,33 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     with_params(
         "index:uint, discard?:bool",
-        leaves_project(act(
-            "file.open_recent",
-            Command,
-            Menu::File,
-            &[],
-            has_recent,
-            sub(Menu::File, Submenu::OpenRecent, false),
-            |s, p| s.lens_mut::<start::State>().act_open_recent(p),
-        )),
+        with_icon(
+            "history",
+            leaves_project(act(
+                "file.open_recent",
+                Command,
+                Menu::File,
+                &[],
+                has_recent,
+                sub(Menu::File, Submenu::OpenRecent, false),
+                |s, p| s.lens_mut::<start::State>().act_open_recent(p),
+            )),
+        ),
     ),
     with_params(
         "discard?:bool",
-        leaves_project(act(
-            "file.open_sample",
-            Command,
-            Menu::File,
-            &[],
-            sample_present,
-            slot(Menu::File),
-            |s, p| s.lens_mut::<start::State>().act_open_sample(p),
-        )),
+        with_icon(
+            "template",
+            leaves_project(act(
+                "file.open_sample",
+                Command,
+                Menu::File,
+                &[],
+                sample_present,
+                slot(Menu::File),
+                |s, p| s.lens_mut::<start::State>().act_open_sample(p),
+            )),
+        ),
     ),
     with_params(
         "file?:path, dir?:path, discard?:bool",
@@ -188,7 +203,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     // Project, Add the generic stock: the starter's stock parts the workshop stock lacks (doc 07 §2.5).
     with_icon(
-        "packages",
+        "package-import",
         act(
             "workshop.add_generic",
             Command,
@@ -205,7 +220,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     with_params(
         "op?:enum(add|remove|move|generic|default), part?:text, to?:uint",
         with_icon(
-            "packages",
+            "building-warehouse",
             act(
                 "parts.stock",
                 Command,
@@ -262,38 +277,47 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ),
     ),
     // While the symbol editor shows, Save is the symbol's and the File menu keeps Save project.
-    hidden(act(
-        "file.save_project",
-        Command,
-        Menu::File,
-        &[],
-        writable,
-        None,
-        |s, _| s.lens_mut::<start::State>().act_save_project(),
+    hidden(with_icon(
+        "file-check",
+        act(
+            "file.save_project",
+            Command,
+            Menu::File,
+            &[],
+            writable,
+            None,
+            |s, _| s.lens_mut::<start::State>().act_save_project(),
+        ),
     )),
     with_params(
         "dir?:path",
-        act(
-            "file.save_as",
-            Command,
-            Menu::File,
-            &["Ctrl+Shift+S"],
-            project_open,
-            slot(Menu::File),
-            |s, p| s.lens_mut::<start::State>().act_save_as(p),
+        with_icon(
+            "file-symlink",
+            act(
+                "file.save_as",
+                Command,
+                Menu::File,
+                &["Ctrl+Shift+S"],
+                project_open,
+                slot(Menu::File),
+                |s, p| s.lens_mut::<start::State>().act_save_as(p),
+            ),
         ),
     ),
     answers_recovery(keeps_banner(with_params(
         "confirm?:bool, discard?:bool",
-        leaves_project(act(
-            "file.discard_journal",
-            Command,
-            Menu::File,
-            &[],
-            can_discard_journal,
-            slot(Menu::File),
-            |s, p| s.lens_mut::<start::State>().act_discard_journal(p),
-        )),
+        with_icon(
+            "trash-x",
+            leaves_project(act(
+                "file.discard_journal",
+                Command,
+                Menu::File,
+                &[],
+                can_discard_journal,
+                slot(Menu::File),
+                |s, p| s.lens_mut::<start::State>().act_discard_journal(p),
+            )),
+        ),
     ))),
     // The export runs as a job of the pages its range chooses (Print…'s, the whole project by default); `replace`
     // confirms an existing file, `wait` (headless) returns at once. The window asks which pages first.
@@ -348,26 +372,32 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // File ▸ Export .ewz…, the saved generation as one file.
     with_params(
         "path?:path, replace?:bool",
+        with_icon(
+            "file-zip",
+            act(
+                "file.export_ewz",
+                Command,
+                Menu::File,
+                &[],
+                project_open,
+                slot(Menu::File),
+                |s, p| s.lens_mut::<start::State>().act_export_ewz(p),
+            ),
+        ),
+    ),
+    // An external change now, as the window's poll finds it; the upgrade dialog's Upgrade
+    // and save; the collision dialog's buttons and choices; Set up merge driver.
+    keeps_banner(keeps_typed(with_icon(
+        "refresh",
         act(
-            "file.export_ewz",
+            "project.check_disk",
             Command,
             Menu::File,
             &[],
             project_open,
             slot(Menu::File),
-            |s, p| s.lens_mut::<start::State>().act_export_ewz(p),
+            |s, _| s.lens_mut::<start::State>().act_check_disk(),
         ),
-    ),
-    // An external change now, as the window's poll finds it; the upgrade dialog's Upgrade
-    // and save; the collision dialog's buttons and choices; Set up merge driver.
-    keeps_banner(keeps_typed(act(
-        "project.check_disk",
-        Command,
-        Menu::File,
-        &[],
-        project_open,
-        slot(Menu::File),
-        |s, _| s.lens_mut::<start::State>().act_check_disk(),
     ))),
     hidden(act(
         "file.upgrade",
@@ -426,14 +456,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     )),
     with_params(
         "confirm?:bool",
-        act(
-            "git.setup",
-            Command,
-            Menu::Project,
-            &[],
-            project_open,
-            slot(Menu::Project),
-            |s, p| s.lens_mut::<start::State>().act_git_setup(p),
+        with_icon(
+            "git-merge",
+            act(
+                "git.setup",
+                Command,
+                Menu::Project,
+                &[],
+                project_open,
+                slot(Menu::Project),
+                |s, p| s.lens_mut::<start::State>().act_git_setup(p),
+            ),
         ),
     ),
     // The print pre-dialog, its options settable at once; it builds its
@@ -494,26 +527,32 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     with_params(
         "discard?:bool",
-        leaves_project(act(
-            "file.close",
-            Command,
-            Menu::File,
-            &["Ctrl+Shift+W"],
-            project_open,
-            slot_sep(Menu::File),
-            |s, p| s.lens_mut::<start::State>().act_close(p),
-        )),
+        with_icon(
+            "folder-x",
+            leaves_project(act(
+                "file.close",
+                Command,
+                Menu::File,
+                &["Ctrl+Shift+W"],
+                project_open,
+                slot_sep(Menu::File),
+                |s, p| s.lens_mut::<start::State>().act_close(p),
+            )),
+        ),
     ),
     answers_recovery(in_symbol_editor(with_params(
         "discard?:bool",
-        leaves_project(act(
-            "app.quit",
-            Command,
-            Menu::File,
-            &["Ctrl+Q"],
-            always,
-            slot(Menu::File),
-            |s, p| s.lens_mut::<start::State>().act_quit(p),
-        )),
+        with_icon(
+            "power",
+            leaves_project(act(
+                "app.quit",
+                Command,
+                Menu::File,
+                &["Ctrl+Q"],
+                always,
+                slot(Menu::File),
+                |s, p| s.lens_mut::<start::State>().act_quit(p),
+            )),
+        ),
     ))),
 ];

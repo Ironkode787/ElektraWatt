@@ -40,7 +40,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     with_params(
         "station?:text, x_mm?:mm, y_mm?:mm, group?:uint",
         with_icon(
-            "server",
+            "cpu",
             enabled_when_named(
                 &["station"],
                 |m, _| editable_page(m),

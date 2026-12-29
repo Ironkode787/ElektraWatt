@@ -1036,14 +1036,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // row's menu beside Choose part…, which open the dialog with its field.
     with_params(
         "description?:text",
-        act(
-            "part.placeholder",
-            Command,
-            Menu::Edit,
-            &[],
-            writable,
-            slot(Menu::Edit),
-            |s, p| s.lens_mut::<parts::State>().act_part_placeholder(p),
+        with_icon(
+            "package-off",
+            act(
+                "part.placeholder",
+                Command,
+                Menu::Edit,
+                &[],
+                writable,
+                slot(Menu::Edit),
+                |s, p| s.lens_mut::<parts::State>().act_part_placeholder(p),
+            ),
         ),
     ),
     with_params(
@@ -1221,7 +1224,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     with_params(
         "confirm?:bool",
         with_icon(
-            "trash",
+            "circle-minus",
             act(
                 "parts.remove",
                 Command,

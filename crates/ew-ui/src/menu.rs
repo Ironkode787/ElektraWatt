@@ -117,18 +117,20 @@ pub(crate) fn entries_fitted(ui: &mut Ui, list: &[MenuEntry], events: &mut Vec<E
             }
             MenuEntry::Item(i) => row_item(ui, i, events),
             MenuEntry::Submenu {
-                label, items: list, ..
+                submenu,
+                label,
+                items: list,
             } => {
-                crate::components::submenu(ui, (blank_column(ui), label.as_str()), |ui| {
-                    items(ui, list, events)
-                });
+                let icon = icon_column(ui, ew_viewmodel::actions::submenu_icon(*submenu));
+                crate::components::submenu(ui, (icon, label.as_str()), |ui| items(ui, list, events));
             }
             MenuEntry::Group {
+                group,
                 label,
                 entries: inner,
-                ..
             } => {
-                crate::components::submenu(ui, (blank_column(ui), label.as_str()), |ui| {
+                let icon = icon_column(ui, ew_viewmodel::actions::group_icon(*group));
+                crate::components::submenu(ui, (icon, label.as_str()), |ui| {
                     entries_fitted(ui, inner, events)
                 });
             }
@@ -289,14 +291,17 @@ fn item_in(ui: &mut Ui, item: &ActionItem, icons: bool, events: &mut Vec<Event>)
     }
 }
 
-/// The empty icon column of a submenu row, so its label aligns with the items' labels.
-fn blank_column(ui: &Ui) -> egui::Atom<'static> {
+/// The icon column of a submenu row (`key` in the icon table, else empty so its label aligns with the items').
+fn icon_column(ui: &Ui, key: &str) -> egui::Atom<'static> {
     let t = crate::theme::current(ui.ctx());
-    egui::Atom::paint(egui::Vec2::splat(t.icon_sm), |_, _| {})
+    match IconId::from_key(key) {
+        Some(id) => crate::components::icon_atom(id, t.icon_sm, Some(t.text_secondary), t.icon_stroke),
+        None => egui::Atom::paint(egui::Vec2::splat(t.icon_sm), |_, _| {}),
+    }
 }
 
 /// The entries of a menu: items, separators, submenus and the command-bar groups shown as submenus. The items show
-/// their actions' icons when `icons` (all but View ▸ Show's switches).
+/// their actions' icons when `icons` (all but View ▸ Show's switches); submenu rows always show theirs.
 pub(crate) fn entries(ui: &mut Ui, list: &[MenuEntry], icons: bool, events: &mut Vec<Event>) {
     for entry in list {
         match entry {
@@ -304,8 +309,13 @@ pub(crate) fn entries(ui: &mut Ui, list: &[MenuEntry], icons: bool, events: &mut
                 ui.separator();
             }
             MenuEntry::Item(i) => item_in(ui, i, icons, events),
-            MenuEntry::Submenu { label, items, .. } => {
-                crate::components::submenu(ui, (blank_column(ui), label.as_str()), |ui| {
+            MenuEntry::Submenu {
+                submenu,
+                label,
+                items,
+            } => {
+                let icon = icon_column(ui, ew_viewmodel::actions::submenu_icon(*submenu));
+                crate::components::submenu(ui, (icon, label.as_str()), |ui| {
                     for i in items {
                         item_in(ui, i, icons, events);
                     }
@@ -316,8 +326,9 @@ pub(crate) fn entries(ui: &mut Ui, list: &[MenuEntry], icons: bool, events: &mut
                 label,
                 entries: inner,
             } => {
+                let icon = icon_column(ui, ew_viewmodel::actions::group_icon(*group));
                 let icons = icons && *group != Group::Show;
-                crate::components::submenu(ui, (blank_column(ui), label.as_str()), |ui| {
+                crate::components::submenu(ui, (icon, label.as_str()), |ui| {
                     entries(ui, inner, icons, events)
                 });
             }
@@ -346,7 +357,8 @@ pub(crate) fn help_lists(
 /// The app menu's content (the popup of the command bar's app button): one submenu per menu of `shell`.
 pub(crate) fn app_menu(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
     for menu in menu_model(shell) {
-        crate::components::submenu(ui, menu.label.as_str(), |ui| {
+        let icon = icon_column(ui, ew_viewmodel::actions::menu_icon(menu.menu));
+        crate::components::submenu(ui, (icon, menu.label.as_str()), |ui| {
             entries(ui, &menu.entries, true, events)
         });
     }
@@ -481,6 +493,100 @@ mod tests {
         assert!(
             reason.min.y >= item.max.y - 1.0,
             "under the entry: {reason:?} {item:?}"
+        );
+    }
+
+    /// Every entry of the app menu that runs an action and is no switch has a known icon, and every row that opens a
+    /// submenu has one too.
+    #[test]
+    fn every_app_menu_action_and_submenu_has_an_icon() {
+        use ew_viewmodel::actions::{MenuEntry, group_icon, is_switch, menu_icon, menu_model, submenu_icon};
+        use ew_viewmodel::shell::ShellModel;
+
+        fn check_entries(
+            model: &ShellModel,
+            menu_name: &str,
+            entries: &[MenuEntry],
+            missing: &mut Vec<String>,
+        ) {
+            for entry in entries {
+                match entry {
+                    MenuEntry::Separator => {}
+                    MenuEntry::Item(item) => {
+                        let is_heading = item.params.is_null() && !item.enabled && item.reason.is_none();
+                        if is_heading || is_switch(model, item.id) {
+                            continue;
+                        }
+                        let key = item
+                            .icon
+                            .or_else(|| ew_viewmodel::actions::find(item.id).and_then(|m| m.icon));
+                        match key {
+                            Some(k) if crate::icons::IconId::from_key(k).is_some() => {}
+                            Some(k) => missing.push(format!("{menu_name} :: {} unknown icon {k:?}", item.id)),
+                            None => missing.push(format!("{menu_name} :: {} has no icon", item.id)),
+                        }
+                    }
+                    MenuEntry::Submenu {
+                        submenu,
+                        label,
+                        items,
+                    } => {
+                        let k = submenu_icon(*submenu);
+                        if crate::icons::IconId::from_key(k).is_none() {
+                            missing.push(format!("{menu_name} :: submenu {label} unknown icon {k:?}"));
+                        }
+                        for item in items {
+                            let is_heading = item.params.is_null() && !item.enabled && item.reason.is_none();
+                            if is_heading || is_switch(model, item.id) {
+                                continue;
+                            }
+                            let key = item
+                                .icon
+                                .or_else(|| ew_viewmodel::actions::find(item.id).and_then(|m| m.icon));
+                            match key {
+                                Some(k) if crate::icons::IconId::from_key(k).is_some() => {}
+                                Some(k) => missing.push(format!(
+                                    "{menu_name} :: {label} :: {} unknown icon {k:?}",
+                                    item.id
+                                )),
+                                None => {
+                                    missing.push(format!("{menu_name} :: {label} :: {} has no icon", item.id))
+                                }
+                            }
+                        }
+                    }
+                    MenuEntry::Group {
+                        group,
+                        label,
+                        entries: inner,
+                    } => {
+                        let k = group_icon(*group);
+                        if crate::icons::IconId::from_key(k).is_none() {
+                            missing.push(format!("{menu_name} :: group {label} unknown icon {k:?}"));
+                        }
+                        check_entries(model, menu_name, inner, missing);
+                    }
+                }
+            }
+        }
+
+        let tmp = ew_testdir::Tmp::new("ew-menu-icons");
+        let model = ShellModel::new_scripted(ew_viewmodel::shell::ShellConfig::in_dir(
+            &tmp.path("config"),
+            "0.0.0-test",
+        ));
+        let mut missing = Vec::new();
+        for menu in menu_model(&model) {
+            let k = menu_icon(menu.menu);
+            if crate::icons::IconId::from_key(k).is_none() {
+                missing.push(format!("menu {} unknown icon {k:?}", menu.label));
+            }
+            check_entries(&model, &menu.label, &menu.entries, &mut missing);
+        }
+        assert!(
+            missing.is_empty(),
+            "missing or unknown menu icons:\n{}",
+            missing.join("\n")
         );
     }
 }
