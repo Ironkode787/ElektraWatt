@@ -1119,6 +1119,7 @@ fn release_stamps_the_signed_off_revision_from_a_person_only() {
         Some(ew_schema::Digest128(0x0123))
     );
     assert_eq!(record.page_digest_recipe, Some(2));
+    assert!(record.wires.is_some(), "release records numbered wires");
     let packs = record.rule_packs.clone().expect("packs");
     assert_eq!(packs.len(), 1);
     assert_eq!(packs[0].sha256, Some(Sha256([7; 32])));

@@ -559,6 +559,27 @@ fn a_complete_release_record_round_trips_and_a_malformed_member_is_refused() {
         approval.scheme.map(|s| s.as_str().to_owned()).as_deref(),
         Some("pre-delivery")
     );
+    assert!(
+        release.wires.is_none(),
+        "0.5.5 release without wires stays absent"
+    );
+
+    // 0.5.6 release record with wires (both assigned and frozen) round-trips byte for byte.
+    let with_wires = fill(concat!(
+        r#"{"$k":"revision","id":"@REV_V2","label":"V2.0","state":"released","release":{"#,
+        r#""generation":7,"released_on":"2025-04-21","page_digest_recipe":2,"wires":["#,
+        r#"{"ends":[{"function":"@FN_F1","idx":0,"pin":"1"},{"function":"@FN_G1","idx":3,"pin":"+"}],"#,
+        r#""number":{"assigned":{"counter":10}},"page":"@P102","wire":"@CON_W20"},"#,
+        r#"{"ends":[{"function":"@FN_F2_102","idx":8,"pin":"8"},{"function":"@FN_IP24","idx":0,"pin":"0"}],"#,
+        r#""number":{"frozen":"6A03"},"page":"@P102","wire":"@CON_W29"}]}}"#,
+    ));
+    let Record::Revision(rw) = assert_canonical(&with_wires) else {
+        panic!("a revision");
+    };
+    let wires = rw.release.expect("release").wires.expect("wires");
+    assert_eq!(wires.len(), 2);
+    assert_eq!(wires[0].ends[0].pin, "1");
+    assert_eq!(wires[1].ends[1].pin, "0");
 
     for bad in [
         r#""sign_off":{"date":"2025-13-40"}"#,
@@ -566,6 +587,7 @@ fn a_complete_release_record_round_trips_and_a_malformed_member_is_refused() {
         r#""release":{"changed_pages":["not a page"]}"#,
         r#""release":{"page_digests":{"@P1":"0123456789ABCDEF0123456789ABCDEF"}}"#,
         r#""release":{"generation":-1}"#,
+        r#""release":{"wires":[{"ends":[],"number":{"assigned":{"counter":1}},"page":"@P102","wire":"@CON_W20"}]}"#,
     ] {
         let line = fill(&format!(
             r#"{{"$k":"revision","id":"@REV_V2","label":"V2.0","state":"released",{bad}}}"#

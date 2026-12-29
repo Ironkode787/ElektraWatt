@@ -1056,6 +1056,10 @@ fn after_the_crash(vfs: &Arc<MemVfs>, git: &dyn Git, fake: Option<&FakeGit>, n: 
                         Some(found.sha256),
                         "call {n}"
                     );
+                    assert!(
+                        record.wires.as_ref().is_some_and(|w| !w.is_empty()),
+                        "call {n}: release completed after a crash holds its wire numbers"
+                    );
                     assert_eq!(revision(&r).state, RevisionState::Released);
                     if fake.is_some() {
                         assert!(tag_of(fake).is_some(), "call {n}: completed with its tag");

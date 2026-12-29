@@ -78,20 +78,20 @@ Wire tool, a wire made on placing or on a move, a paste, a macro, an import, a s
 
 | What happens | The wire's number |
 |---|---|
-| A wire is made: drawn, made on placing or on a move, pasted, duplicated, brought by a macro | The **next free number** of its page: one above the highest counter in use on the page. A gap that a deleted wire left is not filled, so a number that was pulled out of a cabinet does not come back on another wire |
+| A wire is made: drawn, made on placing or on a move, pasted, duplicated, brought by a macro | Between the same two pins (function and name, then index) on the same page as a gone wire of the last release (`ReleaseRecord.wires`) whose number nobody holds: that number back, typed ones included (`released_number`). Else the **next free number** (`next_counter`), one above the highest in use or in that release; gaps stay open |
 | Its route is edited, the symbols at its ends are moved on the page, the page is routed anew | Stays |
 | One end is put on another pin | Stays: it is the same wire, ended elsewhere |
 | A terminal's sides are swapped, or a part is chosen or corrected whose pins stand in another order: wires exchange clamps | Stays, each wire its own |
 | A wire is drawn onto it (a junction), or a junction's order is changed | A wire that still joins the same two pins keeps its number; otherwise, as for a cut, the wire that now holds its From end keeps it and the others are new |
 | It is cut in two by a device placed on it | The part that keeps the wire's From end keeps the number ([06](06-schematic-editor.md) §5.3); the other part is a new wire |
 | Two wires become one: the device between them is deleted, a junction dissolves | A number of one's own if one of the two has one, else the lower of the two numbers; the other number is free |
-| It comes to another page: Move to page, cut and paste, a copied page, a change of the page of its From end | Its counter where that is free on the page it comes to, else the next free number there. A wire that stayed where it was never changes for one that arrives |
+| It comes to another page: Move to page, cut and paste, a copied page, a change of the page of its From end | Its released number if it matches a gone wire there; else its counter if free and not in that release; else `next_counter`. A wire that stayed never changes |
 | Its page gets another number | The counter stays and the printed number follows the page (`102.9` becomes `103.9`), as a device's tag does; the renumber's preview counts and lists the wire and tube numbers that change with the page |
-| It is deleted | Its number is free |
+| It is deleted | Free before a release if highest; after a release, its counter stays reserved until redrawn between the same pins |
 
-"In use" counts what prints: a number of one's own in the page's form (`102.20` on page 102) holds its counter, so the
-next free number there is `102.21`. In the sample, two wires drawn from -102E1 to a second lamp take 102.10 and 102.11,
-and 102.8 and 102.9 at -102E1 stay as they are.
+"In use" counts what prints (`102.20` on page 102 holds 20, so next is `102.21`); `next_counter` also counts the last
+release's counters (`ReleaseRecord.wires`). In the sample, two wires from -102E1 to a second lamp take 102.10 and
+102.11; 102.8 and 102.9 stay.
 
 ### 5.4 Renumber wires
 
@@ -123,10 +123,9 @@ the drawing order (§5.2), closing every gap. It is the one thing that changes a
 ### 5.5 A number of one's own
 
 - **Typed.** Properties' Wire number row and the Connections table's Number cell take a number typed over the one
-  that stands there. A text in the page's own form with a counter no wire of the page holds (`102.20` on page 102) is
-  taken as that counter. Any other text (`6A03`, `W12`) is the wire's own, stored as written. An empty entry gives
-  the wire the next free number of its page. Refused in words: a text that is no identifier (a tab, a line break),
-  and a number another wire prints, with the next free number named.
+  that stands there. A text in the page's form whose counter no live wire holds (`102.20`, released ones included) is
+  that counter. Any other text (`6A03`, `W12`) is the wire's own. An empty entry takes `next_counter`. Refused in
+  words: a non-identifier (tab, line break), and a number another wire prints, naming `next_counter`.
 - **It stays** through every edit, through a renumbered page and through Renumber wires, unless that command is
   asked to take it.
 - **Imported.** A QET `num` and a number of an EPLAN connection list import as numbers of their own (FR-IMP-012); a

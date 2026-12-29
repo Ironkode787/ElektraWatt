@@ -1881,7 +1881,7 @@ fn set_wire_number(
         .filter(|(other, _)| *other != carrier)
         .map(|(_, c)| c)
         .collect();
-    let next = in_use.last().map_or(1, |c| c.saturating_add(1));
+    let next = ew_derive::next_counter(&q, page, &in_use);
     let label = |n: u32| ew_derive::counter_label(&q, page, n);
     let counter = match &typed {
         NumberSpec::Unassigned => Some(next),

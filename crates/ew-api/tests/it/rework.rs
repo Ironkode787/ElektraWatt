@@ -1510,3 +1510,130 @@ fn a_text_broken_between_two_words_keeps_its_space() {
         assert!(list.contains(&printed), "{printed}: {list}");
     }
 }
+
+/// Through a real release: a wire deleted after V1.0 and drawn again between the same two connection points gets its
+/// old number back (also after saving and reopening the project) and produces no rework row against V1.0. A 0.5.5
+/// release record without `wires` opens and writes back byte for byte.
+#[test]
+fn a_wire_deleted_and_drawn_again_after_release_keeps_its_number_and_has_no_rework_row() {
+    let base = ew_testdir::Tmp::new("ew-rework-redrawn-same");
+    let dir = released_copy(&base);
+    let state = base.join("state-reopen");
+    // Reopen the released project from disk: ReleaseRecord.wires survived save and open.
+    let (mut s, _) = Session::open(
+        &dir,
+        store_options(&state),
+        SessionOptions::default(),
+        Recovery::Keep,
+    )
+    .expect("reopen released project");
+    let (wire_id, page, a, b, orig_no) = {
+        let q = s.query();
+        let rev = ew_derive::last_released_revision(&q).expect("V1.0");
+        assert!(
+            rev.release
+                .as_ref()
+                .and_then(|r| r.wires.as_ref())
+                .is_some_and(|w| !w.is_empty()),
+            "V1.0 persisted its numbered wires"
+        );
+        // Pick a simple 1-segment wire on page 102 with an assigned number.
+        let wires = q.get::<ew_derive::WireRecordSet>(());
+        let r = wires
+            .iter()
+            .find(|r| {
+                r.number.as_deref().is_some_and(|n| n.starts_with("102."))
+                    && r.wire.constituents.len() == 1
+                    && r.wire.core.is_none()
+            })
+            .expect("a single-segment wire on page 102");
+        let conn = q.connections().get(r.wire.id).expect("connection");
+        (
+            r.wire.id,
+            conn.page.expect("page"),
+            r.wire.ends[0].cp,
+            r.wire.ends[1].cp,
+            r.number.clone().expect("number"),
+        )
+    };
+    // Delete the wire and draw it again between the exact same two connection points.
+    common::run_cmd(
+        &mut s,
+        "connection.delete",
+        json!({"connections": [wire_id.to_string()]}),
+    );
+    common::run_cmd(
+        &mut s,
+        "connection.draw",
+        json!({
+            "a": {"cp": {"function": a.function.to_string(), "idx": a.idx}},
+            "b": {"cp": {"function": b.function.to_string(), "idx": b.idx}},
+            "page": page.to_string(),
+            "route": [],
+            "kind": "wire",
+        }),
+    );
+    // Route lays the redrawn wire's cabinet way again, as the sample had it at release.
+    let space = s
+        .query()
+        .table::<ew_schema::LayoutSpace>()
+        .ids()
+        .next()
+        .expect("layout space");
+    common::run_cmd(&mut s, "layout.route", json!({"space": space.to_string()}));
+    // The redrawn wire got its released number back, and the rework list against V1.0 has no row for it.
+    let q = s.query();
+    let wires = q.get::<ew_derive::WireRecordSet>(());
+    assert!(
+        wires
+            .iter()
+            .any(|r| r.number.as_deref() == Some(orig_no.as_str())),
+        "redrawn wire got {orig_no} back"
+    );
+    drop(q);
+    let rework = s
+        .rework(&ReworkBase::File(archive_of(&dir)))
+        .expect("rework against V1.0");
+    let csv = s.rework_csv(&rework);
+    assert_eq!(rework.rows, 0, "no rework row after redrawing {orig_no}: {csv}");
+    s.close();
+
+    // A 0.5.5 project whose revisions.jsonl has a ReleaseRecord without `wires` opens and writes back byte for byte.
+    let revs_path = dir.join("revisions.jsonl");
+    let mut lines: Vec<String> = std::fs::read_to_string(&revs_path)
+        .expect("read revisions.jsonl")
+        .lines()
+        .map(|l| {
+            let mut v: serde_json::Value = serde_json::from_str(l).expect("json");
+            if let Some(rel) = v.get_mut("release").and_then(serde_json::Value::as_object_mut) {
+                rel.remove("wires");
+            }
+            serde_json::to_string(&v).expect("ser")
+        })
+        .collect();
+    // Canonicalise once via ew_schema::Record to get the exact 0.5.5 canonical line.
+    for line in &mut lines {
+        let rec: ew_schema::Record = serde_json::from_str(line).expect("parse 0.5.5 rev");
+        *line = serde_json::to_string(&rec).expect("canonical 0.5.5 rev");
+    }
+    let old_text = format!("{}\n", lines.join("\n"));
+    std::fs::write(&revs_path, &old_text).expect("write 0.5.5 revisions.jsonl");
+    let (s_old, _) = Session::open(
+        &dir,
+        store_options(&base.join("state-055")),
+        SessionOptions::default(),
+        Recovery::Keep,
+    )
+    .expect("open 0.5.5 project");
+    // Touch nothing on revisions, save a full snapshot via project metadata no-op or save revisions untouched.
+    let q_old = s_old.query();
+    let rev_old = ew_derive::last_released_revision(&q_old).expect("0.5.5 V1.0");
+    assert!(rev_old.release.as_ref().and_then(|r| r.wires.as_ref()).is_none());
+    let roundtrip = serde_json::to_string(&ew_schema::Record::Revision((*rev_old).clone())).expect("ser");
+    assert!(
+        old_text.lines().any(|l| l == roundtrip),
+        "0.5.5 release record writes back byte for byte"
+    );
+    drop(q_old);
+    s_old.close();
+}

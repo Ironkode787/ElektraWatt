@@ -499,6 +499,7 @@ classDiagram
     +page_digests: PageId to u128
     +page_digest_recipe: u32?
     +changed_pages: Vec~PageId~
+    +wires: Vec~ReleasedWire~?
   }
   class Transmittal {
     +revision: RevisionId

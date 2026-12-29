@@ -25,6 +25,22 @@
       },
       "type": "object"
     },
+    "AssignedNumber": {
+      "additionalProperties": true,
+      "description": "The payload of [`NumberSpec::Assigned`].",
+      "properties": {
+        "counter": {
+          "description": "The counter.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "counter"
+      ],
+      "type": "object"
+    },
     "Date": {
       "description": "An authored date YYYY-MM-DD (doc 05 §3.2).",
       "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
@@ -60,6 +76,42 @@
         }
       ],
       "description": "Multilingual text: a neutral string, or an object keyed by canonical BCP 47 tags with non-empty string values (doc 05 §3.2). JSON Schema cannot express that all text is NFC or that the keys are in ascending byte order; the reader normalises text that is not NFC (its file is rewritten at the next save) and rejects keys out of order."
+    },
+    "NumberSpec": {
+      "description": "The wire number of a connection (doc 03 §8.7).",
+      "oneOf": [
+        {
+          "const": "unassigned",
+          "description": "Not numbered; prints \"?\" (the default).",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A counter assigned by the numbering rule: `{\"assigned\": {\"counter\": n}}`.",
+          "properties": {
+            "assigned": {
+              "$ref": "#/$defs/AssignedNumber"
+            }
+          },
+          "required": [
+            "assigned"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A frozen number (FR-NUM-011).",
+          "properties": {
+            "frozen": {
+              "$ref": "#/$defs/Ident"
+            }
+          },
+          "required": [
+            "frozen"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "PackVersion": {
       "additionalProperties": true,
@@ -271,8 +323,79 @@
             "array",
             "null"
           ]
+        },
+        "wires": {
+          "description": "The numbered wires of the release (doc 08 §5.3, ADR-0011 amendment 4): their IDs, pages, stored numbers and\nends, so that a wire deleted and drawn again between the same two connection points gets its number back and\na released counter is not given to another wire. Absent in releases made before 0.5.6 and in `ARCHIVE.json`.\nNot links: a released revision is immutable and keeps naming records that a later revision deletes.",
+          "items": {
+            "$ref": "#/$defs/ReleasedWire"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
         }
       },
+      "type": "object"
+    },
+    "ReleasedWire": {
+      "additionalProperties": true,
+      "description": "One numbered wire of a released revision ([`ReleaseRecord::wires`], doc 08 §5.3).\n\nNot links: a released revision is immutable and keeps naming connections, pages and functions that a later\nrevision deletes. Members in byte order of their names.",
+      "properties": {
+        "ends": {
+          "description": "The wire's two ends at release, in canonical order.",
+          "items": {
+            "$ref": "#/$defs/ReleasedWireEnd"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "number": {
+          "$ref": "#/$defs/NumberSpec",
+          "description": "The wire's stored number at release (`Assigned` or `Frozen`)."
+        },
+        "page": {
+          "$ref": "#/$defs/Uuid",
+          "description": "The page whose numbers the wire took part in (`wire_page`)."
+        },
+        "wire": {
+          "$ref": "#/$defs/Uuid",
+          "description": "The wire's carrier connection ID at release."
+        }
+      },
+      "required": [
+        "ends",
+        "number",
+        "page",
+        "wire"
+      ],
+      "type": "object"
+    },
+    "ReleasedWireEnd": {
+      "additionalProperties": true,
+      "description": "One end of a [`ReleasedWire`]: the function, its CP index and the pin's printed name at release. Members in byte\norder of their names.",
+      "properties": {
+        "function": {
+          "$ref": "#/$defs/Uuid",
+          "description": "The function the wire ended at."
+        },
+        "idx": {
+          "description": "The CP index on `function` at release.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "pin": {
+          "description": "The CP's printed designation at release (e.g. `\"A1\"`, `\"13\"`, `\"3\"`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "function",
+        "idx",
+        "pin"
+      ],
       "type": "object"
     },
     "RevisionState": {

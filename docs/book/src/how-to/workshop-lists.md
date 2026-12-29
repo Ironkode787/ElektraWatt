@@ -69,7 +69,8 @@ the Output tab.
     is one thing the fitter does (Mount device, Pull, Move end, Re-make end, Check length, Replace, Add, Re-mark and the
     others) with what changes. A wire you deleted and drew to another pin is one row, Move end, that names the end
     that stays, the pin it leaves and the pin it goes to, and whether it keeps its ferrule and its marker; where the
-    wire is too short for its new way, it is a Replace that says by how much. Mount device and Remove device say where
+    wire is too short for its new way, it is a Replace that says by how much. Drawn again between the same two pins, it
+    gets its old number back and has no row. Mount device and Remove device say where
     the device goes or stood, in the words of the assembly lists. A row that follows from another change says why under
     **Reason**, such as "101.16 at -101G1:+1, in the same twin ferrule, changed size", or "no wire part in the workshop
     stock matches 4 mm² DBU. The lists show no part for it." A device with the same tag and another part is a row,

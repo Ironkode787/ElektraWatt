@@ -52,17 +52,22 @@ use std::sync::Arc;
 
 use ew_ids::Id;
 use ew_mltext::{NaturalKey, natural_key};
-use ew_schema::{Connection, Endpoint, NumberSpec, Page, PotentialType};
+use ew_schema::{
+    Connection, Endpoint, Extra, NumberSpec, Page, PotentialType, ReleasedWire, ReleasedWireEnd,
+};
 
 use crate::cp_point::cp_cell;
+use crate::cps::FunctionCps;
 use crate::flow::PotentialFlow;
 use crate::flow_distance::CpFlowDistanceOf;
 use crate::joins::cp_label;
 use crate::names::PotentialNameOf;
+use crate::nets::CpRef;
 use crate::pages::DrawnPageOrder;
 use crate::potentials::{NameSource, PotentialId};
 use crate::query::{Policy, Query};
 use crate::settings::DrawingSettingsQ;
+use crate::title_block::last_released_revision;
 use crate::wires::{PhysicalWire, PhysicalWiresOf, WireEnd};
 use crate::{PageRef, PotentialPartition, Q, RepAnchorCell};
 
@@ -185,8 +190,8 @@ impl DrawnWire {
     }
 }
 
-/// Every physical wire of the project in the drawing order (module documentation).
-pub fn drawing_order(q: &Q) -> Vec<DrawnWire> {
+/// Every physical wire of the project, deduplicated by carrier ID.
+fn all_physical_wires(q: &Q) -> Vec<PhysicalWire> {
     let partition = q.get::<PotentialPartition>(());
     let mut by_id: BTreeMap<Id<Connection>, PhysicalWire> = BTreeMap::new();
     for p in partition.potentials() {
@@ -194,8 +199,167 @@ pub fn drawing_order(q: &Q) -> Vec<DrawnWire> {
             by_id.entry(w.id).or_insert_with(|| w.clone());
         }
     }
-    let wires: Vec<PhysicalWire> = by_id.into_values().collect();
+    by_id.into_values().collect()
+}
+
+/// Every physical wire of the project in the drawing order (module documentation).
+pub fn drawing_order(q: &Q) -> Vec<DrawnWire> {
+    in_drawing_order(q, &all_physical_wires(q))
+}
+
+/// The numbered wires of `q` in drawing order, ready to store on [`ew_schema::ReleaseRecord::wires`] when a
+/// revision is released (doc 08 §5.3). Includes every wire that is not a cable's core, is drawn on a page and
+/// stores an `Assigned` or `Frozen` number.
+pub fn release_wires(q: &Q) -> Vec<ReleasedWire> {
+    let wires = all_physical_wires(q);
+    let by_id: BTreeMap<Id<Connection>, &PhysicalWire> = wires.iter().map(|w| (w.id, w)).collect();
+    let end_of = |cp: CpRef| {
+        let pin = q
+            .get::<FunctionCps>(cp.function)
+            .iter()
+            .find(|c| c.idx == cp.idx)
+            .map_or_else(String::new, |c| c.designation.clone());
+        ReleasedWireEnd {
+            function: cp.function,
+            idx: cp.idx,
+            pin,
+            extra: Extra::new(),
+        }
+    };
     in_drawing_order(q, &wires)
+        .into_iter()
+        .filter_map(|d| {
+            let page = d.numbered_page()?;
+            if !matches!(d.number, NumberSpec::Assigned(_) | NumberSpec::Frozen(_)) {
+                return None;
+            }
+            let phys = by_id.get(&d.wire)?;
+            let mut ends = [end_of(phys.ends[0].cp), end_of(phys.ends[1].cp)];
+            if (ends[1].function, ends[1].idx, &ends[1].pin) < (ends[0].function, ends[0].idx, &ends[0].pin) {
+                ends.swap(0, 1);
+            }
+            Some(ReleasedWire {
+                ends,
+                number: d.number,
+                page,
+                wire: d.wire,
+                extra: Extra::new(),
+            })
+        })
+        .collect()
+}
+
+/// The wires recorded on the last live released revision (`last_released_revision`), if any.
+fn last_release_wires(q: &Q) -> Option<Vec<ReleasedWire>> {
+    last_released_revision(q)?.release.as_ref()?.wires.clone()
+}
+
+/// The counter a released wire holds on `page`, if any.
+fn released_counter(q: &Q, page: Id<Page>, number: &NumberSpec) -> Option<u32> {
+    match number {
+        NumberSpec::Assigned(a) => Some(a.counter),
+        NumberSpec::Frozen(t) => page_counter(q, page, t.as_str()),
+        _ => None,
+    }
+}
+
+/// The counters held on `page` by the last released revision ([`ew_schema::ReleaseRecord::wires`]); empty when
+/// there is no released revision or it predates `ReleaseRecord.wires`.
+pub fn released_counters_on_page(q: &Q, page: Id<Page>) -> BTreeSet<u32> {
+    let mut out = BTreeSet::new();
+    if let Some(wires) = last_release_wires(q) {
+        for w in wires {
+            if w.page == page
+                && let Some(c) = released_counter(q, page, &w.number)
+            {
+                out.insert(c);
+            }
+        }
+    }
+    out
+}
+
+/// The next free counter on `page` (doc 08 §5.3): one above the highest counter in `in_use` or held on `page` by
+/// the last released revision ([`ew_schema::ReleaseRecord::wires`]), so a counter of the last release is never
+/// given to another wire.
+pub fn next_counter(q: &Q, page: Id<Page>, in_use: &BTreeSet<u32>) -> u32 {
+    let top = in_use
+        .last()
+        .copied()
+        .into_iter()
+        .chain(released_counters_on_page(q, page))
+        .max()
+        .unwrap_or(0);
+    top.saturating_add(1)
+}
+
+/// The number `wire` gets back from the last released revision when drawn again on `page` (doc 08 §5.3):
+///
+/// - the entry is in `last_released_revision`'s `wires`;
+/// - both ends are the same points (same function and printed pin name; where several pins of that function share
+///   that name, the same CP index);
+/// - the wire goes by the same `page`;
+/// - the released wire (`entry.wire`) is gone from the project;
+/// - no other wire (`other != wire.id`) holds that number.
+pub fn released_number(q: &Q, wire: &PhysicalWire, page: Id<Page>) -> Option<NumberSpec> {
+    let wires = last_release_wires(q)?;
+    let end_matches = |cp: CpRef, rel: &ReleasedWireEnd| -> bool {
+        if cp.function != rel.function {
+            return false;
+        }
+        let cps = q.get::<FunctionCps>(cp.function);
+        let Some(now_cp) = cps.iter().find(|c| c.idx == cp.idx) else {
+            return false;
+        };
+        if now_cp.designation != rel.pin {
+            return false;
+        }
+        let dup = cps.iter().filter(|c| c.designation == rel.pin).count() > 1;
+        !dup || cp.idx == rel.idx
+    };
+    let [w0, w1] = [wire.ends[0].cp, wire.ends[1].cp];
+    let mut page_counters: Option<BTreeMap<Id<Connection>, u32>> = None;
+    for entry in wires {
+        if entry.page != page {
+            continue;
+        }
+        if !matches!(entry.number, NumberSpec::Assigned(_) | NumberSpec::Frozen(_)) {
+            continue;
+        }
+        let same_ends = (end_matches(w0, &entry.ends[0]) && end_matches(w1, &entry.ends[1]))
+            || (end_matches(w0, &entry.ends[1]) && end_matches(w1, &entry.ends[0]));
+        if !same_ends {
+            continue;
+        }
+        // The released wire must be gone from the project (another connection with its ID is still live).
+        if entry.wire != wire.id && q.connections().get(entry.wire).is_some() {
+            continue;
+        }
+        // Nobody else may hold the number.
+        let held = match &entry.number {
+            NumberSpec::Assigned(a) => {
+                let counters = page_counters.get_or_insert_with(|| counters_on_page(q, page));
+                counters
+                    .iter()
+                    .any(|(other, c)| *other != wire.id && *c == a.counter)
+            }
+            NumberSpec::Frozen(t) => {
+                let frozen_held = q.connections().iter().any(|(id, c)| {
+                    id != wire.id && matches!(&c.number, NumberSpec::Frozen(s) if s.as_str() == t.as_str())
+                });
+                let counter_held = page_counter(q, page, t.as_str()).is_some_and(|c| {
+                    let counters = page_counters.get_or_insert_with(|| counters_on_page(q, page));
+                    counters.iter().any(|(other, n)| *other != wire.id && *n == c)
+                });
+                frozen_held || counter_held
+            }
+            _ => true,
+        };
+        if !held {
+            return Some(entry.number);
+        }
+    }
+    None
 }
 
 /// The wires `wires` in the drawing order (module documentation).

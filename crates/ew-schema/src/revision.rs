@@ -37,7 +37,7 @@ use crate::json::{Extra, de_extra, is_v1, v1};
 use crate::proxy::{IdentS, MlTextS, UuidS};
 use crate::track::open_enum;
 use crate::value::{Date, Sha256, SourceRef};
-use crate::{Page, PartyRole, SchemaError, ValueCause, Waiver};
+use crate::{Connection, Function, NumberSpec, Page, PartyRole, SchemaError, ValueCause, Waiver};
 
 /// One managed project revision (doc 03 §18, rank 60, `revisions.jsonl`; FR-REV-001).
 ///
@@ -277,6 +277,49 @@ pub struct ReleaseRecord {
     /// and the count of pages. Appended after the released members.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page_digest_recipe: Option<u32>,
+    /// The numbered wires of the release (doc 08 §5.3, ADR-0011 amendment 4): their IDs, pages, stored numbers and
+    /// ends, so that a wire deleted and drawn again between the same two connection points gets its number back and
+    /// a released counter is not given to another wire. Absent in releases made before 0.5.6 and in `ARCHIVE.json`.
+    /// Not links: a released revision is immutable and keeps naming records that a later revision deletes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wires: Option<Vec<ReleasedWire>>,
+    /// Unknown members.
+    #[serde(flatten, deserialize_with = "de_extra")]
+    pub extra: Extra,
+}
+
+/// One numbered wire of a released revision ([`ReleaseRecord::wires`], doc 08 §5.3).
+///
+/// Not links: a released revision is immutable and keeps naming connections, pages and functions that a later
+/// revision deletes. Members in byte order of their names.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+pub struct ReleasedWire {
+    /// The wire's two ends at release, in canonical order.
+    pub ends: [ReleasedWireEnd; 2],
+    /// The wire's stored number at release (`Assigned` or `Frozen`).
+    pub number: NumberSpec,
+    /// The page whose numbers the wire took part in (`wire_page`).
+    #[schemars(with = "UuidS")]
+    pub page: Id<Page>,
+    /// The wire's carrier connection ID at release.
+    #[schemars(with = "UuidS")]
+    pub wire: Id<Connection>,
+    /// Unknown members.
+    #[serde(flatten, deserialize_with = "de_extra")]
+    pub extra: Extra,
+}
+
+/// One end of a [`ReleasedWire`]: the function, its CP index and the pin's printed name at release. Members in byte
+/// order of their names.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+pub struct ReleasedWireEnd {
+    /// The function the wire ended at.
+    #[schemars(with = "UuidS")]
+    pub function: Id<Function>,
+    /// The CP index on `function` at release.
+    pub idx: u16,
+    /// The CP's printed designation at release (e.g. `"A1"`, `"13"`, `"3"`).
+    pub pin: String,
     /// Unknown members.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,

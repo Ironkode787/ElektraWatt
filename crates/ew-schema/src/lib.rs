@@ -207,8 +207,8 @@ pub use project::{
 };
 pub use record::{AnchorRef, CopyMeta, LibDocument, Record, Unknowns};
 pub use revision::{
-    ArchiveRef, Digest128, LabelFormat, NOT_CONTENT_FILES, PackVersion, PageNote, ReleaseRecord, Revision,
-    RevisionState, SignOff, is_content_kind,
+    ArchiveRef, Digest128, LabelFormat, NOT_CONTENT_FILES, PackVersion, PageNote, ReleaseRecord,
+    ReleasedWire, ReleasedWireEnd, Revision, RevisionState, SignOff, is_content_kind,
 };
 pub use schema::{kind_schema, schema_file_name, schema_files};
 pub use set::{Keyed, KeyedList, Set};

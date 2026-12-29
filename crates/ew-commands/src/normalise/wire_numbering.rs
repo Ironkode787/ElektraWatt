@@ -26,8 +26,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_derive::{
-    DrawnWire, PhysicalWire, Q, counters_on_page, in_drawing_order, orient_wire, page_counter, wire_changes,
-    wire_page,
+    DrawnWire, PhysicalWire, Q, counters_on_page, in_drawing_order, next_counter, orient_wire, page_counter,
+    released_counters_on_page, released_number, wire_changes, wire_page,
 };
 use ew_ids::Id;
 use ew_model::{AnyKey, AnyRow, ApplyOptions, EndpointKey, Model, Op};
@@ -123,18 +123,30 @@ fn plan(qb: &Q, before: &Before, qa: &Q, after: &[PhysicalWire]) -> Vec<(Id<Conn
             None => {}
         }
     }
+    let by_id: BTreeMap<Id<Connection>, &PhysicalWire> = after.iter().map(|w| (w.id, w)).collect();
+    // Frozen texts held outside `scope` anywhere in the project (one printed number per wire).
+    let mut taken_frozen: BTreeSet<String> = qa
+        .connections()
+        .iter()
+        .filter(|(id, _)| !scope.contains(id))
+        .filter_map(|(_, c)| match &c.number {
+            NumberSpec::Frozen(t) => Some(t.as_str().to_owned()),
+            _ => None,
+        })
+        .collect();
     for (page, wires) in pages {
         let mut in_use: BTreeSet<u32> = counters_on_page(qa, page)
             .into_iter()
             .filter(|(w, _)| !scope.contains(w))
             .map(|(_, c)| c)
             .collect();
+        let released = released_counters_on_page(qa, page);
         let mut given: BTreeMap<Id<Connection>, NumberSpec> = BTreeMap::new();
-        // A number of one's own and the counter of a wire that stayed are kept; then a wire that arrives keeps its
-        // counter where it is free.
+        // 1. A number of one's own and the counter of a wire that stayed are kept.
         for (w, b) in &wires {
             match &b.number {
                 Some(NumberSpec::Frozen(t)) => {
+                    taken_frozen.insert(t.as_str().to_owned());
                     in_use.extend(page_counter(qa, page, t.as_str()));
                     given.insert(*w, NumberSpec::Frozen(t.clone()));
                 }
@@ -145,20 +157,51 @@ fn plan(qb: &Q, before: &Before, qa: &Q, after: &[PhysicalWire]) -> Vec<(Id<Conn
                 _ => {}
             }
         }
+        // 2. Ask the last released revision first for a new or arriving wire, in drawing order.
+        for (w, _) in &wires {
+            if given.contains_key(w) {
+                continue;
+            }
+            let Some(phys) = by_id.get(w) else { continue };
+            let Some(spec) = released_number(qa, phys, page) else {
+                continue;
+            };
+            match spec {
+                NumberSpec::Assigned(a) => {
+                    if in_use.insert(a.counter) {
+                        given.insert(*w, NumberSpec::Assigned(a));
+                    }
+                }
+                NumberSpec::Frozen(t) => {
+                    let counter = page_counter(qa, page, t.as_str());
+                    if !taken_frozen.contains(t.as_str()) && counter.is_none_or(|c| !in_use.contains(&c)) {
+                        taken_frozen.insert(t.as_str().to_owned());
+                        in_use.extend(counter);
+                        given.insert(*w, NumberSpec::Frozen(t));
+                    }
+                }
+                _ => {}
+            }
+        }
+        // 3. A wire that arrives keeps its counter where it is free and not reserved by the last release.
         for (w, b) in &wires {
+            if given.contains_key(w) {
+                continue;
+            }
             if let Some(NumberSpec::Assigned(a)) = &b.number
                 && b.moved
+                && !released.contains(&a.counter)
                 && in_use.insert(a.counter)
             {
                 given.insert(*w, NumberSpec::Assigned(a.clone()));
             }
         }
-        // The rest, in the drawing order: the next free counter.
+        // 4. The rest, in the drawing order: the next free counter above both in use and the last release.
         for (w, _) in &wires {
             if given.contains_key(w) {
                 continue;
             }
-            let next = in_use.last().map_or(1, |c| c.saturating_add(1));
+            let next = next_counter(qa, page, &in_use);
             in_use.insert(next);
             given.insert(*w, NumberSpec::Assigned(AssignedNumber::new(next)));
         }

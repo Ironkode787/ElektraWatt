@@ -171,6 +171,9 @@ Accepted on 2026-10-18. The decision text above is unchanged; these entries refi
    Applied again in 0.5.0 (doc 15 §5.6) to the optional member `ReleaseRecord.page_digest_recipe`, the recipe that made
    the release's page digests, appended after the released members: a release without it holds digests of the first
    recipe. An older build keeps it in `extra`.
+   Applied again in 0.5.6 (doc 08 §5.3) to the optional member `ReleaseRecord.wires`, the numbered wires of the release
+   (carrier connection ID, page, stored number and both ends with function, CP index and pin name), appended after the
+   released members: a release without it reads as before, and an older build keeps it in `extra`.
 5. **The project fragment widens within v1 for macros** (2026-10-30, WP-S1.19 part 5, cycle 36; lead programmer,
    delegated; [architecture](../design/04-architecture.md) §5.5, [project format](../design/05-project-format-and-persistence.md)
    §12, [symbols, parts and macros](../design/07-symbols-parts-macros.md) §2.7). WP-S1.19 D12 makes a macro variant a

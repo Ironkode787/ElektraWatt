@@ -1274,6 +1274,7 @@ impl Session {
                     .collect(),
             ),
             page_digest_recipe: Some(PAGE_DIGEST_RECIPE),
+            wires: None,
             extra: ew_schema::Extra::new(),
         }
     }

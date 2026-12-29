@@ -684,6 +684,8 @@ impl Command for ReleaseRevision {
                 ));
             }
         }
+        let q = ew_derive::Q::new(tx.base_model());
+        let wires = ew_derive::release_wires(&q);
         let record = ReleaseRecord {
             approval: Some(sign_off),
             archive: Some(ArchiveRef {
@@ -710,6 +712,7 @@ impl Command for ReleaseRevision {
                     .collect(),
             ),
             page_digest_recipe: self.page_digest_recipe,
+            wires: Some(wires),
             extra: Extra::new(),
         };
         let released_on = self.released_on;
