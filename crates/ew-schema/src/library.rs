@@ -25,7 +25,7 @@ use serde_json::{Map, Value};
 use crate::connect::{AcDc, PotentialType};
 use crate::json::{Extra, de_extra, is_default, is_false, is_true, is_v1, r#true, v1};
 use crate::part_sections::PartSections;
-use crate::proxy::{Angle2S, Dec3S, GridS, IdentS, MlTextS, NmS, Pt2S, UuidS, Vec2NmS};
+use crate::proxy::{Angle2S, Dec3S, GridS, IdentS, MlTextS, NmS, Pt2S, UuidS, Vec2NmS, WebAddressS};
 use crate::set::{KeyedList, Set, keyed};
 use crate::track::{buffer, caused, de_here, de_member, invalid, open_enum, path_of, push_token, raise};
 use crate::value::{AnyId, Bounds, Date, LibRef, Sha256, TechValue};

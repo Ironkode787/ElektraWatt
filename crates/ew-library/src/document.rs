@@ -9,7 +9,7 @@
 
 use std::fmt;
 
-use ew_schema::{AssetError, AssetFormat, AssetRef, MAX_RASTER_BYTES, MAX_UNDERLAY_BYTES, Sha256, sniff};
+use ew_schema::{AssetError, AssetRef, Sha256, sniff};
 
 /// One document file passed to [`Registry::write_with_files`](crate::Registry::write_with_files): its display file
 /// name (used in refusal sentences) and raw bytes.
@@ -49,8 +49,8 @@ impl fmt::Display for DocumentError {
             DocumentError::TooLarge { name, len, limit } => write!(
                 f,
                 "{name} is {} MB. A document can be {} MB at most.",
-                format_mb(*len),
-                format_mb(*limit)
+                document_mb(*len),
+                document_mb(*limit)
             ),
         }
     }
@@ -58,18 +58,9 @@ impl fmt::Display for DocumentError {
 
 impl std::error::Error for DocumentError {}
 
-/// The byte limit of a document format; `None` for formats that are not part documents.
-pub(crate) const fn document_limit(format: AssetFormat) -> Option<usize> {
-    match format {
-        AssetFormat::Pdf => Some(MAX_UNDERLAY_BYTES),
-        AssetFormat::Png | AssetFormat::Jpeg => Some(MAX_RASTER_BYTES),
-        AssetFormat::Svg | AssetFormat::Dxf | AssetFormat::Ttf | AssetFormat::Otf => None,
-    }
-}
-
 /// Formats `bytes` in MiB with integer arithmetic, rounding up to tenths so a file even 1 byte over a whole-MiB
 /// limit reads above the limit (`16.1`), while exact MiB limits drop the `.0` (`16`, `64`).
-fn format_mb(bytes: usize) -> String {
+pub fn document_mb(bytes: usize) -> String {
     const MIB: u128 = 1024 * 1024;
     let tenths = ((bytes as u128) * 10).div_ceil(MIB);
     let whole = tenths / 10;
@@ -110,6 +101,8 @@ pub fn check_document(name: &str, bytes: &[u8]) -> Result<AssetRef, DocumentErro
 
 #[cfg(test)]
 mod tests {
+    use ew_schema::{AssetFormat, MAX_RASTER_BYTES, MAX_UNDERLAY_BYTES};
+
     use super::*;
 
     fn png(w: u32, h: u32) -> Vec<u8> {
@@ -131,12 +124,12 @@ mod tests {
     }
 
     #[test]
-    fn format_mb_rounds_up_to_tenths_and_drops_trailing_zero() {
-        assert_eq!(format_mb(MAX_RASTER_BYTES), "16");
-        assert_eq!(format_mb(MAX_UNDERLAY_BYTES), "64");
-        assert_eq!(format_mb(MAX_RASTER_BYTES + 1), "16.1");
-        assert_eq!(format_mb(MAX_UNDERLAY_BYTES + 1), "64.1");
-        assert_eq!(format_mb(20 * 1024 * 1024 + 512 * 1024), "20.5");
+    fn document_mb_rounds_up_to_tenths_and_drops_trailing_zero() {
+        assert_eq!(document_mb(MAX_RASTER_BYTES), "16");
+        assert_eq!(document_mb(MAX_UNDERLAY_BYTES), "64");
+        assert_eq!(document_mb(MAX_RASTER_BYTES + 1), "16.1");
+        assert_eq!(document_mb(MAX_UNDERLAY_BYTES + 1), "64.1");
+        assert_eq!(document_mb(20 * 1024 * 1024 + 512 * 1024), "20.5");
     }
 
     #[test]

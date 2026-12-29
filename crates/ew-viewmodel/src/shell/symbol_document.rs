@@ -554,7 +554,7 @@ pub(in crate::shell) fn issue_why(issue: &symbols::Issue) -> Why {
 
 /// A library error in helpful, localised sentences saying what failed and what to do.
 pub(in crate::shell) fn library_error(e: &ew_api::library::LibraryError) -> Why {
-    use ew_api::library::LibraryError;
+    use ew_api::library::{DocumentError, LibraryError};
     let version = |key, args: &[&String]| {
         let the_symbol = ew_api::TextArg::Text(key!("symbol-the-symbol").into());
         let args = args.iter().map(|a| ew_api::TextArg::Plain((*a).clone()));
@@ -567,6 +567,17 @@ pub(in crate::shell) fn library_error(e: &ew_api::library::LibraryError) -> Why 
         LibraryError::Stale { holder, host, .. } => why(key!("symbol-library-stale"), &[holder, host]),
         LibraryError::Immutable { version: v, .. } => version(key!("symbol-version-taken"), &[v]),
         LibraryError::Downgrade { version: v, held, .. } => version(key!("symbol-version-older"), &[v, held]),
+        LibraryError::Document(DocumentError::UnsupportedFormat { name }) => {
+            why(key!("symbol-library-document-format"), &[name])
+        }
+        LibraryError::Document(DocumentError::TooLarge { name, len, limit }) => strings::keyed(
+            key!("symbol-library-document-too-large"),
+            vec![
+                ew_api::TextArg::Plain(name.clone()),
+                ew_api::TextArg::Measured(ew_api::library::document_mb(*len)),
+                ew_api::TextArg::Measured(ew_api::library::document_mb(*limit)),
+            ],
+        ),
         LibraryError::Format(e) => library_format_error(e),
         LibraryError::Index(_) => why(key!("symbol-library-index"), &[]),
         LibraryError::Io(_) => why(key!("symbol-library-io"), &[]),
@@ -648,6 +659,125 @@ mod tests {
                 "“My Parts” is geen geldige bibliotheeksleutel. Gebruik 1 tot 64 tekens: a tot z, 0 tot 9, de punt, het liggende streepje en het koppelteken.",
                 "De map “mine” is niet leeg. Kies een lege map voor de nieuwe bibliotheek."
             ]
+        );
+
+        // Major 3 reproduction: refused part document files carry their reason in both English and Dutch
+        // (with decimal comma in Dutch), never "A file of the library is damaged".
+        let root = ew_testdir::Tmp::new("ew-vm-doc-err");
+        let tiers = ew_api::library::LibraryTiers::under(
+            &root.join("data"),
+            &root.join("cache"),
+            Vec::new(),
+            Vec::new(),
+        );
+        let mut reg = ew_api::library::Registry::open(&tiers).unwrap();
+        let lib = reg
+            .create(&tiers.user.join("mine.ewlib"), "mine", "My parts", "CC0-1.0")
+            .unwrap();
+        let bad_fmt = reg
+            .write_with_files(
+                lib,
+                &[],
+                &[ew_api::library::DocumentFile {
+                    name: "notes.docx",
+                    bytes: b"PK\x03\x04not a pdf",
+                }],
+            )
+            .unwrap_err();
+        let mut big_png = b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR\x00\x00\x00\x04\x00\x00\x00\x04\x08\x06\x00\x00\x00\x00\x00\x00\x00".to_vec();
+        big_png.resize(16 * 1024 * 1024 + 1, 0);
+        let too_big = reg
+            .write_with_files(
+                lib,
+                &[],
+                &[ew_api::library::DocumentFile {
+                    name: "photo.png",
+                    bytes: &big_png,
+                }],
+            )
+            .unwrap_err();
+        let doc_words = |locale| {
+            strings::set_locale(locale);
+            [
+                strings::render(&library_error(&bad_fmt)),
+                strings::render(&library_error(&too_big)),
+            ]
+        };
+        let (doc_en, doc_nl) = (doc_words("en"), doc_words("nl"));
+        strings::set_locale("en");
+        assert_eq!(
+            doc_en,
+            [
+                "notes.docx is not a PDF, PNG or JPEG file, so it cannot be added.",
+                "photo.png is 16.1 MB. A document can be 16 MB at most."
+            ]
+        );
+        assert_eq!(
+            doc_nl,
+            [
+                "notes.docx is geen PDF-, PNG- of JPEG-bestand en kan daarom niet worden toegevoegd.",
+                "photo.png is 16,1 MB. Een document mag ten hoogste 16 MB zijn."
+            ]
+        );
+
+        // Typed ValueCause refusals from `Registry::write` -> `LibDocument::validate` carry their EN/NL
+        // sentences rather than falling back to "this value could not be read".
+        let zero = "sha256:0000000000000000000000000000000000000000000000000000000000000000";
+        let item = "00000000-0000-0000-0000-000000000001";
+        let maker = "00000000-0000-0000-0000-000000000002";
+        let bad_url_doc = symbols::schema::LibDocument::from_value(serde_json::json!({
+            "$k": "part",
+            "id": item,
+            "library_id": lib.to_string(),
+            "item_id": item,
+            "version": "1.0.0",
+            "sha256": zero,
+            "manufacturer": {"library": lib.to_string(), "item": maker, "version_req": "^1"},
+            "part_number": "EW-VM-URL",
+            "documents": [{"title": "Bad", "url": "file:///etc/passwd"}]
+        }))
+        .unwrap();
+        let bad_url = reg.write(lib, &[bad_url_doc]).unwrap_err();
+        let mut bad_src_doc = symbols::schema::LibDocument::from_value(serde_json::json!({
+            "$k": "part",
+            "id": item,
+            "library_id": lib.to_string(),
+            "item_id": item,
+            "version": "1.0.0",
+            "sha256": zero,
+            "manufacturer": {"library": lib.to_string(), "item": maker, "version_req": "^1"},
+            "part_number": "EW-VM-SRC",
+            "documents": [{"title": "Neither", "url": "https://example.invalid/ok"}]
+        }))
+        .unwrap();
+        if let symbols::schema::LibDocument::Part(copy) = &mut bad_src_doc {
+            copy.item.documents[0].url = None;
+        }
+        let bad_src = reg.write(lib, &[bad_src_doc]).unwrap_err();
+        let cause_words = |locale| {
+            strings::set_locale(locale);
+            [
+                strings::render(&library_error(&bad_url)),
+                strings::render(&library_error(&bad_src)),
+            ]
+        };
+        let (cause_en, cause_nl) = (cause_words("en"), cause_words("nl"));
+        strings::set_locale("en");
+        assert!(
+            cause_en[0].contains("a web address starts with http:// or https://"),
+            "{cause_en:?}"
+        );
+        assert!(
+            cause_en[1].contains("a document needs either a file or a web address, not both"),
+            "{cause_en:?}"
+        );
+        assert!(
+            cause_nl[0].contains("een webadres begint met http:// of https://"),
+            "{cause_nl:?}"
+        );
+        assert!(
+            cause_nl[1].contains("een document heeft een bestand of een webadres nodig, niet beide"),
+            "{cause_nl:?}"
         );
     }
 }

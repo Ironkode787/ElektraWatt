@@ -7,7 +7,8 @@ use std::path::PathBuf;
 
 use crate::common::fill;
 use ew_schema::{
-    AsRead, AsReadDocument, AssetFormat, AssetRef, DocumentKind, Extra, LibDocument, PartDocument, Sha256,
+    AsRead, AsReadDocument, AssetFormat, AssetRef, Cause, DocumentKind, Extra, LibDocument, PartDocument,
+    SchemaError, Sha256, ValueCause, is_web_address,
 };
 use serde::{Deserialize, Serialize};
 
@@ -161,20 +162,24 @@ fn part_document_requires_exactly_one_of_file_or_url() {
         r#"{"$k":"part","id":"@PART_MECH","library_id":"@LIB","item_id":"@ITEM_PSU","version":"1.0.0","sha256":"@HASH","manufacturer":{"library":"@LIB","item":"@ITEM_MFR","version_req":"^1"},"part_number":"EW-DOC-BAD1","documents":[{"title":"Missing source"}]}"#,
     );
     let err = LibDocument::from_json(&neither).unwrap_err();
-    assert_eq!(err.path(), Some("/documents/0"));
-    assert!(
-        err.to_string().contains("exactly one of `file` and `url`"),
-        "{err}"
+    assert_eq!(
+        err,
+        SchemaError::Cause {
+            path: "/documents/0".into(),
+            cause: Cause::Value(ValueCause::DocumentSource),
+        }
     );
 
     let both = fill(
         r#"{"$k":"part","id":"@PART_MECH","library_id":"@LIB","item_id":"@ITEM_PSU","version":"1.0.0","sha256":"@HASH","manufacturer":{"library":"@LIB","item":"@ITEM_MFR","version_req":"^1"},"part_number":"EW-DOC-BAD2","documents":[{"title":"Good","url":"https://example.invalid/ok"},{"title":"Both","file":{"sha256":"@HASH","format":"pdf"},"url":"https://example.invalid/both"}]}"#,
     );
     let err = LibDocument::from_json(&both).unwrap_err();
-    assert_eq!(err.path(), Some("/documents/1"));
-    assert!(
-        err.to_string().contains("exactly one of `file` and `url`"),
-        "{err}"
+    assert_eq!(
+        err,
+        SchemaError::Cause {
+            path: "/documents/1".into(),
+            cause: Cause::Value(ValueCause::DocumentSource),
+        }
     );
 
     // Rust-constructed invalid `PartDocument` is also caught by `LibDocument::validate`.
@@ -193,8 +198,13 @@ fn part_document_requires_exactly_one_of_file_or_url() {
         url: None,
         extra: Extra::new(),
     });
-    let err = doc.validate().unwrap_err();
-    assert_eq!(err.path(), Some("/documents/0"));
+    assert_eq!(
+        doc.validate().unwrap_err(),
+        SchemaError::Cause {
+            path: "/documents/0".into(),
+            cause: Cause::Value(ValueCause::DocumentSource),
+        }
+    );
 
     let LibDocument::Part(copy) = &mut doc else {
         panic!("expected part");
@@ -205,8 +215,13 @@ fn part_document_requires_exactly_one_of_file_or_url() {
         size: None,
     });
     copy.item.documents[0].url = Some("https://example.invalid/dup".into());
-    let err = doc.validate().unwrap_err();
-    assert_eq!(err.path(), Some("/documents/0"));
+    assert_eq!(
+        doc.validate().unwrap_err(),
+        SchemaError::Cause {
+            path: "/documents/0".into(),
+            cause: Cause::Value(ValueCause::DocumentSource),
+        }
+    );
 
     let LibDocument::Part(copy) = &mut doc else {
         panic!("expected part");
@@ -234,4 +249,48 @@ fn asset_format_document_predicate_matches_pdf_png_jpeg() {
     assert!(!AssetFormat::Dxf.is_document());
     assert!(!AssetFormat::Ttf.is_document());
     assert!(!AssetFormat::Otf.is_document());
+}
+
+/// `is_web_address` accepts only `http://` or `https://` with something after the scheme and no white space or
+/// control characters; reading a persisted part with another URL still succeeds, while `LibDocument::validate`
+/// refuses it with `ValueCause::WebAddress`.
+#[test]
+fn web_address_is_checked_on_validate_and_tolerated_on_read() {
+    for ok in [
+        "http://example.invalid",
+        "https://example.invalid/manual.pdf?v=1#p2",
+    ] {
+        assert!(is_web_address(ok), "{ok}");
+    }
+    for bad in [
+        "",
+        "http://",
+        "https://",
+        "HTTP://example.invalid",
+        "file:///etc/passwd",
+        "javascript:alert(1)",
+        r"\\host\share\doc.pdf",
+        "ftp://example.invalid/a",
+        "https://example.invalid/a b",
+        "https://example.invalid/a\nb",
+        "https://example.invalid/a\u{0000}b",
+        "https://example.invalid/a\u{007f}b",
+        "https://example.invalid/a\u{00a0}b",
+    ] {
+        assert!(!is_web_address(bad), "{bad:?}");
+    }
+
+    // A persisted record holding a non-http(s) URL still opens cleanly on read...
+    let legacy_url = fill(
+        r#"{"$k":"part","id":"@PART_MECH","library_id":"@LIB","item_id":"@ITEM_PSU","version":"1.0.0","sha256":"@HASH","manufacturer":{"library":"@LIB","item":"@ITEM_MFR","version_req":"^1"},"part_number":"EW-DOC-URL","documents":[{"title":"Old FTP","url":"ftp://example.invalid/old.pdf"}]}"#,
+    );
+    let doc = LibDocument::from_json(&legacy_url).expect("reading tolerates another scheme");
+    // ...but `validate` refuses it when writing, with the typed `ValueCause::WebAddress`.
+    assert_eq!(
+        doc.validate().unwrap_err(),
+        SchemaError::Cause {
+            path: "/documents/0/url".into(),
+            cause: Cause::Value(ValueCause::WebAddress),
+        }
+    );
 }

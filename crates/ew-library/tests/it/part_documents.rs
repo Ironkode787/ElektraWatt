@@ -8,12 +8,12 @@ use std::path::{Path, PathBuf};
 
 use ew_ids::Uuid;
 use ew_library::{
-    DocumentFile, FormatError, LibManifest, LibraryError, LibraryTiers, Registry, check_document,
-    starter_parts_library,
+    DocumentError, DocumentFile, FormatError, LibManifest, LibraryError, LibraryTiers, Registry,
+    check_document, starter_parts_library,
 };
 use ew_schema::{
-    AssetFormat, AssetRef, DocumentKind, Extra, Kind, LibDocument, MAX_RASTER_BYTES, MAX_UNDERLAY_BYTES,
-    PartDocument, Sha256,
+    AssetFormat, AssetRef, Cause, DocumentKind, Extra, Kind, LibDocument, MAX_RASTER_BYTES,
+    MAX_UNDERLAY_BYTES, PartDocument, SchemaError, Sha256, ValueCause,
 };
 use serde_json::json;
 
@@ -179,12 +179,46 @@ fn part_with_document_file_writes_reads_and_refuses_tampered_bytes() {
     );
     assert_eq!(reg.document(&Sha256([0xee; 32])), Err(LibraryError::NotFound));
 
+    // A second part referencing the already-stored PDF keeps one file on disk and does not rewrite it.
+    let second = part_doc(
+        lib,
+        Uuid::from_u128(0x2002),
+        "1.0.0",
+        "EW-DOC-002",
+        maker,
+        vec![file_doc("Datasheet copy", DocumentKind::Datasheet, pdf_ref)],
+    );
+    let report2 = reg
+        .write_with_files(
+            lib,
+            &[second],
+            &[DocumentFile {
+                name: "sheet.pdf",
+                bytes: &pdf,
+            }],
+        )
+        .unwrap();
+    assert!(
+        !report2.written.contains(&pdf_ref.path()),
+        "already-kept file should not be written again: {:?}",
+        report2.written
+    );
+    assert_eq!(
+        std::fs::read_dir(dir.join("assets")).unwrap().count(),
+        2,
+        "only the one PDF and one PNG exist in assets/"
+    );
+
     // Reopen from disk and check both records and files.
     drop(reg);
     let reg = Registry::open(&tiers).unwrap();
     let docs = reg.documents(lib, Kind::Part);
-    assert_eq!(docs.len(), 1);
-    let LibDocument::Part(copy) = &docs[0] else {
+    assert_eq!(docs.len(), 2);
+    let LibDocument::Part(copy) = docs
+        .iter()
+        .find(|d| d.copy_meta().unwrap().item_id.as_uuid() == item)
+        .unwrap()
+    else {
         panic!("expected part");
     };
     assert_eq!(copy.item.documents.len(), 3);
@@ -308,6 +342,52 @@ fn shared_document_stays_until_last_part_is_deleted_or_updated() {
     assert!(!dir.join(addendum_ref.path()).exists());
     assert!(!read_manifest(&dir).files.contains_key(&addendum_ref.path()));
     assert_eq!(reg.document(&addendum_ref.sha256), Err(LibraryError::NotFound));
+
+    // Two parts in the SAME shard (both ending in 0x05) sharing one document: deleting the first leaves
+    // the file; deleting the second removes it.
+    let same_a = Uuid::from_u128(0x3105);
+    let same_b = Uuid::from_u128(0x3205);
+    let same_pdf = pdf_bytes("same-shard-doc");
+    let same_ref = check_document("same.pdf", &same_pdf).unwrap();
+    reg.write_with_files(
+        lib,
+        &[
+            part_doc(
+                lib,
+                same_a,
+                "1.0.0",
+                "EW-SS-1",
+                maker,
+                vec![file_doc("Sheet", DocumentKind::Datasheet, same_ref)],
+            ),
+            part_doc(
+                lib,
+                same_b,
+                "1.0.0",
+                "EW-SS-2",
+                maker,
+                vec![file_doc("Sheet", DocumentKind::Datasheet, same_ref)],
+            ),
+        ],
+        &[DocumentFile {
+            name: "same.pdf",
+            bytes: &same_pdf,
+        }],
+    )
+    .unwrap();
+    let rs1 = reg.remove(lib, Kind::Part, &[same_a]).unwrap();
+    assert_eq!(rs1.deleted, [same_a]);
+    assert!(!rs1.removed.contains(&same_ref.path()));
+    assert!(dir.join(same_ref.path()).is_file());
+    assert_eq!(
+        reg.document(&same_ref.sha256).unwrap(),
+        (AssetFormat::Pdf, same_pdf)
+    );
+    let rs2 = reg.remove(lib, Kind::Part, &[same_b]).unwrap();
+    assert_eq!(rs2.deleted, [same_b]);
+    assert!(rs2.removed.contains(&same_ref.path()));
+    assert!(!dir.join(same_ref.path()).exists());
+    assert_eq!(reg.document(&same_ref.sha256), Err(LibraryError::NotFound));
 }
 
 /// Copying a part to another library through `Registry::write` (passing no file bytes) fetches every named
@@ -386,6 +466,21 @@ fn copying_part_to_another_library_fetches_its_document_files() {
     assert!(dst_dir.join(pdf_ref.path()).is_file());
     assert!(dst_dir.join(jpg_ref.path()).is_file());
 
+    // If the earlier-tier company library's file becomes unreadable (e.g. disconnected share), `Registry::document`
+    // falls back to the user library's copy and succeeds; if both fail, it returns `Damaged`.
+    std::fs::remove_file(src_dir.join(pdf_ref.path())).unwrap();
+    assert_eq!(
+        reg.document(&pdf_ref.sha256).unwrap(),
+        (AssetFormat::Pdf, pdf.clone())
+    );
+    let saved_dst_pdf = std::fs::read(dst_dir.join(pdf_ref.path())).unwrap();
+    std::fs::remove_file(dst_dir.join(pdf_ref.path())).unwrap();
+    assert!(matches!(
+        reg.document(&pdf_ref.sha256),
+        Err(LibraryError::Format(FormatError::Damaged(_)))
+    ));
+    std::fs::write(dst_dir.join(pdf_ref.path()), saved_dst_pdf).unwrap();
+
     // Reopen a registry WITHOUT the company library: target library alone still serves both files.
     drop(reg);
     let user_only = LibraryTiers::under(&root.join("data"), &root.join("cache2"), Vec::new(), Vec::new());
@@ -428,9 +523,13 @@ fn invalid_and_oversized_files_are_refused_before_anything_is_written() {
             .unwrap_err();
         assert_eq!(
             err,
-            LibraryError::Format(FormatError::Damaged(format!(
-                "{name} is not a PDF, PNG or JPEG file, so it cannot be added."
-            )))
+            LibraryError::Document(DocumentError::UnsupportedFormat {
+                name: (*name).to_owned(),
+            })
+        );
+        assert_eq!(
+            err.to_string(),
+            format!("{name} is not a PDF, PNG or JPEG file, so it cannot be added.")
         );
         assert_eq!(std::fs::read(dir.join("library.json")).unwrap(), manifest_before);
         assert!(!dir.join("assets").exists());
@@ -452,9 +551,15 @@ fn invalid_and_oversized_files_are_refused_before_anything_is_written() {
         .unwrap_err();
     assert_eq!(
         err,
-        LibraryError::Format(FormatError::Damaged(
-            "photo.png is 16.1 MB. A document can be 16 MB at most.".into()
-        ))
+        LibraryError::Document(DocumentError::TooLarge {
+            name: "photo.png".into(),
+            len: MAX_RASTER_BYTES + 1,
+            limit: MAX_RASTER_BYTES,
+        })
+    );
+    assert_eq!(
+        err.to_string(),
+        "photo.png is 16.1 MB. A document can be 16 MB at most."
     );
     assert_eq!(std::fs::read(dir.join("library.json")).unwrap(), manifest_before);
     assert!(!dir.join("assets").exists());
@@ -474,10 +579,75 @@ fn invalid_and_oversized_files_are_refused_before_anything_is_written() {
         .unwrap_err();
     assert_eq!(
         err,
-        LibraryError::Format(FormatError::Damaged(
-            "catalogue.pdf is 64.1 MB. A document can be 64 MB at most.".into()
-        ))
+        LibraryError::Document(DocumentError::TooLarge {
+            name: "catalogue.pdf".into(),
+            len: MAX_UNDERLAY_BYTES + 1,
+            limit: MAX_UNDERLAY_BYTES,
+        })
     );
+    assert_eq!(
+        err.to_string(),
+        "catalogue.pdf is 64.1 MB. A document can be 64 MB at most."
+    );
+    assert_eq!(std::fs::read(dir.join("library.json")).unwrap(), manifest_before);
+    assert!(!dir.join("assets").exists());
+
+    // A PartDocument naming a non-document AssetFormat (SVG) is refused with typed DocumentError.
+    let svg_part = part_doc(
+        lib,
+        Uuid::from_u128(0x5002),
+        "1.0.0",
+        "EW-REF-2",
+        maker,
+        vec![file_doc(
+            "Vector logo",
+            DocumentKind::Picture,
+            AssetRef {
+                sha256: Sha256([0x11; 32]),
+                format: AssetFormat::Svg,
+                size: None,
+            },
+        )],
+    );
+    assert_eq!(
+        reg.write_with_files(lib, &[manufacturer_doc(lib, maker), svg_part], &[]),
+        Err(LibraryError::Document(DocumentError::UnsupportedFormat {
+            name: "Vector logo".into(),
+        }))
+    );
+    assert_eq!(std::fs::read(dir.join("library.json")).unwrap(), manifest_before);
+
+    // Bytes whose sniffed format disagrees with the format the PartDocument claims (PNG bytes, Pdf record)
+    // are refused before anything is written.
+    let png = png_bytes(16, 16);
+    let png_hash = Sha256(ew_format::sha256(&png));
+    let mismatch_part = part_doc(
+        lib,
+        Uuid::from_u128(0x5003),
+        "1.0.0",
+        "EW-REF-3",
+        maker,
+        vec![file_doc(
+            "Wrong kind",
+            DocumentKind::Datasheet,
+            AssetRef {
+                sha256: png_hash,
+                format: AssetFormat::Pdf,
+                size: None,
+            },
+        )],
+    );
+    assert!(matches!(
+        reg.write_with_files(
+            lib,
+            &[manufacturer_doc(lib, maker), mismatch_part],
+            &[DocumentFile {
+                name: "sheet.png",
+                bytes: &png,
+            }],
+        ),
+        Err(LibraryError::Format(FormatError::Damaged(_)))
+    ));
     assert_eq!(std::fs::read(dir.join("library.json")).unwrap(), manifest_before);
     assert!(!dir.join("assets").exists());
     assert!(reg.documents(lib, Kind::Part).is_empty());
@@ -683,6 +853,48 @@ fn crash_between_asset_file_and_manifest_leaves_openable_library_and_cleans_up()
     assert!(!dir.join("assets/ab.tmp-999").exists());
     assert!(!dir.join("parts/01.3.jsonl").exists());
     // Committed document is still intact.
+    assert_eq!(
+        reg.document(&pdf1_ref.sha256).unwrap(),
+        (AssetFormat::Pdf, pdf1.clone())
+    );
+
+    // Simulate a stop AFTER the new manifest committed (generation 3) and BEFORE post-commit clean-up ran
+    // (old generation-1 shard and a dropped document file still sitting on disk beside committed gen 3).
+    let dropped_pdf = pdf_bytes("dropped-before-cleanup");
+    let dropped_ref = check_document("dropped.pdf", &dropped_pdf).unwrap();
+    std::fs::write(dir.join(dropped_ref.path()), &dropped_pdf).unwrap();
+    std::fs::write(dir.join("parts/03.1.jsonl"), b"{}\n").unwrap();
+
+    drop(reg);
+    let mut reg = Registry::open(&tiers).unwrap();
+    let info = reg.libraries().into_iter().find(|l| l.id == lib).unwrap();
+    assert_eq!(info.generation, 3);
+    assert_eq!(reg.document(&dropped_ref.sha256), Err(LibraryError::NotFound));
+    assert_eq!(
+        reg.document(&pdf1_ref.sha256).unwrap(),
+        (AssetFormat::Pdf, pdf1.clone())
+    );
+
+    let item4 = Uuid::from_u128(0x8004);
+    let report4 = reg
+        .write(
+            lib,
+            &[part_doc(lib, item4, "1.0.0", "EW-CR-4", maker, Vec::new())],
+        )
+        .unwrap();
+    assert_eq!(report4.generation, 4);
+    assert!(
+        report4.removed.contains(&dropped_ref.path()),
+        "{:?}",
+        report4.removed
+    );
+    assert!(
+        report4.removed.contains(&"parts/03.1.jsonl".to_owned()),
+        "{:?}",
+        report4.removed
+    );
+    assert!(!dir.join(dropped_ref.path()).exists());
+    assert!(!dir.join("parts/03.1.jsonl").exists());
     assert_eq!(reg.document(&pdf1_ref.sha256).unwrap(), (AssetFormat::Pdf, pdf1));
 }
 
@@ -811,5 +1023,153 @@ fn truncated_untouched_shard_keeps_referenced_document_conservatively() {
     assert_eq!(
         reg.document(&manual_ref.sha256).unwrap(),
         (AssetFormat::Pdf, manual)
+    );
+}
+
+/// Major 1 reproduction: a file whose bytes are not a PDF (even with a matching SHA-256 in `library.json` and
+/// named `assets/<sha256>.pdf`) must be refused by `Registry::document` and must not be copied to another
+/// library by `Registry::write`.
+#[test]
+fn document_read_and_cross_library_copy_refuse_non_document_content_disguised_as_pdf() {
+    let root = ew_testdir::Tmp::new("ew-lib-docs-sniff-read");
+    let company_dir = root.join("company");
+    let tiers = LibraryTiers::under(
+        &root.join("data"),
+        &root.join("cache"),
+        Vec::new(),
+        vec![company_dir.clone()],
+    );
+    let mut reg = Registry::open(&tiers).unwrap();
+    let src_dir = company_dir.join("untrusted.ewlib");
+    let dst_dir = tiers.user.join("mine.ewlib");
+    let _src = reg.create(&src_dir, "untrusted", "Untrusted", "CC0-1.0").unwrap();
+    let dst = reg.create(&dst_dir, "mine", "My parts", "CC0-1.0").unwrap();
+
+    // Plant an executable named `assets/<sha256>.pdf` with a matching manifest hash directly in `untrusted.ewlib`.
+    let fake_bytes = b"MZ\x90\x00not a pdf at all";
+    let fake_hash = ew_format::sha256(fake_bytes);
+    let fake_ref = AssetRef {
+        sha256: Sha256(fake_hash),
+        format: AssetFormat::Pdf,
+        size: None,
+    };
+    std::fs::create_dir_all(src_dir.join("assets")).unwrap();
+    std::fs::write(src_dir.join(fake_ref.path()), fake_bytes).unwrap();
+    let mut manifest = read_manifest(&src_dir);
+    manifest.generation += 1;
+    manifest.files.insert(fake_ref.path(), fake_hash);
+    std::fs::write(src_dir.join("library.json"), manifest.to_text()).unwrap();
+
+    drop(reg);
+    let mut reg = Registry::open(&tiers).unwrap();
+
+    // Reading through `Registry::document` must refuse because content sniffing rejects it.
+    assert!(
+        matches!(
+            reg.document(&fake_ref.sha256),
+            Err(LibraryError::Format(FormatError::Damaged(_)))
+        ),
+        "expected Damaged refusal on disguised executable, got {:?}",
+        reg.document(&fake_ref.sha256)
+    );
+
+    // Copying a part naming that hash via `Registry::write` must also refuse and write nothing to `dst`.
+    let maker = Uuid::from_u128(0xb001);
+    let item = Uuid::from_u128(0xb002);
+    let copied = part_doc(
+        dst,
+        item,
+        "1.0.0",
+        "EW-SNF-1",
+        maker,
+        vec![file_doc("Disguised", DocumentKind::Datasheet, fake_ref)],
+    );
+    assert!(
+        matches!(
+            reg.write(dst, &[manufacturer_doc(dst, maker), copied]),
+            Err(LibraryError::Format(FormatError::Damaged(_)))
+        ),
+        "cross-library copy must refuse disguised executable"
+    );
+    assert!(!dst_dir.join(fake_ref.path()).exists());
+}
+
+/// Major 2 reproduction: writing a part with a non-`http(s)://` URL (or whitespace / control characters / empty
+/// host) is refused before anything is written.
+#[test]
+fn write_refuses_non_web_addresses() {
+    let root = ew_testdir::Tmp::new("ew-lib-docs-bad-url");
+    let tiers = LibraryTiers::under(&root.join("data"), &root.join("cache"), Vec::new(), Vec::new());
+    let mut reg = Registry::open(&tiers).unwrap();
+    let dir = tiers.user.join("mine.ewlib");
+    let lib = reg.create(&dir, "mine", "My parts", "CC0-1.0").unwrap();
+    let manifest_before = std::fs::read(dir.join("library.json")).unwrap();
+
+    let maker = Uuid::from_u128(0xc001);
+    let bad_urls = [
+        "",
+        "http://",
+        "https://",
+        "file:///etc/passwd",
+        "javascript:alert(1)",
+        r"\\server\share\doc.pdf",
+        "ftp://example.invalid/manual.pdf",
+        "https://example.invalid/has space.pdf",
+        "https://example.invalid/line\nbreak",
+        "https://example.invalid/ctrl\x00char",
+    ];
+    for (idx, bad_url) in bad_urls.iter().enumerate() {
+        let item = Uuid::from_u128(0xc100 + idx as u128);
+        let p = part_doc(
+            lib,
+            item,
+            "1.0.0",
+            &format!("EW-URL-{idx}"),
+            maker,
+            vec![url_doc("Link", DocumentKind::Datasheet, bad_url)],
+        );
+        let err = reg
+            .write(lib, &[manufacturer_doc(lib, maker), p])
+            .expect_err(&format!("expected refusal for url {bad_url:?}"));
+        assert_eq!(
+            err,
+            LibraryError::Format(FormatError::Invalid {
+                item,
+                error: Box::new(SchemaError::Cause {
+                    path: "/documents/0/url".into(),
+                    cause: Cause::Value(ValueCause::WebAddress),
+                }),
+            }),
+            "for {bad_url:?}"
+        );
+        assert_eq!(std::fs::read(dir.join("library.json")).unwrap(), manifest_before);
+    }
+
+    // A library already holding a non-http(s) URL on disk still opens cleanly on read.
+    let legacy_dir = tiers.user.join("legacy-url.ewlib");
+    let legacy_lib = Uuid::from_u128(0xc900);
+    let legacy_item = Uuid::from_u128(0xc902);
+    std::fs::create_dir_all(legacy_dir.join("parts")).unwrap();
+    let part_line = format!(
+        r#"{{"$k":"part","id":"{legacy_item}","version":"1.0.0","manufacturer":{{"library":"{legacy_lib}","item":"{maker}","version_req":"^1"}},"part_number":"EW-LEGACY-URL","documents":[{{"title":"Old FTP","url":"ftp://example.invalid/old.pdf"}}]}}"#
+    );
+    let part_bytes = format!("{part_line}\n").into_bytes();
+    std::fs::write(legacy_dir.join("parts/02.1.jsonl"), &part_bytes).unwrap();
+    let mut legacy_manifest = LibManifest::new(legacy_lib, "legacy-url", "Legacy URL", "CC0-1.0");
+    legacy_manifest
+        .files
+        .insert("parts/02.1.jsonl".into(), ew_format::sha256(&part_bytes));
+    std::fs::write(legacy_dir.join("library.json"), legacy_manifest.to_text()).unwrap();
+
+    drop(reg);
+    let reg = Registry::open(&tiers).unwrap();
+    let docs = reg.documents(legacy_lib, Kind::Part);
+    assert_eq!(docs.len(), 1);
+    let LibDocument::Part(copy) = &docs[0] else {
+        panic!("expected part");
+    };
+    assert_eq!(
+        copy.item.documents[0].url.as_deref(),
+        Some("ftp://example.invalid/old.pdf")
     );
 }

@@ -36,7 +36,7 @@ pub mod starter;
 mod starter_parts;
 mod tiers;
 
-pub use document::{DocumentError, DocumentFile, check_document};
+pub use document::{DocumentError, DocumentFile, check_document, document_mb};
 pub use error::{FormatError, LibraryError};
 pub use index::{INDEX_FILE, IndexState};
 pub use lock::LockPolicy;

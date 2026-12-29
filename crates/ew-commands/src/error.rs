@@ -630,6 +630,8 @@ pub fn cause_text(cause: &ew_schema::Cause) -> Text {
         C::Value(V::NotAMap) => text!("refusal-schema-not-a-map"),
         C::Value(V::NotAPinMap) => text!("refusal-schema-not-a-pin-map"),
         C::Value(V::NotADocument) => text!("refusal-schema-not-a-document"),
+        C::Value(V::DocumentSource) => text!("refusal-schema-document-source"),
+        C::Value(V::WebAddress) => text!("refusal-schema-web-address"),
         // A read without a place passed it on: the error that carries the cause names the place.
         C::Schema(e) => schema_reason(e),
     }
@@ -1165,6 +1167,38 @@ mod tests {
         assert!(
             matches!(&text.args()[0], ew_l10n::TextArg::Text(t) if t.key() == "refusal-serde-invalid-type"),
             "{text:?}"
+        );
+    }
+
+    #[test]
+    fn part_document_value_causes_word_in_english_and_dutch() {
+        let source = ew_schema::SchemaError::Cause {
+            path: "/documents/0".into(),
+            cause: ew_schema::Cause::Value(ew_schema::ValueCause::DocumentSource),
+        };
+        let url = ew_schema::SchemaError::Cause {
+            path: "/documents/0/url".into(),
+            cause: ew_schema::Cause::Value(ew_schema::ValueCause::WebAddress),
+        };
+        let cat = crate::catalogue();
+        let nl = cat.language("nl-NL").expect("nl-NL catalogue");
+        assert_eq!(
+            schema_reason(&source).english(),
+            "a document needs either a file or a web address, not both"
+        );
+        assert_eq!(
+            nl.text(&schema_reason(&source), ew_l10n::render::OnError::Miss)
+                .as_deref(),
+            Some("een document heeft een bestand of een webadres nodig, niet beide")
+        );
+        assert_eq!(
+            schema_reason(&url).english(),
+            "a web address starts with http:// or https://"
+        );
+        assert_eq!(
+            nl.text(&schema_reason(&url), ew_l10n::render::OnError::Miss)
+                .as_deref(),
+            Some("een webadres begint met http:// of https://")
         );
     }
 

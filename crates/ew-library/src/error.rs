@@ -53,6 +53,8 @@ pub enum LibraryError {
         /// The newer version the library holds.
         held: String,
     },
+    /// A part document file refused by content or size before anything was written.
+    Document(crate::DocumentError),
     /// A library directory or document that cannot be used, by its typed reason.
     Format(FormatError),
     /// The search index failed, with SQLite's message.
@@ -83,6 +85,7 @@ impl fmt::Display for LibraryError {
                 f,
                 "item {item} is held at version {held}; version {version} is older and would replace it"
             ),
+            LibraryError::Document(e) => e.fmt(f),
             LibraryError::Format(m) => write!(f, "library format: {m}"),
             LibraryError::Index(m) => write!(f, "library index: {m}"),
             LibraryError::Io(m) => write!(f, "library I/O: {m}"),

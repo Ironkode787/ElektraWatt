@@ -44,6 +44,11 @@ const IDENT_PATTERN: &str = concat!(
 /// `-0`, no leading zeros, no plus sign, no exponent, no `.5` or `5.`.
 const DEC3_PATTERN: &str = "^(?:0|-?[1-9][0-9]{0,15}(?:\\.[0-9]{0,2}[1-9])?|-?0\\.[0-9]{0,2}[1-9])$";
 
+/// A web address accepted for a part document: `http://` or `https://` followed by at least one character that is
+/// neither a control character (`char::is_control`) nor Unicode White_Space (`char::is_whitespace`).
+const WEB_ADDRESS_PATTERN: &str =
+    "^https?://[^\\u0000-\\u0020\\u007F-\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]+$";
+
 macro_rules! proxy {
     ($(#[$doc:meta])* $name:ident, $title:literal, $schema:tt) => {
         $(#[$doc])*
@@ -278,5 +283,17 @@ proxy!(
             "document_kind", "user_defined", "type"
         ],
         "description": "The IEC 81346 aspect of a structure tree (doc 03 §5)."
+    }
+);
+
+proxy!(
+    /// A web address for a part document (`http://` or `https://`, non-empty after the scheme, no white space or
+    /// control character).
+    WebAddressS,
+    "WebAddress",
+    {
+        "type": "string",
+        "pattern": WEB_ADDRESS_PATTERN,
+        "description": "A web address starting with http:// or https://, with something after the scheme and no white space or control character (doc 07 §2.5, §3.6)."
     }
 );

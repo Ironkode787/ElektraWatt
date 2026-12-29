@@ -2826,7 +2826,7 @@
     },
     "PartDocument": {
       "additionalProperties": true,
-      "description": "One document attached to a part ([`Part::documents`], doc 07 §2.5, §3.6): a title, a kind, and either a file\nkept in the library (`assets/<sha256>.<ext>`) or a web address.",
+      "description": "One document attached to a part ([`Part::documents`], doc 07 §2.5, §3.6): a title, a kind, and either a file\nkept in the library (`assets/<sha256>.<ext>`) or a web address (exactly one of `file` and `url` must be\npresent).",
       "properties": {
         "file": {
           "anyOf": [
@@ -2837,7 +2837,7 @@
               "type": "null"
             }
           ],
-          "description": "A PDF, PNG or JPEG kept in the library (mutually exclusive with [`PartDocument::url`])."
+          "description": "A PDF, PNG or JPEG kept in the library; exactly one of `file` and `url` must be present."
         },
         "kind": {
           "$ref": "#/$defs/DocumentKind",
@@ -2848,11 +2848,15 @@
           "type": "string"
         },
         "url": {
-          "description": "A web address (mutually exclusive with [`PartDocument::file`]).",
-          "type": [
-            "string",
-            "null"
-          ]
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WebAddress"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A web address starting with `http://` or `https://`; exactly one of `file` and `url` must be present."
         }
       },
       "required": [
@@ -4287,6 +4291,11 @@
         }
       ],
       "type": "array"
+    },
+    "WebAddress": {
+      "description": "A web address starting with http:// or https://, with something after the scheme and no white space or control character (doc 07 §2.5, §3.6).",
+      "pattern": "^https?://[^\\u0000-\\u0020\\u007F-\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]+$",
+      "type": "string"
     },
     "WireSection": {
       "additionalProperties": true,

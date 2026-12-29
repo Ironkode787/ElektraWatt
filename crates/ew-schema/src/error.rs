@@ -142,6 +142,11 @@ pub enum ValueCause {
     NotAPinMap,
     /// A library document that is no object.
     NotADocument,
+    /// A part document that has neither `file` nor `url`, or has both.
+    DocumentSource,
+    /// A part document web address that does not start with `http://` or `https://` with a non-empty body and
+    /// no white space or control character.
+    WebAddress,
 }
 
 thread_local! {
@@ -192,6 +197,10 @@ impl fmt::Display for ValueCause {
             ValueCause::NotAMap => f.write_str("expected a map expression or a list"),
             ValueCause::NotAPinMap => f.write_str("expected a pin pattern or a list of pin designations"),
             ValueCause::NotADocument => f.write_str("a library document is an object"),
+            ValueCause::DocumentSource => {
+                f.write_str("a document needs either a file or a web address, not both")
+            }
+            ValueCause::WebAddress => f.write_str("a web address starts with http:// or https://"),
         }
     }
 }

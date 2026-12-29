@@ -449,13 +449,13 @@ fn a_line_without_a_required_member_is_refused() {
         ),
         (
             part(r#""documents":[{"title":"Empty"}]"#),
-            "exactly one of `file` and `url`".to_owned(),
+            "either a file or a web address, not both".to_owned(),
         ),
         (
             part(
                 r#""documents":[{"title":"Both","file":{"sha256":"@HASH","format":"pdf"},"url":"https://example.invalid/x"}]"#,
             ),
-            "exactly one of `file` and `url`".to_owned(),
+            "either a file or a web address, not both".to_owned(),
         ),
     ] {
         let refusal = read(&line).expect_err(&line).to_string();

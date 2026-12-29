@@ -168,8 +168,9 @@ by content (`ew_schema::sniff`) and byte limit (64 MiB for PDF, 16 MiB for PNG a
 document file a part names that the target lacks from any installed library (so `Registry::write` carries files along
 when a part is copied between libraries), and deletes a document file after `library.json` commits once no record line
 in that library mentions its hash (`sha256_mentions`). `Registry::document(sha256)` reads a document from any installed
-library in tier order and verifies both the manifest entry and the file's bytes against `sha256`. A project copy keeps
-only the reference (`Part.documents`), never the file bytes. The per-user SQLite FTS5 index lives in the
+library in tier order, verifies the manifest entry, the file's SHA-256 bytes and its sniffed content (`ew_schema::sniff`)
+against the path's format, and falls back to the next installed library when an earlier one cannot provide the file. A
+project copy keeps only the reference (`Part.documents`), never the file bytes. The per-user SQLite FTS5 index lives in the
 cache directory. A session opens the tiers at its first library use and falls back to the compiled-in libraries,
 saying why, when they cannot be opened. `ew lib list|search|index --rebuild|create` drive it from the command line.
 

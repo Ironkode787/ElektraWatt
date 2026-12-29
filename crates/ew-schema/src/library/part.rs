@@ -120,8 +120,24 @@ pub struct Part {
     pub extra: Extra,
 }
 
+/// Whether `text` is a web address this program accepts (doc 07 §2.5, §3.6): starts with `http://` or
+/// `https://`, has something after the scheme, and contains no white space or control character.
+///
+/// Checked when a library record is validated for writing and again by the UI before opening an address; not
+/// checked when reading a persisted record, so a library holding another address still opens.
+pub fn is_web_address(text: &str) -> bool {
+    let Some(rest) = text
+        .strip_prefix("https://")
+        .or_else(|| text.strip_prefix("http://"))
+    else {
+        return false;
+    };
+    !rest.is_empty() && !rest.chars().any(|c| c.is_whitespace() || c.is_control())
+}
+
 /// One document attached to a part ([`Part::documents`], doc 07 §2.5, §3.6): a title, a kind, and either a file
-/// kept in the library (`assets/<sha256>.<ext>`) or a web address.
+/// kept in the library (`assets/<sha256>.<ext>`) or a web address (exactly one of `file` and `url` must be
+/// present).
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, JsonSchema)]
 pub struct PartDocument {
     /// Title shown to the user ("Datasheet", "Manual (German)").
@@ -129,11 +145,12 @@ pub struct PartDocument {
     /// What sort of document it is; default `document`.
     #[serde(default, skip_serializing_if = "is_default")]
     pub kind: DocumentKind,
-    /// A PDF, PNG or JPEG kept in the library (mutually exclusive with [`PartDocument::url`]).
+    /// A PDF, PNG or JPEG kept in the library; exactly one of `file` and `url` must be present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file: Option<crate::AssetRef>,
-    /// A web address (mutually exclusive with [`PartDocument::file`]).
+    /// A web address starting with `http://` or `https://`; exactly one of `file` and `url` must be present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<WebAddressS>")]
     pub url: Option<String>,
     /// Unknown members.
     #[serde(flatten)]
@@ -163,7 +180,7 @@ impl<'de> Deserialize<'de> for PartDocument {
                 None => None,
             };
             if file.is_some() == url.is_some() {
-                return Err(invalid("a part document needs exactly one of `file` and `url`"));
+                return Err(caused(crate::Cause::Value(ValueCause::DocumentSource)));
             }
             let extra = de_extra(crate::track::ValueDe(&Value::Object(map))).map_err(|e| e.0)?;
             Ok(PartDocument {

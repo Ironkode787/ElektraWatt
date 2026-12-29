@@ -13,7 +13,7 @@ use ew_schema::{AssetFormat, AssetRef, Kind, LibDocument, LibRef, Sha256, semver
 use rusqlite::Transaction;
 use serde_json::Value;
 
-use crate::document::{DocumentError, DocumentFile, check_document, document_limit};
+use crate::document::{DocumentError, DocumentFile, check_document};
 use crate::index::{INDEX_FILE, Index, IndexState, LibState, MfrText, texts};
 use crate::lock::{self, LockPolicy};
 use crate::manifest::{LibManifest, MANIFEST};
@@ -624,6 +624,20 @@ impl Registry {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
+    /// Reads raw bytes of `path` from `lib` (from its directory under the loader's link and size checks, or from
+    /// its compiled-in table).
+    fn read_raw(lib: &Lib, path: &str, max_bytes: u64) -> Result<Vec<u8>, String> {
+        match (lib.dir(), lib.compiled) {
+            (Some(dir), _) => read_file(dir, path, max_bytes),
+            (None, Some(files)) => files
+                .iter()
+                .find(|(p, _)| *p == path)
+                .map(|(_, text)| text.as_bytes().to_vec())
+                .ok_or_else(|| format!("{path}: not compiled in")),
+            (None, None) => Err(format!("{path}: the library has no directory")),
+        }
+    }
+
     /// Reads one records file of `lib`: checked against the manifest's hash, parsed; the skipped lines as notes. The file
     /// is read and checked every time, but a file parsed once is kept by its hash (every Cable form and part list
     /// parsed every library file again, several times per opening): the same checked bytes give the same records.
@@ -634,15 +648,7 @@ impl Registry {
         let Ok(PathRole::Records(key)) = classify(path) else {
             return Ok((Vec::new(), Vec::new(), Vec::new()));
         };
-        let bytes = match (lib.dir(), lib.compiled) {
-            (Some(dir), _) => read_file(dir, path, self.limits.max_file_bytes)?,
-            (None, Some(files)) => files
-                .iter()
-                .find(|(p, _)| *p == path)
-                .map(|(_, text)| text.as_bytes().to_vec())
-                .ok_or_else(|| format!("{path}: not compiled in; skipped"))?,
-            (None, None) => return Err(format!("{path}: the library has no directory")),
-        };
+        let bytes = Self::read_raw(lib, path, self.limits.max_file_bytes)?;
         let Some(expected) = lib
             .manifest
             .as_ref()
@@ -1004,14 +1010,18 @@ impl Registry {
     }
 
     /// Reads a content-addressed part document (`assets/<sha256>.pdf|png|jpg`) by its SHA-256 from any installed
-    /// library in tier order, checking both the manifest entry and the file's actual bytes against `sha256`.
+    /// library in tier order, checking the manifest entry, the file's actual SHA-256 bytes, and the sniffed content
+    /// (`ew_schema::sniff`) against the path's format. If an earlier library names the hash but cannot provide a
+    /// valid file (for instance a disconnected company share), reading continues to the next installed library and
+    /// fails only when none yields the file.
     ///
     /// # Errors
     ///
     /// - [`LibraryError::NotFound`] when no installed library lists a document file for `sha256`.
-    /// - [`LibraryError::Format`] (`FormatError::Damaged`) when the file is unreadable, exceeds its format's byte
-    ///   limit, is a link, or its bytes do not match `sha256`.
+    /// - [`LibraryError::Format`] (`FormatError::Damaged`) when every library naming `sha256` fails to provide a
+    ///   readable, hash-matching PDF, PNG or JPEG matching its path extension.
     pub fn document(&self, sha256: &Sha256) -> Result<(AssetFormat, Vec<u8>), LibraryError> {
+        let mut last_error: Option<LibraryError> = None;
         for lib in &self.libs {
             let Some(manifest) = &lib.manifest else {
                 continue;
@@ -1024,35 +1034,44 @@ impl Registry {
                 continue;
             };
             if manifest_hash != sha256.0 {
-                return Err(LibraryError::Format(FormatError::Damaged(format!(
+                last_error = Some(LibraryError::Format(FormatError::Damaged(format!(
                     "{path}: its hash in library.json does not match its file name ({sha256})"
                 ))));
+                continue;
             }
-            let max_bytes = document_limit(format).unwrap_or(0) as u64;
-            let bytes = match (lib.dir(), lib.compiled) {
-                (Some(dir), _) => read_file(dir, path, max_bytes)
-                    .map_err(|m| LibraryError::Format(FormatError::Damaged(m)))?,
-                (None, Some(files)) => files
-                    .iter()
-                    .find(|(p, _)| *p == path)
-                    .map(|(_, text)| text.as_bytes().to_vec())
-                    .ok_or_else(|| {
-                        LibraryError::Format(FormatError::Damaged(format!("{path}: not compiled in")))
-                    })?,
-                (None, None) => {
-                    return Err(LibraryError::Format(FormatError::Damaged(format!(
-                        "{path}: the library has no directory"
-                    ))));
+            let bytes = match Self::read_raw(lib, path, format.max_bytes() as u64) {
+                Ok(bytes) => bytes,
+                Err(m) => {
+                    last_error = Some(LibraryError::Format(FormatError::Damaged(m)));
+                    continue;
                 }
             };
             if !FileHash::Sha256(sha256.0).matches(&bytes) {
-                return Err(LibraryError::Format(FormatError::Damaged(format!(
+                last_error = Some(LibraryError::Format(FormatError::Damaged(format!(
                     "{path}: file bytes do not match its SHA-256 hash ({sha256})"
                 ))));
+                continue;
             }
-            return Ok((format, bytes));
+            match ew_schema::sniff(&bytes) {
+                Ok((sniffed, _)) if sniffed == format && sniffed.is_document() => {
+                    return Ok((sniffed, bytes));
+                }
+                Ok((sniffed, _)) => {
+                    last_error = Some(LibraryError::Format(FormatError::Damaged(format!(
+                        "{path}: file content is {}, not {}",
+                        sniffed.name(),
+                        format.name()
+                    ))));
+                }
+                Err(err) => {
+                    last_error = Some(LibraryError::Format(FormatError::Damaged(format!(
+                        "{path}: file content is not a valid {} document ({err})",
+                        format.name()
+                    ))));
+                }
+            }
         }
-        Err(LibraryError::NotFound)
+        Err(last_error.unwrap_or(LibraryError::NotFound))
     }
 
     /// Writes documents into a writable library without new file payloads: any document file named by a part that
@@ -1085,8 +1104,7 @@ impl Registry {
         // Validate every provided document file before anything is locked or written.
         let mut provided: BTreeMap<Sha256, (AssetRef, &[u8])> = BTreeMap::new();
         for file in files {
-            let asset = check_document(file.name, file.bytes)
-                .map_err(|e| LibraryError::Format(FormatError::Damaged(e.to_string())))?;
+            let asset = check_document(file.name, file.bytes).map_err(LibraryError::Document)?;
             provided.insert(asset.sha256, (asset, file.bytes));
         }
         // The new lines by shard and the document assets they name, checked before anything is locked or read.
@@ -1113,12 +1131,9 @@ impl Registry {
                 for part_doc in &copy.item.documents {
                     if let Some(asset) = part_doc.file {
                         if !asset.format.is_document() {
-                            return Err(LibraryError::Format(FormatError::Damaged(
-                                DocumentError::UnsupportedFormat {
-                                    name: part_doc.title.clone(),
-                                }
-                                .to_string(),
-                            )));
+                            return Err(LibraryError::Document(DocumentError::UnsupportedFormat {
+                                name: part_doc.title.clone(),
+                            }));
                         }
                         if let Some(prev) = needed_assets.get(&asset.sha256)
                             && prev.format != asset.format

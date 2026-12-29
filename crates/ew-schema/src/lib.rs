@@ -166,8 +166,8 @@ pub use library::{
     PlcSizeMnemonics, PolygonPrim, PolylinePrim, Primitive, RectPrim, RepType, Rgb, RowTemplate,
     RowTemplates, SheetSpec, SheetTransform, ShrinkSpec, Side, SlotFallback, SlotKind, Stroke, SwitchPos,
     SymbolCp, SymbolDef, TableStyle, TemplateFn, TextPrim, TextSlot, ValueSet, ValveModel, ValvePath,
-    ValveSection, VarBinding, VarDef, VarType, WrapPolicy, is_plain_semver, next_by_last_number, next_minor,
-    next_patch, semver_core,
+    ValveSection, VarBinding, VarDef, VarType, WrapPolicy, is_plain_semver, is_web_address,
+    next_by_last_number, next_minor, next_patch, semver_core,
 };
 pub use list_area::ListArea;
 pub use listed::listed_under;

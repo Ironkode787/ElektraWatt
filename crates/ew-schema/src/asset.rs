@@ -135,6 +135,16 @@ impl AssetFormat {
     pub const fn is_document(self) -> bool {
         matches!(self, AssetFormat::Pdf | AssetFormat::Png | AssetFormat::Jpeg)
     }
+
+    /// The maximum byte length of an asset of this format: the one limit table shared by [`sniff`] and readers.
+    pub const fn max_bytes(self) -> usize {
+        match self {
+            AssetFormat::Png | AssetFormat::Jpeg => MAX_RASTER_BYTES,
+            AssetFormat::Svg => MAX_SVG_BYTES,
+            AssetFormat::Pdf | AssetFormat::Dxf => MAX_UNDERLAY_BYTES,
+            AssetFormat::Ttf | AssetFormat::Otf => MAX_TYPEFACE_BYTES,
+        }
+    }
 }
 
 /// The largest embedded underlay source (a PDF or a DXF): 64 MiB.
@@ -256,12 +266,7 @@ pub fn sniff(bytes: &[u8]) -> Result<(AssetFormat, Option<(u32, u32)>), AssetErr
     } else {
         return Err(AssetError::UnknownFormat);
     };
-    let limit = match format {
-        AssetFormat::Png | AssetFormat::Jpeg => MAX_RASTER_BYTES,
-        AssetFormat::Svg => MAX_SVG_BYTES,
-        AssetFormat::Pdf | AssetFormat::Dxf => MAX_UNDERLAY_BYTES,
-        AssetFormat::Ttf | AssetFormat::Otf => MAX_TYPEFACE_BYTES,
-    };
+    let limit = format.max_bytes();
     if bytes.len() > limit {
         return Err(AssetError::TooLarge {
             format,
