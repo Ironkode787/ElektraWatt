@@ -258,21 +258,22 @@ pub(in crate::shell) fn eplan_parts_extensions() -> Vec<&'static str> {
         .collect()
 }
 
-/// Every extension `parts.import` takes, in filter order, with no duplicates. Both the file dialog and the action
-/// consult this list (via [`parts_import_kind`]) so they cannot disagree.
+/// The extensions only a symbol is read from, which `parts.import` sends on to the symbol editor wherever Parts stands.
+pub(in crate::shell) fn symbol_only_extensions() -> Vec<&'static str> {
+    super::symbol_document::FILE_EXTENSIONS
+        .into_iter()
+        .filter(|e| parts_import_kind(e, false) == Some(PartsImportKind::Symbol))
+        .collect()
+}
+
+/// Every extension `parts.import` takes, in filter order: the first filter of its file dialog.
 pub(in crate::shell) fn parts_import_extensions() -> Vec<&'static str> {
-    let mut out = Vec::new();
-    for ext in PARTS_TABLE_EXTENSIONS
+    PARTS_TABLE_EXTENSIONS
         .into_iter()
         .chain(PARTS_OUTLINE_EXTENSIONS)
         .chain(eplan_parts_extensions())
-        .chain(super::symbol_document::FILE_EXTENSIONS)
-    {
-        if !out.contains(&ext) {
-            out.push(ext);
-        }
-    }
-    out
+        .chain(symbol_only_extensions())
+        .collect()
 }
 
 /// What `parts.import` does with a file of `ext` (any case). `drawing` is true on the symbol editor or the Symbols

@@ -311,6 +311,11 @@ fn parts_import_dialog_filters_match_the_action() {
             &spec.filters[1..]
         );
     }
+    // A file stands under the kind the action reads it as: a DXF is an outline here, no symbol.
+    let mut once = later_exts.clone();
+    once.sort_unstable();
+    once.dedup();
+    assert_eq!(once.len(), later_exts.len(), "{:?}", &spec.filters[1..]);
     // Every extension the first filter offers is taken by the action (never refused as an unknown file kind).
     let wrong_kind = match gui.dispatch(
         "parts.import",
@@ -319,6 +324,11 @@ fn parts_import_dialog_filters_match_the_action() {
         Outcome::Refused { reason } => reason,
         other => panic!("expected refusal for unknown extension, got {other:?}"),
     };
+    let said = ew_viewmodel::strings::render(&wrong_kind);
+    assert!(
+        said.starts_with("Choose a table of parts") && !said.contains(".qet"),
+        "it names the files Parts reads: {said}"
+    );
     for ext in all_exts {
         let file = tmp.0.join(format!("sample.{ext}"));
         let out = gui.dispatch(

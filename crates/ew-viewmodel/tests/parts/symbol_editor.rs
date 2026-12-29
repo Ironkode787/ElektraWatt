@@ -628,6 +628,15 @@ fn symbol_paths_are_refused_when_empty_and_resolve_against_the_user_library_fold
         failed(&mut shell, "parts.import", json!({"path":""})),
         "Choose a symbol file first."
     );
+    // A file of another extension goes to the symbol files' reader, whose words say what is wrong with it.
+    let notes = tmp.0.join("notes.txt");
+    std::fs::write(&notes, "notes").unwrap();
+    let why = failed(
+        &mut shell,
+        "parts.import",
+        json!({"path": notes.to_string_lossy()}),
+    );
+    assert!(!why.contains(".qet"), "no words of File ▸ Import…: {why}");
     drawn(&mut shell, "Paths");
     assert_eq!(
         failed(&mut shell, "symbol.export", json!({"file":"  "})),

@@ -279,11 +279,10 @@ impl Area<State> {
                 .parts_place
                 .as_deref()
                 .is_some_and(|place| place.shelf_symbols);
-        let kind = match extension.as_deref() {
-            Some("") | None if drawing => Some(PartsImportKind::Symbol),
-            Some(ext) => parts_import_kind(ext, drawing),
-            None => None,
-        };
+        // There a file of no kind, and none yet, is the symbol files' to ask for or refuse.
+        let kind = (extension.as_deref())
+            .and_then(|ext| parts_import_kind(ext, drawing))
+            .or(drawing.then_some(PartsImportKind::Symbol));
         if kind == Some(PartsImportKind::Symbol) {
             // A drawing in hand with changes not saved: the window asks Save symbol, Discard or Cancel first, as every
             // way in that replaces it does.
@@ -309,7 +308,7 @@ impl Area<State> {
             Some(PartsImportKind::Outline) => self.act_parts_outline(p),
             Some(PartsImportKind::EplanParts) => self.import_eplan_parts(path, file, p),
             Some(PartsImportKind::Symbol) => unreachable!("handled above"),
-            None => Outcome::refused(key!("reason-import-kind")),
+            None => Outcome::refused(key!("reason-parts-import-kind")),
         }
     }
 

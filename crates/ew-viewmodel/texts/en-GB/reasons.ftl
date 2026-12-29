@@ -667,6 +667,7 @@ git-cause-tag-name = the label “{ $p0 }” cannot be used in a git tag name
 reason-not-in-git = The project folder is not in a git repository
 reason-no-ew = The ew command is not installed. Install ElektraWatt again to restore it.
 reason-import-kind = Choose a QElectroTech project (.qet), a project archive (.ewz), a drawing (.dxf, .dwg), a PDF, an EPLAN part file (.edz, .xml) or a report (.xlsx, .csv) to import
+reason-parts-import-kind = Choose a table of parts (.xlsx, .csv), an EPLAN parts file (.edz, .xml), an outline drawing (.dxf) or a symbol file to import
 error-import-confirm = Creating the project from { $p0 } cannot be undone and needs "confirm": true.
 error-import-cancelled = The import of { $p0 } was cancelled. Nothing was imported.
 error-import-dropped = The import of { $p0 } was cancelled, because a project was opened or closed while the file was read. Nothing was imported.

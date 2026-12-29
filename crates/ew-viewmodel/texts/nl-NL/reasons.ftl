@@ -629,6 +629,7 @@ git-cause-tag-name = het label “{ $p0 }” kan niet in een git-tagnaam worden 
 reason-not-in-git = De projectmap staat niet in een git-repository
 reason-no-ew = De opdracht ew is niet geïnstalleerd. Installeer ElektraWatt opnieuw om die te herstellen.
 reason-import-kind = Kies een QElectroTech-project (.qet), een projectarchief (.ewz), een tekening (.dxf, .dwg), een PDF, een EPLAN-artikelbestand (.edz, .xml) of een rapport (.xlsx, .csv) om te importeren
+reason-parts-import-kind = Kies een tabel met artikelen (.xlsx, .csv), een EPLAN-artikelbestand (.edz, .xml), een contourtekening (.dxf) of een symboolbestand om te importeren
 error-import-confirm = Het project maken uit { $p0 } kan niet ongedaan worden gemaakt en vereist "confirm": true.
 error-import-cancelled = De import van { $p0 } is geannuleerd. Er is niets geïmporteerd.
 error-import-dropped = De import van { $p0 } is geannuleerd, omdat er een project werd geopend of gesloten terwijl het bestand werd gelezen. Er is niets geïmporteerd.

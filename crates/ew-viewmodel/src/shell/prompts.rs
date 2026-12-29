@@ -125,7 +125,7 @@ impl Prompt {
                 filters.push(filter("EPLAN", &super::imports::eplan_parts_extensions()));
                 filters.push(filter(
                     strings::text(key!("prompt-symbol-filter")),
-                    &super::symbol_document::FILE_EXTENSIONS,
+                    &super::imports::symbol_only_extensions(),
                 ));
                 (
                     title(key!("prompt-open-parts-title")),
