@@ -800,7 +800,7 @@ chosen list the same rows, read-only; a card lists at most five, datasheets firs
 Parts there, and the hover card says how many there are.
 
 **A document** is a file (PDF, PNG or JPEG; a PDF up to 64 MiB, a picture up to 16 MiB) or a web address (`http` or
-`https` with a host; anything else is refused when typed). It has a title and a kind. **Add files…** and a file dropped
+`https` with a host and no user name or password; anything else is refused when typed). It has a title and a kind. **Add files…** and a file dropped
 on the open sheet take files. A file is held on the sheet until Save, which writes it into the library by the one way
 in ([§2.2](07-concepts.md#22-library-directory-and-index)); Cancel leaves nothing. A part of a library that is not the
 person's shows its documents and offers no Add. A part that is only in this project takes a web address, and a file
@@ -814,7 +814,8 @@ pointer, Page Up and Page Down turn a page, Esc closes. Leaving the screen a doc
 address opens in the system's browser, and is asked once more what a web address is where it is opened.
 
 **The file is not trusted.** Its pages are measured and drawn in jobs, one at a time, and at most eight drawn pages are
-kept. A page is drawn into at most 6 million pixels and 4096 px a side, and the size is taken before any memory is. A
+kept. A page is drawn into at most 6 million pixels and 4096 px a side, or the window's largest texture where that is
+smaller, its shape kept, and the size is taken before any memory is; zoom stops where the page is drawn that large. A
 file or a page that cannot be drawn (damaged, encrypted, more than 10 000 pages, a page over 14 400 points a side)
 shows a sentence. PDF pages are drawn by hayro, as the underlays are. **Open in another program** hands the system a
 read-only copy under a readable name in the cache folder, its hash checked first.
