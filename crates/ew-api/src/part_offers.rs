@@ -419,10 +419,7 @@ impl Session {
         // Many terminals have one function: the part is read once for each.
         let mut fits: Vec<(FnCompat, bool)> = Vec::new();
         let (mut misfits, mut no_size) = (Vec::<(Uuid, ew_derive::Misfit)>::new(), false);
-        let def_of = |r: &ew_schema::LibRef| match self.libraries().resolve(r) {
-            Ok(LibDocument::Fndef(c)) => Some(c.item),
-            _ => None,
-        };
+        let def_of = |r: &ew_schema::LibRef| self.template_fndef(q, r);
         for &(d, group) in uses {
             let (misfit, bare) = if group.is_some() {
                 ew_derive::use_fit(q, d, group, part, &def_of)

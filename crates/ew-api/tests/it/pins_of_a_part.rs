@@ -3088,3 +3088,79 @@ fn replacing_an_added_block_names_only_changed_pins_once() {
         func.cp_overrides
     );
 }
+
+/// `part_offers` (`uses_fit`) resolves function definitions held in the project when the library they came from is not
+/// installed on this computer, instead of greying out fitting parts as missing a wired contact.
+#[test]
+fn part_offers_resolves_project_held_fndefs_not_in_installed_libraries() {
+    use ew_schema::{ContactKind, FnRole, LibDocument};
+
+    let (project, records, mut lib) = common::sample_records();
+    let s0 = common::session_of(project.clone(), records.clone(), lib.clone());
+    let q = s0.query();
+    let (dev, own_copy, contact_def) = q
+        .devices()
+        .iter()
+        .find_map(|(d, dev)| {
+            let own = dev.own_part()?;
+            let copy = q.parts().get(own.part.copy)?;
+            let f = q.idx().functions_of_device(d).find(|&f| {
+                let Some(func) = q.functions().get(f) else {
+                    return false;
+                };
+                let Some(def) = q.fndefs().get(func.def) else {
+                    return false;
+                };
+                func.role != FnRole::Main
+                    && matches!(
+                        def.item.contact_kind,
+                        ContactKind::No | ContactKind::Nc | ContactKind::Co
+                    )
+                    && !q.idx().connected_cps_of_function(f).is_empty()
+            })?;
+            let def = q.fndefs().get(q.functions().get(f)?.def)?;
+            Some((d, (**copy).clone(), (**def).clone()))
+        })
+        .expect("a sample device with a wired contact");
+    drop(q);
+    drop(s0);
+
+    let colleague = ew_ids::Uuid::from_u128(0xc011_ea90_0000_4000_8000_0000_0000_0077);
+    let mut col_def = contact_def.clone();
+    col_def.library_id = Id::from_uuid(colleague);
+    col_def.id = ew_ids::v5::lib_copy_id(colleague, col_def.item_id.as_uuid());
+    let mut col_doc = LibDocument::Fndef(col_def);
+    let hash = ew_format::library_copy_hash(&col_doc).expect("hash");
+    if let LibDocument::Fndef(ref mut c) = col_doc {
+        c.sha256 = ew_schema::Sha256(hash);
+    }
+    lib.push(col_doc);
+
+    let mut col_part = own_copy;
+    col_part.library_id = Id::from_uuid(colleague);
+    col_part.item_id = Id::from_uuid(ew_ids::Uuid::from_u128(0xc011_ea90_0000_4000_8000_0000_0000_0078));
+    col_part.id = ew_ids::v5::lib_copy_id(colleague, col_part.item_id.as_uuid());
+    col_part.item.part_number = "K-COL-FIT".parse().expect("ident");
+    for entry in &mut col_part.item.function_template {
+        if entry.fndef.library == contact_def.library_id && entry.fndef.item == contact_def.item_id {
+            entry.fndef.library = Id::from_uuid(colleague);
+        }
+    }
+    let mut part_doc = LibDocument::Part(col_part);
+    let hash = ew_format::library_copy_hash(&part_doc).expect("hash");
+    if let LibDocument::Part(ref mut c) = part_doc {
+        c.sha256 = ew_schema::Sha256(hash);
+    }
+    lib.push(part_doc);
+
+    let s = common::session_of(project, records, lib);
+    let target = PartTarget::Devices {
+        devices: vec![dev.as_uuid()],
+        mode: AssignMode::Own,
+    };
+    assert_eq!(
+        offered(&s, &target, "K-COL-FIT"),
+        Ok(()),
+        "uses_fit must resolve project-held FnDefs from q.fndefs()"
+    );
+}
