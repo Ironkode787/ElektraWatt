@@ -399,6 +399,10 @@ pub(super) fn bus_cables(cabinet: &Cabinet<'_>, q: &Q) -> Vec<BusCable> {
         let ConnectionKind::Bus(line) = &c.kind else {
             continue;
         };
+        // A line whose cable is not fitted is not there, and a plug that is out is not on it.
+        let Some(there) = crate::bom::plugs_there(q, c) else {
+            continue;
+        };
         let (Some(a), Some(b)) = (end(&c.a), end(&c.b)) else {
             continue;
         };
@@ -407,7 +411,10 @@ pub(super) fn bus_cables(cabinet: &Cabinet<'_>, q: &Q) -> Vec<BusCable> {
             id,
             cable: line.cable,
             ends: [a, b],
-            plugs: [plug(&line.plug_a), plug(&line.plug_b)],
+            plugs: [
+                plug(&line.plug_a).filter(|_| there[0]),
+                plug(&line.plug_b).filter(|_| there[1]),
+            ],
         };
         out.push((ew_mltext::natural_key(&tag), bus));
     }
@@ -456,10 +463,23 @@ pub(super) fn bus_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q, items: &mut Vec
         }
         found.is_none()
     });
-    let mut lay = |action, of_cable, b: &BusCable, plugs: Vec<ReworkChange>| {
+    let mut lay = |action, of_cable, b: &BusCable, goes_in: bool| {
+        // The plugs of a line that goes in or comes out, each at its end.
+        let plugs: Vec<ReworkChange> = (b.ends.iter().zip(&b.plugs))
+            .filter_map(|(e, p)| {
+                let p = p.clone()?;
+                let (was, is) = if goes_in { (None, Some(p)) } else { (Some(p), None) };
+                Some(ReworkChange::BusPlug(Box::new(e.clone()), was, is))
+            })
+            .collect();
         let cable = items.iter_mut().find(|i| {
-            i.action == of_cable
-                && matches!(&i.subject, ReworkSubject::Label(_, t) if b.cable.is_some() && t.device() == b.cable)
+            // A cable drawn or deleted has its label's row, one fitted again or no longer its device's.
+            let of = match &i.subject {
+                ReworkSubject::Label(_, t) => t.device(),
+                ReworkSubject::Device(d) => Some(*d),
+                _ => None,
+            };
+            i.action == of_cable && b.cable.is_some() && of == b.cable
         });
         match cable {
             Some(i) => {
@@ -474,14 +494,10 @@ pub(super) fn bus_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q, items: &mut Vec
         }
     };
     for b in gone {
-        lay(ReworkAction::PullBus, ReworkAction::RemoveCable, b, Vec::new());
+        lay(ReworkAction::PullBus, ReworkAction::RemoveCable, b, false);
     }
     for a in new {
-        let plugs = (a.ends.iter().zip(&a.plugs))
-            .filter(|(_, p)| p.is_some())
-            .map(|(e, p)| ReworkChange::BusPlug(Box::new(e.clone()), None, p.clone()))
-            .collect();
-        lay(ReworkAction::AddBus, ReworkAction::AddCable, a, plugs);
+        lay(ReworkAction::AddBus, ReworkAction::AddCable, a, true);
     }
     for (b, a) in kept {
         // An end is compared with the release's end at the same place of the line, else by the pairing that keeps one.

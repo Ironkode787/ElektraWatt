@@ -10,6 +10,7 @@
 use std::collections::BTreeMap;
 
 use crate::common;
+use crate::rework_parts::work_on;
 use crate::rework_cabinet::{
     DOOR, ENCLOSURE, F1, F2, F3, FN, HEATER, HOME, LAMP, P_BREAKER, P_LAMP, P_TERMINAL, PLAIN, PLATE, RAIL,
     RAIL_2, SPACE, STRIP, T, cabinet, face, place, pose, rail, tag, take_out,
@@ -668,16 +669,16 @@ const CASES: &[Case] = &[
         device: BUS_3,
         state: NOT_FITTED,
         lost: "parts: PLG-3, no part: K7, waits: K7",
-        comes_out: "RemoveDevice K7",
-        goes_in: "MountDevice K7",
+        comes_out: "RemoveDevice K7, RemakeEnd ?",
+        goes_in: "MountDevice K7, RemakeEnd ?",
     },
     Case {
         case: "a device with a line to a page link: the plug at the link stays on its cable",
         device: BUS_4,
         state: NOT_FITTED,
         lost: "parts: PLG-4, no part: K8, waits: K8",
-        comes_out: "RemoveDevice K8",
-        goes_in: "MountDevice K8",
+        comes_out: "RemoveDevice K8, RemakeEnd ?",
+        goes_in: "MountDevice K8, RemakeEnd ?",
     },
     Case {
         case: "a reserved lamp keeps its hole and its label",
@@ -696,6 +697,56 @@ const CASES: &[Case] = &[
         goes_in: "",
     },
 ];
+
+/// A bus cable that is not fitted is out with both its plugs, as the parts list leaves them out (doc 13 §3.5): the
+/// rework list takes out what went in with it, and finds nothing else to make again or to set.
+#[test]
+fn a_bus_cable_that_is_not_fitted_is_out_with_its_plugs() {
+    let mut wrong = Vec::new();
+    for own_part in [true, false] {
+        let mut fitted = project();
+        for d in [BUS_1, BUS_2] {
+            fitted.record(d + 0x1000)["bus_port"] =
+                json!({"interface": "X1", "bus": "profibus_dp", "role": "slave", "address": "tbd"});
+        }
+        fitted.record(0xb70)["kind"]["bus"]["plug_a"]["termination"] = json!("on");
+        if !own_part {
+            fitted.record(BUS_CABLE)["parts"] = json!([]);
+        }
+        let mut unfitted = fitted.clone();
+        unfitted.record(BUS_CABLE)["state"] = json!(NOT_FITTED);
+        let mut changed = unfitted.clone();
+        changed.record(0xb70)["kind"]["bus"]["plug_b"] = json!({"part": {"copy": uid(P_PLUG + 2)}});
+        let mut before_it = fitted.clone();
+        before_it
+            .records
+            .retain(|r| r["id"] != json!(uid(0xb70)) && r["id"] != json!(uid(BUS_CABLE)));
+
+        // Back again, the row names the cable's part first, where it has one, and the plug's switch is set anew.
+        let (between, part) = ("from -K5:X1 to -K6:X1", if own_part { "BUS-8; " } else { "" });
+        let out = format!("{between}; plug at -K5:X1: PLG-1 → —; plug at -K6:X1: PLG-2 → —");
+        let into = format!("{part}{between}; plug at -K5:X1: — → PLG-1; plug at -K6:X1: — → PLG-2");
+        let remove = [(ReworkAction::RemoveCable, out)];
+        let add = [
+            (ReworkAction::AddCable, into),
+            (ReworkAction::CheckSetting, "Termination — → on".to_owned()),
+        ];
+        for (case, release, now, want) in [
+            ("drawn since the release", &before_it, &unfitted, &[][..]),
+            ("set aside", &fitted, &unfitted, &remove[..]),
+            ("set aside and a plug changed", &fitted, &changed, &remove[..]),
+            ("set back", &unfitted, &fitted, &add[..]),
+        ] {
+            let got = work_on(release, |fx| *fx = now.clone()).1;
+            if got != want {
+                wrong.push(format!(
+                    "own part {own_part}, {case}\n  got: {got:?}\n  expected: {want:?}"
+                ));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
+}
 
 /// What is bought, cut, drilled, labelled or mounted reads as if a device set Not fitted were not there, whatever it is
 /// and whatever holds it; every other state counts as fitted, and so does none, as an older project has it.

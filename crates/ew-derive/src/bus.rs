@@ -548,19 +548,29 @@ pub fn bus_termination_text(termination: Option<&OnOff>) -> Option<String> {
     }
 }
 
-/// The termination of port `f`: its own switch, else that of the plug at a bus line's end on it (doc 10 §2.7). Every
-/// reader takes it from here: EW-BUS-004, the Bus navigator's badge, the bus overview's cell and the port's page text.
+/// The termination of port `f` as the project is drawn: its own switch, else that of the plug at a bus line's end on it
+/// (doc 10 §2.7). EW-BUS-004, the Bus navigator's badge, the bus overview's cell and the port's page text read it.
 pub fn port_termination(q: &Q, f: Id<Function>) -> Option<OnOff> {
+    termination(q, f, false)
+}
+
+/// [`port_termination`] as the cabinet is built, which the settings of the rework list read: a plug that is not there
+/// ([`crate::bom::plugs_there`]) has no switch to set.
+pub(crate) fn built_termination(q: &Q, f: Id<Function>) -> Option<OnOff> {
+    termination(q, f, true)
+}
+
+fn termination(q: &Q, f: Id<Function>, built: bool) -> Option<OnOff> {
     q.functions()
         .get(f)
         .and_then(|x| x.bus_port.as_ref())
         .and_then(|p| p.termination.clone())
-        .or_else(|| plug_termination(q, f))
+        .or_else(|| plug_termination(q, f, built))
 }
 
 /// The termination of a plug with a switch at a bus line's end on port `f` (doc 10 §2.7), the first by CP and line:
 /// the terminating element of a port that has no switch of its own.
-fn plug_termination(q: &Q, f: Id<Function>) -> Option<OnOff> {
+fn plug_termination(q: &Q, f: Id<Function>, built: bool) -> Option<OnOff> {
     q.idx()
         .connected_cps_of_function(f)
         .into_iter()
@@ -571,12 +581,22 @@ fn plug_termination(q: &Q, f: Id<Function>) -> Option<OnOff> {
                 let ConnectionKind::Bus(line) = &conn.kind else {
                     return None;
                 };
-                [(&conn.a, &line.plug_a), (&conn.b, &line.plug_b)]
-                    .into_iter()
-                    .find_map(|(end, plug)| match (end, plug) {
-                        (Endpoint::Cp(ef, ei), Some(p)) if (*ef, *ei) == (f, idx) => p.termination.clone(),
-                        _ => None,
-                    })
+                let there = if built {
+                    crate::bom::plugs_there(q, conn)?
+                } else {
+                    [true; 2]
+                };
+                [
+                    (&conn.a, &line.plug_a, there[0]),
+                    (&conn.b, &line.plug_b, there[1]),
+                ]
+                .into_iter()
+                .find_map(|(end, plug, there)| match (end, plug) {
+                    (Endpoint::Cp(ef, ei), Some(p)) if there && (*ef, *ei) == (f, idx) => {
+                        p.termination.clone()
+                    }
+                    _ => None,
+                })
             })
         })
 }

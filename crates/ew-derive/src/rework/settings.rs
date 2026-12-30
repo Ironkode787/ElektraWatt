@@ -111,17 +111,20 @@ fn ports(base: &Q, now: &Q, d: Id<Device>, out: &mut Vec<Setting>) {
             was: address(base),
             is: address(now),
         });
-        let resistor = |q: &Q| match crate::port_termination(q, f)? {
+        let resistor = |q: &Q| match crate::bus::built_termination(q, f)? {
             OnOff::On => Some(text!("rework-setting-on").into()),
             OnOff::Off => Some(text!("rework-setting-off").into()),
             OnOff::Unknown(_) => None,
         };
-        out.push(Setting {
-            name: name(text!("rework-setting-termination"), &|at| {
-                text!("rework-setting-termination-at", at)
-            }),
-            was: resistor(base),
-            is: resistor(now),
-        });
+        // Where no resistor is left, there is nothing to set: it went with its plug, whose row says so.
+        if let Some(is) = resistor(now) {
+            out.push(Setting {
+                name: name(text!("rework-setting-termination"), &|at| {
+                    text!("rework-setting-termination-at", at)
+                }),
+                was: resistor(base),
+                is: Some(is),
+            });
+        }
     }
 }

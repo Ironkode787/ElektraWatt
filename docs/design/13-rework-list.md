@@ -77,7 +77,9 @@ Replace and Close hole of a rail or a duct), of a device or a terminal that stan
 A device stands when it is in both states: one that gets its first part or loses its last is not mounted or removed, its
 parts changed. A **plug** is a channel whose target a person named and at whose pin no wire lands (a sensor plugged into a
 valve terminal); a wired channel's target is a statement about the wiring, whose wires have their rows. A bus line whose
-cable goes in or comes out with it is that cable's row, which says between which ports. What hangs on a device that moved
+cable goes in or comes out with it is that cable's row, which says between which ports, with its plugs. A bus line whose
+cable is not fitted is not there, nor is a plug that is out (a line without a cable of its own, at a device that is not
+fitted), and a terminating resistor that goes with its plug has no Check setting. What hangs on a device that moved
 to another location goes along with it, and a cable's ends say where it lies: neither has a row of its own. A location with
 another name is the same location. A module put in before others shifts their slots; only one whose order among the kept
 modules changed is moved.
