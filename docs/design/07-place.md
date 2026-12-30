@@ -144,7 +144,7 @@ scopes All, In this project and My symbols.
 part at a glance: whether it is saved; where it lives; which devices of the open project use it (a click lists them).
 
 **The groups** are those the part's kind has, in this order, and no other (§2.5 says which fields each kind has):
-Identity; On the schematic; Connection points; In the cabinet; the kind's own (Enclosure, Mounting plate, Rail, Duct,
+Identity; Documents (§5.15); On the schematic; Connection points; In the cabinet; the kind's own (Enclosure, Mounting plate, Rail, Duct,
 Cable, Wire, Ferrule, Marker, Gland, Pneumatics, Cylinder, Tube, PLC, Network ports); Technical data; Goes with it; About.
 Connection points follows On the schematic because the two are one thing seen twice: where a pin is named, and what a
 wire needs at it. A cabinet has no pins and is asked for none; a wire has no size in the cabinet.
@@ -792,3 +792,30 @@ names, for example "MCB 1P+N, multi-line, connection points 1, 2, N, N". What a 
 icon, never as colour alone (FR-UI-025). F6 reaches the list and the sheet (the contents list is the sheet's); Tab
 walks each and goes on from the sheet's last control into the pictures, which hold a control only on a bus part's card
 (doc 16 §4).
+
+### 5.15 A part's documents
+
+**Documents** is the second group of a part's sheet, after Identity. The card of a part and the dialog where a part is
+chosen list the same rows, read-only; a card lists at most five, datasheets first, then "and N more", which opens
+Parts there, and the hover card says how many there are.
+
+**A document** is a file (PDF, PNG or JPEG; a PDF up to 64 MiB, a picture up to 16 MiB) or a web address (`http` or
+`https` with a host; anything else is refused when typed). It has a title and a kind. **Add files…** and a file dropped
+on the open sheet take files. A file is held on the sheet until Save, which writes it into the library by the one way
+in ([§2.2](07-concepts.md#22-library-directory-and-index)); Cancel leaves nothing. A part of a library that is not the
+person's shows its documents and offers no Add. A part that is only in this project takes a web address, and a file
+once it is kept in My parts.
+
+**Reading.** A file opens in the reader: beside the sheet in Parts, in place of the list and the pictures, the sheet
+700 px wide (1000 px at 2560 × 1440), where what is wider than it scrolls sideways; elsewhere over the window under the
+command bar. A strip of 40 px holds the title, the kind, "Page 3 of 48" (the number can be typed), − 100 % +, Fit width,
+Whole page, Open in another program and a cross; the white pages stand in one column on the canvas's surround. The wheel scrolls, Ctrl+wheel zooms at the
+pointer, Page Up and Page Down turn a page, Esc closes. Leaving the screen a document was opened on closes it. A web
+address opens in the system's browser, and is asked once more what a web address is where it is opened.
+
+**The file is not trusted.** Its pages are measured and drawn in jobs, one at a time, and at most eight drawn pages are
+kept. A page is drawn into at most 6 million pixels and 4096 px a side, and the size is taken before any memory is. A
+file or a page that cannot be drawn (damaged, encrypted, more than 10 000 pages, a page over 14 400 points a side)
+shows a sentence. PDF pages are drawn by hayro, as the underlays are. **Open in another program** hands the system a
+read-only copy under a readable name in the cache folder, its hash checked first.
+

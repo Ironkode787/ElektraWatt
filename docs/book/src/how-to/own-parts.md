@@ -135,6 +135,27 @@ keep, My parts keeps the part: its row reads "Only in this project · also in My
 the project onto it again. A part that names a part nobody holds says so over **Ready for**, with the way. **Remove** takes a part of your own out of My parts (it asks first); a project that uses it keeps its
 copy. **Back** returns to where you came from.
 
+## Give a part its documents
+
+A part keeps its datasheets, manuals, design guides and drawings, and you read them where the part is shown. They go
+with the part into My parts.
+
+1. Open a part of your own in Parts. Under **Documents**, choose **Add files…**, or drop the files on the sheet. A
+   PDF, PNG or JPEG file can be added, a PDF up to 64 MB and a picture up to 16 MB.
+2. For a document on the maker's site, choose **Add web address** and type it. It starts with `http://` or
+   `https://`.
+3. Give each document a **Title** and choose its **Kind**: Datasheet, Manual, Design guide, Certificate, Drawing,
+   Picture or Document. Then **Save**.
+
+**Open** on a row reads the document. The same rows stand on the part's card and in the dialog where you choose a
+part. A file opens in a reader inside ElektraWatt, beside the sheet in Parts. Scroll with the wheel, turn a page with
+**Page Up** and **Page Down**, or type the number of a page. **Fit width**, **Whole page**, **+**, **−** and Ctrl with
+the wheel change the size. **Open in another program** gives a copy to your system's program, and **Esc** closes the
+reader. A web address opens in your browser.
+
+A starter part and a part of another library show their documents; only a part of your own takes new ones. A part
+that is only in this project takes a web address, and takes a file after **Keep in my parts**.
+
 ## Bring parts in from a file
 
 **Import** in the bar of Parts reads a file of parts; **File ▸ Import…** goes on to Parts for one too.
