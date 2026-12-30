@@ -1949,7 +1949,10 @@ fn declared_changes(
 /// A part's documents that differ between `old` and `new`, a row each under the group's word: the document by its title
 /// and kind, and what happened to it (added, taken off, another file, title, kind or address). Never a file's hash or
 /// its name.
-fn document_changes(old: Option<&Value>, new: Option<&Value>) -> Vec<(ew_api::Text, ew_api::Text, ew_api::Text)> {
+fn document_changes(
+    old: Option<&Value>,
+    new: Option<&Value>,
+) -> Vec<(ew_api::Text, ew_api::Text, ew_api::Text)> {
     // Which documents are one: by what they hold, then by title and kind, then by title.
     const ONE: [fn(&Value) -> Value; 3] = [
         |d| {

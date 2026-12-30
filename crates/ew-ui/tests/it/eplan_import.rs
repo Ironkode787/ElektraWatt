@@ -119,8 +119,8 @@ fn an_edz_asks_the_terms_once_then_its_set_updates_the_part_copy_and_fills_my_pa
     assert!(h.state().shell().import_set().is_some());
 }
 
-/// Import… in Parts takes several files at once: one terms notice for them all, then one set whose What was read says
-/// each file.
+/// Import… in Parts takes several files at once: one terms notice for them all, then one set whose What was read names
+/// the file of a line about one and counts what the files hold.
 #[test]
 fn several_files_picked_in_parts_come_into_one_set() {
     let tmp = Tmp::new();
@@ -139,8 +139,8 @@ fn several_files_picked_in_parts_come_into_one_set() {
     settle(&mut h);
     assert!(h.state().shell().dialog().is_none());
     h.get_by_label("2 files");
-    h.get_by_label_contains("one.edz holds 1 part");
-    h.get_by_label_contains("two.edz holds 1 part");
+    h.get_by_label_contains("two.edz, 2904602, repeats the one in one.edz.");
+    h.get_by_label("2 files hold 2 parts.");
     support::assert_accessible(&h);
 }
 

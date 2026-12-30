@@ -6,9 +6,9 @@
 //! A row's click sends `parts.open {row}`, a mapping change `parts.map`, the project's update `parts.import {update}`.
 
 use egui::{RichText, ScrollArea, Sense, Ui, UiBuilder, pos2, vec2};
+use ew_viewmodel::ew_api::parts_set::PartsSet;
 use ew_viewmodel::ew_api::parts_set::{SetRow, SetStatus};
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::ew_api::parts_set::PartsSet;
 use ew_viewmodel::shell::parts::{row_chip, row_reason, what_was_read as read_lines};
 use ew_viewmodel::shell::parts_place_state::{ImportSet, PartsPlace};
 use ew_viewmodel::shell::typed::Field;

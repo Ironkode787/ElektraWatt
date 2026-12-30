@@ -332,10 +332,18 @@ fn for_several(said: &[&Sentence]) -> String {
         Kind::Changed => strings::format(key!("parts-set-changed-many"), &[&n, &first.words, &list]),
         Kind::Documents => strings::format(key!("parts-set-documents-many"), &[&n, &total]),
         Kind::Holds => strings::format(key!("parts-set-files-hold"), &[&n, &total]),
-        Kind::Refused => format!("{} {}", whole(&one_line(&[first])), holds(key!("parts-set-holds-for"))),
+        Kind::Refused => format!(
+            "{} {}",
+            whole(&one_line(&[first])),
+            holds(key!("parts-set-holds-for"))
+        ),
         Kind::Alone | Kind::Note | Kind::LeftOut | Kind::LikeUnused => {
             format!("{} {}", whole(&first.words), holds(key!("parts-set-holds-for")))
         }
-        Kind::File => format!("{} {}", whole(&first.words), holds(key!("parts-set-holds-for-files"))),
+        Kind::File => format!(
+            "{} {}",
+            whole(&first.words),
+            holds(key!("parts-set-holds-for-files"))
+        ),
     }
 }

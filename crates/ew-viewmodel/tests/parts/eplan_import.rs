@@ -351,8 +351,10 @@ fn what_was_read_of_many_files_says_once_what_many_parts_say_alike() {
     says("K-101 copy.edz, K-101, herhaalt die uit K-101.edz.");
     says("32 bestanden bevatten 32 artikelen.");
     assert!(
-        lines.iter().any(|l| l.starts_with("30 artikelen komen binnen zonder gegevens")
-            && l.contains("K-105 en nog 25.")),
+        lines
+            .iter()
+            .any(|l| l.starts_with("30 artikelen komen binnen zonder gegevens")
+                && l.contains("K-105 en nog 25.")),
         "{lines:#?}"
     );
     assert!(strings::set_locale("en"));
@@ -385,7 +387,11 @@ fn a_changed_document_is_said_by_its_title_and_what_happened() {
     let read = |s: &mut ShellModel, name: &str, bytes: &[u8]| {
         let path = tmp.0.join(name);
         std::fs::write(&path, bytes).unwrap();
-        done(s, "parts.import", json!({"path": path.to_string_lossy(), "terms": true}));
+        done(
+            s,
+            "parts.import",
+            json!({"path": path.to_string_lossy(), "terms": true}),
+        );
         s.wait_jobs();
         s.import_set().and_then(|i| i.set.clone()).expect("the set").rows[0].clone()
     };
@@ -418,17 +424,25 @@ fn a_changed_document_is_said_by_its_title_and_what_happened() {
     assert!(strings::set_locale("en"));
     let lines = read_lines(&s);
     assert!(
-        lines.iter().any(|l| l.starts_with("Row 1, K-22, changes: Documents.")),
+        lines
+            .iter()
+            .any(|l| l.starts_with("Row 1, K-22, changes: Documents.")),
         "{lines:?}"
     );
 
-    let table = |address: &str| {
-        format!("Maker;Part number;Kind;datasheet\nExample;K-23;device;{address}\n")
-    };
+    let table = |address: &str| format!("Maker;Part number;Kind;datasheet\nExample;K-23;device;{address}\n");
     done(&mut s, "parts.discard", json!({}));
-    read(&mut s, "list.csv", table("https://example.invalid/k23").as_bytes());
+    read(
+        &mut s,
+        "list.csv",
+        table("https://example.invalid/k23").as_bytes(),
+    );
     done(&mut s, "parts.save", json!({}));
-    let table_row = read(&mut s, "list.csv", table("https://example.invalid/k23-b").as_bytes());
+    let table_row = read(
+        &mut s,
+        "list.csv",
+        table("https://example.invalid/k23-b").as_bytes(),
+    );
     assert_eq!(
         changes(&table_row),
         row("Documents", "Datasheet", "another address")
@@ -443,7 +457,9 @@ fn what_was_read_of_one_file_says_a_note_of_two_parts_once() {
     let mut s = on_sample(&tmp);
     let sensor = |number: &str| {
         let wires = ["BK", "BN", "BU"]
-            .map(|w| format!(r#"<functiontemplate connectionDesignation="{w}" functiondefinition="1302.1.1"/>"#))
+            .map(|w| {
+                format!(r#"<functiontemplate connectionDesignation="{w}" functiondefinition="1302.1.1"/>"#)
+            })
             .concat();
         format!(
             r#"<part P_ARTICLE_PARTNR="{number}" P_ARTICLE_MANUFACTURER="Acme"><functiontemplate functiondefinition="603.99.1"/>{wires}</part>"#
@@ -459,7 +475,10 @@ fn what_was_read_of_one_file_says_a_note_of_two_parts_once() {
     done(&mut s, "parts.import", json!({"path": file.to_string_lossy()}));
     s.wait_jobs();
     let lines = read_lines(&s);
-    let marks: Vec<_> = lines.iter().filter(|l| l.contains("cylinder sensor mark")).collect();
+    let marks: Vec<_> = lines
+        .iter()
+        .filter(|l| l.contains("cylinder sensor mark"))
+        .collect();
     assert!(
         matches!(marks.as_slice(), [l] if l.ends_with("This holds for 2 parts: SNS-1, SNS-2.")),
         "{lines:#?}"
