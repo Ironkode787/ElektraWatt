@@ -171,7 +171,8 @@ The pins of one edge share it evenly in the order of the part's pins (of the dev
 part): the k-th of n stands at (k + ½)/n of the edge. A placement carries the pins of the part it places: the device's
 own part's placement those of its own functions, an added part placed by itself (an auxiliary block,
 [07](07-behaviour-libraries.md) rule 6) those of that part's functions; an added part without a placement of its own
-has its pins at the centre of the own part's placement, so that adding a part moves none of the device's pins. A terminal's pins stand on its own width within its strip
+is fitted to the device: its pins leave the edges of the own part's placement as the device's own do, and share them
+among themselves, so that adding a part moves none of the device's pins. A terminal's pins stand on its own width within its strip
 (§3.4): side 1 and side 2 on the edges its drawing gives them, so a strip turned on its rail turns its sides with it.
 A pin's **height** above the plate is the rail's height plus half its device's depth (the rail's alone where the
 depth is not known).
@@ -239,11 +240,16 @@ Of the cabinet's wires, a wire gets no way, and is told why in words with what t
 | Why | The words |
 |---|---|
 | An end's device is not placed | "-102S1 is not placed: place it, then route again" |
-| An end's device mounts on no surface of its own (exempt from the layout: its parts mount `none` or on their parent, such as a stud of one's own without a mount kind) | "-103W2 mounts on no surface of its own, so Route has no place to lay a way to: type the length"; a wire with a length typed for it keeps it, under Entered manually |
+| An end's device mounts on no surface of its own (exempt from the layout: its parts mount `none` or on their parent, such as a stud of one's own without a mount kind) | "-103W2 mounts on no surface of its own, so Route has no place to lay a way to: type the length" |
 | An end's pin meets no duct and the wire has no direct way | "-104A1-A1:M meets no duct: draw a duct above or below rail 2, or type the length" (the sample without duct 1) |
+| Another device stands between an end's pin and every duct on its line, and the wire has no direct way | "another device stands between -K4:1 and the duct. Move that device or the duct, or enter the length" |
 | An end is on another surface than the plate or a door, or the wire runs between two doors | "-109E1 is on a side wall: Route lays wires on the plate and into the doors; type the length" |
 | An end is open | "its end at the interruption point L-1 is open: give the point its partner, or type the length" |
 | An end is on a device without a location | "its end -103F1:1 is on a device without a location: give the device its location, then route again" |
+
+A sentence asks for the length only where the wire keeps a value of its own; a wire every connection of which another
+wire shares keeps none. A wire with a length typed for it has its length: whatever the reason, it stands under Entered
+manually, not under Without a way.
 
 ### 8.3 The search
 
@@ -320,7 +326,9 @@ amendment 4). It no longer holds (it is **stale**) when:
 
 Nothing else stales a way: not another wire, not any other new duct (Route again uses it), not a renumbering, not the
 wire's size or colour (the fill follows them at once), and not the settings of §9 (the length follows them at once). A
-stale way keeps its length: the lists print it with "≈" ([09](09-output.md) §12 item 12), and the Connections table's
+stale way keeps its length. A wire with a typed length is never out of date: the lists, EW-LAY-011, the page's next
+step, the Replace question and the Ways row leave it out, and Route lays its way again all the same, so that its duct
+counts it. The lists print a stale length with "≈" ([09](09-output.md) §12 item 12), and the Connections table's
 Length from says "stale". EW-LAY-011 reports one finding per cause, a moved device, a changed duct or a device whose
 front they run over, with its wires as targets: "The ways of 5 wires at -X1031 no longer hold: it moved. Route gives
 them new ones." (warning; error in release mode), with Route as its quick fix.
@@ -636,8 +644,7 @@ alone, in the accent. In the Preview tab the card:
   60: the part gives no inner size · limit 60 % · with default diameters (unverified)");
 - **Lengths:** per wire its number, its ends and its length, a wire whose way changes as "475 → 445 mm";
 - **Entered manually:** the wires that keep their typed length, with what Route gives ("101.1 keeps 400 mm; Route gives
-  180 mm"), or, for one Route lays no way, that it lays none (the sample's "103.8 keeps 750 mm; Route lays it no way",
-  its stud mounting on no surface of its own);
+  180 mm"), or, for one Route lays no way, that it lays none ("103.8 keeps 750 mm; Route lays it no way");
 - **Made on site** and **Without a route:** per wire the reason in the words of §8.2;
 - the tick **Route every wire again**, with the count of the wires whose way still holds; ticked, the card plans again;
 - Apply and Cancel.
@@ -659,7 +666,7 @@ presses Route, applies and prints: the lengths come with the list.
 **The day after.** He turns -X1031 so that its inner side faces the duct. The toast of the turn says "Turned -X1031.
 The ways of 5 wires no longer hold." with Route (a nudge, a drag and a measure typed in Properties say the same; a
 way that no longer holds stays drawn dashed where it was laid while a device at its end is selected, until Route
-lays it again); the HUD says it until he routes, counting the wires whose way no longer holds as EW-LAY-011 and the part dialog's preview do, a wire with a length of his own included; the Connections table prints their
+lays it again); the HUD says it until he routes, counting the wires whose length is out of date as EW-LAY-011 and the part dialog's preview do, a wire with a length of his own not among them; the Connections table prints their
 lengths "≈ 475" with Length from "stale"; Messages hold EW-LAY-011. Route then plans those five only, and the card
 lists "103.5 · 475 → 445 mm". A duct he moved, made higher or lower, shortened past a way or deleted says the same of its wires; one he only
 widened keeps their ways and lengths, and its fill chip falls.

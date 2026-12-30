@@ -11,9 +11,7 @@ use std::collections::BTreeSet;
 
 use ew_commands::commands::{AssignPart, OnRail};
 use ew_commands::normalise::LEVEL_NOTICE;
-use ew_derive::layout::{
-    CabinetWire, PinSpots, PlacementGeometry, RailAxis, RouteStatus, cabinet_wires, kept_point, route_status,
-};
+use ew_derive::layout::{CabinetWire, PinSpots, PlacementGeometry, RailAxis, cabinet_wires, kept_point};
 use ew_ids::Id;
 use ew_schema::{CarrierRef, Connection, Device, Enclosure, Kind, LayoutSpace, MountingSurface, Placement};
 
@@ -1155,13 +1153,13 @@ pub(crate) fn added_kept(
         .collect()
 }
 
-/// The routed wires of every cabinet of `q` whose stored way no longer holds (doc 12 §8.5, as EW-LAY-011 reads it).
+/// The routed wires of every cabinet of `q` whose length is out of date (doc 12 §8.5, as EW-LAY-011 reads it).
 fn stale_ways(q: &ew_derive::Q) -> BTreeSet<Id<Connection>> {
     q.table::<LayoutSpace>()
         .iter()
         .flat_map(|(space, _)| cabinet_wires(q, space))
         .filter(|(r, kind)| {
-            *kind == CabinetWire::Routed && matches!(route_status(q, &r.wire), RouteStatus::Stale { .. })
+            *kind == CabinetWire::Routed && matches!(r.length, ew_derive::WireLength::Stale { .. })
         })
         .map(|(r, _)| r.wire.id)
         .collect()

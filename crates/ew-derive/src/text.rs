@@ -2476,50 +2476,62 @@ pub fn surface_words(q: &crate::Q, surface: ew_ids::Id<ew_schema::MountingSurfac
     }
 }
 
-/// Why a wire of a cabinet gets no way, in words with what to do (doc 12 §8.2): "-102S1 is not placed: place it, then
-/// route again", "there is no duct at -104A1-A1:M. Draw a duct above or below rail 2, or enter the length.", "-109E1 is on a
-/// side wall: …".
-pub fn no_way(q: &crate::Q, why: crate::layout::NoWay) -> Text {
+/// Whether a person can type a length for the wire `r`: it keeps a value of its own ([`crate::PhysicalWire::own`]),
+/// which a wire every connection of which another wire shares does not. A sentence asks for a length only then.
+pub fn length_can_be_typed(r: &crate::WireRecord) -> bool {
+    !r.own().is_empty()
+}
+
+/// Why the wire `r` of a cabinet gets no way, in words with what to do (doc 12 §8.2): "-102S1 is not placed: place it,
+/// then route again", "there is no duct at -104A1-A1:M. Draw a duct above or below rail 2, or enter the length.",
+/// "-109E1 is on a side wall: …".
+pub fn no_way(q: &crate::Q, why: crate::layout::NoWay, r: &crate::WireRecord) -> Text {
     use crate::layout::NoWay;
+    // How a sentence ends that asks for the length: as an alternative to what it says, or as all there is to do.
+    let typable = length_can_be_typed(r);
+    let or_length = || {
+        if typable {
+            text!("no-way-or-length")
+        } else {
+            text!("no-way-stop")
+        }
+    };
+    let enter_length = || {
+        if typable {
+            text!("no-way-enter-length")
+        } else {
+            text!("no-way-stop")
+        }
+    };
+    let pin = |cp: (ew_ids::Id<ew_schema::Function>, u16)| crate::cp_label(q, crate::CpRef::new(cp.0, cp.1));
+    let device = |d| crate::short_tag(q, d);
     match why {
-        NoWay::Unplaced(d) => text!("no-way-unplaced", crate::short_tag(q, d)),
-        NoWay::NotMounted(d) => text!("no-way-not-mounted", crate::short_tag(q, d)),
-        NoWay::NoDuct { cp, rail } => {
-            let pin = crate::cp_label(q, crate::CpRef::new(cp.0, cp.1));
-            match rail.and_then(|r| crate::layout::carrier_label(q, r)) {
-                Some(l) => text!("no-way-no-duct", pin, carrier_in_sentence(l)),
-                None => text!("no-way-no-duct-here", pin),
-            }
-        }
-        NoWay::OffPlate { device, surface } => {
-            text!(
-                "no-way-off-plate",
-                crate::short_tag(q, device),
-                surface_words(q, surface)
-            )
-        }
-        NoWay::OtherPlate { device, surface } => {
-            text!(
-                "no-way-other-plate",
-                crate::short_tag(q, device),
-                surface_words(q, surface)
-            )
-        }
-        NoWay::TwoDoors(a, b) => text!("no-way-two-doors", crate::short_tag(q, a), crate::short_tag(q, b)),
-        NoWay::DuctsApart { a, b } => text!(
-            "no-way-ducts-apart",
-            crate::cp_label(q, crate::CpRef::new(a.0, a.1)),
-            crate::cp_label(q, crate::CpRef::new(b.0, b.1))
+        NoWay::Unplaced(d) => text!("no-way-unplaced", device(d)),
+        NoWay::NotMounted(d) => text!("no-way-not-mounted", device(d), enter_length()),
+        NoWay::NoDuct { cp, rail } => match rail.and_then(|r| crate::layout::carrier_label(q, r)) {
+            Some(l) => text!("no-way-no-duct", pin(cp), carrier_in_sentence(l), or_length()),
+            None => text!("no-way-no-duct-here", pin(cp), or_length()),
+        },
+        NoWay::Blocked(cp) => text!("no-way-blocked", pin(cp), or_length()),
+        NoWay::OffPlate { device: d, surface } => text!(
+            "no-way-off-plate",
+            device(d),
+            surface_words(q, surface),
+            enter_length()
         ),
-        NoWay::DoorWithoutSize(door) => text!("no-way-door-size", surface_words(q, door)),
-        NoWay::OpenEnd(cp) => text!(
-            "no-way-open-end",
-            crate::cp_label(q, crate::CpRef::new(cp.0, cp.1))
+        NoWay::OtherPlate { device: d, surface } => text!(
+            "no-way-other-plate",
+            device(d),
+            surface_words(q, surface),
+            enter_length()
         ),
-        NoWay::NoLocation(cp) => text!(
-            "no-way-no-location",
-            crate::cp_label(q, crate::CpRef::new(cp.0, cp.1))
-        ),
+        NoWay::TwoDoors(a, b) => text!("no-way-two-doors", device(a), device(b), enter_length()),
+        NoWay::DuctsApart { a, b } => text!("no-way-ducts-apart", pin(a), pin(b), or_length()),
+        NoWay::DoorWithoutSize(door) => {
+            text!("no-way-door-size", surface_words(q, door), enter_length())
+        }
+        NoWay::OpenEnd(cp) => text!("no-way-open-end", pin(cp), or_length()),
+        NoWay::NoLocation(cp) => text!("no-way-no-location", pin(cp)),
     }
 }
 

@@ -298,6 +298,43 @@ fn pins_stand_on_the_edge_their_part_or_their_drawing_gives_them() {
     let turned = q.get::<PinSpots>(id(pl(K1))).as_ref().clone().unwrap();
     let one = turned.spot((id(f(K1)), 0)).unwrap();
     assert_eq!((one.at, one.out), (at(100, 540), (0, -1)));
+
+    // A part added to K1 without a placement of its own, an auxiliary block, is fitted to it: its pins leave the edges
+    // of K1's placement as K1's own do, K1's pins stay, and a wire from it goes through the duct.
+    const FITTED: u128 = 0x50f1;
+    let mut fx = cabinet(false);
+    fx.record(K1)["parts"] = json!([
+        {"part": {"copy": uid(PART_K)}, "qty": "1"},
+        {"part": {"copy": uid(PART_K)}, "qty": "1", "added": 1},
+    ]);
+    fx.push(
+        json!({"$k": "function", "id": uid(FITTED), "device": uid(K1), "role": "aux", "def": fndef_copy(),
+                   "added": 1, "template_entry": 0}),
+    );
+    wire(&mut fx, W7, json!({"cp": [uid(FITTED), 1]}), cp(K3, 0));
+    let m = fx.build();
+    let q = Q::new(&m);
+    let k1 = q.get::<PinSpots>(id(pl(K1))).as_ref().clone().expect("pins");
+    let edges = |function: u128| {
+        [0, 1].map(|i| {
+            let spot = k1.spot((id(function), i)).expect("a pin");
+            (spot.at, spot.out)
+        })
+    };
+    assert_eq!(
+        edges(FITTED),
+        [(at(100, 620), (0, 1)), (at(100, 540), (0, -1))],
+        "the block's pins"
+    );
+    assert_eq!(
+        edges(f(K1)),
+        edges(FITTED),
+        "K1's own pins stand where they stood"
+    );
+    let Planned::Way(way) = planned(&plan(&q, &RouteScope::All), W7) else {
+        panic!("a wire from the block has a way")
+    };
+    assert_eq!(ducts_of(&way), [id(D1)]);
 }
 
 /// A duct joint by the carriers' IDs: `(a, position along a, b, position along b, length)`.
@@ -428,10 +465,8 @@ fn route_lays_each_wire_its_shortest_way() {
     assert_eq!(w2.run, Nm(mm(60)));
     assert_eq!(
         planned(&p, W3),
-        Planned::NoWay(NoWay::NoDuct {
-            cp: (id(f(K4)), 0),
-            rail: Some(id(R1))
-        })
+        Planned::NoWay(NoWay::Blocked((id(f(K4)), 0))),
+        "duct 1 runs under rail 1, the plate device stands between it and K4:1"
     );
     let Planned::Way(w4) = planned(&p, W4) else {
         panic!("W4 has a way")
@@ -1134,6 +1169,28 @@ fn a_wire_without_a_way_is_told_its_own_reason() {
         matches!(planned(&p, W9), Planned::NoWay(NoWay::OtherPlate { device, .. }) if device == id(K6)),
         "{:?}",
         planned(&p, W9)
+    );
+    // A pin with another device between it and its duct is told of that device, and the length is asked for only where
+    // the wire keeps a value of its own: not where other wires share every connection of it.
+    let m = cabinet(false).build();
+    let q = Q::new(&m);
+    let records = q.get::<WireRecordSet>(());
+    let mut w3 = (records.iter().find(|r| r.wire.id == id(W3)))
+        .expect("W3")
+        .clone();
+    let said =
+        |r: &ew_derive::WireRecord| ew_derive::text::no_way(&q, NoWay::Blocked((id(f(K4)), 0)), r).english();
+    assert!(
+        said(&w3).starts_with("another device stands between ")
+            && said(&w3).ends_with(" and the duct. Move that device or the duct, or enter the length."),
+        "{}",
+        said(&w3)
+    );
+    w3.wire.own.clear();
+    assert!(
+        said(&w3).ends_with(" Move that device or the duct."),
+        "{}",
+        said(&w3)
     );
 }
 

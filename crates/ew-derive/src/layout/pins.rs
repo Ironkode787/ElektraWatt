@@ -15,10 +15,11 @@
 //!
 //! A placement carries the pins of the part it places ([`placement_functions`]): the device's own part's placement
 //! those of the functions of its own parts, an added part's placement of its own (an auxiliary block placed by
-//! itself, `PartUse.added`, named by `Placement.added`) those of that part's functions. The functions of an added part without a placement of its
-//! own stand at the centre of the own part's placement, with no way out of an edge, so that adding a part to a device
-//! moves none of its pins.
+//! itself, `PartUse.added`, named by `Placement.added`) those of that part's functions. An added part without a
+//! placement of its own is fitted to the device: its pins leave the edges of the own part's placement as the device's
+//! own do, and share them among themselves, so that adding a part to a device moves none of its pins.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use ew_ids::Id;
@@ -161,12 +162,12 @@ struct Pin {
     order: (u16, Id<Function>, u16),
 }
 
-/// The functions whose pins placement `pl` of `device` carries, as (those that share its edges, those that stand at its
-/// centre): the one function it places alone; else, where the part use it realises ([`realised_use`]) is an added
+/// The functions whose pins placement `pl` of `device` carries, as (those that share its edges, those of the added
+/// parts fitted to it): the one function it places alone; else, where the part use it realises ([`realised_use`]) is an added
 /// part of the device placed by itself, that part's functions; else the functions of the device's own parts (with
 /// those of the added part it realises where it is the device's place, [`device_placement`]: an added part that stands for
-/// a device without an own place), and at the centre those of an added part without a placement of its own. Two
-/// identical added parts are told apart by their numbers.
+/// a device without an own place), and as fitted those of an added part without a placement of its own. Two identical
+/// added parts are told apart by their numbers.
 fn placement_functions(q: &Q, pl: &Placement, device: &Device) -> (Vec<Id<Function>>, Vec<Id<Function>>) {
     // A placement left without a part use (EW-LAY-003: one the device does not have, or one another placement
     // realises) stands for no part of it: no pins.
@@ -200,16 +201,16 @@ fn placement_functions(q: &Q, pl: &Placement, device: &Device) -> (Vec<Id<Functi
             .collect();
         return (alone, Vec::new());
     }
-    let (mut edges, mut centre) = (Vec::new(), Vec::new());
+    let (mut edges, mut fitted) = (Vec::new(), Vec::new());
     for f in functions {
         match added_of(f) {
             None => edges.push(f),
             Some(n) if Some(n) == mine => edges.push(f),
             Some(n) if alone.contains(&n) => {}
-            Some(_) => centre.push(f),
+            Some(_) => fitted.push(f),
         }
     }
-    (edges, centre)
+    (edges, fitted)
 }
 
 /// The wireable pins of the functions `functions`: every physical CP, or on a terminal (`sides`) those with a side.
@@ -290,16 +291,16 @@ fn spots(q: &Q, key: Id<Placement>) -> Option<PinSpotsV> {
     let (w, h) = if turn.k() % 2 == 1 { (fh, fw) } else { (fw, fh) };
     let rail = rail_height(q, &pl);
     // A pin in a door stands at its device's centre, half what the device reaches behind the door (doc 12 §8.1).
-    let (functions, at_centre) = placement_functions(q, &pl, &device);
-    let centre = Pt2::new(
-        Nm(fp.min().x.0 + fp.width().0 / 2),
-        Nm(fp.min().y.0 + fp.height().0 / 2),
-    );
+    let (functions, fitted) = placement_functions(q, &pl, &device);
     if q.table::<MountingSurface>()
         .get(geom.surface)
         .is_some_and(|s| s.kind == SurfaceKind::Door)
     {
-        let functions: Vec<Id<Function>> = functions.into_iter().chain(at_centre).collect();
+        let centre = Pt2::new(
+            Nm(fp.min().x.0 + fp.width().0 / 2),
+            Nm(fp.min().y.0 + fp.height().0 / 2),
+        );
+        let functions: Vec<Id<Function>> = functions.into_iter().chain(fitted).collect();
         let h = Nm(super::behind_door(q, key).map_or(0, |d| d.0.max(0) / 2));
         let spots = pins_of(q, functions, false)
             .into_iter()
@@ -342,6 +343,17 @@ fn spots(q: &Q, key: Id<Placement>) -> Option<PinSpotsV> {
         depth_by_fn.extend(functions.iter().map(|f| (*f, depth)));
         spread_both(pins_of(q, functions, false), 0, w, h, &mut placed);
     }
+    // Each fitted part spreads its pins on its own: adding one moves no pin of the device or of another.
+    let mut by_part: BTreeMap<Option<u16>, Vec<Id<Function>>> = BTreeMap::new();
+    for f in fitted {
+        let part = q.functions().get(f).and_then(|x| x.added);
+        by_part.entry(part).or_default().push(f);
+    }
+    let depth = depth_of(q, geom.part.as_ref());
+    for its in by_part.into_values() {
+        depth_by_fn.extend(its.iter().map(|f| (*f, depth)));
+        spread_both(pins_of(q, its, false), 0, w, h, &mut placed);
+    }
     // The part's frame on the surface: its origin is the footprint's corner the turned `(w, h)` points away from.
     let (a, b) = turn.rotate((w, h));
     let (min, max) = (fp.min(), fp.max());
@@ -354,17 +366,6 @@ fn spots(q: &Q, key: Id<Placement>) -> Option<PinSpotsV> {
             Nm(i64::try_from(oy + dv).ok()?),
         ))
     };
-    // An added part without a placement of its own: its pins at the centre, the device's own pins where they are.
-    let centre_depth = depth_of(q, geom.part.as_ref());
-    let centred = pins_of(q, at_centre, false).into_iter().map(|pin| PinSpot {
-        cp: pin.cp,
-        at: centre,
-        out: (0, 0),
-        h: height(rail, centre_depth),
-        face: pin.face,
-        drawn: pin.drawn,
-        flipped: centre,
-    });
     let spots = placed
         .into_iter()
         .filter_map(|(pin, xy, other)| {
@@ -386,7 +387,6 @@ fn spots(q: &Q, key: Id<Placement>) -> Option<PinSpotsV> {
                 flipped,
             })
         })
-        .chain(centred)
         .collect();
     Some(PinSpotsV {
         surface: geom.surface,

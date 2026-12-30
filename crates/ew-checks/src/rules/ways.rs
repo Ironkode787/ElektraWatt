@@ -8,11 +8,10 @@
 
 use std::collections::BTreeMap;
 
-use ew_derive::Q;
 use ew_derive::layout::{
-    CabinetWire, DuctFill, PlacementGeometry, RouteStatus, StaleWhy, cabinet_name, cabinet_wires,
-    carrier_label, route_status,
+    CabinetWire, DuctFill, PlacementGeometry, StaleWhy, cabinet_name, cabinet_wires, carrier_label,
 };
+use ew_derive::{Q, WireLength};
 use ew_ids::Id;
 use ew_l10n::TextArg;
 use ew_schema::{Carrier, CarrierKind, Kind, LayoutSpace, LibCopy, Part, Placement};
@@ -328,7 +327,8 @@ pub const STALE_WAY: RuleMeta = RuleMeta {
 };
 
 /// EW-LAY-011: the stored ways that no longer hold (doc 12 §8.5), one finding per cause and cabinet: a device that moved
-/// or is no longer placed, a duct that changed or is gone, a wire whose end moved to another pin. Its wires are its
+/// or is no longer placed, a duct that changed or is gone, a wire whose end moved to another pin. A wire whose length a
+/// person typed is not out of date ([`WireLength::Stale`]). Its wires are its
 /// targets beside the cause, and its fingerprint is keyed on the cause alone (`Finding::keyed_on`), so a wire more or less
 /// at the cause keeps the finding; quick fix Route.
 #[derive(Clone, Copy, Debug)]
@@ -366,7 +366,7 @@ impl Rule for StaleWay {
                 if kind != CabinetWire::Routed {
                     continue;
                 }
-                if let RouteStatus::Stale { why, .. } = route_status(q, &r.wire) {
+                if let WireLength::Stale { why, .. } = r.length {
                     causes
                         .entry(why)
                         .or_default()
@@ -493,7 +493,7 @@ impl Rule for NoLength {
         for (space, _) in q.table::<LayoutSpace>().iter() {
             let wires: Vec<Id<ew_schema::Connection>> = cabinet_wires(q, space)
                 .into_iter()
-                .filter(|(r, k)| *k == CabinetWire::Routed && r.length == ew_derive::WireLength::Missing)
+                .filter(|(r, k)| *k == CabinetWire::Routed && r.length == WireLength::Missing)
                 .map(|(r, _)| r.wire.id)
                 .collect();
             if wires.is_empty() {

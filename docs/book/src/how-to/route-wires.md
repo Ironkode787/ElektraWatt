@@ -23,12 +23,12 @@ You need the cabinet's panel layout page with its devices placed and its ducts d
    - **Lengths**: each wire with its ends and its length;
    - **Entered manually**: each wire that keeps the length typed for it, with the length Route would give it, such as
      103.8 to the earth stud -103W2, typed longer than its way for the loop to the stud's ring lug ("keeps 800 mm ·
-     Route calculates …"), or, for a wire to a device that mounts on no surface of its own, "keeps … mm · Route finds no
-     route";
+     Route calculates …"), or, for a wire Route cannot lay, "keeps … mm · Route finds no route";
    - **Made on site**: each wire with an end outside the cabinet, in the field or in another cabinet, such as "its
      end … is in +FLD";
    - **Without a route**: each wire Route cannot lay, with what to do, such as "-102S1 is not placed. Place it, then route
-     again." or "there is no duct at …. Draw a duct above or below …, or enter the length." An unfinished wire stands
+     again.", "there is no duct at …. Draw a duct above or below …, or enter the length." or "another device stands
+     between … and the duct. Move that device or the duct, or enter the length." An unfinished wire stands
      here too, with its reason: "the end at interruption point … is open. Connect the interruption point to its
      counterpart, or enter the length.", or "end … is on a device without a location. Set the location of the device,
      then route again.";
@@ -86,7 +86,7 @@ You need the cabinet's panel layout page with its devices placed and its ducts d
     when you release).
 13. A way that no longer holds is **stale**. Its wire keeps its length, which the lists print after "≈" and explain at
     their head, and Length from says "stale". Choose **Route**: with nothing selected it plans only those wires.
-    **Apply** makes their lengths fresh again.
+    **Apply** makes their lengths fresh again. A wire whose length you typed is never stale.
 
 The rules are in the [rule reference](../reference/rules/ew-layout.md): EW-LAY-008, EW-LAY-011 and, for the wires
 without a length, [EW-MFG-001](../reference/rules/ew-mfg-001.md).

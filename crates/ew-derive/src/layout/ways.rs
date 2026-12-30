@@ -1099,6 +1099,8 @@ pub enum NoWay {
         /// The rail of its device, if it stands on one.
         rail: Option<Id<Carrier>>,
     },
+    /// An end's pin has a duct on its line, another device stands between, and the wire has no direct way.
+    Blocked((Id<Function>, u16)),
     /// An end's device stands on a face Route lays no wires on (a side, the top, the bottom): the device and the face.
     OffPlate {
         /// The device.
@@ -1684,6 +1686,18 @@ fn duct_steps(graph: &DuctGraphV, stretches: Stretches) -> Vec<WayStep> {
         .collect()
 }
 
+/// Why the pin of `end`, without an entry, gets no way: something stands in the way to a duct, else there is none.
+fn no_entry(q: &Q, graph: &DuctGraphV, end: &End) -> NoWay {
+    if entries(graph, &end.spot, end.footprint, &[]).is_empty() {
+        NoWay::NoDuct {
+            cp: end.cp,
+            rail: rail_of(q, end.placement),
+        }
+    } else {
+        NoWay::Blocked(end.cp)
+    }
+}
+
 /// Lays one wire: of its best way through the ducts and its direct way the one of the less [`Cost`]; a wire into a
 /// door through the ducts and across the hinge ([`lay_door`]); two devices of one door directly.
 #[allow(clippy::too_many_arguments)]
@@ -1729,19 +1743,13 @@ fn lay(
     };
     let Some(steps) = chosen else {
         // A pin that meets no duct, else two pins whose ducts no way joins.
-        let end = match (na.is_empty(), nb.is_empty()) {
-            (true, _) => &ea,
-            (_, true) => &eb,
-            _ => {
-                return Err(NoWay::DuctsApart {
-                    a: ea.spot.cp,
-                    b: eb.spot.cp,
-                });
-            }
-        };
-        return Err(NoWay::NoDuct {
-            cp: end.spot.cp,
-            rail: rail_of(q, end.placement),
+        return Err(match (na.is_empty(), nb.is_empty()) {
+            (true, _) => no_entry(q, graph, &ea),
+            (_, true) => no_entry(q, graph, &eb),
+            _ => NoWay::DuctsApart {
+                a: ea.spot.cp,
+                b: eb.spot.cp,
+            },
         });
     };
     let run = measure(q, &ends, &steps).unwrap_or(Nm::ZERO);
@@ -1785,10 +1793,7 @@ fn lay_door(
         .collect();
     let Some((stretches, _)) = best_way(graph, &from, &exits, room, area, caps) else {
         return Err(if from.is_empty() {
-            NoWay::NoDuct {
-                cp: plate_end.cp,
-                rail: rail_of(q, plate_end.placement),
-            }
+            no_entry(q, graph, plate_end)
         } else {
             NoWay::DoorWithoutSize(door_end.surface)
         });

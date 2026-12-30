@@ -1252,7 +1252,7 @@ fn ways_row(q: &Q, id: Id<Placement>) -> Option<PropRow> {
 
 /// The words of a placement's Ways row and whether a way no longer holds; `None` for a placement without a laid way.
 fn ways_text(q: &Q, id: Id<Placement>) -> Option<(crate::Text, bool)> {
-    use ew_derive::layout::{RouteStatus, placement_of_function, route_status, stored_way};
+    use ew_derive::layout::{placement_of_function, stored_way};
     let records = q.get::<ew_derive::WireRecordSet>(());
     let (mut laid, mut stale) = (0i64, 0i64);
     for r in records.iter() {
@@ -1267,7 +1267,7 @@ fn ways_text(q: &Q, id: Id<Placement>) -> Option<(crate::Text, bool)> {
             continue;
         }
         laid += 1;
-        if matches!(route_status(q, &r.wire), RouteStatus::Stale { .. }) {
+        if matches!(r.length, ew_derive::WireLength::Stale { .. }) {
             stale += 1;
         }
     }

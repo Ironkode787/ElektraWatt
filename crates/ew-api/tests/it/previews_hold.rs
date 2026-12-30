@@ -283,10 +283,7 @@ impl Seen {
             .flat_map(|(space, _)| ew_derive::layout::cabinet_wires(&q, space))
             .filter(|(r, kind)| {
                 *kind == ew_derive::layout::CabinetWire::Routed
-                    && matches!(
-                        ew_derive::layout::route_status(&q, &r.wire),
-                        ew_derive::layout::RouteStatus::Stale { .. }
-                    )
+                    && matches!(r.length, ew_derive::WireLength::Stale { .. })
             })
             .map(|(r, _)| r.wire.id)
             .collect();
@@ -1150,9 +1147,9 @@ fn the_part_dialog_says_what_replacing_every_terminal_does() {
     verdict(audits);
 }
 
-/// The Replace preview and the bar of the cabinet's page count the same wires, the ways that no longer hold: a wire
-/// whose length a person typed keeps that length and its way is still laid again, so the bar counts it as the preview
-/// and the rule (EW-LAY-011) do. The sample's cabinet has such a wire.
+/// The Replace preview and the bar of the cabinet's page count the same wires, those whose length is out of date: a
+/// wire whose length a person typed is none of them, although its way no longer holds and Route lays it again. The
+/// sample's cabinet has such a wire.
 #[test]
 fn the_page_bar_counts_the_ways_the_replace_preview_counted() {
     let mut s = common::sample();

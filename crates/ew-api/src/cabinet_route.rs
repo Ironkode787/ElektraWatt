@@ -5,8 +5,8 @@
 //! `layout.route` that stores it (ADR-0008's fork), so the card's lengths and fills are those the stored ways give.
 
 use ew_derive::layout::{
-    DuctFill, NoWay, Planned, PlannedWire, RouteScope, RouteStatus, cabinet_name, carrier_label,
-    carriers_in_order, page_surface, plan_routes, route_status, routed_length, way_points,
+    DuctFill, Planned, PlannedWire, RouteScope, RouteStatus, cabinet_name, carrier_label, carriers_in_order,
+    page_surface, plan_routes, route_status, routed_length, way_points,
 };
 use ew_derive::{PageOrder, PageRef, Q, WireLength, WireRecordSet, cp_label};
 use ew_ids::{Id, Uuid};
@@ -99,14 +99,15 @@ pub struct CardWire {
 }
 
 impl CardWire {
-    /// Why the wire gets no way, as `ew route --json` names it: `unplaced`, `no_duct`, `ducts_apart`, `off_plate`,
-    /// `other_plate`, `two_doors`, `door_size`, `open_end` or `no_location`.
+    /// Why the wire gets no way, as `ew route --json` names it: `unplaced`, `not_mounted`, `no_duct`, `blocked`,
+    /// `ducts_apart`, `off_plate`, `other_plate`, `two_doors`, `door_size`, `open_end` or `no_location`.
     pub fn reason_key(&self) -> Option<&'static str> {
         use ew_derive::layout::NoWay;
         self.reason.as_ref().map(|(why, _)| match why {
             NoWay::Unplaced(_) => "unplaced",
             NoWay::NotMounted(_) => "not_mounted",
             NoWay::NoDuct { .. } => "no_duct",
+            NoWay::Blocked(_) => "blocked",
             NoWay::OffPlate { .. } => "off_plate",
             NoWay::OtherPlate { .. } => "other_plate",
             NoWay::TwoDoors(..) => "two_doors",
@@ -322,9 +323,9 @@ impl Session {
     }
 
     /// What Route has to do on the panel page labelled `folio` (doc 12 §12.5, the HUD's next step): the wires of its
-    /// cabinet Route lays that have no length yet, and those whose way no longer holds (EW-LAY-011's count, whatever the
-    /// wire's length is: a length typed for a wire keeps the typed length and its way is still laid again); `None` for a
-    /// page that shows no cabinet's plate.
+    /// cabinet Route lays that have no length yet, and those whose length is out of date (EW-LAY-011's count: a wire with
+    /// a typed length is neither, though Route still lays its way again); `None` for a page that shows no cabinet's
+    /// plate.
     pub fn cabinet_due(&self, folio: &str) -> Option<(usize, usize)> {
         let space = Id::<LayoutSpace>::from_uuid(self.cabinet_of_folio(folio)?);
         let q = self.query();
@@ -337,7 +338,7 @@ impl Session {
             if matches!(r.length, WireLength::Missing) {
                 missing += 1;
             }
-            if matches!(route_status(&q, &r.wire), RouteStatus::Stale { .. }) {
+            if matches!(r.length, WireLength::Stale { .. }) {
                 stale += 1;
             }
         }
@@ -637,18 +638,14 @@ fn card(
                 });
             }
             Planned::Kept => out.holding += 1,
-            // A typed wire to a device that mounts on no surface of its own has no place to lay a way to: its length is
-            // the person's, under Typed by hand with that reason. Any other reason stays under Without a way, since the
-            // person can mend it (place the device, draw a duct).
-            Planned::NoWay(why @ NoWay::NotMounted(_)) if matches!(r.length, WireLength::Typed(_)) => {
-                out.typed.push(CardWire {
-                    typed: r.length.value(),
-                    reason: Some((*why, ew_derive::text::no_way(now, *why))),
-                    ..row
-                })
-            }
+            // A typed wire Route lays no way for has the length a person gave it: under Typed by hand, with the reason.
+            Planned::NoWay(why) if matches!(r.length, WireLength::Typed(_)) => out.typed.push(CardWire {
+                typed: r.length.value(),
+                reason: Some((*why, ew_derive::text::no_way(now, *why, r))),
+                ..row
+            }),
             Planned::NoWay(why) => out.without.push(CardWire {
-                reason: Some((*why, ew_derive::text::no_way(now, *why))),
+                reason: Some((*why, ew_derive::text::no_way(now, *why, r))),
                 ..row
             }),
             Planned::Site => out.site.push(CardWire {

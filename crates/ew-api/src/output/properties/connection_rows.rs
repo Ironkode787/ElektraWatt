@@ -967,6 +967,15 @@ fn way_row(q: &Q, conns: &[Id<Connection>]) -> Option<Built> {
     Some(built)
 }
 
+/// What a wire without a length says of itself.
+fn no_length(r: &ew_derive::WireRecord) -> crate::Text {
+    if ew_derive::text::length_can_be_typed(r) {
+        ew_derive::text!("length-none")
+    } else {
+        ew_derive::text!("length-none-shared")
+    }
+}
+
 /// The chip of a wire's Length row (doc 12 §9): how its length is made, in the words of the derivation, in English.
 /// A typed length says what Route gives where it laid the wire; a missing one of a cabinet's wire what Route does or
 /// why it finds no way, naming the cabinet's page. A way over the front of a device says so.
@@ -976,21 +985,21 @@ fn length_note(q: &Q, r: &ew_derive::WireRecord) -> crate::Text {
         routed_length, space_of_wire, stored_way,
     };
     match r.length {
+        // A way that no longer holds gives no length: a typed one ends it.
         WireLength::Typed(_) => match route_status(q, &r.wire) {
-            RouteStatus::Holds { run, door } | RouteStatus::Stale { run, door, .. } => ew_derive::text!(
+            RouteStatus::Holds { run, door } => ew_derive::text!(
                 "length-typed-routed",
                 ew_l10n::TextArg::Measured(format!(
                     "{} mm",
                     ew_derive::mm_exact(i128::from(routed_length(q, run, door).0))
                 ))
             ),
-            RouteStatus::None => ew_derive::text!("length-typed-by-hand"),
+            RouteStatus::Stale { .. } | RouteStatus::None => ew_derive::text!("length-typed-by-hand"),
         },
         WireLength::WithCable(cable) => ew_derive::text!("length-with-cable", device_tag_text(q, cable)),
         WireLength::NotLaid(_) => ew_derive::text::wire_length_from(q, r, &|d, _| device_tag_text(q, d)),
         WireLength::Routed { .. } | WireLength::Stale { .. } => {
-            let words =
-                ew_derive::text::length_words(q, r.length).unwrap_or_else(|| ew_derive::text!("length-none"));
+            let words = ew_derive::text::length_words(q, r.length).unwrap_or_else(|| no_length(r));
             let holds = matches!(r.length, WireLength::Routed { .. });
             match stored_way(q, &r.wire) {
                 Some(way) if holds && over_front(q, &way) => ew_derive::text!("length-over-front", words),
@@ -1004,13 +1013,16 @@ fn length_note(q: &Q, r: &ew_derive::WireRecord) -> crate::Text {
                     cabinet_page(q, space).and_then(|p| q.pages().get(p).map(|p| ew_derive::folio_label(p)));
                 match (plan.wires.first().map(|w| &w.planned), page) {
                     (Some(Planned::NoWay(why)), _) => {
-                        ew_derive::text!("length-no-way", ew_derive::text::no_way(q, *why))
+                        ew_derive::text!("length-no-way", ew_derive::text::no_way(q, *why, r))
                     }
-                    (_, Some(page)) => ew_derive::text!("length-no-way-yet", page),
-                    (_, None) => ew_derive::text!("length-none"),
+                    (_, Some(page)) if ew_derive::text::length_can_be_typed(r) => {
+                        ew_derive::text!("length-no-way-yet", page)
+                    }
+                    (_, Some(page)) => ew_derive::text!("length-no-way-yet-shared", page),
+                    (_, None) => no_length(r),
                 }
             }
-            _ => ew_derive::text!("length-none"),
+            _ => no_length(r),
         },
     }
 }
