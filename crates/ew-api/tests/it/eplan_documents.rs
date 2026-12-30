@@ -379,6 +379,106 @@ fn a_project_takes_no_document_file_from_an_edz() {
     assert_eq!(held.item.documents, []);
 }
 
+/// Updating a project's copy from an EDZ does not warn about a document the person already removed (recorded in
+/// `as_read.documents`), whether unchanged or updated under the same name, while still warning about new or kept
+/// documents whose files differ.
+#[test]
+fn a_project_update_does_not_warn_about_a_document_a_person_removed() {
+    let (project, records, mut lib) = common::sample_records();
+    let own = project.id.to_string();
+    let zero = format!("sha256:{}", "0".repeat(64));
+    let (maker, part) = (Uuid::from_u128(0xD3), Uuid::from_u128(0xD4));
+    let id = |item: Uuid| {
+        ew_ids::v5::lib_copy_id::<()>(own.parse().unwrap(), item)
+            .as_uuid()
+            .to_string()
+    };
+    let copy = |mut doc: serde_json::Value| {
+        let hash = ew_format::library_copy_hash(&LibDocument::from_value(doc.clone()).unwrap()).unwrap();
+        doc["sha256"] = json!(ew_schema::Sha256(hash).to_string());
+        LibDocument::from_value(doc).unwrap()
+    };
+    let manual_sha = ew_schema::Sha256(ew_format::sha256(MANUAL)).to_string();
+    let photo = png();
+    let photo_sha = ew_schema::Sha256(ew_format::sha256(&photo)).to_string();
+    lib.push(copy(json!({
+        "$k": "manufacturer", "id": id(maker), "library_id": own, "item_id": maker.to_string(),
+        "version": "1.0.0", "sha256": zero, "key": "ACME", "name": "ACME"
+    })));
+    // K-22 holds manual.pdf and remembers having read both manual.pdf and photo.png (the person removed photo.png).
+    lib.push(copy(json!({
+        "$k": "part", "id": id(part), "library_id": own, "item_id": part.to_string(),
+        "version": "1.0.1", "sha256": zero, "meta": {"key": "acme.k22"},
+        "manufacturer": {"library": own, "item": maker.to_string(), "version_req": "*"},
+        "part_number": "K-22", "description": "Contactor",
+        "documents": [{
+            "title": "manual", "kind": "document",
+            "file": {"sha256": manual_sha, "format": "pdf"}
+        }],
+        "as_read": {
+            "documents": [
+                {"name": "manual.pdf", "sha256": manual_sha},
+                {"name": "photo.png", "sha256": photo_sha}
+            ]
+        }
+    })));
+    let s = common::session_of(project, records, lib);
+    let fndefs = FndefMap::shipped();
+
+    // 1. Re-reading the exact same EDZ emits no "not added to the copy in this project" warning.
+    let same = s
+        .eplan_parts(
+            &edz("Contactor", &[("docs/manual.pdf", MANUAL), ("docs/photo.png", &photo)]),
+            &fndefs,
+            None,
+        )
+        .unwrap();
+    let update = s.update_parts_from_import(&same).unwrap();
+    assert!(update.plan.is_none());
+    assert!(
+        update.stays.is_empty(),
+        "removed document must not warn: {:?}",
+        update.stays
+    );
+
+    // 2. Re-reading with a changed photo.png under the same name still respects the person's removal.
+    let mut photo2 = photo.clone();
+    photo2.push(0);
+    let changed_removed = s
+        .eplan_parts(
+            &edz("Contactor", &[("docs/manual.pdf", MANUAL), ("docs/photo.png", &photo2)]),
+            &fndefs,
+            None,
+        )
+        .unwrap();
+    let update = s.update_parts_from_import(&changed_removed).unwrap();
+    assert!(
+        update.stays.is_empty(),
+        "updated file for removed document must not warn: {:?}",
+        update.stays
+    );
+
+    // 3. Re-reading with a brand-new document (or changed manual.pdf) still warns.
+    let added_doc = s
+        .eplan_parts(
+            &edz("Contactor", &[("docs/manual.pdf", NEWER), ("docs/photo.png", &photo)]),
+            &fndefs,
+            None,
+        )
+        .unwrap();
+    let update = s.update_parts_from_import(&added_doc).unwrap();
+    let stays: Vec<String> = (update.stays.iter())
+        .flat_map(|(_, lines)| lines.iter())
+        .map(|l| ew_api::catalogue().text_for(l, None))
+        .collect();
+    assert!(
+        stays
+            .iter()
+            .any(|l| l.starts_with("1 document from the file is not added to the copy in this project.")),
+        "{stays:?}"
+    );
+}
+
 /// A table's column of a datasheet's web address sets it, Export writes it back, another address replaces it, and what
 /// is no web address refuses its row in words.
 #[test]

@@ -817,13 +817,23 @@ impl Session {
                 .clone();
             // A project takes no document file from an import (doc 07 §3.6): the library's part brings them.
             let mut not_brought = 0usize;
+            let memory = held.item.as_read.as_ref().map_or(&[][..], |r| &r.documents);
+            let read_docs = new.as_read.as_ref().map_or(&[][..], |r| &r.documents);
             new.documents.retain(|d| {
                 let Some(file) = d.file else {
                     return true;
                 };
                 let held_has =
                     (held.item.documents.iter()).any(|h| h.file.is_some_and(|f| f.sha256 == file.sha256));
-                not_brought += usize::from(!held_has);
+                let name = (read_docs.iter().find(|r| r.sha256 == file.sha256))
+                    .map_or(d.title.as_str(), |r| r.name.as_str());
+                let removed = memory.iter().any(|r| r.sha256 == file.sha256)
+                    || memory.iter().any(|r| {
+                        r.name == name
+                            && !(held.item.documents.iter())
+                                .any(|h| h.file.is_some_and(|f| f.sha256 == r.sha256))
+                    });
+                not_brought += usize::from(!held_has && !removed);
                 false
             });
             let (item, mut said) = self.put_over(&q, held, &new, (Word::File, &[]));
