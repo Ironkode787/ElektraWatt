@@ -419,6 +419,11 @@ import-eplan-edz-members-ignored =
        *[other] { $count } other files in the EDZ are not read
     }
 import-eplan-edz-not-read = not read from the EDZ: { $list }
+import-eplan-file-holds =
+    { $count ->
+        [one] { $file } holds 1 part
+       *[other] { $file } holds { $count } parts
+    }
 import-eplan-part-documents =
     { $count ->
         [one] part “{ $part }” brings 1 document
@@ -548,14 +553,9 @@ import-refusal-said = { $file }{ $row }{ $line }: { $why }
 import-refusal-said-row = , row “{ $row }”
 import-refusal-said-line = , line { $line }
 import-refusal-unreadable = the file cannot be read: { $why }
-import-file-holds =
-    { $count ->
-        [one] { $file } holds 1 part
-       *[other] { $file } holds { $count } parts
-    }
-import-file-not-read = { $file } was not read because { $why }
-import-file-unopened = it cannot be opened
-import-file-alone = { $file } was not read. Import it on its own
+import-refusal-file = { $file } was not read because { $why }
+import-refusal-unopened = it cannot be opened
+import-refusal-alone = { $file } was not read. Import it on its own
 
 import-refused-limit = input exceeds the { $limit_what } limit of { $limit }
 import-refused-limit-of = input exceeds the limit for { $limit_what } of { $file }: { $limit }

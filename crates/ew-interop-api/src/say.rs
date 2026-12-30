@@ -1606,6 +1606,8 @@ says! {
         EdzMembersIgnored { count } = "eplan-edz-members-ignored",
         /// Other files of an EDZ are not read, counted by their endings (`list`: `4 .dwg, 2 .xml`).
         EdzNotRead { list } = "eplan-edz-not-read",
+        /// How many parts a file chosen with others holds.
+        FileHolds { file, count } = "eplan-file-holds",
         /// The document files an EDZ holds for a part (EW-IMP-212).
         PartDocuments { part, count } = "eplan-part-documents",
         /// A document file of an EDZ that none of its parts names is left out.

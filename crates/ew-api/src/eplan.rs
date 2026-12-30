@@ -312,7 +312,11 @@ pub(crate) fn parts_import_files(
             }
         };
         source.get_or_insert_with(|| source_of(&input, read.format));
-        held.push(imp::file_holds_text(input.name(), read.drafts.len()));
+        let holds = ew_interop_api::EplanSay::FileHolds {
+            file: ew_interop_api::Datum::from_file(input.name()),
+            count: read.drafts.len().into(),
+        };
+        held.push(imp::import_text(&holds.into()));
         // What the file leaves out as a whole stands under its own line.
         held.extend(
             (read.entries.iter())

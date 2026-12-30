@@ -390,9 +390,38 @@ fn zip(b: &[u8], caps: Caps, keep: &dyn Fn(&str, u64) -> bool) -> Result<Members
 
 #[cfg(test)]
 mod tests {
-    use ew_zip::{Method, write};
-
     use super::*;
+
+    /// A ZIP of stored `members`.
+    fn zip_of(members: &[(&str, &[u8])]) -> Vec<u8> {
+        let (mut out, mut central) = (Vec::new(), Vec::new());
+        for (name, data) in members {
+            // Version, flags, method, time and date; then the CRC, both sizes and the lengths of name and extra.
+            let mut head = vec![20, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+            head.extend(crc32fast::hash(data).to_le_bytes());
+            head.extend((data.len() as u32).to_le_bytes().repeat(2));
+            head.extend((name.len() as u16).to_le_bytes());
+            head.extend([0, 0]);
+            central.extend(b"PK\x01\x02\x14\0");
+            central.extend(&head);
+            // Comment, disk and attributes; then the place of the local header.
+            central.extend([0; 10]);
+            central.extend((out.len() as u32).to_le_bytes());
+            central.extend(name.as_bytes());
+            out.extend(b"PK\x03\x04");
+            out.extend(&head);
+            out.extend(name.as_bytes());
+            out.extend(*data);
+        }
+        let (start, size) = (out.len() as u32, central.len() as u32);
+        out.extend(central);
+        out.extend(b"PK\x05\x06\0\0\0\0");
+        out.extend((members.len() as u16).to_le_bytes().repeat(2));
+        out.extend(size.to_le_bytes());
+        out.extend(start.to_le_bytes());
+        out.extend([0, 0]);
+        out
+    }
 
     /// A ZIP counts into the total what it reads and stops before it takes the memory of the member that passes the
     /// bound; what it does not read is not counted.
@@ -400,12 +429,7 @@ mod tests {
     fn a_zip_counts_what_it_reads_against_the_bound() {
         let pdf = [b"%PDF-".as_slice(), &[b'x'; 95]].concat();
         let other = [b'y'; 1000];
-        let zip = write(&[
-            ("a.pdf", Method::Stored, &pdf),
-            ("b.pdf", Method::Stored, &pdf),
-            ("c.dwg", Method::Stored, &other),
-        ])
-        .expect("a ZIP");
+        let zip = zip_of(&[("a.pdf", &pdf), ("b.pdf", &pdf), ("c.dwg", &other)]);
         let to = |most| Caps {
             unpacked: Bound {
                 most,
@@ -413,7 +437,9 @@ mod tests {
             },
             ..PART_CAPS
         };
-        let read = read_matching(&zip, to(200), &|_, _| false).ok().expect("read");
+        let Ok(read) = read_matching(&zip, to(200), &|_, _| false) else {
+            panic!("not read")
+        };
         assert_eq!(
             (read.documents.len(), read.skipped.as_slice()),
             (2, &["c.dwg".to_owned()][..])

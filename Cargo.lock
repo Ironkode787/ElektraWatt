@@ -1644,7 +1644,6 @@ dependencies = [
  "ew-interop-api",
  "ew-mltext",
  "ew-testdir",
- "ew-zip",
  "lzma-rust2",
  "miniz_oxide 0.8.9",
  "quick-xml",

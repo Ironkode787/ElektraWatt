@@ -1612,7 +1612,7 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
     // The members a part may name as its schematic macro are kept as long as the member limit allows (rule 3).
     // The members not read, by name; and the document members, for the parts to take.
     let mut unread: Vec<String> = Vec::new();
-    let mut documents = (Vec::new(), Vec::new());
+    let (mut documents, mut too_large) = (Vec::new(), Vec::new());
     let (members, format): (Vec<(String, String)>, &'static str) = if is_edz(bytes) {
         let read = archive::read_matching(bytes, archive::PART_CAPS, &|n, size| {
             part_file(n) || ((Macros::is_macro(n) || maker_file(n)) && size <= crate::MAX_FILE)
@@ -1621,7 +1621,7 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
             crate::ReadError::Key(k) => refusal(&k),
             crate::ReadError::Refused(e) => e,
         })?;
-        documents = (read.documents, read.too_large);
+        (documents, too_large) = (read.documents, read.too_large);
         let (files, skipped) = (read.files, read.skipped);
         let (files, kept): (Vec<_>, Vec<_>) = files.into_iter().partition(|(n, _)| part_file(n));
         let (records, kept): (Vec<_>, Vec<_>) = kept.into_iter().partition(|(n, _)| maker_file(n));
@@ -1768,7 +1768,7 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
     unread.retain(|m| !used(m));
     let unused = macros.members.iter().map(|(m, _)| m).filter(|m| !used(m));
     unread.extend(unused.cloned());
-    let files = documents::attach(&mut drafts, &named, documents, &mut unread, &mut notes);
+    let files = documents::attach(&mut drafts, &named, documents, too_large, &mut unread, &mut notes);
     documents::not_read(&unread, &mut notes);
     let format = if format == "parts-xml" && !management {
         "part-xml"

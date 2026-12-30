@@ -79,11 +79,23 @@ fn a_document_is_told_by_its_content_and_its_name_is_a_text() {
         // The kind of a document that is no picture is the default, which the JSON leaves out.
         assert_eq!(documents[0].get("kind"), None);
         assert_eq!(documents[1]["kind"], "picture");
-        assert_eq!(read.drafts[0].body["as_read"]["documents"][0]["name"], "Manual v2.pdf");
+        assert_eq!(
+            read.drafts[0].body["as_read"]["documents"][0]["name"],
+            "Manual v2.pdf"
+        );
         let said = said(&read);
-        assert!(said.contains(&"eplan-part-documents: part=K-22, count=2".to_owned()), "{said:?}");
-        assert!(said.contains(&"eplan-edz-not-read: list=2 .dwg, 1 .pdf".to_owned()), "{said:?}");
-        assert!(said.contains(&"eplan-edz-models-ignored: count=1".to_owned()), "{said:?}");
+        assert!(
+            said.contains(&"eplan-part-documents: part=K-22, count=2".to_owned()),
+            "{said:?}"
+        );
+        assert!(
+            said.contains(&"eplan-edz-not-read: list=2 .dwg, 1 .pdf".to_owned()),
+            "{said:?}"
+        );
+        assert!(
+            said.contains(&"eplan-edz-models-ignored: count=1".to_owned()),
+            "{said:?}"
+        );
     }
     // A name that climbs out of the archive refuses it whole.
     let out = zip_of(
@@ -130,15 +142,26 @@ fn each_part_takes_the_documents_that_name_it() {
     // Each part has a line of its own although each is the first of its file, so its notes are its alone.
     let lines: Vec<u32> = read.drafts.iter().map(|d| d.line).collect();
     assert!(lines[0] < lines[1], "{lines:?}");
-    let documents = read.entries.iter().filter(|e| e.say.kind == "eplan-part-documents");
-    let noted: Vec<Option<u32>> = documents.map(|e| e.location.as_ref().and_then(|l| l.line)).collect();
+    let documents = read
+        .entries
+        .iter()
+        .filter(|e| e.say.kind == "eplan-part-documents");
+    let noted: Vec<Option<u32>> = documents
+        .map(|e| e.location.as_ref().and_then(|l| l.line))
+        .collect();
     assert_eq!(noted, [Some(lines[0]), Some(lines[1])]);
     assert_eq!(titles(&read, 0), ["k22", "shared", "k22"]);
     assert_eq!(titles(&read, 1), ["shared"]);
     assert_eq!(files(&read), ["k22.pdf", "shared.pdf", "k22.png"]);
     let said = said(&read);
-    assert!(said.contains(&"eplan-document-unnamed: file=orphan.pdf".to_owned()), "{said:?}");
-    let pictures: Vec<&String> = said.iter().filter(|s| s.starts_with("eplan-part-picture")).collect();
+    assert!(
+        said.contains(&"eplan-document-unnamed: file=orphan.pdf".to_owned()),
+        "{said:?}"
+    );
+    let pictures: Vec<&String> = said
+        .iter()
+        .filter(|s| s.starts_with("eplan-part-picture"))
+        .collect();
     assert_eq!(pictures, ["eplan-part-picture: part=K-23"]);
 }
 
@@ -164,7 +187,10 @@ fn a_part_comes_in_without_a_document_above_its_limit() {
         let said = said(&read);
         let large = said.iter().find(|s| s.starts_with("eplan-document-too-large"));
         let large = large.unwrap_or_else(|| panic!("{said:?}"));
-        assert!(large.contains("file=big.png") && large.contains("limit=16777216"), "{large}");
+        assert!(
+            large.contains("file=big.png") && large.contains("limit=16777216"),
+            "{large}"
+        );
     }
 }
 

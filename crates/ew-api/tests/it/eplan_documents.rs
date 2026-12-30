@@ -100,7 +100,10 @@ fn a_part_takes_the_documents_of_its_edz_and_a_second_import_keeps_what_a_person
     let mut s = project(&root.0);
     let fndefs = FndefMap::shipped();
     let photo = png();
-    let first = edz("Contactor", &[("docs/manual.pdf", MANUAL), ("docs/photo.png", &photo)]);
+    let first = edz(
+        "Contactor",
+        &[("docs/manual.pdf", MANUAL), ("docs/photo.png", &photo)],
+    );
     let import = ew_api::parts_set::SetTarget::of(s.libraries())
         .read_eplan(&first, &fndefs)
         .unwrap();
@@ -136,12 +139,18 @@ fn a_part_takes_the_documents_of_its_edz_and_a_second_import_keeps_what_a_person
     mine.version = "1.0.1".into();
     s.libraries_mut().write(lib, &[LibDocument::Part(mine)]).unwrap();
 
-    let second = edz("Contactor", &[("docs/manual.pdf", NEWER), ("docs/photo.png", &photo)]);
+    let second = edz(
+        "Contactor",
+        &[("docs/manual.pdf", NEWER), ("docs/photo.png", &photo)],
+    );
     let done = eplan::import_into_library(s.libraries_mut(), lib, &second, &fndefs, write, false).unwrap();
     let after = held(s.libraries(), lib);
     let kept = &after.item.documents;
     assert_eq!(kept.len(), 2, "{kept:?}");
-    assert_eq!((kept[0].title.as_str(), &kept[0].kind), ("Manual (EN)", &DocumentKind::Manual));
+    assert_eq!(
+        (kept[0].title.as_str(), &kept[0].kind),
+        ("Manual (EN)", &DocumentKind::Manual)
+    );
     let (_, bytes) = s.libraries().document(&kept[0].file.unwrap().sha256).unwrap();
     assert_eq!(bytes, NEWER);
     assert_eq!(kept[1].title, "Page", "what a person added stays");
@@ -152,7 +161,9 @@ fn a_part_takes_the_documents_of_its_edz_and_a_second_import_keeps_what_a_person
         words(&row.laid)
     );
     assert!(
-        words(&row.stays).iter().any(|w| w.starts_with("photo.png from the file is not added.")),
+        words(&row.stays)
+            .iter()
+            .any(|w| w.starts_with("photo.png from the file is not added.")),
         "{:?}",
         words(&row.stays)
     );
@@ -171,7 +182,10 @@ fn an_edz_above_its_bound_is_not_read() {
     std::io::Write::write_all(&mut file, b"PK").unwrap();
     file.set_len(128 * 1024 * 1024 + 1).unwrap();
     let refused = eplan::read_input(&path, ew_api::catalog::table_limits()).unwrap_err();
-    assert!(matches!(refused, ew_api::catalog::CatalogError::Import(_)), "{refused}");
+    assert!(
+        matches!(refused, ew_api::catalog::CatalogError::Import(_)),
+        "{refused}"
+    );
 }
 
 /// Several files read as one set: a part two of them hold is one row and its repeat, each file says what it gave and
@@ -190,7 +204,14 @@ fn several_files_are_one_set_whose_save_writes_every_document() {
     let photo = png();
     let manual: &[(&str, &[u8])] = &[("manual.pdf", MANUAL)];
     let a = file("a.edz", &edz_of("K-22", "Contactor", manual));
-    let b = file("b.edz", &edz_of("K-23", "Relay", &[("photo.png", &photo), ("drawing.dwg", b"made up")]));
+    let b = file(
+        "b.edz",
+        &edz_of(
+            "K-23",
+            "Relay",
+            &[("photo.png", &photo), ("drawing.dwg", b"made up")],
+        ),
+    );
     let again = file("again.edz", &edz_of("K-22", "Contactor", manual));
     let paths = vec![a, root.0.join("missing.edz"), b.clone(), again];
     let alone = vec!["list.csv".to_owned()];
@@ -201,7 +222,10 @@ fn several_files_are_one_set_whose_save_writes_every_document() {
         s.eplan_files_set("5 files", paths.clone(), alone.clone(), &fndefs, read)
     };
     let set = read(&s);
-    assert!(set.import.files.is_empty(), "no file's bytes are held while the set shows");
+    assert!(
+        set.import.files.is_empty(),
+        "no file's bytes are held while the set shows"
+    );
     let said = set.file_said("en-GB");
     let not_read = [
         "list.csv was not read. Import it on its own",
@@ -210,7 +234,10 @@ fn several_files_are_one_set_whose_save_writes_every_document() {
         "b.edz holds 1 part",
     ];
     assert_eq!(said[..4], not_read, "{said:?}");
-    assert!(said[4].contains(".dwg"), "what b.edz leaves out stands under it: {said:?}");
+    assert!(
+        said[4].contains(".dwg"),
+        "what b.edz leaves out stands under it: {said:?}"
+    );
     assert_eq!(said[5..], ["again.edz holds 1 part"], "{said:?}");
     let lines: Vec<u32> = set.rows.iter().map(|r| r.line).collect();
     assert_eq!(set.rows[2].status, SetStatus::Repeats(lines[0]), "{:?}", set.rows);
@@ -225,7 +252,11 @@ fn several_files_are_one_set_whose_save_writes_every_document() {
         })
         .map(|(_, _, bytes)| bytes)
         .collect();
-    assert!(saved.contains(&MANUAL.to_vec()) && saved.contains(&photo), "{}", saved.len());
+    assert!(
+        saved.contains(&MANUAL.to_vec()) && saved.contains(&photo),
+        "{}",
+        saved.len()
+    );
 
     // What is looked at is what is written: b.edz gone since, nothing is written and the rows are judged anew.
     std::fs::write(&paths[0], edz_of("K-22", "Contactor, new words", manual)).unwrap();
@@ -237,7 +268,10 @@ fn several_files_are_one_set_whose_save_writes_every_document() {
         panic!("b.edz is gone")
     };
     let said = fresh.file_said("en-GB");
-    assert!(said.iter().any(|l| l.starts_with("b.edz was not read because")), "{said:?}");
+    assert!(
+        said.iter().any(|l| l.starts_with("b.edz was not read because")),
+        "{said:?}"
+    );
     assert_eq!(s.libraries().documents(lib, ew_schema::Kind::Part), held);
 }
 
@@ -270,7 +304,11 @@ fn a_project_takes_no_document_file_from_an_edz() {
     })));
     let mut s = common::session_of(project, records, lib);
     let import = s
-        .eplan_parts(&edz("Contactor", &[("manual.pdf", MANUAL)]), &FndefMap::shipped(), None)
+        .eplan_parts(
+            &edz("Contactor", &[("manual.pdf", MANUAL)]),
+            &FndefMap::shipped(),
+            None,
+        )
         .unwrap();
     let update = s.update_parts_from_import(&import).unwrap();
     let plan = update.plan.expect("its description comes in");
@@ -329,6 +367,9 @@ fn a_table_sets_the_web_address_of_a_parts_datasheet() {
     let part = held(s.libraries(), lib);
     let sheet = s.library_part_draft(lib, part.item_id.as_uuid()).unwrap();
     let columns = ew_api::parts_many::table_columns(std::slice::from_ref(&sheet));
-    let datasheet = columns.iter().find(|(m, _)| m == "datasheet").map(|(_, v)| v.clone());
+    let datasheet = columns
+        .iter()
+        .find(|(m, _)| m == "datasheet")
+        .map(|(_, v)| v.clone());
     assert_eq!(datasheet, Some(vec!["https://example.invalid/k22-b".to_owned()]));
 }

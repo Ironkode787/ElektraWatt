@@ -246,20 +246,25 @@ fn of_several_files_the_eplan_parts_files_come_into_one_set() {
     let table = tmp.0.join("list.csv");
     std::fs::write(&table, "a;b\n").unwrap();
     let edz = Path::new(EDZ);
-    done(&mut s, "parts.import", json!({"paths": [edz, table], "terms": true}));
+    done(
+        &mut s,
+        "parts.import",
+        json!({"paths": [edz, table], "terms": true}),
+    );
     s.wait_jobs();
     let shown = s.import_set().expect("the set");
     let lines = ew_viewmodel::shell::parts::file_lines(shown);
     assert_eq!(lines[0], "list.csv was not read. Import it on its own.");
-    assert!(
-        lines[1].starts_with("synthetic-psu-7z.edz holds "),
-        "{lines:?}"
-    );
+    assert!(lines[1].starts_with("synthetic-psu-7z.edz holds "), "{lines:?}");
     done(&mut s, "parts.discard", json!({}));
     done(&mut s, "parts.import", json!({"paths": [edz]}));
     s.wait_jobs();
     let shown = s.import_set().expect("the set of the one file");
-    assert!(ew_viewmodel::shell::parts::file_lines(shown).iter().all(|l| !l.contains("holds")));
+    assert!(
+        ew_viewmodel::shell::parts::file_lines(shown)
+            .iter()
+            .all(|l| !l.contains("holds"))
+    );
 }
 
 /// A parts file that cannot be read ends its read in the banner with the words that name it, and no set stands in Parts:

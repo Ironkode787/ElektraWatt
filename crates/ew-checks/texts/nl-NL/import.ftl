@@ -420,6 +420,11 @@ import-eplan-edz-members-ignored =
        *[other] { $count } andere bestanden in de EDZ worden niet gelezen
     }
 import-eplan-edz-not-read = niet gelezen uit de EDZ: { $list }
+import-eplan-file-holds =
+    { $count ->
+        [one] { $file } bevat 1 artikel
+       *[other] { $file } bevat { $count } artikelen
+    }
 import-eplan-part-documents =
     { $count ->
         [one] artikel “{ $part }” brengt 1 document mee
@@ -549,14 +554,9 @@ import-refusal-said = { $file }{ $row }{ $line }: { $why }
 import-refusal-said-row = , rij “{ $row }”
 import-refusal-said-line = , regel { $line }
 import-refusal-unreadable = het bestand kan niet worden gelezen: { $why }
-import-file-holds =
-    { $count ->
-        [one] { $file } bevat 1 artikel
-       *[other] { $file } bevat { $count } artikelen
-    }
-import-file-not-read = { $file } is niet gelezen, want { $why }
-import-file-unopened = het kan niet worden geopend
-import-file-alone = { $file } is niet gelezen. Importeer het apart
+import-refusal-file = { $file } is niet gelezen, want { $why }
+import-refusal-unopened = het kan niet worden geopend
+import-refusal-alone = { $file } is niet gelezen. Importeer het apart
 
 import-refused-limit = de invoer overschrijdt de grens voor { $limit_what }: { $limit }
 import-refused-limit-of = de invoer overschrijdt de grens voor { $limit_what } van { $file }: { $limit }

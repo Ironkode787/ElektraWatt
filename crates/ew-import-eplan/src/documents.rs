@@ -84,7 +84,8 @@ fn ending(member: &str) -> Option<String> {
 pub(crate) fn attach(
     drafts: &mut [PartDraft],
     named: &[Named],
-    (found, too_large): (Vec<(String, Vec<u8>)>, Vec<(String, AssetFormat, u64)>),
+    found: Vec<(String, Vec<u8>)>,
+    too_large: Vec<(String, AssetFormat, u64)>,
     unread: &mut Vec<String>,
     notes: &mut Notes,
 ) -> Vec<SourceFile> {
