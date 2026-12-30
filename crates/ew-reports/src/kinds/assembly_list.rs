@@ -395,12 +395,10 @@ fn rail_block(q: &Q, set: &mut RowSet, r: &RailAssembly, folio: &str) {
             width_cell(item.to - item.from)
         };
         put(&columns, &mut cells, "width", width);
-        // Without a width the interval is the page's placeholder: only its centre is where the device stands.
+        // Without a width the interval is the page's placeholder: a strip's stored point is its start, a device's its
+        // centre.
         let position = if item.unknown {
-            measured_cell(
-                q,
-                &ew_derive::text::centre_at(item.from + (item.to - item.from) / 2),
-            )
+            measured_cell(q, &ew_derive::text::rail_point_at(item.clip, item.strip))
         } else {
             from_to(q, item.from, item.to)
         };

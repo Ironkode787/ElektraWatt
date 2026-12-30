@@ -60,8 +60,8 @@ fn measured(q: &Q, surface: Id<MountingSurface>, at: (i128, i128)) -> (i128, i12
 }
 
 /// A device that passed a neighbour on its rail: the rail once, from where to where, `was` from the end the rail is
-/// measured from now (with whether its size was unknown).
-pub(super) fn along_rail(now: &Q, to: &DevicePlace, was: (i128, i128, bool), name: &Naming) -> Text {
+/// measured from now (with whether its size was unknown and whether it is a strip).
+pub(super) fn along_rail(now: &Q, to: &DevicePlace, was: (i128, i128, bool, bool), name: &Naming) -> Text {
     let DevicePlace::Rail {
         surface,
         number,
@@ -69,6 +69,7 @@ pub(super) fn along_rail(now: &Q, to: &DevicePlace, was: (i128, i128, bool), nam
         from,
         to: end,
         unknown,
+        strip,
     } = to
     else {
         return crate::text::device_place(now, to, name);
@@ -81,8 +82,8 @@ pub(super) fn along_rail(now: &Q, to: &DevicePlace, was: (i128, i128, bool), nam
         "rework-move-rail",
         rail,
         surface_on_page(now, *surface),
-        rail_span(was.0, was.1, was.2),
-        rail_span(*from, *end, *unknown),
+        rail_span(was.0, was.1, was.2, was.3),
+        rail_span(*from, *end, *unknown, *strip),
         rail_start(*start)
     )
 }
@@ -125,10 +126,14 @@ pub(super) fn slide(now: &Q, rail: Id<Carrier>, by: i128, items: &[Mounted], nam
     let end = rail_start(assembly.start);
     let items = joined(
         items.iter().map(|i| {
-            if i.unknown {
+            if i.unknown && !i.strip {
                 text!("rework-slide-item-centre", name(i.device, None), mm(i.clip))
             } else {
-                text!("rework-slide-item", name(i.device, None), mm(i.from))
+                text!(
+                    "rework-slide-item",
+                    name(i.device, None),
+                    mm(if i.unknown { i.clip } else { i.from })
+                )
             }
         }),
         ", ",

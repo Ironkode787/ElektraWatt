@@ -751,6 +751,7 @@ rail-start-bottom = lower end
 rail-start-top = upper end
 carrier-on-page = { $p0 } · { $p1 }
 place-centre-at = centre at { $p0 }
+place-from-at = from { $p0 }
 place-span = { $p0 }–{ $p1 }
 place-on-rail = { $p0 } · { $p1 } · { $p2 } mm from its { $p3 }
 place-on-surface = { $p0 } · X { $p1 }, Y { $p2 } mm from its { $p3 } corner{ $p4 }

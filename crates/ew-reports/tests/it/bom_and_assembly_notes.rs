@@ -283,6 +283,153 @@ fn assembly_list_head_has_mounting_order_only_when_rails_or_ducts_exist() {
 }
 
 #[test]
+fn an_unknown_length_strip_prints_from_not_centre_in_assembly_list_and_labels() {
+    let identity = json!({"t": [0, 0, 0], "q": [1_000_000_000, 0, 0, 0]});
+    let lib = vec![
+        simple_part(PART_ENC, "enclosure", "ENC"),
+        simple_part(PART_RAIL, "rail", "RAIL"),
+        lib_item(
+            "part",
+            0x90a,
+            json!({
+                "kind": "end_bracket",
+                "part_number": "BRK-6",
+                "mech": {"width": 6 * MM, "height": 50 * MM},
+                "manufacturer": {"library": uid(LIBRARY), "item": uid(0x7001), "version_req": "^1"},
+            }),
+        ),
+        simple_part(0x90b, "device", "OWN-NOSIZE"),
+    ];
+    let records = vec![
+        json!({"$k": "structure_node", "id": uid(LOC), "aspect": "location", "code": "A"}),
+        json!({"$k": "page", "id": uid(PAGE_PANEL), "folio": {"number": 902}, "kind": "panel_layout",
+               "title": {"en": "Panel"}, "grid": {"num": 4_000_000, "den": 1}}),
+        json!({"$k": "device", "id": uid(0x100), "tag": {"letter": "U", "counter": 1},
+               "structure": {"location": uid(LOC)}, "parts": [{"part": {"copy": uid(PART_ENC)}, "qty": "1"}]}),
+        json!({"$k": "device", "id": uid(0x110), "tag": {"letter": "X", "counter": 1},
+               "structure": {"location": uid(LOC)},
+               "strip": {"accessories": [{"part": {"copy": uid(0x90a)}, "after_seq": 10, "kind": "end_clamp"}]}}),
+        json!({"$k": "device", "id": uid(0x111), "tag": {"letter": "X"},
+               "structure": {"location": uid(LOC)},
+               "terminal": {"strip": uid(0x110), "seq": 10, "designation": "1"}}),
+        json!({"$k": "device", "id": uid(0x120), "tag": {"letter": "F", "counter": 1},
+               "structure": {"location": uid(LOC)},
+               "parts": [{"part": {"copy": uid(0x90b)}, "qty": "1"}]}),
+        json!({"$k": "layout_space", "id": uid(SPACE), "location": uid(LOC)}),
+        json!({"$k": "enclosure", "id": uid(0x101), "space": uid(SPACE), "device": uid(0x100), "pose": identity}),
+        json!({"$k": "mounting_surface", "id": uid(SURFACE), "enclosure": uid(0x101), "kind": "plate", "frame": identity}),
+        json!({"$k": "page_item", "id": uid(0x400), "page": uid(PAGE_PANEL),
+               "kind": {"surface_view": {"surface": uid(SURFACE), "datum_at": [25 * MM, 167 * MM]}}}),
+        json!({"$k": "carrier", "id": uid(RAIL), "surface": uid(SURFACE), "kind": "rail",
+               "part": {"copy": uid(PART_RAIL)}, "path": [[0, 0], [300 * MM, 0]],
+               "params": {"rail": {"profile": "ts35x7_5"}}}),
+        json!({"$k": "placement", "id": uid(0x501), "device": uid(0x110),
+               "carrier": {"carrier": uid(RAIL)},
+               "pose": {"t": [100 * MM, 0, 0], "q": [1_000_000_000, 0, 0, 0]}}),
+        json!({"$k": "placement", "id": uid(0x502), "device": uid(0x120),
+               "carrier": {"carrier": uid(RAIL)},
+               "pose": {"t": [200 * MM, 0, 0], "q": [1_000_000_000, 0, 0, 0]}}),
+    ];
+    let model = build_model(records, lib);
+    let q = Q::new(&model);
+    let block = block_of("assembly_list");
+    let set = ew_reports::Registry::builtin()
+        .by_name("assembly_list")
+        .unwrap()
+        .rows(&q, &block);
+    let pos_col = set
+        .columns
+        .iter()
+        .position(|c| c.key == "position")
+        .expect("position col");
+    let dev_col = set
+        .columns
+        .iter()
+        .position(|c| c.key == "device")
+        .expect("device col");
+    let pos_of = |dev: u128, lang: &str| -> String {
+        let tag: LangTag = lang.parse().expect("lang");
+        let id = ew_ids::Id::from_uuid(ew_ids::Uuid::from_u128(dev));
+        let row = set
+            .rows
+            .iter()
+            .find(|r| matches!(r.cells[dev_col], Cell::Tag(d) if d == id))
+            .expect("row");
+        match &row.cells[pos_col] {
+            Cell::Text(t) => ew_derive::text_in(t, Some(&tag)).to_owned(),
+            other => panic!("expected text cell: {other:?}"),
+        }
+    };
+    assert_eq!(pos_of(0x110, "en-GB"), "from 100");
+    assert_eq!(pos_of(0x110, "nl-NL"), "vanaf 100");
+    assert_eq!(pos_of(0x120, "en-GB"), "centre at 200");
+    assert_eq!(pos_of(0x120, "nl-NL"), "midden op 200");
+
+    // Device labels print "centre at 200 mm" / "midden op 200 mm" for the unsized device, and label_place +
+    // device_place prints "from 100 mm" / "vanaf 100 mm" for the unknown-length strip.
+    let label_set = Registry::builtin()
+        .by_name("labels")
+        .unwrap()
+        .rows(&q, &block_of("labels"));
+    let set_col = label_set
+        .columns
+        .iter()
+        .position(|c| c.key == "set")
+        .expect("set col");
+    let for_col = label_set
+        .columns
+        .iter()
+        .position(|c| c.key == "for")
+        .expect("for col");
+    let device_label_for = |dev: u128, lang: &str| -> String {
+        let tag: LangTag = lang.parse().expect("lang");
+        let en: LangTag = "en-GB".parse().expect("en");
+        let id = ew_ids::Id::<ew_schema::Device>::from_uuid(ew_ids::Uuid::from_u128(dev));
+        let row = label_set
+            .rows
+            .iter()
+            .find(|r| {
+                r.sources.contains(&id.cast())
+                    && matches!(&r.cells[set_col], Cell::Text(t) if ew_derive::text_in(t, Some(&en)) == "Device labels")
+            })
+            .expect("device label row");
+        ew_reports::render::render(
+            &q,
+            &row.cells[for_col],
+            &ew_reports::render::RenderOptions {
+                lang: Some(tag),
+                ..Default::default()
+            },
+        )
+    };
+    assert!(
+        device_label_for(0x120, "en-GB").contains("centre at 200 mm from its left end"),
+        "{}",
+        device_label_for(0x120, "en-GB")
+    );
+    assert!(
+        device_label_for(0x120, "nl-NL").contains("midden op 200 mm vanaf het linkeruiteinde"),
+        "{}",
+        device_label_for(0x120, "nl-NL")
+    );
+    let strip_id = ew_ids::Id::<ew_schema::Device>::from_uuid(ew_ids::Uuid::from_u128(0x110));
+    let strip_place = ew_derive::layout::label_place(&q, strip_id).expect("strip label_place");
+    let strip_text = ew_derive::text::device_place(&q, &strip_place, &|_, _| String::new());
+    assert!(
+        strip_text.english().contains("from 100 mm from its left end"),
+        "{}",
+        strip_text.english()
+    );
+    assert!(
+        ew_derive::text_in(
+            &ew_derive::text::in_languages(&strip_text),
+            Some(&"nl-NL".parse().expect("nl"))
+        )
+        .contains("vanaf 100 mm vanaf het linkeruiteinde")
+    );
+}
+
+#[test]
 fn cable_overview_preserves_branched_wires_for_same_core() {
     let lib = vec![plain_def(DEF_PLAIN, &["1", "2"])];
     let records = vec![

@@ -34,11 +34,11 @@ use super::{
 use crate::Q;
 use crate::layout::{
     CarrierGeometry, DevicePlace, DuctGraph, DuctLine, Feature, MEET, Made, Mounted, Owner,
-    PlacementGeometry, StripItemKind, StripLayout, SurfaceFeatures, Unplaced, UnplacedUse, along_from,
-    carrier_label, carrier_labels, carrier_length, carrier_pieces, carriers_in_order, choice_for,
-    device_placement, device_places, door_crossing, face_of, fitted_elsewhere, kept_point, meets,
-    mounted_from, part_holes, place_of, placement_holes, placement_of_function, rail_assembly,
-    strip_terminals, surface_page,
+    PlacementGeometry, Quarter, StripItemKind, StripLayout, SurfaceFeatures, Unplaced, UnplacedUse,
+    along_from, carrier_label, carrier_labels, carrier_length, carrier_pieces, carriers_in_order, choice_for,
+    device_placement, device_places, door_crossing, face_of, fitted_elsewhere, kept_point,
+    kept_point_on_face, meets, mounted_from, part_holes, place_of, placement_holes, placement_of_function,
+    rail_assembly, strip_terminals, surface_page,
 };
 
 /// The metal of a face of now, as the release knows it.
@@ -446,23 +446,48 @@ impl<'a> Cabinet<'a> {
         }
     }
 
-    /// The kept points of the paired placements `b` (in the release) and `a` (now) in their surface's frame:
-    /// sized only when both footprints have a known size and the placement did not turn between the two.
+    /// The compared points of the paired placements `b` (in the release) and `a` (now) in their surface's frame,
+    /// always the same point in both states (doc 13-rework-cabinet rule 5):
+    /// - one on a rail and the other on a face: the footprint's middle (of a strip, its start);
+    /// - both on a rail: [`kept_point`], sized only when both sizes are known and neither the turn on the face nor
+    ///   the turn on the rail changed (so a rail drawn from its other end compares clip points);
+    /// - both on a face: [`kept_point`] (the footprint's middle; of a strip, its stored start).
     fn kept_pair(&self, b: Id<Placement>, a: Id<Placement>) -> Option<((i128, i128), (i128, i128))> {
+        let (pb, pa) = (
+            self.base.table::<Placement>().get(b)?,
+            self.now.table::<Placement>().get(a)?,
+        );
+        let (rail_b, rail_a) = (
+            matches!(pb.carrier, CarrierRef::Carrier(_)),
+            matches!(pa.carrier, CarrierRef::Carrier(_)),
+        );
+        if rail_b != rail_a {
+            return Some((
+                kept_point_on_face(self.base, b)?,
+                kept_point_on_face(self.now, a)?,
+            ));
+        }
         let (gb, ga) = (
             self.base.get::<PlacementGeometry>(b),
             self.now.get::<PlacementGeometry>(a),
         );
         let (gb, ga) = (gb.as_ref().as_ref()?, ga.as_ref().as_ref()?);
-        let sized = !gb.unknown && !ga.unknown && gb.turn == ga.turn;
+        let same_rail_turn = !rail_b || Quarter::of(pb.pose.q) == Quarter::of(pa.pose.q);
+        let sized = !gb.unknown && !ga.unknown && gb.turn == ga.turn && same_rail_turn;
         Some((kept_point(self.base, b, sized)?, kept_point(self.now, a, sized)?))
     }
 
     /// Whether the placement `b` of the release stands in `a` where it stood, as the same part.
     fn stays(&self, b: Id<Placement>, a: Id<Placement>) -> bool {
+        let on_rail = |q: &Q, p| {
+            q.table::<Placement>()
+                .get(p)
+                .is_some_and(|x| matches!(x.carrier, CarrierRef::Carrier(_)))
+        };
         match (spot(self.base, self.now, b), spot(self.now, self.now, a)) {
             (Some(sb), Some(sa)) => {
-                sb.surface == sa.surface
+                on_rail(self.base, b) == on_rail(self.now, a)
+                    && sb.surface == sa.surface
                     && sb.turn == sa.turn
                     && sb.part == sa.part
                     && sb.unknown == sa.unknown
@@ -669,7 +694,7 @@ impl<'a> Cabinet<'a> {
                 out.push(words::along_rail(
                     self.now,
                     &to,
-                    (was_from, was_to, x.unknown),
+                    (was_from, was_to, x.unknown, x.strip),
                     &self.names(self.now),
                 ));
             }

@@ -2478,6 +2478,31 @@ fn a_device_that_only_loses_its_part_does_not_slide() {
         ]});
         fx
     };
+    let wide_rail = || {
+        let mut b = wired(None);
+        add_parts(&mut b);
+        b.record(F1)["parts"] = json!([{"part": {"copy": uid(P_WIDE_200)}, "qty": "1"}]);
+        put(&mut b, F1, 150, 0, 0);
+        put(&mut b, F2, 350, 0, 0);
+        put(&mut b, F3, 368, 0, 0);
+        b
+    };
+    let wide_plate = || {
+        let mut b = wide_rail();
+        b.record(F1 + AT)["carrier"] = face(PLATE);
+        put(&mut b, F1, 100, 455, 0); // footprint [100..300, 455..545], middle (200, 500)
+        b
+    };
+    fn with_fx(mut fx: Fx, f: impl FnOnce(&mut Fx)) -> Fx {
+        f(&mut fx);
+        fx
+    }
+    let plate_bare = || {
+        with_fx(plate_lamp(), |b| {
+            b.record(HEATER)["parts"] = json!([]);
+            put(b, HEATER, 240, 240, 0);
+        })
+    };
     type Case = (
         &'static str,
         Fx,
@@ -2489,11 +2514,9 @@ fn a_device_that_only_loses_its_part_does_not_slide() {
         // A1: own part 60×40 loses its part, stays at centre (240, 240); even with 10 mm reserve, no CheckLength.
         (
             "A1: loses part and stays (reserve 10 mm)",
-            {
-                let mut b = plate_lamp();
+            with_fx(plate_lamp(), |b| {
                 b.project_set("settings", json!({"workshop": {"reserve": 10 * MM}}));
-                b
-            },
+            }),
             Box::new(|fx| {
                 fx.record(HEATER)["parts"] = json!([]);
                 put(fx, HEATER, 240, 240, 0);
@@ -2504,12 +2527,7 @@ fn a_device_that_only_loses_its_part_does_not_slide() {
         // A2: placed without a part at (240, 240), then own part 60×40 is chosen -> no Move, hole at (240, 240).
         (
             "A2: placed without part, then part chosen",
-            {
-                let mut b = plate_lamp();
-                b.record(HEATER)["parts"] = json!([]);
-                put(&mut b, HEATER, 240, 240, 0);
-                b
-            },
+            plate_bare(),
             Box::new(|fx| {
                 fx.record(HEATER)["parts"] = json!([{"part": {"copy": uid(P_OWN_60)}, "qty": "1"}]);
                 put(fx, HEATER, 210, 220, 0);
@@ -2548,12 +2566,10 @@ fn a_device_that_only_loses_its_part_does_not_slide() {
         // A5: own part made without a size, size 60×40 typed later in Parts (middle stays (240, 240)).
         (
             "A5: own part without size gets size in Parts",
-            {
-                let mut b = plate_lamp();
+            with_fx(plate_lamp(), |b| {
                 b.record(HEATER)["parts"] = json!([{"part": {"copy": uid(P_OWN_NOSIZE)}, "qty": "1"}]);
-                put(&mut b, HEATER, 240, 240, 0);
-                b
-            },
+                put(b, HEATER, 240, 240, 0);
+            }),
             Box::new(|fx| {
                 for p in &mut fx.lib {
                     if p["part_number"] == json!("OWN-NOSIZE") {
@@ -2569,16 +2585,14 @@ fn a_device_that_only_loses_its_part_does_not_slide() {
         // A6: another size on a rail measured from the far end (rail drawn right-to-left, datum bottom-left).
         (
             "A6: another size on a rail measured from the far end",
-            {
-                let mut b = wired(None);
-                add_parts(&mut b);
+            with_fx(wired(None), |b| {
+                add_parts(b);
                 let path = b.record(RAIL)["path"].as_array().expect("path").clone();
                 b.record(RAIL)["path"] = json!([path[1], path[0]]);
-                put(&mut b, F1, 100, 0, 0);
-                put(&mut b, F2, 300, 0, 0);
-                put(&mut b, F3, 318, 0, 0);
-                b
-            },
+                put(b, F1, 100, 0, 0);
+                put(b, F2, 300, 0, 0);
+                put(b, F3, 318, 0, 0);
+            }),
             Box::new(|fx| {
                 fx.record(F1)["parts"] = json!([{"part": {"copy": uid(P_WIDE)}, "qty": "1"}]);
                 // Keep s0 towards path[0] (91 mm from right end): clip moves +9 mm along path.
@@ -2598,13 +2612,11 @@ fn a_device_that_only_loses_its_part_does_not_slide() {
         // A7b: device without a part on a rail slides 20 mm -> Slide prints "now with its centre at 120 mm".
         (
             "A7b: device without a part on a rail slides 20 mm",
-            {
-                let mut b = wired(None);
+            with_fx(wired(None), |b| {
                 b.record(F1)["parts"] = json!([]);
-                put(&mut b, F2, 200, 0, 0);
-                put(&mut b, F3, 218, 0, 0);
-                b
-            },
+                put(b, F2, 200, 0, 0);
+                put(b, F3, 218, 0, 0);
+            }),
             Box::new(|fx| put(fx, F1, 120, 0, 0)),
             Some((
                 A::Slide,
@@ -2615,12 +2627,7 @@ fn a_device_that_only_loses_its_part_does_not_slide() {
         // A7c: device without a part on a face goes 60 mm right -> Move AND CheckLength.
         (
             "A7c: device without a part on a face goes 60 mm right",
-            {
-                let mut b = plate_lamp();
-                b.record(HEATER)["parts"] = json!([]);
-                put(&mut b, HEATER, 240, 240, 0);
-                b
-            },
+            plate_bare(),
             Box::new(|fx| put(fx, HEATER, 300, 240, 0)),
             Some((
                 A::MoveDevice,
@@ -2631,15 +2638,7 @@ fn a_device_that_only_loses_its_part_does_not_slide() {
         // A8: on a rail, 200 mm wide, loses part, goes 60 mm right -> Slide with centre at 160 AND CheckLength.
         (
             "A8: 200 mm device on rail loses part, goes 60 mm",
-            {
-                let mut b = wired(None);
-                add_parts(&mut b);
-                b.record(F1)["parts"] = json!([{"part": {"copy": uid(P_WIDE_200)}, "qty": "1"}]);
-                put(&mut b, F1, 100, 0, 0);
-                put(&mut b, F2, 350, 0, 0);
-                put(&mut b, F3, 368, 0, 0);
-                b
-            },
+            with_fx(wide_rail(), |b| put(b, F1, 100, 0, 0)),
             Box::new(|fx| {
                 fx.record(F1)["parts"] = json!([]);
                 put(fx, F1, 160, 0, 0);
@@ -2665,31 +2664,23 @@ fn a_device_that_only_loses_its_part_does_not_slide() {
         // A9b: strip whose only terminal is Not fitted -> no Slide.
         (
             "A9b: strip whose only terminal is Not fitted",
-            {
-                let mut b = strip_wired();
+            with_fx(strip_wired(), |b| {
                 for i in 2..=4 {
-                    take_out(&mut b, T + i);
+                    take_out(b, T + i);
                 }
                 b.records.retain(|r| r["id"] != json!(uid(WIRE)));
-                b
-            },
-            Box::new(|fx| {
-                fx.record(T + 1)["state"] = json!("not_fitted");
             }),
+            Box::new(|fx| fx.record(T + 1)["state"] = json!("not_fitted")),
             None,
             false,
         ),
         // A10: terminal of a strip where another terminal loses its size -> no off-by-10 shift (even at reserve 5 mm).
         (
             "A10: terminal of a strip when another terminal loses its size",
-            {
-                let mut b = strip_wired();
+            with_fx(strip_wired(), |b| {
                 b.project_set("settings", json!({"workshop": {"reserve": 5 * MM}}));
-                b
-            },
-            Box::new(|fx| {
-                fx.record(T + 4)["parts"] = json!([]);
             }),
+            Box::new(|fx| fx.record(T + 4)["parts"] = json!([])),
             None,
             false,
         ),
@@ -2756,6 +2747,119 @@ fn a_device_that_only_loses_its_part_does_not_slide() {
             )),
             false,
         ),
+        // M1-1: 200 × 90 on rail (middle X 200, Y 500), put on plate 100 mm further left (middle X 100, Y 500) -> CheckLength.
+        (
+            "M1-1: 200x90 rail to plate 100 mm left",
+            wide_rail(),
+            Box::new(|fx| {
+                fx.record(F1 + AT)["carrier"] = face(PLATE);
+                put(fx, F1, 0, 455, 0); // footprint [0..200, 455..545], middle (100, 500)
+            }),
+            Some((
+                A::MoveDevice,
+                "Rail 1 · Mounting plate of +CAB1 · 50–250 mm from its left end → Mounting plate of +CAB1 · X 100, Y 500 mm from its bottom-left corner; the holes are not known. The part has no hole data.",
+            )),
+            true,
+        ),
+        // M1-2: 200 × 90 on rail (middle X 200, Y 500), put on plate at the same place (middle X 200, Y 500) -> no wire row.
+        (
+            "M1-2: 200x90 rail to plate at same place",
+            wide_rail(),
+            Box::new(|fx| {
+                fx.record(F1 + AT)["carrier"] = face(PLATE);
+                put(fx, F1, 100, 455, 0); // footprint [100..300, 455..545], middle (200, 500)
+            }),
+            Some((
+                A::MoveDevice,
+                "Rail 1 · Mounting plate of +CAB1 · 50–250 mm from its left end → Mounting plate of +CAB1 · X 200, Y 500 mm from its bottom-left corner; the holes are not known. The part has no hole data.",
+            )),
+            false,
+        ),
+        // M1-3: rail drawn from its other end, every device turned 180° so all stands as it did -> no Slide, no Move, no CheckLength.
+        (
+            "M1-3: reversed rail with devices turned so all stands as it did",
+            wide_rail(),
+            Box::new(|fx| {
+                let path = fx.record(RAIL)["path"].as_array().expect("path").clone();
+                fx.record(RAIL)["path"] = json!([path[1], path[0]]);
+                put(fx, F1, 350, 0, 2);
+                put(fx, F2, 150, 0, 2);
+                put(fx, F3, 132, 0, 2);
+            }),
+            None,
+            false,
+        ),
+        // M1-4a: 200 × 90 on plate (middle X 200, Y 500), put on rail at the same place -> no wire row.
+        (
+            "M1-4a: 200x90 plate to rail at same place",
+            wide_plate(),
+            Box::new(|fx| {
+                fx.record(F1 + AT)["carrier"] = rail(RAIL);
+                put(fx, F1, 150, 0, 0);
+            }),
+            Some((
+                A::MoveDevice,
+                "Mounting plate of +CAB1 · X 200, Y 500 mm from its bottom-left corner → Rail 1 · Mounting plate of +CAB1 · 50–250 mm from its left end",
+            )),
+            false,
+        ),
+        // M1-4b: 200 × 90 on plate (middle X 200, Y 500), put on rail 100 mm further right -> CheckLength.
+        (
+            "M1-4b: 200x90 plate to rail 100 mm right",
+            wide_plate(),
+            Box::new(|fx| {
+                fx.record(F1 + AT)["carrier"] = rail(RAIL);
+                put(fx, F1, 250, 0, 0);
+            }),
+            Some((
+                A::MoveDevice,
+                "Mounting plate of +CAB1 · X 200, Y 500 mm from its bottom-left corner → Rail 1 · Mounting plate of +CAB1 · 150–350 mm from its left end",
+            )),
+            true,
+        ),
+        // M1-5a: 200 × 90 rail 1 (L->R, y=500) to rail 2 (R->L, y=470, turned 180°, 30 mm shift < reserve 50) -> no wire row.
+        (
+            "M1-5a: 200x90 rail to reversed rail 30 mm away",
+            with_fx(wide_rail(), |b| {
+                b.record(RAIL_2)["path"] = json!([[550 * MM, 470 * MM], [50 * MM, 470 * MM]]);
+            }),
+            Box::new(|fx| {
+                fx.record(F1 + AT)["carrier"] = rail(RAIL_2);
+                put(fx, F1, 350, 0, 2);
+            }),
+            Some((
+                A::MoveDevice,
+                "Rail 1 · Mounting plate of +CAB1 · 50–250 mm from its left end → Rail 2 · Mounting plate of +CAB1 · 50–250 mm from its left end",
+            )),
+            false,
+        ),
+        // M1-5b: 200 × 90 rail 1 (L->R, y=500) to rail 2 (L->R, y=470) 100 mm further right -> CheckLength.
+        (
+            "M1-5b: 200x90 rail to rail 100 mm right",
+            with_fx(wide_rail(), |b| {
+                b.record(RAIL_2)["path"] = json!([[50 * MM, 470 * MM], [550 * MM, 470 * MM]]);
+            }),
+            Box::new(|fx| {
+                fx.record(F1 + AT)["carrier"] = rail(RAIL_2);
+                put(fx, F1, 250, 0, 0);
+            }),
+            Some((
+                A::MoveDevice,
+                "Rail 1 · Mounting plate of +CAB1 · 50–250 mm from its left end → Rail 2 · Mounting plate of +CAB1 · 150–350 mm from its left end",
+            )),
+            true,
+        ),
+        // D-a: a strip with an unsized terminal slides 20 mm -> Slide prints "now from 120 mm", never "centre at".
+        (
+            "D-a: unknown-length strip slides 20 mm",
+            with_fx(strip_wired(), |b| b.record(T + 4)["parts"] = json!([])),
+            Box::new(|fx| put(fx, STRIP, 120, 0, 0)),
+            Some((
+                A::Slide,
+                "Mounting plate of +CAB1 · 20 mm further from its left end: -X1 now from 120 mm",
+            )),
+            false,
+        ),
     ];
     for (name, base, change, expected_place, check_len) in cases {
         let (items, rows) = work_on(&base, change);
@@ -2794,6 +2898,49 @@ fn a_device_that_only_loses_its_part_does_not_slide() {
     assert_eq!(
         ew_derive::text::device_place(&q, &places[0], &|_, _| String::new()).english(),
         "Rail 1 · Mounting plate of +CAB1 · centre at 100 mm from its left end"
+    );
+
+    // D-a: a strip whose terminal has no size prints "from 100 mm" / "vanaf 100 mm", never "centre at".
+    let mut unsized_strip = release();
+    unsized_strip.record(T + 4)["parts"] = json!([]);
+    let q_strip = Q::new(&unsized_strip.build());
+    let strip_id: ew_ids::Id<ew_schema::Device> = uid(STRIP).parse().expect("id");
+    let strip_places = ew_derive::layout::device_places(&q_strip, strip_id);
+    assert_eq!(strip_places.len(), 1);
+    let strip_text = ew_derive::text::device_place(&q_strip, &strip_places[0], &|_, _| String::new());
+    assert_eq!(
+        strip_text.english(),
+        "Rail 2 · Mounting plate of +CAB1 · from 100 mm from its left end"
+    );
+    assert_eq!(
+        ew_derive::text_in(
+            &ew_derive::text::in_languages(&strip_text),
+            Some(&"nl-NL".parse().expect("nl-NL"))
+        ),
+        "Rail 2 · Montageplaat van +CAB1 · vanaf 100 mm vanaf het linkeruiteinde"
+    );
+
+    // M1 strip rail-to-plate: a strip (H = 90 mm, clip y = 45) rehomed in place onto the plate keeps its start
+    // (no false CheckLength even at reserve 30 mm), and shifted 100 mm left reports CheckLength.
+    let mut strip_rehome_base = strip_wired();
+    strip_rehome_base.project_set("settings", json!({"workshop": {"reserve": 30 * MM}}));
+    let (rehome_same_items, _) = work_on(&strip_rehome_base, |fx| {
+        fx.record(STRIP + AT)["carrier"] = face(PLATE);
+        put(fx, STRIP, 150, 155, 0); // origin = (50 + 100, 200 - 45) = same footprint as on RAIL_2
+    });
+    assert_eq!(
+        wire_actions(&rehome_same_items),
+        Vec::<A>::new(),
+        "strip rehomed in place: no false CheckLength"
+    );
+    let (rehome_shifted_items, _) = work_on(&strip_rehome_base, |fx| {
+        fx.record(STRIP + AT)["carrier"] = face(PLATE);
+        put(fx, STRIP, 50, 155, 0); // 100 mm left
+    });
+    assert_eq!(
+        wire_actions(&rehome_shifted_items),
+        vec![A::CheckLength],
+        "strip rehomed 100 mm left: CheckLength"
     );
 
     // A2 hole check: choosing OWN-LMP-60 puts its Ø 22.3 hole at X 240, Y 240.

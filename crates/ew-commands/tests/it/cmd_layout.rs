@@ -45,6 +45,8 @@ const ITEM_MCB_UNSIZED: u128 = 0xd00a;
 const ITEM_FACE_60: u128 = 0xd00b;
 /// A screw-mounted own part without width or height (A5).
 const ITEM_FACE_NOSIZE: u128 = 0xd00c;
+/// A 200 × 90 mm TS 35 part for rail-to-surface rehome rework tests (M1).
+const ITEM_RAIL_200: u128 = 0xd00d;
 
 /// The enclosure device (-UC1), its plate child, two MCBs, a G-rail device, a second enclosure device (-UC20, no
 /// plate child) and an empty location.
@@ -109,6 +111,7 @@ fn copies() -> Vec<LibCopy<Part>> {
                 ..mech(MountKind::Screw, 60, 40)
             },
         ),
+        device(ITEM_RAIL_200, mech(MountKind::Ts35x7_5, 200, 90)),
     ]
 }
 
@@ -1539,5 +1542,103 @@ fn a_face_placement_keeps_its_middle_when_its_part_changes() {
     assert_eq!(
         get(&e, pl).unwrap().pose.t,
         [Nm(240 * MM), Nm(240 * MM), Nm::ZERO]
+    );
+}
+
+/// Deleting a rail with `rehome_to_surface` leaves a 200 × 90 mm device at the same place on the plate: the rework
+/// list reports no Check length row (M1), and shifting it 100 mm left afterward does report Check length.
+#[test]
+fn deleting_a_rail_with_rehome_to_surface_keeps_wire_lengths_and_detects_a_later_shift() {
+    use ew_commands::commands::{Connect, EndpointParam, ShiftThings};
+    use ew_derive::{ReworkAction as A, ReworkSubject};
+    let Layout {
+        mut e, surface, rail, ..
+    } = layout();
+    let p_200 = copy_id(ITEM_RAIL_200);
+    // Give -102F2 (wired on page 102) the 200 × 90 mm rail part and place it on the rail; place -102G1 on the plate.
+    e.execute(&ew_commands::commands::SetFields {
+        kind: KindName::Device,
+        targets: vec![DEV_102F2.cast()],
+        path: "parts".into(),
+        value: serde_json::json!([{"part": {"copy": p_200.to_string()}, "qty": "1"}]),
+        copies: Vec::new(),
+    })
+    .unwrap();
+    let pl_f2: Id<Placement> = made(
+        e.execute(&PlaceDevice {
+            device: DEV_102F2,
+            function: None,
+            part: None,
+            added: None,
+            carrier: PlaceOnParam::Carrier(rail),
+            pose: Pose3 {
+                t: [Nm(150 * MM), Nm::ZERO, Nm::ZERO],
+                q: Quat9::IDENTITY,
+            },
+            mode: None,
+        })
+        .unwrap(),
+    );
+    e.execute(&PlaceDevice {
+        device: DEV_102G1,
+        function: None,
+        part: None,
+        added: None,
+        carrier: PlaceOnParam::Surface(surface),
+        pose: Pose3 {
+            t: [Nm(400 * MM), Nm(200 * MM), Nm::ZERO],
+            q: Quat9::IDENTITY,
+        },
+        mode: None,
+    })
+    .unwrap();
+    // Draw a direct wire between -102F2 and -102G1 so Check length depends only on -102F2's movement.
+    e.execute(&Connect {
+        a: EndpointParam::Cp {
+            function: FN_102F2,
+            idx: 4,
+        },
+        b: EndpointParam::Cp {
+            function: FN_102G1,
+            idx: 1,
+        },
+        page: Some(PAGE_102),
+        route: Vec::new(),
+        kind: ew_schema::ConnectionKind::Wire,
+        computed: false,
+        dot: false,
+        copies: Vec::new(),
+    })
+    .unwrap();
+    let base = e.model().clone();
+
+    // Delete the rail with rehome_to_surface: -102F2 stays at the exact same place on the plate -> no CheckLength.
+    e.execute(&DeleteCarrier {
+        carrier: rail,
+        then: Some(CarrierThen::RehomeToSurface),
+    })
+    .unwrap();
+    let wire_actions = |now: &Model| -> Vec<A> {
+        ew_derive::rework(&Q::new(&base), &Q::new(now))
+            .into_iter()
+            .filter(|i| matches!(i.subject, ReworkSubject::Wire(_)))
+            .map(|i| i.action)
+            .collect()
+    };
+    assert_eq!(
+        wire_actions(e.model()),
+        Vec::<A>::new(),
+        "rehome_to_surface keeps the device in place: no false CheckLength"
+    );
+
+    // Shifting it 100 mm left on the plate (above the 50 mm reserve) must report CheckLength.
+    e.execute(&ShiftThings {
+        things: vec![pl_f2.cast()],
+        by: Pt2::new(Nm(-100 * MM), Nm::ZERO),
+    })
+    .unwrap();
+    assert!(
+        wire_actions(e.model()).contains(&A::CheckLength),
+        "shifting 100 mm left after rehome_to_surface must report CheckLength"
     );
 }

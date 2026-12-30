@@ -107,12 +107,14 @@ pub struct Mounted {
     pub to: i128,
     /// Where it starts and ends without end brackets, in nanometres from the rail's start.
     pub(crate) bare: (i128, i128),
-    /// Where its clip point stands, in nanometres from the rail's start.
-    pub(crate) clip: i128,
+    /// Where its clip point (or a strip's stored start) stands, in nanometres from the rail's start.
+    pub clip: i128,
     /// Whether the interval holds end brackets beside the terminals.
     pub brackets: bool,
     /// Its footprint is unknown (its part has no width): the interval is the placeholder's, not the device's.
     pub unknown: bool,
+    /// Whether this item is a terminal strip's own placement (its stored point is its start, not its centre).
+    pub strip: bool,
 }
 
 /// What the assembly list prints of one rail (doc 13 §6.1): where it lies on its surface and everything on it from its
@@ -251,6 +253,9 @@ fn mounted(q: &Q, rail: Id<Carrier>, m: &Measure) -> Vec<Mounted> {
                 .get(o.placement)
                 .map_or(s0, |p| i128::from(p.pose.t[0].0));
             let clip = m.span(s_clip, s_clip).0;
+            let strip = q.devices().get(o.device).is_some_and(|d| {
+                d.aspects.strip.is_some() && placements.get(o.placement).is_none_or(|p| p.part.is_none())
+            });
             Mounted {
                 device: o.device,
                 placement: o.placement,
@@ -264,6 +269,7 @@ fn mounted(q: &Q, rail: Id<Carrier>, m: &Measure) -> Vec<Mounted> {
                 clip,
                 brackets: (s0, s1) != (o.s0, o.s1),
                 unknown: o.unknown,
+                strip,
             }
         })
         .collect();
@@ -611,6 +617,38 @@ pub fn surface_glands(q: &Q, surface: Id<MountingSurface>) -> Vec<OnSurfaceGland
     out
 }
 
+/// The middle of a footprint rectangle in surface nanometres, exact to the nanometre (`div_euclid(2)`).
+fn footprint_middle(r: ew_units::Rect) -> (i128, i128) {
+    let (min, max) = (r.min(), r.max());
+    (
+        (i128::from(min.x.0) + i128::from(max.x.0)).div_euclid(2),
+        (i128::from(min.y.0) + i128::from(max.y.0)).div_euclid(2),
+    )
+}
+
+/// The start point of a strip placement in its surface's frame (mid-height of its start edge when sized, else its
+/// stored point): identical whether the strip sits on a rail or was rehomed onto the surface.
+fn strip_start(g: &super::queries::PlacementGeom) -> (i128, i128) {
+    if g.unknown {
+        return g.point;
+    }
+    let (min, max) = (g.footprint.min(), g.footprint.max());
+    let (mid_x, mid_y) = footprint_middle(g.footprint);
+    match g.turn.k() {
+        0 => (i128::from(min.x.0), mid_y),
+        1 => (mid_x, i128::from(min.y.0)),
+        2 => (i128::from(max.x.0), mid_y),
+        _ => (mid_x, i128::from(max.y.0)),
+    }
+}
+
+/// Whether `pl` is a terminal strip's own placement.
+fn is_strip_placement(q: &Q, pl: &Placement) -> bool {
+    q.devices()
+        .get(pl.device)
+        .is_some_and(|d| d.aspects.strip.is_some() && pl.part.is_none())
+}
+
 /// The point of `placement` in its surface's frame that the layout keeps when its part changes (doc 12 §3.5):
 ///
 /// - on a rail: the edge towards the rail path's start (`s0` on the rail axis); for a strip, for one turned 180° on
@@ -622,10 +660,7 @@ pub fn kept_point(q: &Q, placement: Id<Placement>, sized: bool) -> Option<(i128,
     let pl = q.table::<Placement>().get(placement)?;
     let geom = q.get::<PlacementGeometry>(placement);
     let g = geom.as_ref().as_ref()?;
-    let strip = q
-        .devices()
-        .get(pl.device)
-        .is_some_and(|d| d.aspects.strip.is_some() && pl.part.is_none());
+    let strip = is_strip_placement(q, pl);
     match pl.carrier {
         CarrierRef::Carrier(c) => {
             if !sized || g.unknown || strip || Quarter::of(pl.pose.q) != Some(Quarter::NONE) {
@@ -644,14 +679,24 @@ pub fn kept_point(q: &Q, placement: Id<Placement>, sized: bool) -> Option<(i128,
             if strip {
                 Some(g.point)
             } else {
-                let (min, max) = (g.footprint.min(), g.footprint.max());
-                Some((
-                    (i128::from(min.x.0) + i128::from(max.x.0)).div_euclid(2),
-                    (i128::from(min.y.0) + i128::from(max.y.0)).div_euclid(2),
-                ))
+                Some(footprint_middle(g.footprint))
             }
         }
         CarrierRef::Unknown(_) => None,
+    }
+}
+
+/// The face-frame point of `placement` regardless of whether it stands on a rail or on a face: the footprint's middle
+/// (of a strip, its start). Used by the rework list when one state sits on a rail and the other on a face so both
+/// states are compared by the same point (doc 13-rework-cabinet rule 5).
+pub(crate) fn kept_point_on_face(q: &Q, placement: Id<Placement>) -> Option<(i128, i128)> {
+    let pl = q.table::<Placement>().get(placement)?;
+    let geom = q.get::<PlacementGeometry>(placement);
+    let g = geom.as_ref().as_ref()?;
+    if is_strip_placement(q, pl) {
+        Some(strip_start(g))
+    } else {
+        Some(footprint_middle(g.footprint))
     }
 }
 
@@ -687,9 +732,11 @@ pub enum DevicePlace {
         from: i128,
         /// Where it ends.
         to: i128,
-        /// Its footprint is unknown (its part has no width): `from..to` is the placeholder's, and its centre is where
-        /// it stands.
+        /// Its footprint is unknown (its part has no width): `from..to` is the placeholder's, and its centre (or a
+        /// strip's start) is where it stands.
         unknown: bool,
+        /// Whether this placement is a terminal strip's own placement (its stored point is its start, not its centre).
+        strip: bool,
     },
     /// On a surface itself: its centre from the datum corner and the holes it sits in.
     Surface {
@@ -772,6 +819,7 @@ pub(crate) fn place_of(q: &Q, p: Id<Placement>) -> Option<DevicePlace> {
                 from,
                 to,
                 unknown: item.unknown,
+                strip: item.strip,
             })
         }
         CarrierRef::Surface(s) => {
