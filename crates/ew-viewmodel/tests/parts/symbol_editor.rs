@@ -1053,7 +1053,7 @@ fn a_drawing_the_dxf_reader_refuses_says_why_in_dutch() {
     assert!(ew_viewmodel::strings::set_locale("en"));
     assert_eq!(
         message,
-        "bad.dxf kan niet als symbool worden gelezen: onjuiste invoer op regel 1: een groepscode is geen getal."
+        "bad.dxf kan niet als symbool worden gelezen: regel 1: een groepscode is geen getal."
     );
     shell.shutdown();
 }

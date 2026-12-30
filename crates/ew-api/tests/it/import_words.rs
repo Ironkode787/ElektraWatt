@@ -309,8 +309,8 @@ fn the_files_each_importer_refuses_are_refused_in_both_languages() {
     };
     refused(
         &e,
-        "malformed input: project.csv with a project row is required",
-        "onjuiste invoer: project.csv met een projectrij is vereist",
+        "project.csv with a project row is required",
+        "project.csv met een projectrij is vereist",
     );
     // A DXF file: a group code that is no number.
     let Err(ew_api::dxf::DxfError::Refused(Refusal::Import(e))) =
@@ -320,8 +320,8 @@ fn the_files_each_importer_refuses_are_refused_in_both_languages() {
     };
     refused(
         &e,
-        "malformed input at line 1: a group code is not a number",
-        "onjuiste invoer op regel 1: een groepscode is geen getal",
+        "line 1: a group code is not a number",
+        "regel 1: een groepscode is geen getal",
     );
     // An AutomationML file that is none.
     let e = ew_caex::read_aml(b"<html/>", &ew_api::import::Limits::default()).unwrap_err();
@@ -341,11 +341,11 @@ fn the_files_each_importer_refuses_are_refused_in_both_languages() {
         ew_api::import::refusal_said(&e, "nl-NL"),
     );
     assert!(
-        en.starts_with("malformed input: the XML cannot be read: "),
+        en.starts_with("the XML cannot be read: "),
         "{en}"
     );
     assert!(
-        nl.starts_with("onjuiste invoer: de XML kan niet worden gelezen: "),
+        nl.starts_with("de XML kan niet worden gelezen: "),
         "{nl}"
     );
     // A workbook that is none, and a limit, whose word is the program's.
@@ -360,8 +360,8 @@ fn the_files_each_importer_refuses_are_refused_in_both_languages() {
     .unwrap_err();
     refused(
         &e,
-        "malformed input: not a readable XLSX workbook: no ZIP central directory",
-        "onjuiste invoer: geen leesbare XLSX-werkmap: geen centrale ZIP-map",
+        "not a readable XLSX workbook: no ZIP central directory",
+        "geen leesbare XLSX-werkmap: geen centrale ZIP-map",
     );
     refused(
         &ew_api::import::ImportError::limit(ew_api::import::LimitWhat::XmlDepth, 256),
@@ -414,8 +414,8 @@ fn an_eplan_report_without_a_column_the_map_needs_is_refused_in_both_languages()
     assert_eq!(e.say().kind, "refused-report-column-missing");
     refused(
         &e,
-        "malformed input: the mapped column “Terminal” (Designation) is not in the table",
-        "onjuiste invoer: de gekoppelde kolom “Terminal” (Aanduiding) staat niet in de tabel",
+        "the mapped column “Terminal” (Designation) is not in the table",
+        "de gekoppelde kolom “Terminal” (Aanduiding) staat niet in de tabel",
     );
     // A column the map names that stands twice is refused, as the parts import refuses it; another one may.
     let table = |text: &str| {
@@ -428,8 +428,8 @@ fn an_eplan_report_without_a_column_the_map_needs_is_refused_in_both_languages()
     };
     refused(
         &e,
-        "malformed input: the column “Terminal” appears more than once",
-        "onjuiste invoer: de kolom “Terminal” komt meer dan eens voor",
+        "the column “Terminal” appears more than once",
+        "de kolom “Terminal” komt meer dan eens voor",
     );
 }
 

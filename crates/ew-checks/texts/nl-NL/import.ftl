@@ -548,8 +548,8 @@ import-dxf-pins-snapped-scalable = Aansluitpunten van het blok { $block } zijn t
 
 ## De weigeringen van een heel bestand: `import-refused-<soort>`; de woorden eromheen: `import-refusal-<categorie>`
 
-import-refusal-malformed-at = onjuiste invoer op regel { $line }: { $why }
-import-refusal-malformed = onjuiste invoer: { $why }
+import-refusal-malformed-at = regel { $line }: { $why }
+import-refusal-malformed = { $why }
 import-refusal-unsupported = niet-ondersteunde invoer: { $why }
 import-refusal-said = { $file }{ $row }{ $line }: { $why }
 import-refusal-said-row = , rij “{ $row }”
@@ -590,7 +590,7 @@ import-refused-eplan-archive-method = het archief is versleuteld of gebruikt een
 import-refused-eplan-archive-entry-name = { $name_why }: “{ $name }”
 import-refused-eplan-archive-entry-twice = het onderdeel “{ $name }” staat twee keer in het archief
 import-refused-eplan-binary-part = een artikelbestand is geen XML-tekst
-import-refused-eplan-archive-damaged = het archief is beschadigd
+import-refused-eplan-archive-damaged = het archief is beschadigd. Download het opnieuw.
 import-refused-eplan-no-part-data = de EDZ bevat geen *.part.xml-artikelgegevens
 import-refused-eplan-unknown-unit = de lengte-eenheid “{ $unit }” is niet bekend (mm, cm, dm, m, um, in, ft)
 import-refused-eplan-nested-part = regel { $line }: een artikel staat in een ander artikel. Geneste artikelen worden niet ondersteund.

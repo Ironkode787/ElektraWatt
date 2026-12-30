@@ -313,7 +313,7 @@ fn a_drawing_becomes_a_parts_front_outline() {
     assert_eq!(out.status.code(), Some(2));
     assert_eq!(
         stderr(&out),
-        "error: malformed input at line 5: the file ends after a group code\n"
+        "error: line 5: the file ends after a group code\n"
     );
 }
 
@@ -436,7 +436,7 @@ fn a_file_no_dxf_reader_reads_is_refused_as_a_symbol_source_with_its_reason() {
     assert_eq!(out.status.code(), Some(2));
     assert_eq!(
         stderr(&out),
-        "error: malformed input at line 1: a group code is not a number\n"
+        "error: line 1: a group code is not a number\n"
     );
 }
 

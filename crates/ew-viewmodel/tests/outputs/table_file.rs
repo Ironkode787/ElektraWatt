@@ -514,7 +514,7 @@ fn the_refusals_in_words_and_a_csv() {
     let message = failed(&mut shell, "navigator.import_table", json!({"path": text(&junk)}));
     assert_eq!(
         message,
-        "The file cannot be read: malformed input: not a readable XLSX workbook: no ZIP central directory."
+        "The file cannot be read: not a readable XLSX workbook: no ZIP central directory."
     );
     shell.shutdown();
 }

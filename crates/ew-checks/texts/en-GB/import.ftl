@@ -547,8 +547,8 @@ import-dxf-pins-snapped-scalable = Connection points of the block { $block } mov
 
 ## The refusals of a whole file: `import-refused-<kind>`; the wording around them: `import-refusal-<category>`
 
-import-refusal-malformed-at = malformed input at line { $line }: { $why }
-import-refusal-malformed = malformed input: { $why }
+import-refusal-malformed-at = line { $line }: { $why }
+import-refusal-malformed = { $why }
 import-refusal-unsupported = unsupported input: { $why }
 import-refusal-said = { $file }{ $row }{ $line }: { $why }
 import-refusal-said-row = , row “{ $row }”
@@ -580,7 +580,7 @@ import-refused-eplan-archive-method = the archive is encrypted or uses a compres
 import-refused-eplan-archive-entry-name = { $name_why }: “{ $name }”
 import-refused-eplan-archive-entry-twice = the archive contains the entry “{ $name }” twice
 import-refused-eplan-binary-part = a part file is not XML text
-import-refused-eplan-archive-damaged = the archive is damaged
+import-refused-eplan-archive-damaged = the archive is damaged. Download it again.
 import-refused-eplan-no-part-data = the EDZ does not contain *.part.xml part data
 import-refused-eplan-unknown-unit = the length unit “{ $unit }” is not known (mm, cm, dm, m, um, in, ft)
 import-refused-eplan-nested-part = line { $line }: a part is inside another part. Nested parts are not supported.

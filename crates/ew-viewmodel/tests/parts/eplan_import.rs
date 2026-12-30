@@ -493,9 +493,9 @@ fn what_was_read_of_many_files_says_once_what_many_parts_say_alike() {
     let lines = read_lines(&s);
     assert!(lines.len() <= 10, "{lines:#?}");
     assert_eq!(lines[0], "list.csv was not read. Import it on its own.");
-    assert!(
-        lines[1].starts_with("broken.edz was not read because "),
-        "{lines:#?}"
+    assert_eq!(
+        lines[1],
+        "broken.edz was not read because the archive is damaged. Download it again."
     );
     assert_eq!(
         lines[2],
@@ -523,6 +523,7 @@ fn what_was_read_of_many_files_says_once_what_many_parts_say_alike() {
     assert_eq!(s.import_set().unwrap().heading(), "32 bestanden");
     let lines = read_lines(&s);
     let says = |line: &str| assert!(lines.iter().any(|l| l == line), "{line}: {lines:#?}");
+    says("broken.edz is niet gelezen, want het archief is beschadigd. Download het opnieuw.");
     says("30 artikelen brengen 30 documenten mee.");
     says("K-101 copy.edz, K-101, herhaalt die uit K-101.edz.");
     says(

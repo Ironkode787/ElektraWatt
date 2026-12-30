@@ -122,7 +122,7 @@ fn qet_projects() {
             ),
             (
                 "billion-laughs.qet",
-                "malformed input at line 1: a DOCTYPE is not accepted",
+                "line 1: a DOCTYPE is not accepted",
             ),
             (
                 "depth-over-the-limit.qet",
@@ -130,7 +130,7 @@ fn qet_projects() {
             ),
             (
                 "external-entity.qet",
-                "malformed input at line 1: a DOCTYPE is not accepted",
+                "line 1: a DOCTYPE is not accepted",
             ),
             (
                 "infinite-coordinate.qet",
@@ -159,11 +159,11 @@ fn qet_elements() {
         &[
             (
                 "billion-laughs.elmt",
-                "malformed input at line 1: a DOCTYPE is not accepted",
+                "line 1: a DOCTYPE is not accepted",
             ),
             (
                 "external-entity.elmt",
-                "malformed input at line 1: a DOCTYPE is not accepted",
+                "line 1: a DOCTYPE is not accepted",
             ),
         ],
         |name, bytes| match import_qet(name, bytes.to_vec(), lib) {
@@ -202,7 +202,7 @@ fn dxf_drawings() {
             ),
             (
                 "code-not-a-number.dxf",
-                "malformed input at line 5: a group code is not a number",
+                "line 5: a group code is not a number",
             ),
             (
                 "entities-over-the-limit.dxf",
@@ -234,7 +234,7 @@ fn dxf_drawings() {
             ),
             (
                 "truncated-binary.dxf",
-                "malformed input: the binary file ends inside a value",
+                "the binary file ends inside a value",
             ),
         ],
         |name, bytes| match session.dxf_page_batch(name, bytes.to_vec(), &options) {
@@ -261,7 +261,7 @@ fn eplan_symbol_inputs() {
             ),
             (
                 "entry-parent.edz",
-                "malformed input: the archive entry name points outside the archive (“..”): “../x.xml”",
+                "the archive entry name points outside the archive (“..”): “../x.xml”",
             ),
             ("external-entity.xml", DECLARED),
             (
@@ -346,24 +346,24 @@ fn xlsx_parts_tables() {
         &[
             (
                 "billion-laughs.xlsx",
-                "malformed input: not a readable XLSX workbook: a part contains a DOCTYPE, and DTDs are not accepted",
+                "not a readable XLSX workbook: a part contains a DOCTYPE, and DTDs are not accepted",
             ),
             (
                 "entry-absolute.xlsx",
-                "malformed input: not a readable XLSX workbook: the archive entry name is an absolute path: “/x”",
+                "not a readable XLSX workbook: the archive entry name is an absolute path: “/x”",
             ),
             (
                 "entry-drive.xlsx",
-                "malformed input: not a readable XLSX workbook: the archive entry name contains “:” (a drive \
+                "not a readable XLSX workbook: the archive entry name contains “:” (a drive \
                  path): “C:x”",
             ),
             (
                 "entry-parent.xlsx",
-                "malformed input: not a readable XLSX workbook: the archive entry name points outside the archive (“..”): “../../x”",
+                "not a readable XLSX workbook: the archive entry name points outside the archive (“..”): “../../x”",
             ),
             (
                 "external-entity.xlsx",
-                "malformed input: not a readable XLSX workbook: a part contains a DOCTYPE, and DTDs are not accepted",
+                "not a readable XLSX workbook: a part contains a DOCTYPE, and DTDs are not accepted",
             ),
             (
                 "ratio-over-200.xlsx",

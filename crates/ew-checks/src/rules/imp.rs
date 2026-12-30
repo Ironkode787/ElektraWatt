@@ -699,8 +699,8 @@ mod tests {
         assert_eq!(
             words(&ImportError::malformed(RefuseSay::NoHeaderRow, Some(3))),
             (
-                "malformed input at line 3: no header row found in the table".to_owned(),
-                "onjuiste invoer op regel 3: geen kopregel gevonden in de tabel".to_owned()
+                "line 3: no header row found in the table".to_owned(),
+                "regel 3: geen kopregel gevonden in de tabel".to_owned()
             )
         );
         assert_eq!(

@@ -118,7 +118,7 @@ fn a_dxf_refusal_reads_in_the_windows_language() {
     let banner = s.banner().unwrap_or_default().to_owned();
     assert_eq!(
         banner,
-        "Kan plan.dxf niet importeren: onjuiste invoer op regel 1: een groepscode is geen getal."
+        "Kan plan.dxf niet importeren: regel 1: een groepscode is geen getal."
     );
     s.shutdown();
 }
