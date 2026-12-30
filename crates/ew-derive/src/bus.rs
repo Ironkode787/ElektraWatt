@@ -549,21 +549,23 @@ pub fn bus_termination_text(termination: Option<&OnOff>) -> Option<String> {
 }
 
 /// The termination of port `f` as the project is drawn: its own switch, else that of the plug at a bus line's end on it
-/// (doc 10 §2.7). EW-BUS-004, the Bus navigator's badge, the bus overview's cell and the port's page text read it.
+/// (doc 10 §2.7). EW-BUS-004, the Bus navigator's badge and the port's page text read it.
 pub fn port_termination(q: &Q, f: Id<Function>) -> Option<OnOff> {
     termination(q, f, false)
 }
 
-/// [`port_termination`] as the cabinet is built, which the bus overview and the settings of the rework list read: a plug
-/// that is not there ([`crate::plugs_there`]) has no switch to set.
+/// [`port_termination`] as the cabinet is built, which the bus overview and the settings of the rework list read: a device
+/// that is not fitted, and a plug that is not there ([`crate::plugs_there`]), have no switch to set.
 pub fn built_termination(q: &Q, f: Id<Function>) -> Option<OnOff> {
     termination(q, f, true)
 }
 
 fn termination(q: &Q, f: Id<Function>, built: bool) -> Option<OnOff> {
-    q.functions()
-        .get(f)
-        .and_then(|x| x.bus_port.as_ref())
+    let func = q.functions().get(f)?;
+    let fitted = !built || func.device.is_none_or(|d| crate::is_fitted(q, d));
+    func.bus_port
+        .as_ref()
+        .filter(|_| fitted)
         .and_then(|p| p.termination.clone())
         .or_else(|| plug_termination(q, f, built))
 }

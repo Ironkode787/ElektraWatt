@@ -163,5 +163,41 @@ fn a_list_that_keeps_a_device_not_fitted_says_so() {
             ));
         }
     }
+    // A station set Not fitted whose port has its own termination switch (and whose cable is not fitted either)
+    // prints no termination in the bus overview.
+    for (state, want) in [("used", 1usize), ("reserved", 1), ("not_fitted", 0)] {
+        let mut records = sample();
+        let cable = device(&model(&records), "-105W1");
+        let station = device(&model(&records), "-104A1");
+        record(&mut records, &cable)["state"] = json!("not_fitted");
+        record(&mut records, &station)["state"] = json!(state);
+        for rec in &mut records.1 {
+            if rec.get("$k").and_then(|v| v.as_str()) == Some("function")
+                && rec.get("device").and_then(|v| v.as_str()) == Some(station.as_str())
+                && rec
+                    .get("bus_port")
+                    .and_then(|b| b.get("bus"))
+                    .and_then(|v| v.as_str())
+                    == Some("profibus_dp")
+            {
+                rec["bus_port"]["termination"] = json!("on");
+            }
+        }
+        let m = model(&records);
+        let q = Q::new(&m);
+        let block: ReportBlock = serde_json::from_value(json!({"id": ew_ids::Uuid::from_u128(0x50),
+            "source": {"kind": "bus_overview"}, "form": ew_ids::Uuid::from_u128(0x51)}))
+        .expect("a block");
+        let set = (Registry::builtin().by_name("bus_overview").expect("bus_overview")).rows(&q, &block);
+        let on = (printed(&q, &set, &RenderOptions::default()).into_iter())
+            .flat_map(|(_, cells)| cells)
+            .filter(|(c, text)| c == "termination" && text == "on")
+            .count();
+        if on != want {
+            wrong.push(format!(
+                "bus_overview of -104A1 own termination, {state}: {on} rows say on (want {want})"
+            ));
+        }
+    }
     assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
 }
