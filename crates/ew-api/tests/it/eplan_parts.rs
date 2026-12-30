@@ -1715,7 +1715,7 @@ fn a_card_of_two_terminal_blocks_imported_again_keeps_each_wire_on_its_terminal(
             let doc = copy(serde_json::to_value(LibDocument::Part(next)).unwrap());
             s.update_from_documents(&[doc], &[]).unwrap()
         };
-        let renamed = &plan.pins.iter().next().expect("its pins are named").1.renamed;
+        let renamed = &plan.pins.first().expect("its pins are named").1.renamed;
         for (was, is) in [("1", "X10:1"), ("1", "X11:1")] {
             let said = renamed.iter().any(|(a, b)| a == was && b == is);
             assert!(said, "{from_file}: {was} is now {is}: {renamed:?}");

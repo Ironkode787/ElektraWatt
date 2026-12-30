@@ -505,9 +505,7 @@ fn what_was_read_of_many_files_says_once_what_many_parts_say_alike() {
     let says = |line: &str| assert!(lines.iter().any(|l| l == line), "{line}: {lines:#?}");
     says("30 parts bring 30 documents.");
     says("K-101 copy.edz, K-101, repeats the one in K-101.edz.");
-    says(
-        "Files read: 32 of 34. Not read: 2. Parts in them: 32. Repeats of a part read before: 1.",
-    );
+    says("Files read: 32 of 34. Not read: 2. Parts in them: 32. Repeats of a part read before: 1.");
     says(
         "Not read from the EDZ: 1 .dwg. This holds for 32 files: K-101.edz, K-102.edz, K-103.edz, K-104.edz, \
          K-105.edz and 27 more.",

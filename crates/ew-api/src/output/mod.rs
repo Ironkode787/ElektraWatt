@@ -288,8 +288,8 @@ pub use view::{
 };
 
 pub(crate) use panel::{LegendOfferOf, PageSurfaceView, ShapedText};
-pub(crate) use view::pin_reach;
 pub(crate) use properties::folio_of;
+pub(crate) use view::pin_reach;
 pub(crate) use view::{
     CpTargetsByPage, GeneratedCoverOf, PageBindingsOf, PageCpTargetsOf, PageGridOf, PageRepsOf, cut_in_style,
     new_page_map,

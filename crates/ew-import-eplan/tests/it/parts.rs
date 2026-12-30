@@ -178,7 +178,9 @@ fn a_plc_part_says_once_that_it_comes_without_channels() {
     ];
     for (map, definitions, lines) in rows {
         let templates: String = (definitions.iter().enumerate())
-            .map(|(i, d)| format!(r#"<functiontemplate connectionDesignation="{i}" functiondefinition="{d}"/>"#))
+            .map(|(i, d)| {
+                format!(r#"<functiontemplate connectionDesignation="{i}" functiondefinition="{d}"/>"#)
+            })
             .collect();
         let xml = format!(
             r#"<part P_ARTICLE_PARTNR="ACM-PLC-16" P_ARTICLE_MANUFACTURER="Acme">{templates}</part>"#
@@ -372,7 +374,11 @@ fn a_box_of_several_terminal_blocks_names_each_pin_by_its_block() {
             .map(|i| i.as_u64().unwrap())
             .collect();
         of_piece.sort_unstable();
-        assert_eq!(of_piece, (0..names.len() as u64).collect::<Vec<_>>(), "{functions:?}");
+        assert_eq!(
+            of_piece,
+            (0..names.len() as u64).collect::<Vec<_>>(),
+            "{functions:?}"
+        );
     }
 }
 

@@ -130,7 +130,12 @@ pub(crate) fn rep_tag(rep: &TableRep, cps: &[&TableCp]) -> Option<String> {
     // (a part's template); a device's is `-101F1:2` or `-101F1:2#2`, its pin's name with a colon and a slash of its own
     // where a terminal block names it (`-101A1:X1/P1:1`).
     if rep.terminal {
-        return Some(label.rsplit_once('/').map_or(label.as_str(), |(tag, _clamp)| tag).to_owned());
+        return Some(
+            label
+                .rsplit_once('/')
+                .map_or(label.as_str(), |(tag, _clamp)| tag)
+                .to_owned(),
+        );
     }
     Some(label.split(':').next().unwrap_or(label).to_owned())
 }

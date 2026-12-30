@@ -340,14 +340,8 @@ fn the_files_each_importer_refuses_are_refused_in_both_languages() {
         ew_api::import::refusal_said(&e, "en-GB"),
         ew_api::import::refusal_said(&e, "nl-NL"),
     );
-    assert!(
-        en.starts_with("the XML cannot be read: "),
-        "{en}"
-    );
-    assert!(
-        nl.starts_with("de XML kan niet worden gelezen: "),
-        "{nl}"
-    );
+    assert!(en.starts_with("the XML cannot be read: "), "{en}");
+    assert!(nl.starts_with("de XML kan niet worden gelezen: "), "{nl}");
     // A workbook that is none, and a limit, whose word is the program's.
     let broken = ImportInput::new("list.xlsx", b"PK\x03\x04 not a workbook".to_vec()).unwrap();
     let e = ew_api::catalog::table_columns(

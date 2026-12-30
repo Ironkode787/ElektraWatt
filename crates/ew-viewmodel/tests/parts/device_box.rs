@@ -439,7 +439,10 @@ fn a_box_says_that_pins_of_one_name_are_one_point_and_shows_its_blocks_together(
     done(&mut s, "parts.draw", json!({"what": "box"}));
     let table = pins(&s);
     let edge = |side: &str| -> Vec<&str> {
-        (table.iter()).filter(|p| p.1 == side).map(|p| p.0.as_str()).collect()
+        (table.iter())
+            .filter(|p| p.1 == side)
+            .map(|p| p.0.as_str())
+            .collect()
     };
     assert_eq!(edge("top"), ["X10:1", "X10:2"], "{table:?}");
     assert_eq!(edge("bottom"), ["X11:1", "X11:2"], "{table:?}");

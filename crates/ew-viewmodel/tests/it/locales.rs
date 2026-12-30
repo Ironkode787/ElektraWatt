@@ -448,6 +448,11 @@ fn rule_messages_nl() -> String {
 /// sense): the terminology table does not ask the row's Dutch term there.
 const OTHER_SENSES: &[(&str, &str, &str)] = &[
     (
+        "parts-pins-one-point",
+        "terminal strip",
+        "the terminal blocks of one device (klemmenblok), not a strip of terminals",
+    ),
+    (
         "part-field-fluid-ports-connection",
         "connection",
         "what a port of a part is, a column of the table Ports (Aansluiting)",

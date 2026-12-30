@@ -311,10 +311,7 @@ fn a_drawing_becomes_a_parts_front_outline() {
         &"3209510",
     ]));
     assert_eq!(out.status.code(), Some(2));
-    assert_eq!(
-        stderr(&out),
-        "error: line 5: the file ends after a group code\n"
-    );
+    assert_eq!(stderr(&out), "error: line 5: the file ends after a group code\n");
 }
 
 /// A fake ODA File Converter written by the test: it copies the DWG of its input folder (the test writes DXF text into
@@ -434,10 +431,7 @@ fn a_file_no_dxf_reader_reads_is_refused_as_a_symbol_source_with_its_reason() {
         &"import", &"dxf", &file, &"--as", &"symbol", &"--units", &"mm",
     ]));
     assert_eq!(out.status.code(), Some(2));
-    assert_eq!(
-        stderr(&out),
-        "error: line 1: a group code is not a number\n"
-    );
+    assert_eq!(stderr(&out), "error: line 1: a group code is not a number\n");
 }
 
 /// One imported line or item reads singular on the command line ("1 line", "1 item").

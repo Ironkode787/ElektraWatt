@@ -125,7 +125,10 @@ fn files_counts(set: &PartsSet, said: &[FileLine]) -> Option<String> {
     let mut line = if not_read == "0" {
         strings::format(key!("parts-set-files-hold"), &[&read, &parts])
     } else {
-        strings::format(key!("parts-set-files-of-hold"), &[&read, &chosen, &not_read, &parts])
+        strings::format(
+            key!("parts-set-files-of-hold"),
+            &[&read, &chosen, &not_read, &parts],
+        )
     };
     let repeats = (set.rows.iter())
         .filter(|r| matches!(r.status, SetStatus::Repeats(_)))

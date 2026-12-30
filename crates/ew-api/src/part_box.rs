@@ -287,9 +287,10 @@ pub fn names_across<S: AsRef<str>>(
     let (order, top) = split(&by_block(cps), outputs);
     let line = ew_scene::page::pin_text_line(styles, fonts).unwrap_or(0);
     let longest = |edge: &[u16]| {
-        (cps.iter().filter(|c| edge.contains(&c.0) && !c.1.as_ref().is_empty()))
-            .map(|c| crate::output::pin_reach(c.1.as_ref(), true, line, styles, fonts))
-            .max()
+        (cps.iter()
+            .filter(|c| edge.contains(&c.0) && !c.1.as_ref().is_empty()))
+        .map(|c| crate::output::pin_reach(c.1.as_ref(), true, line, styles, fonts))
+        .max()
     };
     match (longest(&order[..top]), longest(&order[top..])) {
         // Half a millimetre between them.
@@ -1405,7 +1406,11 @@ mod tests {
         let across = names_across(&long, &[], &styles, ew_text::bundled());
         let b = named_steps(&long, &[], None, step, across);
         assert!(b.h > DEFAULT_HEIGHT && b.h * step >= across, "{} {across}", b.h);
-        assert_eq!(names_across(&long[..1], &[], &styles, ew_text::bundled()), 0, "one edge");
+        assert_eq!(
+            names_across(&long[..1], &[], &styles, ew_text::bundled()),
+            0,
+            "one edge"
+        );
         let layout = b.layout(step);
         assert_eq!(named_steps(&long, &[], Some(&layout), step, 10 * across), b);
     }

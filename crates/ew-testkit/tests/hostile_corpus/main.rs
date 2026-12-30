@@ -120,18 +120,12 @@ fn qet_projects() {
                 "attributes-over-the-limit.qet",
                 "input exceeds the XML attributes per element limit of 8192",
             ),
-            (
-                "billion-laughs.qet",
-                "line 1: a DOCTYPE is not accepted",
-            ),
+            ("billion-laughs.qet", "line 1: a DOCTYPE is not accepted"),
             (
                 "depth-over-the-limit.qet",
                 "input exceeds the XML depth limit of 256",
             ),
-            (
-                "external-entity.qet",
-                "line 1: a DOCTYPE is not accepted",
-            ),
+            ("external-entity.qet", "line 1: a DOCTYPE is not accepted"),
             (
                 "infinite-coordinate.qet",
                 "imported; report: EW-IMP-002 Error element skipped: bad x/y",
@@ -157,14 +151,8 @@ fn qet_elements() {
     class(
         "elmt",
         &[
-            (
-                "billion-laughs.elmt",
-                "line 1: a DOCTYPE is not accepted",
-            ),
-            (
-                "external-entity.elmt",
-                "line 1: a DOCTYPE is not accepted",
-            ),
+            ("billion-laughs.elmt", "line 1: a DOCTYPE is not accepted"),
+            ("external-entity.elmt", "line 1: a DOCTYPE is not accepted"),
         ],
         |name, bytes| match import_qet(name, bytes.to_vec(), lib) {
             Ok(imported) => report(&imported.batch.report.entries),
@@ -200,10 +188,7 @@ fn dxf_drawings() {
                 "block-doubling.dxf",
                 "input exceeds the DXF memory limit of 192\u{a0}MiB",
             ),
-            (
-                "code-not-a-number.dxf",
-                "line 5: a group code is not a number",
-            ),
+            ("code-not-a-number.dxf", "line 5: a group code is not a number"),
             (
                 "entities-over-the-limit.dxf",
                 "input exceeds the DXF memory limit of 192\u{a0}MiB",
@@ -232,10 +217,7 @@ fn dxf_drawings() {
                 "imported; report: EW-IMP-002 Error An item has a coordinate that is not a number and was not \
                  imported.",
             ),
-            (
-                "truncated-binary.dxf",
-                "the binary file ends inside a value",
-            ),
+            ("truncated-binary.dxf", "the binary file ends inside a value"),
         ],
         |name, bytes| match session.dxf_page_batch(name, bytes.to_vec(), &options) {
             Ok(batch) => report(&batch.report.entries),

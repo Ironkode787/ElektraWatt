@@ -1242,7 +1242,9 @@ impl Area<State> {
         let (symbol, copies) = (params.symbol.to_string(), params.copies);
         // A card is laid out as Draw on a page lays it (doc 10 §3.6).
         let card = self.project_session().map(|s| s.card_pins(device, &cps));
-        let across = self.project_session().map_or(0, |s| s.box_names_across(&cps, &[]));
+        let across = self
+            .project_session()
+            .map_or(0, |s| s.box_names_across(&cps, &[]));
         let target = crate::tools::black_box::BoxTarget::Station {
             station: station.to_string(),
             device: device.to_string(),

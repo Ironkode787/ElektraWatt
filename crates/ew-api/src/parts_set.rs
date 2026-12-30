@@ -487,9 +487,11 @@ impl PartsSet {
     /// How many of the files chosen for a set of several were read; `None` for a set of one file.
     pub fn read_count(&self) -> Option<usize> {
         match &self.source {
-            SetSource::EplanFiles { gave, .. } => {
-                Some(gave.iter().filter(|g| matches!(g, FileGave::Parts { .. })).count())
-            }
+            SetSource::EplanFiles { gave, .. } => Some(
+                gave.iter()
+                    .filter(|g| matches!(g, FileGave::Parts { .. }))
+                    .count(),
+            ),
             _ => None,
         }
     }
