@@ -36,7 +36,7 @@ pub enum Misfit {
         /// sentence names beside the device's; `None` for a part without a template.
         part: Option<LibRef>,
     },
-    /// The part has no free contact of the same kind for a wired contact of the part it replaces.
+    /// The part has no free contact of the same kind for a wired contact of the device.
     Contact {
         /// The pins the contact prints (`21-22`).
         pins: String,
@@ -73,9 +73,10 @@ enum Judged<'p> {
 type Pieces = BTreeMap<Id<Function>, Option<TakenPiece>>;
 
 /// The functions of `device` of the part use `group` (`None`: its own part's) as `part` would find them in that use's
-/// place, and those that had a contact of the part it replaces for which `part` has none. One that had a piece stands
-/// in the piece [`pieces_after`] gives it, a pin found there by the name the old part gave it, so that a rename on the
-/// device never blocks; any other takes what [`part_pins`] gives it, the pieces of the others being theirs.
+/// place, and those for which `part` has no contact of their kind: one that had a piece of the part it replaces, or
+/// any other but a bare box. One that had a piece stands in the piece [`pieces_after`] gives it, a pin found there by
+/// the name the old part gave it, so that a rename on the device never blocks; any other takes what [`part_pins`] gives
+/// it, the pieces of the others being theirs.
 fn pieces_of(
     q: &Q,
     device: &Device,
@@ -148,7 +149,17 @@ fn pieces_of(
         .filter_map(|f| Some((*f, own_function(q, *f, takes.get(f).copied())?)))
         .collect();
     let (ids, own): (Vec<_>, Vec<_>) = own.into_iter().unzip();
-    out.extend((ids.into_iter().zip(part_pins(&own, part, def_of))).filter(|(f, _)| !had.contains(f)));
+    let paired = part_pins(&own, part, def_of);
+    for ((f, own), piece) in ids.into_iter().zip(&own).zip(paired) {
+        if had.contains(&f) {
+            continue;
+        }
+        // No piece of its kind is left for it. A bare box has no kind to ask: its pins go by name alone.
+        if piece.is_none() && !own.def.cps.is_empty() {
+            gone.insert(f);
+        }
+        out.insert(f, piece);
+    }
     (out, gone)
 }
 
@@ -174,7 +185,7 @@ fn judged<'p>(
     if let Some(named) = (part.cp_pattern.iter()).find(|d| natural_key(d.designation.as_str()) == key) {
         return Judged::Pin(named);
     }
-    // A name no part gave: the point stands where the part draws its function, as a contact beyond the part's does.
+    // A name no part gave: the point stands where the part draws its function.
     if cp.pin.is_none()
         && let Some(func) = q.functions().get(f)
         && let Some(def) = q.fndefs().get(func.def)

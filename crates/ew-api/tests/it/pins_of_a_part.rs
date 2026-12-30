@@ -547,7 +547,8 @@ fn a_contact_more_than_the_relay_has_stays_and_takes_a_piece_of_the_next_relay()
         for wired in [false, true] {
             let (mut s, k) = relay_here(2, wired);
             own_relay(&mut s, "K-1NO", &[(NO, one)]);
-            assert_eq!(stands(&s, k, "K-1NO"), Ok(()), "{one:?}, wired: {wired}");
+            // Wired, the contact the part has no free one for greys it; a command gives it all the same.
+            assert_eq!(stands(&s, k, "K-1NO").is_ok(), !wired, "{one:?}, wired: {wired}");
             choose(&mut s, k, "K-1NO");
             assert_eq!(drawn_pins(&s, k), strs(&[&one, &free, &["A1", "A2"]]));
             let said = doubled(&s);
@@ -2150,6 +2151,39 @@ fn a_contact_without_a_piece_is_refused_wired_and_left_as_it_was_unwired() {
         }
     }
 
+    // The contacts a removed part or a stand-in leaves drawn and wired have no piece to follow, and a part whose 21-22
+    // is an NO has no contact for the NC, though it prints its pins.
+    for gone in [
+        ("fields.set", json!({"kind": "device", "path": "parts", "value": []})),
+        ("part.placeholder", json!({"description": "A relay", "mode": "replace_all"})),
+    ] {
+        let row = Row {
+            case: 0,
+            old: &[N13, C21],
+            shown: &[(1, true)],
+            new: &[],
+            by: &[],
+        };
+        let (mut s, k) = shown_relay(&row, On::Own);
+        let (name, mut params) = gone;
+        let targets = if name == "fields.set" { "targets" } else { "devices" };
+        params[targets] = json!([k.to_string()]);
+        run(&mut s, &command(name, params));
+        relay_part(&mut s, "K-NO2122", &[N13, (NO, &["21", "22"])]);
+        let target = PartTarget::Devices {
+            devices: vec![k.as_uuid()],
+            mode: AssignMode::Own,
+        };
+        let said = offered(&s, &target, "K-NO2122").expect_err("refused");
+        assert!(said.contains("Contact { pins: \"21-22\" }"), "{name}: {said}");
+        let sheet = s.part_draft(part_copy(&s, "K-NO2122")).expect("its sheet");
+        assert!(
+            s.target_refusal(&target, &sheet).is_some(),
+            "{name}: Save and use for"
+        );
+        assert_eq!(offered(&s, &target, "K-OLD"), Ok(()), "{name}: the NC has its piece");
+    }
+
     // Case 13: the NC of an added block stays when the block that takes its place has NO contacts only.
     let (mut s, k) = drawn();
     own_relay(&mut s, "K-13", &[(NO, ["13", "14"])]);
@@ -2801,9 +2835,10 @@ fn remove_part_refuses_and_type_not_known_yet_keeps_wired_contacts_of_a_block() 
     assert_eq!(contacts_of(&s, k), ["", "14", "13-14 93-94"]);
 }
 
-/// A wired contact left over without a piece (`by_program` pin names `23-24`) is judged by its printed pin `24`, not
-/// stripped back to the part's `14`: a 1-NO part (`13-14` only) is greyed out with `MissingPin { pin: "24" }`, while a
-/// 2-NO part (`13-14`, `23-24`) stands, both for the device's own part and for an added block.
+/// A wired contact left over without a piece (`by_program` pin names `23-24`) keeps the pins it prints, never stripped
+/// back to the part's `14`: a 1-NO part (`13-14` only) has no contact for it and is greyed out with
+/// `Contact { pins: "23-24" }`, while a 2-NO part (`13-14`, `23-24`) stands, both for the device's own part and for an
+/// added block.
 #[test]
 fn a_leftover_wired_contact_is_not_stripped_to_another_pieces_pin_in_the_dialog() {
     const N13: Contact = (NO, &["13", "14"]);
@@ -2830,9 +2865,9 @@ fn a_leftover_wired_contact_is_not_stripped_to_another_pieces_pin_in_the_dialog(
             devices: vec![k.as_uuid()],
             mode: replacing(&s, k, on, one),
         };
-        let refused = offered(&s, &target, one_b).expect_err("1-NO part lacks wired leftover pin 24");
+        let refused = offered(&s, &target, one_b).expect_err("1-NO part has no contact for the leftover 23-24");
         assert!(
-            refused.contains("MissingPin { pin: \"24\" }"),
+            refused.contains("Contact { pins: \"23-24\" }"),
             "{on:?}: {refused}"
         );
         assert_eq!(offered(&s, &target, two_b), Ok(()), "{on:?}: 2-NO part fits");

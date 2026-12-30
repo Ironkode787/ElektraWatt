@@ -326,8 +326,9 @@ pub type PartPin = (u16, Option<u16>);
    does; removing the part or choosing a placeholder without pins keeps the pin names on the box). A supply is no such
    box, though its contact kind is `black_box`: its definition has points, and rules 2 and 3 hold.
 5. **No pin for a point.** Wired, the part cannot stand there, with that pin as the reason. Not wired, the function stays
-   as it is and its piece is left free. A function for which no piece is left stays too: its wired points are looked up
-   by name as before, and EW-CORE-045 counts a contact too many; where the counts fit, it names the contact's pins.
+   as it is and its piece is left free. A function for which no piece of its kind is left stays too, and EW-CORE-045
+   counts a contact too many (where the counts fit, it names the contact's pins); wired, it greys the part as one that
+   had a piece does. A box without points of its own has no kind to ask: its wired points are looked up by name.
 
 **A function that had a piece** of the part before is paired again by `pieces_after`, beside `part_pins`: an added
 part's as the own part's. The fit, the replacing or correcting command, its symbols and its wires all ask it.
