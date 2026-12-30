@@ -111,6 +111,36 @@ fn a_datasheet_added_to_a_part_of_ones_own_is_read_from_its_sheet_and_its_card()
     s.shutdown();
 }
 
+/// The card of a part only in a library asks for it by its copy's ID, as its "and 1 more" under five documents does:
+/// Parts opens the library's part with all of them.
+#[test]
+fn a_librarys_part_the_project_does_not_hold_opens_in_parts_by_its_copy() {
+    let tmp = Tmp::new("documents-library");
+    let mut s = tmp.sample_in(Mode::Gui, true, "102");
+    done(&mut s, "parts.new", json!({"start": "terminal"}));
+    for (field, value) in [("manufacturer", "Example"), ("part_number", "EX-TB-12")] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    for i in 0..6 {
+        done(&mut s, "parts.row", json!({"table": "documents"}));
+        let url = json!({"field": format!("documents[{i}].url"), "value": format!("{ADDRESS}?{i}")});
+        done(&mut s, "parts.field", url);
+    }
+    done(&mut s, "parts.save", json!({}));
+    let part = s
+        .parts_place()
+        .and_then(|p| p.sheet.as_ref())
+        .expect("its sheet")
+        .sheet
+        .copy;
+    // Undo takes the part out of the project; My parts keeps it.
+    done(&mut s, "parts.back", json!({}));
+    done(&mut s, "edit.undo", json!({}));
+    done(&mut s, "parts.open", json!({"part": format!("id:{part}")}));
+    assert_eq!(common::lines_with(&s, "  document ").len(), 6);
+    s.shutdown();
+}
+
 #[test]
 fn a_damaged_document_says_so_and_leaving_parts_closes_it() {
     let tmp = Tmp::new("documents-damaged");

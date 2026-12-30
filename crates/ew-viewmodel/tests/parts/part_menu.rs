@@ -69,9 +69,9 @@ fn a_parts_menu_offers_the_toolbar_and_where_it_is_used() {
     assert_eq!(menu.unused.as_deref(), Some("No device in this project uses it."));
 }
 
-/// `parts.open` with a part that is not there says what it was given, never a parameter's inside name nor "select a
-/// device with a part" while one is selected: an ID that does not read as one, and the ID of a record that is no part
-/// (a page's here; a device's alias resolves to its ID the same way).
+/// `parts.open` with a part that is not there says so, never a parameter's inside name nor "select a device with a
+/// part" while one is selected: an ID that does not read as one, which it quotes, and the ID of a record that is no
+/// part (a page's here; a device's alias resolves to its ID the same way), which no message shows.
 #[test]
 fn opening_a_part_by_an_id_that_is_no_parts_says_so() {
     let tmp = Tmp::new("part-open-no-id");
@@ -85,6 +85,6 @@ fn opening_a_part_by_an_id_that_is_no_parts_says_so() {
     let page = crate::common::page_id(&s, "101");
     assert_eq!(
         failed(&mut s, &page),
-        format!("There is no part with the ID “{page}”")
+        "The project and the libraries have no part with that ID"
     );
 }

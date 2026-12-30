@@ -575,6 +575,7 @@ error-lib-not-macro = This library item is not a macro
 reason-lib-nothing-to-do = There is nothing to do. These documents are already up to date in the project.
 error-part-unknown = There is no part “{ $p0 }”
 error-part-no-id = There is no part with the ID “{ $p0 }”
+error-part-id-unknown = The project and the libraries have no part with that ID
 reason-part-favourite-local = Only a part from a library can be a favourite
 reason-no-part-dialog = Open the part dialog first
 reason-part-take-off-no-row = “{ $p0 }” is not listed under Added parts, so it cannot be taken off

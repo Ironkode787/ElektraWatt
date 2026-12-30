@@ -111,6 +111,12 @@ impl Session {
             .map(|c| (c, false))
     }
 
+    /// The library and the item of the part `id` where an installed library has it and the project holds no copy of it.
+    pub fn unheld_part(&self, id: Uuid) -> Option<(Uuid, Uuid)> {
+        let (c, held) = self.part_copy(id)?;
+        (!held).then(|| (c.library_id.as_uuid(), c.item_id.as_uuid()))
+    }
+
     /// The part copy of device `device`'s own part (`Device::own_part`); `None` for a device without one.
     pub fn device_part(&self, device: Uuid) -> Option<Uuid> {
         let q = self.query();

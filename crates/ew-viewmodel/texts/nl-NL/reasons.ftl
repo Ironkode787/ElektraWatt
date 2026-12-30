@@ -543,6 +543,7 @@ error-lib-not-macro = Dit bibliotheekitem is geen macro
 reason-lib-nothing-to-do = Er is niets te doen. Deze documenten zijn al bijgewerkt in het project.
 error-part-unknown = Er is geen artikel “{ $p0 }”
 error-part-no-id = Er is geen artikel met de ID “{ $p0 }”
+error-part-id-unknown = Het project en de bibliotheken hebben geen artikel met die ID
 reason-part-favourite-local = Alleen een artikel uit een bibliotheek kan een favoriet zijn
 reason-no-part-dialog = Open eerst de artikeldialoog
 reason-part-take-off-no-row = “{ $p0 }” staat niet onder Toegevoegde artikelen en kan er dus niet af worden gehaald

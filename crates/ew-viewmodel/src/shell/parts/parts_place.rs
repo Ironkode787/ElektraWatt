@@ -319,8 +319,9 @@ impl Area<State> {
         (session, frame.parts_place.as_deref_mut())
     }
 
-    /// The part `parts.open`'s `part` names: `id:<copy>` or the bare ID (its alias `@n` resolved to `id:` before),
-    /// `lib:<library>/<item>`, or a part number: the project's part of it, else a library's;
+    /// The part `parts.open`'s `part` names: `id:<copy>` or the bare ID (its alias `@n` resolved to `id:` before), which
+    /// is a library's part where the project holds no copy; `lib:<library>/<item>`; or a part number: the project's part
+    /// of it, else a library's;
     /// without it, the Libraries navigator's part row when it has the focus, else the part of the property grid's one
     /// function where it belongs to an added part (an auxiliary block's contact), else the grid's device's own part,
     /// else that navigator's cursor row.
@@ -330,14 +331,18 @@ impl Area<State> {
         };
         if let Some(text) = string_param(p, "part")? {
             let text = text.trim();
+            let by_copy = |id| match session.unheld_part(id) {
+                Some((library, item)) => Named::Library(library, item),
+                None => Named::Held(id),
+            };
             if let Some(id) = text.strip_prefix("id:") {
                 return match id.parse() {
-                    Ok(id) => Ok(Some(Named::Held(id))),
+                    Ok(id) => Ok(Some(by_copy(id))),
                     Err(_) => Err(failed(key!("error-part-no-id"), &[id])),
                 };
             }
             if let Ok(id) = text.parse() {
-                return Ok(Some(Named::Held(id)));
+                return Ok(Some(by_copy(id)));
             }
             if let Some(path) = text.strip_prefix("lib:") {
                 return match path.split_once('/').map(|(l, i)| (l.parse(), i.parse())) {
@@ -688,7 +693,7 @@ impl Area<State> {
                 Ok(s) => Some(s),
                 // An ID given that is no part's (a device's alias): what it names, not what to select.
                 Err(_) if p.contains_key("part") => {
-                    return failed(key!("error-part-no-id"), &[&c.to_string()]);
+                    return failed(key!("error-part-id-unknown"), &[]);
                 }
                 Err(_) => return Outcome::refused(key!("reason-part-edit-target")),
             },
