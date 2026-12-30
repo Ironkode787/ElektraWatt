@@ -22,6 +22,7 @@
 //! cross-reference format, the structure `=P01` and the sections 1, 2 and 9. A test checks that the settings
 //! commands of the defaults leave the sample project unchanged.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -73,6 +74,12 @@ pub const NOTICE_HEIGHT_FIELD: &str = "company_notice_height";
 
 /// The starting notice text height (mm cap height): matches built-in `titleblock.notice` (7 QET px, 1.32 mm).
 const DEFAULT_NOTICE_HEIGHT: &str = "1.32";
+
+/// Whether the preview page shows what is being typed in the field `key` before the standard takes it: the notice, its
+/// text height and the first revision label, which a person sets by eye.
+pub(crate) fn previewed_while_typed(key: &str) -> bool {
+    matches!(key, "company_notice" | NOTICE_HEIGHT_FIELD | "first_revision")
+}
 
 /// The `$schema` of the draft file.
 pub const DRAFT_SCHEMA: &str = "ew.wizard-draft/1";
@@ -456,16 +463,6 @@ pub static FIELDS: &[FieldMeta] = &[
 /// The metadata of a field.
 pub fn field_meta(key: &str) -> Option<&'static FieldMeta> {
     FIELDS.iter().find(|f| f.key == key)
-}
-
-/// Validates a single wizard field value without mutating a [`Draft`].
-///
-/// # Errors
-///
-/// The refusal reason if `key` is unknown or `value` is invalid for it.
-pub fn validate_field(key: &str, value: &str) -> Result<(), Refusal> {
-    let meta = field_meta(key).ok_or(key!("wizard-error-field"))?;
-    Ok(validate(meta, value)?)
 }
 
 /// The fields of a step.
@@ -2107,16 +2104,25 @@ impl Wizard {
     }
 
     /// Brings the preview up to date with the draft: opens the sample project read-only and applies the settings
-    /// commands of the draft, when the draft's settings changed since the last build. `None` for `sample` means
-    /// there is no sample project.
-    pub(crate) fn ensure_preview(&mut self, sample: Option<&Path>, app_version: &str) {
-        let key = self.draft.preview_key();
+    /// commands of the draft, when the draft's settings changed since the last build. `typed`, the text of a field
+    /// still being typed (field, text), stands in for its value where the page follows the typing
+    /// ([`previewed_while_typed`]); a text the field refuses, half typed or wrong, leaves the page as it was. `None`
+    /// for `sample` means there is no sample project.
+    pub(crate) fn ensure_preview(&mut self, sample: Option<&Path>, app_version: &str, typed: Option<(&str, &str)>) {
+        let mut draft = Cow::Borrowed(&self.draft);
+        if let Some((field, text)) = typed.filter(|(f, _)| previewed_while_typed(f))
+            && draft.to_mut().set(field, text).is_err()
+            && self.preview.is_some()
+        {
+            return;
+        }
+        let key = draft.preview_key();
         if self.preview.as_ref().is_some_and(|p| p.key == key) {
             return;
         }
         let session = match sample {
             None => Err(strings::text(key!("wizard-preview-no-sample")).to_owned()),
-            Some(dir) => build_preview(dir, app_version, &self.draft),
+            Some(dir) => build_preview(dir, app_version, &draft),
         };
         self.preview_rev += 1;
         self.preview = Some(Preview { key, session });

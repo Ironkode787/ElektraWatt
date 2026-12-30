@@ -9,8 +9,9 @@
 //! surround.
 //!
 //! Every control dispatches a `wizard.*` action. A text field commits when it loses the keyboard focus (Enter or a
-//! click elsewhere), so the example page, which is rebuilt from its project, follows each committed value; the
-//! Result follows each key. A text the field refuses stays in it, with why under it.
+//! click elsewhere), so the example page, which is rebuilt from its project, follows each committed value, and for the
+//! notice, its text height and the first revision label what is being typed; the Result follows each key. A text the
+//! field refuses stays in it, with why under it.
 
 use egui::{Align, Layout, Panel, RichText, Ui, Vec2};
 use ew_viewmodel::key;
@@ -19,7 +20,7 @@ use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::strings;
 use ew_viewmodel::wizard::{
     CHECK_SCHEME_FIELD, FieldKind, FieldMeta, LOGO_FIELD, NAME_FIELD, NOTICE_HEIGHT_FIELD, Step,
-    USE_FOR_NEW_FIELD, Wizard, fields_of, level_sentence, validate_field, xref_example,
+    USE_FOR_NEW_FIELD, Wizard, fields_of, level_sentence, xref_example,
 };
 use serde_json::{Value, json};
 
@@ -55,7 +56,7 @@ fn text_field(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>, meta: &F
     };
     let typed = TypedField::new(field, label, value).said(true);
     ui.horizontal(|ui| {
-        let response = typed.show(ui, shell, events, |ui, mut e| {
+        typed.show(ui, shell, events, |ui, mut e| {
             e = match meta.kind {
                 FieldKind::Multiline => e.desired_rows(4),
                 _ => e.min_size(Vec2::new(0.0, t.size_control)),
@@ -65,19 +66,6 @@ fn text_field(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>, meta: &F
             }
             ui.add(e.desired_width(width)).labelled_by(caption.id)
         });
-        // Live preview fields: follow each key that produces a valid value (for notice height, only when the text
-        // does not end in a decimal separator so typing "1.0" is never disrupted).
-        if response.changed()
-            && matches!(
-                meta.key,
-                "first_revision" | "company_notice" | NOTICE_HEIGHT_FIELD
-            )
-            && let Some(text) = crate::fields::just_typed(events)
-            && !(meta.key == NOTICE_HEIGHT_FIELD && text.ends_with(['.', ',', '0']))
-            && validate_field(meta.key, &text).is_ok()
-        {
-            set(events, meta.key, &text);
-        }
         if let Some(b) = browse {
             ui.add_space(t.space_3);
             if components::button(ui, Kind::Secondary, b, None, 0.0).clicked() {

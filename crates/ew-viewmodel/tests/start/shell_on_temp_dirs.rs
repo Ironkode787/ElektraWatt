@@ -911,6 +911,47 @@ fn the_preview_relabels_the_open_revision_with_the_first_revision() {
     done(&mut shell, "wizard.cancel", json!({}));
 }
 
+/// The example page follows the notice and the first revision label while they are typed, before the standard takes
+/// them.
+#[test]
+fn the_preview_shows_what_is_being_typed_before_it_is_taken() {
+    let tmp = Tmp::new(STEM);
+    let mut shell = tmp.shell();
+    done(&mut shell, "tools.company_standard", json!({}));
+    done(
+        &mut shell,
+        "wizard.set",
+        json!({"field": "preview", "value": "page"}),
+    );
+    for (name, typed) in [
+        ("company_notice", "Typed for Example Panels"),
+        ("first_revision", "V7.3"),
+    ] {
+        let before = shell.wizard().unwrap().draft().get(name).to_owned();
+        let field = Field::WizardText {
+            name: name.to_owned(),
+        };
+        shell.type_text(field.clone(), typed, name);
+        shell.wizard_prepare_preview();
+        let page = page_texts(&shell.wizard_preview_content().expect("folio 102"));
+        assert!(page.iter().any(|t| t.contains(typed)), "{name}: {page:?}");
+        assert_eq!(shell.wizard().unwrap().draft().get(name), before);
+        let _ = shell.drop_typed(&field);
+    }
+    // A text the field refuses, half typed or wrong, leaves the page as it was.
+    let field = Field::WizardText {
+        name: "company_notice_height".to_owned(),
+    };
+    shell.type_text(field.clone(), "1.4", "Text height");
+    shell.wizard_prepare_preview();
+    let drawn = shell.wizard().unwrap().preview_rev();
+    shell.type_text(field.clone(), "1.4x", "Text height");
+    shell.wizard_prepare_preview();
+    assert_eq!(shell.wizard().unwrap().preview_rev(), drawn);
+    let _ = shell.drop_typed(&field);
+    done(&mut shell, "wizard.cancel", json!({}));
+}
+
 #[test]
 fn every_choice_of_the_wizard_is_accepted_by_the_commands() {
     // The preview applies the settings commands to the sample project, so a refused value shows at once. Every

@@ -409,17 +409,22 @@ impl Area<State> {
         self.config.resources.sample_dir.clone().filter(|d| d.is_dir())
     }
 
-    /// Brings the wizard's live preview up to date with its draft (opens the sample project and applies the
-    /// settings commands when they changed). The frame calls it before it paints; the actions that change the
-    /// draft call it too, so `ui.describe` and `view.snapshot` see the current preview.
+    /// Brings the wizard's live preview up to date with its draft and the field being typed (opens the sample project
+    /// and applies the settings commands when they changed). The frame calls it before it paints; the actions that
+    /// change the draft call it too, so `ui.describe` and `view.snapshot` see the current preview.
     pub fn wizard_prepare_preview(&mut self) {
         if self.state().onboarding.wizard.is_none() {
             return;
         }
         let sample = self.sample_for_preview();
         let version = self.config.app_version.clone();
+        let typed = self.being_typed().and_then(|t| match &t.field {
+            Field::WizardText { name } => Some((name.clone(), t.text.clone())),
+            _ => None,
+        });
         if let Some(w) = &mut self.state_mut().onboarding.wizard {
-            w.ensure_preview(sample.as_deref(), &version);
+            let typed = typed.as_ref().map(|(name, text)| (name.as_str(), text.as_str()));
+            w.ensure_preview(sample.as_deref(), &version, typed);
         }
     }
 

@@ -10,6 +10,8 @@ use egui::{Key, Modifiers};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use ew_viewmodel::shell::start::dialogs::StartDialog;
 use ew_viewmodel::shell::{Dialog, Mode, ShellModel};
+use ew_viewmodel::strings;
+use ew_viewmodel::wizard::{Step, fields_of};
 use serde_json::json;
 
 fn gui_shell(tmp: &Tmp) -> ShellModel {
@@ -157,6 +159,53 @@ fn the_wizard_names_its_wire_step_and_shows_no_empty_example() {
                 .is_none()
         );
         crate::support::dispatch(&mut h, "wizard.cancel", json!({}));
+    }
+}
+
+/// The notice, its text height and the first revision label are taken on Enter or on leaving their field, like the
+/// wizard's other fields: while one is typed the standard keeps the old value, with a point and with a comma as decimal
+/// mark.
+#[test]
+fn a_previewed_field_of_the_standard_is_taken_when_left() {
+    for (language, old, typed) in [("en", "0.9", "1.5"), ("nl", "0,9", "1,5")] {
+        let tmp = Tmp::new();
+        let mut h = harness_with(gui_shell(&tmp), Scripted::default(), None);
+        settle(&mut h);
+        crate::support::dispatch(&mut h, "view.language", json!({ "value": language }));
+        crate::support::dispatch(&mut h, "tools.company_standard", json!({}));
+        let set = json!({"field": "company_notice_height", "value": old});
+        crate::support::dispatch(&mut h, "wizard.set", set);
+        settle(&mut h);
+        for (step, field, old, typed) in [
+            (Step::Company, "company_notice_height", old, typed),
+            (Step::Company, "company_notice", "", "Property of Example Panels"),
+            (Step::Revisions, "first_revision", "V1.0", "Draft"),
+        ] {
+            crate::support::dispatch(&mut h, "wizard.goto", json!({"step": step.index()}));
+            settle(&mut h);
+            let label = fields_of(step)
+                .find(|f| f.key == field)
+                .map(|f| strings::text(f.label_key))
+                .expect("its field");
+            let kept = |h: &egui_kittest::Harness<'_, ew_ui::app::App>| {
+                h.state().shell().wizard().unwrap().draft().shown(field)
+            };
+            let retype = |h: &mut egui_kittest::Harness<'_, ew_ui::app::App>| {
+                h.get_by_label(label).click();
+                settle(h);
+                h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+                h.run_ok();
+                h.event(egui::Event::Text(typed.to_owned()));
+                settle(h);
+            };
+            retype(&mut h);
+            assert_eq!(kept(&h), old, "{language} {field}: not taken while typed");
+            // Tab leaves the field with its text.
+            h.key_press(Key::Tab);
+            settle(&mut h);
+            assert_eq!(kept(&h), typed, "{language} {field}: taken when left");
+        }
+        crate::support::dispatch(&mut h, "wizard.cancel", json!({"answer": "discard"}));
     }
 }
 

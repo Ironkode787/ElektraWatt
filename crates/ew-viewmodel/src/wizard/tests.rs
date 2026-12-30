@@ -673,7 +673,7 @@ fn the_wire_table_is_a_block_of_the_standard_where_it_has_a_profile() {
     );
     let mut w = Wizard::new(d, Step::Colour);
     assert_eq!(w.example_page(), ExamplePage::WireTable);
-    w.ensure_preview(None, "0");
+    w.ensure_preview(None, "0", None);
     assert_eq!(
         w.preview_content().err().as_deref(),
         Some(strings::text(key!("wizard-preview-no-wire-table")))
@@ -688,7 +688,7 @@ fn without_report_blocks_the_example_holds_no_wire_table() {
     d.set("report_blocks", "none").unwrap();
     assert!(d.has_wire_profile());
     let mut w = Wizard::new(d, Step::Colour);
-    w.ensure_preview(None, "0");
+    w.ensure_preview(None, "0", None);
     assert_eq!(
         w.preview_content().err().as_deref(),
         Some(strings::text(key!("wizard-preview-no-report-blocks")))

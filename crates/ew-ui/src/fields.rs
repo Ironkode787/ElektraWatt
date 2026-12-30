@@ -70,14 +70,6 @@ impl Typing {
     }
 }
 
-/// The text the last event of `events` says was typed in a field.
-pub(crate) fn just_typed(events: &[Event]) -> Option<String> {
-    match events.last()? {
-        Event::Typing(Typing(Did::Typed { text, .. })) => Some(text.clone()),
-        _ => None,
-    }
-}
-
 /// The id of the typed field `field`, for what gives it the keyboard from outside.
 pub(crate) fn field_id(field: &Field) -> Id {
     Id::unique(("typed-field", format!("{field:?}")))
