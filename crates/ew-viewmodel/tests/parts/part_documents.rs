@@ -189,3 +189,41 @@ fn a_document_size_takes_the_windows_decimal_mark_in_parts() {
     assert_eq!(en, [r#"  document 1 "EX-TB-10" "Document" "PDF, 0.1 MB""#]);
     s.shutdown();
 }
+
+/// A document open beside a part sheet stays open across Save, and closes when the sheet closes (Discard on a new
+/// part, or New part's chooser) or when the symbol editor opens (so the reader never covers the Drawing tab).
+#[test]
+fn the_reader_stays_across_save_and_closes_on_symbol_editor_or_closed_sheet() {
+    let tmp = Tmp::new("documents-beneath");
+    let mut s = own_part(&tmp, "EX-TB-11");
+    let pdf = file(&tmp, "EX-TB-11.pdf", &ew_testdir::blank_pdf(1));
+    done(&mut s, "parts.document_add", json!({"path": pdf}));
+    done(&mut s, "part.document_open", json!({"document": 1}));
+    assert!(!reader(&mut s).is_empty());
+    // Save keeps the datasheet open beside the sheet.
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "description", "value": "Updated beside reader"}),
+    );
+    done(&mut s, "parts.save", json!({}));
+    assert!(!reader(&mut s).is_empty(), "Save keeps the reader open");
+    // Opening the symbol editor closes the reader instead of letting it cover the Drawing tab.
+    done(&mut s, "parts.new_symbol", json!({}));
+    assert!(reader(&mut s).is_empty(), "closed for the symbol editor");
+    done(&mut s, "parts.back", json!({"discard": true}));
+    // Opening New part's chooser (which clears the sheet) closes the reader.
+    done(&mut s, "parts.open", json!({"part": "EX-TB-11"}));
+    done(&mut s, "part.document_open", json!({"document": 1}));
+    assert!(!reader(&mut s).is_empty());
+    done(&mut s, "parts.new", json!({}));
+    assert!(reader(&mut s).is_empty(), "closed when New part clears the sheet");
+    // Discarding a new part (which closes its sheet) closes the reader.
+    done(&mut s, "parts.new", json!({"start": "terminal"}));
+    done(&mut s, "parts.document_add", json!({"path": pdf}));
+    done(&mut s, "part.document_open", json!({"document": 1}));
+    assert!(!reader(&mut s).is_empty());
+    done(&mut s, "parts.discard", json!({}));
+    assert!(reader(&mut s).is_empty(), "closed when Discard closes a new sheet");
+    s.shutdown();
+}

@@ -80,15 +80,21 @@ struct Beneath {
     picker: bool,
     /// The command search.
     palette: bool,
+    /// The symbol editor inside Parts.
+    symbol_editor: bool,
+    /// An open part sheet inside Parts.
+    sheet: bool,
 }
 
 impl Beneath {
-    /// Whether `now` shows something this one did not.
+    /// Whether `now` shows something this one did not, or leaves the sheet or drawing tab it stood beside.
     fn hidden(self, now: Beneath) -> bool {
         now.screen != self.screen
             || (now.dialog.is_some() && now.dialog != self.dialog)
             || (now.picker && !self.picker)
             || (now.palette && !self.palette)
+            || now.symbol_editor != self.symbol_editor
+            || (self.sheet && !now.sheet)
     }
 }
 
@@ -295,6 +301,8 @@ impl Area<State> {
             dialog: self.dialog().map(|_| self.dialog_generation()),
             picker: self.picker().is_some(),
             palette: self.palette().is_some(),
+            symbol_editor: self.symbol_editor().is_some(),
+            sheet: self.parts_place().is_some_and(|p| p.sheet.is_some()),
         }
     }
 
