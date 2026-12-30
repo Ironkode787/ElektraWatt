@@ -409,6 +409,9 @@ fn a_part_no_symbol_draws_leaves_the_device_as_it_was_and_says_why() {
         .filter_map(|f| q.functions().get(f))
         .find(|f| f.role == ew_schema::FnRole::Main)
         .expect("main function");
-    assert!(!ew_derive::left_over(main), "main function marked left_over: {main:?}");
+    assert!(
+        !ew_derive::left_over(main),
+        "main function marked left_over: {main:?}"
+    );
     assert!(main.cp_overrides.is_empty(), "{:?}", main.cp_overrides);
 }

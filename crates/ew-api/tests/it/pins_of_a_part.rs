@@ -2023,7 +2023,7 @@ fn a_contact_without_a_piece_is_refused_wired_and_left_as_it_was_unwired() {
     let instead = AssignMode::Replace { from, added };
     let target = PartTarget::Devices {
         devices: vec![k.as_uuid()],
-        mode: instead.clone(),
+        mode: instead,
     };
     let before = kept_lines(
         s.replace_plan(&target, &offer(&s, k, "BLK-2").pick, false, &Default::default())
@@ -2052,7 +2052,10 @@ fn a_contact_without_a_piece_is_refused_wired_and_left_as_it_was_unwired() {
         .collect();
     free.sort();
     assert_eq!(free, ["13-14", "53-54", "63-64"]);
-    assert!(!doubled(&s).is_empty(), "EW-CORE-045 names the leftover block contact");
+    assert!(
+        !doubled(&s).is_empty(),
+        "EW-CORE-045 names the leftover block contact"
+    );
 
     // Case 16: a name a person typed stays on a contact the part does not have, and the line names it.
     let (mut s, k) = relay(&[N13, N23], &[(0, false), (1, false)], &[N13]);
@@ -2080,7 +2083,10 @@ fn a_contact_without_a_piece_is_refused_wired_and_left_as_it_was_unwired() {
             .any(|f| !f.2 && s.coil_or_contact(f.0.as_uuid()) == Some(false)),
         "no free contacts left"
     );
-    assert!(!doubled(&s).is_empty(), "EW-CORE-045 names the leftover typed contact");
+    assert!(
+        !doubled(&s).is_empty(),
+        "EW-CORE-045 names the leftover typed contact"
+    );
 }
 
 /// A name an older project holds says not who gave it: it stays, as a person's.
@@ -2109,8 +2115,7 @@ fn a_name_without_the_mark_is_a_persons() {
 fn saving_a_project_part_embeds_a_new_pieces_function_definition() {
     let (mut s, k) = drawn();
     let has_nc = |s: &Session| {
-        (s.query().fndefs().iter())
-            .any(|(_, c)| c.item.meta.key.as_ref().map(|key| key.as_str()) == Some(NC))
+        (s.query().fndefs().iter()).any(|(_, c)| c.item.meta.key.as_ref().map(|key| key.as_str()) == Some(NC))
     };
     assert!(!has_nc(&s), "NC definition not in project yet");
     relay_part(&mut s, "K-NO", &[(NO, &["13", "14"])]);
@@ -2240,8 +2245,8 @@ fn an_older_project_with_doubled_contacts_opens_unchanged_and_pairs_on_replace()
     s_old.create(&dir, store()).expect("save older project");
     drop(s_old);
 
-    let (mut s, _) =
-        Session::open(&dir, store(), SessionOptions::default(), Recovery::Keep).expect("reopen older project");
+    let (mut s, _) = Session::open(&dir, store(), SessionOptions::default(), Recovery::Keep)
+        .expect("reopen older project");
     assert!(!s.is_dirty() && !s.history().can_undo(), "opens unchanged");
     assert_eq!(
         drawn_pins(&s, k),
