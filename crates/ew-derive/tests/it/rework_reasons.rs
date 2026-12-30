@@ -1730,6 +1730,134 @@ fn ends_between_revisions() {
                 }
             }),
         ),
+        // The same name elsewhere on the device: a contact deleted and drawn again takes its wire back -> no row.
+        (
+            "drawn_again: a contact deleted and drawn again with the same numbers",
+            Box::new(|| {
+                const DRAWN: u128 = 0x1011;
+                const AGAIN: u128 = 0x1012;
+                let base = coil_base(&[(0, "13"), (1, "14")], Some("wire_number"));
+                let with_contact = |f: u128| {
+                    let mut fx = base.clone();
+                    fx.push(json!({
+                        "$k": "function", "id": uid(f), "device": uid(K1_DEV), "role": "aux",
+                        "def": fndef_copy_id(COIL_ITEM_A),
+                        "cp_overrides": [
+                            {"idx": 0, "designation": "23", "by_program": true},
+                            {"idx": 1, "designation": "24", "by_program": true},
+                        ],
+                    }));
+                    fx.rep(0x1_1011, P1, SYM_A, &[f], 0, 4_000_000);
+                    fx.push(json!({
+                        "$k": "connection", "id": uid(W_TWIN), "page": uid(P1),
+                        "a": {"cp": [uid(f), 1]}, "b": {"cp": [uid(A8_FN), 0]},
+                        "overrides": {"csa": "1.5"},
+                        "number": {"assigned": {"counter": 3}},
+                    }));
+                    fx
+                };
+                (with_contact(DRAWN), with_contact(AGAIN))
+            }),
+            Box::new(|items| {
+                let rows = rows_en(items);
+                if rows.is_empty() {
+                    Ok(())
+                } else {
+                    Err(format!("expected no row, got {rows:?}"))
+                }
+            }),
+        ),
+        // The old name is still printed: of two contacts that both printed 13-14 one becomes 23-24, and the wire at its
+        // 14 goes to 24, not merely to a new marker.
+        (
+            "still_printed: one of two contacts of one name gets its own number",
+            Box::new(|| {
+                const SECOND: u128 = 0x1011;
+                let mut base = coil_base(&[(0, "13"), (1, "14")], Some("wire_number"));
+                base.push(json!({
+                    "$k": "function", "id": uid(SECOND), "device": uid(K1_DEV), "role": "aux",
+                    "def": fndef_copy_id(COIL_ITEM_A),
+                }));
+                base.rep(0x1_1011, P1, SYM_A, &[SECOND], 0, 4_000_000);
+                base.push(json!({
+                    "$k": "connection", "id": uid(W_TWIN), "page": uid(P1),
+                    "a": {"cp": [uid(SECOND), 1]}, "b": {"cp": [uid(A8_FN), 0]},
+                    "overrides": {"csa": "1.5"},
+                    "number": {"assigned": {"counter": 3}},
+                }));
+                base.record(K1_DEV)["parts"] = json!([]);
+                let mut now = base.clone();
+                now.record(SECOND)["cp_overrides"] = json!([
+                    {"idx": 0, "designation": "23"},
+                    {"idx": 1, "designation": "24"},
+                ]);
+                (base, now)
+            }),
+            Box::new(|items| {
+                let rows = rows_en(items);
+                let moved = rows
+                    .iter()
+                    .any(|(a, t)| *a == A::MoveEnd && t.contains("→ -1K1:24"));
+                if wire_actions(items).len() == 1 && moved {
+                    Ok(())
+                } else {
+                    Err(format!("expected one MoveEnd to 24, got {rows:?}"))
+                }
+            }),
+        ),
+        // A name typed on a device without a part: the same place renamed -> a new marker, no Move end.
+        (
+            "renamed_no_part: pin 13 renamed to X on a device without a part",
+            Box::new(|| {
+                let mut base = coil_base(&[(0, "13"), (1, "14")], None);
+                base.record(K1_DEV)["parts"] = json!([]);
+                let mut now = base.clone();
+                now.record(K1_FN)["cp_overrides"] = json!([{"idx": 0, "designation": "X"}]);
+                (base, now)
+            }),
+            Box::new(|items| {
+                let rows = rows_en(items);
+                if rows.len() == 1 && rows[0].0 == A::Remark && rows[0].1.contains("-1K1:13 → -1K1:X") {
+                    Ok(())
+                } else {
+                    Err(format!("expected one Remark -1K1:13 → -1K1:X, got {rows:?}"))
+                }
+            }),
+        ),
+        // A newer version of an added block renames a pin: the same place renamed -> no Move end.
+        (
+            "new_version: an added block's new version renames 53 to 55",
+            Box::new(|| {
+                const BLK_OLD: u128 = 0x830;
+                const BLK_NEW: u128 = 0x831;
+                let mut base = coil_base(&[(0, "13"), (1, "14")], Some("wire_number"));
+                for (copy, pins) in [(BLK_OLD, ["53", "54"]), (BLK_NEW, ["55", "54"])] {
+                    add_multi_part(
+                        &mut base,
+                        copy,
+                        "OWN-BLK-3",
+                        "Maker A",
+                        &[(COIL_ITEM_A, false, &pins)],
+                    );
+                }
+                base.record(K1_FN)["added"] = json!(1);
+                base.record(K1_FN)["template_entry"] = json!(0);
+                let mut now = base.clone();
+                for (fx, copy) in [(&mut base, BLK_OLD), (&mut now, BLK_NEW)] {
+                    fx.record(K1_DEV)["parts"] =
+                        json!([{"part": {"copy": uid(copy)}, "qty": "1", "added": 1}]);
+                }
+                (base, now)
+            }),
+            Box::new(|items| {
+                let wires = wire_actions(items);
+                if wires.is_empty() {
+                    Ok(())
+                } else {
+                    Err(format!("expected no wire row, got {:?}", rows_en(items)))
+                }
+            }),
+        ),
     ];
 
     let mut failures = Vec::new();
