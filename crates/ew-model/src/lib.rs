@@ -151,7 +151,7 @@ pub use invariants::{
     fluid_port_class, unexplained_by_dropped_copies,
 };
 pub use links::{IndexName, LINKS, LinkDecl, LinkId, MACRO_MEMBER_KINDS, NOT_LINKS, Policy};
-pub use model::{Model, left_over, part_lacks_contact};
+pub use model::{Model, left_over, part_lacks_contact, piece_owners};
 pub use op::{Op, invert_batch};
 pub use prevent::{ApplyOptions, PreventHook, PreventViolation, Strictness};
 pub use rev::{Rev, Row, RowId, Table};

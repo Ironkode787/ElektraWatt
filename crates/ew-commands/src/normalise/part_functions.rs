@@ -390,7 +390,7 @@ pub(crate) fn take_entries(tx: &mut TxBuilder<'_>, dev: &Device) -> Result<bool,
     }
     functions.sort_by_key(|f| f.id);
     // What names its entry already keeps it; a bare box maps its pins by name once per transaction.
-    let named = ew_derive::piece_owners(functions.iter().filter_map(|f| {
+    let named = ew_model::piece_owners(functions.iter().filter_map(|f| {
         if is_bare_box(tx, f) && !tx.box_settled(f.id) {
             return None;
         }
@@ -905,7 +905,7 @@ fn settle(
     // The others that name an entry nobody took keep it.
     let taken_had: BTreeSet<usize> = had.values().copied().flatten().collect();
     let others = (functions.iter()).filter(|f| !had.contains_key(&f.id) && !is_bare_box(tx, f));
-    let named = ew_derive::piece_owners(others.filter_map(|f| {
+    let named = ew_model::piece_owners(others.filter_map(|f| {
         let n = f.template_entry.map(usize::from)?;
         let names = template.get(n).is_some_and(|t| entry_def(t) == f.def);
         (names && !taken_had.contains(&n)).then_some((f.id, n, &**f))

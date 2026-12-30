@@ -69,3 +69,92 @@ fn a_contact_its_part_has_stays_when_its_symbol_is_deleted() {
     assert_eq!(wires(&s).len(), 1, "the wire stays on the contact");
     assert_eq!(doubled(&s), Vec::<String>::new());
 }
+
+const NC_SYMBOL: &str = "ew.iec.contact-nc@qet10";
+const NO_SYMBOL: &str = "ew.iec.contact-no@qet10";
+
+/// A NC from the symbol browser joined to `k`.
+fn join_nc(s: &mut Session, k: Id<Device>) -> Id<Function> {
+    let before: Vec<_> = functions(s, k).iter().map(|f| f.0).collect();
+    let target = json!({"join_device": {"device": k.to_string(), "role": "aux"}});
+    place(s, NC_SYMBOL, 50, &target);
+    (functions(s, k).into_iter().map(|f| f.0))
+        .find(|f| !before.contains(f))
+        .expect("the NC")
+}
+
+/// Draws the contact of `k` whose first pin is `pin`, at column `col`.
+fn draw(s: &mut Session, k: Id<Device>, (pin, symbol): (&str, &str), col: i64) -> Id<Function> {
+    let (contact, _, _) = (functions(s, k).into_iter())
+        .find(|f| f.1.first().is_some_and(|p| p == pin))
+        .expect("the contact");
+    place(
+        s,
+        symbol,
+        col,
+        &json!({"existing_function": {"function": contact.to_string()}}),
+    );
+    contact
+}
+
+/// Types 71 and 72 at the pins of `f`.
+fn type_pins(s: &mut Session, f: Id<Function>) {
+    let idx: Vec<u16> = (s.query().get::<ew_derive::FunctionCps>(f).iter())
+        .map(|c| c.idx)
+        .collect();
+    let value = json!([{"idx": idx[0], "designation": "71"}, {"idx": idx[1], "designation": "72"}]);
+    let set = json!({"kind": "function", "targets": [f.to_string()], "path": "cp_overrides", "value": value});
+    common::run_cmd(s, "fields.set", set);
+}
+
+/// A contact its part has no piece for needs no mark of the program to be one: joined before the part was chosen or
+/// from the symbol browser, or with its pins typed, it goes with its symbol, and EW-CORE-045 with it.
+#[test]
+fn a_contact_the_part_never_had_goes_with_its_symbol() {
+    type Made = fn() -> (Session, Id<Device>, Id<Function>);
+    let rows: [(&str, Made); 4] = [
+        ("joined before the part was chosen", || {
+            let (mut s, k) = drawn();
+            relay_part(&mut s, "K-ONE", &[(NO, &["13", "14"])]);
+            let nc = join_nc(&mut s, k);
+            choose(&mut s, k, "K-ONE");
+            (s, k, nc)
+        }),
+        ("joined from the symbol browser", || {
+            let (mut s, k) = drawn();
+            relay_part(&mut s, "K-ONE", &[(NO, &["13", "14"])]);
+            choose(&mut s, k, "K-ONE");
+            draw(&mut s, k, ("13", NO_SYMBOL), 30);
+            let nc = join_nc(&mut s, k);
+            (s, k, nc)
+        }),
+        ("its pins typed", || {
+            let (mut s, k, nc) = two_contacts();
+            type_pins(&mut s, nc);
+            choose(&mut s, k, "K-ONE");
+            (s, k, nc)
+        }),
+        ("a second NO, its pins typed", || {
+            let (mut s, k) = drawn();
+            relay_part(&mut s, "K-NO2", &[(NO, &["13", "14"]), (NO, &["23", "24"])]);
+            relay_part(&mut s, "K-ONE", &[(NO, &["13", "14"])]);
+            choose(&mut s, k, "K-NO2");
+            draw(&mut s, k, ("13", NO_SYMBOL), 30);
+            let second = draw(&mut s, k, ("23", NO_SYMBOL), 40);
+            type_pins(&mut s, second);
+            choose(&mut s, k, "K-ONE");
+            (s, k, second)
+        }),
+    ];
+    for (what, made) in rows {
+        let (mut s, k, contact) = made();
+        assert_eq!(doubled(&s).len(), 1, "{what}: one contact more than the part has");
+        assert!(
+            s.part_lacks_contact(contact.as_uuid()),
+            "{what}: its Devices row has Delete"
+        );
+        delete_symbol(&mut s, contact);
+        assert!(functions(&s, k).iter().all(|f| f.0 != contact), "{what}: gone");
+        assert_eq!(doubled(&s), Vec::<String>::new(), "{what}");
+    }
+}

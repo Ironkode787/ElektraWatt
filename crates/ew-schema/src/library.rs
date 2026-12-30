@@ -1207,6 +1207,14 @@ pub enum ContactKind {
     Unknown(Value),
 }
 
+impl ContactKind {
+    /// Whether this is a contact's kind: normally open, normally closed or change-over.
+    #[must_use]
+    pub fn is_contact(&self) -> bool {
+        matches!(self, ContactKind::No | ContactKind::Nc | ContactKind::Co)
+    }
+}
+
 /// One connection point of a function definition (doc 03 §7).
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 pub struct CpDef {

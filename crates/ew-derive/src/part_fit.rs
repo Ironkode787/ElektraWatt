@@ -21,8 +21,7 @@ use crate::Q;
 use crate::cps::FunctionCps;
 use crate::part_lay;
 use crate::part_pins::{
-    Former, OwnFunction, TakenPiece, formers, own_function, part_pins, piece_owners, pieces_after, pin_names,
-    stands_after,
+    Former, OwnFunction, TakenPiece, formers, own_function, part_pins, pieces_after, pin_names, stands_after,
 };
 use crate::potentials::PotentialPartition;
 use crate::wire_props::WirePropsOf;
@@ -142,7 +141,7 @@ fn pieces_of(
     // Where none had a piece, one that names an entry of the part keeps it. A bare box pairs its pins by name.
     if had.is_empty() {
         let template = &part.function_template;
-        takes = piece_owners(rows.iter().filter_map(|(id, f)| {
+        takes = ew_model::piece_owners(rows.iter().filter_map(|(id, f)| {
             if q.fndefs().get(f.def).is_some_and(|d| d.item.cps.is_empty()) {
                 return None;
             }

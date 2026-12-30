@@ -9,12 +9,12 @@ use std::sync::Arc;
 
 use ew_ids::Id;
 use ew_schema::{
-    Bond, Carrier, Channel, CommittedRoute, Conductor, Conflict, Connection, Device, DeviceLink, Enclosure,
-    ExchangeRecord, ExternalRef, FnRole, ForeignId, Function, FunctionKind, ImportLineage, ImportRun,
-    Junction, Kind, KindRegistry, LayoutSpace, LibDocument, LogicalNet, MacroInstance, Medium, MediumDef,
-    MountingSurface, Page, PageItem, Part, PhysicalNet, Placement, PlcConfigProject, PotentialDef, Project,
-    Record, ReportBlock, Representation, Revision, Section, StructureBox, StructureNode, SurfaceFeature,
-    Waiver,
+    Bond, Carrier, Channel, CommittedRoute, Conductor, Conflict, Connection, ContactKind, Device, DeviceLink,
+    Enclosure, ExchangeRecord, ExternalRef, FnDef, FnRole, ForeignId, Function, FunctionKind, ImportLineage,
+    ImportRun, Junction, Kind, KindRegistry, LayoutSpace, LibDocument, LogicalNet, MacroInstance, Medium,
+    MediumDef, MountingSurface, Page, PageItem, Part, PhysicalNet, Placement, PlcConfigProject, PotentialDef,
+    Project, Record, ReportBlock, Representation, Revision, Section, StructureBox, StructureNode,
+    SurfaceFeature, TemplateFn, Waiver, template_entry_of_function,
 };
 
 use crate::asset::Asset;
@@ -584,12 +584,19 @@ impl Model {
                 if deleted.contains(&fkey) || out.contains(&fkey) {
                     continue;
                 }
-                let pieces =
-                    |p| (self.lib.parts.get(&p)).is_some_and(|c| !c.item.function_template.is_empty());
                 let owned = self.functions.get(f).is_some_and(|f| {
                     let lacked = || {
-                        (f.device.and_then(|d| self.devices.get(&d)))
-                            .is_some_and(|d| part_lacks_contact(d, f, pieces))
+                        (f.device.and_then(|d| self.devices.get(&d))).is_some_and(|d| {
+                            let of_device = (self.idx.functions_by_device.get(&d.id))
+                                .filter_map(|f| self.functions.get(f).map(|f| &**f));
+                            part_lacks_contact(
+                                d,
+                                f,
+                                of_device,
+                                |p| self.lib.parts.get(&p).map(|c| &c.item),
+                                |n| self.lib.fndefs.get(&n).map(|c| &c.item),
+                            )
+                        })
                     };
                     matches!(f.kind, FunctionKind::Ip(_)) || f.role != FnRole::Main && lacked()
                 });
@@ -614,15 +621,83 @@ pub fn left_over(f: &Function) -> bool {
     f.template_entry.is_none() && f.cp_overrides.iter().any(|o| o.by_program)
 }
 
-/// Whether function `f` of `device` is a contact its part has no piece for, such as one kept from an earlier part:
-/// [`left_over`], and the part of its use (the device's own, or its added part) draws pieces, which `pieces` says of a
-/// part copy. A part without pieces says nothing of its contacts, and a device without a part neither.
+/// Whether function `f` of `device` is a contact its part has no piece for: a contact by its definition, whose use (the
+/// device's own parts, or its added part) draws pieces, and which either was kept from another part ([`left_over`]) or
+/// has none: the pin derivation gives it none of its own ([`template_entry_of_function`], one function to a piece:
+/// [`piece_owners`]) and no free contact of its kind stands for it (a change-over for a normally open or closed one). A
+/// part without pieces says nothing of its contacts, and a device without a part neither. `functions` are those of
+/// `device`; `part` and `def` read a part copy and a definition copy.
 #[must_use]
-pub fn part_lacks_contact(device: &Device, f: &Function, pieces: impl Fn(Id<Part>) -> bool) -> bool {
-    let group = f
-        .added
-        .filter(|n| device.parts.iter().any(|u| u.added == Some(*n)));
-    left_over(f) && (device.parts.iter()).any(|u| u.added == group && pieces(u.part.copy))
+pub fn part_lacks_contact<'a>(
+    device: &Device,
+    f: &Function,
+    functions: impl IntoIterator<Item = &'a Function>,
+    part: impl Fn(Id<Part>) -> Option<&'a Part>,
+    def: impl Fn(Id<FnDef>) -> Option<&'a FnDef>,
+) -> bool {
+    let group = |x: &Function| (x.added).filter(|n| device.parts.iter().any(|u| u.added == Some(*n)));
+    let its = group(f);
+    let parts: Vec<(Id<Part>, &Part)> = (device.parts.iter())
+        .filter(|u| u.added == its)
+        .filter_map(|u| part(u.part.copy).map(|p| (u.part.copy, p)))
+        .collect();
+    let Some(kind) = def(f.def).map(|d| &d.contact_kind).filter(|k| k.is_contact()) else {
+        return false;
+    };
+    if parts.iter().all(|(_, p)| p.function_template.is_empty()) {
+        return false;
+    }
+    if left_over(f) {
+        return true;
+    }
+    let entry_def =
+        |t: &TemplateFn| ew_ids::v5::lib_copy_id::<FnDef>(t.fndef.library.as_uuid(), t.fndef.item.as_uuid());
+    let rows: Vec<(Id<Part>, Id<Function>, usize, &Function)> = (functions.into_iter())
+        .filter(|x| group(x) == its)
+        .filter_map(|x| {
+            let uses = parts.iter().map(|&(copy, p)| (copy, its, p));
+            let names = |t: &TemplateFn| entry_def(t) == x.def;
+            let (copy, _, n) = template_entry_of_function(uses, x.added, x.template_entry, names)?;
+            Some((copy, x.id, n, x))
+        })
+        .collect();
+    let mut held: BTreeSet<(Id<Part>, usize)> = BTreeSet::new();
+    for (copy, _) in &parts {
+        let of_copy = rows.iter().filter(|r| r.0 == *copy).map(|r| (r.1, r.2, r.3));
+        for (owner, n) in piece_owners(of_copy) {
+            if owner == f.id {
+                return false;
+            }
+            held.insert((*copy, n));
+        }
+    }
+    !(parts.iter()).any(|(copy, p)| {
+        (p.function_template.iter().enumerate()).any(|(n, t)| {
+            !held.contains(&(*copy, n))
+                && def(entry_def(t))
+                    .is_some_and(|d| d.contact_kind == *kind || d.contact_kind == ContactKind::Co)
+        })
+    })
+}
+
+/// The one function that has each piece, among functions that follow one: of several that follow the same, the one that
+/// names it, then the main one, then the first by ID. The others are contacts beyond the part's. Each row: the function,
+/// the piece it follows, and its record.
+pub fn piece_owners<'a>(
+    rows: impl IntoIterator<Item = (Id<Function>, usize, &'a Function)>,
+) -> BTreeMap<Id<Function>, usize> {
+    let mut rows: Vec<_> = (rows.into_iter())
+        .map(|(f, n, func)| {
+            let names = func.template_entry.map(usize::from) == Some(n);
+            (!names, func.role != FnRole::Main, f, n)
+        })
+        .collect();
+    rows.sort_unstable();
+    let mut taken = BTreeSet::new();
+    (rows.into_iter())
+        .filter(|(.., n)| taken.insert(*n))
+        .map(|(_, _, f, n)| (f, n))
+        .collect()
 }
 
 /// The sort key of a record or library document of a kind without a table: doc 05 §3.3's line order.

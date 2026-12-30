@@ -7,7 +7,7 @@
 //! `part_functions`), so that a part that can stand there prints what the fit judged. A point means a pin of its
 //! function, by its name there or the one the part prints; the part says what is printed. It reads and writes nothing.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use ew_ids::Id;
 use ew_mltext::natural_key;
@@ -202,7 +202,7 @@ pub struct Former {
 }
 
 /// The functions of `device` that have a piece of the part copy `copy`, among its part uses of the added part `group`
-/// (`None`: its own), each piece owned by one function ([`piece_owners`]), in ID order. Each prints here the names it
+/// (`None`: its own), each piece owned by one function ([`ew_model::piece_owners`]), in ID order. Each prints here the names it
 /// goes by ([`pin_names`]).
 pub fn formers(q: &Q, device: Id<ew_schema::Device>, group: Option<u16>, copy: Id<Part>) -> Vec<Former> {
     let Some(dev) = q.devices().get(device) else {
@@ -233,7 +233,7 @@ pub fn formers(q: &Q, device: Id<ew_schema::Device>, group: Option<u16>, copy: I
             (of == copy).then_some((f, n, func))
         })
         .collect();
-    let owners = piece_owners(rows.iter().copied());
+    let owners = ew_model::piece_owners(rows.iter().copied());
     (owners.into_iter())
         .filter_map(|(f, was)| {
             let mut own = own_function(q, f, None)?;
@@ -257,9 +257,17 @@ pub fn formers(q: &Q, device: Id<ew_schema::Device>, group: Option<u16>, copy: I
 
 /// [`ew_model::part_lacks_contact`] for function `f` of `q`'s project.
 pub fn part_lacks_contact(q: &Q, f: &Function) -> bool {
-    let parts = q.parts();
-    let pieces = |p| parts.get(p).is_some_and(|p| !p.item.function_template.is_empty());
-    (f.device.and_then(|d| q.devices().get(d))).is_some_and(|d| ew_model::part_lacks_contact(d, f, pieces))
+    let (devices, functions, parts, fndefs) = (q.devices(), q.functions(), q.parts(), q.fndefs());
+    (f.device.and_then(|d| devices.get(d))).is_some_and(|d| {
+        let of_device = (q.idx().functions_of_device(d.id)).filter_map(|f| functions.get(f).map(|f| &**f));
+        ew_model::part_lacks_contact(
+            d,
+            f,
+            of_device,
+            |p| parts.get(p).map(|c| &c.item),
+            |n| fndefs.get(n).map(|c| &c.item),
+        )
+    })
 }
 
 /// Where each point of the former `f` stands in piece `n` of `new`, by the names it goes by ([`pin_names`]): a name
@@ -463,24 +471,4 @@ fn stand(f: &OwnFunction, part: &Part, n: usize, def: &FnDef) -> TakenPiece {
         whole: bare || pins.iter().all(|(_, to)| to.is_some()),
         pins,
     }
-}
-
-/// The one function that has each piece, among functions that follow one: of several that follow the same, the one that
-/// names it, then the main one, then the first by ID. The others are contacts beyond the part's. Each row: the function,
-/// the piece it follows, and its record.
-pub fn piece_owners<'a>(
-    rows: impl IntoIterator<Item = (Id<Function>, usize, &'a Function)>,
-) -> BTreeMap<Id<Function>, usize> {
-    let mut rows: Vec<_> = (rows.into_iter())
-        .map(|(f, n, func)| {
-            let names = func.template_entry.map(usize::from) == Some(n);
-            (!names, func.role != FnRole::Main, f, n)
-        })
-        .collect();
-    rows.sort_unstable();
-    let mut taken = BTreeSet::new();
-    (rows.into_iter())
-        .filter(|(.., n)| taken.insert(*n))
-        .map(|(_, _, f, n)| (f, n))
-        .collect()
 }

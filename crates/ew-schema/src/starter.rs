@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 use ew_ids::Uuid;
 use ew_mltext::Ident;
 
-use crate::{ContactKind, CpDef, FnDef, InternalLinkDef, KeyedList, PotentialType};
+use crate::{CpDef, FnDef, InternalLinkDef, KeyedList, PotentialType};
 
 /// The ID of the system library `ew-starter`: the `library_id` of every starter document under `content/symbols`,
 /// `content/symbols/qet10`, `content/fndefs` and `content/forms`. A starter item's ID is `v5(LIBRARY, meta.key)`
@@ -244,11 +244,6 @@ fn figure(a: &str, b: &str) -> bool {
     a.chars().last() == b.chars().last()
 }
 
-/// Whether contact kind `kind` is a contact's: normally open, normally closed or change-over.
-fn is_contact(kind: &ContactKind) -> bool {
-    matches!(kind, ContactKind::No | ContactKind::Nc | ContactKind::Co)
-}
-
 /// How the source of an item begins that an import made of an element of another drawing program.
 pub const IMPORTED_SOURCE: &str = "qet.file:";
 
@@ -269,7 +264,7 @@ fn paired(def: &FnDef, function: &FnDef) -> Vec<Option<u16>> {
         .map(|c| if unnamed(c) { "" } else { c.designation.as_str() })
         .collect();
     let pins: Vec<&str> = function.cps.iter().map(|c| c.designation.as_str()).collect();
-    (pins_of(&points, &pins, &[], is_contact(&function.contact_kind)).into_iter())
+    (pins_of(&points, &pins, &[], function.contact_kind.is_contact()).into_iter())
         .map(|k| k.and_then(|k| function.cps.as_slice().get(k)).map(|c| c.idx))
         .collect()
 }
@@ -298,7 +293,7 @@ pub fn filled(def: &FnDef, function: &FnDef, pins: Option<&[Option<u16>]>) -> Fn
             let mut cp = cp.clone();
             let tells = |p: &CpDef| {
                 let (own, pin) = (cp.designation.as_str(), p.designation.as_str());
-                own.eq_ignore_ascii_case(pin) || is_contact(&function.contact_kind) && figure(own, pin)
+                own.eq_ignore_ascii_case(pin) || function.contact_kind.is_contact() && figure(own, pin)
             };
             if unnamed(&cp) || said && pin.is_some_and(|p| !tells(p)) {
                 let number = || Ident::from_input(&(k + 1).to_string()).ok();
