@@ -1439,7 +1439,8 @@ fn a_device_s_pins_take_its_primary_part_s_placement_whatever_the_ids() {
 }
 
 /// A part added to the sample's routed main switch -101Q1 (its body on a rail, its handle in the door) moves none of
-/// its pins: the ways Route laid for its wires still hold, and the added part's functions stand at the body's centre.
+/// its pins: the ways Route laid for its wires still hold, and the added part's pins stand on the body's edges without
+/// moving its own.
 #[test]
 fn a_part_added_to_a_routed_device_moves_none_of_its_pins() {
     let (project, records, lib) = common::sample_records();
@@ -1616,6 +1617,111 @@ fn a_wire_without_own_connections_has_a_read_only_length_row() {
         "expected read-only Length row for wire with empty own(): {length:?}"
     );
     assert!(!length.route.is_editable(), "{length:?}");
-    let note = length.note.as_ref().map(ew_api::Text::english).unwrap_or_default();
+    let note = length
+        .note
+        .as_ref()
+        .map(ew_api::Text::english)
+        .unwrap_or_default();
     assert!(!note.to_ascii_lowercase().contains("enter"), "{note}");
+}
+
+/// A pin whose way to its duct is blocked by another device's footprint lands in `card.without` with
+/// `reason_key() == Some("blocked")` and names the blocking device in both English and Dutch.
+#[test]
+fn a_blocked_pin_reports_the_blocked_reason_on_routes_card() {
+    use ew_schema::Record;
+    let s = common::sample();
+    let q = s.query();
+    let w101_8 = q
+        .get::<ew_derive::WireRecordSet>(())
+        .iter()
+        .find(|r| r.number.as_deref() == Some("101.8"))
+        .cloned()
+        .expect("101.8");
+    // Find -101Q1's end of 101.8 and its pin spot on the mounting plate.
+    let (q1_dev, q1_cp) = w101_8
+        .wire
+        .ends
+        .iter()
+        .find_map(|e| {
+            let d = q.functions().get(e.cp.function)?.device?;
+            (ew_derive::short_tag(&q, d) == "-101Q1").then_some((d, (e.cp.function, e.cp.idx)))
+        })
+        .expect("-101Q1 end of 101.8");
+    let (plate, footprint, spot) = q
+        .idx()
+        .placements_of_device(q1_dev)
+        .find_map(|pl| {
+            let spots = q.get::<ew_derive::layout::PinSpots>(pl);
+            let spots = spots.as_ref().as_ref()?;
+            let s = spots.spot(q1_cp)?.clone();
+            Some((spots.surface, spots.footprint, s))
+        })
+        .expect("-101Q1 pin spot on the plate");
+    let cab = serde_json::to_value(&q.devices().get(q1_dev).expect("-101Q1").structure).expect("structure");
+    drop(q);
+    let (project, mut records, lib) = common::sample_records();
+    records.retain(|r| !matches!(r, Record::CommittedRoute(_)));
+    // Place unparted 20 × 20 mm devices on both sides of the pin along its axis so neither its straight entry nor a
+    // back-across-the-front entry can reach a duct without crossing another device.
+    let sides = [
+        (
+            0x9000_0b01u128,
+            0x9000_0b02u128,
+            98u32,
+            footprint.min().y.0 - 15_000_000,
+        ),
+        (
+            0x9000_0b03u128,
+            0x9000_0b04u128,
+            99u32,
+            footprint.max().y.0 + 15_000_000,
+        ),
+    ];
+    for (dev_n, pl_n, counter, by) in sides {
+        let blocker = Uuid::from_u128(dev_n).to_string();
+        let blocker_pl = Uuid::from_u128(pl_n).to_string();
+        records.push(
+            serde_json::from_value::<Record>(json!({
+                "$k": "device",
+                "id": blocker,
+                "tag": {"letter": "B", "counter": counter},
+                "structure": cab,
+            }))
+            .expect("blocker device"),
+        );
+        records.push(
+            serde_json::from_value::<Record>(json!({
+                "$k": "placement",
+                "id": blocker_pl,
+                "device": blocker,
+                "carrier": {"surface": plate.to_string()},
+                "pose": {"t": [spot.at.x.0, by, 0], "q": [1_000_000_000, 0, 0, 0]},
+            }))
+            .expect("blocker placement"),
+        );
+    }
+    let mut s = common::session_of(project, records, lib);
+    let card = s.cabinet_route("902", false).unwrap().expect("a plan").0;
+    let row = card
+        .without
+        .iter()
+        .find(|w| w.number == "101.8")
+        .unwrap_or_else(|| panic!("101.8 not in card.without: {:?}", card.without));
+    assert_eq!(row.reason_key(), Some("blocked"), "{row:?}");
+    let (_, reason) = row.reason.as_ref().expect("a reason");
+    let en = reason.english();
+    assert!(
+        en.starts_with("another device stands between -101Q1:")
+            && en.ends_with(" and the duct. Move that device or the duct, or enter the length."),
+        "{en}"
+    );
+    let nl = ew_derive::catalogue().text_or_english(reason, "nl-NL");
+    assert!(
+        nl.starts_with("tussen -101Q1:")
+            && nl.ends_with(
+                " en de kabelgoot zit een ander apparaat. Verplaats dat apparaat of de kabelgoot, of voer de lengte in."
+            ),
+        "{nl}"
+    );
 }

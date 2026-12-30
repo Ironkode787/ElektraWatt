@@ -335,6 +335,40 @@ fn pins_stand_on_the_edge_their_part_or_their_drawing_gives_them() {
         panic!("a wire from the block has a way")
     };
     assert_eq!(ducts_of(&way), [id(D1)]);
+
+    // Given a placement of its own on the rail, the added block's pins stand on its own placement's edges and no
+    // longer on K1's, and a wire from it routes from there through the duct.
+    const OWN_PL: u128 = 0x30f1;
+    fx.push(json!({
+        "$k": "placement", "id": uid(OWN_PL), "device": uid(K1),
+        "part": {"copy": uid(PART_K)}, "added": 1,
+        "carrier": {"carrier": uid(R1)}, "pose": pose(mm(260), false),
+    }));
+    let m = fx.build();
+    let q = Q::new(&m);
+    let k1 = q.get::<PinSpots>(id(pl(K1))).as_ref().clone().expect("K1 pins");
+    assert!(
+        k1.spot((id(FITTED), 0)).is_none() && k1.spot((id(FITTED), 1)).is_none(),
+        "K1 no longer carries the own-placed block's pins"
+    );
+    let own = q
+        .get::<PinSpots>(id(OWN_PL))
+        .as_ref()
+        .clone()
+        .expect("block pins");
+    let own_edges = [0, 1].map(|i| {
+        let spot = own.spot((id(FITTED), i)).expect("a pin");
+        (spot.at, spot.out)
+    });
+    assert_eq!(
+        own_edges,
+        [(at(260, 620), (0, 1)), (at(260, 540), (0, -1))],
+        "the block's pins stand on its own placement's edges"
+    );
+    let Planned::Way(way) = planned(&plan(&q, &RouteScope::All), W7) else {
+        panic!("a wire from the own-placed block has a way")
+    };
+    assert_eq!(ducts_of(&way), [id(D1)]);
 }
 
 /// A duct joint by the carriers' IDs: `(a, position along a, b, position along b, length)`.
@@ -1178,19 +1212,31 @@ fn a_wire_without_a_way_is_told_its_own_reason() {
     let mut w3 = (records.iter().find(|r| r.wire.id == id(W3)))
         .expect("W3")
         .clone();
-    let said =
-        |r: &ew_derive::WireRecord| ew_derive::text::no_way(&q, NoWay::Blocked((id(f(K4)), 0)), r).english();
+    let said = |r: &ew_derive::WireRecord| ew_derive::text::no_way(&q, NoWay::Blocked((id(f(K4)), 0)), r);
+    let en = said(&w3).english();
     assert!(
-        said(&w3).starts_with("another device stands between ")
-            && said(&w3).ends_with(" and the duct. Move that device or the duct, or enter the length."),
-        "{}",
-        said(&w3)
+        en.starts_with("another device stands between ")
+            && en.ends_with(" and the duct. Move that device or the duct, or enter the length."),
+        "{en}"
+    );
+    let nl = ew_derive::catalogue().text_or_english(&said(&w3), "nl-NL");
+    assert!(
+        nl.starts_with("tussen ")
+            && nl.ends_with(
+                " en de kabelgoot zit een ander apparaat. Verplaats dat apparaat of de kabelgoot, of voer de lengte in."
+            ),
+        "{nl}"
     );
     w3.wire.own.clear();
+    let en_shared = said(&w3).english();
     assert!(
-        said(&w3).ends_with(" Move that device or the duct."),
-        "{}",
-        said(&w3)
+        en_shared.ends_with(" Move that device or the duct."),
+        "{en_shared}"
+    );
+    let nl_shared = ew_derive::catalogue().text_or_english(&said(&w3), "nl-NL");
+    assert!(
+        nl_shared.ends_with(" Verplaats dat apparaat of de kabelgoot."),
+        "{nl_shared}"
     );
 }
 
