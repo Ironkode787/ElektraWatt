@@ -1725,4 +1725,207 @@ mod tests {
         drop(reopened);
         drop(held);
     }
+
+    /// `Lib::shard_files` matches `Lib::shards` across multiple shards and non-record files sharing a shard prefix,
+    /// and `Registry::resolve` resolves across shards, two libraries holding the same item ID, read-only and
+    /// compiled-in libraries, and shard-generation writes while open.
+    #[test]
+    fn shard_files_matches_shards_and_resolves_across_libraries_and_writes() {
+        use serde_json::json;
+        const ZERO: &str = "sha256:0000000000000000000000000000000000000000000000000000000000000000";
+
+        let mut manifest = LibManifest::new(Uuid::from_u128(1), "test.shards", "Test shards", "CC0-1.0");
+        for path in [
+            "REUSE.toml",
+            "assets/ab.svg",
+            "manufacturers.bak",
+            "manufacturers.jsonl",
+            "manufacturers.5.jsonl",
+            "manufacturers.notes.jsonl",
+            "parts/00.jsonl",
+            "parts/00.2.jsonl",
+            "parts/3f.1.jsonl",
+            "parts/3f.readme.txt",
+            "parts/3f.x.jsonl",
+            "parts/3f0.jsonl",
+            "parts/ff.7.jsonl",
+            "symbols/3f.3.jsonl",
+        ] {
+            manifest.files.insert(path.to_owned(), [0u8; 32]);
+        }
+        let synthetic = Lib {
+            info: LibraryInfo {
+                id: manifest.id,
+                key: manifest.key.clone(),
+                name: manifest.name.clone(),
+                tier: Tier::User,
+                version: manifest.version.clone(),
+                licence: manifest.licence.clone(),
+                writable: true,
+                path: None,
+                generation: manifest.generation,
+                index: IndexState::Fresh,
+                findings: Vec::new(),
+            },
+            manifest: Some(manifest),
+            compiled: None,
+        };
+        let all_shards = synthetic.shards();
+        for key in all_shards.keys().copied().chain([
+            ShardKey {
+                kind: Kind::Part,
+                shard: Some(0x01),
+            },
+            ShardKey {
+                kind: Kind::Symbol,
+                shard: Some(0x00),
+            },
+        ]) {
+            let expected = all_shards.get(&key).cloned().unwrap_or_default();
+            let got: Vec<String> = synthetic.shard_files(key).cloned().collect();
+            assert_eq!(got, expected, "shard {key:?}");
+        }
+
+        let root = ew_testdir::Tmp::new("reg-shard-resolve");
+        let tiers = LibraryTiers {
+            system: vec![root.join("system")],
+            community: root.join("data").join("packs"),
+            company: vec![root.join("company")],
+            user: root.join("data").join("libraries"),
+            cache: root.join("cache"),
+        };
+        let mut reg = Registry::open(&tiers).expect("open registry");
+        let dir_a = tiers.user.join("user-a.ewlib");
+        let dir_b = tiers.company[0].join("company-b.ewlib");
+        let lib_a = reg
+            .create(&dir_a, "user.a", "User A", "CC0-1.0")
+            .expect("create user lib");
+        let lib_b = reg
+            .create(&dir_b, "company.b", "Company B", "CC0-1.0")
+            .expect("create company lib");
+
+        let mfr_id = Uuid::from_u128(0x1000_005e);
+        let item_00 = Uuid::from_u128(0x2000_0000);
+        let item_3f = Uuid::from_u128(0x2000_003f);
+        let item_ff = Uuid::from_u128(0x2000_00ff);
+        let mk_mfr = |lib: Uuid, name: &str| {
+            LibDocument::from_value(json!({
+                "$k": "manufacturer", "id": mfr_id.to_string(), "library_id": lib.to_string(),
+                "item_id": mfr_id.to_string(), "version": "1.0.0", "sha256": ZERO,
+                "key": "ACM", "name": name, "aliases": [],
+            }))
+            .expect("manufacturer")
+        };
+        let mk_part = |lib: Uuid, item: Uuid, version: &str, pn: &str| {
+            LibDocument::from_value(json!({
+                "$k": "part", "id": item.to_string(), "library_id": lib.to_string(),
+                "item_id": item.to_string(), "version": version, "sha256": ZERO,
+                "meta": {"licence": "CC0-1.0", "status": "released"},
+                "kind": "device",
+                "manufacturer": {"library": lib.to_string(), "item": mfr_id.to_string(), "version_req": "^1"},
+                "part_number": pn,
+                "description": pn,
+            }))
+            .expect("part")
+        };
+        let mk_ref = |lib: Uuid, item: Uuid, req: &str| -> LibRef {
+            serde_json::from_value(json!({
+                "library": lib.to_string(), "item": item.to_string(), "version_req": req,
+            }))
+            .expect("libref")
+        };
+        let part_number = |doc: LibDocument| match doc {
+            LibDocument::Part(p) => p.item.part_number.as_str().to_owned(),
+            other => panic!("expected part, got {other:?}"),
+        };
+
+        reg.write(
+            lib_a,
+            &[
+                mk_mfr(lib_a, "Acme A"),
+                mk_part(lib_a, item_00, "1.0.0", "ACM-0000"),
+                mk_part(lib_a, item_3f, "1.0.0", "ACM-003F"),
+                mk_part(lib_a, item_ff, "1.0.0", "ACM-00FF"),
+            ],
+        )
+        .expect("write lib_a");
+        reg.write(
+            lib_b,
+            &[
+                mk_mfr(lib_b, "Acme B"),
+                mk_part(lib_b, item_3f, "1.0.0", "ACM-003F-B"),
+            ],
+        )
+        .expect("write lib_b");
+
+        // Across shards and manufacturers.
+        assert_eq!(
+            part_number(reg.resolve(&mk_ref(lib_a, item_00, "^1")).expect("00")),
+            "ACM-0000"
+        );
+        assert_eq!(
+            part_number(reg.resolve(&mk_ref(lib_a, item_3f, "^1")).expect("3f")),
+            "ACM-003F"
+        );
+        assert_eq!(
+            part_number(reg.resolve(&mk_ref(lib_a, item_ff, "^1")).expect("ff")),
+            "ACM-00FF"
+        );
+        assert!(matches!(
+            reg.resolve(&mk_ref(lib_a, mfr_id, "^1")).expect("mfr"),
+            LibDocument::Manufacturer(m) if serde_json::to_value(&m.item.name).ok() == Some(json!("Acme A"))
+        ));
+        // Same item ID in two libraries resolves each library's own document.
+        assert_eq!(
+            part_number(reg.resolve(&mk_ref(lib_b, item_3f, "^1")).expect("3f in b")),
+            "ACM-003F-B"
+        );
+
+        // A write that advances a shard's generation while open is visible at once.
+        reg.write(lib_a, &[mk_part(lib_a, item_3f, "2.0.0", "ACM-003F-V2")])
+            .expect("upgrade 3f");
+        assert_eq!(
+            part_number(reg.resolve(&mk_ref(lib_a, item_3f, "^2")).expect("3f v2")),
+            "ACM-003F-V2"
+        );
+        assert!(matches!(
+            reg.resolve(&mk_ref(lib_a, item_3f, "=1.0.0")),
+            Err(LibraryError::NotFound)
+        ));
+        reg.remove(lib_a, Kind::Part, &[item_ff]).expect("remove ff");
+        assert!(matches!(
+            reg.resolve(&mk_ref(lib_a, item_ff, "*")),
+            Err(LibraryError::NotFound)
+        ));
+
+        // Compiled-in starter parts and starter libraries.
+        let starter_parts_id = crate::starter_parts_library();
+        let first_starter = reg
+            .documents(starter_parts_id, Kind::Part)
+            .into_iter()
+            .next()
+            .expect("starter parts present");
+        let (_, starter_item_id, _) = identity(&first_starter).expect("starter part identity");
+        assert!(reg.resolve(&mk_ref(starter_parts_id, starter_item_id, "*")).is_ok());
+
+        // Read-only community tier library on disk.
+        let ro_tiers = LibraryTiers {
+            system: vec![],
+            community: tiers.company[0].clone(),
+            company: vec![],
+            user: root.join("empty-user"),
+            cache: root.join("cache-ro"),
+        };
+        let ro = Registry::open(&ro_tiers).expect("open read-only registry");
+        let ro_info = ro
+            .libraries()
+            .into_iter()
+            .find(|l| l.id == lib_b)
+            .expect("community library loaded");
+        assert!(!ro_info.writable);
+        assert_eq!(
+            part_number(ro.resolve(&mk_ref(lib_b, item_3f, "^1")).expect("ro resolve")),
+            "ACM-003F-B"
+        );
+    }
 }
