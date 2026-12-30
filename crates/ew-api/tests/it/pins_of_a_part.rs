@@ -2926,3 +2926,41 @@ fn a_block_numbered_on_is_the_pins_it_prints_under_another() {
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
+
+/// A wired contact left over without a piece (`by_program` pin names `23-24`) is judged by its printed pin `24`, not
+/// stripped back to the part's `14`: a 1-NO part (`13-14` only) is greyed out with `MissingPin { pin: "24" }`, while a
+/// 2-NO part (`13-14`, `23-24`) stands, both for the device's own part and for an added block.
+#[test]
+fn a_leftover_wired_contact_is_not_stripped_to_another_pieces_pin_in_the_dialog() {
+    const N13: Contact = (NO, &["13", "14"]);
+    const N23: Contact = (NO, &["23", "24"]);
+    for on in [On::Own, On::Block] {
+        let row = Row {
+            case: 4,
+            old: &[N13, N23],
+            shown: &[(0, true), (1, true)],
+            new: &[],
+            by: &[],
+        };
+        let (mut s, k) = shown_relay(&row, on);
+        let (was, one, one_b, two_b) = match on {
+            On::Own => ("K-OLD", "K-1NO", "K-1NO-B", "K-2NO-B"),
+            On::Block => ("BLK-OLD", "BLK-1NO", "BLK-1NO-B", "BLK-2NO-B"),
+        };
+        contacts_part(&mut s, on, one, &[N13]);
+        contacts_part(&mut s, on, one_b, &[N13]);
+        contacts_part(&mut s, on, two_b, &[N13, N23]);
+        let cmd = pick(&s, &[k], replacing(&s, k, on, was), one);
+        run(&mut s, &cmd);
+        let target = PartTarget::Devices {
+            devices: vec![k.as_uuid()],
+            mode: replacing(&s, k, on, one),
+        };
+        let refused = offered(&s, &target, one_b).expect_err("1-NO part lacks wired leftover pin 24");
+        assert!(
+            refused.contains("MissingPin { pin: \"24\" }"),
+            "{on:?}: {refused}"
+        );
+        assert_eq!(offered(&s, &target, two_b), Ok(()), "{on:?}: 2-NO part fits");
+    }
+}

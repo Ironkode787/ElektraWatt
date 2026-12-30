@@ -21,7 +21,7 @@ use crate::Q;
 use crate::cps::FunctionCps;
 use crate::part_lay;
 use crate::part_pins::{
-    Former, OwnFunction, TakenPiece, formers, own_function, part_pins, piece_owners, pieces_after,
+    Former, OwnFunction, TakenPiece, formers, own_function, part_pins, piece_owners, pieces_after, pin_names,
     stands_after,
 };
 use crate::potentials::PotentialPartition;
@@ -166,7 +166,10 @@ fn judged<'p>(
     if let Some(to) = piece.and_then(Option::as_ref).and_then(|t| t.pin(cp.idx)) {
         return to.map_or(Judged::Missing, |(_, pin)| at(pin));
     }
-    let name = crate::base_cp_designation(q, f, cp.idx).unwrap_or_else(|| cp.designation.clone());
+    let name = pin_names(q, f, cp.idx)
+        .into_iter()
+        .next()
+        .unwrap_or_else(|| cp.designation.clone());
     let key = natural_key(&name);
     if let Some(named) = (part.cp_pattern.iter()).find(|d| natural_key(d.designation.as_str()) == key) {
         return Judged::Pin(named);
