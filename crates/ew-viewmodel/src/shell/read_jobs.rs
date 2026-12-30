@@ -51,11 +51,14 @@ impl std::fmt::Debug for ReadJob {
 
 impl Whole {
     /// Runs `read` (the file `name` read and parsed off the window's thread) as a job of the Jobs pane; its end runs
-    /// the [`Finish`] it hands back (see the module documentation). A script and a headless run wait for it.
+    /// the [`Finish`] it hands back (see the module documentation). A script and a headless run wait for it. `read` is
+    /// handed the job's checkpoint, which an entry's Cancel fails, to ask between the parts of its work.
     pub(crate) fn start_read(
         &mut self,
         name: &str,
-        read: impl FnOnce(&JobCtl) -> Result<Finish, JobError> + Send + 'static,
+        read: impl FnOnce(&dyn Fn(&'static str) -> Result<(), JobError>) -> Result<Finish, JobError>
+        + Send
+        + 'static,
     ) -> Outcome {
         let options = JobOptions {
             name: JobKind::Read.word().to_owned(),
@@ -78,7 +81,7 @@ impl Whole {
                 // A test fault (a debug build only): the body panics, as a reader's panic would end it.
                 hooks.fault("read");
                 stop("read")?;
-                let finish = read(ctl)?;
+                let finish = read(&stop)?;
                 stop("parsed")?;
                 Ok(finish)
             }

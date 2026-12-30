@@ -418,7 +418,7 @@ impl Area<State> {
         let terms_seen = self.import.edz_terms;
         let config_dir = self.config.config_dir.clone();
         let name = file.clone();
-        self.start_read(&file, move |_| {
+        self.start_read(&file, move |stop| {
             let notice = |name: String, asked: &mut Vec<String>| {
                 let path = if asked.is_empty() {
                     String::new()
@@ -445,10 +445,12 @@ impl Area<State> {
                     let read = eplan::fndef_map(config_dir.as_deref())
                         .map_err(|e| e.said(strings::rule_language()))
                         .and_then(|fndefs| {
+                            // The files one at a time: a cancelled job reads no further, and its end drops what it has.
+                            let files = || paths.iter().take_while(|_| stop("file").is_ok());
                             let set = at
-                                .read_eplan_files(&paths, &alone, &fndefs)
+                                .read_eplan_files(files(), &alone, &fndefs)
                                 .map_err(|e| e.said(strings::rule_language()))?;
-                            let held = project.and_then(|p| p.run_files(&paths, &fndefs).ok());
+                            let held = project.and_then(|p| p.run_files(files(), &fndefs).ok());
                             let read = Read::Several(paths, alone, set);
                             Ok(EplanRead { read, held, fndefs })
                         });

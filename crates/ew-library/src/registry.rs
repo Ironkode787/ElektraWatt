@@ -3,6 +3,7 @@
 
 //! [`Registry`]: the opened tiers, the one resolver and the search index (§7).
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -1334,7 +1335,7 @@ impl Registry {
         }
         // Resolve every document asset named by incoming parts that the target library lacks: first from `provided`,
         // else from any installed library (`Registry::document`).
-        let mut new_asset_files: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+        let mut new_asset_files: BTreeMap<String, Cow<'_, [u8]>> = BTreeMap::new();
         for (sha, asset_ref) in needed_assets {
             let rel = asset_ref.path();
             if base.files.get(&rel) == Some(&sha.0) {
@@ -1348,7 +1349,7 @@ impl Registry {
                         asset_ref.format.name()
                     ))));
                 }
-                new_asset_files.insert(rel, bytes.to_vec());
+                new_asset_files.insert(rel, Cow::Borrowed(*bytes));
             } else {
                 match self.document(sha) {
                     Ok((fmt, bytes)) => {
@@ -1359,7 +1360,7 @@ impl Registry {
                                 asset_ref.format.name()
                             ))));
                         }
-                        new_asset_files.insert(rel, bytes);
+                        new_asset_files.insert(rel, Cow::Owned(bytes));
                     }
                     Err(LibraryError::NotFound) => {}
                     Err(e) => return Err(e),

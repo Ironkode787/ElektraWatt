@@ -597,16 +597,28 @@ impl SetTarget {
     }
 
     /// Reads several EPLAN parts files against this part of the registry, their parts together
-    /// ([`crate::eplan::FilesRead`]); `alone` as there.
+    /// ([`crate::eplan::FilesRead`]), for a set to show: no document's bytes come with it. `alone` as there; `paths` is
+    /// taken one file at a time, so that a caller can end it between two.
     ///
     /// # Errors
     ///
     /// [`crate::import::Refusal`] where placing the parts panicked.
-    pub fn read_eplan_files(
+    pub fn read_eplan_files<'p>(
         &self,
-        paths: &[PathBuf],
+        paths: impl IntoIterator<Item = &'p PathBuf>,
         alone: &[String],
         fndefs: &FndefMap,
+    ) -> Result<FilesRead, crate::import::Refusal> {
+        self.files_read(paths, alone, fndefs, false)
+    }
+
+    /// [`Self::read_eplan_files`], with the documents' bytes where `keep`.
+    fn files_read<'p>(
+        &self,
+        paths: impl IntoIterator<Item = &'p PathBuf>,
+        alone: &[String],
+        fndefs: &FndefMap,
+        keep: bool,
     ) -> Result<FilesRead, crate::import::Refusal> {
         let held = |item| self.held.get(&item).cloned();
         let target = self.target(&held, Limits::default());
@@ -617,6 +629,7 @@ impl SetTarget {
             &self.master,
             &target,
             &self.functions.lay(Word::File),
+            keep,
         )
     }
 }
@@ -1249,10 +1262,8 @@ impl Session {
         (host, likes): (&[HostRow], &[String]),
         source: SetSource,
     ) -> PartsSet {
-        if matches!(source, SetSource::EplanFiles { .. }) {
-            // Read again at Save: the documents of hundreds of files are not held while the set shows.
-            import.files.clear();
-        }
+        // Read again at Save: no document's bytes are held while the set shows.
+        import.files.clear();
         let reg = self.libraries();
         let q = self.query();
         let makers: BTreeMap<(Uuid, Uuid), String> = manufacturer_master(reg)
@@ -1423,7 +1434,7 @@ impl Session {
         let lib = crate::eplan::user_parts_library(self.libraries_mut(), &ids)?;
         let at = SetTarget::of(self.libraries());
         let mut source = set.source.clone();
-        let (import, host, likes) = match &mut source {
+        let (mut import, host, likes) = match &mut source {
             SetSource::Table { input, map } => self.read_table(&at, input, map)?,
             SetSource::Eplan { input, fndefs } => (
                 at.read_eplan(input, fndefs).map_err(CatalogError::from)?,
@@ -1437,17 +1448,20 @@ impl Session {
                 gave,
             } => {
                 let read = at
-                    .read_eplan_files(paths, alone, fndefs)
+                    .files_read(paths.iter(), alone, fndefs, true)
                     .map_err(CatalogError::from)?;
                 *gave = read.files;
                 (read.import, Vec::new(), Vec::new())
             }
         };
+        // The documents' bytes go on to the write as they were read, past the set.
+        let files = std::mem::take(&mut import.files);
         // What he looked at is what is written: where My parts changed since, the rows are judged anew and shown.
-        let fresh = self.set_of(&set.file, import.clone(), (&host, &likes), source);
+        let fresh = self.set_of(&set.file, import, (&host, &likes), source);
         if !fresh.judged_as(set) {
             return Err(SetSaveError::Changed(Box::new(fresh)));
         }
+        let import = &fresh.import;
         let written: Vec<Uuid> = (import.rows.iter().zip(&fresh.rows))
             .filter(|(_, r)| matches!(r.status, SetStatus::New | SetStatus::Changed))
             .filter_map(|(r, _)| r.item)
@@ -1479,7 +1493,7 @@ impl Session {
             .collect();
         let (new, changed, ..) = fresh.counts();
         if !docs.is_empty() {
-            crate::catalog::write_parts(self.libraries_mut(), lib, &docs, &import.files)
+            crate::catalog::write_parts(self.libraries_mut(), lib, &docs, &files)
                 .map_err(|e| SetSaveError::Catalog(CatalogError::Library(e)))?;
         }
         Ok((new, changed))

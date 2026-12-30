@@ -296,18 +296,20 @@ pub enum FileGave {
 
 /// Reads each file of `paths` as [`parts_import`] reads one and places the parts of all of them together. A file that
 /// cannot be read is said with why and the others are read; `alone` are the names of the chosen files of another kind,
-/// said as not read.
+/// said as not read. `paths` is taken one file at a time, so that a caller can end it between two. The documents'
+/// bytes come with the import only where `keep`, for a library to be written.
 ///
 /// # Errors
 ///
 /// [`crate::import::Refusal`] where placing the parts panicked.
-pub(crate) fn parts_import_files(
-    paths: &[PathBuf],
+pub(crate) fn parts_import_files<'p>(
+    paths: impl IntoIterator<Item = &'p PathBuf>,
     alone: &[String],
     fndefs: &FndefMap,
     master: &[LibCopy<Manufacturer>],
     target: &CatalogTarget<'_>,
     lay: &crate::catalog::Lay<'_>,
+    keep: bool,
 ) -> Result<FilesRead, crate::import::Refusal> {
     use ew_checks::rules::imp;
     let mut not_read: Vec<FileGave> = (alone.iter())
@@ -354,7 +356,9 @@ pub(crate) fn parts_import_files(
             left_out,
         });
         all.drafts.append(&mut read.drafts);
-        all.files.append(&mut read.files);
+        if keep {
+            all.files.append(&mut read.files);
+        }
         all.entries.append(&mut read.entries);
         for (code, n) in read.suppressed {
             *all.suppressed.entry(code).or_default() += n;
@@ -690,17 +694,22 @@ impl EplanPartsRead {
             let lay = crate::part_store::Functions::default();
             parts_import(input, fndefs, &self.master, &target, &lay.lay(Word::File))
         })
+        // A project takes no document file, so none is held for it.
+        .map(|mut import| {
+            import.files.clear();
+            import
+        })
     }
 
     /// Reads the files `paths` as [`EplanPartsRead::run`] reads one, their parts together; a file that does not read
-    /// is left out.
+    /// is left out. `paths` is taken one file at a time.
     ///
     /// # Errors
     ///
     /// [`crate::import::Refusal`] where placing the parts panicked.
-    pub fn run_files(
+    pub fn run_files<'p>(
         &self,
-        paths: &[PathBuf],
+        paths: impl IntoIterator<Item = &'p PathBuf>,
         fndefs: &FndefMap,
     ) -> Result<PartsImport, crate::import::Refusal> {
         let none = |_: Uuid| None;
@@ -712,6 +721,7 @@ impl EplanPartsRead {
             &self.master,
             &self.target(&none),
             &lay.lay(Word::File),
+            false,
         )
         .map(|read| read.import)
     }

@@ -73,6 +73,32 @@ fn an_edz_is_read_as_a_job_with_cancel_and_its_dialog_opens_at_its_end() {
     s.shutdown();
 }
 
+/// Several files chosen at once are read one by one, and the job's Cancel ends the read between two of them.
+#[test]
+fn a_read_of_several_files_is_cancelled_between_two_of_them() {
+    let tmp = Tmp::new("read-job-several");
+    let config = tmp.config().with_libraries(Some(library_tiers(&tmp.0)));
+    let mut s = ShellModel::new(Mode::Gui, config);
+    let project = tmp.sample_copy();
+    copy_dir(Path::new(SAMPLE), &project);
+    done(&mut s, "file.open", json!({"dir": project.to_string_lossy()}));
+    let gate = ew_viewmodel::ew_api::ew_jobs::Gate::new();
+    gate.hold("file");
+    s.set_job_gate_for_tests(Some(gate.clone()));
+    done(&mut s, "parts.import", json!({"paths": [EDZ, EDZ], "terms": true}));
+    // The first file read, the second not yet.
+    gate.wait_reached("file");
+    gate.release();
+    gate.wait_reached("file");
+    done(&mut s, "jobs.cancel", json!({}));
+    gate.open();
+    s.wait_jobs();
+    assert!(s.import_set().is_none(), "nothing read");
+    let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
+    assert_eq!(toast, "The import of 2 files was cancelled. Nothing was imported.");
+    s.shutdown();
+}
+
 /// A report import makes a new project at its read's end and closes the open one, and the window answers while the
 /// file is read: an edit made meanwhile is not thrown away unasked. The question comes again at the end, and
 /// its Cancel keeps the project with the edit and says the report was not imported.
