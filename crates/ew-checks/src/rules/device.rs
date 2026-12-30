@@ -498,8 +498,9 @@ fn contacts_by_pins(
 /// definitions' `contact_kind`) exceed, or differ in kind from, the contacts of the device's parts
 /// ([`ew_derive::part_contacts`]: its pieces; FR-CHK-036, STD XR-02). Every contact function of the device
 /// counts, the main one included, since each uses a contact of the part; a part's change-over contact serves a normally
-/// open or closed one. The contacts of every part use add up (an auxiliary contact block is a part use of the device); a device whose parts give no contact is not judged. One finding per device: target the device,
-/// discriminator `contacts`.
+/// open or closed one. The contacts of every part use add up (an auxiliary contact block is a part use of the device); a
+/// device whose parts give no contact is not judged, nor are the counts of one with a part whose type is not known yet
+/// (`part.placeholder`). One finding per device: target the device, discriminator `contacts`.
 ///
 /// Where the numbers fit, or no part gives any, two contact functions that print the same pins are one contact drawn
 /// twice, so that a wire at the one is listed at the other: one finding per set of pins, targets the device and the
@@ -528,12 +529,15 @@ impl Rule for ContactsExceedPart {
         let parts = q.parts();
         let mut have = ContactCount::default();
         let mut has_data = false;
+        // A part whose type is not known yet, an added block as the device's own, has no count to compare with.
+        let mut waits = false;
         for u in &d.parts {
             let Some(p) = parts.get(u.part.copy) else {
                 continue;
             };
             let contacts = ew_derive::part_contacts(q, &p.item);
             if contacts.is_empty() {
+                waits |= p.item.is_placeholder();
                 continue;
             }
             has_data = true;
@@ -551,7 +555,7 @@ impl Rule for ContactsExceedPart {
             need.add(&def.item.contact_kind, 1);
         }
         let tag = full_tag(q, device, ew_derive::text::record_name(ew_schema::Kind::Device));
-        if !has_data || have.holds(need) {
+        if waits || !has_data || have.holds(need) {
             let at_pins = |form: &'static str, (pins, functions): (Vec<String>, Vec<Id<Function>>)| {
                 let count = functions.len().to_string();
                 let targets = std::iter::once(Target::new(Kind::Device, device))

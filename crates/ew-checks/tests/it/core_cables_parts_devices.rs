@@ -935,6 +935,35 @@ fn core045_an_added_part_made_in_parts_gives_its_templates_contacts() {
     );
 }
 
+/// EW-CORE-045: a part set to Type not known yet, an added block or the device's own, has no count to compare with: the
+/// counts wait for its type. A contact printed twice is named all the same.
+#[test]
+fn core045_waits_for_a_part_whose_type_is_not_known_yet() {
+    let with_block = |unknown: u128, functions: &[&str]| {
+        let mut fx = contacts_fx(&["no"], functions);
+        let entries = pieces(&mut fx, &["no", "nc"]);
+        fx.part(0x7101, "OWN-AUX-NO-NC", &json!({"function_template": entries}));
+        fx.part(0x7102, "TBD", &json!({"description": "Aux block"}));
+        let own = if unknown == 0x7100 { 0x7102 } else { 0x7100 };
+        let block = if unknown == 0x7101 { 0x7102 } else { 0x7101 };
+        fx.with_parts(0x301, &[own, block]);
+        fx.rec_mut(&us(0x301))["parts"][1]["added"] = json!(1);
+        fx
+    };
+    let drawn = ["no", "no", "no", "no"];
+    for (case, unknown) in [("the added block", 0x7101), ("the own part", 0x7100)] {
+        let f = findings_of(&with_block(unknown, &drawn).build(), "EW-CORE-045");
+        assert!(f.is_empty(), "{case}: {f:#?}");
+        let mut twice = with_block(unknown, &drawn);
+        twice.rec_mut(&us(0x1102))["cp_overrides"] = twice.rec_mut(&us(0x1101))["cp_overrides"].clone();
+        let f = findings_of(&twice.build(), "EW-CORE-045");
+        assert!(
+            f.len() == 1 && f[0].discriminator == "pins:11,12",
+            "{case}: {f:#?}"
+        );
+    }
+}
+
 /// EW-CORE-045: a contact kept from another part, that the parts of the device have none for, is named by its pins
 /// where the counts fit or no part gives contacts. A part without pieces says nothing of its contacts, nor does a
 /// device without a part.

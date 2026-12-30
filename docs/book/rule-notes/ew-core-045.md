@@ -3,7 +3,8 @@
 A device whose contact functions (normally open, normally closed, change-over) exceed, or differ in kind from, the
 contacts of its parts. Every contact function counts, the main one included; a change-over contact serves a normally
 open or closed one; the contacts of every part of the device add up. A part's contacts are
-its pieces, as its sheet in Parts shows them. A device whose parts give no contact is not judged. One finding per
+its pieces, as its sheet in Parts shows them. A device whose parts give no contact is not judged, and the number of
+contacts is not judged while a part of it, its own or an added block, is set to Type not known yet. One finding per
 device.
 
 Where the number of contacts fits, or no part gives any, two contacts of one device that print the same pins, such as
