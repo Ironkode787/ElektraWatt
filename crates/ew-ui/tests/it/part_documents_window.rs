@@ -244,7 +244,10 @@ fn a_zoom_from_the_strip_keeps_the_page_in_view() {
         after(&mut h);
         assert_eq!(on_page(&h), Some(3), "after {button}");
         let sheet = sheets(&h)[0];
-        assert!((sheet.top() - top).abs() < 2.0, "{button}: {sheet:?} against {top}");
+        assert!(
+            (sheet.top() - top).abs() < 2.0,
+            "{button}: {sheet:?} against {top}"
+        );
     }
     // A page smaller than the reader leaves room over the last one, which stays the page on: and comes back to the top.
     dispatch(&mut h, "document.zoom", json!({"percent": 67}));
@@ -300,7 +303,9 @@ fn a_zoomed_page_is_dragged_sideways_and_up_and_down() {
     h.event(button(from, true));
     h.step();
     for k in 1..=10u8 {
-        h.event(egui::Event::PointerMoved(from + (to - from) * (f32::from(k) / 10.0)));
+        h.event(egui::Event::PointerMoved(
+            from + (to - from) * (f32::from(k) / 10.0),
+        ));
         h.step();
     }
     h.event(button(to, false));
@@ -346,7 +351,10 @@ fn ctrl_wheel_moves_between_the_smallest_and_the_largest_zoom_without_a_jump() {
     h.get_by_role_and_label(egui::Role::Button, "Smaller").click();
     after(&mut h);
     let smallest = shown(&h).0;
-    assert!(smallest < largest && no_smaller(&h), "{smallest} against {largest}");
+    assert!(
+        smallest < largest && no_smaller(&h),
+        "{smallest} against {largest}"
+    );
     ctrl_wheel(&mut h, 1.0);
     let one = shown(&h).0;
     assert!(one > smallest && one < largest, "{one}: {smallest} to {largest}");
@@ -356,7 +364,10 @@ fn ctrl_wheel_moves_between_the_smallest_and_the_largest_zoom_without_a_jump() {
     assert_eq!(shown(&h).0, largest);
     ctrl_wheel(&mut h, -1.0);
     let down = shown(&h).0;
-    assert!(down > smallest && down < largest, "{down}: {smallest} to {largest}");
+    assert!(
+        down > smallest && down < largest,
+        "{down}: {smallest} to {largest}"
+    );
     h.state_mut().shell_mut().shutdown();
 }
 
@@ -394,7 +405,11 @@ fn a_field_in_use_has_escape_and_the_page_keys_before_the_document() {
     assert_eq!(on_page(&h), Some(0), "the document stays open, on its page");
     assert_eq!(value(&h).as_deref(), Some("1"));
     assert!(!h.ctx.text_edit_focused(), "the field is left");
-    assert!(h.query_all_by_label_contains("No document is open").next().is_none());
+    assert!(
+        h.query_all_by_label_contains("No document is open")
+            .next()
+            .is_none()
+    );
     // Left without typing, the Page field turns nothing: a page scrolled down in stays where it is.
     h.hover_at(egui::pos2(1400.0, 600.0));
     h.event(egui::Event::MouseWheel {
@@ -442,7 +457,11 @@ fn a_field_in_use_has_escape_and_the_page_keys_before_the_document() {
     settle(&mut h);
     assert_eq!(on_page(&h), None);
     assert!(h.state().shell().parts_place().is_some_and(|p| p.sheet.is_some()));
-    assert!(h.query_all_by_label_contains("No document is open").next().is_none());
+    assert!(
+        h.query_all_by_label_contains("No document is open")
+            .next()
+            .is_none()
+    );
     h.state_mut().shell_mut().shutdown();
 }
 

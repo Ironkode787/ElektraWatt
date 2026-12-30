@@ -2108,7 +2108,12 @@ impl Wizard {
     /// still being typed (field, text), stands in for its value where the page follows the typing
     /// ([`previewed_while_typed`]); a text the field refuses, half typed or wrong, leaves the page as it was. `None`
     /// for `sample` means there is no sample project.
-    pub(crate) fn ensure_preview(&mut self, sample: Option<&Path>, app_version: &str, typed: Option<(&str, &str)>) {
+    pub(crate) fn ensure_preview(
+        &mut self,
+        sample: Option<&Path>,
+        app_version: &str,
+        typed: Option<(&str, &str)>,
+    ) {
         let mut draft = Cow::Borrowed(&self.draft);
         if let Some((field, text)) = typed.filter(|(f, _)| previewed_while_typed(f))
             && draft.to_mut().set(field, text).is_err()
