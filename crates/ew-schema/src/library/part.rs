@@ -120,24 +120,34 @@ pub struct Part {
     pub extra: Extra,
 }
 
-/// Whether `text` is a web address this program accepts (doc 07 §2.5, §3.6): starts with `http://` or
-/// `https://`, names a host after it, and contains no white space, control character or backslash (which the
-/// system that opens an address may read as a path or a share).
+/// Why `text` is no web address this program accepts (doc 07 §2.5, §3.6), `None` for one it accepts: `http://` or
+/// `https://`, then an authority that names a host and no user or password, and nowhere white space, a control
+/// character or a backslash (which the system that opens an address may read as a path or a share).
 ///
 /// Checked when a part is written and again before an address is opened; not checked when reading a persisted
 /// record, so a library holding another address still opens.
-pub fn is_web_address(text: &str) -> bool {
+pub fn web_address_cause(text: &str) -> Option<ValueCause> {
     let Some(rest) = text
         .strip_prefix("https://")
         .or_else(|| text.strip_prefix("http://"))
     else {
-        return false;
+        return Some(ValueCause::WebAddress);
     };
-    !rest.is_empty()
-        && !rest.starts_with(['/', '?', '#'])
-        && !rest
-            .chars()
-            .any(|c| c == '\\' || c.is_whitespace() || c.is_control())
+    // The authority names the server, up to the path, the query or the fragment. An `@` in it sends a name and a
+    // password along, or shows one site and opens another.
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    if authority.contains('@') {
+        return Some(ValueCause::WebAddressUser);
+    }
+    let bad = authority.is_empty()
+        || authority.starts_with(':')
+        || (rest.chars()).any(|c| c == '\\' || c.is_whitespace() || c.is_control());
+    bad.then_some(ValueCause::WebAddress)
+}
+
+/// Whether `text` is a web address this program accepts ([`web_address_cause`]).
+pub fn is_web_address(text: &str) -> bool {
+    web_address_cause(text).is_none()
 }
 
 /// One document attached to a part ([`Part::documents`], doc 07 §2.5, §3.6): a title, a kind, and either a file

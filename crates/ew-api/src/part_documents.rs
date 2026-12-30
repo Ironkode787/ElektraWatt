@@ -11,7 +11,8 @@ use std::sync::Arc;
 
 use ew_ids::Uuid;
 use ew_schema::{
-    AssetFormat, AssetRef, DocumentKind, Extra, LibDocument, PartDocument, Sha256, is_web_address,
+    AssetFormat, AssetRef, DocumentKind, Extra, LibDocument, PartDocument, Sha256, ValueCause,
+    is_web_address, web_address_cause,
 };
 
 use crate::library::{DocumentError, DocumentFile, LibraryError};
@@ -82,10 +83,17 @@ pub fn document_kinds() -> Vec<String> {
     crate::part_editor::enum_words::<DocumentKind>()
 }
 
-/// The sentence that refuses `url`, a web address the program does not open ([`ew_schema::is_web_address`]); `None`
-/// for one it opens.
+/// The sentence that refuses `url`, a web address the program does not open; `None` for one it opens.
 pub fn web_address_refusal(url: &str) -> Option<crate::Text> {
-    (!is_web_address(url)).then(|| crate::keyed(key!("error-part-document-scheme"), Vec::new()))
+    address_words(url).map(|key| crate::keyed(key, Vec::new()))
+}
+
+/// The key of what is said of `url` where [`ew_schema::web_address_cause`] refuses it.
+fn address_words(url: &str) -> Option<&'static str> {
+    web_address_cause(url).map(|cause| match cause {
+        ValueCause::WebAddressUser => key!("error-part-document-user"),
+        _ => key!("error-part-document-scheme"),
+    })
 }
 
 /// Why a file cannot be added to a sheet's Documents.
@@ -196,10 +204,9 @@ fn untitled(row: usize) -> DraftMessage {
 
 /// What is said of the address `typed` of row `row`, which the program does not open.
 fn refused_address(row: usize, typed: &str) -> DraftMessage {
-    let why = if typed.is_empty() {
-        key!("error-part-document-address")
-    } else {
-        key!("error-part-document-scheme")
+    let why = match address_words(typed) {
+        Some(words) if !typed.is_empty() => words,
+        _ => key!("error-part-document-address"),
     };
     message(&format!("documents[{row}].url"), why, &[])
 }

@@ -144,9 +144,11 @@ pub enum ValueCause {
     NotADocument,
     /// A part document that has neither `file` nor `url`, or has both.
     DocumentSource,
-    /// A part document web address that does not start with `http://` or `https://` with a non-empty body and
-    /// no white space or control character.
+    /// A part document web address that does not start with `http://` or `https://` and name a host, or holds white
+    /// space, a control character or a backslash.
     WebAddress,
+    /// A part document web address with a user name or password before its host.
+    WebAddressUser,
 }
 
 thread_local! {
@@ -201,6 +203,9 @@ impl fmt::Display for ValueCause {
                 f.write_str("a document needs either a file or a web address, not both")
             }
             ValueCause::WebAddress => f.write_str("a web address starts with http:// or https://"),
+            ValueCause::WebAddressUser => {
+                f.write_str("a web address here has no user name or password in it")
+            }
         }
     }
 }

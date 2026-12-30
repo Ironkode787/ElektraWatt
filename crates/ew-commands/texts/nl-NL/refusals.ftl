@@ -224,6 +224,7 @@ refusal-schema-not-a-pin-map = hier wordt een aansluitpatroon of een lijst van a
 refusal-schema-not-a-document = een bibliotheekdocument moet een object zijn
 refusal-schema-document-source = een document heeft een bestand of een webadres nodig, niet beide
 refusal-schema-web-address = een webadres begint met http:// of https://
+refusal-schema-web-address-user = een webadres bevat hier geen gebruikersnaam of wachtwoord
 refusal-schema-company-code-iec = de bedrijfskleurcode “{ $p0 }” is een IEC 60757-code
 refusal-words-pointer = { $p0 }
 refusal-words-connection = { $p0 } → { $p1 }

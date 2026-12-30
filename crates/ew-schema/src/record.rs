@@ -744,7 +744,7 @@ impl LibDocument {
     }
 
     /// Checks that the document's serialisation has no repeated member name, that every part document carries
-    /// exactly one of `file` and `url`, and that every `url` is a valid web address ([`crate::is_web_address`]);
+    /// exactly one of `file` and `url`, and that every `url` is a valid web address ([`crate::web_address_cause`]);
     /// see [`Record::validate`].
     pub fn validate(&self) -> Result<(), SchemaError> {
         validate_written(self)?;
@@ -756,12 +756,10 @@ impl LibDocument {
                         cause: crate::Cause::Value(crate::ValueCause::DocumentSource),
                     });
                 }
-                if let Some(url) = &doc.url
-                    && !crate::is_web_address(url)
-                {
+                if let Some(cause) = doc.url.as_deref().and_then(crate::web_address_cause) {
                     return Err(SchemaError::Cause {
                         path: format!("/documents/{i}/url"),
-                        cause: crate::Cause::Value(crate::ValueCause::WebAddress),
+                        cause: crate::Cause::Value(cause),
                     });
                 }
             }

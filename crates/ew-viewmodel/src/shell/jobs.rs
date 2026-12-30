@@ -485,7 +485,8 @@ impl Frame {
     }
 
     /// Asks the window to open the web address `url` in the system's browser: a document of a part, and only an `http`
-    /// or `https` address with a host, whatever the file that holds it says ([`ew_api::web_address_refusal`]).
+    /// or `https` address with a host and no user name, whatever the file that holds it says
+    /// ([`ew_api::web_address_refusal`]).
     pub(super) fn open_address(&mut self, url: String) -> Outcome {
         if let Some(reason) = ew_api::web_address_refusal(&url) {
             return Outcome::Refused { reason };

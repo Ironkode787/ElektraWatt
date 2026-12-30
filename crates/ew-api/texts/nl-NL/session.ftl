@@ -548,6 +548,7 @@ error-part-no-my-parts = Het artikel kan niet worden opgeslagen, omdat er geen p
 error-part-document-title = Geef dit document een titel.
 error-part-document-address = Typ het webadres van dit document, of verwijder het.
 error-part-document-scheme = Een webadres begint met http:// of https://.
+error-part-document-user = Een webadres bevat hier geen gebruikersnaam of wachtwoord.
 error-part-document-no-my-parts = Mijn artikelen kan hier niet worden gemaakt, dus de bestanden van dit artikel kunnen niet worden bewaard. Verwijder ze om het artikel in dit project op te slaan.
 error-part-keep-no-my-parts = Mijn artikelen kan hier niet worden gemaakt, omdat dit venster er geen map voor heeft. Het artikel blijft in dit project.
 error-part-other-version-held = Dit project bevat versie { $p1 } van { $p0 }, en de bibliotheek heeft { $p2 }. Werk het eerst bij vanuit de navigator Bibliotheken en sla daarna opnieuw op.

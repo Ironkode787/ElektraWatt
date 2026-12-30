@@ -816,6 +816,23 @@ fn web_address_schema_agrees_with_the_check() {
         ("https://example.invalid:8443/a?b=1#c", true),
         ("http://[::1]/a", true),
         ("https://bücher.example.invalid/é", true),
+        ("http://[::1]", true),
+        ("http://[::1]:80", true),
+        ("https://example.invalid:8443", true),
+        // An `@` after the host is part of the path, the query or the fragment.
+        ("https://example.invalid/a@b", true),
+        ("https://example.invalid?mail=a@b", true),
+        ("https://example.invalid#a@b", true),
+        // A user or a password before the host, also as a spoof of another site.
+        ("https://user:password@example.invalid/secret.pdf", false),
+        ("https://user@example.invalid", false),
+        ("https://trusted.example@evil.invalid/doc.pdf", false),
+        ("https://user:password@", false),
+        ("https://user:password@/x", false),
+        ("https://@", false),
+        // A port without a host.
+        ("http://:80/x", false),
+        ("https://:443", false),
         ("https://example.invalid\\foo", false),
         ("http://\\\\server\\share", false),
         ("http:///x", false),

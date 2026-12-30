@@ -167,7 +167,7 @@ pub use library::{
     RowTemplates, SheetSpec, SheetTransform, ShrinkSpec, Side, SlotFallback, SlotKind, Stroke, SwitchPos,
     SymbolCp, SymbolDef, TableStyle, TemplateFn, TextPrim, TextSlot, ValueSet, ValveModel, ValvePath,
     ValveSection, VarBinding, VarDef, VarType, WrapPolicy, is_plain_semver, is_web_address,
-    next_by_last_number, next_minor, next_patch, semver_core,
+    next_by_last_number, next_minor, next_patch, semver_core, web_address_cause,
 };
 pub use list_area::ListArea;
 pub use listed::listed_under;

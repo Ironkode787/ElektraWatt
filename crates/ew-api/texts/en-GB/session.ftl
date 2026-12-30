@@ -569,6 +569,7 @@ error-part-no-my-parts = The part cannot be saved, because no project is open an
 error-part-document-title = Give this document a title.
 error-part-document-address = Type the web address of this document, or remove it.
 error-part-document-scheme = A web address starts with http:// or https://.
+error-part-document-user = A web address here has no user name or password in it.
 error-part-document-no-my-parts = My parts cannot be created here, so the files of this part cannot be kept. Remove them to save the part in this project.
 error-part-keep-no-my-parts = My parts cannot be created here, because this window has no folder for it. The part stays in this project.
 error-part-other-version-held = This project has version { $p1 } of { $p0 }, and the library has { $p2 }. Update it from the Libraries navigator first, then save again.

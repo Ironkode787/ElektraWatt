@@ -164,6 +164,19 @@ fn what_a_part_takes_no_file_of_is_said_on_its_sheet() {
     let opened = s.dispatch("part.document_open", &json!({"document": 1}));
     assert!(matches!(opened, Outcome::Refused { .. }), "{opened:?}");
     assert_eq!(s.take_address_request(), None);
+    // A site's name before an `@` opens another site: what to take out is said.
+    let spoof = "https://trusted.example@example.invalid/doc.pdf";
+    let _ = s.dispatch(
+        "parts.field",
+        &json!({"field": "documents[0].url", "value": spoof}),
+    );
+    assert_eq!(
+        foot(&s),
+        "Web address: A web address here has no user name or password in it."
+    );
+    let opened = s.dispatch("part.document_open", &json!({"document": 1}));
+    assert!(matches!(opened, Outcome::Refused { .. }), "{opened:?}");
+    assert_eq!(s.take_address_request(), None);
 
     // A starter part shows its documents and takes none.
     done(&mut s, "parts.discard", json!({}));

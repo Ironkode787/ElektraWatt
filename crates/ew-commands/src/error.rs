@@ -632,6 +632,7 @@ pub fn cause_text(cause: &ew_schema::Cause) -> Text {
         C::Value(V::NotADocument) => text!("refusal-schema-not-a-document"),
         C::Value(V::DocumentSource) => text!("refusal-schema-document-source"),
         C::Value(V::WebAddress) => text!("refusal-schema-web-address"),
+        C::Value(V::WebAddressUser) => text!("refusal-schema-web-address-user"),
         // A read without a place passed it on: the error that carries the cause names the place.
         C::Schema(e) => schema_reason(e),
     }
@@ -1180,8 +1181,21 @@ mod tests {
             path: "/documents/0/url".into(),
             cause: ew_schema::Cause::Value(ew_schema::ValueCause::WebAddress),
         };
+        let user = ew_schema::SchemaError::Cause {
+            path: "/documents/0/url".into(),
+            cause: ew_schema::Cause::Value(ew_schema::ValueCause::WebAddressUser),
+        };
         let cat = crate::catalogue();
         let nl = cat.language("nl-NL").expect("nl-NL catalogue");
+        assert_eq!(
+            schema_reason(&user).english(),
+            "a web address here has no user name or password in it"
+        );
+        assert_eq!(
+            nl.text(&schema_reason(&user), ew_l10n::render::OnError::Miss)
+                .as_deref(),
+            Some("een webadres bevat hier geen gebruikersnaam of wachtwoord")
+        );
         assert_eq!(
             schema_reason(&source).english(),
             "a document needs either a file or a web address, not both"

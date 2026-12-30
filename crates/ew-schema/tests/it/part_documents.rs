@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use crate::common::fill;
 use ew_schema::{
     AsRead, AsReadDocument, AssetFormat, AssetRef, Cause, DocumentKind, Extra, LibDocument, PartDocument,
-    SchemaError, Sha256, ValueCause, is_web_address,
+    SchemaError, Sha256, ValueCause, is_web_address, web_address_cause,
 };
 use serde::{Deserialize, Serialize};
 
@@ -295,6 +295,13 @@ fn web_address_is_checked_on_validate_and_tolerated_on_read() {
     ] {
         assert!(!is_web_address(bad), "{bad:?}");
     }
+
+    // An address with a user name or a password is told apart, so that the sentence says what to take out.
+    assert_eq!(
+        web_address_cause("https://user:password@example.invalid"),
+        Some(ValueCause::WebAddressUser)
+    );
+    assert_eq!(web_address_cause("http://:80/x"), Some(ValueCause::WebAddress));
 
     // A persisted record holding a non-http(s) URL still opens cleanly on read...
     let legacy_url = fill(

@@ -226,6 +226,7 @@ refusal-schema-not-a-pin-map = this must be a pin pattern or a list of pin desig
 refusal-schema-not-a-document = a library document must be an object
 refusal-schema-document-source = a document needs either a file or a web address, not both
 refusal-schema-web-address = a web address starts with http:// or https://
+refusal-schema-web-address-user = a web address here has no user name or password in it
 refusal-schema-company-code-iec = company colour code “{ $p0 }” is an IEC 60757 code
 refusal-words-pointer = { $p0 }
 refusal-words-connection = { $p0 } → { $p1 }
