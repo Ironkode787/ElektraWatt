@@ -847,7 +847,8 @@ pub const WIRE_PART_MISMATCH: RuleMeta = RuleMeta {
 /// EW-MFG-022: a wire whose part (the one its chain names: the wire, its potential's definition, the project default)
 /// has a wire section that gives another cross-section in mm² or another colour than the wire's effective ones (doc 07
 /// §2.5): a shop that cut by the part would cut the wrong one. A part without a wire section, or a wire without a size
-/// or colour, is not judged on what is missing. One finding per wire, target the wire's carrier connection.
+/// or colour, is not judged on what is missing, nor is a wire that is not laid. One finding per wire, target the wire's
+/// carrier connection.
 #[derive(Clone, Copy, Debug)]
 pub struct WirePartMismatch;
 
@@ -863,6 +864,9 @@ impl Rule for WirePartMismatch {
         let parts = q.parts();
         let mut out = Vec::new();
         for (w, props) in owned_wires(q, p) {
+            if ew_derive::not_laid(q, &w).is_some() {
+                continue;
+            }
             let Some(part) = props.wire_part.as_ref().map(|r| r.value.copy) else {
                 continue;
             };
@@ -2253,8 +2257,8 @@ pub const CSA_BELOW_PROTECTION: RuleMeta = RuleMeta {
 /// EW-POT-022: a wire whose cross-section set by hand (level 7, in any unit, by its area) is below what the rating of its protecting
 /// device needs by the current table (doc 08 §4.2, §8.1): the size the derivation proposes for that rating
 /// (`required_rating`, `csa_short_of`; a size below the table's first row falls short of a rating above that row's
-/// current). A core takes its cable's size (EW-POT-024 checks that) and a bond wire no rating, so neither is checked
-/// here. One finding per wire,
+/// current). A core takes its cable's size (EW-POT-024 checks that), a bond wire no rating and a wire that is not laid is
+/// made by nobody, so none of them is checked here. One finding per wire,
 /// target the connection that carries the override, with the fix "Use the proposed size": the override goes where
 /// the wire's size without it carries the rating, else it is set to the proposed size.
 #[derive(Clone, Copy, Debug)]
@@ -2278,7 +2282,7 @@ impl Rule for CsaBelowProtection {
             let Some(size) = given.area_mm2() else {
                 continue;
             };
-            if w.core.is_some() {
+            if w.core.is_some() || ew_derive::not_laid(q, &w).is_some() {
                 continue;
             }
             let Some(ew_derive::Protection { current, by, .. }) = required_rating(q, p, &w) else {

@@ -477,7 +477,8 @@ impl Rule for ExternalWithoutCable {
                 else {
                     continue;
                 };
-                if w.core.is_some() {
+                // A wire that is not laid needs no cable.
+                if w.core.is_some() || ew_derive::not_laid(q, w).is_some() {
                     continue;
                 }
                 let group = groups.entry(location).or_default();
@@ -543,10 +544,10 @@ impl Rule for ExternalWithoutCable {
 /// the one outside it.
 type Pair = [Id<Device>; 2];
 
-/// The pair the wire `w` joins, with the index of its outside end; `None` for a core and for a wire that leaves no
-/// cabinet for a device of the project. Of two cabinets the one whose tag prints first is the inside of all their wires.
+/// The pair the wire `w` joins, with the index of its outside end; `None` for a core, for a wire that is not laid and
+/// for one that leaves no cabinet for a device of the project. Of two cabinets the one whose tag prints first is the inside of all their wires.
 fn field_pair(q: &Q, w: &PhysicalWire) -> Option<(Pair, usize)> {
-    if w.core.is_some() {
+    if w.core.is_some() || ew_derive::not_laid(q, w).is_some() {
         return None;
     }
     let leaves = ew_derive::leaves_cabinet(q, w);
@@ -1036,7 +1037,8 @@ type Shortfall = (Option<Csa>, Csa, Dec3, ew_derive::Protector);
 /// from the rating, so nothing else says it is too small or unchecked. One finding per cable for its thin cores and one
 /// for its cores without a size, each on the core that falls furthest short (the first in printed order of equal ones),
 /// whatever the number of its cores and their potentials; it names every core that matches behind the same device, a PE
-/// core alone too. A core without a wire or without a rated device before it is not judged, nor is the shield. For a
+/// core alone too. A core without a wire that is laid ([`ew_derive::not_laid`]) or without a rated device before it is
+/// not judged, nor is the shield. For a
 /// missing size the discriminator is `csa_unknown`, so waiving it hides no thin core; with a part it points to
 /// `sections.cable_cores[].csa` for Edit part… (no quick fix), without a part its fix opens `part.choose`. A sized core
 /// that is too small uses `csa` and `part.choose`.
@@ -1052,9 +1054,6 @@ impl Rule for CoresBelowProtection {
         let Scope::Cable(cable) = *scope else {
             return Vec::new();
         };
-        if !ew_derive::is_fitted(q, cable) {
-            return Vec::new();
-        }
         let cores: Vec<(Id<Conductor>, String)> = (conductors_of(q, cable).into_iter())
             .filter(|(_, c)| !c.shield)
             .map(|(id, c)| (id, c.core.to_string()))
@@ -1070,6 +1069,10 @@ impl Rule for CoresBelowProtection {
                 let Some(wire) = wires.wires.iter().find(|x| x.id == w) else {
                     continue;
                 };
+                // A core of a cable that is not fitted, or to a device that is not.
+                if ew_derive::not_laid(q, wire).is_some() {
+                    continue;
+                }
                 let Some(ew_derive::Protection { current, by, .. }) = required_rating(q, p, wire) else {
                     continue;
                 };

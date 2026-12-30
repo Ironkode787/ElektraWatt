@@ -176,7 +176,7 @@ pub struct EndRecord {
 /// The device that keeps the wire `w` from being laid (doc 03): its core's cable, else the device at its From end, else
 /// the one at its To end, whichever first is not fitted. An open end, a page link and a function without a device count
 /// as fitted.
-pub(crate) fn not_laid(q: &Q, w: &PhysicalWire) -> Option<Id<Device>> {
+pub fn not_laid(q: &Q, w: &PhysicalWire) -> Option<Id<Device>> {
     let cable = w.core.and_then(|c| q.conductors().get(c)).map(|c| c.cable);
     let ends = (w.ends.iter())
         .filter(|e| e.kind == EndKind::Device)

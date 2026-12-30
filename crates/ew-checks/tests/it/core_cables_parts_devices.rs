@@ -259,7 +259,7 @@ fn core032_reports_a_lacking_core_and_a_core_without_its_cross_section() {
 
 /// An external interruption point `n` (pairing name `name`) at location `+J-E-206`, wired to CP 0 of the function
 /// `dev` by connection `conn`; `core` makes the connection a core of cable `-W9`.
-fn external(fx: &mut Fx, n: u128, name: &str, dev: u128, conn: u128, core: Option<u128>) {
+pub(crate) fn external(fx: &mut Fx, n: u128, name: &str, dev: u128, conn: u128, core: Option<u128>) {
     fx.ip(n, P1, name, "target");
     let ext = n + 0x100;
     fx.rec_mut(&us(n))["kind"]["ip"]["external"] = json!(us(ext));
@@ -322,11 +322,11 @@ const CAB: u128 = 0x900;
 const FLD: u128 = 0x901;
 /// The strip `-X1` in the cabinet, and the device `-B1` outside it.
 const STRIP: u128 = 0x100;
-const SENSOR: u128 = 0x200;
+pub(crate) const SENSOR: u128 = 0x200;
 
 /// `wires` single wires, each from a terminal of the strip `-X1` in the cabinet `+CAB` to its own symbol of the device
 /// `-B1` in `+FLD`: `(page, extra)` is the page it is drawn on and the connection's extra members.
-fn field_fx(wires: &[(u128, Value)]) -> Fx {
+pub(crate) fn field_fx(wires: &[(u128, Value)]) -> Fx {
     let mut fx = Fx::base();
     for (n, code) in [(CAB, "CAB"), (FLD, "FLD")] {
         fx.push(json!({"$k": "structure_node", "id": us(n), "aspect": "location", "code": code}));

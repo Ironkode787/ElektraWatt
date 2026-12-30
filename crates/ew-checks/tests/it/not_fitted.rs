@@ -171,6 +171,49 @@ fn cases() -> Vec<(&'static str, &'static str, Fx, u128)> {
         );
         fx
     };
+    // The same breaker with a single wire in place of the cable's core, its size set by hand.
+    let protected_wire = || {
+        let mut fx = protected_cable(None);
+        let wire = fx.rec_mut(&us(0x2001));
+        wire.as_object_mut().expect("a connection").remove("kind");
+        wire["overrides"] = json!({"csa": "0.75"});
+        fx
+    };
+    // A line wire of 2.5 mm² from one device to a second, and a PE wire too small for it to a third.
+    let earthed = || {
+        let mut fx = Fx::base();
+        for n in [0x1001, 0x1002, 0x1003] {
+            fx.func(n, P1);
+        }
+        let sized = |csa: &str| json!({"overrides": {"csa": csa}});
+        fx.conn(0x2001, P1, Ep::Cp(0x1001, 0), Ep::Cp(0x1002, 0), &sized("2.5"));
+        fx.conn(0x2002, P1, Ep::Cp(0x1001, 1), Ep::Cp(0x1003, 0), &sized("1.5"));
+        fx.def(0x5001, Ep::Cp(0x1001, 0), &json!({"name": "L1", "ptype": "l"}));
+        fx.def(0x5002, Ep::Cp(0x1001, 1), &json!({"name": "PE", "ptype": "pe"}));
+        fx
+    };
+    let mismatched = || {
+        let mut fx = Fx::base();
+        fx.func(0x1001, P1);
+        fx.func(0x1002, P1);
+        fx.part(
+            0x7230,
+            "WIRE-2.5",
+            &json!({"kind": "wire", "sections": {"wire": {"csa": "2.5"}}}),
+        );
+        let own = json!({"overrides": {"csa": "1.5", "wire_part": {"copy": us(0x7230)}}});
+        fx.conn(0x2001, P1, Ep::Cp(0x1001, 0), Ep::Cp(0x1002, 0), &own);
+        fx
+    };
+    // A device in a cabinet wired to a point outside the project.
+    let outward = || {
+        let mut fx = Fx::base();
+        fx.push(json!({"$k": "structure_node", "id": us(0x900), "aspect": "location", "code": "J-E-206"}));
+        fx.func_tagged(0x1001, 1, P1);
+        devices::external(&mut fx, 0x3001, "L", 0x1001, 0x2001, None);
+        fx
+    };
+    let field = || devices::field_fx(&[(P1, json!({})), (P1, json!({}))]);
     let clamp = |pin: serde_json::Value, wires: u128, wire: serde_json::Value| {
         let mut fx = Fx::base();
         fx.part(
@@ -360,6 +403,56 @@ fn cases() -> Vec<(&'static str, &'static str, Fx, u128)> {
             "a cable behind a breaker with a core without a cross-section",
             protected_cable(None),
             0x6000,
+        ),
+        // A wire or a core that is not laid, its cable fitted: nobody makes it, so nothing is said of its size or
+        // of the cable it lacks.
+        (
+            "EW-POT-024",
+            "a fitted cable to a device not fitted, with a core below its rating",
+            protected_cable(Some("0.75")),
+            0x21002,
+        ),
+        (
+            "EW-POT-024",
+            "a fitted cable to a device not fitted, with a core without a cross-section",
+            protected_cable(None),
+            0x21002,
+        ),
+        (
+            "EW-POT-022",
+            "a wire below its rating to a device not fitted",
+            protected_wire(),
+            0x21002,
+        ),
+        (
+            "EW-POT-006",
+            "a small PE wire to a device not fitted",
+            earthed(),
+            0x21003,
+        ),
+        (
+            "EW-POT-006",
+            "a PE wire beside a line wire to a device not fitted",
+            earthed(),
+            0x21002,
+        ),
+        (
+            "EW-MFG-022",
+            "a wire of another size than its part, to a device not fitted",
+            mismatched(),
+            0x21002,
+        ),
+        (
+            "EW-CORE-034",
+            "a single wire to a point outside, from a device not fitted",
+            outward(),
+            0x21001,
+        ),
+        (
+            "EW-CORE-034",
+            "the field wires to a device not fitted",
+            field(),
+            devices::SENSOR,
         ),
         (
             "EW-TERM-003",

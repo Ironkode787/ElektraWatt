@@ -345,7 +345,8 @@ fn mm2(c: &Csa) -> Option<Dec3> {
 ///
 /// - **Associated line conductors**, at each device end of the PE wire: at a terminal end, the line-type wires on
 ///   the same side of the same strip; at a device end, the line-type wires on the device's CPs. A line-type wire
-///   is one whose potential's final type is one of the table's `line_types` (L, L1, L2, L3; L+ excluded).
+///   is one whose potential's final type is one of the table's `line_types` (L, L1, L2, L3; L+ excluded). A wire that
+///   is not laid ([`ew_derive::not_laid`]) is neither the PE wire judged nor a line conductor.
 /// - **Rule.** The largest associated line cross-section S (mm²) gives the minimum PE from `data/pe_sizing.toml`
 ///   (equal up to 16 mm², then 16, then S/2). Cross-sections in AWG or kcmil are not compared.
 /// - **Unverified data** (NFR-COMP-05): while the table is `verified = false`, the message says so.
@@ -368,7 +369,7 @@ impl Rule for PeUndersized {
         let table = pe_sizing();
         let mut out = Vec::new();
         for (w, props) in owned_wires(q, p) {
-            if w.bond.is_some() {
+            if w.bond.is_some() || ew_derive::not_laid(q, &w).is_some() {
                 continue;
             }
             let Some(pe) = props.csa.as_ref().and_then(|c| mm2(&c.value)) else {
@@ -482,9 +483,14 @@ fn associated_line(q: &Q, table: &PeSizing, cp: CpRef, pe_wire: Id<Connection>) 
         if !line {
             continue;
         }
+        let wires = q.get::<PhysicalWiresOf>(potential.id);
         for conn in q.idx().connections_at(c.key()) {
             for (wire, props) in q.get::<ConnWireProps>(conn).iter() {
                 if *wire == pe_wire || !seen.insert(*wire) {
+                    continue;
+                }
+                // A line conductor that is not laid carries nothing to size the PE for.
+                if (wires.wires.iter()).any(|w| w.id == *wire && ew_derive::not_laid(q, w).is_some()) {
                     continue;
                 }
                 if let Some(s) = props.csa.as_ref().and_then(|x| mm2(&x.value)) {
