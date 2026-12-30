@@ -506,6 +506,7 @@ reader-whole-page = Whole page
 reader-fit-width = Fit width
 reader-zoom-in = Larger
 reader-zoom-out = Smaller
+reader-zoom-most = This page cannot be shown any larger.
 reader-page = Page
 reader-page-of = of { $p0 }
 reader-page-unreadable = This page cannot be shown. Open the document in another program.

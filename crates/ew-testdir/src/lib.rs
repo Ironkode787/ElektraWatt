@@ -86,13 +86,18 @@ pub fn sample_facts() -> SampleFacts {
 
 /// A PDF of `pages` empty A4 pages, a document made up for a test.
 pub fn blank_pdf(pages: usize) -> Vec<u8> {
+    sized_pdf(pages, (595, 842))
+}
+
+/// [`blank_pdf`] with pages of `w` × `h` points.
+pub fn sized_pdf(pages: usize, (w, h): (u32, u32)) -> Vec<u8> {
     let kids: String = (0..pages).map(|i| format!("{} 0 R ", i + 3)).collect();
-    let page = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>";
+    let page = format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {w} {h}] >>");
     let mut objects = vec![
         "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
         format!("<< /Type /Pages /Kids [{kids}] /Count {pages} >>"),
     ];
-    objects.extend((0..pages).map(|_| page.to_owned()));
+    objects.extend((0..pages).map(|_| page.clone()));
     let mut out = b"%PDF-1.7\n".to_vec();
     let mut offsets = Vec::new();
     for (i, body) in objects.iter().enumerate() {

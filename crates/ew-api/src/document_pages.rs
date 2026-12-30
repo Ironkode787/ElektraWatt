@@ -41,15 +41,23 @@ pub fn page_is_drawn((w, h): (f32, f32)) -> bool {
     side(w) && side(h)
 }
 
-/// The pixels a page of `w` × `h` points takes drawn `width` pixels wide: its shape kept, within [`MAX_PAGE_SIDE`] and
-/// [`MAX_PAGE_PIXELS`].
-pub fn page_pixels((w, h): (f32, f32), width: u32) -> (u32, u32) {
-    let (w, h) = (w.max(1.0), h.max(1.0));
-    let (x, y) = (width.max(1) as f32, width.max(1) as f32 * h / w);
-    let shrink = (MAX_PAGE_SIDE / x.max(y))
-        .min((MAX_PAGE_PIXELS / (x * y)).sqrt())
-        .min(1.0);
-    (((x * shrink) as u32).max(1), ((y * shrink) as u32).max(1))
+/// The pixels a page of `w` × `h` points takes drawn `width` pixels wide, and the one function that says how large a
+/// page's picture may be: no side over `max_side` (the renderer's largest texture) or [`MAX_PAGE_SIDE`], no more than
+/// [`MAX_PAGE_PIXELS`] in all, the page's shape kept. Asked [`u32::MAX`] wide, it gives the page's largest picture, and
+/// asked again at the width it gave, the same picture.
+pub fn page_pixels((w, h): (f32, f32), width: u32, max_side: usize) -> (u32, u32) {
+    let side = max_side.clamp(2, MAX_PAGE_SIDE as usize) as f64;
+    let (w, h) = (f64::from(w.max(1.0)), f64::from(h.max(1.0)));
+    let largest = (side / w.max(h)).min((f64::from(MAX_PAGE_PIXELS) / (w * h)).sqrt());
+    // Cut and never rounded up, so no side ends a pixel over (the hair added keeps a width asked in whole pixels). Two
+    // at least: the PDF renderer cuts a side of one to none where its division comes out a hair short.
+    let pixels = |points: f64, scale: f64| ((points * scale + 1e-6) as u32).max(2);
+    let scale = if width >= pixels(w, largest) {
+        largest
+    } else {
+        f64::from(width) / w
+    };
+    (pixels(w, scale), pixels(h, scale))
 }
 
 fn image_format(format: AssetFormat) -> Option<ImageFormat> {
@@ -72,16 +80,22 @@ pub fn document_pages(format: AssetFormat, bytes: &Arc<[u8]>) -> Option<Vec<(f32
     (!pages.is_empty()).then_some(pages)
 }
 
-/// Page `page` (0-based) drawn `width` pixels wide ([`page_pixels`]); a picture no wider than its own pixels. `None`
-/// where the page cannot be shown.
-pub fn document_page(format: AssetFormat, bytes: &Arc<[u8]>, page: usize, width: u32) -> Option<PagePixels> {
+/// Page `page` (0-based) drawn `width` pixels wide, its picture as large as [`page_pixels`] lets it be; a picture file
+/// no wider than its own pixels. `None` where the page cannot be shown.
+pub fn document_page(
+    format: AssetFormat,
+    bytes: &Arc<[u8]>,
+    page: usize,
+    width: u32,
+    max_side: usize,
+) -> Option<PagePixels> {
     if format == AssetFormat::Pdf {
         let number = u32::try_from(page).ok()?.checked_add(1)?;
         let (_, w, h) = ew_scene::underlay::pdf_page_size(bytes.clone(), number).ok()?;
         if !page_is_drawn((w, h)) {
             return None;
         }
-        let (width, height) = page_pixels((w, h), width);
+        let (width, height) = page_pixels((w, h), width, max_side);
         let pixmap = ew_scene::underlay::pdf_pixmap(bytes.clone(), number, (width, height)).ok()?;
         return Some(PagePixels {
             width: u32::from(pixmap.width()),
@@ -94,7 +108,8 @@ pub fn document_page(format: AssetFormat, bytes: &Arc<[u8]>, page: usize, width:
     }
     let image = ew_render_cpu::decode_image(image_format(format)?, bytes)?;
     let (from_w, from_h) = (usize::from(image.width), usize::from(image.height));
-    let (width, height) = page_pixels((from_w as f32, from_h as f32), width.min(u32::from(image.width)));
+    let asked = width.min(u32::from(image.width));
+    let (width, height) = page_pixels((from_w as f32, from_h as f32), asked, max_side);
     Some(PagePixels {
         width,
         height,
@@ -133,10 +148,27 @@ mod tests {
 
     #[test]
     fn a_page_is_drawn_within_its_pixel_caps_and_a_huge_one_not_at_all() {
-        assert_eq!(page_pixels((595.0, 842.0), 1200), (1200, 1698));
-        let (w, h) = page_pixels((10.0, 14_400.0), 1200);
-        assert!(h <= 4096 && w >= 1, "{w} × {h}");
-        let (w, h) = page_pixels((100.0, 100.0), 100_000);
+        assert_eq!(page_pixels((595.0, 842.0), 1200, 16_384), (1200, 1698));
+        // The renderer's largest texture stops the longer side, and the shape stays the page's own.
+        assert_eq!(page_pixels((595.0, 842.0), u32::MAX, 2048), (1447, 2048));
+        assert_eq!(page_pixels((100.0, 8000.0), 1200, 2048), (25, 2048));
+        // No page, however thin, goes over a side or comes out empty.
+        for size in [
+            (10.0, 14_400.0),
+            (14_400.0, 1.0),
+            (1.0, 1.0),
+            (14_400.0, 14_400.0),
+        ] {
+            for side in [2048, 8192] {
+                let (w, h) = page_pixels(size, u32::MAX, side);
+                assert!(
+                    w.min(h) >= 2 && w.max(h) <= side.min(4096) as u32,
+                    "{size:?}: {w} × {h}"
+                );
+                assert_eq!(page_pixels(size, w, side), (w, h), "{size:?}: asked again");
+            }
+        }
+        let (w, h) = page_pixels((100.0, 100.0), 100_000, 16_384);
         assert!(
             f64::from(w) * f64::from(h) <= f64::from(MAX_PAGE_PIXELS),
             "{w} × {h}"
@@ -158,6 +190,6 @@ mod tests {
         );
         let pages = document_pages(AssetFormat::Pdf, &bytes).expect("it has a page");
         assert!(!page_is_drawn(pages[0]), "{pages:?}");
-        assert_eq!(document_page(AssetFormat::Pdf, &bytes, 0, 1200), None);
+        assert_eq!(document_page(AssetFormat::Pdf, &bytes, 0, 1200, 2048), None);
     }
 }

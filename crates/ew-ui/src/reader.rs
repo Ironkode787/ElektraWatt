@@ -6,7 +6,7 @@
 //! wheel scrolls, Ctrl+wheel zooms at the pointer, a page wider than the reader drags sideways.
 
 use egui::{Align, Color32, Layout, Pos2, Rect, RichText, ScrollArea, Sense, Ui, Vec2, pos2, vec2};
-use ew_viewmodel::ew_api::page_is_drawn;
+use ew_viewmodel::ew_api::{PagePixels, page_is_drawn, page_pixels};
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::shell::parts::documents::kind_word;
 use ew_viewmodel::shell::parts::reader::{Pages, Reader, Seen, Zoom};
@@ -52,35 +52,65 @@ pub(crate) struct ReaderView {
 /// A page as it stands in the column.
 struct Sheet {
     at: Rect,
+    /// The width of its picture in pixels, which it shows one to one.
+    pixels: u32,
+    /// Its per cent of the size on paper.
+    percent: f32,
     /// Whether it is drawn at all.
     drawn: bool,
 }
 
-/// The size a page of `size` points shows at in a room `room` large.
-fn shown_size(zoom: Zoom, size: (f32, f32), room: Vec2) -> Vec2 {
-    let (w, h) = if page_is_drawn(size) { size } else { STAND_IN };
-    // A page cut very long or very wide is kept to what a person can scroll over.
-    let tall = (h / w).clamp(0.05, 20.0);
+/// The window a page is shown on: its pixels a point, and its largest texture.
+#[derive(Clone, Copy)]
+struct Screen {
+    ppp: f32,
+    max_side: usize,
+}
+
+/// The shape a page of `size` points shows in: its own, or the stand-in's where it is not drawn.
+fn shape(size: (f32, f32)) -> (f32, f32) {
+    if page_is_drawn(size) { size } else { STAND_IN }
+}
+
+/// The per cent of the size on paper a page `paper` points wide has at `pixels` wide on `screen`.
+fn per_cent(pixels: u32, paper: f32, screen: Screen) -> f32 {
+    pixels as f32 / screen.ppp / (paper * PAPER) * 100.0
+}
+
+/// The picture a page of `size` points shows in a room `room` large: what the zoom asks, no larger than the page can be
+/// drawn ([`page_pixels`]).
+fn shown_pixels(zoom: Zoom, size: (f32, f32), room: Vec2, screen: Screen) -> (u32, u32) {
+    let (w, h) = shape(size);
     let width = match zoom {
         Zoom::Width => (room.x - 2.0 * MARGIN).min(WIDEST),
-        Zoom::Page => (room.x - 2.0 * MARGIN).min((room.y - 2.0 * GAP) / tall),
+        Zoom::Page => (room.x - 2.0 * MARGIN).min((room.y - 2.0 * GAP) * w / h),
         Zoom::Percent(p) => w * PAPER * f32::from(p) / 100.0,
-    }
-    .max(16.0);
-    vec2(width, width * tall)
+    };
+    let asked = (width.max(1.0) * screen.ppp).round() as u32;
+    page_pixels((w, h), asked, screen.max_side)
 }
 
 /// The pages in one column in a room `room` large, and the column's size.
-fn column(zoom: Zoom, sizes: &[(f32, f32)], room: Vec2) -> (Vec<Sheet>, Vec2) {
-    let shown: Vec<Vec2> = sizes.iter().map(|&s| shown_size(zoom, s, room)).collect();
-    let width = (shown.iter().map(|s| s.x + 2.0 * MARGIN).fold(room.x, f32::max)).ceil();
+fn column(zoom: Zoom, sizes: &[(f32, f32)], room: Vec2, screen: Screen) -> (Vec<Sheet>, Vec2) {
+    let shown: Vec<(u32, u32)> = (sizes.iter())
+        .map(|&s| shown_pixels(zoom, s, room, screen))
+        .collect();
+    let points = |(w, h): (u32, u32)| vec2(w as f32, h as f32) / screen.ppp;
+    let width = (shown
+        .iter()
+        .map(|&s| points(s).x + 2.0 * MARGIN)
+        .fold(room.x, f32::max))
+    .ceil();
     let mut y = GAP;
     let sheets = (shown.iter().zip(sizes))
-        .map(|(&size, &paper)| {
-            let at = Rect::from_min_size(pos2((width - size.x) / 2.0, y).round(), size.round());
+        .map(|(&pixels, &paper)| {
+            let size = points(pixels);
+            let at = Rect::from_min_size(pos2((width - size.x) / 2.0, y).round(), size);
             y = at.max.y + GAP;
             Sheet {
                 at,
+                pixels: pixels.0,
+                percent: per_cent(pixels.0, shape(paper).0, screen),
                 drawn: page_is_drawn(paper),
             }
         })
@@ -149,7 +179,8 @@ impl ReaderView {
             }
         }
         let larger = strings::text(key!("reader-zoom-in"));
-        if components::icon_button(ui, IconId::zoom_in, larger).clicked() {
+        let largest = (reader.percent >= reader.most).then(|| strings::text(key!("reader-zoom-most")));
+        if components::icon_toggle(ui, IconId::zoom_in, larger, largest, None).clicked() {
             events.push(Event::Action("document.zoom", json!({ "to": "in" })));
         }
         ui.label(RichText::new(format!("{} %", reader.percent)).color(t.text_secondary.color32()));
@@ -230,7 +261,11 @@ impl ReaderView {
     ) {
         let area = ui.max_rect();
         let room = area.size();
-        let (sheets, content) = column(reader.zoom, sizes, room);
+        let screen = Screen {
+            ppp: ui.ctx().pixels_per_point(),
+            max_side: ui.input(|i| i.max_texture_side),
+        };
+        let (sheets, content) = column(reader.zoom, sizes, room, screen);
         if reader.jump.0 != self.jumped {
             self.jumped = reader.jump.0;
             if let Some(sheet) = sheets.get(reader.jump.1) {
@@ -245,7 +280,6 @@ impl ReaderView {
         if let Some(to) = self.scroll.take() {
             scroll = scroll.scroll_offset(to.max(Vec2::ZERO));
         }
-        let ppp = ui.ctx().pixels_per_point();
         let mut seen: Option<Seen> = None;
         let output = scroll.show_viewport(ui, |ui, view| {
             let (column, _) = ui.allocate_exact_size(content, Sense::hover());
@@ -257,40 +291,36 @@ impl ReaderView {
                 if sheet.at.top() >= view.bottom() {
                     // The one after the screen is drawn ahead.
                     if sheet.drawn {
-                        wanted.push((page, (sheet.at.width() * ppp).round() as u32));
+                        wanted.push((page, sheet.pixels));
                     }
                     break;
                 }
                 let at = sheet.at.translate(origin.to_vec2());
                 ui.painter().rect_filled(at, 0.0, Color32::WHITE);
-                let width = (sheet.at.width() * ppp).round() as u32;
                 if !sheet.drawn {
                     sentence(ui, t, at);
                     continue;
                 }
-                wanted.push((page, width));
+                wanted.push((page, sheet.pixels));
                 // A page not drawn yet stays an empty white sheet.
-                if let Some(drawn) = reader.drawn(page, width) {
+                if let Some(drawn) = reader.drawn(page, sheet.pixels) {
                     match &drawn.pixels {
-                        Some(pixels) => self.paint(ui, (page, drawn.width), pixels, at),
+                        Some(pixels) => self.paint(ui, t, (page, drawn.width), pixels, at),
                         None => sentence(ui, t, at),
                     }
                 }
             }
-            let percent = sheets
-                .get(first)
-                .zip(sizes.get(first))
-                .map_or(100.0, |(s, &(w, _))| {
-                    let w = if page_is_drawn(sizes[first]) {
-                        w
-                    } else {
-                        STAND_IN.0
-                    };
-                    s.at.width() / (w * PAPER) * 100.0
-                });
+            let percent = sheets.get(first).map_or(100.0, |s| s.percent);
+            let most = sizes.get(first).map_or(percent, |&s| {
+                let (w, h) = shape(s);
+                per_cent(page_pixels((w, h), u32::MAX, screen.max_side).0, w, screen)
+            });
+            let whole = |p: f32| p.round().clamp(1.0, 9999.0) as u16;
             seen = Some(Seen {
                 page: first,
-                percent: percent.round().clamp(1.0, 9999.0) as u16,
+                percent: whole(percent),
+                most: whole(most),
+                max_side: screen.max_side,
                 wanted,
             });
         });
@@ -312,7 +342,7 @@ impl ReaderView {
             return;
         };
         let from = f32::from(reader.percent.max(1));
-        let to = (from * by).round().clamp(25.0, 400.0);
+        let to = (from * by).round().clamp(25.0, 400.0).min(f32::from(reader.most));
         if (to - from).abs() < 1.0 {
             return;
         }
@@ -321,11 +351,18 @@ impl ReaderView {
         self.scroll = Some((self.offset + rel) * (to / from) - rel);
     }
 
-    fn paint(&mut self, ui: &Ui, key: (usize, u32), pixels: &ew_viewmodel::ew_api::PagePixels, at: Rect) {
+    /// The picture `pixels` of a page over `at`; the page's sentence for one the window has no texture for, which egui
+    /// would stop the program over.
+    fn paint(&mut self, ui: &mut Ui, t: &Tokens, key: (usize, u32), pixels: &PagePixels, at: Rect) {
+        let size = [pixels.width as usize, pixels.height as usize];
+        let most = ui.input(|i| i.max_texture_side);
+        if size.contains(&0) || size[0].max(size[1]) > most {
+            sentence(ui, t, at);
+            return;
+        }
         let texture = match self.textures.iter().find(|(k, _)| *k == key) {
             Some((_, texture)) => texture.clone(),
             None => {
-                let size = [pixels.width as usize, pixels.height as usize];
                 let image = egui::ColorImage::from_rgba_premultiplied(size, &pixels.rgba);
                 let name = format!("reader-{}-{}-{}", self.opening, key.0, key.1);
                 let texture = ui.ctx().load_texture(name, image, egui::TextureOptions::LINEAR);

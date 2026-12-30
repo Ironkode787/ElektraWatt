@@ -115,6 +115,10 @@ pub struct Reader {
     pub page: usize,
     /// The per cent the window shows them at, which − and + step from.
     pub percent: u16,
+    /// The largest per cent the page on top can be drawn at, where + stops.
+    pub most: u16,
+    /// The window's largest texture, which no page's picture may be larger than.
+    max_side: usize,
     /// The number of the last ask to scroll to a page, and the page.
     pub jump: (u64, usize),
     /// Tells one opening from another.
@@ -200,12 +204,12 @@ impl Reader {
                 waker: waker.cloned(),
                 gate: None,
             };
-            let (bytes, format) = (self.bytes.clone(), self.format);
+            let (bytes, format, max_side) = (self.bytes.clone(), self.format, self.max_side);
             let body = move |_: &JobCtl| {
                 Ok(match task {
                     Task::Measure => Done::Measured(ew_api::document_pages(format, &bytes)),
                     Task::Draw(page, width) => {
-                        Done::Drawn(ew_api::document_page(format, &bytes, page, width))
+                        Done::Drawn(ew_api::document_page(format, &bytes, page, width, max_side))
                     }
                 })
             };
@@ -243,6 +247,10 @@ pub struct Seen {
     pub page: usize,
     /// The per cent of the size on paper the pages show at.
     pub percent: u16,
+    /// The largest per cent the page on top can be drawn at.
+    pub most: u16,
+    /// The window's largest texture, in pixels a side.
+    pub max_side: usize,
     /// The pages on screen, and the width in pixels each is to be drawn at, in the order they are needed.
     pub wanted: Vec<(usize, u32)>,
 }
@@ -272,6 +280,9 @@ impl Area<State> {
             zoom: Zoom::Width,
             page: 0,
             percent: 100,
+            most: STEPS[STEPS.len() - 1],
+            // Told by the window before the first page is drawn.
+            max_side: 0,
             jump: (0, 0),
             opening,
             beneath,
@@ -321,6 +332,8 @@ impl Area<State> {
         };
         reader.page = seen.page;
         reader.percent = seen.percent;
+        reader.most = seen.most;
+        reader.max_side = seen.max_side;
         reader.wanted = seen.wanted;
         self.run_reader(false);
     }
@@ -389,7 +402,9 @@ impl Area<State> {
             _ => return failed(key!("error-bad-param"), &["to"]),
         };
         if let Zoom::Percent(n) = reader.zoom {
-            reader.percent = n;
+            // No further than the page on top can be drawn.
+            reader.percent = n.min(reader.most);
+            reader.zoom = Zoom::Percent(reader.percent);
         }
         Outcome::Done
     }

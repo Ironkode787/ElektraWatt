@@ -135,7 +135,7 @@ mod page_copy;
 pub mod part_box;
 mod part_cable;
 mod part_documents;
-pub use document_pages::{PagePixels, document_page, document_pages, page_is_drawn};
+pub use document_pages::{PagePixels, document_page, document_pages, page_is_drawn, page_pixels};
 pub use part_documents::{
     AddDocumentError, DocumentFileRow, DocumentRow, DocumentTarget, document_kinds, web_address_refusal,
 };
