@@ -714,6 +714,7 @@ toast-import-findings = { $p0 ->
        *[other] { $p0 } findings are in the migration report
     }.
 toast-parts-set-saved = { $p0 } saved to My parts: { $p1 } new, { $p2 } changed.
+toast-parts-set-saved-files = Saved to My parts from { $p0 }: { $p1 } new, { $p2 } changed.
 toast-parts-set-saved-map-not = { $p0 } saved to My parts: { $p1 } new, { $p2 } changed. The column mapping was not saved ({ $p3 }). You need to map the columns again for the next table of this source.
 toast-parts-map-left-out = The column mapping saved for { $p0 } leaves out a column: { $p1 }.
 toast-eplan-report-imported = Imported { $p0 } as a new project: { $p1 }, { $p2 } in the migration report.

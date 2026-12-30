@@ -33,8 +33,9 @@ EPLAN macros (`.ema`, `.ems`, `.emp`) reference EPLAN's own symbol libraries; th
   replaces the one read, with the title and the kind he gave it.
 - **Several files.** Import… in Parts takes several at once. Each EPLAN parts file is read as one is, then the parts
   of all are placed together, so a part two files hold is one row and its repeat. What was read says why a file was
-  not read and how many parts the files hold, each line about a file or a row naming its file, and that a file of another kind is imported on its own. One terms notice
-  covers them, and Save reads them again.
+  not read, and in counts how many were read and not read, how many parts they hold and how many of those repeat one;
+  each line about a file or a row names its file, with its folder where two have one name, and a file of another kind
+  is said to be imported on its own. One terms notice covers them, and Save reads them again.
 - **Initiation.** User action only, local file only; the Data Portal terms notice is shown before the first EDZ
   import of a session and logged (EW-IMP-201, FR-IMP-026; wording in [07](07-symbols-parts-macros.md) §3.6). The
   network sandbox job asserts that the import opens no connection (NFR-PRIV-01).

@@ -140,7 +140,7 @@ fn several_files_picked_in_parts_come_into_one_set() {
     assert!(h.state().shell().dialog().is_none());
     h.get_by_label("2 files");
     h.get_by_label_contains("two.edz, 2904602, repeats the one in one.edz.");
-    h.get_by_label("2 files hold 2 parts.");
+    h.get_by_label("Files read: 2. Parts in them: 2. Repeats of a part read before: 1.");
     support::assert_accessible(&h);
 }
 

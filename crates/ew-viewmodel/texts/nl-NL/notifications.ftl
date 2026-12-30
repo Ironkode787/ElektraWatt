@@ -653,6 +653,7 @@ toast-import-findings = { $p0 ->
        *[other] { $p0 } bevindingen staan in het migratierapport
     }.
 toast-parts-set-saved = { $p0 } opgeslagen in Mijn artikelen: { $p1 } nieuw, { $p2 } gewijzigd.
+toast-parts-set-saved-files = Uit { $p0 } opgeslagen in Mijn artikelen: { $p1 } nieuw, { $p2 } gewijzigd.
 toast-parts-set-saved-map-not = { $p0 } opgeslagen in Mijn artikelen: { $p1 } nieuw, { $p2 } gewijzigd. De kolomtoewijzing is niet opgeslagen ({ $p3 }). Voor de volgende tabel van deze bron moet u de kolommen opnieuw toewijzen.
 toast-parts-map-left-out = In de opgeslagen kolomtoewijzing voor { $p0 } ontbreekt een kolom: { $p1 }.
 toast-eplan-report-imported = { $p0 } geïmporteerd als nieuw project: { $p1 }, { $p2 } in het migratierapport.

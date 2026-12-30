@@ -644,12 +644,12 @@ impl Told {
 }
 
 impl ImportSet {
-    /// What heads the set: the file's name for one file, or how many files were chosen, in the window's language.
+    /// What heads the set: the file's name for one file, or how many files were read, in the window's language.
     pub fn heading(&self) -> String {
         match self
             .set
             .as_ref()
-            .and_then(ew_api::parts_set::PartsSet::file_count)
+            .and_then(ew_api::parts_set::PartsSet::read_count)
         {
             Some(n) => strings::format_count(count_key!("parts-set-files"), n),
             None => self.file.clone(),

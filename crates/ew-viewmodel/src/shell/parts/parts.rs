@@ -636,11 +636,13 @@ impl Area<State> {
             place.scope = ew_api::parts::PartScope::Mine;
         }
         self.parts_refresh();
+        // Of several files the parts are saved, not the files.
+        let saved_as = match set.read_count() {
+            Some(_) => key!("toast-parts-set-saved-files"),
+            None => key!("toast-parts-set-saved"),
+        };
         let saved = match &map_kept {
-            Ok(()) => strings::format(
-                key!("toast-parts-set-saved"),
-                &[&heading, &new.to_string(), &changed.to_string()],
-            ),
+            Ok(()) => strings::format(saved_as, &[&heading, &new.to_string(), &changed.to_string()]),
             Err(why) => strings::format(
                 key!("toast-parts-set-saved-map-not"),
                 &[&heading, &new.to_string(), &changed.to_string(), why],

@@ -316,6 +316,7 @@ pub(crate) fn parts_import_files<'p>(
         .map(|name| FileGave::Nothing(imp::file_alone_text(name)))
         .collect();
     let mut held = Vec::new();
+    let mut read_paths = Vec::new();
     let mut all = PartsRead {
         format: "",
         drafts: Vec::new(),
@@ -334,11 +335,8 @@ pub(crate) fn parts_import_files<'p>(
             }
         };
         source.get_or_insert_with(|| source_of(&input, read.format));
+        read_paths.push(path.as_path());
         let parts = read.drafts.len();
-        let holds = ew_interop_api::EplanSay::FileHolds {
-            file: ew_interop_api::Datum::from_file(input.name()),
-            count: parts.into(),
-        };
         let left_out = (read.entries.iter())
             .filter(|e| e.code == crate::import::Code::DROPPED_BY_DESIGN)
             .filter(|e| e.location.as_ref().is_none_or(|l| l.line.is_none()))
@@ -352,7 +350,7 @@ pub(crate) fn parts_import_files<'p>(
         held.push(FileGave::Parts {
             name: input.name().to_owned(),
             lines: (before, lines),
-            holds: (parts, imp::import_text(&holds.into())),
+            holds: (parts, holds_text(input.name(), parts)),
             left_out,
         });
         all.drafts.append(&mut read.drafts);
@@ -372,6 +370,15 @@ pub(crate) fn parts_import_files<'p>(
         format_version: None,
         detail: None,
     });
+    // Files of one name are told apart by their folders.
+    for (file, apart) in held.iter_mut().zip(told_apart(&read_paths)) {
+        if let FileGave::Parts { name, holds, .. } = file
+            && *name != apart
+        {
+            holds.1 = holds_text(&apart, holds.0);
+            *name = apart;
+        }
+    }
     not_read.append(&mut held);
     let name = source.name.clone();
     let import = crate::import::front_door(&name, &[], &target.limits, None, || {
@@ -381,6 +388,40 @@ pub(crate) fn parts_import_files<'p>(
         import,
         files: not_read,
     })
+}
+
+/// The sentence that says the file `name` holds `parts` parts.
+fn holds_text(name: &str, parts: usize) -> crate::Text {
+    let holds = ew_interop_api::EplanSay::FileHolds {
+        file: ew_interop_api::Datum::from_file(name),
+        count: parts.into(),
+    };
+    ew_checks::rules::imp::import_text(&holds.into())
+}
+
+/// The names the files at `paths` are told apart by: each its file name, with as many of the folders it is in before it
+/// as tell it from another of that name.
+fn told_apart(paths: &[&Path]) -> Vec<String> {
+    let names: Vec<Vec<String>> = (paths.iter())
+        .map(|p| {
+            (p.components())
+                .filter_map(|c| match c {
+                    std::path::Component::Normal(s) => Some(s.to_string_lossy().into_owned()),
+                    _ => None,
+                })
+                .collect()
+        })
+        .collect();
+    (names.iter().zip(paths))
+        .map(|(mine, path)| {
+            let same = |n: usize| {
+                let tail = &mine[mine.len() - n..];
+                (names.iter().zip(paths)).any(|(other, p)| p != path && other.ends_with(tail))
+            };
+            let n = (1..mine.len()).find(|n| !same(*n)).unwrap_or(mine.len());
+            mine[mine.len() - n..].join("/")
+        })
+        .collect()
 }
 
 /// Whether the file at `path` is an EDZ by its first bytes ([`is_edz`]); one that does not open is none, and its read

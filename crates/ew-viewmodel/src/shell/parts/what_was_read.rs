@@ -39,8 +39,6 @@ enum Kind {
     LeftOut,
     Lacks,
     LikeUnused,
-    /// How many parts a file holds.
-    Holds,
     /// What a file holds that is not read.
     File,
 }
@@ -94,19 +92,49 @@ impl ImportSet {
 pub(super) fn what_was_read(shown: &ImportSet) -> Vec<ReadLine> {
     let set = shown.set.as_ref();
     let files = set.map_or_else(Vec::new, |s| s.file_said(strings::rule_language()));
-    let (unread, rest): (Vec<&FileLine>, Vec<&FileLine>) =
-        files.iter().partition(|f| f.kind == FileLineKind::NotRead);
+    // What the files that hold parts gave is said once, in counts.
+    let (unread, rest): (Vec<&FileLine>, Vec<&FileLine>) = (files.iter())
+        .filter(|f| !matches!(f.kind, FileLineKind::Holds(n) if n > 0))
+        .partition(|f| f.kind == FileLineKind::NotRead);
     let stays = project_stays(shown).into_iter();
     let rows = (set.into_iter())
         .flat_map(|set| (set.rows.iter().enumerate()).flat_map(move |(i, row)| of_row(set, row, i)));
+    let counts = set.and_then(|s| files_counts(s, &files));
     said_once(
         (unread.into_iter().map(of_file))
             .chain(stays.map(|line| Sentence::alone(Rank::Notable, line)))
             .chain(rows)
             .chain(rest.into_iter().map(of_file))
+            .chain(counts.map(|line| Sentence::alone(Rank::Routine, line)))
             .collect(),
-        set.and_then(PartsSet::file_count),
     )
+}
+
+/// Of several files, how many were read and not read, how many parts they hold and how many of those repeat one read
+/// before, the files counted as chosen whatever their names; `None` for a set of one file.
+fn files_counts(set: &PartsSet, said: &[FileLine]) -> Option<String> {
+    let chosen = set.file_count()?;
+    let read = set.read_count()?;
+    let parts: usize = (said.iter())
+        .filter_map(|f| match f.kind {
+            FileLineKind::Holds(n) => Some(n),
+            _ => None,
+        })
+        .sum();
+    let [chosen, read, not_read, parts] = [chosen, read, chosen - read, parts].map(|n| n.to_string());
+    let mut line = if not_read == "0" {
+        strings::format(key!("parts-set-files-hold"), &[&read, &parts])
+    } else {
+        strings::format(key!("parts-set-files-of-hold"), &[&read, &chosen, &not_read, &parts])
+    };
+    let repeats = (set.rows.iter())
+        .filter(|r| matches!(r.status, SetStatus::Repeats(_)))
+        .count();
+    if repeats > 0 {
+        let said = strings::format(key!("parts-set-files-repeats"), &[&repeats.to_string()]);
+        line = format!("{line} {said}");
+    }
+    Some(line)
 }
 
 /// What the open project's copies keep where the file says otherwise and no row of the set says it already, a sentence
@@ -226,14 +254,8 @@ fn of_file(f: &FileLine) -> Sentence {
     let words = format!("{}.", strings::without_stop(&strings::sentence_start(&f.said)));
     let file = f.file.clone().unwrap_or_default();
     match f.kind {
-        // A file nothing was taken from.
-        FileLineKind::NotRead | FileLineKind::Holds(0) => Sentence::alone(Rank::NotTaken, words),
-        FileLineKind::Holds(parts) => Sentence {
-            kind: Kind::Holds,
-            name: file,
-            count: parts,
-            ..Sentence::alone(Rank::Routine, words)
-        },
+        // A file nothing was taken from (a file that holds parts is counted by [`files_counts`]).
+        FileLineKind::NotRead | FileLineKind::Holds(_) => Sentence::alone(Rank::NotTaken, words),
         FileLineKind::LeftOut if file.is_empty() => Sentence::alone(Rank::Notable, words),
         // After a file's name the sentence goes on as the command wrote it.
         FileLineKind::LeftOut => Sentence {
@@ -253,7 +275,7 @@ fn of_file(f: &FileLine) -> Sentence {
 
 /// The lines of `said`: what two or more rows or files say alike once, with how many and which; the rest, what one row
 /// says in one line; in the order a person needs to see them.
-fn said_once(said: Vec<Sentence>, chosen: Option<usize>) -> Vec<ReadLine> {
+fn said_once(said: Vec<Sentence>) -> Vec<ReadLine> {
     let of = |i: usize| (said[i].row, said[i].name.as_str());
     let mut alike: BTreeMap<(Kind, &str), Vec<usize>> = BTreeMap::new();
     for (i, s) in said.iter().enumerate() {
@@ -267,7 +289,7 @@ fn said_once(said: Vec<Sentence>, chosen: Option<usize>) -> Vec<ReadLine> {
         let these: Vec<&Sentence> = is.iter().map(|&i| &said[i]).collect();
         let rank = these.iter().map(|s| s.rank).min().unwrap_or(Rank::Routine);
         let text = if many {
-            for_several(&these, chosen)
+            for_several(&these)
         } else {
             one_line(&these)
         };
@@ -309,8 +331,8 @@ fn one_line(said: &[&Sentence]) -> String {
                 Kind::Repeats => of(key!("parts-set-repeats-line"), &s.words),
                 Kind::Changed => of(key!("parts-set-changed-line"), &s.words),
                 Kind::Lacks => of(key!("parts-set-lacks-line"), &s.words),
-                Kind::Alone | Kind::Holds | Kind::File if s.subject.is_empty() => s.words.clone(),
-                Kind::Alone | Kind::Holds | Kind::File => of(key!("parts-set-file-line"), &s.words),
+                Kind::Alone | Kind::File if s.subject.is_empty() => s.words.clone(),
+                Kind::Alone | Kind::File => of(key!("parts-set-file-line"), &s.words),
             })
         })
         .collect();
@@ -318,7 +340,7 @@ fn one_line(said: &[&Sentence]) -> String {
 }
 
 /// What several rows or files say alike, once: how many and which, at most [`NAMED`] of them by name.
-fn for_several(said: &[&Sentence], chosen: Option<usize>) -> String {
+fn for_several(said: &[&Sentence]) -> String {
     let mut seen = BTreeSet::new();
     let entries: Vec<(&str, &str)> = (said.iter())
         .filter(|s| seen.insert((s.row, s.name.as_str())))
@@ -359,10 +381,6 @@ fn for_several(said: &[&Sentence], chosen: Option<usize>) -> String {
         Kind::Lacks => holds(key!("parts-set-lacks-many")),
         Kind::Changed => strings::format(key!("parts-set-changed-many"), &[&n, &first.words, &list]),
         Kind::Documents => strings::format(key!("parts-set-documents-many"), &[&n, &total]),
-        Kind::Holds => match chosen.filter(|&c| c > names.len()) {
-            Some(c) => strings::format(key!("parts-set-files-of-hold"), &[&n, &c.to_string(), &total]),
-            None => strings::format(key!("parts-set-files-hold"), &[&n, &total]),
-        },
         Kind::Refused => format!(
             "{} {}",
             whole(&strings::format(key!("parts-set-cannot-import"), &[&first.words])),

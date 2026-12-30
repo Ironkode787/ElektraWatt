@@ -261,7 +261,9 @@ fn of_several_files_the_eplan_parts_files_come_into_one_set() {
     let lines = read_lines(&s);
     assert_eq!(lines[0], "list.csv was not read. Import it on its own.");
     assert!(
-        lines.iter().any(|l| l.starts_with("synthetic-psu-7z.edz holds ")),
+        lines
+            .iter()
+            .any(|l| l == "Files read: 1 of 2. Not read: 1. Parts in them: 1."),
         "{lines:?}"
     );
     done(&mut s, "parts.discard", json!({}));
@@ -487,7 +489,7 @@ fn what_was_read_of_many_files_says_once_what_many_parts_say_alike() {
     done(&mut s, "parts.import", json!({"paths": paths, "terms": true}));
     s.wait_jobs();
 
-    assert_eq!(s.import_set().unwrap().heading(), "34 files");
+    assert_eq!(s.import_set().unwrap().heading(), "32 files");
     let lines = read_lines(&s);
     assert!(lines.len() <= 10, "{lines:#?}");
     assert_eq!(lines[0], "list.csv was not read. Import it on its own.");
@@ -503,7 +505,9 @@ fn what_was_read_of_many_files_says_once_what_many_parts_say_alike() {
     let says = |line: &str| assert!(lines.iter().any(|l| l == line), "{line}: {lines:#?}");
     says("30 parts bring 30 documents.");
     says("K-101 copy.edz, K-101, repeats the one in K-101.edz.");
-    says("32 of the 34 files hold 32 parts.");
+    says(
+        "Files read: 32 of 34. Not read: 2. Parts in them: 32. Repeats of a part read before: 1.",
+    );
     says(
         "Not read from the EDZ: 1 .dwg. This holds for 32 files: K-101.edz, K-102.edz, K-103.edz, K-104.edz, \
          K-105.edz and 27 more.",
@@ -516,12 +520,15 @@ fn what_was_read_of_many_files_says_once_what_many_parts_say_alike() {
     );
 
     assert!(strings::set_locale("nl"));
-    assert_eq!(s.import_set().unwrap().heading(), "34 bestanden");
+    assert_eq!(s.import_set().unwrap().heading(), "32 bestanden");
     let lines = read_lines(&s);
     let says = |line: &str| assert!(lines.iter().any(|l| l == line), "{line}: {lines:#?}");
     says("30 artikelen brengen 30 documenten mee.");
     says("K-101 copy.edz, K-101, herhaalt die uit K-101.edz.");
-    says("32 van de 34 bestanden bevatten 32 artikelen.");
+    says(
+        "Gelezen bestanden: 32 van 34. Niet gelezen: 2. Artikelen daarin: 32. \
+         Herhalingen van een eerder gelezen artikel: 1.",
+    );
     assert!(
         lines
             .iter()
@@ -530,6 +537,33 @@ fn what_was_read_of_many_files_says_once_what_many_parts_say_alike() {
         "{lines:#?}"
     );
     assert!(strings::set_locale("en"));
+    s.shutdown();
+}
+
+/// Two files of one name in two folders are two files, told apart by their folders; the counts say each once, and Save
+/// says that the parts are saved, not the files.
+#[test]
+fn two_files_of_one_name_are_told_apart_by_their_folders() {
+    let tmp = Tmp::new("eplan-one-name");
+    let mut s = on_sample(&tmp);
+    let file = |folder: &str| {
+        let dir = tmp.0.join(folder);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("K-1.edz");
+        std::fs::write(&path, edz_of("K-1", "Contactor", MANUAL)).unwrap();
+        path
+    };
+    let paths = [file("north"), file("south")];
+    done(&mut s, "parts.import", json!({"paths": paths, "terms": true}));
+    s.wait_jobs();
+    assert_eq!(s.import_set().unwrap().heading(), "2 files");
+    let lines = read_lines(&s);
+    let says = |line: &str| assert!(lines.iter().any(|l| l == line), "{line}: {lines:#?}");
+    says("south/K-1.edz, K-1, repeats the one in north/K-1.edz.");
+    says("Files read: 2. Parts in them: 2. Repeats of a part read before: 1.");
+    done(&mut s, "parts.save", json!({}));
+    let toast = crate::common::toast(&s);
+    assert_eq!(toast, "Saved to My parts from 2 files: 1 new, 0 changed.");
     s.shutdown();
 }
 

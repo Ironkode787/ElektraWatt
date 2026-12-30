@@ -125,10 +125,11 @@ and replayable, and entities carry no writer timestamps (ARCH §7.3).
   open project holds a copy of and how many of those would change, with **Update them…**, the update of those
   copies, which asks first as a Save does (§5.4): the same dialog, headed "Update 4 parts of this project?".
 - **Several files at once.** Import… takes several files in one go. The EPLAN parts files among them are one set,
-  headed by how many files were chosen. What was read says why a file was not read and how many parts the files
-  hold, and each line about a file or a row names its file, the findings left out of each file's report too; a file
-  of another kind (a table, an outline, a symbol file) is said to be imported on its own, because each asks its own
-  questions (14 §5.2).
+  headed by how many files were read. What was read says why a file was not read and, in counts, how many files were
+  read and not read, how many parts they hold and how many of those repeat one read before. Each line about a file or
+  a row names its file, with its folder where two files have one name, the findings left out of each file's report
+  too; a file of another kind (a table, an outline, a symbol file) is said to be imported on its own, because each
+  asks its own questions (14 §5.2). Save says that the parts are saved, from how many files.
 - **Several parts selected** in the list (Ctrl takes a row in or out, Shift the rows up to it) show the fields they
   share on one sheet: a value they all have, or "mixed". A value typed goes to all of them, and "mixed" is never
   written; Save saves each as its next version in My parts and brings the open project's copies to them, in one

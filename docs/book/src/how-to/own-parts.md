@@ -190,9 +190,9 @@ libraries, and your workshop decides which maker files it keeps in a shared comp
   X11:1. A part imported before gets these names when you import its file again, and a project's copy with
   **Update them…**. A PLC part comes in as a box with its pins, without channels and addresses.
 - **Several files at once.** Choose several EPLAN parts files in the file dialog, such as a folder of EDZ files. Their
-  parts come in as one set, a part two files hold once, and **What was read** says why a file was not read and how
-  many parts the files hold. Each line about a file or a part names its file. Import a table, an outline or a symbol
-  file on its own.
+  parts come in as one set, a part two files hold once, and **What was read** says why a file was not read, how many
+  files were read and how many parts they hold. Each line about a file or a part names its file, with its folder
+  where two files have one name. Import a table, an outline or a symbol file on its own.
 - **A table's web address.** A column mapped to **Datasheet (web address)** sets the address of the part's datasheet.
 - **An outline drawing** (DXF) gives the open part its front outline, as **Import outline…** does.
 - **A symbol file**, on the **Symbols** shelf or on the drawing: a QElectroTech element, an EPLAN symbol file or a DXF
