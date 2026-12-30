@@ -75,7 +75,9 @@ pub(super) fn list(ui: &mut Ui, place: &PartsPlace, shown: &ImportSet, events: &
                 if super::off_screen(ui, 2.0 * t.size_row) {
                     continue;
                 }
-                if list_row(ui, set, row, shown.row == Some(i), shown.row_lacks(i)).clicked() {
+                let r = list_row(ui, set, row, shown.row == Some(i), shown.row_lacks(i));
+                crate::focus::in_view(&r);
+                if r.clicked() {
                     events.push(Event::Action("parts.open", json!({ "row": i })));
                 }
             }

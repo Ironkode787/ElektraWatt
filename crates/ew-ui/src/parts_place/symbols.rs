@@ -32,7 +32,9 @@ pub(super) fn symbol_shelf(ui: &mut Ui, place: &PartsPlace, events: &mut Vec<Eve
                     if off_screen(ui, 2.0 * t.size_row) {
                         continue;
                     }
-                    if symbol_row(ui, s).clicked() {
+                    let r = symbol_row(ui, s);
+                    crate::focus::in_view(&r);
+                    if r.clicked() {
                         events.push(Event::Action("parts.open", json!({ "symbol": s.address })));
                     }
                 }
