@@ -417,6 +417,33 @@ fn order_revisions_review_cases() {
         ),
     ];
     assert_eq!(labels(&save_as), ["V1.0", "As built"]);
+
+    // 6. Released on one day: the generation says which came last, a free label or one in the format.
+    let made = |label, generation| {
+        let day = Some("2026-03-01");
+        rev(label, label, day, day, Some(generation), "released")
+    };
+    let one_day = vec![made("As built", 5), made("V1.0", 3), made("Draft", 1)];
+    assert_eq!(labels(&one_day), ["Draft", "V1.0", "As built"]);
+    // Save As in between: two labels in the format keep the format's order.
+    assert_eq!(labels(&[made("V2.0", 3), made("V1.0", 7)]), ["V1.0", "V2.0"]);
+
+    // 7. A historic revision without a date is the newest of the historic ones (as 0.5.5 printed it), and comes
+    // before every revision released here.
+    let undated = vec![
+        rev("u-3", "V3.0", None, None, None, "released"),
+        rev("u-1", "V1.0", Some("2025-01-01"), None, None, "released"),
+        rev("u-2", "V2.0", Some("2025-02-01"), None, None, "released"),
+        rev(
+            "u-4",
+            "V4.0",
+            Some("2026-03-01"),
+            Some("2026-03-01"),
+            Some(3),
+            "released",
+        ),
+    ];
+    assert_eq!(labels(&undated), ["V1.0", "V2.0", "V3.0", "V4.0"]);
 }
 
 /// The setting: absent means `v_major_minor`, so a project without it (Golden A) reads as before; the three forms

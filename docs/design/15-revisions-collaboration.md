@@ -34,9 +34,10 @@ changes state (FR-REV-009): withdrawing it adds a separate record in state `With
   format (after V2.0 the system proposes V3.0), or proposes the format's first label when no existing revision follows
   the format (after `"Draft"` in a `V` project: `V1.0`). A minor bump is offered for internal issues.
 - **Ordering.** Revisions are ordered by `LabelFormat::order_revisions`: non-open revisions before the open one;
-  by the date the revision was made (`release.released_on`, else `date`); two with the same date or without one
-  by the project's label format (`V2.0 < V10.0`, `09 < 10`, `Z < AA`) then natural label order; then
-  `release.generation`, then record `id`. EW-REL-004 compares only labels that follow the format and rejects
+  those without a release record before those released here; by the day the revision was made
+  (`release.released_on`, else `date`), one without a day as the newest; on one day by `release.generation`, then by
+  the project's label format (`V2.0 < V10.0`, `09 < 10`, `Z < AA`) and natural label order. Two labels in the format
+  keep the format's order on one day whatever their generations, because Save As starts the generation again. EW-REL-004 compares only labels that follow the format and rejects
   one that goes backwards.
 
 ### 5.3 Opening the next revision and printing it

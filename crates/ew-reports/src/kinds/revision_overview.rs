@@ -44,7 +44,7 @@ impl ReportKindDef for RevisionOverview {
 /// `revision_rows`: one row per `revision` record.
 ///
 /// **Order.** The revisions in the project's revision order ([`ew_schema::LabelFormat::order_revisions`]:
-/// creation order wherever a label gives no order, and the format's order between formatted labels, `Y < Z < AA`);
+/// by the day they were made, on one day `Y < Z < AA`);
 /// a withdrawal record directly after the revision it withdraws (doc 15 §5.10), several in ID order; a withdrawal
 /// record whose revision does not exist in its own place.
 ///

@@ -490,9 +490,9 @@ fn current_revision_cases() {
             Some("superseded"),
         ),
         (
-            "between two formatted released revisions, the format order decides",
+            "an undated revision counts as newest within its state",
             vec![v1(), rev(2, "V0.9", None, "released")],
-            "V1.0",
+            "V0.9",
             None,
         ),
     ];

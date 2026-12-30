@@ -30,8 +30,7 @@
 //!   Withdrawal records (state `withdrawn`) are ignored, and so is the revision whose label a withdrawal
 //!   record names by ID in `withdraws` (it stays `released`, EW-INV-020). The revisions are ordered by
 //!   [`ew_schema::LabelFormat::order_revisions`]: the open revision (EW-INV-016: at most one) comes last,
-//!   and non-open revisions stand in creation order wherever a label gives no order while formatted labels
-//!   keep the format's order. Author and checker are party roles; the first party with that role gives the name.
+//!   and the others stand by the day they were made. Author and checker are party roles; the first party with that role gives the name.
 //!
 //! # Supply text
 //!

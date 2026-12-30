@@ -368,10 +368,8 @@ impl JsonSchema for Digest128 {
 ///
 /// A revision label either follows this format or is a free label (any valid [`Ident`], such as `"Draft"`).
 /// Labels in the format increase in the format's own order ([`LabelFormat::order_key`]): `V2.0 < V10.0`,
-/// `09 < 10`, `Z < AA`. Revisions of a project are ordered by [`LabelFormat::order_revisions`]: non-open
-/// revisions before the open one, by date (`release.released_on`, else `date`), then by label format and
-/// natural label order, then `release.generation`, then `id`. The proposal for the next revision
-/// bumps the major part ([`LabelFormat::next`], [`LabelFormat::next_after`]).
+/// `09 < 10`, `Z < AA`. Revisions of a project are ordered by [`LabelFormat::order_revisions`]: by the
+/// day they were made, the open one last. The proposal for the next revision bumps the major part ([`LabelFormat::next`], [`LabelFormat::next_after`]).
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 #[serde(remote = "Self")]
@@ -492,26 +490,42 @@ impl LabelFormat {
     /// Orders `revisions` from earliest to latest in the project's revision order:
     ///
     /// 1. non-open revisions before the open revision;
-    /// 2. by the date the revision was made: `release.released_on`, else `date` (undated before dated);
-    /// 3. two with the same date, or both without one: by this label format ([`LabelFormat::order_key`]),
-    ///    then natural label order ([`ew_mltext::natural_key`]);
-    /// 4. then `release.generation`, then record `id`.
+    /// 2. those without a release record (historic, imported) before those released here;
+    /// 3. by the day the revision was made: `release.released_on`, else `date`; one without a day is the newest;
+    /// 4. on one day by `release.generation`, then by this label format ([`LabelFormat::order_key`]), natural label
+    ///    order ([`ew_mltext::natural_key`]) and record `id`; two labels in the format keep the format's order
+    ///    whatever their generations, which Save As starts again.
     pub fn order_revisions<'a>(
         &self,
         revisions: impl IntoIterator<Item = &'a Revision>,
     ) -> Vec<&'a Revision> {
+        let day = |r: &Revision| {
+            let day = r.release.as_ref().and_then(|rel| rel.released_on).or(r.date);
+            (r.is_open(), r.release.is_some(), day.is_none(), day)
+        };
         let mut out: Vec<&'a Revision> = revisions.into_iter().collect();
         out.sort_by_cached_key(|r| {
-            let day = r.release.as_ref().and_then(|rel| rel.released_on).or(r.date);
             (
-                r.is_open(),
-                day,
+                day(r),
+                r.release.as_ref().and_then(|rel| rel.generation),
                 self.order_key(r.label.as_str()),
                 ew_mltext::natural_key(r.label.as_str()),
-                r.release.as_ref().and_then(|rel| rel.generation),
                 r.id,
             )
         });
+        for one_day in out.chunk_by_mut(|a, b| day(a) == day(b)) {
+            let in_format = |r: &Revision| self.order_key(r.label.as_str());
+            let mut ordered: Vec<&'a Revision> = one_day
+                .iter()
+                .copied()
+                .filter(|r| in_format(r).is_some())
+                .collect();
+            ordered.sort_by_key(|r| in_format(r));
+            let slots = one_day.iter_mut().filter(|r| in_format(r).is_some());
+            for (slot, r) in slots.zip(ordered) {
+                *slot = r;
+            }
+        }
         out
     }
 
