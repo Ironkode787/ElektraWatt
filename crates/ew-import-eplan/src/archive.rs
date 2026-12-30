@@ -154,6 +154,12 @@ pub(crate) fn read_matching(
     let mut names = BTreeSet::new();
     for file in &reader.archive().files {
         if file.is_directory {
+            let check = file
+                .name
+                .strip_suffix(['/', '\\'])
+                .filter(|s| !s.is_empty())
+                .unwrap_or(&file.name);
+            safe_name(check)?;
             continue;
         }
         let name = safe_name(&file.name)?;
@@ -292,8 +298,11 @@ fn zip(b: &[u8], caps: Caps, keep: &dyn Fn(&str, u64) -> bool) -> Result<Members
         if flags & (1 | 64) != 0 || !matches!(method, 0 | 8) {
             return Err("eplan-archive-method".into());
         }
-        if name.ends_with('/') && size == 0 && compressed == 0 {
-            let check = name.strip_suffix('/').filter(|s| !s.is_empty()).unwrap_or(name);
+        if (name.ends_with('/') || name.ends_with('\\')) && size == 0 && compressed == 0 {
+            let check = name
+                .strip_suffix(['/', '\\'])
+                .filter(|s| !s.is_empty())
+                .unwrap_or(name);
             safe_name(check)?;
             continue;
         }

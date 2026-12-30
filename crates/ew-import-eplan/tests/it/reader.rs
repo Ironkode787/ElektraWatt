@@ -548,6 +548,68 @@ fn malformed_and_unsupported_inputs_refuse_without_panics() {
     );
 }
 
+/// A non-solid 7z archive holding one directory entry `dir` followed by one file `(name, data)`.
+fn seven_with_dir(dir: &str, name: &str, data: &[u8]) -> Vec<u8> {
+    let mut h = vec![0x01, 0x04, 0x06, 0x00, 0x01, 0x09];
+    h.extend(number(data.len() as u64));
+    h.extend([0x00, 0x07, 0x0b, 0x01, 0x00, 0x01, 0x01, 0x00, 0x0c]);
+    h.extend(number(data.len() as u64));
+    h.extend([0x0a, 0x01]);
+    h.extend(crc32fast::hash(data).to_le_bytes());
+    h.extend([0x00, 0x08, 0x00, 0x00, 0x05, 0x02]);
+    // Entry 0 has no stream (EmptyStream = 0b1000_0000); without EmptyFile it is a directory.
+    h.extend([0x0e, 0x01, 0x80]);
+    let names: Vec<u8> = [dir, name]
+        .iter()
+        .flat_map(|n| n.encode_utf16().chain([0]).flat_map(u16::to_le_bytes))
+        .collect();
+    h.push(0x11);
+    h.extend(number(names.len() as u64 + 1));
+    h.push(0x00);
+    h.extend(names);
+    h.extend([0x00, 0x00]);
+    seven_of(data, &h)
+}
+
+/// Windows-style `docs\` folder entries in a ZIP are accepted, and unsafe directory entries in both ZIP and 7-Zip
+/// archives are refused.
+#[test]
+fn archive_directory_entries_accept_windows_backslash_and_check_names() {
+    let win_zip = zip_of(
+        &[
+            Entry::stored("docs\\", b""),
+            Entry::stored("docs\\parts.xml", PARTS),
+        ],
+        None,
+    );
+    let symbols = read(&win_zip, "win.edz").expect("docs\\ folder entry must be accepted");
+    assert_eq!(symbols.len(), 1);
+    assert_eq!(symbols[0].source, "docs/parts.xml");
+
+    let bad_zip = zip_of(
+        &[
+            Entry::stored("..\\evil\\", b""),
+            Entry::stored("parts.xml", PARTS),
+        ],
+        None,
+    );
+    assert_eq!(
+        said(read(&bad_zip, "bad.edz").unwrap_err()),
+        "refused-eplan-archive-entry-name: name_why=parent-segment, name=../evil"
+    );
+
+    let win_7z = seven_with_dir("docs\\", "docs\\parts.xml", PARTS);
+    let symbols = read(&win_7z, "win7z.edz").expect("valid 7z dir entry accepted");
+    assert_eq!(symbols.len(), 1);
+    assert_eq!(symbols[0].source, "docs/parts.xml");
+
+    let bad_7z = seven_with_dir("../evil", "parts.xml", PARTS);
+    assert_eq!(
+        said(read(&bad_7z, "bad7z.edz").unwrap_err()),
+        "refused-eplan-archive-entry-name: name_why=parent-segment, name=../evil"
+    );
+}
+
 /// External manufacturer files are opt-in local evidence and never repository fixtures.
 #[test]
 #[ignore = "needs a manufacturer archive (EW_EPLAN_SAMPLE)"]
