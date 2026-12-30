@@ -162,6 +162,11 @@ pub(crate) fn documents(
             extra: row.extra.clone(),
         };
         if held.contains(&document) {
+            if let Some(url) = &document.url
+                && !is_web_address(url)
+            {
+                return Err(refused_address(i, url));
+            }
             out.push(document);
             continue;
         }
@@ -529,6 +534,21 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_untouched_legacy_bad_web_address_is_refused_as_a_field_message_on_save() {
+        let legacy = PartDocument {
+            title: "Legacy".to_owned(),
+            kind: DocumentKind::Manual,
+            file: None,
+            url: Some("https://user:password@example.invalid/secret.pdf".to_owned()),
+            extra: Extra::default(),
+        };
+        let row = rows(std::slice::from_ref(&legacy), |_| None);
+        let err = documents(&row, &[legacy]).expect_err("bad legacy address must be refused");
+        assert_eq!(err.field, "documents[0].url");
+        assert_eq!(err.text.key(), key!("error-part-document-user"));
+    }
 
     #[test]
     fn an_address_gives_the_name_of_the_document_it_points_at_else_its_host() {

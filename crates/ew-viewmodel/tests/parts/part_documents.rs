@@ -243,3 +243,89 @@ fn the_reader_stays_across_save_and_closes_on_symbol_editor_or_closed_sheet() {
     );
     s.shutdown();
 }
+
+/// An older part already saved with a user name in its web address still opens cleanly, shows its row, refuses Open
+/// with the sentence in both languages, refuses Save with a field message until corrected, and saves and opens once
+/// corrected.
+#[test]
+fn an_older_part_with_a_user_in_its_web_address_opens_refuses_open_and_can_be_corrected() {
+    let tmp = Tmp::new("documents-legacy-user");
+    let mut s = tmp.sample_in(Mode::Gui, true, "102");
+    common::import_parts(
+        &mut s,
+        &tmp,
+        "EX-LEG-1,Example,EX-LEG-1,terminal,,Legacy terminal,piece,,,,,,,,,,,\n",
+    );
+    done(&mut s, "parts.open", json!({"part": "EX-LEG-1"}));
+    done(&mut s, "parts.row", json!({"table": "documents"}));
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "documents[0].url", "value": "https://example.invalid/old.pdf"}),
+    );
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "file.save", json!({}));
+    s.shutdown();
+
+    // Rewrite the saved project part on disk to simulate an older file carrying user:password@.
+    let legacy = "https://user:password@example.invalid/secret.pdf";
+    let parts_dir = tmp.sample_copy().join("lib").join("parts");
+    let mut rewritten = false;
+    for entry in std::fs::read_dir(&parts_dir).expect("parts dir") {
+        let path = entry.expect("entry").path();
+        let text = std::fs::read_to_string(&path).expect("part json");
+        if text.contains("EX-LEG-1") {
+            let replaced = text.replace("https://example.invalid/old.pdf", legacy);
+            assert_ne!(replaced, text);
+            std::fs::write(&path, replaced).expect("rewritten");
+            rewritten = true;
+        }
+    }
+    assert!(rewritten, "EX-LEG-1 file found and rewritten");
+
+    let mut s = tmp.sample_in(Mode::Gui, true, "102");
+    done(&mut s, "parts.open", json!({"part": "EX-LEG-1"}));
+    let lines = common::lines_with(&s, "  document ");
+    assert_eq!(lines, [format!(r#"  document 1 "old" "Document" "{legacy}""#)]);
+
+    // Open is refused in English and Dutch with the user/password sentence.
+    let Outcome::Refused { reason } = s.dispatch("part.document_open", &json!({"document": 1})) else {
+        panic!("expected Open to be refused");
+    };
+    assert_eq!(
+        ew_viewmodel::strings::render(&reason),
+        "A web address here has no user name or password in it."
+    );
+    assert_eq!(s.take_address_request(), None);
+    done(&mut s, "view.language", json!({"value": "nl"}));
+    let Outcome::Refused { reason } = s.dispatch("part.document_open", &json!({"document": 1})) else {
+        panic!("expected Open to be refused in Dutch");
+    };
+    assert_eq!(
+        ew_viewmodel::strings::render(&reason),
+        "Een webadres bevat hier geen gebruikersnaam of wachtwoord."
+    );
+    done(&mut s, "view.language", json!({"value": "en"}));
+
+    // Saving another edit without fixing the legacy address reports the row's Web address field cleanly.
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "description", "value": "Updated legacy"}),
+    );
+    let saved = s.dispatch("parts.save", &json!({}));
+    assert!(!matches!(saved, Outcome::Done), "{saved:?}");
+    assert_eq!(foot(&s), "A web address here has no user name or password in it.");
+
+    // Correcting the address lets Save and Open succeed.
+    let clean = "https://example.invalid/clean.pdf";
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "documents[0].url", "value": clean}),
+    );
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "part.document_open", json!({"document": 1}));
+    assert_eq!(s.take_address_request().as_deref(), Some(clean));
+    s.shutdown();
+}
