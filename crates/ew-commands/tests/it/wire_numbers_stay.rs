@@ -1131,8 +1131,51 @@ fn released_tube_numbers_return_and_are_never_reused_for_another_tube() {
         release_rev(&mut e, "V1.0");
         delete(&mut e, LINE_2);
         let on_101 = draw(&mut e, cp_param(FN_A, 1), cp_param(FN_C, 0), PAGE_101);
-        assert_eq!(ew_derive::tube_tag(&ew_derive::Q::new(e.model()), on_101), "101.1");
+        assert_eq!(
+            ew_derive::tube_tag(&ew_derive::Q::new(e.model()), on_101),
+            "101.1"
+        );
         let again = draw(&mut e, cp_param(FN_A, 1), cp_param(FN_B, 1), PAGE_102);
         assert_ne!(ew_derive::tube_tag(&ew_derive::Q::new(e.model()), again), "101.1");
+    }
+
+    // Tee re-split where the surviving line holds another arm's released counter while its own arm's released
+    // counter is already taken: the other arm still gets its released number back, independent of ID order.
+    for seed in [0x570au64, 0x570b] {
+        let mut e = engine_seeded(numbered.clone(), seed);
+        delete(&mut e, LINE_2);
+        let tee = |line| EndpointParam::OnConnection {
+            connection: line,
+            at: pt(2 * G, 0),
+        };
+        draw(&mut e, tee(LINE), cp_param(FN_A, 1), PAGE_102);
+        release_rev(&mut e, "V1.0");
+        let ports = [(FN_A, 0), (FN_B, 0), (FN_A, 1)];
+        let was = ports.map(|(f, i)| tag(&e, f, i));
+        // Delete the FN_B:0 arm (LINE): the surviving through-line connects FN_A:0 and FN_A:1.
+        let arm_b = line_at(&e, FN_B, 0);
+        delete(&mut e, arm_b);
+        let through = line_at(&e, FN_A, 0);
+        let through_tag = tag(&e, FN_A, 0);
+        // Block the released number of the arm that `through` does NOT already hold; whichever arm `through` stays on
+        // after the split, the other arm must still reclaim its released number.
+        let other = draw(&mut e, cp_param(FN_B, 1), cp_param(FN_C, 0), PAGE_102);
+        let (want_other, keep_port) = if through_tag == was[2] {
+            (was[0].clone(), (FN_A, 1))
+        } else {
+            (was[2].clone(), (FN_A, 0))
+        };
+        number(&mut e, other, json!({"frozen": want_other}));
+        draw(
+            &mut e,
+            EndpointParam::OnConnection {
+                connection: through,
+                at: pt(G, 0),
+            },
+            cp_param(FN_B, 0),
+            PAGE_102,
+        );
+        assert_eq!(tag(&e, keep_port.0, keep_port.1), through_tag, "seed {seed:#x}");
+        assert_eq!(tag(&e, FN_B, 0), was[1], "seed {seed:#x}");
     }
 }

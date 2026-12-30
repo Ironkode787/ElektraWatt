@@ -22,7 +22,9 @@ use std::collections::BTreeSet;
 use ew_derive::{FluidTube, FluidTubes, Q};
 use ew_ids::Id;
 use ew_model::AnyRow;
-use ew_schema::{AssignedNumber, Connection, ConnectionKind, FunctionKind, Kind, LineTagScheme, NumberSpec, Page};
+use ew_schema::{
+    AssignedNumber, Connection, ConnectionKind, FunctionKind, Kind, LineTagScheme, NumberSpec, Page,
+};
 
 use crate::error::CmdError;
 use crate::normalise::Normaliser;
@@ -196,16 +198,41 @@ fn give_back(
             drawn.push((t, page, numbers));
         }
     }
-    // The own lines of the tubes still waiting for theirs: what they hold now does not stand in the way.
-    let mut waiting: BTreeSet<Id<Connection>> = drawn.iter().map(|(t, ..)| t.id).collect();
-    keys.extend(&waiting);
-    let mut changed = false;
+    // Every tube asking for its released number is planned before anything is written, so a pre-split counter still
+    // sitting on another tube in `drawn` cannot block it, independent of connection ID order.
+    let all_drawn: BTreeSet<Id<Connection>> = drawn.iter().map(|(t, ..)| t.id).collect();
+    keys.extend(&all_drawn);
+    let mut claimed: Vec<(Id<Page>, NumberSpec)> = Vec::new();
+    let mut assign: Vec<(&FluidTube, NumberSpec)> = Vec::new();
+    let mut unassigned: Vec<(&FluidTube, Id<Page>)> = Vec::new();
     for (t, page, numbers) in drawn {
-        waiting.remove(&t.id);
-        let other = |l: Id<Connection>| !t.constituents.contains(&l) && !waiting.contains(&l);
-        let Some(number) = numbers.into_iter().find(|n| !held(tx, page, n, scheme, other)) else {
+        let other = |l: Id<Connection>| !t.constituents.contains(&l) && !all_drawn.contains(&l);
+        let Some(number) = numbers.into_iter().find(|n| {
+            !held(tx, page, n, scheme, other)
+                && !claimed
+                    .iter()
+                    .any(|(p, c)| same_printed(tx, Some(*p), c, page, n, scheme))
+        }) else {
+            unassigned.push((t, page));
             continue;
         };
+        claimed.push((page, number.clone()));
+        assign.push((t, number));
+    }
+    let mut changed = false;
+    // Clear any unreplaced counter that another tube in `drawn` just reclaimed, before the main loop runs in ID order.
+    for (t, page) in unassigned {
+        if let Some(c) = tx.get::<Connection>(t.id)
+            && matches!(c.number, NumberSpec::Assigned(_))
+            && claimed
+                .iter()
+                .any(|(p, n)| same_printed(tx, Some(page), &c.number, *p, n, scheme))
+        {
+            tx.update::<Connection>(t.id, |c| c.number = NumberSpec::Unassigned)?;
+            changed = true;
+        }
+    }
+    for (t, number) in assign {
         // A number of one's own stands on every line of its tube, a counter on the own line.
         let lines = match number {
             NumberSpec::Frozen(_) => t.constituents.clone(),
@@ -221,6 +248,34 @@ fn give_back(
     Ok(changed)
 }
 
+/// Whether two fluid-line numbers print the same tag (on `page_a` and `page_b`) under the line-tag `scheme`.
+fn same_printed(
+    tx: &TxBuilder<'_>,
+    page_a: Option<Id<Page>>,
+    num_a: &NumberSpec,
+    page_b: Id<Page>,
+    num_b: &NumberSpec,
+    scheme: bool,
+) -> bool {
+    let tag_of = |p: Option<Id<Page>>, n: u32| {
+        p.and_then(|p| tx.get::<Page>(p))
+            .map(|p| ew_derive::counter_tag(Some(&p), n))
+    };
+    match (num_a, num_b) {
+        (NumberSpec::Assigned(a), NumberSpec::Assigned(n)) => {
+            page_a == Some(page_b) && a.counter == n.counter
+        }
+        (NumberSpec::Assigned(a), NumberSpec::Frozen(t)) if scheme => {
+            tag_of(page_a, a.counter).is_some_and(|s| s == t.as_str())
+        }
+        (NumberSpec::Frozen(s), NumberSpec::Assigned(n)) if scheme => {
+            tag_of(Some(page_b), n.counter).is_some_and(|t| s.as_str() == t)
+        }
+        (NumberSpec::Frozen(s), NumberSpec::Frozen(t)) => s == t,
+        _ => false,
+    }
+}
+
 /// Whether a fluid line that `other` names holds what `number` prints on `page` under the line-tag `scheme`.
 fn held(
     tx: &TxBuilder<'_>,
@@ -229,21 +284,8 @@ fn held(
     scheme: bool,
     other: impl Fn(Id<Connection>) -> bool,
 ) -> bool {
-    let on = tx.get::<Page>(page);
-    let tag = |n: u32| ew_derive::counter_tag(on.as_deref(), n);
     tx.iter::<Connection>()
         .iter()
         .filter(|c| matches!(c.kind, ConnectionKind::Fluid(_)) && other(c.id))
-        .any(|c| match (&c.number, number) {
-            (NumberSpec::Assigned(a), NumberSpec::Assigned(n)) => {
-                c.page == Some(page) && a.counter == n.counter
-            }
-            (NumberSpec::Assigned(a), NumberSpec::Frozen(t)) if scheme => c
-                .page
-                .and_then(|p| tx.get::<Page>(p))
-                .is_some_and(|p| ew_derive::counter_tag(Some(&p), a.counter) == t.as_str()),
-            (NumberSpec::Frozen(s), NumberSpec::Assigned(n)) => s.as_str() == tag(n.counter),
-            (NumberSpec::Frozen(s), NumberSpec::Frozen(t)) => s == t,
-            _ => false,
-        })
+        .any(|c| same_printed(tx, c.page, &c.number, page, number, scheme))
 }
