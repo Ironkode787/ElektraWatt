@@ -93,6 +93,9 @@ pub struct CableRows {
     pub bus: String,
     /// The outer diameter in millimetres, as typed; empty for none.
     pub diameter: String,
+    /// The cross-section of the sized cores where a core of the part the sheet opened has none. [`Self::csa`] is then
+    /// left empty, and left empty each core keeps what it has, a core added taking this one.
+    pub others: Option<String>,
 }
 
 /// One row of the own marking's table: a core's designation and colour as typed, and the held core it was opened from,
@@ -120,6 +123,7 @@ impl CableRows {
             shield: false,
             bus: String::new(),
             diameter: String::new(),
+            others: None,
         }
     }
 
@@ -134,6 +138,7 @@ impl CableRows {
         };
         self.cores = cores.len().to_string();
         self.csa = String::new();
+        self.others = None;
         self.pe = false;
         self.marking = "own".to_owned();
         self.shield = shield;
@@ -184,10 +189,15 @@ impl CableRows {
             .filter(|n| (1..=MAX_CORES).contains(n))
     }
 
-    /// The cross-section, when it is one above nothing, read as Properties reads one (`1,5`, `AWG20`, `250 kcmil`). A
-    /// typed one is asked about where it is checked ([`Session::check_cable`]), so its own mark is the decimal mark.
-    fn size(&self) -> Option<ew_schema::Csa> {
-        crate::output::given_csa(&self.csa, Some(self.csa.contains(',')))
+    /// The cross-section, when it is one above nothing, read as Properties reads one (`1,5`, `AWG20`, `250 kcmil`);
+    /// where the field is left empty, that of [`Self::others`]. A typed one is asked about where it is checked
+    /// ([`Session::check_cable`]), so its own mark is the decimal mark.
+    pub(crate) fn size(&self) -> Option<ew_schema::Csa> {
+        let typed = match &self.others {
+            Some(others) if self.csa.trim().is_empty() => others,
+            _ => &self.csa,
+        };
+        crate::output::given_csa(typed, Some(typed.contains(',')))
     }
 
     /// Whether a cross-section is needed: always but for a bus cable's own cores, which may leave it out.
@@ -332,9 +342,10 @@ pub(crate) fn rows_of_part(p: &ew_schema::Part) -> CableRows {
     }
 }
 
-/// The cable section of a held part's cores (`cable_cores`): the count and the common cross-section of its cores, a
-/// green-yellow core as the protective conductor, the marking that gives exactly these cores (else the own marking
-/// with them in its table), a shield, and the bus systems of its bus section's `cable_for`.
+/// The cable section of a held part's cores (`cable_cores`): the count and the common cross-section of its cores
+/// (none where a core states none: [`CableRows::others`]), a green-yellow core as the protective conductor, the
+/// marking that gives exactly these cores (else the own marking with them in its table), a shield, and the bus
+/// systems of its bus section's `cable_for`.
 pub(crate) fn rows_of(cores: &[CableCore], bus: Option<&BusSection>) -> CableRows {
     let bus = bus
         .map(|b| {
@@ -357,6 +368,10 @@ pub(crate) fn rows_of(cores: &[CableCore], bus: Option<&BusSection>) -> CableRow
         .iter()
         .filter_map(|c| c.csa.as_ref().and_then(ew_derive::text::csa_with_unit))
         .collect();
+    // One field stands for every core, so it shows no size that a core states none of.
+    let gap = plain.iter().any(|c| c.csa.is_none());
+    let first = csas.first().cloned();
+    let (csa, others) = if gap { (None, first) } else { (first, None) };
     // Every code as written, one outside the project's table (a foreign `BR`) too.
     let codes = |c: Option<&ColourSpec>| -> Vec<String> {
         c.map(|c| c.codes().iter().map(ew_derive::text::colour_code_text).collect())
@@ -368,7 +383,7 @@ pub(crate) fn rows_of(cores: &[CableCore], bus: Option<&BusSection>) -> CableRow
         } else {
             plain.len().to_string()
         },
-        csa: csas.first().cloned().unwrap_or_default(),
+        csa: csa.unwrap_or_default(),
         pe: (plain.iter()).any(|c| ew_derive::is_green_yellow(c.colour.as_ref())),
         marking: "own".to_owned(),
         table: plain
@@ -383,6 +398,7 @@ pub(crate) fn rows_of(cores: &[CableCore], bus: Option<&BusSection>) -> CableRow
         shield: cores.iter().any(|c| c.shield),
         bus,
         diameter: String::new(),
+        others,
     };
     let held: Vec<(String, Vec<String>)> = plain
         .iter()

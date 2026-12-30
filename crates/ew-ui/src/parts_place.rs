@@ -1000,7 +1000,7 @@ fn group_fields(
             form(ui, open, |ui| bus_section(ui, d, anew, events));
         }
         Group::Cable => {
-            save |= form(ui, open, |ui| cable_section(ui, d, events));
+            save |= form(ui, open, |ui| cable_section(ui, open, events));
             // What the form does not ask for, as rows (whether its maker made its ends).
             let rows = (d.rows.iter())
                 .filter(|r| r.group == group && d.shows(r.path))

@@ -818,7 +818,7 @@ impl Session {
         {
             let (cores, size) = (Member::field(CABLE_CORES[0]), Member::field(CABLE_CORES[1]));
             // Neither the row nor the part it is like gives them a size: the column that would is named.
-            if csa.is_none() && sheet.text("cable.csa").trim().is_empty() {
+            if csa.is_none() && sheet.cable.size().is_none() {
                 let column = if headers.contains_key(&size) {
                     &size
                 } else {

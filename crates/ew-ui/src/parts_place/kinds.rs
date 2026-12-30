@@ -7,7 +7,7 @@
 use super::*;
 use crate::fields::TypedField;
 use ew_viewmodel::ew_api::part_box::gives_field;
-use ew_viewmodel::shell::parts_place_state::Says;
+use ew_viewmodel::shell::parts_place_state::{Says, declared_path};
 use ew_viewmodel::shell::typed::Field;
 
 /// The part's pins: each with its name and the potential it carries, added and removed here, and Arrange…, which
@@ -453,13 +453,10 @@ pub(super) fn plc_section(ui: &mut Ui, d: &ew_viewmodel::ew_api::PartSheet, even
 
 /// The cable section of a cable part (New cable type…): the number of cores, the cross-section, with or without
 /// a protective conductor, how the cores are marked (with the own marking a row of core and colour per core), shielded
-/// or not and the outer diameter, each field's message under it, and the cable as it will read. `true` when Enter was
-/// pressed in a field.
-pub(super) fn cable_section(
-    ui: &mut Ui,
-    d: &ew_viewmodel::ew_api::PartSheet,
-    events: &mut Vec<Event>,
-) -> bool {
+/// or not and the outer diameter, each field with the mark of what it says, and the cable as it will read. `true` when
+/// Enter was pressed in a field.
+pub(super) fn cable_section(ui: &mut Ui, open: &OpenSheet, events: &mut Vec<Event>) -> bool {
+    let d = &open.sheet;
     let t = theme::current(ui.ctx());
     let mut save = false;
     let label = |m: &str| ew_viewmodel::shell::parts_place_state::cable_label(m).to_owned();
@@ -491,9 +488,23 @@ pub(super) fn cable_section(
     );
     for m in ["cores", "csa"] {
         let field = format!("cable.{m}");
-        let says = Says::refused(d, &field);
-        save |= labelled_field(ui, &label(m), d.text(&field), false, says.as_ref(), |text| {
-            send(events, &field, text)
+        // Where a core of the part has no cross-section the field is left empty, with the others' size greyed in it.
+        let hint = (d.cable.others.as_deref().filter(|_| m == "csa"))
+            .map(|size| strings::format(key!("part-cable-csa-gap"), &[&strings::decimal(size)]));
+        let ring = ringed_at(open, &declared_path(&field));
+        save |= crate::parts_sheet::ringed(ui, ring, |ui| {
+            let value = crate::parts_sheet::Value {
+                field: &field,
+                label: &label(m),
+                text: d.text(&field),
+                unit: None,
+                help: None,
+                says: open.field_says(&field),
+                hint: hint.as_deref(),
+                editable: true,
+                focus: false,
+            };
+            crate::parts_sheet::text_value(ui, value, events)
         });
     }
     let toggle = |ui: &mut Ui, m: &str, events: &mut Vec<Event>| {

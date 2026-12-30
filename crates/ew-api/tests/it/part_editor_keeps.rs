@@ -219,6 +219,33 @@ fn a_changed_core_row_keeps_the_core_it_was_opened_from() {
     );
 }
 
+/// A cable with a size on every core but one shows no size in Cross-section, the sized cores' one kept beside the
+/// field: a change of another field keeps what each core has, and a size typed goes to every core.
+#[test]
+fn a_core_without_a_cross_section_leaves_the_field_empty_until_one_is_typed() {
+    let gap = json!([
+        {"core": "1", "colour": ["BN"], "csa": "1.5"},
+        {"core": "2", "colour": ["BU"], "csa": "1.5"},
+        {"core": "3", "colour": ["GN", "YE"]}
+    ]);
+    let mut s = common::colleague_sample();
+    let copy = own_part(&mut s, "EW-GEN-CBL-6", |v| {
+        v["sections"]["cable_cores"] = gap.clone();
+    });
+    let d = s.part_draft(copy).expect("its draft");
+    assert_eq!(
+        (d.cable.csa.as_str(), d.cable.others.as_deref()),
+        ("", Some("1.5 mm\u{b2}"))
+    );
+    let (_, after) = saved(&mut s, copy, &[("cable.colour.0", "bk")]);
+    let now = &after["sections"]["cable_cores"];
+    assert_eq!(now[0], json!({"core": "1", "colour": ["BK"], "csa": "1.5"}));
+    assert_eq!(now[2], gap[2]);
+    let (_, after) = saved(&mut s, copy, &[("cable.csa", "1.5")]);
+    let now = after["sections"]["cable_cores"].as_array().expect("cores");
+    assert!(now.iter().all(|c| c["csa"] == "1.5"), "{now:?}");
+}
+
 /// A terminal's levels, a PLC card's channels, a contactor's contacts and connection points, a member the editor has
 /// no field for in every item of each: saved after another field changed, each part comes back as it was, so a section
 /// that the save reads again and drops a member of fails here.

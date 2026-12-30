@@ -349,7 +349,9 @@ impl OpenSheet {
                 .any(|t| p.starts_with(&format!("{}[", t.path)))
         };
         let shown_as_field = |p: &str| {
-            ew_api::identity_fields().any(|f| f == p) || self.sheet.rows.iter().any(|r| r.path == p)
+            ew_api::identity_fields().any(|f| f == p)
+                || self.sheet.rows.iter().any(|r| r.path == p)
+                || p == declared_path("cable.csa")
         };
         says_of(
             &self.lacks,
@@ -420,10 +422,11 @@ impl Says {
 }
 
 /// The declared path of a sheet's field (`tech:power` is `tech_data.power`, a cell `cp_pattern[2].csa_min` its column
-/// `cp_pattern[].csa_min`).
+/// `cp_pattern[].csa_min`, the cable form's `cable.csa` the cross-section of its cores).
 pub fn declared_path(path: &str) -> String {
     let path = match path.strip_prefix("tech:") {
         Some(key) => format!("tech_data.{key}"),
+        None if path == "cable.csa" => "sections.cable_cores[].csa".to_owned(),
         None => path.to_owned(),
     };
     ew_api::part_fields::field(&path).map_or(path, |f| f.path.to_owned())

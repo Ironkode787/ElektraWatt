@@ -302,6 +302,7 @@ part-pin-gives = Output voltage of pin { $p0 }
 part-pins-gives-help = The voltage supplied by the pin, such as 24 V DC, or 0 V at the return. A pin with a voltage feeds its wires. Leave it empty for all other pins.
 part-pins-say = Potentials and output voltages of the pins
 part-save-another = Save and add another size
+part-cable-csa-gap = { $p0 }, not on every core
 part-cable-pe = With protective conductor (green-yellow)
 part-cable-marking = Cores marked by
 part-cable-marking-hd308 = Colours (HD 308)

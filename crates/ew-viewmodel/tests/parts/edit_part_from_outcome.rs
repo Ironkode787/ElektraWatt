@@ -8,8 +8,9 @@
 use crate::common::{Tmp, done, form};
 
 use ew_viewmodel::ew_api::library::LibraryTiers;
+use ew_viewmodel::ew_api::part_fields::Group;
 use ew_viewmodel::navigators::{NavKind, NavRole};
-use ew_viewmodel::shell::parts_place_state::Origin;
+use ew_viewmodel::shell::parts_place_state::{Origin, SaysKind};
 use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
 use serde_json::json;
 
@@ -600,6 +601,54 @@ fn a_use_keeps_its_variant_on_his_own_part_or_the_message_names_it() {
         said.contains("The variant BU was removed from -X1011:N"),
         "{said}"
     );
+}
+
+/// A cable of his own with a size on every core but one, as an older or imported part may be, opened at its cores'
+/// cross-section as Edit part… of the finding opens it: the field is empty, the other cores' size beside it, and says
+/// what follows, so the line at the foot of the group names it no more. A size typed, nothing is said.
+#[test]
+fn a_core_without_a_size_is_said_at_the_empty_cross_section() {
+    let tmp = Tmp::new("core-size-field");
+    let mut s = tmp.sample_in(Mode::Gui, true, "101");
+    crate::common::own_of(&mut s, "EW-GEN-CBL-17", "OWN-CBL-1");
+    let (copy, mut item) = {
+        let p = saved(&tmp, &mut s);
+        let q = p.query();
+        let (id, c) = (q.parts().iter())
+            .find(|(_, c)| c.item.part_number.as_str() == "OWN-CBL-1")
+            .expect("his part");
+        (id.as_uuid(), serde_json::to_value(&c.item).expect("JSON"))
+    };
+    let core = item["sections"]["cable_cores"][0].as_object_mut();
+    core.expect("a core").remove("csa");
+    let edit = json!({"copy": copy.to_string(), "part": item});
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "part.edit_copy", "params": edit}),
+    );
+    let at = "sections.cable_cores[].csa";
+    done(&mut s, "parts.open", json!({"part": "OWN-CBL-1", "field": at}));
+    let sheet = |s: &ShellModel| (s.parts_place().and_then(|p| p.sheet.clone())).expect("Parts on the part");
+    let open = sheet(&s);
+    assert_eq!(open.field, Some(at));
+    assert_eq!(open.sheet.text("cable.csa"), "");
+    assert_eq!(open.sheet.cable.others.as_deref(), Some("2.5 mm\u{b2}"));
+    let says = open.field_says("cable.csa").expect("the field's mark");
+    assert_eq!(says.kind, SaysKind::Warning);
+    assert!(
+        says.whole.contains("Without a core cross-section"),
+        "{}",
+        says.whole
+    );
+    let foot = (open.form_says(Group::Cable)).map(|f| f.line).unwrap_or_default();
+    assert!(!foot.contains("Cross-section"), "{foot}");
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "cable.csa", "value": "2.5"}),
+    );
+    assert_eq!(sheet(&s).field_says("cable.csa"), None);
 }
 
 /// His own copy of a shielded cable's part takes the cable with a wire on its shield: a shield is no core on either

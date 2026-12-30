@@ -289,6 +289,7 @@ part-pin-gives = Uitgangsspanning van aansluiting { $p0 }
 part-pins-gives-help = De spanning die de aansluiting levert, zoals 24 V DC, of 0 V bij de retour. Een aansluiting met een spanning voedt de draden eraan. Laat dit leeg bij alle andere aansluitingen.
 part-pins-say = Potentialen en uitgangsspanningen van de aansluitingen
 part-save-another = Opslaan en nog een maat
+part-cable-csa-gap = { $p0 }, niet bij elke ader
 part-cable-pe = Met beschermingsleiding (groen-geel)
 part-cable-marking = Aders gemerkt met
 part-cable-marking-hd308 = Kleuren (HD 308)
