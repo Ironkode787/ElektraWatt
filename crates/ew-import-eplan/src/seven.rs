@@ -190,17 +190,25 @@ fn folder<'a>(r: &mut Bytes<'a>) -> Result<Folder<'a>, String> {
         dictionary(method, props)?;
         f.coders.push((method, props));
     }
-    let (mut ins, mut outs) = (vec![false; n], vec![false; n]);
+    let (mut prev, mut outs) = (vec![None; n], vec![false; n]);
     for _ in 1..n {
         let (i, o) = (r.number()?, r.number()?);
         let (i, o) = (usize::try_from(i).unwrap_or(n), usize::try_from(o).unwrap_or(n));
-        if i >= n || o >= n || ins[i] || outs[o] {
+        if i >= n || o >= n || prev[i].is_some() || outs[o] {
             return Err(INVALID.into());
         }
-        ins[i] = true;
+        prev[i] = Some(o);
         outs[o] = true;
     }
     f.last = outs.iter().position(|bound| !bound).ok_or(INVALID)?;
+    // A valid chain visits every coder backwards from `f.last` without cycling.
+    let mut cur = f.last;
+    for _ in 1..n {
+        cur = prev[cur].ok_or(INVALID)?;
+    }
+    if prev[cur].is_some() {
+        return Err(INVALID.into());
+    }
     Ok(f)
 }
 
@@ -319,7 +327,8 @@ fn streams<'a>(r: &mut Bytes<'a>, max_unpack: Bound, input: usize) -> Result<Str
         return Err(INVALID.into());
     }
     for (f, &p) in s.folders.iter().zip(&s.packs) {
-        if f.unpack() > p.saturating_mul(RATIO).max(1024) {
+        let cap = p.saturating_mul(RATIO).max(1024);
+        if f.sizes.iter().any(|&size| size > cap) {
             return Err(OVER_RATIO.into());
         }
     }
@@ -354,7 +363,7 @@ fn header(r: &mut Bytes<'_>, unpacked: Bound, input: usize) -> Result<(), String
 
 /// Decodes the one-folder, one-coder stream of an encoded header, within its declared size.
 fn decode(s: &Streams<'_>, bytes: &[u8]) -> Result<Vec<u8>, String> {
-    let (Some(f), Some(&pack)) = (s.folders.first(), s.packs.first()) else {
+    let ([f], &[pack]) = (s.folders.as_slice(), s.packs.as_slice()) else {
         return Err(INVALID.into());
     };
     let &[(method, props)] = f.coders.as_slice() else {
@@ -440,5 +449,91 @@ pub(crate) fn check(bytes: &[u8], unpacked: Bound) -> Result<(), String> {
             header(&mut r, unpacked, bytes.len())
         }
         _ => Err(INVALID.into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::archive::PART_CAPS;
+
+    fn archive(packed: &[u8], next: &[u8]) -> Vec<u8> {
+        let mut start = Vec::new();
+        start.extend((packed.len() as u64).to_le_bytes());
+        start.extend((next.len() as u64).to_le_bytes());
+        start.extend(crc32fast::hash(next).to_le_bytes());
+        let mut out = b"7z\xbc\xaf\x27\x1c\x00\x04".to_vec();
+        out.extend(crc32fast::hash(&start).to_le_bytes());
+        out.extend(start);
+        out.extend(packed);
+        out.extend(next);
+        out
+    }
+
+    #[test]
+    fn bind_pair_cycles_intermediate_ratios_and_multi_folder_encoded_headers_are_refused() {
+        // Bind pair self-loop (0 -> 0) and 2-cycle (0 <-> 1) are refused in `check`.
+        let self_loop = [
+            0x01, 0x04, 0x06, 0x00, 0x01, 0x09, 0x04, 0x00, 0x07, 0x0b, 0x01, 0x00, 0x02, 0x01, 0x00, 0x01,
+            0x00, 0x00, 0x00, 0x0c, 0x04, 0x04, 0x00, 0x00, 0x00,
+        ];
+        assert_eq!(
+            check(&archive(b"1234", &self_loop), PART_CAPS.unpacked).unwrap_err(),
+            INVALID
+        );
+        let two_cycle = [
+            0x01, 0x04, 0x06, 0x00, 0x01, 0x09, 0x04, 0x00, 0x07, 0x0b, 0x01, 0x00, 0x03, 0x01, 0x00, 0x01,
+            0x00, 0x01, 0x00, 0x00, 0x01, 0x01, 0x00, 0x0c, 0x04, 0x04, 0x04, 0x00, 0x00, 0x00,
+        ];
+        assert_eq!(
+            check(&archive(b"1234", &two_cycle), PART_CAPS.unpacked).unwrap_err(),
+            INVALID
+        );
+
+        // An intermediate coder whose declared unpack size exceeds the ratio is refused even when the final coder is small.
+        let mut inter = vec![
+            0x01, 0x04, 0x06, 0x00, 0x01, 0x09, 16, 0x00, 0x07, 0x0b, 0x01, 0x00, 0x02, 0x01, 0x00, 0x01,
+            0x00, 0x01, 0x00, 0x0c, 0xff,
+        ];
+        inter.extend((1024u64 * 1024).to_le_bytes());
+        inter.extend([16, 0x00, 0x00, 0x00]);
+        assert_eq!(
+            check(&archive(&[0; 16], &inter), PART_CAPS.unpacked).unwrap_err(),
+            OVER_RATIO
+        );
+
+        // An encoded header with more than one folder is refused before `sevenz-rust2` sees it.
+        let plain = [0x01, 0x00];
+        let mut packed = plain.to_vec();
+        packed.extend([0u8; 16]);
+        let enc = [
+            0x17,
+            0x06,
+            0x00,
+            0x02,
+            0x09,
+            plain.len() as u8,
+            16,
+            0x00,
+            0x07,
+            0x0b,
+            0x02,
+            0x00,
+            0x01,
+            0x01,
+            0x00,
+            0x01,
+            0x01,
+            0x00,
+            0x0c,
+            plain.len() as u8,
+            16,
+            0x00,
+            0x00,
+        ];
+        assert_eq!(
+            check(&archive(&packed, &enc), PART_CAPS.unpacked).unwrap_err(),
+            INVALID
+        );
     }
 }
