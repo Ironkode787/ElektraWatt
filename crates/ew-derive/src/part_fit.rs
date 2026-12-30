@@ -72,13 +72,14 @@ enum Judged<'p> {
 /// The piece of a part per function of a device.
 type Pieces = BTreeMap<Id<Function>, Option<TakenPiece>>;
 
-/// The own functions of `device` as `part` would find them, and those that had a contact of the part it replaces for
-/// which `part` has none. One that had a piece stands in the piece [`pieces_after`] gives it, a pin found there by the
-/// name the old part gave it, so that a rename on the device never blocks; any other takes what [`part_pins`] gives it,
-/// the pieces of the others being theirs.
+/// The functions of `device` of the part use `group` (`None`: its own part's) as `part` would find them in that use's
+/// place, and those that had a contact of the part it replaces for which `part` has none. One that had a piece stands
+/// in the piece [`pieces_after`] gives it, a pin found there by the name the old part gave it, so that a rename on the
+/// device never blocks; any other takes what [`part_pins`] gives it, the pieces of the others being theirs.
 fn pieces_of(
     q: &Q,
     device: &Device,
+    group: Option<u16>,
     functions: &[Id<Function>],
     part: &Part,
     def_of: &dyn Fn(&LibRef) -> Option<FnDef>,
@@ -100,13 +101,15 @@ fn pieces_of(
             Some((*id, (copy, n)))
         })
         .collect();
-    let old = device.own_part().map(|u| u.part.copy);
+    let old = (device.parts.iter())
+        .find(|u| u.added == group)
+        .map(|u| u.part.copy);
     let mut out = BTreeMap::new();
     let mut gone = BTreeSet::new();
     let mut takes: BTreeMap<Id<Function>, usize> = BTreeMap::new();
     let mut had: Vec<Former> = Vec::new();
     if let Some(was) = old.and_then(|copy| parts.get(copy)) {
-        had = formers(q, device.id, None, was.id);
+        had = formers(q, device.id, group, was.id);
         // A bare box pairs its pins by name through `part_pins`.
         had.retain(|f| functions.contains(&f.f) && !f.own.def.cps.is_empty());
         let version = part_lay::is_version_of(was, part);
@@ -319,14 +322,14 @@ fn beside_the_pattern(q: &Q, f: Id<Function>) -> bool {
         || f.role != FnRole::Main && (q.fndefs().get(f.def)).is_some_and(|d| crate::is_supply_def(&d.item))
 }
 
-/// Why `part` does not fit `device`, `None` when it does: the first reason found ([`Misfit`]), in this order: its
-/// function (`function_fits` false), a pin the device's own functions have wired that the part lacks ([`part_pins`]),
-/// a clamp of the pattern with a cross-section range that a wire on it lies outside of (its effective cross-section,
-/// doc 08 §4). A part without a CP pattern has its pins from its functions and is not judged by pins; a clamp without a
-/// range takes any wire. A function whose pins no pattern describes is not judged ([`beside_the_pattern`]). The second
-/// value says whether a clamp the device has wired has no cross-section range in the part (doc 07 §4.3: such a clamp
-/// takes any wire, and the offer says that its clamp sizes are not given). `def_of` gives the definition an entry of the
-/// part's template names, which the project may not hold.
+/// Why `part` does not fit `device` as its own part, `None` when it does: the first reason found ([`Misfit`]), in this
+/// order: its function (`function_fits` false), a pin the device's own functions have wired that the part lacks
+/// ([`part_pins`]), a clamp of the pattern with a cross-section range that a wire on it lies outside of (its effective
+/// cross-section, doc 08 §4). A part without a CP pattern has its pins from its functions and is not judged by pins; a
+/// clamp without a range takes any wire. A function whose pins no pattern describes is not judged
+/// ([`beside_the_pattern`]). The second value says whether a clamp the device has wired has no cross-section range in
+/// the part (doc 07 §4.3: such a clamp takes any wire, and the offer says that its clamp sizes are not given). `def_of`
+/// gives the definition an entry of the part's template names, which the project may not hold.
 pub fn fit_report(
     q: &Q,
     device: Id<Device>,
@@ -347,6 +350,20 @@ pub fn fit_report(
             false,
         );
     }
+    use_fit(q, device, None, part, def_of)
+}
+
+/// Why `part` does not fit in the place of the part use `group` of `device`, the device's own (`None`) or an added part
+/// by its number, by what the functions of that use have wired: [`fit_report`] without its first reason. An added part
+/// stands beside the device's function and has no main function of its own, so its place asks only for the pins and
+/// clamps (doc 07 §3.3.1).
+pub fn use_fit(
+    q: &Q,
+    device: Id<Device>,
+    group: Option<u16>,
+    part: &Part,
+    def_of: &dyn Fn(&LibRef) -> Option<FnDef>,
+) -> (Option<Misfit>, bool) {
     if part.cp_pattern.is_empty() {
         return (None, false);
     }
@@ -355,16 +372,16 @@ pub fn fit_report(
     let Some(dev) = q.devices().get(device) else {
         return (None, false);
     };
-    // A part added to the device keeps its own functions, whichever part takes the device's own part's place.
-    let added = |f: Id<Function>| {
+    // Each part use keeps its own functions: an added part those with its number, the own part the others.
+    let of_use = |f: Id<Function>| {
         let n = q.functions().get(f).and_then(|f| f.added);
-        n.is_some() && dev.parts.iter().any(|u| u.added == n)
+        n.filter(|n| dev.parts.iter().any(|u| u.added == Some(*n))) == group
     };
     let mut functions: Vec<_> = (q.idx().functions_of_device(device))
-        .filter(|f| !beside_the_pattern(q, *f) && !added(*f))
+        .filter(|f| !beside_the_pattern(q, *f) && of_use(*f))
         .collect();
     functions.sort();
-    let (pieces, gone) = pieces_of(q, dev, &functions, part, def_of);
+    let (pieces, gone) = pieces_of(q, dev, group, &functions, part, def_of);
     for f in functions {
         let cps = q.get::<FunctionCps>(f);
         let wired = q.idx().connected_cps_of_function(f);

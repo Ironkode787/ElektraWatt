@@ -262,6 +262,65 @@ fn add_part_says_what_follows_and_place_contact_arms_the_added_blocks_contact() 
     s.shutdown();
 }
 
+/// Why the open part dialog greys part `number`, where it does.
+fn greyed(s: &ShellModel, number: &str) -> Option<String> {
+    let at = offer(s, number);
+    match s.dialog() {
+        Some(Dialog::Parts(PartsDialog::PartChoose(c))) => (!c.offers[at].stands)
+            .then(|| c.misfits[at].as_ref().map(ew_api::Text::english))
+            .flatten(),
+        other => panic!("the part dialog: {other:?}"),
+    }
+}
+
+/// Replace part… on an added block, and Replace in this project… on its part, grey a block that has no pin for what is
+/// wired on it, with the pin, as for a device's own part.
+#[test]
+fn a_block_without_the_pin_of_a_wired_contact_is_greyed_with_the_pin() {
+    let tmp = Tmp::new("added-fit");
+    let mut s = shell(&tmp);
+    own_part(
+        &mut s,
+        "MY-K",
+        &[("ew.fn.coil", "A1, A2"), ("ew.fn.contact-no", "13, 14")],
+    );
+    let contacts = |a, b| [("ew.fn.contact-no", a), ("ew.fn.contact-no", b)];
+    own_part(&mut s, "MY-AUX", &contacts("53, 54", "83, 84"));
+    own_part(&mut s, "MY-AUX2", &contacts("63, 64", "73, 74"));
+    let coil = place_part(&mut s, "MY-K", (60, 30));
+    add_block(&mut s, &coil);
+    done(&mut s, "notifications.run", json!({"action": "place_contact"}));
+    place_at(&mut s, (66, 30));
+    done(&mut s, "ui.dismiss", json!({}));
+    let contact = rep_at(&s, (66, 30)).expect("the placed contact");
+    let end = |rep: &TableRep| {
+        let cps = tables(&s).cps.clone();
+        let c = cps.iter().filter(|c| c.rep == rep.id).last().expect("its pins");
+        (c.label.clone(), json!({"cp": {"function": c.function.to_string(), "idx": c.idx}}))
+    };
+    let ((pin, a), (_, b)) = (end(&contact), end(&coil));
+    let page = common::page_id(&s, "101");
+    let draw = json!({"cmd": "connection.draw",
+        "params": {"a": a, "b": b, "page": page, "kind": "wire"}});
+    done(&mut s, "command.run", draw);
+    let wired = pin.rsplit_once(':').expect("a pin").1;
+    let why = format!("It has no pin {wired}");
+
+    done(&mut s, "select.set", json!({"ids": [coil.id.to_string()]}));
+    done(&mut s, "part.choose", json!({"use": 1}));
+    done(&mut s, "part.search", json!({"text": "MY-AUX2", "fits": false}));
+    let said = greyed(&s, "MY-AUX2").expect("Replace part… greys it");
+    assert!(said.contains(&why), "{said}");
+    done(&mut s, "ui.dismiss", json!({}));
+
+    done(&mut s, "parts.open", json!({"part": "MY-AUX"}));
+    done(&mut s, "part.replace", json!({}));
+    done(&mut s, "part.search", json!({"text": "MY-AUX2", "fits": false}));
+    let said = greyed(&s, "MY-AUX2").expect("Replace in this project… greys it");
+    assert!(said.contains(&why), "{said}");
+    s.shutdown();
+}
+
 /// The offer of part `number` in the open part dialog.
 fn offer(s: &ShellModel, number: &str) -> usize {
     match s.dialog() {

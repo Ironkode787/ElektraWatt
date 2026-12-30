@@ -964,13 +964,9 @@ fn follow_device(
             out.had.insert(f, entry.map(|(_, n)| n));
             continue;
         }
-        // The dialog judges the device's own part by the wired pins (`fit_report`); an added block is not judged, and
-        // prints the block that takes its place.
+        // The own part's contacts and an added part's alike, as the dialog judges both (`use_fit`).
         let took = match n {
-            Some(n) => Some((
-                n,
-                follow(tx, dev, f, change, former.was, n, may_leave && group.is_none())?,
-            )),
+            Some(n) => Some((n, follow(tx, dev, f, change, former.was, n, may_leave)?)),
             None => None,
         };
         match took {

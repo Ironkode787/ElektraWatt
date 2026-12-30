@@ -1229,8 +1229,9 @@ impl Area<State> {
     /// Opens the part dialog for `t` with its offers.
     fn open_part_chooser(&mut self, t: Target) -> Outcome {
         // The part has to fit the devices whose own part it becomes; one that stands beside them has no function to fit.
-        let devices = (self.project.as_ref())
-            .map(|p| p.session.own_devices(&t.target))
+        // Either way it has to take what the use it replaces has wired.
+        let (devices, added) = (self.project.as_ref())
+            .map(|p| (p.session.own_devices(&t.target), p.session.added_replaced(&t.target)))
             .unwrap_or_default();
         let function = t.function.filter(|_| !devices.is_empty());
         let in_use = match &t.target {
@@ -1250,6 +1251,7 @@ impl Area<State> {
             query: PartOfferQuery {
                 function,
                 devices,
+                added,
                 kinds: t.kinds,
                 accessory: t.accessory,
                 plugs,

@@ -179,7 +179,7 @@ pub use drawn_path::{
     stored_path,
 };
 pub use imported_drawing::{DrawnNumber, imported_numbers, keeps_imported_drawing, names_and};
-pub use part_fit::{Misfit, counts_cores, fit_report, kind_misfit, kind_stands, kind_stands_many};
+pub use part_fit::{Misfit, counts_cores, fit_report, kind_misfit, kind_stands, kind_stands_many, use_fit};
 pub use part_pins::{
     Former, OwnFunction, PartPin, TakenPiece, formers, left_over, new_pieces, own_function, part_pins,
     piece_owners, pieces_after,

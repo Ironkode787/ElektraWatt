@@ -185,6 +185,9 @@ pub struct PartOfferQuery {
     /// The devices the part is chosen for (a strip's terminals without a part, a selection of several): an offer fits
     /// when it fits every one ([`PartOffer::misfit`]); empty: the device of [`PartOfferQuery::function`].
     pub devices: Vec<Uuid>,
+    /// The added parts the choice replaces, each by its device and number (doc 07 §5.11,
+    /// [`Session::added_replaced`]): an offer fits when it has for each what that added part has wired.
+    pub added: Vec<(Uuid, u16)>,
     /// Hide the offers that fit [`Fit::Other`] and those that fit none of the devices (only with a function).
     pub fits_only: bool,
     /// The view.
@@ -230,13 +233,14 @@ pub struct PartOffer {
     /// The fit to the target's function.
     pub fit: Fit,
     /// Why the part does not fit the target's devices (doc 07 §4.3 "What fits"): the first device it does not fit and
-    /// why, and for how many; `None` when it fits every one or there is no target function.
+    /// why, and for how many; `None` when it fits every one or nothing is judged (no function, no added part replaced).
     pub misfit: Option<OfferMisfit>,
     /// Whether the part fits every device while a clamp one of them has wired has no size given (doc 07 §4.3: it takes
     /// any wire, and the offer says that its clamp sizes are not given).
     pub clamps_unsized: bool,
     /// Whether it can stand where it is chosen for (doc 07 §5.11): it fits the target's function and at least one of
-    /// its devices, or there is no function to fit; the dialog lists these first, the others on request.
+    /// its devices, or there is no function to fit and it lacks nothing an added part replaced has wired; the dialog
+    /// lists these first, the others on request.
     pub stands: bool,
     /// What tells it apart from the others of its kind ([`ew_derive::part_data_text`]: "C16", "5G1.5"); empty when it
     /// gives none.
@@ -401,40 +405,54 @@ impl Session {
         })
     }
 
-    /// Whether `part` fits `devices`, each by its main function and its wired pins ([`ew_derive::fit_report`]): the first
-    /// it does not fit and for how many, and whether it fits them all and a wired clamp of it has no size given. A
-    /// device without a main function takes any part. The one answer of the part dialog's rows and of Save and use for
-    /// in Parts ([`Self::target_refusal`]).
-    fn devices_fit(&self, q: &Q, devices: &[Id<Device>], part: &Part) -> (Option<OfferMisfit>, bool) {
+    /// Whether `part` fits the part uses `uses` it takes the place of, each a device and its own use (`None`) or its
+    /// added part by its number, by what that use has wired ([`ew_derive::use_fit`]), the own one by the device's main
+    /// function too ([`ew_derive::fit_report`]): the first device it does not fit and for how many, and whether it fits
+    /// them all and a wired clamp of it has no size given. A device without a main function takes any own part. The one
+    /// answer of the part dialog's rows and of Save and use for in Parts ([`Self::target_refusal`]).
+    fn uses_fit(
+        &self,
+        q: &Q,
+        uses: &[(Id<Device>, Option<u16>)],
+        part: &Part,
+    ) -> (Option<OfferMisfit>, bool) {
         // Many terminals have one function: the part is read once for each.
         let mut fits: Vec<(FnCompat, bool)> = Vec::new();
-        let (mut misfits, mut no_size) = (Vec::new(), false);
+        let (mut misfits, mut no_size) = (Vec::<(Uuid, ew_derive::Misfit)>::new(), false);
         let def_of = |r: &ew_schema::LibRef| match self.libraries().resolve(r) {
             Ok(LibDocument::Fndef(c)) => Some(c.item),
             _ => None,
         };
-        for d in devices {
-            let Some(compat) =
-                (*q.get::<MainFunction>(*d)).and_then(|f| self.function_compat(q, f.as_uuid()))
-            else {
-                continue;
+        for &(d, group) in uses {
+            let (misfit, bare) = if group.is_some() {
+                ew_derive::use_fit(q, d, group, part, &def_of)
+            } else {
+                let Some(compat) =
+                    (*q.get::<MainFunction>(d)).and_then(|f| self.function_compat(q, f.as_uuid()))
+                else {
+                    continue;
+                };
+                let known = fits.iter().find(|(c, _)| *c == compat).map(|(_, fit)| *fit);
+                let fit = known.unwrap_or_else(|| {
+                    let fit = self.held_fit(q, part, &compat) != Fit::Other;
+                    fits.push((compat, fit));
+                    fit
+                });
+                ew_derive::fit_report(q, d, part, fit, &def_of)
             };
-            let known = fits.iter().find(|(c, _)| *c == compat).map(|(_, fit)| *fit);
-            let fit = known.unwrap_or_else(|| {
-                let fit = self.held_fit(q, part, &compat) != Fit::Other;
-                fits.push((compat, fit));
-                fit
-            });
-            let (misfit, bare) = ew_derive::fit_report(q, *d, part, fit, &def_of);
             no_size |= bare;
-            misfits.extend(misfit.map(|m| (d.as_uuid(), m)));
+            // A device with several uses replaced counts once, with its first reason.
+            if !misfits.iter().any(|(x, _)| *x == d.as_uuid()) {
+                misfits.extend(misfit.map(|m| (d.as_uuid(), m)));
+            }
         }
+        let of = uses.iter().map(|(d, _)| *d).collect::<BTreeSet<_>>().len();
         let count = misfits.len();
         let misfit = misfits.into_iter().next().map(|(device, misfit)| OfferMisfit {
             device,
             misfit,
             count,
-            of: devices.len(),
+            of,
         });
         let no_size = no_size && misfit.is_none();
         (misfit, no_size)
@@ -737,7 +755,8 @@ impl Session {
         });
         // What fits the target's devices: an offer fits when it fits every one; else the first device it does not fit
         // with the first reason, from the part and that device's wired pins and wires, and for how many. A misfit
-        // ranks after every fitting offer.
+        // ranks after every fitting offer. An own part is judged where there is a function to fit; an added part
+        // replaced by what it has wired.
         let devices: Vec<Id<Device>> = if q.devices.is_empty() {
             q.function
                 .and_then(|f| query.functions().get(Id::from_uuid(f)).and_then(|f| f.device))
@@ -752,24 +771,26 @@ impl Session {
                 o.width = width_text(&part);
             }
         }
-        if compat.is_some() && !devices.is_empty() {
+        let own = devices.iter().filter(|_| compat.is_some()).map(|d| (*d, None));
+        let added = q.added.iter().map(|(d, n)| (Id::from_uuid(*d), Some(*n)));
+        let uses: Vec<(Id<Device>, Option<u16>)> = own.chain(added).collect();
+        if !uses.is_empty() {
             for (k, o) in &mut rows {
                 let Some(part) = self.offer_part(&o.pick) else {
                     continue;
                 };
-                (o.misfit, o.clamps_unsized) = self.devices_fit(&query, &devices, &part);
+                (o.misfit, o.clamps_unsized) = self.uses_fit(&query, &uses, &part);
                 if o.misfit.is_some() {
                     k.fit = Fit::Other;
                 }
             }
         }
         // What fits none of the devices cannot stand there; one that fits some stands greyed with its reason.
-        if compat.is_some() {
-            for (_, o) in &mut rows {
-                o.stands = match &o.misfit {
-                    Some(m) => m.stands(),
-                    None => !devices.is_empty() || o.fit != Fit::Other,
-                };
+        for (_, o) in &mut rows {
+            match &o.misfit {
+                Some(m) => o.stands = m.stands(),
+                None if compat.is_some() => o.stands = !devices.is_empty() || o.fit != Fit::Other,
+                None => {}
             }
         }
         if q.fits_only {
@@ -1150,16 +1171,16 @@ impl Session {
             return Some(text!("misfit-function"));
         }
         self.own_kind_of(target, part).or_else(|| {
-            let own: Vec<Id<Device>> = (self.own_devices(target).into_iter())
-                .map(Id::from_uuid)
-                .collect();
-            let misfit = self.devices_fit(&q, &own, part).0.filter(|m| !m.stands())?;
+            let own = (self.own_devices(target).into_iter()).map(|d| (Id::from_uuid(d), None));
+            let added = (self.added_replaced(target).into_iter()).map(|(d, n)| (Id::from_uuid(d), Some(n)));
+            let uses: Vec<_> = own.chain(added).collect();
+            let misfit = self.uses_fit(&q, &uses, part).0.filter(|m| !m.stands())?;
             Some(self.offer_misfit_text(&misfit))
         })
     }
 
-    /// The devices of `target` whose own part the choice changes, which are those it has to fit: none for a part added
-    /// or an added part replaced, which stands beside the device's function (doc 07 §5.11).
+    /// The devices of `target` whose own part the choice changes, which it has to fit by their function: none for a part
+    /// added or an added part replaced, which stands beside the device's function (doc 07 §5.11).
     pub fn own_devices(&self, target: &PartTarget) -> Vec<Uuid> {
         let PartTarget::Devices { devices, mode } = target else {
             return Vec::new();
@@ -1174,6 +1195,35 @@ impl Session {
             }
         };
         devices.iter().copied().filter(own).collect()
+    }
+
+    /// The added parts of `target`'s devices that the choice replaces, each by its device and number: the new part has
+    /// to take what each has wired, as the own part's place does (doc 07 §3.3.1).
+    pub fn added_replaced(&self, target: &PartTarget) -> Vec<(Uuid, u16)> {
+        let PartTarget::Devices { devices, mode } = target else {
+            return Vec::new();
+        };
+        let (from, one) = match mode {
+            AssignMode::Replace {
+                from,
+                added: Some(n),
+            } => (*from, Some(*n)),
+            AssignMode::ReplaceEverywhere { from } => (*from, None),
+            _ => return Vec::new(),
+        };
+        let q = self.query();
+        let mut out = Vec::new();
+        for d in devices {
+            let Some(dev) = q.devices().get(Id::from_uuid(*d)) else {
+                continue;
+            };
+            let replaced = (dev.parts.iter())
+                .filter(|u| u.part.copy.as_uuid() == from)
+                .filter_map(|u| u.added)
+                .filter(|n| one.is_none_or(|m| m == *n));
+            out.extend(replaced.map(|n| (*d, n)));
+        }
+        out
     }
 
     /// Why choosing `pick` for `target` would give a cable a part its wires do not fit, or a cabinet, its plate or a

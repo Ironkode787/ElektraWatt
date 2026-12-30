@@ -329,8 +329,8 @@ pub type PartPin = (u16, Option<u16>);
    as it is and its piece is left free. A function for which no piece is left stays too: its wired points are looked up
    by name as before, and EW-CORE-045 counts a contact too many.
 
-**A function that had a piece** of the part before is paired again by `pieces_after`, beside `part_pins`. Every route
-asks it: the fit, the command that replaces or corrects a part, the symbols it brings, and the move of the wires.
+**A function that had a piece** of the part before is paired again by `pieces_after`, beside `part_pins`: an added
+part's as the own part's. The fit, the replacing or correcting command, its symbols and its wires all ask it.
 
 - **Another part:** rules 1 and 2, each piece once. The main function chooses first, then the drawn or wired ones, then
   the rest, each in the old part's order. A contact is a main pole where its part prints contacts 1-2 and 3-4 (5-6 and
@@ -342,8 +342,8 @@ asks it: the fit, the command that replaces or corrects a part, the symbols it b
   neither drawn nor wired goes. Any other keeps its symbol and the pins it printed, stored as names the program gave
   (`by_program`), and names no entry. One line per device names the drawn ones, before the choice (What follows, Save's
   question, the Update card) and after it; a wired one that nothing draws has a line of its own. A contact with a wire
-  on it greys the part. Where a command gives the part all the same (several devices, a script), a contact of the
-  device's own part with a wire on a pin that its new piece has not is left so too, and the piece stays free. A part
+  on it greys the part. Where a command gives the part all the same (several devices, a script), a contact with
+  a wire on a pin that its new piece has not is left so too, and the piece stays free. A part
   without pieces, Remove part and Type not known yet leave the contacts so too, without a line. A piece no function
   takes gets an undrawn one.
 
@@ -424,7 +424,7 @@ member and prints the same.
 | An NC drawn; a part with no NC contact | it keeps 21/22, and the step says that the part does not have them |
 | He typed 33/34 at the second, then the relay with 13/14 and 43/44 | it can stand; 33/34 stays, and the step says what the relay prints there |
 | Join device… for a contact, then a part | as a placed one |
-| Join device… for an auxiliary block with its part, 13/14, onto a contactor with 13/14 | 23/24, as before; its block replaced by one with 53/54, it prints 53/54 |
+| Join device… for an auxiliary block with its part, 13/14, onto a contactor with 13/14 | 23/24, as before; its block, unwired, replaced by one with 53/54, it prints 53/54 |
 | A supply with one + and one -, drawn here or imported, wired; choose EW-GEN-PSU-1 | it can stand; the lists print +1 and -1 for both, and so does the page of the one drawn here |
 
 **An older project** has names without the mark, by Join device… or Add part…. Nothing in the file tells them from typed
