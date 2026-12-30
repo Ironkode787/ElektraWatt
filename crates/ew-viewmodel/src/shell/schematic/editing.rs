@@ -384,7 +384,7 @@ impl Area<State> {
                 undrawn,
                 cables,
                 removed,
-            } => self.say_deleted(now, names, wires, others, unplaced, undrawn, cables, removed),
+            } => self.say_deleted(names, wires, others, unplaced, undrawn, cables, removed),
         }
     }
 
@@ -626,7 +626,6 @@ impl Area<State> {
     #[allow(clippy::too_many_arguments)]
     fn say_deleted(
         &mut self,
-        now: &PageTables,
         names: Vec<String>,
         wires: Vec<EntityRef>,
         others: Vec<EntityRef>,
@@ -635,10 +634,16 @@ impl Area<State> {
         cables: Vec<(EntityRef, String)>,
         removed: Option<crate::tools::RemovedTerminals>,
     ) {
-        let gone = wires
-            .iter()
-            .filter(|w| !now.connections.iter().any(|c| c.id == w.0))
-            .count();
+        // Gone from the project, wherever it was drawn.
+        let went = |wires: &[EntityRef]| {
+            let q = self.project_session().map(|s| s.query());
+            let gone = |w: &&EntityRef| {
+                q.as_ref()
+                    .is_some_and(|q| q.connections().get(Id::from_uuid(w.0)).is_none())
+            };
+            wires.iter().filter(gone).count()
+        };
+        let gone = went(&wires);
         let ips = (!names.is_empty() && gone > 0).then(|| {
             let key = match (names.len(), gone) {
                 (1, 1) => key!("toast-ip-deleted-wire"),
@@ -649,10 +654,7 @@ impl Area<State> {
             strings::format(key, &[&names.join(", "), &gone.to_string()])
         });
         // The wires drawn to the deleted symbols went with them (none stays drawn on no page).
-        let others = others
-            .iter()
-            .filter(|w| !now.connections.iter().any(|c| c.id == w.0))
-            .count();
+        let others = went(&others);
         let others =
             (others > 0).then(|| strings::format_count(crate::count_key!("toast-deleted-wires"), others));
         // The devices left without a symbol stay in the project; the toast says where.

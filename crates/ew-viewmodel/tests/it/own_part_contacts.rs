@@ -273,3 +273,113 @@ fn a_left_over_contact_no_page_draws_is_deleted_from_its_devices_row() {
     assert_eq!(found(&mut s, &tmp), Vec::<String>::new());
     s.shutdown();
 }
+
+/// The toast of Delete counts every wire that goes with a left-over contact, on its page, on another or on none, and one
+/// Undo brings all back.
+#[test]
+fn delete_of_a_left_over_contact_counts_its_wires_on_every_page() {
+    let tmp = Tmp::new("own-contacts-wires");
+    let mut s = project(&tmp);
+    for (number, contacts) in [("WALK-TWO", &[NO, NC][..]), ("WALK-ONE", &[NO][..])] {
+        done(&mut s, "parts.new", json!({"start": "device"}));
+        field(&mut s, "manufacturer", "Walk");
+        field(&mut s, "part_number", number);
+        piece(&mut s, "ew.fn.coil", "A1, A2");
+        for (what, pins) in contacts {
+            piece(&mut s, what, pins);
+        }
+        done(&mut s, "parts.save", json!({}));
+        done(&mut s, "parts.back", json!({}));
+    }
+    placed(&mut s, "WALK-ONE", (10, 30));
+    let before = reps(&s);
+    let tag = placed(&mut s, "WALK-TWO", (10, 10));
+    let coil = (reps(&s).into_iter())
+        .find(|r| !before.contains(r))
+        .expect("its coil");
+    let before = reps(&s);
+    draw(&mut s, &tag, DRAWN_NC, 1, (20, 20));
+    let nc = (reps(&s).into_iter())
+        .find(|r| !before.contains(r))
+        .expect("its NC");
+    done(
+        &mut s,
+        "page.new",
+        json!({"folio": "2", "type": "multi_line", "title": "Elsewhere"}),
+    );
+    done(&mut s, "file.save", json!({}));
+    done(&mut s, "file.close", json!({}));
+
+    let mut store = ew_api::StoreOptions::new("test");
+    store.state_dir = Some(tmp.path("state"));
+    let dir = tmp.0.join("p.ew");
+    let options = ew_api::SessionOptions::default();
+    let (mut session, _) = Session::open(&dir, store, options, ew_api::Recovery::Keep).expect("the project");
+    let run = |session: &mut Session, name: &str, params: serde_json::Value| {
+        let cmd = ew_api::AnyCommand {
+            name: name.into(),
+            params,
+        };
+        let plan = session.preview(&cmd);
+        plan.and_then(|p| session.commit(p))
+            .unwrap_or_else(|e| panic!("{name}: {e}"));
+    };
+    let (contact, main, device, first, second) = {
+        let q = session.query();
+        let of = |rep: &str| {
+            let (_, r) = (q.reps().iter())
+                .find(|(id, _)| id.to_string() == rep)
+                .expect("drawn");
+            (*r.functions.first().expect("a function"), r.page)
+        };
+        let ((contact, _), (main, first)) = (of(&nc), of(&coil));
+        let device = (q.functions().get(main).and_then(|f| f.device)).expect("its device");
+        let second = (q.pages().iter().map(|p| p.0))
+            .find(|p| *p != first)
+            .expect("the second page");
+        (contact, main, device, first, second)
+    };
+    for (from, to, page) in [(0, 0, Some(first)), (1, 1, Some(second)), (0, 1, None)] {
+        let wire = json!({"a": {"cp": [contact.to_string(), from]}, "b": {"cp": [main.to_string(), to]},
+            "page": page.map(|p| p.to_string())});
+        run(&mut session, "connection.draw", wire);
+    }
+    let pick = (session.part_offers(&ew_api::PartOfferQuery {
+        text: "WALK-ONE".to_owned(),
+        function: Some(main.as_uuid()),
+        ..Default::default()
+    }))
+    .into_iter()
+    .find(|o| o.part_number == "WALK-ONE")
+    .expect("offered")
+    .pick;
+    let target = ew_api::PartTarget::Devices {
+        devices: vec![device.as_uuid()],
+        mode: ew_api::AssignMode::Own,
+    };
+    let assign = session
+        .part_pick_command(&target, &pick)
+        .expect("the pick's command");
+    run(&mut session, &assign.name, assign.params.clone());
+    session.save().expect("saved");
+    let wires = session.query().connections().iter().count();
+    drop(session);
+
+    done(&mut s, "file.open", json!({"dir": dir}));
+    done(&mut s, "select.set", json!({"ids": [nc]}));
+    done(&mut s, "edit.delete_selection", json!({}));
+    assert_eq!(
+        s.toast().map(|t| t.text.as_str()),
+        Some("3 wires connected to the deleted symbols were also deleted.")
+    );
+    done(&mut s, "edit.undo", json!({}));
+    assert!(reps(&s).contains(&nc), "the contact is back");
+    done(&mut s, "file.save", json!({}));
+    let (session, _) = Session::open_read_only(&dir, "test").expect("the project");
+    assert_eq!(
+        session.query().connections().iter().count(),
+        wires,
+        "its wires too"
+    );
+    s.shutdown();
+}

@@ -212,7 +212,15 @@ impl Whole {
         let unplaced = self.devices_kept_unplaced(&reps, &unused);
         let undrawn = self.terminals_left_undrawn(&reps);
         let cables = self.cables_of(page.tables.connections.iter().map(|c| c.id));
-        let note = delete_note(&reps, &page.tables, wires, unplaced, undrawn, cables);
+        // A function that goes with its symbol takes its wires on other pages and on none with it: the toast counts
+        // those of all these that are gone.
+        let mut taken = wires;
+        for w in self.wires_of(&reps, &unused) {
+            if !drawn.items.contains(&w) && !taken.contains(&w) {
+                taken.push(w);
+            }
+        }
+        let note = delete_note(&reps, &page.tables, taken, unplaced, undrawn, cables);
         let unmounted = self.sensors_unmounted(&page.tables, &reps, &unused);
         let out = self.commit_from_host(&cmd);
         if out == Outcome::Done {
@@ -323,6 +331,34 @@ impl Frame {
             }
         }
         out
+    }
+
+    /// Every wire at a point of a function that the symbols `reps` draw or a device of `devices` has, on any page or
+    /// none.
+    fn wires_of(&self, reps: &[EntityRef], devices: &[EntityRef]) -> Vec<EntityRef> {
+        let Some(project) = &self.project else {
+            return Vec::new();
+        };
+        let q = project.session.query();
+        let idx = q.idx();
+        let drawn = reps
+            .iter()
+            .filter_map(|e| q.reps().get(e.0.to_string().parse().ok()?));
+        let mut functions: std::collections::BTreeSet<_> =
+            drawn.flat_map(|r| r.functions.iter().copied()).collect();
+        for d in devices.iter().filter_map(|e| e.0.to_string().parse().ok()) {
+            functions.extend(idx.functions_of_device(d));
+        }
+        (functions.into_iter())
+            .flat_map(|f| {
+                let points = idx.connected_cps_of_function(f);
+                points
+                    .iter()
+                    .flat_map(|(_, wires)| wires.iter())
+                    .map(|w| EntityRef(w.as_uuid()))
+                    .collect::<Vec<_>>()
+            })
+            .collect()
     }
 
     /// The devices that deleting the representations `reps` leaves without any representation while the delete keeps

@@ -314,7 +314,8 @@ installed library's symbol by its key as well as by its address, before its firs
   symbols go stays while one of its modules does.
 - **Delete on a page takes the wires drawn to the deleted symbols**: Delete (`edit.delete_selection`) also deletes, in the same step, every
   connection on the page that ends at a connection point the deleted symbols draw, so no connection stays whose end's
-  symbol went; the toast counts them. A terminal it leaves drawn by no symbol stays in its strip and the lists (a
+  symbol went; the toast counts them, with the wires on other pages and on none that go with a function deleted here
+  (a contact its part has no piece for). A terminal it leaves drawn by no symbol stays in its strip and the lists (a
   terminal is never deleted with its symbol, below); the toast says how many, with Remove them from the project (Remove it from the project for one) beside
   Undo, one `edit.delete` of those terminals and of a strip it leaves with no terminal and no segment. A cable it leaves
   connecting nothing is named and offered the same way ([08](08-numbering-terminals-cables.md) §7.8). The Devices
