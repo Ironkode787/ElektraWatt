@@ -384,22 +384,22 @@ pub(crate) fn take_entries(tx: &mut TxBuilder<'_>, dev: &Device) -> Result<bool,
         .map(|f| (f.clone(), named.get(&f.id).copied()))
         .collect();
     let taken = take_pieces(tx, dev.id, &functions, &own.part, &part.item)?;
-    let mut changed = name_again(tx, dev, &functions, &taken.left)? || taken.changed;
-    if dev.aspects.terminal.is_some() {
-        return Ok(changed);
-    }
-    for (n, def) in defs
-        .iter()
-        .enumerate()
-        .filter(|(n, _)| !taken.entries.contains(n))
-    {
-        let Some(def) = def else { continue };
-        // A function without a pin of its own (a mark) is drawn, never placed.
-        if def.item.is_mark() {
-            continue;
+    let mut changed = taken.changed;
+    if dev.aspects.terminal.is_none() {
+        for (n, def) in defs
+            .iter()
+            .enumerate()
+            .filter(|(n, _)| !taken.entries.contains(n))
+        {
+            let Some(def) = def else { continue };
+            // A function without a pin of its own (a mark) is drawn, never placed.
+            if def.item.is_mark() {
+                continue;
+            }
+            changed |= insert_entry(tx, dev.id, n, def, FnRole::Aux, KeyedList::default(), None)?;
         }
-        changed |= insert_entry(tx, dev.id, n, def, FnRole::Aux, KeyedList::default(), None)?;
     }
+    changed |= name_again(tx, dev, &functions, &taken.left)?;
     Ok(changed)
 }
 
@@ -721,30 +721,29 @@ fn settle(
         .collect();
     let taken = take_pieces(tx, dev.id, &followers, &new_ref, &new.item)?;
     let mut changed = taken.changed;
+    // A terminal's levels, a strip and a cable are their parts' by other rules.
+    if dev.aspects.terminal.is_none() && dev.aspects.strip.is_none() && dev.aspects.cable.is_none() {
+        let mut filled = taken.entries;
+        filled.extend(taken_had);
+        let boxed = functions.iter().any(|f| is_bare_box(tx, f));
+        let pieces = if version {
+            ew_derive::new_pieces(change.was().0, &new.item, &|r| def_of(tx, r))
+        } else {
+            (0..template.len()).collect()
+        };
+        for n in pieces.into_iter().filter(|n| !filled.contains(n)) {
+            let Some(def) = tx.get::<LibCopy<FnDef>>(entry_def(&template[n])) else {
+                continue;
+            };
+            // A function without a pin of its own (a mark) is drawn, never placed; a box that stays is the box piece.
+            if def.item.is_mark() || boxed && def.item.cps.is_empty() {
+                continue;
+            }
+            changed |= insert_entry(tx, dev.id, n, &def, FnRole::Aux, KeyedList::default(), group)?;
+        }
+    }
     if !version {
         changed |= name_again(tx, dev, &followers, &taken.left)?;
-    }
-    // A terminal's levels, a strip and a cable are their parts' by other rules.
-    if dev.aspects.terminal.is_some() || dev.aspects.strip.is_some() || dev.aspects.cable.is_some() {
-        return Ok(changed);
-    }
-    let mut filled = taken.entries;
-    filled.extend(taken_had);
-    let boxed = functions.iter().any(|f| is_bare_box(tx, f));
-    let pieces = if version {
-        ew_derive::new_pieces(change.was().0, &new.item, &|r| def_of(tx, r))
-    } else {
-        (0..template.len()).collect()
-    };
-    for n in pieces.into_iter().filter(|n| !filled.contains(n)) {
-        let Some(def) = tx.get::<LibCopy<FnDef>>(entry_def(&template[n])) else {
-            continue;
-        };
-        // A function without a pin of its own (a mark) is drawn, never placed; a box that stays is the box piece.
-        if def.item.is_mark() || boxed && def.item.cps.is_empty() {
-            continue;
-        }
-        changed |= insert_entry(tx, dev.id, n, &def, FnRole::Aux, KeyedList::default(), group)?;
     }
     Ok(changed)
 }

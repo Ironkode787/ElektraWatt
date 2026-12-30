@@ -344,7 +344,11 @@ pub(crate) fn name_pins(
     }
     let names: Vec<&str> = pins.iter().map(|(_, _, n)| n.as_str()).collect();
     let new = by_tens(&names, &others).unwrap_or_else(|| by_prefix(&names, &taken));
-    for ((f, idx, _), name) in pins.iter().zip(&new) {
+    let (mut old, mut named) = (Vec::new(), Vec::new());
+    for ((f, idx, was), name) in pins.iter().zip(&new) {
+        if was == name {
+            continue;
+        }
         let Ok(designation) = Ident::from_input(name) else {
             continue;
         };
@@ -354,11 +358,15 @@ pub(crate) fn name_pins(
         let overrides = KeyedList::from_vec(overrides)
             .map_err(|e| CmdError::internal(format!("the pin names of {f}: {e}")))?;
         tx.update::<Function>(*f, |func| func.cp_overrides = overrides)?;
+        old.push(was.clone());
+        named.push(name.clone());
+    }
+    if old.is_empty() {
+        return Ok(None);
     }
     let words = |list: &[String]| -> TextArg {
         crate::words::and_list(list.iter().map(|s| TextArg::Plain(s.clone())).collect())
     };
-    let old: Vec<String> = names.iter().map(|s| (*s).to_owned()).collect();
     let mut colliding = colliding;
     colliding.sort();
     colliding.dedup();
@@ -368,11 +376,11 @@ pub(crate) fn name_pins(
     } else {
         text!("notice-pins-taken-many", words(&colliding))
     };
-    let (old, new, on) = (words(&old), words(&new), crate::words::device(tx, device));
-    Ok(Some(if names.len() == 1 {
-        text!("notice-pins-named-one", old, new, on, taken)
+    let (old_words, new_words, on) = (words(&old), words(&named), crate::words::device(tx, device));
+    Ok(Some(if old.len() == 1 {
+        text!("notice-pins-named-one", old_words, new_words, on, taken)
     } else {
-        text!("notice-pins-named-many", old, new, on, taken)
+        text!("notice-pins-named-many", old_words, new_words, on, taken)
     }))
 }
 

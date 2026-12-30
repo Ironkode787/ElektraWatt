@@ -2975,3 +2975,68 @@ fn a_leftover_wired_contact_is_not_stripped_to_another_pieces_pin_in_the_dialog(
         assert_eq!(offered(&s, &target, two_b), Ok(()), "{on:?}: 2-NO part fits");
     }
 }
+
+/// Replacing an added block with one that adds a contact whose tens already fit emits one pin-renumber notice, naming
+/// only the pins whose names actually changed (never `63` named `63`), and leaves the unchanged pins unmarked.
+#[test]
+fn replacing_an_added_block_names_only_changed_pins_once() {
+    let (mut s, k) = relay_here(1, false);
+    relay_part(&mut s, "K-12", &[(NO, &["13", "14"]), (NC, &["21", "22"])]);
+    choose(&mut s, k, "K-12");
+    own_part(
+        &mut s,
+        "BLK-OLD",
+        &[(NO, &["13", "14"]), (NC, &["21", "22"]), (NC, &["31", "32"])],
+    );
+    own_part(
+        &mut s,
+        "BLK-NEW",
+        &[
+            (NO, &["63", "64"]),
+            (NO, &["33", "34"]),
+            (NC, &["21", "22"]),
+            (NC, &["31", "32"]),
+        ],
+    );
+    let add = pick(&s, &[k], AssignMode::Append, "BLK-OLD");
+    run(&mut s, &add);
+    // Draw the shifted 33-34 contact of BLK-OLD so replacing BLK-OLD with BLK-NEW keeps 33-34 on its own piece while
+    // renumbering the two NC contacts (21-22 -> 41-42, 31-32 -> 51-52) and adding the undrawn 63-64.
+    let f33 = (functions(&s, k).into_iter())
+        .find(|f| !f.2 && f.1 == ["33", "34"])
+        .expect("shifted 33-34")
+        .0;
+    place(
+        &mut s,
+        CONTACT,
+        80,
+        &json!({"existing_function": {"function": f33.to_string()}}),
+    );
+    let cmd = pick(&s, &[k], replacing(&s, k, On::Block, "BLK-OLD"), "BLK-NEW");
+    let all = said_by(&mut s, &cmd);
+    let notices: Vec<String> = all
+        .iter()
+        .filter(|n| n.contains("already in use"))
+        .cloned()
+        .collect();
+    assert_eq!(notices.len(), 1, "one notice, not two; all={all:?}");
+    assert!(
+        notices[0].contains("21") && notices[0].contains("41") && notices[0].contains("51"),
+        "{notices:?}"
+    );
+    assert!(
+        !notices[0].contains("63") && !notices[0].contains("64"),
+        "unchanged pins must not be named: {notices:?}"
+    );
+    let q = s.query();
+    let f63 = (functions(&s, k).into_iter())
+        .find(|f| f.1 == ["63", "64"])
+        .expect("63-64 contact")
+        .0;
+    let func = q.functions().get(f63).expect("function");
+    assert!(
+        func.cp_overrides.iter().all(|o| !o.by_program),
+        "unchanged pins must not be marked by_program: {:?}",
+        func.cp_overrides
+    );
+}
