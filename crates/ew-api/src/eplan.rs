@@ -383,7 +383,19 @@ fn read_file(
 ) -> Result<(ImportInput, PartsRead), crate::Text> {
     use ew_checks::rules::imp;
     let name = crate::catalog::base_name(path);
-    let said = |e: &ImportError| imp::file_not_read_text(&name, imp::import_text(e.say()));
+    let said = |e: &ImportError| {
+        let say = e.say();
+        let why = match say.arg("file") {
+            Some(ew_interop_api::Arg::Text(file)) if say.kind == "refused-limit-of" && *file == name => {
+                let (_, args) = say.stored();
+                ew_interop_api::Say::from_stored("refused-limit", &args)
+                    .map(|s| imp::import_text(&s))
+                    .unwrap_or_else(|| imp::import_text(say))
+            }
+            _ => imp::import_text(say),
+        };
+        imp::file_not_read_text(&name, why)
+    };
     let input = read_input(path, crate::catalog::table_limits()).map_err(|e| match e {
         CatalogError::Import(e) => said(&e),
         _ => imp::file_not_read_text(&name, imp::file_unopened_text()),

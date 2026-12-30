@@ -173,7 +173,8 @@ fn a_part_takes_the_documents_of_its_edz_and_a_second_import_keeps_what_a_person
     assert_eq!(held(s.libraries(), lib), after);
 }
 
-/// An EDZ above its bound is refused by its size alone, before its bytes are read.
+/// An EDZ above its bound is refused by its size alone, before its bytes are read, and among several files its line
+/// names the file once while the others still come in.
 #[test]
 fn an_edz_above_its_bound_is_not_read() {
     let root = Dir(ew_testdir::fresh_dir("eplan-edz-size"));
@@ -186,6 +187,31 @@ fn an_edz_above_its_bound_is_not_read() {
         matches!(refused, ew_api::catalog::CatalogError::Import(_)),
         "{refused}"
     );
+
+    let small = root.0.join("small.edz");
+    std::fs::write(&small, edz_of("K-22", "Contactor", &[])).unwrap();
+    let s = project(&root.0);
+    let fndefs = FndefMap::shipped();
+    let paths = vec![path, small];
+    let read = ew_api::parts_set::SetTarget::of(s.libraries())
+        .read_eplan_files(&paths, &[], &fndefs)
+        .unwrap();
+    let set = s.eplan_files_set("2 files", paths, Vec::new(), &fndefs, read);
+    assert_eq!(set.rows.len(), 1);
+    for (lang, start) in [
+        ("en-GB", "big.edz was not read because "),
+        ("nl-NL", "big.edz is niet gelezen, want "),
+    ] {
+        let said = set.file_said(lang);
+        assert!(said[0].starts_with(start), "{lang}: {said:?}");
+        assert_eq!(
+            said[0].matches("big.edz").count(),
+            1,
+            "{lang}: file name must not repeat: {:?}",
+            said[0]
+        );
+        assert!(said[0].contains("128\u{a0}MiB"), "{lang}: {:?}", said[0]);
+    }
 }
 
 /// Several files read as one set: a part two of them hold is one row and its repeat, each file says what it gave and
