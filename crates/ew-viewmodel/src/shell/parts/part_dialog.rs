@@ -230,6 +230,18 @@ pub(in crate::shell::parts) struct Planned {
     plan: Option<std::sync::Arc<ew_api::part_replace::ReplacePlan>>,
     /// What the right side shows, worded from the plan in the window's language.
     words: Option<ReplaceWords>,
+    /// The row's part and its documents, which the right side lists.
+    documents: (Uuid, Vec<ew_api::window::CardDocument>),
+}
+
+impl Planned {
+    /// The part of row `i` and its documents, where the plan is of that row.
+    pub(in crate::shell::parts) fn documents(
+        &self,
+        i: usize,
+    ) -> Option<(Uuid, Vec<ew_api::window::CardDocument>)> {
+        (self.stamp.row == i).then(|| self.documents.clone())
+    }
 }
 
 /// Everything a plan of the dialog reads: the row and its offer, the devices, the right side's choices, the project's
@@ -489,7 +501,12 @@ impl Area<State> {
         }
         let planned = stamp.map(|stamp| {
             let (plan, words) = self.plan_row(stamp.row).unwrap_or((None, None));
+            let part = stamp.offer.pick.copy();
+            let documents = self
+                .project_session()
+                .map_or_else(Vec::new, |s| s.part_documents(part));
             Planned {
+                documents: (part, documents),
                 stamp,
                 plan: plan.map(std::sync::Arc::new),
                 words,

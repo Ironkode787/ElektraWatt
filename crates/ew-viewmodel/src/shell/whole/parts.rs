@@ -165,6 +165,10 @@ impl Whole {
     pub fn part_replace_words(&self, i: usize) -> Option<ReplaceWords> {
         self.lens::<parts::State>().part_replace_words(i)
     }
+    /// parts' `part_dialog_documents`.
+    pub fn part_dialog_documents(&self, i: usize) -> Option<(Uuid, Vec<ew_api::window::CardDocument>)> {
+        self.lens::<parts::State>().part_dialog_documents(i)
+    }
     /// parts' `part_schematic`.
     pub fn part_schematic(
         &self,

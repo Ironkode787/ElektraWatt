@@ -305,7 +305,8 @@ impl App {
         } else {
             Vec::new()
         };
-        // A file from the OS dropped on the window (doc 16 §4.8): an image becomes the Image tool's asset.
+        // A file from the OS dropped on the window (doc 16 §4.8): on an open part sheet each is a document of the part,
+        // else an image becomes the Image tool's asset.
         let dropped: Vec<PathBuf> = ctx.input(|i| {
             i.raw
                 .dropped_files
@@ -313,12 +314,9 @@ impl App {
                 .map(|f| f.path().to_path_buf())
                 .collect()
         });
-        if let Some(file) = dropped_image(&dropped) {
-            events.push(Event::Action(
-                "image.file",
-                json!({ "path": file.to_string_lossy() }),
-            ));
-        }
+        let sheet_open = self.shell.symbol_editor().is_none()
+            && self.shell.parts_place().is_some_and(|p| p.sheet.is_some());
+        events.extend(dropped_actions(&dropped, sheet_open));
         (form_key, held_for_picker)
     }
 
@@ -882,23 +880,45 @@ fn is_keyboard_event(e: &egui::Event) -> bool {
     )
 }
 
-/// The first of the dropped files, which the window's one drop flow, the Image tool (doc 16 §4.8), takes: a folder is
-/// none. A file the asset store does not accept is refused by `image.file` with the store's text.
-pub(crate) fn dropped_image(files: &[PathBuf]) -> Option<&PathBuf> {
-    files.iter().find(|f| !f.is_dir())
+/// What the dropped files do: on an open part sheet each becomes a document of the part, else the first goes to the
+/// Image tool (doc 16 §4.8). A folder is none. What a place does not take, its action refuses with its sentence.
+pub(crate) fn dropped_actions(files: &[PathBuf], sheet_open: bool) -> Vec<Event> {
+    let action = if sheet_open {
+        "parts.document_add"
+    } else {
+        "image.file"
+    };
+    let taken = if sheet_open { usize::MAX } else { 1 };
+    (files.iter().filter(|f| !f.is_dir()).take(taken))
+        .map(|f| Event::Action(action, json!({ "path": f.to_string_lossy() })))
+        .collect()
 }
 
 #[cfg(test)]
 mod drop_tests {
     use super::*;
 
-    /// The first dropped file goes to the Image tool, whatever its kind (the store says why it takes no other).
+    /// The first dropped file goes to the Image tool, whatever its kind (the store says why it takes no other); on an
+    /// open part sheet each becomes a document of the part.
     #[test]
-    fn the_first_dropped_file_goes_to_the_image_tool() {
-        let p = |s: &str| PathBuf::from(s);
-        let files = [p("plant.QET"), p("logo.svg")];
-        assert_eq!(dropped_image(&files), Some(&files[0]));
-        assert_eq!(dropped_image(&[p("noext")]), Some(&p("noext")));
-        assert_eq!(dropped_image(&[]), None);
+    fn a_dropped_file_goes_to_the_image_tool_or_onto_the_open_part_sheet() {
+        let files = [PathBuf::from("plant.QET"), PathBuf::from("manual.pdf")];
+        let said = |sheet_open: bool| {
+            (dropped_actions(&files, sheet_open).into_iter())
+                .filter_map(|e| match e {
+                    Event::Action(id, params) => Some((id, params["path"].as_str()?.to_owned())),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(said(false), [("image.file", "plant.QET".to_owned())]);
+        assert_eq!(
+            said(true),
+            [
+                ("parts.document_add", "plant.QET".to_owned()),
+                ("parts.document_add", "manual.pdf".to_owned()),
+            ]
+        );
+        assert!(dropped_actions(&[], true).is_empty());
     }
 }

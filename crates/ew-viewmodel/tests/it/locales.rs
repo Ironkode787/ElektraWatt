@@ -1300,8 +1300,12 @@ fn the_reworded_texts_in_both_languages() {
 #[test]
 fn the_member_words_that_read_alike_in_english_read_alike_in_dutch() {
     /// English words with two meanings that Dutch words apart, each with the Dutch words it may take: "Output" is a
-    /// PLC's output ("Uitgang") and what the program puts out, the Output tab ("Uitvoer").
-    const TWO_MEANINGS: [(&str, [&str; 2]); 1] = [("Output", ["Uitgang", "Uitvoer"])];
+    /// PLC's output ("Uitgang") and what the program puts out, the Output tab ("Uitvoer"); "Manual" is what is done by
+    /// hand ("Handmatig") and a part's manual, a kind of document ("Handleiding").
+    const TWO_MEANINGS: [(&str, [&str; 2]); 2] = [
+        ("Manual", ["Handleiding", "Handmatig"]),
+        ("Output", ["Uitgang", "Uitvoer"]),
+    ];
     fn words(locale: &str) -> std::collections::BTreeMap<String, String> {
         shipped_file(locale)
             .lines()

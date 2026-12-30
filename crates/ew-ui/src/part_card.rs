@@ -3,18 +3,23 @@
 
 //! A part's data at a glance: the card under the device browser's picture, on a device's row in the Devices
 //! list (its tooltip) and behind Part details in Properties. Read only: the identity and technical data as rows, the
-//! size with the part's outline drawn to scale beside a 35 mm rail, what it gives and where it comes from; under Part
-//! details, Edit part… for a part the project holds.
+//! size with the part's outline drawn to scale beside a 35 mm rail, what it gives and where it comes from; under it its
+//! documents, and under Part details Edit part… for a part the project holds.
 
-use egui::{Color32, RichText, Stroke, Ui, Vec2};
-use ew_viewmodel::key;
+use egui::{Align, Color32, Layout, RichText, Sense, Stroke, Ui, Vec2};
+use ew_viewmodel::ew_api::AssetFormat;
+use ew_viewmodel::ew_api::output::Uuid;
+use ew_viewmodel::ew_api::part_fields::Group;
+use ew_viewmodel::ew_api::window::CardDocument;
 use ew_viewmodel::part_card::PartCardView;
-use ew_viewmodel::strings;
+use ew_viewmodel::shell::parts::documents::kind_word;
+use ew_viewmodel::{count_key, key, strings};
 use serde_json::json;
 
 use crate::app::Event;
 use crate::components::Tip as _;
 use crate::components::{self, Kind};
+use crate::icons::IconId;
 use crate::theme::{self, Tokens};
 
 /// The height of the outline's drawing, in points.
@@ -90,6 +95,76 @@ pub fn body(ui: &mut Ui, t: &Tokens, view: &PartCardView, title: bool) {
     line(ui, &words.source, &t.type_small, t.text_secondary);
 }
 
+/// The most documents a card lists; the others are counted.
+const DOCUMENTS_SHOWN: usize = 5;
+
+/// The icon of a document: a web address, a PDF or a picture.
+pub(crate) fn document_icon(format: Option<AssetFormat>) -> IconId {
+    match format {
+        None => IconId::world,
+        Some(AssetFormat::Pdf) => IconId::file_type_pdf,
+        Some(_) => IconId::photo,
+    }
+}
+
+/// The documents of part `part` as its card and the part dialog list them, read only (doc 07 §5.15): the heading, a line
+/// per document (its icon, its title, which opens it, its kind at the right), at most [`DOCUMENTS_SHOWN`], then how many
+/// more there are, on a card (`opens`) a link to the part in Parts. Nothing for a part without documents.
+pub(crate) fn documents(
+    ui: &mut Ui,
+    t: &Tokens,
+    (part, documents): (Uuid, &[CardDocument]),
+    opens: bool,
+    events: &mut Vec<Event>,
+) {
+    if documents.is_empty() {
+        return;
+    }
+    let part = format!("id:{part}");
+    ui.add_space(t.space_2);
+    let heading = strings::text(strings::Key::run_time(Group::Documents.word()));
+    line(ui, heading, &t.type_small, t.text_tertiary);
+    for d in documents.iter().take(DOCUMENTS_SHOWN) {
+        ui.horizontal(|ui| {
+            let (rect, _) = ui.allocate_exact_size(Vec2::splat(t.icon_sm), Sense::hover());
+            crate::icons::paint(
+                ui.painter(),
+                document_icon(d.format),
+                rect,
+                t.text_secondary.color32(),
+                t.icon_stroke,
+            );
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                line(ui, &kind_word(&d.kind), &t.type_small, t.text_secondary);
+                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    let title = RichText::new(&d.title)
+                        .font(theme::font(&t.type_small))
+                        .color(t.accent.color32());
+                    let r = ui.add(egui::Label::new(title).truncate().sense(Sense::click()));
+                    let name = d.title.clone();
+                    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, &name));
+                    components::focus_ring(ui, &r, t.radius_sm);
+                    let r = (r.on_hover_cursor(egui::CursorIcon::PointingHand))
+                        .tip(d.url.as_deref().unwrap_or(&d.title));
+                    if r.clicked() {
+                        let open = json!({ "part": part, "document": d.number });
+                        events.push(Event::Action("part.document_open", open));
+                    }
+                });
+            });
+        });
+    }
+    let more = documents.len().saturating_sub(DOCUMENTS_SHOWN);
+    if more > 0 {
+        let words = strings::format(key!("part-documents-more"), &[&more.to_string()]);
+        if !opens {
+            line(ui, &words, &t.type_small, t.text_secondary);
+        } else if components::link(ui, egui::Link::new(words)).clicked() {
+            events.push(Event::Action("parts.open", json!({ "part": part })));
+        }
+    }
+}
+
 /// Edit part… under the card of a part the project holds: opens it in Parts.
 pub fn edit_button(ui: &mut Ui, view: &PartCardView, events: &mut Vec<Event>) {
     let edit = strings::text(key!("action-part-edit-card"));
@@ -141,6 +216,12 @@ pub(crate) fn hover(
         if let Some(view) = view {
             let t = theme::current(ui.ctx());
             body(ui, &t, &view, true);
+            // A hover card takes no click: its documents are counted.
+            let n = view.card.documents.len();
+            if n > 0 {
+                let words = strings::format_count(count_key!("part-documents-count"), n);
+                line(ui, &words, &t.type_small, t.text_secondary);
+            }
         }
     })
 }

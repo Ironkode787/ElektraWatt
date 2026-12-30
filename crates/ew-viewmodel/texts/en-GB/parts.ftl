@@ -485,6 +485,23 @@ parts-saved-project-refused = { $p0 } is now saved in My parts, but this project
 reason-no-parts-place = Parts is not open.
 reason-no-part-open = No part is open in Parts.
 reason-part-not-yours = The part is not yours. Use Make my own from it first.
+parts-documents-add-files = Add files…
+parts-documents-add-address = Add web address
+parts-documents-open = Open
+parts-documents-open-hint = Open with the system's program
+parts-documents-remove = Remove document { $p0 }
+parts-documents-only-here = This part is only in this project. Keep it in My parts to add a file to it.
+parts-document-size = { $p0 }, { DECIMAL($p1) } MB
+parts-document-title-hint = Title
+parts-document-address-hint = https://…
+part-line-documents = Datasheets, manuals and drawings of this part
+part-documents-count = { $p0 ->
+        [one] 1 document
+       *[other] { $p0 } documents
+    }
+part-documents-more = and { $p0 } more
+reason-document-missing = This document is not in the libraries on this computer.
+error-document-copy = A copy of the document could not be written: { $p0 }
 reason-part-no-bus-ports = The part has no network ports. Add them under Network ports first.
 reason-part-not-changed = Nothing was changed since the part was opened or saved.
 reason-part-own-already = The part is already yours. Use Another like it to create a second one.

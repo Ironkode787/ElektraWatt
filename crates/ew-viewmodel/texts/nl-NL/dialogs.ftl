@@ -28,6 +28,7 @@ prompt-export-title = PDF exporteren
 prompt-pdf-name = project.pdf
 dialog-apply = Toepassen
 open-failed = { $p0 } kon niet worden geopend. Gebruik In map tonen om het te vinden.
+open-address-failed = De browser kon { $p0 } niet openen.
 open-failed-no-program = { $p0 } is niet geopend. Op deze computer is geen programma ingesteld voor dit bestandstype. Gebruik In map tonen om het te vinden en met een ander programma te openen.
 dialog-save-workspace = Indeling opslaan
 save-workspace-title = Indeling opslaan als
@@ -148,6 +149,8 @@ new-project-other-change = Een ander kiezen…
 # Nieuw kabeltype… (het kleine formulier van een kabelartikel) en het kabeldeel van een kabelartikel.
 prompt-open-font-title = Kies een lettertypebestand voor het standaardlettertype
 prompt-open-outline-title = Kies een DXF-tekening van de voorkant van het artikel
+prompt-open-document-title = Een document toevoegen
+prompt-document-filter = PDF, PNG en JPEG
 new-project-folder-new = Deze map bestaat nog niet. De map wordt gemaakt als u op Maken klikt.
 new-project-folder-file = Er is al een bestand met de naam van deze map. Voer een andere map in, of kies er een met Bladeren….
 new-project-folder-no-drive = Deze computer heeft dat station niet. Voer een map op een ander station in, of kies er een met Bladeren….

@@ -390,6 +390,8 @@ impl PropertiesPane {
                                             .corner_radius(crate::theme::radius(t.radius_md))
                                             .show(ui, |ui| {
                                                 crate::part_card::body(ui, &t, view, true);
+                                                let listed = (view.card.part, view.card.documents.as_slice());
+                                                crate::part_card::documents(ui, &t, listed, true, events);
                                                 crate::part_card::edit_button(ui, view, events);
                                             });
                                     }

@@ -311,6 +311,7 @@ impl Platform for VisualPlatform {
             Prompt::OpenQet
             | Prompt::OpenPartsFile
             | Prompt::OpenImage
+            | Prompt::OpenDocument
             | Prompt::OpenFont
             | Prompt::OpenOutline
             | Prompt::OpenKeymap
@@ -328,6 +329,7 @@ impl Platform for VisualPlatform {
             Prompt::OpenQet
             | Prompt::OpenPartsFile
             | Prompt::OpenImage
+            | Prompt::OpenDocument
             | Prompt::OpenFont
             | Prompt::OpenOutline
             | Prompt::OpenKeymap

@@ -69,6 +69,7 @@ pub fn group_line(group: Group) -> Option<&'static str> {
         Group::Plc => key!("part-line-plc"),
         Group::Technical => key!("part-line-technical"),
         Group::GoesWith => key!("part-line-goes-with"),
+        Group::Documents => key!("part-line-documents"),
         _ => return None,
     };
     Some(strings::text(key))
@@ -1172,7 +1173,7 @@ impl Area<State> {
     }
 
     /// The open sheet, mutably.
-    fn open_mut(&mut self) -> Option<&mut OpenSheet> {
+    pub(super) fn open_mut(&mut self) -> Option<&mut OpenSheet> {
         self.parts_place.as_deref_mut()?.sheet.as_mut()
     }
 
@@ -1354,7 +1355,18 @@ impl Area<State> {
             return Outcome::refused(key!("reason-part-not-yours"));
         }
         let changed = open.changed;
-        let done = if table == "bus" {
+        let done = if table == "documents" {
+            if !open.sheet.section_editable(Group::Documents) {
+                return Outcome::refused(key!("reason-part-not-yours"));
+            }
+            match remove {
+                None => {
+                    open.sheet.add_web_document();
+                    true
+                }
+                Some(i) => open.sheet.remove_document(i),
+            }
+        } else if table == "bus" {
             match remove {
                 None => {
                     open.sheet.add_bus_row();

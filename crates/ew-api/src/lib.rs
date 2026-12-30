@@ -133,6 +133,10 @@ pub mod output;
 mod page_copy;
 pub mod part_box;
 mod part_cable;
+mod part_documents;
+pub use part_documents::{
+    AddDocumentError, DocumentFileRow, DocumentRow, DocumentTarget, document_kinds, web_address_refusal,
+};
 mod part_editor;
 mod part_pneumatic;
 mod part_rows;

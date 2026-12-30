@@ -469,6 +469,23 @@ parts-saved-project-refused = { $p0 } is nu opgeslagen in Mijn artikelen, maar d
 reason-no-parts-place = Artikelen is niet open.
 reason-no-part-open = Er is geen artikel open in Artikelen.
 reason-part-not-yours = Het artikel is niet van u. Gebruik eerst Mijn eigen ervan maken.
+parts-documents-add-files = Bestanden toevoegen…
+parts-documents-add-address = Webadres toevoegen
+parts-documents-open = Openen
+parts-documents-open-hint = Openen met het programma van het systeem
+parts-documents-remove = Document { $p0 } verwijderen
+parts-documents-only-here = Dit artikel staat alleen in dit project. Bewaar het in Mijn artikelen om er een bestand aan toe te voegen.
+parts-document-size = { $p0 }, { DECIMAL($p1) } MB
+parts-document-title-hint = Titel
+parts-document-address-hint = https://…
+part-line-documents = Datasheets, handleidingen en tekeningen van dit artikel
+part-documents-count = { $p0 ->
+        [one] 1 document
+       *[other] { $p0 } documenten
+    }
+part-documents-more = en nog { $p0 }
+reason-document-missing = Dit document staat niet in de bibliotheken op deze computer.
+error-document-copy = Er kon geen kopie van het document worden geschreven: { $p0 }
 reason-part-no-bus-ports = Het artikel heeft geen netwerkpoorten. Voeg ze eerst toe onder Netwerkpoorten.
 reason-part-not-changed = Er is niets gewijzigd sinds het artikel werd geopend of opgeslagen.
 reason-part-own-already = Het artikel is al van u. Gebruik Nog een zoals dit om een tweede te maken.

@@ -795,7 +795,7 @@ impl Session {
             }
         }
         if !kept.written.is_empty()
-            && let Err(e) = self.libraries_mut().write(lib, &kept.written)
+            && let Err(e) = self.write_documents(lib, &kept.written, &kept.files)
         {
             return Err(PartDraftError::Field(self.library_failed(lib, &e.to_string())));
         }
@@ -978,6 +978,8 @@ pub(crate) struct Kept {
     as_there: Vec<AsThere>,
     /// The version of each item kept in this write.
     versions: std::collections::BTreeMap<Uuid, String>,
+    /// The files added on the sheets whose parts are written.
+    pub(crate) files: Vec<crate::part_documents::HeldFile>,
 }
 
 /// The name a person reads for library `l`, as the window shows it everywhere (the Parts list's scope, a toast, a part's

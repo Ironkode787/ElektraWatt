@@ -1166,6 +1166,32 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             ),
         ),
     ),
+    // Add files… of a part's Documents, and a file dropped on the sheet (doc 07 §5.15).
+    with_params(
+        "path?:path",
+        hidden(act(
+            "parts.document_add",
+            View,
+            Menu::Edit,
+            &[],
+            part_editable,
+            None,
+            |s, p| s.lens_mut::<parts::State>().act_parts_document_add(p),
+        )),
+    ),
+    // A document of a part opened, from a row of its sheet, its card or the part dialog.
+    with_params(
+        "part?:text, document:uint",
+        hidden(act(
+            "part.document_open",
+            View,
+            Menu::Edit,
+            &[],
+            always,
+            None,
+            |s, p| s.lens_mut::<parts::State>().act_part_document_open(p),
+        )),
+    ),
     with_params(
         "path?:path",
         hidden(act(

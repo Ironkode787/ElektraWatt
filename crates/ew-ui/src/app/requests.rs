@@ -206,6 +206,12 @@ impl App {
                 self.shell.show_banner(key, &[&name]);
             }
         }
+        // A part's document that is a web address, which the shell has checked.
+        while let Some(url) = self.shell.take_address_request() {
+            if !self.platform.open_url(&url) {
+                self.shell.show_banner(key!("open-address-failed"), &[&url]);
+            }
+        }
     }
 
     /// A tutorial's practice project in a second window; a banner when it could not be started (the project is in the

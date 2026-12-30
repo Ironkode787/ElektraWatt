@@ -121,6 +121,8 @@ fn an_imported_outline_counts_its_line_and_opens_its_import_report() {
             h.query_by_label(said).is_none(),
             "{language}: closed until opened"
         );
+        h.get_by_label(report).scroll_to_me();
+        settle(&mut h);
         h.get_by_label(report).click();
         settle(&mut h);
         h.get_by_label(said);

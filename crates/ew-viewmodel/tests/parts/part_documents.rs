@@ -1,0 +1,134 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The documents of a part of one's own (doc 07 §5.15), as a person adds and opens them in the window: a datasheet and a
+//! web address on its sheet, opened from the sheet and from its card, and what a part takes no file of. Every document
+//! is made here.
+
+use std::path::PathBuf;
+
+use crate::common;
+
+use common::{Tmp, done};
+use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
+use serde_json::json;
+
+const PDF: &[u8] = b"%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF\n";
+const ADDRESS: &str = "https://example.invalid/files/manual.pdf";
+
+/// A terminal of one's own, saved into My parts, on a copy of the sample in the window's mode.
+fn own_part(tmp: &Tmp, number: &str) -> ShellModel {
+    let mut s = tmp.sample_in(Mode::Gui, true, "102");
+    done(&mut s, "parts.new", json!({"start": "terminal"}));
+    for (field, value) in [("manufacturer", "Example"), ("part_number", number)] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    s
+}
+
+fn file(tmp: &Tmp, name: &str, bytes: &[u8]) -> PathBuf {
+    let path = tmp.dir().join(name);
+    std::fs::write(&path, bytes).expect("written");
+    path
+}
+
+/// What is said at the foot of the open sheet.
+fn foot(s: &ShellModel) -> String {
+    (s.parts_place().and_then(|p| p.sheet.as_ref()))
+        .and_then(|o| o.foot_message())
+        .unwrap_or_default()
+}
+
+#[test]
+fn a_datasheet_added_to_a_part_of_ones_own_opens_from_its_sheet_and_its_card() {
+    let tmp = Tmp::new("documents-own");
+    let mut s = own_part(&tmp, "EX-TB-9");
+    let datasheet = file(&tmp, "EX-TB-9 datasheet.pdf", PDF);
+    done(&mut s, "parts.document_add", json!({"path": datasheet}));
+    done(&mut s, "parts.row", json!({"table": "documents"}));
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "documents[1].url", "value": ADDRESS}),
+    );
+    done(&mut s, "parts.save", json!({}));
+    let lines = common::lines_with(&s, "  document ");
+    assert!(
+        lines[0].starts_with(r#"  document 1 "EX-TB-9 datasheet" "Document" "PDF, "#),
+        "{lines:?}"
+    );
+    assert_eq!(
+        lines[1],
+        format!(r#"  document 2 "manual" "Document" "{ADDRESS}""#)
+    );
+
+    done(&mut s, "part.document_open", json!({"document": 1}));
+    let copy = s.take_open_request().expect("the system opens a copy");
+    assert!(copy.starts_with(tmp.dir()), "{}", copy.display());
+    assert_eq!(std::fs::read(&copy).expect("the copy"), PDF);
+    assert!(
+        std::fs::metadata(&copy)
+            .expect("the copy")
+            .permissions()
+            .readonly()
+    );
+
+    // From the card, which names the part and the document.
+    let part = s
+        .parts_place()
+        .and_then(|p| p.sheet.as_ref())
+        .expect("its sheet")
+        .sheet
+        .copy;
+    let card = s.part_card(part).expect("its card");
+    let listed: Vec<(usize, &str)> = card
+        .card
+        .documents
+        .iter()
+        .map(|d| (d.number, d.title.as_str()))
+        .collect();
+    assert_eq!(listed, [(1, "EX-TB-9 datasheet"), (2, "manual")]);
+    let open = json!({"part": format!("id:{part}"), "document": 2});
+    done(&mut s, "part.document_open", open);
+    assert_eq!(s.take_address_request().as_deref(), Some(ADDRESS));
+    s.shutdown();
+}
+
+#[test]
+fn what_a_part_takes_no_file_of_is_said_on_its_sheet() {
+    let tmp = Tmp::new("documents-refused");
+    let mut s = own_part(&tmp, "EX-TB-8");
+    let notes = file(&tmp, "notes.txt", b"no document");
+    let added = s.dispatch("parts.document_add", &json!({"path": notes}));
+    assert!(matches!(added, Outcome::Failed { .. }), "{added:?}");
+    assert_eq!(
+        foot(&s),
+        "notes.txt is not a PDF, PNG or JPEG file, so it cannot be added."
+    );
+
+    done(&mut s, "parts.row", json!({"table": "documents"}));
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "documents[0].title", "value": "A script"}),
+    );
+    let _ = s.dispatch(
+        "parts.field",
+        &json!({"field": "documents[0].url", "value": "file:///run.cmd"}),
+    );
+    assert_eq!(
+        foot(&s),
+        "Web address: A web address starts with http:// or https://."
+    );
+    let opened = s.dispatch("part.document_open", &json!({"document": 1}));
+    assert!(matches!(opened, Outcome::Refused { .. }), "{opened:?}");
+    assert_eq!(s.take_address_request(), None);
+
+    // A starter part shows its documents and takes none.
+    done(&mut s, "parts.discard", json!({}));
+    done(&mut s, "parts.open", json!({"part": "EW-GEN-CON-1"}));
+    let added = s.dispatch("parts.document_add", &json!({"path": notes}));
+    assert!(matches!(added, Outcome::Refused { .. }), "{added:?}");
+    s.shutdown();
+}

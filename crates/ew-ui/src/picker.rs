@@ -871,6 +871,7 @@ fn detail(ui: &mut Ui, t: &Tokens, picker: &Picker, events: &mut Vec<Event>) {
     }
     if let Some(view) = &picker.card {
         crate::part_card::body(ui, t, view, false);
+        crate::part_card::documents(ui, t, (view.card.part, &view.card.documents), true, events);
     }
     // A part's variants (the one its placements take chosen here) and what it brings with it (doc 07 §5).
     if let Some(part) = picker.current_part().and_then(|p| picker.catalogue.parts.get(p)) {

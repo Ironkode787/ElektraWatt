@@ -29,6 +29,8 @@ pub enum Prompt {
     OpenPartsFile,
     /// An image file the asset store accepts: SVG, PNG or JPEG (Insert, Image).
     OpenImage,
+    /// A document a part takes: PDF, PNG or JPEG (Add files… of a part's sheet).
+    OpenDocument,
     /// A font file of one typeface, TTF or OTF (Text styles' Choose a font file…).
     OpenFont,
     /// A DXF drawing of a part's front (the sheet's Import outline…).
@@ -141,6 +143,15 @@ impl Prompt {
                 vec![filter(
                     strings::text(key!("prompt-image-filter")),
                     &["svg", "png", "jpg", "jpeg"],
+                )],
+            ),
+            Prompt::OpenDocument => (
+                title(key!("prompt-open-document-title")),
+                PickKind::File,
+                None,
+                vec![filter(
+                    strings::text(key!("prompt-document-filter")),
+                    &["pdf", "png", "jpg", "jpeg"],
                 )],
             ),
             Prompt::OpenFont => (

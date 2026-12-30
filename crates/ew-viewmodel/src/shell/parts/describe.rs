@@ -188,6 +188,15 @@ fn parts_lines(place: &crate::shell::parts_place_state::PartsPlace, lines: &mut 
     let words: Vec<&str> = d.sections().iter().map(|s| s.name()).collect();
     lines.push(format!("  groups {}", words.join(" ")));
     let listed = d.sections();
+    for (i, document) in d.documents.iter().enumerate() {
+        lines.push(format!(
+            "  document {} \"{}\" \"{}\" \"{}\"",
+            i + 1,
+            user(&document.title),
+            user(&super::documents::kind_word(&document.kind_word())),
+            user(&super::documents::source_words(document))
+        ));
+    }
     for row in d.rows.iter().filter(|r| listed.contains(&r.group)) {
         lines.push(format!(
             "  field \"{}\" \"{}\"",

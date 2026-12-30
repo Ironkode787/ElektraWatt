@@ -29,6 +29,7 @@ prompt-pdf-name = project.pdf
 dialog-apply = Apply
 # $p0 the file's (or the folder's) name.
 open-failed = { $p0 } could not be opened. Use Show in folder to find it.
+open-address-failed = The browser could not open { $p0 }.
 open-failed-no-program = { $p0 } was not opened. No program on this computer is set to open files of this type. Use Show in folder to find it and open it with another program.
 dialog-save-workspace = Save layout
 save-workspace-title = Save layout as
@@ -154,6 +155,8 @@ new-project-other-change = Choose another…
 # New cable type… (a cable part's small form) and the cable section of a cable part.
 prompt-open-font-title = Choose a font file for the Standard typeface
 prompt-open-outline-title = Choose a DXF drawing of the part's front
+prompt-open-document-title = Add a document
+prompt-document-filter = PDF, PNG and JPEG
 new-project-folder-new = This folder does not exist yet. It is created when you click Create.
 new-project-folder-file = There is already a file with the name of this folder. Enter another folder, or choose one with Browse….
 new-project-folder-no-drive = This computer does not have that drive. Enter a folder on another drive, or choose one with Browse….

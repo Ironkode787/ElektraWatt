@@ -465,7 +465,7 @@ impl PartSheet {
             .into_iter()
             .filter(|f| match f.group {
                 Group::Identity | Group::Technical | Group::About => false,
-                Group::Schematic | Group::Cable => true,
+                Group::Documents | Group::Schematic | Group::Cable => true,
                 g => match ON_DEMAND.iter().find(|(d, _)| *d == g) {
                     Some((_, holds)) => asks(g) || holds(self),
                     None => {

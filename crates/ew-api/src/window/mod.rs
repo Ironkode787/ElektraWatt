@@ -32,7 +32,7 @@ pub use clipboard::{
 pub use ew_derive::{CableShort, CorePlace};
 pub use find::{FindError, FindField, FindHit, FindQuery, FindResults};
 pub use history::{ARRANGE_STEP, DRAWING_STEP, FIELD_STEP, HistoryRow, HistoryView, SETTINGS_STEP};
-pub use part_card::{PartCard, PartSize};
+pub use part_card::{CardDocument, PartCard, PartSize};
 pub use plc_bind::OffCardBind;
 pub(crate) use plc_bind::channel_words;
 pub use typed::{UnknownColour, wire_colour};

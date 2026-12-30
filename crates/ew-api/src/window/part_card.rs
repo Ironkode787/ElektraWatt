@@ -5,7 +5,7 @@
 //! Part details show of the part, read only ([`Session::part_card`]). The window puts it in words.
 
 use ew_ids::Id;
-use ew_schema::{Confidence, FnDef, LibCopy, Part};
+use ew_schema::{AssetFormat, Confidence, FnDef, LibCopy, Part};
 
 use crate::Session;
 use crate::output::Uuid;
@@ -64,6 +64,38 @@ pub struct PartCard {
     pub checked: Option<bool>,
     /// Whether the project holds the part (it can be edited in Parts then).
     pub held: bool,
+    /// Its documents, datasheets first, then in the part's order.
+    pub documents: Vec<CardDocument>,
+}
+
+/// A document of a part as its card and the part dialog list it.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct CardDocument {
+    /// Its number among the part's documents, from 1: what `part.document_open` names.
+    pub number: usize,
+    /// Its title.
+    pub title: String,
+    /// What sort of document it is, as the file spells it (`datasheet`).
+    pub kind: String,
+    /// The web address of one that is one.
+    pub url: Option<String>,
+    /// The format of one that is a file.
+    pub format: Option<AssetFormat>,
+}
+
+/// The documents of `part` as they are listed: datasheets first, then in the part's order.
+fn card_documents(part: &Part) -> Vec<CardDocument> {
+    let mut out: Vec<CardDocument> = (part.documents.iter().enumerate())
+        .map(|(i, d)| CardDocument {
+            number: i + 1,
+            title: d.title.clone(),
+            kind: crate::part_editor::stored_word(&d.kind),
+            url: d.url.clone(),
+            format: d.file.map(|f| f.format),
+        })
+        .collect();
+    out.sort_by_key(|d| d.kind != "datasheet");
+    out
 }
 
 impl Session {
@@ -195,6 +227,13 @@ impl Session {
             version: copy.version.clone(),
             checked,
             held,
+            documents: card_documents(part),
         })
+    }
+
+    /// The documents of part `id` as the part dialog lists them; none for a part neither the project nor a library has.
+    pub fn part_documents(&self, id: Uuid) -> Vec<CardDocument> {
+        self.part_copy(id)
+            .map_or_else(Vec::new, |(copy, _)| card_documents(&copy.item))
     }
 }

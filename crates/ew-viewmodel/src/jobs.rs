@@ -194,6 +194,8 @@ pub struct JobsState {
     holds: bool,
     /// The written file the window must hand to the system's file opener (Open PDF), taken once.
     pub(crate) open_request: Option<std::path::PathBuf>,
+    /// The web address the window must hand to the system's browser (a part's document), taken once.
+    pub(crate) address_request: Option<String>,
 }
 
 /// The test hooks of the export jobs (a debug build's): a gate and a fault. In a release build the struct is empty,

@@ -242,6 +242,11 @@ impl Frame {
         self.jobs.open_request.take()
     }
 
+    /// The web address the window must hand to the system's browser, taken once.
+    pub fn take_address_request(&mut self) -> Option<String> {
+        self.jobs.address_request.take()
+    }
+
     /// Takes the toast `serial` off the screen (the window's 8 seconds, or its Close button); the log keeps it.
     pub fn dismiss_toast(&mut self, serial: u64) {
         self.notes.dismiss(serial);
@@ -474,6 +479,21 @@ impl Frame {
             Mode::Headless => Outcome::refused(key!("reason-no-opener")),
             Mode::Gui => {
                 self.jobs.open_request = Some(path);
+                Outcome::Done
+            }
+        }
+    }
+
+    /// Asks the window to open the web address `url` in the system's browser: a document of a part, and only an `http`
+    /// or `https` address with a host, whatever the file that holds it says ([`ew_api::web_address_refusal`]).
+    pub(super) fn open_address(&mut self, url: String) -> Outcome {
+        if let Some(reason) = ew_api::web_address_refusal(&url) {
+            return Outcome::Refused { reason };
+        }
+        match self.mode {
+            Mode::Headless => Outcome::refused(key!("reason-no-opener")),
+            Mode::Gui => {
+                self.jobs.address_request = Some(url);
                 Outcome::Done
             }
         }

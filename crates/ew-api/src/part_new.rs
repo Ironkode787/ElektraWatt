@@ -141,6 +141,7 @@ impl Session {
             pieces: Vec::new(),
             levels: Vec::new(),
             bus_symbol: String::new(),
+            documents: Vec::new(),
             copy: item,
             fields,
             tech: Vec::new(),
@@ -426,6 +427,17 @@ impl Session {
             .flatten();
         let item = draft.copy;
         let Some(lib) = library else {
+            // The project keeps no files: what was added on the sheet would be lost.
+            if crate::part_documents::held_files(&draft.documents)
+                .next()
+                .is_some()
+            {
+                return Err(PartDraftError::Field(message(
+                    "part",
+                    key!("error-part-document-no-my-parts"),
+                    &[],
+                )));
+            }
             return self.project_part(part, &maker, item);
         };
         // The parts only in this project that it names go into My parts with it, in the one write.
@@ -479,6 +491,8 @@ impl Session {
         let maker = draft.text("manufacturer").trim().to_owned();
         let number = part.part_number.as_str().to_owned();
         let item = draft.copy;
+        kept.files
+            .extend(crate::part_documents::held_files(&draft.documents));
         let docs = self.libraries().documents(lib, Kind::Part);
         let mine: Vec<Part> = docs
             .iter()

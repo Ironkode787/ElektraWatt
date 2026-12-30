@@ -131,6 +131,8 @@ pub struct OwnSave {
     pub otherwise: Vec<(Uuid, Vec<crate::FieldChange>)>,
     /// The documents to write, per library.
     writes: BTreeMap<Uuid, Vec<LibDocument>>,
+    /// The files added on the sheets, written with the documents that name them.
+    files: Vec<crate::part_documents::HeldFile>,
     /// The human-readable name of each library in `writes`, captured while the registry holds it.
     names: BTreeMap<Uuid, String>,
 }
@@ -363,6 +365,9 @@ impl Session {
             stays,
             otherwise,
             writes,
+            files: (sheets.iter())
+                .flat_map(|s| crate::part_documents::held_files(&s.documents))
+                .collect(),
             names,
         })
     }
@@ -384,7 +389,7 @@ impl Session {
         };
         let mut done: Vec<String> = Vec::new();
         for (lib, docs) in &save.writes {
-            if let Err(e) = self.libraries_mut().write(*lib, docs) {
+            if let Err(e) = self.write_documents(*lib, docs, &save.files) {
                 let why = match save.names.get(lib) {
                     Some(name) => message("part", key!("error-part-library"), &[name, &e.to_string()]),
                     None => self.library_failed(*lib, &e.to_string()),

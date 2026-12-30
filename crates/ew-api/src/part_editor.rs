@@ -94,6 +94,8 @@ pub struct PartSheet {
     /// The front's imported outline (`mech.front_2d`), drawn instead of its shape: Import outline… sets it, Remove
     /// empties it, Save writes it.
     pub outline: Vec<Vec<ew_units::Pt2>>,
+    /// The part's documents (doc 07 §5.15), the files added here held until Save.
+    pub documents: Vec<crate::part_documents::DocumentRow>,
     /// The messages of the fields that do not parse, in the order they were found.
     pub messages: Vec<DraftMessage>,
     /// The source library's name of a copy from a library, as a person reads it ([`crate::parts::library_words`]; its
@@ -1236,6 +1238,7 @@ impl Session {
             rows,
             tables,
             outline: p.mech.as_ref().map(|m| m.front_2d.clone()).unwrap_or_default(),
+            documents: crate::part_documents::rows(&p.documents, |sha| self.libraries().document_len(sha)),
             messages: Vec::new(),
             own,
             users: q
@@ -1449,6 +1452,9 @@ impl Session {
                 draft.terminal_follows();
             }
             return Ok(());
+        }
+        if let Some(result) = crate::part_documents::set_field(draft, field, text) {
+            return result;
         }
         if let Some(result) = self.set_piece_field(draft, field, text) {
             // A part whose piece makes it a cylinder reads its type (doc 07 §5.14.3 rule 4).
@@ -1708,6 +1714,8 @@ impl Session {
         p.unit = serde_json::from_value(Value::String(text("unit"))).expect("checked");
         let mut docs = check.manufacturer.1;
         docs.extend(self.apply_rows(draft, &mut p)?);
+        p.documents = crate::part_documents::documents(&draft.documents, &draft.original.documents)
+            .map_err(PartDraftError::Field)?;
         // His own bus symbol as the sheet names it now: the one it had, another of a library (which comes into the
         // project with the part's Save where the project holds the part), or none.
         let named = draft.bus_symbol.trim();

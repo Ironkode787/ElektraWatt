@@ -10,6 +10,7 @@ pub mod stock;
 pub mod symbol_editor;
 // The sections of the describe text that read this area alone.
 mod describe;
+pub mod documents;
 // The dialogs and the card this area alone opens, held by `Dialog::Parts` and `CardOrigin::Parts`.
 pub mod dialogs;
 // The Macros and Libraries navigators, Save as macro… and Make variable.

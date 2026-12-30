@@ -834,6 +834,11 @@ impl Registry {
         &self.tiers
     }
 
+    /// The tiers' cache directory; `None` for a registry of the compiled-in libraries alone.
+    pub fn cache_dir(&self) -> Option<&Path> {
+        Some(self.tiers.cache.as_path()).filter(|p| !p.as_os_str().is_empty())
+    }
+
     /// Libraries that could not be used, with the reason.
     pub fn findings(&self) -> &[String] {
         &self.findings
@@ -1072,6 +1077,17 @@ impl Registry {
             }
         }
         Err(last_error.unwrap_or(LibraryError::NotFound))
+    }
+
+    /// The length in bytes of the document file `sha256` in the first installed library that holds it, without reading
+    /// it (what a part's sheet writes beside it); `None` where no library on this computer has it.
+    pub fn document_len(&self, sha256: &Sha256) -> Option<u64> {
+        self.libs.iter().find_map(|lib| {
+            let path = lib.manifest.as_ref()?.files.keys().find(|path| {
+                asset_path(path).is_some_and(|(sha, format)| sha == *sha256 && format.is_document())
+            })?;
+            std::fs::metadata(lib.dir()?.join(path)).ok().map(|m| m.len())
+        })
     }
 
     /// Writes documents into a writable library without new file payloads: any document file named by a part that

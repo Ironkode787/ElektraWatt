@@ -11,7 +11,7 @@
 use super::Seg::{self, C, L, M, Q, Z};
 
 /// The number of icons in the table.
-pub const COUNT: usize = 222;
+pub const COUNT: usize = 224;
 
 /// One icon of the table, named by its key in `snake_case` (`ew_` for the project's own glyphs).
 #[allow(non_camel_case_types, missing_docs)]
@@ -172,6 +172,7 @@ pub enum IconId {
     package_off,
     packages,
     pencil,
+    photo,
     photo_x,
     pin,
     pipeline,
@@ -235,6 +236,7 @@ pub enum IconId {
     wand,
     wave_sine,
     wind,
+    world,
     x,
     zoom_in,
     zoom_out,
@@ -399,6 +401,7 @@ impl IconId {
         IconId::package_off,
         IconId::packages,
         IconId::pencil,
+        IconId::photo,
         IconId::photo_x,
         IconId::pin,
         IconId::pipeline,
@@ -462,6 +465,7 @@ impl IconId {
         IconId::wand,
         IconId::wave_sine,
         IconId::wind,
+        IconId::world,
         IconId::x,
         IconId::zoom_in,
         IconId::zoom_out,
@@ -626,6 +630,7 @@ pub const KEYS: [&str; COUNT] = [
     "package-off",
     "packages",
     "pencil",
+    "photo",
     "photo-x",
     "pin",
     "pipeline",
@@ -689,6 +694,7 @@ pub const KEYS: [&str; COUNT] = [
     "wand",
     "wave-sine",
     "wind",
+    "world",
     "x",
     "zoom-in",
     "zoom-out",
@@ -3464,6 +3470,28 @@ pub(super) static PATHS: [&[Seg]; COUNT] = [
         M(13.5, 6.5),
         L(17.5, 10.5),
     ],
+    // photo
+    &[
+        M(15.0, 8.0),
+        L(15.01, 8.0),
+        M(3.0, 6.0),
+        C(3.0, 4.343, 4.343, 3.0, 6.0, 3.0),
+        L(18.0, 3.0),
+        C(19.657, 3.0, 21.0, 4.343, 21.0, 6.0),
+        L(21.0, 18.0),
+        C(21.0, 19.657, 19.657, 21.0, 18.0, 21.0),
+        L(6.0, 21.0),
+        C(4.343, 21.0, 3.0, 19.657, 3.0, 18.0),
+        L(3.0, 6.0),
+        M(3.0, 16.0),
+        L(8.0, 11.0),
+        C(8.928, 10.107, 10.072, 10.107, 11.0, 11.0),
+        L(16.0, 16.0),
+        M(14.0, 14.0),
+        L(15.0, 13.0),
+        C(15.928, 12.107, 17.072, 12.107, 18.0, 13.0),
+        L(21.0, 16.0),
+    ],
     // photo-x
     &[
         M(15.0, 8.0),
@@ -4778,6 +4806,22 @@ pub(super) static PATHS: [&[Seg]; COUNT] = [
         C(10.79, 15.975, 11.886, 16.936, 12.032, 18.218),
         C(12.177, 19.499, 11.324, 20.681, 10.061, 20.946),
         C(8.799, 21.211, 7.542, 20.472, 7.16, 19.24),
+    ],
+    // world
+    &[
+        M(3.0, 12.0),
+        C(3.0, 16.971, 7.029, 21.0, 12.0, 21.0),
+        C(16.971, 21.0, 21.0, 16.971, 21.0, 12.0),
+        C(21.0, 7.029, 16.971, 3.0, 12.0, 3.0),
+        C(7.029, 3.0, 3.0, 7.029, 3.0, 12.0),
+        M(3.6, 9.0),
+        L(20.4, 9.0),
+        M(3.6, 15.0),
+        L(20.4, 15.0),
+        M(11.5, 3.0),
+        C(8.063, 8.508, 8.063, 15.492, 11.5, 21.0),
+        M(12.5, 3.0),
+        C(15.937, 8.508, 15.937, 15.492, 12.5, 21.0),
     ],
     // x
     &[

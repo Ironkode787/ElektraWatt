@@ -27,6 +27,7 @@ use crate::icons::IconId;
 use crate::part_dialog::elide_to;
 use crate::theme;
 
+mod documents;
 mod kinds;
 mod many;
 mod pictures;
@@ -961,6 +962,7 @@ fn group_fields(
             form(ui, open, |ui| pins_section(ui, shell, d, events));
         }
         Group::Cabinet => save |= cabinet_rows(ui, open, editable, events),
+        Group::Documents => save |= documents::documents_section(ui, shell, open, editable, events),
         Group::Ports => {
             form(ui, open, |ui| bus_section(ui, d, anew, events));
         }

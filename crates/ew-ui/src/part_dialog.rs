@@ -13,6 +13,8 @@
 //! named "Parts" whose rows are `ListBoxOption`s with position and set size.
 
 use egui::{Key, RichText, ScrollArea, Sense, Ui, vec2};
+use ew_viewmodel::ew_api::output::Uuid;
+use ew_viewmodel::ew_api::window::CardDocument;
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::shell::part_chooser::{PART_ROWS, PartChooser};
 use ew_viewmodel::shell::parts::offer_view_words;
@@ -255,7 +257,8 @@ pub(crate) fn chooser(
                     .max_height(rest)
                     .min_scrolled_height(rest)
                     .show(ui, |ui| {
-                        what_follows(ui, (c, words.as_ref()), (act, rest), events)
+                        let documents = act.and_then(|i| shell.part_dialog_documents(i));
+                        what_follows(ui, (c, words.as_ref()), documents.as_ref(), (act, rest), events)
                     });
             },
         );
@@ -701,6 +704,7 @@ fn what_follows(
         &PartChooser,
         Option<&ew_viewmodel::shell::parts::part_dialog::ReplaceWords>,
     ),
+    documents: Option<&(Uuid, Vec<CardDocument>)>,
     (act, height): (Option<usize>, f32),
     events: &mut Vec<Event>,
 ) {
@@ -753,8 +757,14 @@ fn what_follows(
                     events.push(Event::Action("part.pick", json!({ "index": i + 1, "add": true })));
                 }
             }
-            // A choice the command refuses says only why.
+            // A choice the command refuses says only why, and the part's documents.
+            let listed = |ui: &mut egui::Ui, events: &mut Vec<Event>| {
+                if let Some((part, documents)) = documents {
+                    crate::part_card::documents(ui, &t, (*part, documents), false, events);
+                }
+            };
             if !w.follows {
+                listed(ui, events);
                 return;
             }
             if !w.values.is_empty() {
@@ -812,6 +822,7 @@ fn what_follows(
                     }
                 }
             }
+            listed(ui, events);
         });
 }
 
