@@ -432,6 +432,7 @@
       - [EW-POT-024](reference/rules/ew-pot-024.md)
       - [EW-POT-025](reference/rules/ew-pot-025.md)
       - [EW-POT-026](reference/rules/ew-pot-026.md)
+      - [EW-POT-027](reference/rules/ew-pot-027.md)
     - [EW-REL](reference/rules/ew-rel.md)
       - [EW-REL-001](reference/rules/ew-rel-001.md)
       - [EW-REL-004](reference/rules/ew-rel-004.md)

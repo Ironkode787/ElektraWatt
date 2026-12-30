@@ -405,6 +405,8 @@ To marker are editable there (§12).
 **A wire that is not laid** keeps its row, and a wire is cut, bought, marked, made and routed by nobody: its ends
 print `—` and carry no ferrule or marker, it is in no cut, order, consumable or label list and no duct holds it, and
 the rework list pulls it ([rework list](13-rework-list.md)). `WireRecord::laid` is the one answer every paper reads.
+Where two wires or more from fitted things meet at one connection point of a device that is not fitted, what they joined
+is cut apart, and Check project warns (EW-POT-027), unless laid wires, bridges or a terminal still join the ends.
 
 The table is [12-3d](12-3d-routing-thermal.md) §9's, which makes L from the stored way's run, the reserve at each end and
 a door way's loop; nothing is estimated. **Rounding happens once**: a length the program computes is rounded up to the project's cut increment

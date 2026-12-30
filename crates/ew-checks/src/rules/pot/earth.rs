@@ -727,6 +727,24 @@ pub const EARTH_THROUGH_DEVICE: RuleMeta = RuleMeta {
 #[derive(Clone, Copy, Debug)]
 pub struct EarthThroughDevice;
 
+/// The two points of each bridge at `cp`.
+pub(super) fn bridges_at(q: &Q, cp: CpRef) -> Vec<(CpRef, CpRef)> {
+    let at = q.idx().connections_at(cp.key());
+    let bridges = at.filter_map(|c| {
+        let c = q.connections().get(c)?;
+        if !matches!(c.kind, ew_schema::ConnectionKind::Bridge(_)) {
+            return None;
+        }
+        match (EndpointKey::of(&c.a), EndpointKey::of(&c.b)) {
+            (Some(EndpointKey::Cp(f, a)), Some(EndpointKey::Cp(g, b))) => {
+                Some((CpRef::new(f, a), CpRef::new(g, b)))
+            }
+            _ => None,
+        }
+    });
+    bridges.collect()
+}
+
 /// The conductors of one PE potential, between its connection points.
 struct EarthGraph {
     /// What each point is joined to: by a wire, by a bridge, on its device, or over the rail.
@@ -759,14 +777,8 @@ impl EarthGraph {
             if def.is_some_and(|d| ew_derive::layout::is_earth_point(&d.item.category)) {
                 g.sources.insert(*cp);
             }
-            for c in q.idx().connections_at(cp.key()) {
-                if let Some(c) = q.connections().get(c)
-                    && matches!(c.kind, ew_schema::ConnectionKind::Bridge(_))
-                    && let (Some(EndpointKey::Cp(f, a)), Some(EndpointKey::Cp(g2, b))) =
-                        (EndpointKey::of(&c.a), EndpointKey::of(&c.b))
-                {
-                    g.join(CpRef::new(f, a), CpRef::new(g2, b));
-                }
+            for (a, b) in bridges_at(q, *cp) {
+                g.join(a, b);
             }
         }
         for rail in q.get::<ew_derive::RailBondsQ>(()).by_location.values() {

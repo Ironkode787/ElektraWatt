@@ -488,7 +488,7 @@ impl Rule for ClampCapacity {
                         .arg("wire", "")
                         .arg("csa", "");
                     // Wires that meet at a junction: its order gives the clamp of another device two of them.
-                    out.push(match meeting_junction(q, &records, at) {
+                    out.push(match meeting_junction(q, records.iter().map(|r| &r.wire), at) {
                         Some(junction) => found.with_fix(QuickFix {
                             label: text!("fix-junction-sequence"),
                             command: "junction.open".to_owned(),
@@ -546,15 +546,15 @@ impl Rule for ClampCapacity {
 }
 
 /// The junction at which two wires that land on `at` meet: the other end of the one drawn connection both land by.
-fn meeting_junction(
+pub(crate) fn meeting_junction<'a>(
     q: &Q,
-    records: &[ew_derive::WireRecord],
+    wires: impl IntoIterator<Item = &'a ew_derive::PhysicalWire>,
     at: CpRef,
 ) -> Option<ew_ids::Id<ew_schema::Junction>> {
     let mut landed = std::collections::BTreeSet::new();
-    for r in records {
-        for i in (0..r.wire.ends.len()).filter(|i| r.wire.ends[*i].cp == at) {
-            let Some((id, by_a)) = ew_derive::end_connection(q, &r.wire, i) else {
+    for wire in wires {
+        for i in (0..wire.ends.len()).filter(|i| wire.ends[*i].cp == at) {
+            let Some((id, by_a)) = ew_derive::end_connection(q, wire, i) else {
                 continue;
             };
             let c = q.connections().get(id)?;

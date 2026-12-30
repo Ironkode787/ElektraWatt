@@ -39,9 +39,11 @@ use crate::rules::term::{full_tag, location_text};
 use crate::rules::{Named, listed, sentences, wire_ends};
 use ew_l10n::{Text, TextArg};
 
+mod cut;
 mod earth;
 mod unprotected;
 
+pub use cut::*;
 pub use earth::*;
 pub use unprotected::*;
 

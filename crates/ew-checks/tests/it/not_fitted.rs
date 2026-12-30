@@ -763,3 +763,99 @@ fn bus_rules_skip_not_fitted_devices_and_cables() {
     fx.rec_mut(&us(0x3000 + 32 * 0x10))["state"] = json!("not_fitted");
     assert_eq!(forms(&release(&fx.build(), "EW-BUS-006")), ["length"]);
 }
+
+/// The terminal -X1011:1 (function 0x1000) and the lamps -E101 to -E103 (function `0x1000 + n`, device `0x500 + n`).
+fn lamps() -> Fx {
+    let mut fx = Fx::base();
+    fx.strip(0x400, 1011);
+    fx.drawn_terminal(0x500, 0x400, "1", 0x1000, P1, [0, 0]);
+    for n in 1..=3 {
+        fx.device(0x500 + u128::from(n), "E", Some(100 + n));
+        let at = [i64::from(n) * 8_000_000, 0];
+        fx.drawn_function(0x1000 + u128::from(n), 0x500 + u128::from(n), P1, at);
+    }
+    fx
+}
+
+/// [`lamps`] with one line: the wires to a junction, chained in the order of `arms` (0 the terminal, `n` lamp `n`).
+fn line(arms: &[u128]) -> Fx {
+    let mut fx = lamps();
+    let conns: Vec<u128> = (0x2001..).take(arms.len()).collect();
+    for (conn, arm) in conns.iter().zip(arms) {
+        fx.conn(*conn, P1, cp(0x1000 + arm), Ep::J(0x3001), &json!({}));
+    }
+    fx.junction(0x3001, P1, &conns);
+    fx.rec_mut(&us(0x3001))["wiring"] = json!("chain");
+    fx
+}
+
+/// EW-POT-027: the wires at a point of a device that is not fitted are not laid, so what they joined is cut apart, and
+/// Check project says it at that point, naming the ends. A device last on its line cuts nothing, and nor does one that
+/// a wire passes.
+#[test]
+fn ew_pot_027_names_what_a_device_not_fitted_cuts_apart() {
+    let found = |fx: &mut Fx, out: &[u128]| {
+        for device in out {
+            fx.rec_mut(&us(*device))["state"] = json!("not_fitted");
+        }
+        let f = findings_of(&fx.build(), "EW-POT-027");
+        assert_worded(&f);
+        f
+    };
+    let says = |f: &[ew_checks::Finding]| -> Vec<String> {
+        let mut said: Vec<String> = f.iter().map(ew_checks::Finding::message).collect();
+        said.sort();
+        said
+    };
+    let cut = |at: &str, from: &str, to: &str, then: &str| {
+        format!(
+            "-1{at} is not fitted, so the wires at -1{at}:1 are not laid and {from} is no longer connected to {to}. \
+             Draw the wire past -1{at}{then}"
+        )
+    };
+    let reorder = ", or change the order in Junction sequence….";
+    // A lamp in the middle of a line.
+    let mut lamp = line(&[0, 2, 1]);
+    assert!(found(&mut lamp, &[]).is_empty());
+    let f = found(&mut lamp, &[0x502]);
+    assert_eq!(says(&f), [cut("E102", "-1X1011:1", "-1E101:1", reorder)]);
+    assert_eq!(f[0].severity, ew_checks::Severity::Warning);
+    let fix = f[0].fix.as_ref().expect("its junction's order");
+    assert_eq!(
+        (fix.command.as_str(), &fix.params),
+        ("junction.open", &json!({"junction": us(0x3001)}))
+    );
+    // Last on its line, it cuts nothing.
+    assert!(found(&mut line(&[0, 1, 2]), &[0x502]).is_empty());
+    // Three wires drawn to its clamp, with no junction to open.
+    let mut three = lamps();
+    for (conn, other) in [(0x2001, 0x1000), (0x2002, 0x1001), (0x2003, 0x1003)] {
+        three.conn(conn, P1, cp(other), cp(0x1002), &json!({}));
+    }
+    let to = "-1E101:1 and -1E103:1";
+    assert_eq!(
+        says(&found(&mut three, &[0x502])),
+        [cut("E102", "-1X1011:1", to, ".")]
+    );
+    // Two in a row: the line is cut at each.
+    let f = found(&mut line(&[0, 2, 3, 1]), &[0x502, 0x503]);
+    assert_eq!(
+        says(&f),
+        ["E102", "E103"].map(|at| cut(at, "-1X1011:1", "-1E101:1", reorder))
+    );
+    // A wire from the terminal's other side to the far lamp joins the two ends again.
+    let mut past = line(&[0, 2, 1]);
+    past.conn(0x2009, P1, Ep::Cp(0x1000, 1), cp(0x1001), &json!({}));
+    let f = found(&mut past, &[0x502]);
+    assert!(f.is_empty(), "{:?}", says(&f));
+    // A core of a cable beside a wire; the core of a cable that is not fitted brings nothing to the clamp.
+    let mut core = lamps();
+    core.cable(0x6000, 1);
+    core.push(json!({"$k": "conductor", "id": us(0x6001), "cable": us(0x6000), "core": "1"}));
+    core.conn(0x2001, P1, cp(0x1000), cp(0x1002), &json!({}));
+    let kind = json!({"kind": {"core": us(0x6001)}});
+    core.conn(0x2002, P1, cp(0x1002), cp(0x1001), &kind);
+    let f = found(&mut core, &[0x502]);
+    assert_eq!(says(&f), [cut("E102", "-1X1011:1", "-1E101:1", ".")]);
+    assert!(found(&mut core, &[0x6000]).is_empty());
+}

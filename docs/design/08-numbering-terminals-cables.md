@@ -672,6 +672,7 @@ p = prevent and r = release.
 | EW-POT-024 | A cable whose cores are below the size the rating of their wires' protecting device needs by the same table, or have no cross-section above 8.5 A (§4.2); one finding per cable for each of the two; fix "Choose part…" (or Edit part… for a missing size on a cable with a part, discriminator `csa_unknown`) (0.5.0) | — | o r | warning |
 | EW-POT-025 | The wires a supply reaches before any protective device while nothing states its protection, and those behind a protective device without a rated current ([§4.2.1](08-wire-protection.md#421-what-protects-a-wire)); one finding per supply and per device (0.5.0) | — | o r | warning |
 | EW-POT-026 | A device's clamp that carries the protective earth on to another device ([§3.7](08-connectivity-wires.md#37-bonds-and-rail-bonding)); one finding per clamp (0.5.0) | — | o r | warning |
+| EW-POT-027 | A line cut by a device not fitted | — | o r | warning |
 | EW-TERM-001 | Terminal without designation | FR-TRM-002, FR-CHK-016 | p o r | error |
 | EW-TERM-002 | Duplicate designation within a strip | FR-TRM-002, FR-CHK-016 | p o r | error |
 | EW-TERM-003 | Spare terminal wired on its field side | FR-TRM-009 | o | warning |

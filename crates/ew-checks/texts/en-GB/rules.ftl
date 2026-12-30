@@ -1531,6 +1531,16 @@ rule-ew-pot-026 = Clamp { $clamp } carries the protective earth on to { $lost }{
     .title = Protective earth looped through a device
     .hint = Connect the protective conductors at a PE terminal, a PE bar or an earth symbol, and run one wire from there to each device. If the wires meet at a junction, open Junction sequence… and put the device last, or switch it to a star.
 
+rule-ew-pot-027 = { $device } is not fitted, so the wires at { $pin } are not laid and { $first } is no longer connected to { $others }{ $more ->
+        [none] {""}
+       *[other] {" "}and { $more } more
+    }. Draw the wire past { $device }{ $form ->
+        [junction] , or change the order in Junction sequence….
+       *[wires] {"."}
+    }
+    .title = Line cut by a device that is not fitted
+    .hint = The wires at a device that is not fitted are not laid, so a line that runs through it is broken there. Draw the wire past it. Where the wires meet at a junction, you can also open Junction sequence… and put the device last.
+
 ## EW-RDS (EW-IEC81346): reference designations
 
 rule-ew-rds-001 = { $device } is not a valid IEC 81346 designation: { $reason ->

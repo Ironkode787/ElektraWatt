@@ -1496,6 +1496,16 @@ rule-ew-pot-026 = Klem { $clamp } voert de beschermingsaarde door naar { $lost }
     .title = Aarde doorgevoerd door een apparaat
     .hint = Verbind de beschermingsleidingen op een PE-klem, een PE-rail of een aardsymbool, en leg van daar één draad naar elk apparaat. Komen de draden bij een aftakking samen, open dan Volgorde van aftakking… en zet het apparaat achteraan, of schakel over op een ster.
 
+rule-ew-pot-027 = { $device } is niet geplaatst. Daarom worden de draden op { $pin } niet gelegd en is { $first } niet meer verbonden met { $others }{ $more ->
+        [none] {""}
+       *[other] {" "}en nog { $more }
+    }. Teken de draad om { $device } heen{ $form ->
+        [junction] , of wijzig de volgorde in Volgorde van aftakking….
+       *[wires] {"."}
+    }
+    .title = Lijn onderbroken door een niet geplaatst apparaat
+    .hint = De draden op een niet geplaatst apparaat worden niet gelegd, dus een lijn die erdoorheen loopt is daar onderbroken. Teken de draad eromheen. Komen de draden bij een aftakking samen, dan kunt u ook Volgorde van aftakking… openen en het apparaat achteraan zetten.
+
 rule-ew-rds-001 = { $device } is geen geldige IEC 81346-aanduiding: { $reason ->
         [empty] lege referentieaanduiding
         [prefix] het voorteken ontbreekt (zoals '-' of '+')
