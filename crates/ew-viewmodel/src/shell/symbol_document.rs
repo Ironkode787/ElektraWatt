@@ -578,6 +578,21 @@ pub(in crate::shell) fn library_error(e: &ew_api::library::LibraryError) -> Why 
                 ew_api::TextArg::Measured(ew_api::library::document_mb(*limit)),
             ],
         ),
+        LibraryError::Document(DocumentError::TooManyPixels {
+            name,
+            width,
+            height,
+            limit,
+        }) => strings::keyed(
+            key!("symbol-library-document-too-many-pixels"),
+            vec![
+                ew_api::TextArg::Plain(name.clone()),
+                ew_api::TextArg::Count(u64::from(*width)),
+                ew_api::TextArg::Count(u64::from(*height)),
+                ew_api::TextArg::Count(*limit),
+                ew_api::TextArg::Count(u64::from(u16::MAX)),
+            ],
+        ),
         LibraryError::Format(e) => library_format_error(e),
         LibraryError::Index(_) => why(key!("symbol-library-index"), &[]),
         LibraryError::Io(_) => why(key!("symbol-library-io"), &[]),

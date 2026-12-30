@@ -176,6 +176,30 @@ fn a_part_takes_the_documents_of_its_edz_and_a_second_import_keeps_what_a_person
     let third = eplan::import_into_library(s.libraries_mut(), lib, &second, &fndefs, write, false).unwrap();
     assert_eq!(third.import.counts().unchanged, 1);
     assert_eq!(held(s.libraries(), lib), after);
+
+    // A picture above the pixel limit in an EDZ is left out instead of blocking Save.
+    let mut huge_png = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".to_vec();
+    huge_png.extend(65535u32.to_be_bytes());
+    huge_png.extend(65535u32.to_be_bytes());
+    huge_png.extend([8, 6, 0, 0, 0, 0, 0, 0, 0]);
+    let with_huge = ImportInput::new(
+        "huge.edz",
+        edz_of("K-24", "Relay", &[("docs/manual.pdf", MANUAL), ("docs/huge.png", &huge_png)]),
+    )
+    .unwrap();
+    let import = ew_api::parts_set::SetTarget::of(s.libraries())
+        .read_eplan(&with_huge, &fndefs)
+        .unwrap();
+    let set = s.eplan_set(&with_huge, &fndefs, import);
+    assert_eq!(s.save_set(&set).unwrap(), (1, 0));
+    let k24 = (s.libraries().documents(lib, ew_schema::Kind::Part).into_iter())
+        .find_map(|d| match d {
+            LibDocument::Part(p) if p.item.part_number.as_str() == "K-24" => Some(p),
+            _ => None,
+        })
+        .expect("K-24 saved");
+    assert_eq!(k24.item.documents.len(), 1);
+    assert_eq!(k24.item.documents[0].title, "manual");
 }
 
 /// An EDZ above its bound is refused by its size alone, before its bytes are read, and among several files its line

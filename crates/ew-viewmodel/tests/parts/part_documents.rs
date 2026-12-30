@@ -176,6 +176,26 @@ fn what_a_part_takes_no_file_of_is_said_on_its_sheet() {
         foot(&s),
         "notes.txt is not a PDF, PNG or JPEG file, so it cannot be added."
     );
+    // A picture above the pixel limit is refused in plain words in English and Dutch.
+    let mut big_png = b"\x89PNG\r\n\x1a\n".to_vec();
+    big_png.extend_from_slice(&13u32.to_be_bytes());
+    big_png.extend_from_slice(b"IHDR");
+    big_png.extend_from_slice(&65535u32.to_be_bytes());
+    big_png.extend_from_slice(&65535u32.to_be_bytes());
+    big_png.extend_from_slice(&[8, 6, 0, 0, 0, 0, 0, 0, 0]);
+    let huge = file(&tmp, "huge.png", &big_png);
+    let added = s.dispatch("parts.document_add", &json!({"path": huge}));
+    assert!(matches!(added, Outcome::Failed { .. }), "{added:?}");
+    assert_eq!(
+        foot(&s),
+        "huge.png is 65\u{a0}535 × 65\u{a0}535 pixels. A picture can be 16\u{a0}777\u{a0}216 pixels in total and 65\u{a0}535 on a side at most. Scale it down and add it again."
+    );
+    done(&mut s, "view.language", json!({"value": "nl"}));
+    assert_eq!(
+        foot(&s),
+        "huge.png is 65\u{a0}535 × 65\u{a0}535 pixels. Een afbeelding mag ten hoogste 16\u{a0}777\u{a0}216 pixels in totaal en 65\u{a0}535 per zijde zijn. Verklein de afbeelding en voeg deze opnieuw toe."
+    );
+    done(&mut s, "view.language", json!({"value": "en"}));
 
     done(&mut s, "parts.row", json!({"table": "documents"}));
     done(

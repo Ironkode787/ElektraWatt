@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_interop_api::ew_schema::{
-    AsReadDocument, AssetFormat, AssetRef, DocumentKind, PartDocument, Sha256, sniff,
+    AsReadDocument, AssetFormat, AssetRef, DocumentKind, PartDocument, Sha256, pixel_limit, sniff,
 };
 use ew_interop_api::{Code, Datum, EplanSay, PartDraft, Severity, SourceFile};
 use serde_json::json;
@@ -106,6 +106,10 @@ pub(crate) fn attach(
             unread.push(member);
             continue;
         };
+        if format.is_raster() && pixel_limit(format, size).is_err() {
+            unread.push(member);
+            continue;
+        }
         let name = base(&member);
         let to = takers(&member);
         if to.is_empty() {

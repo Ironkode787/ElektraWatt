@@ -4,12 +4,13 @@
 //! Validation and metadata for part documents stored in a library (`assets/<sha256>.<ext>`, doc 07 §2.2, §3.6).
 //!
 //! Only PDF, PNG and JPEG files (told by content through [`ew_schema::sniff`], within their byte limits: 64 MiB for
-//! PDF and 16 MiB for PNG/JPEG) are admitted. The stored extension comes from the sniffed format, never from the
-//! caller's file name.
+//! PDF and 16 MiB for PNG/JPEG, and for PNG/JPEG within [`ew_schema::pixel_limit`]) are admitted. A PDF is never
+//! parsed at the door: one the reader cannot show is still kept and opened in another program. The stored extension
+//! comes from the sniffed format, never from the caller's file name.
 
 use std::fmt;
 
-use ew_schema::{AssetError, AssetRef, Sha256, sniff};
+use ew_schema::{AssetError, AssetRef, MAX_RASTER_PIXELS, Sha256, pixel_limit, sniff};
 
 /// One document file passed to [`Registry::write_with_files`](crate::Registry::write_with_files): its display file
 /// name (used in refusal sentences) and raw bytes.
@@ -38,6 +39,17 @@ pub enum DocumentError {
         /// Allowed limit in bytes.
         limit: usize,
     },
+    /// A PNG or JPEG picture declares more pixels than [`MAX_RASTER_PIXELS`] or a side over 65535.
+    TooManyPixels {
+        /// File name for the refusal sentence.
+        name: String,
+        /// Declared width in pixels.
+        width: u32,
+        /// Declared height in pixels.
+        height: u32,
+        /// Allowed pixel count.
+        limit: u64,
+    },
 }
 
 impl fmt::Display for DocumentError {
@@ -51,6 +63,15 @@ impl fmt::Display for DocumentError {
                 "{name} is {} MB. A document can be {} MB at most.",
                 document_mb(*len),
                 document_mb(*limit)
+            ),
+            DocumentError::TooManyPixels {
+                name,
+                width,
+                height,
+                limit,
+            } => write!(
+                f,
+                "{name} is {width} × {height} pixels. A picture can be {limit} pixels in total and 65535 on a side at most. Scale it down and add it again."
             ),
         }
     }
@@ -72,20 +93,34 @@ pub fn document_mb(bytes: usize) -> String {
     }
 }
 
-/// Validates `bytes` as a part document (PDF, PNG or JPEG by content, within its byte limit) and returns its
-/// [`AssetRef`] with SHA-256 hash, sniffed format and intrinsic size (for PNG/JPEG).
+/// Validates `bytes` as a part document (PDF, PNG or JPEG by content, within its byte limit, and for PNG/JPEG within
+/// [`ew_schema::pixel_limit`]) and returns its [`AssetRef`] with SHA-256 hash, sniffed format and intrinsic size (for
+/// PNG/JPEG).
 ///
 /// # Errors
 ///
-/// Returns [`DocumentError`] with the user-facing refusal sentence if the bytes are not a valid PDF, PNG or JPEG
-/// or exceed the size limit (64 MiB for PDF, 16 MiB for PNG/JPEG).
+/// Returns [`DocumentError`] with the user-facing refusal sentence if the bytes are not a valid PDF, PNG or JPEG,
+/// exceed the size limit (64 MiB for PDF, 16 MiB for PNG/JPEG), or are a picture above the pixel limit.
 pub fn check_document(name: &str, bytes: &[u8]) -> Result<AssetRef, DocumentError> {
     match sniff(bytes) {
-        Ok((format, size)) if format.is_document() => Ok(AssetRef {
-            sha256: Sha256(ew_format::sha256(bytes)),
-            format,
-            size,
-        }),
+        Ok((format, size)) if format.is_document() => {
+            if format.is_raster()
+                && let Err(AssetError::TooManyPixels { width, height, .. }) =
+                    pixel_limit(format, size)
+            {
+                return Err(DocumentError::TooManyPixels {
+                    name: name.to_owned(),
+                    width,
+                    height,
+                    limit: MAX_RASTER_PIXELS,
+                });
+            }
+            Ok(AssetRef {
+                sha256: Sha256(ew_format::sha256(bytes)),
+                format,
+                size,
+            })
+        }
         Err(AssetError::TooLarge { format, len, limit }) if format.is_document() => {
             Err(DocumentError::TooLarge {
                 name: name.to_owned(),
@@ -181,6 +216,37 @@ mod tests {
         assert_eq!(
             err.to_string(),
             "huge.pdf is 64.1 MB. A document can be 64 MB at most."
+        );
+
+        // Pictures above the pixel limit (total pixels or side > 65535) are refused; the exact limit passes.
+        assert_eq!(
+            check_document("exact.png", &png(4096, 4096)).unwrap().size,
+            Some((4096, 4096))
+        );
+        assert_eq!(
+            check_document("wide.png", &png(65536, 1)).unwrap_err(),
+            DocumentError::TooManyPixels {
+                name: "wide.png".to_owned(),
+                width: 65536,
+                height: 1,
+                limit: MAX_RASTER_PIXELS,
+            }
+        );
+        assert_eq!(
+            check_document("dense.jpg", &jpeg(5000, 4000)).unwrap_err(),
+            DocumentError::TooManyPixels {
+                name: "dense.jpg".to_owned(),
+                width: 5000,
+                height: 4000,
+                limit: MAX_RASTER_PIXELS,
+            }
+        );
+        // A PDF is not parsed at the door: one the reader cannot show is still kept.
+        assert_eq!(
+            check_document("damaged.pdf", b"%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF\n")
+                .unwrap()
+                .format,
+            AssetFormat::Pdf
         );
     }
 }

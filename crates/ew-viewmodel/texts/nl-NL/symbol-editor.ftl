@@ -307,6 +307,7 @@ symbol-library-format-name = Een bibliotheek heeft een naam en een licentie nodi
 symbol-library-format-not-empty = De map “{ $p0 }” is niet leeg. Kies een lege map voor de nieuwe bibliotheek.
 symbol-library-document-format = { $p0 } is geen PDF-, PNG- of JPEG-bestand en kan daarom niet worden toegevoegd.
 symbol-library-document-too-large = { $p0 } is { DECIMAL($p1) } MB. Een document mag ten hoogste { DECIMAL($p2) } MB zijn.
+symbol-library-document-too-many-pixels = { $p0 } is { $p1 } × { $p2 } pixels. Een afbeelding mag ten hoogste { $p3 } pixels in totaal en { $p4 } per zijde zijn. Verklein de afbeelding en voeg deze opnieuw toe.
 symbol-library-index = De zoekindex van de bibliotheek kon niet worden gelezen of opnieuw opgebouwd. Sluit eventuele andere ElektraWatt-vensters die dezelfde bibliotheekmap gebruiken en probeer het opnieuw, of verwijder het indexbestand in de cachemap.
 symbol-library-io = ElektraWatt kon de bibliotheek of de bijbehorende cachemap niet lezen of schrijven. Controleer of de map bestaat, niet vol is en of u schrijfrechten hebt, en probeer het opnieuw.
 symbol-piece-pins = Aansluitingen

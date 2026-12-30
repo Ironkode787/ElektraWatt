@@ -147,6 +147,28 @@ fn what_a_part_does_not_take_is_refused_at_its_row() {
             ew_api::library::DocumentError::UnsupportedFormat { .. }
         ))
     ));
+    // A PNG above the pixel limit is refused before Save.
+    let mut big_png = b"\x89PNG\r\n\x1a\n".to_vec();
+    big_png.extend_from_slice(&13u32.to_be_bytes());
+    big_png.extend_from_slice(b"IHDR");
+    big_png.extend_from_slice(&65535u32.to_be_bytes());
+    big_png.extend_from_slice(&65535u32.to_be_bytes());
+    big_png.extend_from_slice(&[8, 6, 0, 0, 0, 0, 0, 0, 0]);
+    let huge_pic = file(&tmp.0, "huge.png", &big_png);
+    assert!(matches!(
+        s.draft_add_document(&mut sheet, &huge_pic),
+        Err(AddDocumentError::File(
+            ew_api::library::DocumentError::TooManyPixels {
+                width: 65535,
+                height: 65535,
+                ..
+            }
+        ))
+    ));
+    // A damaged PDF is still accepted at the door (no PDF parsing on add).
+    let damaged_pdf = file(&tmp.0, "damaged.pdf", b"%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF\n");
+    s.draft_add_document(&mut sheet, &damaged_pdf).expect("PDF kept");
+    assert!(sheet.remove_document(0));
     assert!(sheet.documents.is_empty());
     sheet.add_web_document();
     s.draft_add_document(&mut sheet, &file(&tmp.0, "AB-14.pdf", PDF))

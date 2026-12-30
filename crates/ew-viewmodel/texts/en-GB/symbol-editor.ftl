@@ -310,6 +310,7 @@ symbol-library-format-name = A library needs a name and a licence.
 symbol-library-format-not-empty = The folder “{ $p0 }” is not empty. Choose an empty folder for the new library.
 symbol-library-document-format = { $p0 } is not a PDF, PNG or JPEG file, so it cannot be added.
 symbol-library-document-too-large = { $p0 } is { DECIMAL($p1) } MB. A document can be { DECIMAL($p2) } MB at most.
+symbol-library-document-too-many-pixels = { $p0 } is { $p1 } × { $p2 } pixels. A picture can be { $p3 } pixels in total and { $p4 } on a side at most. Scale it down and add it again.
 symbol-library-index = The library search index could not be read or rebuilt. Close any other ElektraWatt window using the same library folder and try again, or remove the cached index file in the cache folder.
 symbol-library-io = ElektraWatt could not read or write the library or its cache folder. Check that the folder exists, is not full, and that you have permission to write to it, then try again.
 symbol-piece-pins = Pins
