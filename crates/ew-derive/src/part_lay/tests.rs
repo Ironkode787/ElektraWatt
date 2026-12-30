@@ -169,6 +169,16 @@ fn becomes(held: &Part, new: &Part, now: &[&str]) -> Laid {
     laid
 }
 
+/// `p` with the pins at `names` named anew by a person.
+fn renamed(mut p: Part, names: &[(usize, &str)]) -> Part {
+    let mut pins = p.cp_pattern.clone().into_vec();
+    for (at, name) in names {
+        pins[*at].designation = Ident::from_input(name).expect("a name");
+    }
+    p.cp_pattern = pattern(pins);
+    p
+}
+
 fn used(piece: usize, pin: Option<u16>, end: u16, name: &str) -> UsedPin {
     UsedPin {
         piece: Some(piece),
@@ -246,6 +256,52 @@ fn rule_4_a_file_s_pin_is_a_held_pin() {
         "named, and read otherwise: {:?}",
         laid.lines()
     );
+    // A name the file gives with its terminal block in front is the pin of its index: beside one that keeps its name,
+    // before pins that come in after, and where a person named some anew, whose names stay.
+    let two_blocks = from_file(&["box 1 2 1 2 PE"], "");
+    let now = "box X10:1 X10:2 X11:1 X11:2 PE";
+    let box_of = |pins: &str| part(&[pins], "");
+    for (held, new, then) in [
+        (two_blocks.clone(), box_of(now), &[now][..]),
+        (
+            from_file(&["box 1 2"], ""),
+            box_of("box X10:1 X10:2 X11:1 X11:2"),
+            &["box X10:1 X10:2 X11:1 X11:2"],
+        ),
+        // Pins of no piece keep their numbers, and take no index of the box's.
+        (
+            from_file(&["box 1 2"], "1 2"),
+            part(&["box X10:1 X10:2"], "1 2"),
+            &["box X10:1 X10:2", "waits 1 2"],
+        ),
+        (
+            renamed(two_blocks.clone(), &[(2, "A"), (3, "B")]),
+            box_of(now),
+            &["box X10:1 X10:2 A B PE"],
+        ),
+        (
+            renamed(from_file(&["box 1 2 1 2"], ""), &[(2, "A"), (3, "B")]),
+            box_of("box X10:1 X10:2 X11:1 X11:2"),
+            &["box X10:1 X10:2 A B"],
+        ),
+        (
+            renamed(two_blocks, &[(0, "A"), (1, "B"), (2, "C"), (3, "D")]),
+            box_of(now),
+            &["box A B C D PE"],
+        ),
+        // A box he made: its names are his.
+        (
+            box_of("box 1 2 PE"),
+            box_of("box X10:1 X10:2 PE"),
+            &["box 1 2 PE"],
+        ),
+    ] {
+        let laid = becomes(&held, &new, then);
+        let indices: Vec<u16> = laid.part().cp_pattern.iter().map(|c| c.idx).collect();
+        let pins: usize = then.iter().map(|words| words.split(' ').count() - 1).sum();
+        let each: Vec<u16> = (0..).take(pins).collect();
+        assert_eq!(indices, each, "{then:?}: the held pins keep their indices");
+    }
 }
 
 /// Rule 5: a person's piece stays whole, with a line where the file reads it otherwise.

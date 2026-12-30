@@ -39,6 +39,13 @@ struct Lay<'a> {
     lines: Vec<LayLine>,
 }
 
+/// Whether the file's `name` is `old` with a terminal block in front: `X10:1` for `1` (letter case aside).
+fn under_block(name: &Ident, old: &Ident) -> bool {
+    let name = name.as_str();
+    name.match_indices(':')
+        .any(|(at, _)| same_name(&name[at + 1..], old.as_str()))
+}
+
 /// The one piece of a part beside its marks.
 fn only(pieces: &[Piece<'_>]) -> Option<usize> {
     let mut found = (0..pieces.len()).filter(|k| !pieces[*k].is_mark());
@@ -167,16 +174,44 @@ impl Lay<'_> {
         !self.pins.iter().any(|p| p.point == Some((k, at)))
     }
 
+    /// The names the part took from its file at the place its pin `idx` has in its piece: a person who names a pin
+    /// anew, or adds one, leaves the taken ones where they were.
+    fn taken_at(&self, idx: u16) -> impl Iterator<Item = &Ident> {
+        let place = (self.ours.iter()).find_map(|p| {
+            let at = p.pins.iter().position(|(i, _)| *i == Some(idx))?;
+            Some((p, at))
+        });
+        place.into_iter().flat_map(|(p, at)| {
+            (self.held.as_read.iter().flat_map(|r| r.pieces.iter()))
+                .filter(|e| same_item(&e.fndef, &p.entry.fndef) && e.pins.len() <= p.pins.len())
+                .filter_map(move |e| e.pins.get(at))
+        })
+    }
+
     /// Rule 4: which held pin, or which point of an unnamed held piece, each pin of the file is.
     fn find_pins(&mut self) {
         let same = |a: &Ident, b: &Ident| same_name(a.as_str(), b.as_str());
-        // (a) The pin of its name: of the piece its own is paired with first, then wherever it stands.
+        // (a) The pin of its name: of the piece its own is paired with first; then the pin of its index, where the file
+        // puts a terminal block in front of the name it has or the one the part took there; then of its name wherever
+        // it stands.
         for (k, n) in self.pairs() {
             for i in self.of_piece(n) {
                 let name = self.pins[i].data.designation.clone();
                 let at = (self.ours[k].pins.iter())
                     .find(|(p, d)| p.is_some_and(|p| self.free(p)) && same(d, &name));
                 self.pins[i].held = at.and_then(|(p, _)| *p);
+            }
+        }
+        for i in 0..self.pins.len() {
+            let (idx, name) = (self.pins[i].data.idx, &self.pins[i].data.designation);
+            let had = self.held.cp_pattern.iter().find(|c| c.idx == idx);
+            if self.pins[i].held.is_none()
+                && self.free(idx)
+                && had.is_some_and(|c| {
+                    under_block(name, &c.designation) || self.taken_at(idx).any(|old| under_block(name, old))
+                })
+            {
+                self.pins[i].held = Some(idx);
             }
         }
         for i in 0..self.pins.len() {
@@ -388,8 +423,10 @@ impl Lay<'_> {
                 left[i]
                     && same_item(&e.fndef, &p.entry.fndef)
                     && (e.pins.is_empty() && p.pins.is_empty()
-                        || (e.pins.iter())
-                            .any(|a| p.pins.iter().any(|(_, b)| same_name(a.as_str(), b.as_str()))))
+                        || (e.pins.iter()).any(|a| {
+                            (p.pins.iter())
+                                .any(|(_, b)| same_name(a.as_str(), b.as_str()) || under_block(b, a))
+                        }))
             })
         };
         let mut remembers: Vec<AsReadPiece> = Vec::new();
@@ -858,6 +895,19 @@ impl Lay<'_> {
                 });
             }
             return;
+        }
+        // A name the part took from its file, which the file gives with its terminal block now, follows it; a name he
+        // gave stays.
+        for &i in &theirs {
+            let is = self.pins[i].data.designation.clone();
+            let Some(idx) = self.pins[i].held else { continue };
+            if let Some(c) = pattern_now.get_mut(&idx)
+                && under_block(&is, &c.designation)
+                && (self.taken_at(idx)).any(|old| same_name(old.as_str(), c.designation.as_str()))
+            {
+                renamed.push((c.designation.clone(), is.clone()));
+                c.designation = is;
+            }
         }
         let other = |i: &usize| {
             let at = self.pins[*i].held.and_then(|p| pattern_now.get(&p));
