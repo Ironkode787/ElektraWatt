@@ -1499,12 +1499,12 @@ rule-ew-pot-026 = Klem { $clamp } voert de beschermingsaarde door naar { $lost }
 rule-ew-pot-027 = { $device } is niet geplaatst. Daarom worden de draden op { $pin } niet gelegd en is { $first } niet meer verbonden met { $others }{ $more ->
         [none] {""}
        *[other] {" "}en nog { $more }
-    }. Teken de draad om { $device } heen{ $form ->
-        [junction] , of wijzig de volgorde in Volgorde van aftakking….
+    }. Verplaats het uiteinde van een draad van { $device } naar het geplaatste punt ervoor{ $form ->
+        [junction] , of zet { $device } achteraan of schakel over op een ster in Volgorde van aftakking….
        *[wires] {"."}
     }
     .title = Lijn onderbroken door een niet geplaatst apparaat
-    .hint = De draden op een niet geplaatst apparaat worden niet gelegd, dus een lijn die erdoorheen loopt is daar onderbroken. Teken de draad eromheen. Komen de draden bij een aftakking samen, dan kunt u ook Volgorde van aftakking… openen en het apparaat achteraan zetten.
+    .hint = De draden op een niet geplaatst apparaat worden niet gelegd, dus een lijn die erdoorheen loopt is daar onderbroken. Verplaats het uiteinde van een van de draden van het niet geplaatste apparaat naar het geplaatste apparaat ervoor, zodat het niet geplaatste apparaat achteraan in de lijn staat. Komen de draden bij een aftakking samen, open dan Volgorde van aftakking… en zet het apparaat achteraan, of schakel over op een ster.
 
 rule-ew-rds-001 = { $device } is geen geldige IEC 81346-aanduiding: { $reason ->
         [empty] lege referentieaanduiding

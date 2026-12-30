@@ -810,15 +810,15 @@ fn ew_pot_027_names_what_a_device_not_fitted_cuts_apart() {
     let cut = |at: &str, from: &str, to: &str, then: &str| {
         format!(
             "-1{at} is not fitted, so the wires at -1{at}:1 are not laid and {from} is no longer connected to {to}. \
-             Draw the wire past -1{at}{then}"
+             Move one wire's end from -1{at} to the fitted point before it{then}"
         )
     };
-    let reorder = ", or change the order in Junction sequence….";
+    let reorder = |at: &str| format!(", or in Junction sequence… put -1{at} last or switch to a star.");
     // A lamp in the middle of a line.
     let mut lamp = line(&[0, 2, 1]);
     assert!(found(&mut lamp, &[]).is_empty());
     let f = found(&mut lamp, &[0x502]);
-    assert_eq!(says(&f), [cut("E102", "-1X1011:1", "-1E101:1", reorder)]);
+    assert_eq!(says(&f), [cut("E102", "-1X1011:1", "-1E101:1", &reorder("E102"))]);
     assert_eq!(f[0].severity, ew_checks::Severity::Warning);
     let fix = f[0].fix.as_ref().expect("its junction's order");
     assert_eq!(
@@ -841,7 +841,7 @@ fn ew_pot_027_names_what_a_device_not_fitted_cuts_apart() {
     let f = found(&mut line(&[0, 2, 3, 1]), &[0x502, 0x503]);
     assert_eq!(
         says(&f),
-        ["E102", "E103"].map(|at| cut(at, "-1X1011:1", "-1E101:1", reorder))
+        ["E102", "E103"].map(|at| cut(at, "-1X1011:1", "-1E101:1", &reorder(at)))
     );
     // A wire from the terminal's other side to the far lamp joins the two ends again.
     let mut past = line(&[0, 2, 1]);

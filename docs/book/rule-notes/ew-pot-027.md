@@ -20,8 +20,11 @@ second lamp.
 
 ## How to fix
 
-Draw the wire past the device. Where the wires meet at a junction, you can also open Junction sequence… and put the device
-last. The quick fix opens it.
+Move the end of one of the wires from the device that is not fitted to the fitted one before it (delete that wire and
+draw it from the fitted point instead), so that the device that is not fitted is last on the line. Adding another wire
+to the same clamps closes a ring and leaves the warning standing. Where the wires meet at a junction, open Junction
+sequence… and put the device last, or switch the junction to a star when it sits on a line of several junctions. The
+quick fix opens it.
 
 ## Waiving
 
