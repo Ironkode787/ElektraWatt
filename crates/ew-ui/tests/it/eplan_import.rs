@@ -276,10 +276,19 @@ fn one_import_goes_on_by_what_the_file_is() {
     );
     support::dispatch(&mut h, "parts.back", json!({}));
     settle(&mut h);
-    let asks = h.query_by_label_contains("The parts read from the file are not saved yet.");
+    let asks = h.query_by_label_contains("The imported parts are not saved yet.");
     assert!(asks.is_some(), "Back asks for the set");
-    let mapped = h.query_by_label_contains("columns you mapped");
+    let mapped = h.query_by_label_contains("column mapping");
     assert!(mapped.is_none(), "which has no columns");
+    support::dispatch(&mut h, "view.language", json!({"value": "nl"}));
+    settle(&mut h);
+    assert!(
+        h.query_by_label_contains("De geïmporteerde artikelen zijn nog niet opgeslagen.")
+            .is_some(),
+        "Dutch leave wording without 'uit het bestand'"
+    );
+    support::dispatch(&mut h, "view.language", json!({"value": "en"}));
+    settle(&mut h);
     support::dispatch(&mut h, "ui.dismiss", json!({}));
     support::dispatch(&mut h, "parts.discard", json!({}));
     import_menu(&mut h);
@@ -288,8 +297,14 @@ fn one_import_goes_on_by_what_the_file_is() {
         "a parts table: its set, which column is what first"
     );
     support::dispatch(&mut h, "parts.back", json!({}));
-    let asks = h.state().shell().dialog().is_some();
-    assert!(asks, "Back asks for the set, which is saved nowhere");
+    settle(&mut h);
+    assert!(
+        h.query_by_label_contains(
+            "The imported parts are not saved yet. If you leave without saving, the parts and the column mapping are lost."
+        )
+        .is_some(),
+        "Back asks for the mapped set with the new wording"
+    );
     support::dispatch(&mut h, "parts.back", json!({"discard": true}));
     settle(&mut h);
     import_menu(&mut h);

@@ -33,6 +33,7 @@ change here.
 - `behaviour-change`: every entry of the ElektraWatt menu that does something or opens a submenu now has an icon.
 - format-variant: part documents and as_read.documents: a part's documents (`title`, `kind`, and either a content-addressed `file` or a `url`) and the documents read from a maker's file (`name`, `sha256`), optional and absent when empty; an older project or library opens unchanged, and an older build keeps them in `extra`.
 - `behaviour-change`: Importing an EDZ now brings each part its PDF, PNG and JPEG files as documents, saved with the part in a library. A document a person removed stays out when the file is read again. A project takes no document file, and the update says so.
+- `text-change`: Leaving an unsaved parts import says "The imported parts are not saved yet." (Dutch "De geïmporteerde artikelen zijn nog niet opgeslagen.") instead of "from the file".
 - `behaviour-change`: Import… in Parts takes several files at once. The EPLAN parts files come into one set, and What was read names the file of each line that is about one.
 - `behaviour-change`: A parts table has a column Datasheet (web address), which sets the address of a part's datasheet. Export writes it back.
 - `behaviour-change`: The parts of an EDZ with several parts each have a row of their own in What was read. Notes of one part no longer stand on the row of another.
