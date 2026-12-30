@@ -752,5 +752,27 @@ fn a_device_not_fitted_is_in_no_list_of_what_is_there() {
     if ew_derive::is_fitted(&Q::new(&held), id(LAST_1)) {
         wrong.push("the terminal of a strip on a device that is not fitted counts as fitted".to_owned());
     }
+    // A cable core turned around by `run_one_way` still names its From end when both ends are not fitted.
+    let mut turned = project();
+    turned.push(json!({"$k": "conductor", "id": uid(0xb34), "cable": uid(CABLE), "core": "GY", "csa": "1.5"}));
+    turned.push(json!({"$k": "connection", "id": uid(0xb35), "page": uid(PAGE), "kind": {"core": uid(0xb34)},
+        "a": {"cp": [uid(T + 1 + 0x1000), 1]}, "b": {"cp": [uid(MOTOR + 0x1000), 2]}}));
+    turned.record(STRIP)["state"] = json!(NOT_FITTED);
+    turned.record(MOTOR)["state"] = json!(NOT_FITTED);
+    let turned = turned.build();
+    let qt = Q::new(&turned);
+    let rec = qt
+        .get::<WireRecordSet>(())
+        .iter()
+        .find(|r| r.wire.id == id(0xb35))
+        .cloned()
+        .expect("second core of -W1");
+    let expected = ew_derive::wire_length(&qt, &rec.wire);
+    if rec.length != expected || rec.length != ew_derive::WireLength::NotLaid(id(T + 1)) {
+        wrong.push(format!(
+            "turned cable core length {:?} != wire_length {:?} (expected NotLaid of -X1:1)",
+            rec.length, expected
+        ));
+    }
     assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
 }

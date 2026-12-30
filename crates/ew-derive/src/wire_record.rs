@@ -332,7 +332,7 @@ impl Query for WireRecordSet {
                         joined_on_site: None,
                     });
                     WireRecord {
-                        length: wire_length(q, &wire),
+                        length: WireLength::Missing,
                         flags: WireRecordFlags { field: site.made },
                         ends,
                         wire,
@@ -351,6 +351,9 @@ impl Query for WireRecordSet {
         keyed.sort_by_key(|e| e.0);
         let mut records: Vec<WireRecord> = keyed.into_iter().map(|(_, r)| r).collect();
         run_one_way(q, &mut records);
+        for r in &mut records {
+            r.length = wire_length(q, &r.wire);
+        }
         treat(q, &mut records);
         mark(q, &mut records);
         Arc::new(records)
