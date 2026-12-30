@@ -96,7 +96,7 @@ impl Area<State> {
                     .cps
                     .iter()
                     .find(|x| x.rep == rep.id && x.idx == *i)?;
-                let designation = cp.label.rsplit_once(':').map_or("", |(_, d)| d);
+                let designation = cp.label.split_once(':').map_or("", |(_, d)| d);
                 Some((*i, designation.to_owned()))
             })
             .collect();

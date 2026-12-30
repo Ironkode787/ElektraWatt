@@ -1650,6 +1650,7 @@ mod tests {
         assert_eq!(pin_in_sentence("-1A4:-#2"), "-1A4 pin - (2nd)");
         assert_eq!(pin_in_sentence("-1A4:+#1"), "-1A4 pin + (1st)");
         assert_eq!(pin_in_sentence("-101F1:2#3"), "-101F1 pin 2 (3rd)");
+        assert_eq!(pin_in_sentence("-101A1:X10:1#2"), "-101A1 pin X10:1 (2nd)");
         assert_eq!(pin_in_sentence("-101K1:13#11"), "-101K1 pin 13 (11th)");
         assert_eq!(pin_in_sentence("-101K1:13#21"), "-101K1 pin 13 (21st)");
         assert_eq!(pin_in_sentence("-1A4:L+"), "-1A4:L+");

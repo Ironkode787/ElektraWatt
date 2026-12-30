@@ -549,7 +549,7 @@ impl PlaceTool {
                             .cps
                             .iter()
                             .find(|c| c.rep == r.id)
-                            .and_then(|c| c.label.rsplit_once(':').map(|(t, _)| t.to_owned()))
+                            .and_then(|c| c.label.split_once(':').map(|(t, _)| t.to_owned()))
                             .unwrap_or_else(|| strings::text(key!("place-target-box")).to_owned());
                         (
                             json!({"join_device": {"device": device.to_string(), "role": "aux"}}),

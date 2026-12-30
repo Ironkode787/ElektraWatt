@@ -304,7 +304,11 @@ fn infeed_at(q: &Q, cp: CpRef) -> Option<Id<Function>> {
 /// clamp.
 fn place_label(q: &Q, cp: CpRef) -> String {
     let label = cp_label(q, cp);
-    label.split('/').next().unwrap_or_default().to_owned()
+    match label.split_once('/') {
+        // A device's pin keeps its whole name, a slash of its own too (`-101A1:X1/P1:1`).
+        Some((terminal, _clamp)) if is_terminal(q, cp.function) => terminal.to_owned(),
+        _ => label,
+    }
 }
 
 /// The page `f` is drawn on first, by its number.

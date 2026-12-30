@@ -604,7 +604,7 @@ pub fn proposals(
 }
 
 /// The ghost CPs of the representations `reps` of the page moved by the page displacements `delta(rep)`: their table
-/// CPs at the moved points (as the page will draw them, `ip::pin_point`), the designation the label prints after its colon, and the strip tag of a moved terminal
+/// CPs at the moved points (as the page will draw them, `ip::pin_point`), the designation the label prints after its first colon, and the strip tag of a moved terminal
 /// (see `moved_strip_tag`).
 pub fn moved_cps(tables: &PageTables, delta: &dyn Fn(EntityRef) -> Option<(i64, i64)>) -> Vec<GhostCp> {
     let mut out = Vec::new();
@@ -614,7 +614,7 @@ pub fn moved_cps(tables: &PageTables, delta: &dyn Fn(EntityRef) -> Option<(i64, 
         };
         let designation = cp
             .label
-            .rsplit_once(':')
+            .split_once(':')
             .map_or(cp.label.as_str(), |(_, d)| d)
             .to_owned();
         out.push(GhostCp {
@@ -1066,6 +1066,18 @@ mod tests {
         t.reps[0].terminal = false;
         g[0].strip_tag = Some("-X1".into());
         assert_eq!(proposals(&g, &t, &[], AREA, 0).list.len(), 1);
+    }
+
+    #[test]
+    fn a_pin_named_by_its_terminal_block_is_read_after_its_devices_tag() {
+        for (label, pin) in [("-101A1:X10:1", "X10:1"), ("-101A1:X1/P1:1", "X1/P1:1")] {
+            let mut t = tables();
+            terminal_rep(&mut t, 1, false, &[(1, label)]);
+            assert_eq!(moved_cps(&t, &|_| Some((0, 0)))[0].designation, pin);
+            let cps: Vec<&TableCp> = t.cps.iter().collect();
+            let tag = crate::describe::rep_tag(&t.reps[0], &cps);
+            assert_eq!(tag.as_deref(), Some("-101A1"), "{label}");
+        }
     }
 
     #[test]

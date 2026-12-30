@@ -86,7 +86,7 @@ impl ExchangeTool {
                         idx: c.idx,
                         designation: c
                             .label
-                            .rsplit_once(':')
+                            .split_once(':')
                             .map_or(c.label.as_str(), |(_, d)| d)
                             .to_owned(),
                         at: cx.snapper.page_to_sheet(c.at),

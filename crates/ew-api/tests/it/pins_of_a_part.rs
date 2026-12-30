@@ -890,6 +890,19 @@ pub(crate) fn command(name: &str, params: Value) -> AnyCommand {
     }
 }
 
+/// A terminal's clamp is cut from the place a supply form names; a device's pin keeps its whole name, a slash of its
+/// own too, as a terminal block `X1/P1` of an imported part gives it.
+#[test]
+fn a_pin_with_a_slash_in_its_name_is_named_whole_where_a_supply_comes_in() {
+    let (mut s, _) = drawn();
+    let (_, thing) = own_drawn_box(&mut s, 50, &["X1/P1:1", "2"]);
+    let to = lamp(&mut s, 70);
+    connect(&mut s, (thing, 0), (to, 0));
+    let at = s.infeed_place(thing.as_uuid(), 0).and_then(|p| p.place);
+    let place = at.expect("a wired pin");
+    assert!(place.ends_with(":X1/P1:1"), "{place}");
+}
+
 /// A box drawn here has the pins he gave it, and a part's go by their names (doc 07 §3.3.1 rule 4), for its first part
 /// and for the next: an unwired pin the part lacks leaves the box, a new one is drawn. Undo and redo.
 #[test]

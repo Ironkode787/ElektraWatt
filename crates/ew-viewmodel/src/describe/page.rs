@@ -94,7 +94,7 @@ pub(crate) fn pin_in_sentence(label: &str) -> String {
     let Ok(n) = n.parse::<u32>() else {
         return label.to_owned();
     };
-    match head.rsplit_once(':') {
+    match head.split_once(':') {
         Some((tag, pin)) if !tag.is_empty() && !pin.is_empty() && !pin.contains('/') && n > 0 => {
             crate::strings::format(key!("pin-in-sentence"), &[tag, pin, &ordinal(n)])
         }
@@ -121,18 +121,16 @@ fn ordinal(n: u32) -> String {
 }
 
 /// The tag a representation names: its device's short tag, read off the labels of its connection points (a CP's
-/// label is `tag:designation`, a terminal's `tag/clamp` or, without clamps, its tag alone, an interruption point's
-/// its name); `None` without one. A terminal's tag is the strip's and its own designation (`-X1011:2`), so that two
+/// label is `tag:designation`, the tag without a colon, a terminal's `tag/clamp` or, without clamps, its tag alone,
+/// an interruption point's its name); `None` without one. A terminal's tag is the strip's and its own designation (`-X1011:2`), so that two
 /// terminals of one strip never read alike.
 pub(crate) fn rep_tag(rep: &TableRep, cps: &[&TableCp]) -> Option<String> {
     let label = &cps.first()?.label;
     // A terminal's label is `-X1031:11/a` (its tag is `-X1031:11`), or `-X1011:2` when its function names no clamps
-    // (a part's template); a device's is `-101F1:2` or `-101F1:2#2`.
-    if let Some((tag, _clamp)) = label.rsplit_once('/') {
-        return Some(tag.to_owned());
-    }
+    // (a part's template); a device's is `-101F1:2` or `-101F1:2#2`, its pin's name with a colon and a slash of its own
+    // where a terminal block names it (`-101A1:X1/P1:1`).
     if rep.terminal {
-        return Some(label.clone());
+        return Some(label.rsplit_once('/').map_or(label.as_str(), |(tag, _clamp)| tag).to_owned());
     }
     Some(label.split(':').next().unwrap_or(label).to_owned())
 }
@@ -349,12 +347,12 @@ pub fn page_describe(page: &CanvasPage) -> String {
             page_at(page, r.pos)
         );
         // The PLC addresses the canvas prints beside the representation's bound pins, on
-        // its own line as `address "<pin>=<address>" …` in CP order (the pin is the CP label after its last `:`).
+        // its own line as `address "<pin>=<address>" …` in CP order (the pin is the CP label after its first `:`).
         let addresses: Vec<String> = cps
             .iter()
             .filter_map(|cp| {
                 let address = cp.plc_address.as_deref()?;
-                let pin = cp.label.rsplit_once(':').map_or(cp.label.as_str(), |(_, p)| p);
+                let pin = cp.label.split_once(':').map_or(cp.label.as_str(), |(_, p)| p);
                 Some(page_quoted(&format!("{pin}={address}")))
             })
             .collect();
