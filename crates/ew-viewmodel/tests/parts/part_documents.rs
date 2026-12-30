@@ -224,6 +224,9 @@ fn the_reader_stays_across_save_and_closes_on_symbol_editor_or_closed_sheet() {
     done(&mut s, "part.document_open", json!({"document": 1}));
     assert!(!reader(&mut s).is_empty());
     done(&mut s, "parts.discard", json!({}));
-    assert!(reader(&mut s).is_empty(), "closed when Discard closes a new sheet");
+    assert!(
+        reader(&mut s).is_empty(),
+        "closed when Discard closes a new sheet"
+    );
     s.shutdown();
 }
