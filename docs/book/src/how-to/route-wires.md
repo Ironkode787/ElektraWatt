@@ -45,7 +45,7 @@ You need the cabinet's panel layout page with its devices placed and its ducts d
 
 4. Show **View ▸ Panels ▸ Navigators ▸ Connections** and choose its **Table** button. The Length column holds each
    wire's length, and Length from says where it comes from: routed, typed, cable (a cable's core, cut with its cable),
-   stale, missing, or site.
+   stale, missing, site, or which device keeps it from being laid (such as "-101F1 not fitted").
 5. Select a wire's row: the plate's page shows its way, a line from pin to pin with a chip of its number and length,
    and for a wire into the door, such as 104.3, "to -104E1 in the door".
 6. The wire's Properties show **Length** with the words of where it comes from, such as "Routed: … route, 50 mm reserve
