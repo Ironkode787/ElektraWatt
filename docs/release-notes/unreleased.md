@@ -29,8 +29,7 @@ change here.
 - `text-change`: A wire that is not laid says which device is not fitted, as in "-F2 not fitted" under Length from and "not made: -F2 is not fitted" in Properties. The wire list's first page says not to make such a wire, and the hint of a device's status says that its wires are not laid.
 - `api-add`: The PLC card list has the columns Not fitted and TBD, so that a module's counts add up to its channels. The column `length_source` of `api_v1_wire` can be `not laid`.
 - `behaviour-change`: A cable core without a cross-section is now named where it matters. The check (EW-POT-024) warns when such a core is behind a protective device of more than 8.5 A and opens the cable's part, or the choice of one. The consumables and the order list count its ends in a row "no ferrule chosen, core without a cross-section". Parts lists the cable part under Incomplete, unless it is a bus cable, and the package for the workshop names it at the wire list. The check now also reads a cross-section typed on the core's wire.
-- `behaviour-change`: every action and submenu row of the ElektraWatt menu now shows an icon (switches keep their check and show no icon), and entries of the same menu no longer share an icon.
-- `behaviour-change`: every entry of the ElektraWatt menu that does something or opens a submenu now has an icon.
+- `behaviour-change`: Every entry of the ElektraWatt menu that does something or opens a submenu has an icon, and entries of the same menu no longer share one. A switch shows its icon while it is off and a check while it is on; the switches under View ▸ Show keep the check alone.
 - format-variant: part documents and as_read.documents: a part's documents (`title`, `kind`, and either a content-addressed `file` or a `url`) and the documents read from a maker's file (`name`, `sha256`), optional and absent when empty; an older project or library opens unchanged, and an older build keeps them in `extra`.
 - `behaviour-change`: Importing an EDZ now brings each part its PDF, PNG and JPEG files as documents, saved with the part in a library. A document a person removed stays out when the file is read again. A project takes no document file, and the update says so.
 - `text-change`: Leaving an unsaved parts import says "The imported parts are not saved yet." (Dutch "De geïmporteerde artikelen zijn nog niet opgeslagen.") instead of "from the file".
@@ -38,7 +37,7 @@ change here.
 - `behaviour-change`: A parts table has a column Datasheet (web address), which sets the address of a part's datasheet. Export writes it back.
 - `behaviour-change`: The parts of an EDZ with several parts each have a row of their own in What was read. Notes of one part no longer stand on the row of another.
 - `behaviour-change`: What was read in Parts says first what was not read or not taken, then what a person may want to know, then the rest. What many rows say alike stands there once, with how many parts and the first five of them.
-- `api-add`: the action `parts.import` takes `paths`, several files chosen at once.
+- `api-add`: The action `parts.import` takes `paths`, several files chosen at once.
 - `dependency`: `zbus` 5.13.2 becomes 5.19.2 and `zvariant` 5.15.1 becomes 5.15.2, on Linux alone. They mend three advisories (RUSTSEC-2026-0724, -0740 and -0741): a message on the bus could end the connection of the screen reader and the print dialog, or use up memory. The waiver for the first is gone, and so is the known limit of 0.5.5 for it.
 - `behaviour-change`: The two cards in the company standard that show how a contact refers to its coil have one height. Their pictures are readable in the dark theme.
 - `behaviour-change`: A revision can have any word as its label, such as Draft, beside a label such as V1.0. This holds in the company standard, in Title block fields… and in Properties. Labels such as V1.0 must still go up, and the next label proposed after Draft is V1.0. In a git repository the tag of a label with spaces has underscores, as its archive has. The revision overview lists the revisions by date, and two of one day in the order they were released.
@@ -61,4 +60,4 @@ change here.
 - `behaviour-change`: Where Save in Parts finds nothing to save on an already saved part, the sheet is no longer marked changed.
 - `behaviour-change`: A part holds documents. The sheet in Parts has a Documents group with Add files…, Add web address and files dropped on the sheet; the part's card and the dialog where a part is chosen list them.
 - `behaviour-change`: A part's PDF or picture is read in the program, beside the sheet in Parts and over the window elsewhere. Open in another program hands a copy to the system.
-- `api-add`: the actions `parts.document_add`, `part.document_open`, `document.close`, `document.page`, `document.zoom` and `document.external`.
+- `api-add`: The actions `parts.document_add`, `part.document_open`, `document.close`, `document.page`, `document.zoom` and `document.external`.
