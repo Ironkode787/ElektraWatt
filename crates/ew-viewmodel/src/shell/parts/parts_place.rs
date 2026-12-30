@@ -1635,7 +1635,7 @@ fn unsaved(place: &crate::shell::parts_place_state::PartsPlace) -> Option<String
 /// read yet.
 fn set_unsaved(place: &crate::shell::parts_place_state::PartsPlace) -> Option<String> {
     let set = place.set.as_deref()?;
-    (set.set.is_none() || set.to_save() > 0).then(|| set.file.clone())
+    (set.set.is_none() || set.to_save() > 0).then(|| set.heading())
 }
 
 /// Whether My parts holds the item of `sheet` too, a part that `lives` only in this project.

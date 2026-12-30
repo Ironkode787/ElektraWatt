@@ -484,6 +484,14 @@ impl PartsSet {
         })
     }
 
+    /// How many files were chosen for a set of several; `None` for a set of one file.
+    pub fn file_count(&self) -> Option<usize> {
+        match &self.source {
+            SetSource::EplanFiles { paths, alone, .. } => Some(paths.len() + alone.len()),
+            _ => None,
+        }
+    }
+
     /// That rows above the column names were not read, in a sentence of `lang`; `None` where the names head the file.
     pub fn above_said(&self, lang: &str) -> Option<String> {
         (self.import.report.entries.iter())

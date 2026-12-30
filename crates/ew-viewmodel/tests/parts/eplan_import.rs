@@ -317,6 +317,7 @@ fn what_was_read_of_many_files_says_once_what_many_parts_say_alike() {
     done(&mut s, "parts.import", json!({"paths": paths, "terms": true}));
     s.wait_jobs();
 
+    assert_eq!(s.import_set().unwrap().heading(), "34 files");
     let lines = read_lines(&s);
     assert!(lines.len() <= 10, "{lines:#?}");
     assert_eq!(lines[0], "list.csv was not read. Import it on its own.");
@@ -345,6 +346,7 @@ fn what_was_read_of_many_files_says_once_what_many_parts_say_alike() {
     );
 
     assert!(strings::set_locale("nl"));
+    assert_eq!(s.import_set().unwrap().heading(), "34 bestanden");
     let lines = read_lines(&s);
     let says = |line: &str| assert!(lines.iter().any(|l| l == line), "{line}: {lines:#?}");
     says("30 artikelen brengen 30 documenten mee.");

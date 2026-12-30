@@ -8,6 +8,7 @@
 use super::forms::FormDialog;
 use super::part_chooser::PartChooser;
 use super::parts_map::PartsMap;
+use crate::count_key;
 use crate::key;
 use crate::strings;
 use crate::strings::Key;
@@ -605,6 +606,18 @@ pub struct ImportSet {
 }
 
 impl ImportSet {
+    /// What heads the set: the file's name for one file, or how many files were chosen, in the window's language.
+    pub fn heading(&self) -> String {
+        match self
+            .set
+            .as_ref()
+            .and_then(ew_api::parts_set::PartsSet::file_count)
+        {
+            Some(n) => strings::format_count(count_key!("parts-set-files"), n),
+            None => self.file.clone(),
+        }
+    }
+
     /// The row shown as it will be.
     pub fn shown(&self) -> Option<&ew_api::parts_set::SetRow> {
         self.set.as_ref()?.rows.get(self.row?)

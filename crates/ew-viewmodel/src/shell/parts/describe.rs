@@ -317,7 +317,7 @@ fn set_lines(shown: &crate::shell::parts_place_state::ImportSet, middle: bool, l
     let (new, changed, same, refused) = shown.set.as_ref().map_or((0, 0, 0, 0), |s| s.counts());
     lines.push(format!(
         "  set \"{}\" new {new} changed {changed} same {same} refused {refused}",
-        user(&shown.file)
+        user(&shown.heading())
     ));
     if !middle {
         return;

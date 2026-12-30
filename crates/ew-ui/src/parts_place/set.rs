@@ -65,7 +65,7 @@ pub(super) fn list(ui: &mut Ui, place: &PartsPlace, shown: &ImportSet, events: &
         .show(ui, |ui| {
             // Rows edge to edge, as the navigators' (doc 16a §6.6): a press between two rows reaches one.
             ui.spacing_mut().item_spacing.y = 0.0;
-            let word = strings::format(key!("parts-set-group"), &[&shown.file]);
+            let word = strings::format(key!("parts-set-group"), &[&shown.heading()]);
             super::list_group(ui, &word, rows.len(), false);
             let Some(set) = &shown.set else {
                 return;
@@ -241,7 +241,7 @@ fn heading(ui: &mut Ui, shown: &ImportSet) {
     let t = theme::current(ui.ctx());
     ui.horizontal(|ui| {
         ui.vertical(|ui| {
-            ui.label(RichText::new(&shown.file).font(theme::font(&t.type_title)));
+            ui.label(RichText::new(shown.heading()).font(theme::font(&t.type_title)));
             let rows = shown.set.as_ref().map_or(0, |s| s.rows.len());
             ui.label(components::body_secondary(
                 &t,

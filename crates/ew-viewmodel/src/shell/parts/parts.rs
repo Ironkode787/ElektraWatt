@@ -553,6 +553,7 @@ impl Area<State> {
         let Some(shown) = self.import_set() else {
             return Outcome::refused(key!("reason-no-import-set"));
         };
+        let heading = shown.heading();
         let Some(set) = shown.set.clone() else {
             // The columns do not read yet, which the mapping says under itself.
             let why = shown.map.as_ref().and_then(PartsMap::error_text);
@@ -605,11 +606,11 @@ impl Area<State> {
         let saved = match &map_kept {
             Ok(()) => strings::format(
                 key!("toast-parts-set-saved"),
-                &[&set.file, &new.to_string(), &changed.to_string()],
+                &[&heading, &new.to_string(), &changed.to_string()],
             ),
             Err(why) => strings::format(
                 key!("toast-parts-set-saved-map-not"),
-                &[&set.file, &new.to_string(), &changed.to_string(), why],
+                &[&heading, &new.to_string(), &changed.to_string(), why],
             ),
         };
         self.notify(saved, false);
