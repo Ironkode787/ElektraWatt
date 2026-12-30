@@ -1341,7 +1341,8 @@ fn follow(
     if keeps_wired
         && same
         && !change.version()
-        && (before.iter()).any(|(idx, names)| !names.iter().any(|pin| has(pin)) && !attached(tx, f, *idx).is_empty())
+        && (before.iter())
+            .any(|(idx, names)| !names.iter().any(|pin| has(pin)) && !attached(tx, f, *idx).is_empty())
     {
         return Ok(Follow::Lost);
     }
@@ -1361,7 +1362,9 @@ fn follow(
             Some(e) => (e.old.iter().position(|o| o.idx == *idx))
                 .and_then(|k| e.to[k])
                 .and_then(|k| after.iter().find(|(n, _)| *n == e.new[k].idx)),
-            None => names.iter().find_map(|name| after.iter().find(|(_, d)| fold(d) == fold(name))),
+            None => names
+                .iter()
+                .find_map(|name| after.iter().find(|(_, d)| fold(d) == fold(name))),
         };
         match to {
             Some((n, now_name)) => {

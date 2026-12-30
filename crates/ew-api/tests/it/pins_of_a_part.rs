@@ -2832,12 +2832,7 @@ fn a_block_numbered_on_is_the_pins_it_prints_under_another() {
     const N53: Contact = (NO, &["53", "54"]);
     // The new block, whether the wire is there, the pin the dialog refuses it for, then what stays: the drawn contact,
     // the free ones, the lines about contacts and pin names, and whether EW-CORE-045 speaks.
-    type Kept = (
-        &'static str,
-        &'static str,
-        &'static [&'static str],
-        bool,
-    );
+    type Kept = (&'static str, &'static str, &'static [&'static str], bool);
     type Numbered = (&'static [Contact], &'static [bool], Option<&'static str>, Kept);
     let rows: [Numbered; 5] = [
         (&[N23], &[false, true], None, ("23-24", "13-14", &[], false)),
@@ -2845,7 +2840,12 @@ fn a_block_numbered_on_is_the_pins_it_prints_under_another() {
             &[N13, N23],
             &[false, true],
             None,
-            ("23-24", "13-14 33-34", &["pins 13 and 14 are named 33 and 34 on"], false),
+            (
+                "23-24",
+                "13-14 33-34",
+                &["pins 13 and 14 are named 33 and 34 on"],
+                false,
+            ),
         ),
         (&[N13], &[false, true], None, ("23-24", "13-14", &[], false)),
         (
@@ -2858,9 +2858,10 @@ fn a_block_numbered_on_is_the_pins_it_prints_under_another() {
     ];
     let mut wrong = Vec::new();
     for (new, wires_on, refused, (drawn_pins, free, lines, check)) in rows {
-        for (&wired, route) in wires_on.iter().flat_map(|w| {
-            [Route::Replace, Route::ReplaceEverywhere, Route::FieldsSet].map(|r| (w, r))
-        }) {
+        for (&wired, route) in wires_on
+            .iter()
+            .flat_map(|w| [Route::Replace, Route::ReplaceEverywhere, Route::FieldsSet].map(|r| (w, r)))
+        {
             let (mut s, k) = numbered_block(wired);
             own_part(&mut s, "BLK-NEW", new);
             let mode = match route {
@@ -2900,12 +2901,20 @@ fn a_block_numbered_on_is_the_pins_it_prints_under_another() {
                 }
             };
             let said: Vec<String> = (said.into_iter())
-                .filter(|t| ["is drawn with", " named ", " is now "].iter().any(|w| t.contains(w)))
+                .filter(|t| {
+                    ["is drawn with", " named ", " is now "]
+                        .iter()
+                        .any(|w| t.contains(w))
+                })
                 .collect();
             if said.len() != lines.len() || !lines.iter().all(|l| said.iter().any(|t| t.contains(l))) {
                 wrong.push(format!("{row}: said {said:?}"));
             }
-            let at = if wired { &drawn_pins[drawn_pins.len() - 2..] } else { "" };
+            let at = if wired {
+                &drawn_pins[drawn_pins.len() - 2..]
+            } else {
+                ""
+            };
             let got = contacts_of(&s, k);
             if got != [drawn_pins, at, free] {
                 wrong.push(format!("{row}: drawn, wired, free: {got:?}"));
