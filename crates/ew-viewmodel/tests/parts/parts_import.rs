@@ -102,14 +102,13 @@ fn a_maker_s_table_comes_into_parts_as_a_set_and_save_writes_my_parts() {
         lines_with(&shell, "set \""),
         ["set \"example-parts.csv\" new 2 changed 0 same 0 refused 1"]
     );
-    let sentences = lines_with(&shell, "\"Row ");
-    // The cabinet and the terminal come in without what a list or a check needs of them, said as their sheets say it.
+    // The refused row stands first. The cabinet and the terminal come in without what a list or a check needs of them,
+    // said once for both.
     assert_eq!(
-        sentences,
+        [lines_with(&shell, "\"Row "), lines_with(&shell, "\"2 parts")].concat(),
         [
-            "\"Row 2, ENC-8-10-3, is imported without data that a list or a check needs: Without a mounting plate, there is no area in the cabinet to place devices on. Without depth behind the door, the devices in the cabinet are not included in the closed-door check. Enter it in the file, or on the part's sheet after saving.\"",
-            "\"Row 3, FT-4, is imported without data that a list or a check needs: Without a clamp type, the treatment of the wire ends at these pins is not specified in the wire list. Without a clamp range, these pins are skipped by the check that a wire fits its clamp. Without a number of wires, these pins are skipped by the check of the number of wires in a clamp. Without a mounting method, the layout cannot check whether the part fits on a rail. Enter it in the file, or on the part's sheet after saving.\"",
             "\"Row 4 cannot be imported: it has no part number. Enter one in the file and read it again, or leave the row out.\"",
+            "\"2 parts come in without data that a list or a check needs: ENC-8-10-3, FT-4. Each is marked Incomplete in the list, and Ready for says what it lacks.\"",
         ]
     );
     // The cabinet's row shows its outer size as it will be.

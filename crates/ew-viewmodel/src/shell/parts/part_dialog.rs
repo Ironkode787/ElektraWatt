@@ -1764,7 +1764,9 @@ impl Area<State> {
 /// ("Mounts on: TS 35 × 7.5", a part by its number, [`declared_changes`]); the sections' interfaces and PLC fields as
 /// [`section_changes`] says them; the pins made again as their designations, and what a pin carries and gives where
 /// that changes ([`pin_changes`]); the pieces as what the part is drawn as
-/// ([`ew_api::part_pieces::drawn_as`]: pins alone that changed are the pins' row); any other member by its label. `session` words a reference to a part by its number.
+/// ([`ew_api::part_pieces::drawn_as`]: pins alone that changed are the pins' row); the documents each with what
+/// happened to it ([`document_changes`]); any other member by its label. `session` words a reference to a part by its
+/// number.
 pub(super) fn card_fields(
     session: Option<&ew_api::Session>,
     fields: &[ew_api::FieldChange],
@@ -1787,6 +1789,9 @@ pub(super) fn card_fields(
                 )];
                 rows.extend(pin_changes(f.old.as_ref(), f.new.as_ref()));
                 return rows;
+            }
+            if f.member == "documents" {
+                return document_changes(f.old.as_ref(), f.new.as_ref());
             }
             if f.member == "function_template" {
                 let drawn = |v: &Option<Value>| {
@@ -1939,6 +1944,81 @@ fn declared_changes(
         }
     }
     out
+}
+
+/// A part's documents that differ between `old` and `new`, a row each under the group's word: the document by its title
+/// and kind, and what happened to it (added, taken off, another file, title, kind or address). Never a file's hash or
+/// its name.
+fn document_changes(old: Option<&Value>, new: Option<&Value>) -> Vec<(ew_api::Text, ew_api::Text, ew_api::Text)> {
+    // Which documents are one: by what they hold, then by title and kind, then by title.
+    const ONE: [fn(&Value) -> Value; 3] = [
+        |d| {
+            d.get("url")
+                .or_else(|| d.pointer("/file/sha256"))
+                .cloned()
+                .unwrap_or_default()
+        },
+        |d| serde_json::json!([d.get("title"), d.get("kind")]),
+        |d| serde_json::json!(d.get("title")),
+    ];
+    let list = |v: Option<&Value>| v.and_then(Value::as_array).cloned().unwrap_or_default();
+    let (mut old, mut new) = (list(old), list(new));
+    old.retain(|d| new.iter().position(|n| n == d).map(|i| new.remove(i)).is_none());
+    let mut pairs = Vec::new();
+    for by in ONE {
+        old.retain(|a| match new.iter().position(|b| by(a) == by(b)) {
+            Some(i) => {
+                pairs.push((a.clone(), new.remove(i)));
+                false
+            }
+            None => true,
+        });
+    }
+    let title = |d: &Value| {
+        d.get("title")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
+    // A stored part leaves out the kind `document`.
+    fn kind_of(d: &Value) -> &str {
+        d.get("kind").and_then(Value::as_str).unwrap_or("document")
+    }
+    let kind = |d: &Value| strings::field_choice_arg("part", "documents[].kind", kind_of(d));
+    // A title that is its kind's word says the kind already.
+    let named = |d: &Value| {
+        let word = strings::field_choice_text("part", "documents[].kind", kind_of(d));
+        if title(d).eq_ignore_ascii_case(&word) {
+            ew_api::Text::bare(title(d))
+        } else {
+            strings::keyed(key!("part-document-card"), vec![title(d).into(), kind(d)])
+        }
+    };
+    let word = |key, args| ew_api::TextArg::from(strings::keyed(key, args));
+    let label = || {
+        let group = ew_api::part_fields::Group::Documents.word();
+        strings::keyed(Key::run_time(group), Vec::new())
+    };
+    let changed = pairs.iter().filter_map(|(a, b)| {
+        let mut happened = Vec::new();
+        if a.get("url") != b.get("url") {
+            happened.push(word(key!("part-document-other-address"), Vec::new()));
+        } else if a.pointer("/file/sha256") != b.pointer("/file/sha256") {
+            happened.push(word(key!("part-document-other-file"), Vec::new()));
+        }
+        if title(a) != title(b) {
+            happened.push(word(key!("part-document-other-title"), vec![title(b).into()]));
+        }
+        if a.get("kind") != b.get("kind") {
+            happened.push(word(key!("part-document-other-kind"), vec![kind(b)]));
+        }
+        (!happened.is_empty()).then(|| (named(a), strings::joined(happened, ", ")))
+    });
+    let taken_off = (old.iter()).map(|d| (named(d), word(key!("part-document-removed"), Vec::new())));
+    let added = (new.iter()).map(|d| (named(d), word(key!("part-document-added"), Vec::new())));
+    (changed.chain(taken_off).chain(added))
+        .map(|(document, happened)| (label(), document, ew_api::Text::bare(happened)))
+        .collect()
 }
 
 /// A value of the part member at `path` as the sheet shows it: a choice by its word, a length with its unit, a yes or

@@ -121,6 +121,14 @@ part-choose-empty = Geen artikel komt overeen met “{ $p0 }”
 part-choose-nothing = Geen artikelen gevonden. Wijzig de zoekopdracht.
 part-card-field = { $p0 }: { $p1 } → { $p2 }
 part-card-field-of = { $p0 } · { $p1 }
+# A document in What changes: its title and kind, then what happens to it.
+part-document-card = { $p0 } ({ $p1 })
+part-document-added = toegevoegd
+part-document-removed = weggehaald
+part-document-other-file = ander bestand
+part-document-other-title = andere titel “{ $p0 }”
+part-document-other-kind = andere soort ({ $p0 })
+part-document-other-address = ander adres
 part-save-lead = { $p0 ->
     [one] Er is nog niets opgeslagen. Opslaan en wijzigen slaat { $p1 } op in Mijn artikelen. Annuleren slaat niets op.
    *[other] Er is nog niets opgeslagen. Annuleren slaat niets op. Opslaan en wijzigen slaat deze { $p0 } artikelen op in Mijn artikelen: { $p1 }.

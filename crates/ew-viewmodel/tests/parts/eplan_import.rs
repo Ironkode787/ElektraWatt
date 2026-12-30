@@ -276,15 +276,18 @@ fn of_several_files_the_eplan_parts_files_come_into_one_set() {
     );
 }
 
-/// An EDZ (a ZIP) of the made-up part `number` of ACME with `description`, a manual and a drawing beside its part file.
-fn edz_of(number: &str, description: &str) -> Vec<u8> {
+/// The bytes of a made-up manual.
+const MANUAL: &[u8] = b"%PDF-1.7\n% made up, first\n";
+
+/// An EDZ (a ZIP) of the made-up part `number` of ACME with `description`, `manual` and a drawing beside its part file.
+fn edz_of(number: &str, description: &str, manual: &[u8]) -> Vec<u8> {
     use ew_viewmodel::ew_api::zip::{Method, write};
     let part = format!(
         r#"<part P_ARTICLE_PARTNR="{number}" P_ARTICLE_MANUFACTURER="ACME" P_ARTICLE_DESCR1="{description}"/>"#
     );
     write(&[
         (&format!("{number}.part.xml"), Method::Stored, part.as_bytes()),
-        ("manual.pdf", Method::Stored, b"%PDF-1.7\n% made up\n"),
+        ("manual.pdf", Method::Stored, manual),
         ("drawing.dwg", Method::Stored, b"made up"),
     ])
     .expect("an archive")
@@ -302,12 +305,15 @@ fn what_was_read_of_many_files_says_once_what_many_parts_say_alike() {
         path
     };
     let mut paths: Vec<_> = (101..=130)
-        .map(|n| file(&format!("K-{n}.edz"), &edz_of(&format!("K-{n}"), "Contactor")))
+        .map(|n| {
+            let number = format!("K-{n}");
+            file(&format!("{number}.edz"), &edz_of(&number, "Contactor", MANUAL))
+        })
         .collect();
     paths.insert(3, file("list.csv", b"a;b\n"));
     paths.push(file("broken.edz", b"PK\x03\x04 made up, cut short"));
-    paths.push(file("K-101 copy.edz", &edz_of("K-101", "Contactor")));
-    paths.push(file("K-102 other.edz", &edz_of("K-102", "Relay")));
+    paths.push(file("K-101 copy.edz", &edz_of("K-101", "Contactor", MANUAL)));
+    paths.push(file("K-102 other.edz", &edz_of("K-102", "Relay", MANUAL)));
     done(&mut s, "parts.import", json!({"paths": paths, "terms": true}));
     s.wait_jobs();
 
@@ -350,6 +356,83 @@ fn what_was_read_of_many_files_says_once_what_many_parts_say_alike() {
         "{lines:#?}"
     );
     assert!(strings::set_locale("en"));
+    s.shutdown();
+}
+
+/// Gives the first document of the library part `param` (`lib:<library>/<item>`) the title and the kind a person would.
+fn rename_document(tmp: &Tmp, param: &str) {
+    let (library, item) = (param.strip_prefix("lib:"))
+        .and_then(|p| p.split_once('/'))
+        .expect("a library part");
+    let mut reg = ew_viewmodel::ew_api::library::Registry::open(&library_tiers(&tmp.0)).unwrap();
+    let held = json!({"library": library, "item": item, "version_req": "*"});
+    let held = reg.resolve(&serde_json::from_value(held).unwrap()).unwrap();
+    let mut held = serde_json::to_value(&held).unwrap();
+    held["documents"][0]["title"] = json!("Datasheet (DE)");
+    held["documents"][0]["kind"] = json!("manual");
+    held["version"] = json!("1.0.1");
+    let held = serde_json::from_value(held).unwrap();
+    reg.write(library.parse().unwrap(), &[held]).unwrap();
+}
+
+/// A part read again with a changed document says in What changes which document, by its title and kind as a person
+/// made them, and what happened to it, in both languages: never a file's hash or a key. A table's other web address is
+/// said the same way; made-up parts.
+#[test]
+fn a_changed_document_is_said_by_its_title_and_what_happened() {
+    let tmp = Tmp::new("eplan-document-changed");
+    let mut s = on_sample(&tmp);
+    let read = |s: &mut ShellModel, name: &str, bytes: &[u8]| {
+        let path = tmp.0.join(name);
+        std::fs::write(&path, bytes).unwrap();
+        done(s, "parts.import", json!({"path": path.to_string_lossy(), "terms": true}));
+        s.wait_jobs();
+        s.import_set().and_then(|i| i.set.clone()).expect("the set").rows[0].clone()
+    };
+    let changes = ew_viewmodel::shell::parts::row_changes;
+    let row = |label: &str, document: &str, happened: &str| {
+        [(label.to_owned(), document.to_owned(), happened.to_owned())]
+    };
+
+    read(&mut s, "K-22.edz", &edz_of("K-22", "Contactor", MANUAL));
+    done(&mut s, "parts.save", json!({}));
+    // A person names the manual his way (the sheet has no place for it yet, so in the library).
+    done(&mut s, "parts.find", json!({"text": "K-22", "scope": "mine"}));
+    s.wait_jobs();
+    let mine = s.parts_place().unwrap().found[0].param();
+    s.shutdown();
+    rename_document(&tmp, &mine);
+    let config = tmp.config().with_libraries(Some(library_tiers(&tmp.0)));
+    let mut s = ShellModel::new(Mode::Gui, config);
+    let newer = edz_of("K-22", "Contactor", b"%PDF-1.7\n% made up, second\n");
+    let edz_row = read(&mut s, "K-22.edz", &newer);
+    assert_eq!(
+        changes(&edz_row),
+        row("Documents", "Datasheet (DE) (Manual)", "another file")
+    );
+    assert!(strings::set_locale("nl"));
+    assert_eq!(
+        changes(&edz_row),
+        row("Documenten", "Datasheet (DE) (Handleiding)", "ander bestand")
+    );
+    assert!(strings::set_locale("en"));
+    let lines = read_lines(&s);
+    assert!(
+        lines.iter().any(|l| l.starts_with("Row 1, K-22, changes: Documents.")),
+        "{lines:?}"
+    );
+
+    let table = |address: &str| {
+        format!("Maker;Part number;Kind;datasheet\nExample;K-23;device;{address}\n")
+    };
+    done(&mut s, "parts.discard", json!({}));
+    read(&mut s, "list.csv", table("https://example.invalid/k23").as_bytes());
+    done(&mut s, "parts.save", json!({}));
+    let table_row = read(&mut s, "list.csv", table("https://example.invalid/k23-b").as_bytes());
+    assert_eq!(
+        changes(&table_row),
+        row("Documents", "Datasheet", "another address")
+    );
     s.shutdown();
 }
 

@@ -128,6 +128,14 @@ part-choose-nothing = No parts found. Change the search.
 part-card-field = { $p0 }: { $p1 } → { $p2 }
 # A member's word of one of several parts that change together: the part's number, then the member.
 part-card-field-of = { $p0 } · { $p1 }
+# A document in What changes: its title and kind, then what happens to it.
+part-document-card = { $p0 } ({ $p1 })
+part-document-added = added
+part-document-removed = taken off
+part-document-other-file = another file
+part-document-other-title = another title “{ $p0 }”
+part-document-other-kind = another kind ({ $p0 })
+part-document-other-address = another address
 # The lead of Save's question for his own parts that this project holds: nothing is saved before Save and change.
 part-save-lead = { $p0 ->
     [one] Nothing is saved yet. Save and change saves { $p1 } in My parts. Cancel saves nothing.
