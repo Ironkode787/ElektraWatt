@@ -154,7 +154,8 @@ the wheel change the size. **Open in another program** gives a copy to your syst
 reader. A web address opens in your browser.
 
 A starter part and a part of another library show their documents; only a part of your own takes new ones. A part
-that is only in this project takes a web address, and takes a file after **Keep in my parts**.
+that is only in this project takes a web address, and takes a file after **Keep in my parts**. ElektraWatt ships no
+documents with its starter libraries, and your workshop decides which maker files it keeps in a shared company library.
 
 ## Bring parts in from a file
 
