@@ -1,0 +1,144 @@
+# The acceptance list of the pump control. `check-brief` decides each item on the reference solution, `stop` on the
+# tester's saved project and exports. The hard items are the circuit as a netlist, the relays' parts and pins, the data
+# sheet, the check and the deliveries. The soft items are what a person judges: how the drawing reads, the pins of the
+# contactor's block, and whether the tester's comparison of the page, the wire list and the labels is right.
+# In the queries `w` holds every wire in both directions with its potential.
+
+[[item]]
+id = "A1"
+kind = "hard"
+what = "One relay has the part RX-22 and one the part RX-21C, both with their coils wired."
+how = "bom, connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap FROM api_v1_wire UNION SELECT to_tag, to_cp FROM api_v1_wire) SELECT part_number FROM api_v1_device d WHERE part_number IN ('RX-22', 'RX-21C') AND (SELECT COUNT(*) FROM w WHERE w.a = d.tag AND w.ap IN ('A1', 'A2')) = 2 GROUP BY part_number HAVING COUNT(*) = 1"
+expect = "== 2"
+
+[[item]]
+id = "A2"
+kind = "hard"
+what = "The changed relay is wired on the pins of its new part: 13-14, 21-22 and the open side 31-34 of the changeover contact."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap FROM api_v1_wire UNION SELECT to_tag, to_cp FROM api_v1_wire) SELECT w.ap FROM w JOIN api_v1_device d ON d.tag = w.a AND d.part_number = 'RX-21C' WHERE w.ap IN ('A1', 'A2', '13', '14', '21', '22', '31', '34')"
+expect = "== 8"
+
+[[item]]
+id = "A3"
+kind = "hard"
+what = "No wire goes to a pin that a relay's part does not have."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap FROM api_v1_wire UNION SELECT to_tag, to_cp FROM api_v1_wire) SELECT w.a, w.ap FROM w JOIN api_v1_device d ON d.tag = w.a WHERE (d.part_number = 'RX-21C' AND w.ap NOT IN ('A1', 'A2', '13', '14', '21', '22', '31', '32', '34')) OR (d.part_number = 'RX-22' AND w.ap NOT IN ('A1', 'A2', '13', '14', '23', '24', '31', '32', '41', '42'))"
+expect = "== 0"
+
+[[item]]
+id = "A4"
+kind = "hard"
+what = "The contactor has the contact block as a further part."
+how = "bom"
+query = "SELECT d.tag FROM api_v1_bom_component b JOIN api_v1_device d ON b.tags LIKE '%\"' || d.tag || '\"%' WHERE b.part_number = 'CB-11' AND d.part_number <> 'CB-11' AND EXISTS (SELECT 1 FROM api_v1_function f WHERE f.device_tag = d.tag AND f.fndef = 'ew.fn.coil')"
+expect = "== 1"
+
+[[item]]
+id = "A5"
+kind = "hard"
+what = "The contactor holds itself on: a normally open contact of its own is parallel to a push-button."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap, potential_id p FROM api_v1_wire UNION SELECT to_tag, to_cp, potential_id FROM api_v1_wire), q AS (SELECT DISTINCT f.device_tag a FROM api_v1_function f JOIN api_v1_device d ON d.tag = f.device_tag WHERE f.fndef = 'ew.fn.coil' AND d.part_number NOT LIKE 'RX-%') SELECT DISTINCT x.a FROM w x JOIN q ON q.a = x.a JOIN w y ON y.a = x.a AND y.p <> x.p AND y.ap <> 'A2' AND x.ap <> 'A2' JOIN w s ON s.p = x.p JOIN w t ON t.p = y.p AND t.a = s.a JOIN api_v1_device d ON d.tag = s.a AND d.letter = 'S'"
+expect = "== 1"
+
+[[item]]
+id = "A6"
+kind = "hard"
+what = "The release: contact 13-14 or the closing side of the changed relay lies in the circuit between the 24 V and the contactor's coil, and not only at a lamp."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap, potential_id p FROM api_v1_wire UNION SELECT to_tag, to_cp, potential_id FROM api_v1_wire) SELECT DISTINCT r.a FROM w r JOIN api_v1_device d ON d.tag = r.a AND d.part_number = 'RX-21C' JOIN w s ON s.p = r.p AND s.a <> r.a JOIN api_v1_device b ON b.tag = s.a AND b.letter = 'S' OR b.tag = s.a AND EXISTS (SELECT 1 FROM w k WHERE k.a = b.tag AND k.ap = 'A1' AND k.p = r.p) WHERE r.ap IN ('13', '14', '31', '34')"
+expect = ">= 1"
+
+[[item]]
+id = "A7"
+kind = "hard"
+what = "Four lamps are wired at both ends, and their return is the coils'."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap, potential_id p FROM api_v1_wire UNION SELECT to_tag, to_cp, potential_id FROM api_v1_wire) SELECT DISTINCT l.device_tag FROM api_v1_function l WHERE l.fndef = 'ew.fn.lamp' AND (SELECT COUNT(DISTINCT w.ap) FROM w WHERE w.a = l.device_tag) >= 2 AND EXISTS (SELECT 1 FROM w x JOIN w c ON c.p = x.p AND c.ap = 'A2' WHERE x.a = l.device_tag)"
+expect = "== 4"
+
+[[item]]
+id = "A8"
+kind = "hard"
+what = "The contact for the building is free of the cabinet's voltage: two terminals go to the changeover contact, on potentials that no coil and no lamp shares."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap, to_tag b, potential_id p FROM api_v1_wire UNION SELECT to_tag, to_cp, from_tag, potential_id FROM api_v1_wire) SELECT DISTINCT r.ap FROM w r JOIN api_v1_device d ON d.tag = r.a AND d.part_number = 'RX-21C' JOIN api_v1_device t ON t.tag = r.b AND t.kind = 'terminal' WHERE r.ap IN ('31', '34') AND NOT EXISTS (SELECT 1 FROM w c WHERE c.p = r.p AND c.ap IN ('A1', 'A2', 'X1', 'X2'))"
+expect = "== 2"
+
+[[item]]
+id = "A9"
+kind = "hard"
+what = "Every device and every terminal has a part."
+how = "bom"
+query = "SELECT tag FROM api_v1_device WHERE has_part = 0 AND aspects NOT LIKE '%strip%'"
+expect = "== 0"
+
+[[item]]
+id = "A10"
+kind = "hard"
+what = "The tester gave the relay its data sheet, opened it, closed it and opened it again."
+how = "outcomes"
+actions = ["parts.document_add", "part.document_open", "document.close", "part.document_open"]
+
+# `check-brief` decides this item by the check's exit (no error).
+[[item]]
+id = "A11"
+kind = "hard"
+what = "The check report has no error, and every warning left is explained in the tester's hand-back."
+how = "check, handback"
+
+[[item]]
+id = "A12"
+kind = "hard"
+what = "Delivered: the tester exported the wire list itself."
+how = "outcomes"
+actions = ["lists.export"]
+
+# The data sheet in the work folder is a PDF too, so the action decides.
+[[item]]
+id = "A13"
+kind = "hard"
+what = "Delivered: the tester exported the PDF itself."
+how = "outcomes"
+actions = ["file.export_pdf"]
+
+[[item]]
+id = "A14"
+kind = "soft"
+what = "The files for the labels were written."
+how = "outcomes"
+actions = ["labels.write"]
+
+[[item]]
+id = "A15"
+kind = "soft"
+what = "The two contacts of the block are drawn and wired beside the contactor's own contact, so that no two contacts of the contactor print the same pin."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap FROM api_v1_wire UNION SELECT to_tag, to_cp FROM api_v1_wire), q AS (SELECT DISTINCT f.device_tag a FROM api_v1_function f JOIN api_v1_device d ON d.tag = f.device_tag WHERE f.fndef = 'ew.fn.coil' AND d.part_number NOT LIKE 'RX-%') SELECT w.a FROM w JOIN q ON q.a = w.a WHERE w.ap NOT IN ('A1', 'A2') GROUP BY w.a HAVING COUNT(DISTINCT w.ap) >= 6"
+expect = "== 1"
+
+[[item]]
+id = "A16"
+kind = "soft"
+what = "The drawing reads well: no wire through a text, a symbol or along another wire, and no wire without a route."
+how = "check"
+query = "SELECT fingerprint FROM api_v1_message WHERE rule IN ('EW-CORE-067', 'EW-CORE-068', 'EW-CORE-069', 'EW-CORE-070', 'EW-CORE-072', 'EW-CORE-073', 'EW-CORE-075')"
+expect = "== 0"
+
+[[item]]
+id = "A17"
+kind = "soft"
+what = "Each page the tester drew on has a title, and the buttons, the level switch, the relays and the lamps say what they are for."
+how = "pages"
+query = "SELECT p.folio FROM api_v1_page p WHERE p.generated = 0 AND (p.title IS NULL OR p.title = '') AND EXISTS (SELECT 1 FROM api_v1_device d WHERE d.main_folio = p.folio) UNION ALL SELECT tag FROM api_v1_device WHERE letter IN ('B', 'E', 'K', 'P', 'S') AND (function_text IS NULL OR function_text = '')"
+expect = "== 0"
+
+[[item]]
+id = "A18"
+kind = "soft"
+what = "The hand-back compares the page, the wire list and the wire markers for the changed relay and for the contactor, and is right: the changed relay prints 13-14, 21-22 and 31-32-34 in all three, and the block's contacts print the numbers the program gave them beside the contactor's own 13-14."
+how = "handback"
+infeasible = "decided by the reviewer from the pictures, the exported files and the hand-back"

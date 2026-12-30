@@ -1,0 +1,96 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 7 0 R /F2 8 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 1141 >>
+stream
+BT /F2 20 Tf 60 770 Td (Relay RX-22) Tj ET
+BT /F1 12 Tf 60 745 Td (Data sheet, page 1 of 2. Example Relays, a maker that does not exist.) Tj ET
+BT /F2 14 Tf 60 705 Td (Contacts) Tj ET
+BT /F2 11 Tf 66 675 Td (Function) Tj ET
+BT /F2 11 Tf 256 675 Td (Pins) Tj ET
+BT /F2 11 Tf 366 675 Td (Kind) Tj ET
+60 690 m 510 690 l S
+BT /F1 11 Tf 66 653 Td (Coil, 24 V DC, 1.2 W) Tj ET
+BT /F1 11 Tf 256 653 Td (A1, A2) Tj ET
+BT /F1 11 Tf 366 653 Td (coil) Tj ET
+60 668 m 510 668 l S
+BT /F1 11 Tf 66 631 Td (Contact 1) Tj ET
+BT /F1 11 Tf 256 631 Td (13, 14) Tj ET
+BT /F1 11 Tf 366 631 Td (normally open) Tj ET
+60 646 m 510 646 l S
+BT /F1 11 Tf 66 609 Td (Contact 2) Tj ET
+BT /F1 11 Tf 256 609 Td (23, 24) Tj ET
+BT /F1 11 Tf 366 609 Td (normally open) Tj ET
+60 624 m 510 624 l S
+BT /F1 11 Tf 66 587 Td (Contact 3) Tj ET
+BT /F1 11 Tf 256 587 Td (31, 32) Tj ET
+BT /F1 11 Tf 366 587 Td (normally closed) Tj ET
+60 602 m 510 602 l S
+BT /F1 11 Tf 66 565 Td (Contact 4) Tj ET
+BT /F1 11 Tf 256 565 Td (41, 42) Tj ET
+BT /F1 11 Tf 366 565 Td (normally closed) Tj ET
+60 580 m 510 580 l S
+60 558 m 510 558 l S
+BT /F1 12 Tf 60 520 Td (All contacts: 6 A at 24 V DC.) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 7 0 R /F2 8 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 840 >>
+stream
+BT /F2 20 Tf 60 770 Td (Relay RX-22) Tj ET
+BT /F1 12 Tf 60 745 Td (Data sheet, page 2 of 2.) Tj ET
+BT /F2 14 Tf 60 705 Td (Mounting and wiring) Tj ET
+BT /F2 11 Tf 66 675 Td (Property) Tj ET
+BT /F2 11 Tf 316 675 Td (Value) Tj ET
+60 690 m 510 690 l S
+BT /F1 11 Tf 66 653 Td (Mounting) Tj ET
+BT /F1 11 Tf 316 653 Td (rail 35 mm) Tj ET
+60 668 m 510 668 l S
+BT /F1 11 Tf 66 631 Td (Width x height x depth) Tj ET
+BT /F1 11 Tf 316 631 Td (22.5 x 78 x 100 mm) Tj ET
+60 646 m 510 646 l S
+BT /F1 11 Tf 66 609 Td (Clamps, solid and with ferrule) Tj ET
+BT /F1 11 Tf 316 609 Td (0.5 to 2.5 mm2) Tj ET
+60 624 m 510 624 l S
+BT /F1 11 Tf 66 587 Td (Strip length) Tj ET
+BT /F1 11 Tf 316 587 Td (8 mm) Tj ET
+60 602 m 510 602 l S
+BT /F1 11 Tf 66 565 Td (Tightening torque) Tj ET
+BT /F1 11 Tf 316 565 Td (0.6 Nm) Tj ET
+60 580 m 510 580 l S
+60 558 m 510 558 l S
+endstream
+endobj
+7 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+8 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000257 00000 n 
+0000001450 00000 n 
+0000001586 00000 n 
+0000002477 00000 n 
+0000002574 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R >>
+startxref
+2676
+%%EOF

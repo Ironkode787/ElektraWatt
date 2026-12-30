@@ -1,0 +1,10 @@
+# The hints, from where to look to what to do, in the user's words; `hint` gives them one at a time.
+
+[[hint]]
+text = "A part the program does not have is made in Parts: a device with symbols is a list of pieces, such as a coil and its contacts, each with the names of its pins. The same sheet has a place for documents, where a file and a web address go."
+
+[[hint]]
+text = "A relay is one device drawn in several places: its coil, and its contacts from the list under the part you placed. A contact block is one more part of the contactor. The details of a device's part show its documents."
+
+[[hint]]
+text = "When the other relay cannot be chosen, the reason says which wired pin it does not have. Take those wires and contacts off the page first, give the relay its other part, and then draw the contacts it really has."

@@ -1,0 +1,33 @@
+# A persona brief of the round before 0.5.6's second candidate, job 1: persona `eplan-designer`, picture-only, from an
+# empty project, with a made-up data sheet in the work folder (`files/`). `check-brief brief-q1-own-relay` proves it
+# runnable by replaying `solution.uiscript` and deciding `acceptance.toml` on its exports. The solution takes the wires
+# off the contacts whose pins the second relay does not have, and those contacts off the page, before it gives the relay
+# its other part: the program refuses the part while they are wired.
+kind = "brief"
+grade = 3
+version = 1
+turn_budget = 200
+senses = ["text", "visual"]
+requires = [
+    "part: EW-GEN-CON-1",
+    "part: EW-GEN-SEL-1",
+    "part: EW-GEN-PB-1",
+    "part: EW-GEN-PB-2",
+    "part: EW-GEN-POS-1",
+    "part: EW-GEN-LMP-1",
+    "part: EW-GEN-TRM-1",
+    "action: parts.new",
+    "action: parts.document_add",
+    "action: part.document_open",
+    "action: document.close",
+    "action: part.choose",
+    "action: part.replace",
+    "action: tool.wire",
+    "action: ip.supply_in",
+    "action: lists.export",
+    "action: labels.write",
+    "action: file.export_pdf",
+]
+areas = ["own part", "part documents", "relay contacts", "contact block", "replace part", "check", "wire list", "labels", "save and export"]
+task_id = "Q1"
+rounds = ["RC2"]
