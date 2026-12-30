@@ -472,6 +472,10 @@ fn a_size_is_rounded_to_the_nanometre_and_a_size_of_0_is_none() {
             r#"P_ARTICLE_WIDTH="45,00000049999999" P_ARTICLE_HEIGHT="61.100250962442" P_ARTICLE_DEPTH="0.0000005""#,
             serde_json::json!({"width": 45_000_000, "height": 61_100_251, "depth": 1}),
         ),
+        (
+            r#"P_ARTICLE_WIDTH="170141183460469231731687303715884.9" P_ARTICLE_DEPTH="12""#,
+            serde_json::json!({"depth": 12_000_000}),
+        ),
     ];
     for (sizes, mech) in rows {
         let xml = format!(

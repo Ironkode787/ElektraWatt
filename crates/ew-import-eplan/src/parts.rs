@@ -618,8 +618,9 @@ fn to_nm(text: &str, per_unit: i64) -> Option<i64> {
     let whole: i128 = if int.is_empty() { 0 } else { int.parse().ok()? };
     let fraction: i128 = if frac.is_empty() { 0 } else { frac.parse().ok()? };
     let scale = 10i128.pow(frac.len() as u32);
-    let nm = whole.checked_mul(i128::from(per_unit))?
-        + (fraction * i128::from(per_unit) * 2 + scale) / (2 * scale);
+    let nm = whole
+        .checked_mul(i128::from(per_unit))?
+        .checked_add((fraction * i128::from(per_unit) * 2 + scale) / (2 * scale))?;
     i64::try_from(nm).ok().filter(|v| *v < 1 << 62)
 }
 
