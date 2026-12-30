@@ -1628,8 +1628,9 @@ fn part_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q, points: &Points, items: &
     }
 }
 
-/// The ends of kept wires at the devices and terminals that `items` exchanges, one row each: the wire stays, but the end
-/// comes off the old device and goes back on the new one. None where a row says so already: a new or replaced wire, a
+/// The ends of kept wires at the devices and terminals that `items` exchanges, and at the contacts of an added block that
+/// another part takes the place of, one row each: the wire stays, but the end comes off the old device or block and goes
+/// back on the new one. None where a row says so already: a new or replaced wire, a
 /// core of a cable that is replaced, an end that lands there now or is made anew. A clamp that the new device names
 /// another way is named as the release had it too. The tubes and bus cables that stay have no row
 /// ([`NotListed::Staying`]).
@@ -1654,9 +1655,15 @@ fn reconnects(
         of(&[A::ReplaceDevice, A::ReplaceTerminal]),
         of(&[A::ReplaceCable]),
     );
-    if exchanged.is_empty() {
-        return;
-    }
+    // Whether another part stands where the added part `n` of the device `d` stood.
+    let block_replaced = |d: Id<Device>, n: u16| {
+        let part = |q: &Q| {
+            let device = q.devices().get(d)?;
+            let used = device.parts.iter().find(|u| u.added == Some(n))?;
+            part_key(q, now, &used.part)
+        };
+        matches!((part(base), part(now)), (Some(b), Some(a)) if b != a)
+    };
     // The wires cut new, and the ends whose own row has them loose.
     let (mut cut, mut loose) = (BTreeSet::new(), BTreeSet::new());
     for i in items.iter() {
@@ -1680,9 +1687,12 @@ fn reconnects(
             continue;
         }
         for end in &w.wire.ends {
-            let device = now.functions().get(end.cp.function).and_then(|f| f.device);
+            let comes_off = now.functions().get(end.cp.function).is_some_and(|f| {
+                f.device
+                    .is_some_and(|d| exchanged.contains(&d) || f.added.is_some_and(|n| block_replaced(d, n)))
+            });
             let at = end_label(now, w, end.cp, &names_now);
-            if device.is_some_and(|d| exchanged.contains(&d)) && !loose.contains(&(w.wire.id, at.clone())) {
+            if comes_off && !loose.contains(&(w.wire.id, at.clone())) {
                 let label = |q: &Q, cp: CpRef, names: &Naming| {
                     let l = cp_label_with(q, cp, names);
                     if end.kind == EndKind::External {

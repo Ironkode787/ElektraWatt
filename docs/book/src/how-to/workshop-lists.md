@@ -74,7 +74,8 @@ the Output tab.
     the device goes or stood, in the words of the assembly lists. A row that follows from another change says why under
     **Reason**, such as "101.16 at -101G1:+1, in the same twin ferrule, changed size", or "no wire part in the workshop
     stock matches 4 mm² DBU. The lists show no part for it." A device with the same tag and another part is a row,
-    Replace device, with a row Take off and connect again for each wire end that stays on it, and the tubes have their
+    Replace device, with a row Take off and connect again for each wire end that stays on it. A contact block that got
+    another part is a Change parts row, with the same rows for the wires on its contacts. The tubes have their
     rows as the wires do: Add tube, Pull tube, Replace tube, and Re-mark for a tube with another number. Move device
     names a device that goes to another location or, for a sensor, to another cylinder or another place on its own; Move
     plug, Plug in and Unplug name the input of a sensor's plug, and Change core the core a wire leaves and the one it

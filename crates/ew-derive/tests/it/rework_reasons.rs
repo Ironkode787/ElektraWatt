@@ -673,6 +673,101 @@ fn ends_between_revisions() {
         fx
     };
 
+    // -K1 with an added block of two NO contacts, 53-54 and 63-64, and a wire at the second pin of each. The part
+    // `number` of `maker` with the pins `is` takes the block's place; `given` are the pins the program numbered the
+    // contacts on to, in both states.
+    let block_replaced = |number: &str, maker: &str, is: [[&str; 2]; 2], given: Option<[[&str; 2]; 2]>| {
+        const BLK_WAS: u128 = 0x840;
+        const BLK_IS: u128 = 0x841;
+        let mut base = coil_base(&[(0, "13"), (1, "14")], Some("wire_number"));
+        let was = [["53", "54"], ["63", "64"]];
+        for (copy, number, maker, pins) in [
+            (BLK_WAS, "OWN-BLK-A", "Maker A", was),
+            (BLK_IS, number, maker, is),
+        ] {
+            let entries = [
+                (COIL_ITEM_A, false, &pins[0][..]),
+                (COIL_ITEM_A, false, &pins[1][..]),
+            ];
+            add_multi_part(&mut base, copy, number, maker, &entries);
+        }
+        for (i, to) in [(0u16, (A8_FN, 0u16)), (1, (A9_FN, 1))] {
+            let f = 0x1021 + u128::from(i);
+            let mut contact = json!({
+                "$k": "function", "id": uid(f), "device": uid(K1_DEV), "role": "aux",
+                "def": fndef_copy_id(COIL_ITEM_A), "added": 1, "template_entry": i,
+            });
+            if let Some(names) = given {
+                let pins = &names[usize::from(i)];
+                contact["cp_overrides"] = json!([
+                    {"idx": 0, "designation": pins[0], "by_program": true},
+                    {"idx": 1, "designation": pins[1], "by_program": true},
+                ]);
+            }
+            base.push(contact);
+            base.rep(
+                0x1_1021 + u128::from(i),
+                P1,
+                SYM_A,
+                &[f],
+                0,
+                4_000_000 + 1_000_000 * i64::from(i),
+            );
+            base.push(json!({
+                "$k": "connection", "id": uid(0x2021 + u128::from(i)), "page": uid(P1),
+                "a": {"cp": [uid(f), 1]}, "b": {"cp": [uid(to.0), to.1]},
+                "overrides": {"csa": "1.5"},
+                "number": {"assigned": {"counter": 5 + u32::from(i)}},
+            }));
+        }
+        let mut now = base.clone();
+        for (fx, copy) in [(&mut base, BLK_WAS), (&mut now, BLK_IS)] {
+            fx.record(K1_DEV)["parts"] = json!([
+                {"part": {"copy": uid(OWN_COIL)}, "qty": "1"},
+                {"part": {"copy": uid(copy)}, "qty": "1", "added": 1},
+            ]);
+        }
+        (base, now)
+    };
+    // The block's wires come off and go back on at `at`; the wire at the relay's own contact has no row.
+    let taken_off = |items: &[ReworkItem], at: [&str; 2]| {
+        let rows = rows_en(items);
+        let mut again: Vec<&str> = (rows.iter())
+            .filter(|(a, _)| *a == A::Reconnect)
+            .map(|(_, t)| t.as_str())
+            .collect();
+        again.sort_unstable();
+        let want = at.map(|pin| format!("at -1K1:{pin}, the wire stays"));
+        let exchanged = rows.iter().any(|(a, _)| *a == A::ChangeParts);
+        if again == want && wire_actions(items).len() == 2 && exchanged {
+            Ok(())
+        } else {
+            Err(format!(
+                "expected ChangeParts and Reconnect at {at:?}, got {rows:?}"
+            ))
+        }
+    };
+
+    // The block is another part: the contact with other pins says so itself (Move end, and no second row for that end),
+    // the one that keeps its pins comes off and goes back.
+    let moved_beside_a_kept = |items: &[ReworkItem]| {
+        let rows = rows_en(items);
+        match &(rows
+            .iter()
+            .filter(|(a, _)| *a != A::ChangeParts)
+            .collect::<Vec<_>>())[..]
+        {
+            [(A::Reconnect, kept), (A::MoveEnd, moved)]
+                if kept == "at -1K1:64, the wire stays" && moved.contains("-1K1:54 → -1K1:74") =>
+            {
+                Ok(())
+            }
+            _ => Err(format!(
+                "expected MoveEnd -1K1:54 → -1K1:74 and Reconnect at -1K1:64, got {rows:?}"
+            )),
+        }
+    };
+
     type Case<'a> = (
         &'static str,
         Box<dyn Fn() -> (Fx, Fx) + 'a>,
@@ -1324,7 +1419,7 @@ fn ends_between_revisions() {
                 }
             }),
         ),
-        // M2 (added block, 73-74 listed first): 53-54/63-64 replaced by 73-74/63-64 -> MoveEnd 54 → 74, 64 stays.
+        // M2 (added block, 73-74 listed first): 53-54/63-64 replaced by 73-74/63-64 -> MoveEnd 54 → 74, Reconnect at 64.
         (
             "M2_block_first: added block replaced (73-74 first)",
             Box::new(|| {
@@ -1383,20 +1478,9 @@ fn ends_between_revisions() {
                 ]);
                 (base, now)
             }),
-            Box::new(|items| {
-                let rows = rows_en(items);
-                let wires: Vec<_> = rows.iter().filter(|(a, _)| *a != A::ChangeParts).collect();
-                if wires.len() == 1 && wires[0].0 == A::MoveEnd && wires[0].1.contains("-1K1:54 → -1K1:74")
-                {
-                    Ok(())
-                } else {
-                    Err(format!(
-                        "expected MoveEnd -1K1:54 → -1K1:74 (plus ChangeParts), got {rows:?}"
-                    ))
-                }
-            }),
+            Box::new(|items| moved_beside_a_kept(items)),
         ),
-        // M2 (added block, 73-74 listed second): 53-54/63-64 replaced by 63-64/73-74 -> MoveEnd 54 → 74, 64 stays.
+        // M2 (added block, 73-74 listed second): 53-54/63-64 replaced by 63-64/73-74 -> MoveEnd 54 → 74, Reconnect at 64.
         (
             "M2_block_second: added block replaced (73-74 second)",
             Box::new(|| {
@@ -1457,18 +1541,7 @@ fn ends_between_revisions() {
                 now.record(K1_FN3)["template_entry"] = json!(0);
                 (base, now)
             }),
-            Box::new(|items| {
-                let rows = rows_en(items);
-                let wires: Vec<_> = rows.iter().filter(|(a, _)| *a != A::ChangeParts).collect();
-                if wires.len() == 1 && wires[0].0 == A::MoveEnd && wires[0].1.contains("-1K1:54 → -1K1:74")
-                {
-                    Ok(())
-                } else {
-                    Err(format!(
-                        "expected MoveEnd -1K1:54 → -1K1:74 (plus ChangeParts), got {rows:?}"
-                    ))
-                }
-            }),
+            Box::new(|items| moved_beside_a_kept(items)),
         ),
         // M2 (first part, 3-4 listed first): contact drawn without a part (13-14, 23-24) gets first part (3-4, 23-24) -> MoveEnd 14 → 4.
         (
@@ -1857,6 +1930,21 @@ fn ends_between_revisions() {
                     Err(format!("expected no wire row, got {:?}", rows_en(items)))
                 }
             }),
+        ),
+        // The review before the 0.5.6 candidate, F4: an added block that another part takes the place of comes off,
+        // and its wires with it.
+        (
+            "block: another maker's block of the same number and pins",
+            Box::new(|| block_replaced("OWN-BLK-A", "Maker B", [["53", "54"], ["63", "64"]], None)),
+            Box::new(|items| taken_off(items, ["54", "64"])),
+        ),
+        (
+            "block: numbered on by the program",
+            Box::new(|| {
+                let given = Some([["23", "24"], ["33", "34"]]);
+                block_replaced("OWN-BLK-B", "Maker A", [["53", "54"], ["63", "64"]], given)
+            }),
+            Box::new(|items| taken_off(items, ["24", "34"])),
         ),
     ];
 
