@@ -118,6 +118,10 @@ pub enum LayLine {
     StaysOut(LaidPiece),
     /// A pin of the file stays out: a person took it out.
     PinStaysOut(String),
+    /// A document file of the source stays out: a person removed it. The file's name.
+    DocumentStaysOut(String),
+    /// A document file that changed under its name replaces the one the part had. The file's name.
+    DocumentReplaced(String),
     /// A piece, or a pin of no piece, stays as it is in this project: something is attached there.
     InUse {
         /// The piece; `None` for a pin alone.
@@ -138,7 +142,8 @@ impl LayLine {
             | LayLine::TypedPinGoes(_)
             | LayLine::PinWaits(_)
             | LayLine::Named { .. }
-            | LayLine::PinData(_) => false,
+            | LayLine::PinData(_)
+            | LayLine::DocumentReplaced(_) => false,
             LayLine::ReadAs { .. }
             | LayLine::ReadPins { .. }
             | LayLine::NotKnown { .. }
@@ -146,6 +151,7 @@ impl LayLine {
             | LayLine::NotTaken { .. }
             | LayLine::StaysOut(_)
             | LayLine::PinStaysOut(_)
+            | LayLine::DocumentStaysOut(_)
             | LayLine::InUse { .. } => true,
         }
     }
@@ -231,10 +237,10 @@ pub fn taken(p: &Part, defs: Defs<'_>) -> Option<AsRead> {
             .filter(|c| !pieces.iter().any(|x| x.has(c.idx)))
             .map(|c| c.designation.clone())
             .collect(),
-        documents: Vec::new(),
+        documents: p.as_read.as_ref().map_or_else(Vec::new, |r| r.documents.clone()),
         extra: Default::default(),
     };
-    (!out.pieces.is_empty() || !out.pins.is_empty()).then_some(out)
+    (!out.pieces.is_empty() || !out.pins.is_empty() || !out.documents.is_empty()).then_some(out)
 }
 
 /// Whether part `p` has a piece that is a person's: one it does not hold as it took it from a file.

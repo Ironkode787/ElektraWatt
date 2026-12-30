@@ -16,7 +16,7 @@ use ew_interop_api::ew_schema::{
 use ew_interop_api::ew_units::Dec3;
 use ew_interop_api::{
     CatalogSay, Code, ImportError, ImportInput, ImportReport, Limits, PartDraft, ReportEntry, Severity,
-    SourceInfo, SourceLocation,
+    SourceFile, SourceInfo, SourceLocation,
 };
 use ew_interop_api::{pn_norm, pn_search};
 use serde::Serialize;
@@ -275,6 +275,9 @@ pub struct PartsImport {
     /// Each part as the source has it, before it was laid over a held one, by item ID: to lay it again where the held
     /// part changed since.
     pub read: BTreeMap<Uuid, Part>,
+    /// The document files the source brings that its parts name, for the library to keep (doc 07 §3.6); empty where the
+    /// source brings none.
+    pub files: Vec<SourceFile>,
     /// The report: unmapped columns, rejected rows, split part numbers, aliases and new manufacturers.
     pub report: ImportReport,
 }
@@ -1675,6 +1678,7 @@ impl<'a> Placer<'a> {
             rows,
             forms,
             read,
+            files: Vec::new(),
             report,
         }
     }

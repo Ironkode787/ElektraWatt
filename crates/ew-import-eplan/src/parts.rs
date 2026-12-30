@@ -5,9 +5,9 @@
 //! FR-IMP-028), under the importer contract of `ew-interop-api`.
 //!
 //! The reader is pure: it reads the bytes it is handed and nothing else. An EDZ (7-Zip or ZIP, told apart by its
-//! content) is read under the archive limits of [`crate::archive`]; only its `*.part.xml` members are opened, and its
-//! `*.manufacturer.xml` ones for the makers' names, the others (pictures, 3D models) are counted and reported. The XML
-//! is streamed with `quick-xml` part by part, under
+//! content) is read under the archive limits of [`crate::archive`]; its `*.part.xml` members are opened, its
+//! `*.manufacturer.xml` ones for the makers' names and its documents by their content ([`crate::documents`]), the
+//! others (3D models) are counted and reported. The XML is streamed with `quick-xml` part by part, under
 //! the XML limits of [`Limits`]; a DOCTYPE is refused. Every part becomes one [`PartDraft`] whose body is the
 //! `lib/` JSON of a `Part`; `ew-import-catalog`'s `Placer` places it into a library.
 
@@ -17,7 +17,7 @@ use ew_interop_api::ew_ids::v5;
 use ew_interop_api::ew_schema::{PotentialType, starter};
 use ew_interop_api::{
     Code, EplanSay, ImportError, ImportInput, Limits, PartDraft, RefuseSay, ReportEntry, Severity,
-    SourceLocation, pn_search,
+    SourceFile, SourceLocation, pn_search,
 };
 use ew_mltext::{Ident, LangTag};
 use quick_xml::events::{BytesStart, Event};
@@ -25,13 +25,13 @@ use quick_xml::{Reader, XmlVersion};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use crate::archive;
+use crate::{archive, documents};
 
 /// The importer's ID in the report and in a part's provenance.
 pub const IMPORTER_ID: &str = "eplan";
 
 /// The importer's version, recorded in the report; bumped on every mapping change.
-pub const IMPORTER_VERSION: &str = "5";
+pub const IMPORTER_VERSION: &str = "6";
 
 /// The most pins of one part, and of one file (a part's pins are JSON for the library: a hostile list of millions would
 /// not fit the 256 MB of doc 14 §11).
@@ -675,7 +675,7 @@ pub(crate) fn ml_text(field: &str) -> (BTreeMap<String, String>, Option<String>,
 const NO_LANGUAGE: &str = "??_??";
 
 /// The report of one read, with the cap of [`crate::MAX_ENTRIES`].
-struct Notes {
+pub(crate) struct Notes {
     file: String,
     /// The pins kept so far, all parts together.
     pins: usize,
@@ -684,7 +684,7 @@ struct Notes {
 }
 
 impl Notes {
-    fn push(
+    pub(crate) fn push(
         &mut self,
         code: Code,
         severity: Severity,
@@ -1510,17 +1510,6 @@ fn draft(
             at,
         );
     }
-    if !article.attr("P_ARTICLE_PICTUREFILE").is_empty() {
-        notes.push(
-            Code::DROPPED_BY_DESIGN,
-            Severity::Info,
-            EplanSay::PartPicture {
-                part: ew_interop_api::Datum::from_file(pn),
-            },
-            Some(member),
-            at,
-        );
-    }
     let mut meta = Map::new();
     meta.insert("licence".into(), json!("LicenseRef-vendor-terms"));
     meta.insert("foreign_terms".into(), json!(true));
@@ -1547,6 +1536,8 @@ pub struct PartsRead {
     pub format: &'static str,
     /// One draft per part, in file order.
     pub drafts: Vec<PartDraft>,
+    /// The document files of an EDZ the drafts name (`documents` in their bodies), each once.
+    pub files: Vec<SourceFile>,
     /// What the read found (EW-IMP-202 to -205 and the parts' own notes), at most 1,000 and the line that counts the
     /// rest.
     pub entries: Vec<ReportEntry>,
@@ -1582,7 +1573,8 @@ pub fn is_edz(bytes: &[u8]) -> bool {
 
 /// Reads the parts of an EDZ (7-Zip or ZIP), an EPLAN parts XML (`partsmanagement`) or a bare part XML, into drafts
 /// (doc 14 §5.2, §5.3). The format is told by the content: the 7-Zip signature, a ZIP's `PK`, else XML. An EDZ's
-/// `*.part.xml` members are read; the others are counted into one finding (EW-IMP-204 for `.e3d` 3D models). A ZIP
+/// `*.part.xml` members are read, and its PDF, PNG and JPEG members, told by content, come as the parts' documents
+/// ([`PartsRead::files`]); the others are counted by their endings (EW-IMP-204 for `.e3d` 3D models). A ZIP
 /// container is EW-IMP-203, a length unit other than mm EW-IMP-205 (every length is converted to nm), a function
 /// definition the table does not map EW-IMP-202. A draft has the maker's name where the file has the record of its
 /// short code (an EDZ's `*.manufacturer.xml`, a `partsmanagement`'s `address`) and the number without that code; what
@@ -1590,8 +1582,9 @@ pub fn is_edz(bytes: &[u8]) -> bool {
 ///
 /// # Errors
 ///
-/// [`ImportError::LimitExceeded`] over a limit of `limits` or of the archive reader (the EDZ at most 32 MiB, a part file
-/// in it at most 4 MiB, 64 MiB unpacked; a parts XML or a part XML on its own has the input limit of `limits`);
+/// [`ImportError::LimitExceeded`] over a limit of `limits` or of the archive reader (the EDZ at most 128 MiB, a part
+/// file in it at most 4 MiB, 256 MiB unpacked, of a ZIP counting only what is read; a document above the limit of its
+/// format is left out, not refused; a parts XML or a part XML on its own has the input limit of `limits`);
 /// [`ImportError::Malformed`] for a damaged archive, XML that does not parse, a DOCTYPE, an archive without part data or
 /// a file of another kind; [`ImportError::Unsupported`] for an encrypted archive or a `length-unit` this reader does not
 /// know.
@@ -1617,19 +1610,23 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
     // The makers' names by their short codes in small letters.
     let mut makers: BTreeMap<String, String> = BTreeMap::new();
     // The members a part may name as its schematic macro are kept as long as the member limit allows (rule 3).
-    let mut ignored = 0usize;
+    // The members not read, by name; and the document members, for the parts to take.
+    let mut unread: Vec<String> = Vec::new();
+    let mut documents = (Vec::new(), Vec::new());
     let (members, format): (Vec<(String, String)>, &'static str) = if is_edz(bytes) {
-        let (files, skipped) = archive::read_matching(bytes, &|n, size| {
+        let read = archive::read_matching(bytes, archive::PART_CAPS, &|n, size| {
             part_file(n) || ((Macros::is_macro(n) || maker_file(n)) && size <= crate::MAX_FILE)
         })
         .map_err(|e| match e {
             crate::ReadError::Key(k) => refusal(&k),
             crate::ReadError::Refused(e) => e,
         })?;
+        documents = (read.documents, read.too_large);
+        let (files, skipped) = (read.files, read.skipped);
         let (files, kept): (Vec<_>, Vec<_>) = files.into_iter().partition(|(n, _)| part_file(n));
         let (records, kept): (Vec<_>, Vec<_>) = kept.into_iter().partition(|(n, _)| maker_file(n));
         macros.members = kept;
-        for (_, data) in &records {
+        for (name, data) in &records {
             // A record that does not read costs the maker's name, never the parts.
             let read = crate::text(data).is_ok_and(|text| {
                 let on = |item| {
@@ -1640,7 +1637,9 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
                 };
                 stream(&text, limits, on).is_ok()
             });
-            ignored += usize::from(!read);
+            if !read {
+                unread.push(name.clone());
+            }
         }
         macros.over = (skipped.iter())
             .filter(|n| Macros::is_macro(n))
@@ -1649,10 +1648,8 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
         if zip {
             notes.push(Code::imp(203), Severity::Info, EplanSay::EdzIsZip, None, None);
         }
-        let models = skipped
-            .iter()
-            .filter(|n| n.to_ascii_lowercase().ends_with(".e3d"))
-            .count();
+        let is_model = |n: &&String| n.to_ascii_lowercase().ends_with(".e3d");
+        let models = skipped.iter().filter(is_model).count();
         if models > 0 {
             notes.push(
                 Code::imp(204),
@@ -1662,7 +1659,7 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
                 None,
             );
         }
-        ignored += skipped.len() - models;
+        unread.extend(skipped.iter().filter(|n| !is_model(n)).cloned());
         if files.is_empty() {
             return Err(ImportError::malformed(RefuseSay::EplanNoPartData, None));
         }
@@ -1689,6 +1686,8 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
         format!("sha256:{sha}"),
     ];
     let mut drafts = Vec::new();
+    // What tells whose document a member is, one for each draft.
+    let mut named: Vec<documents::Named> = Vec::new();
     let mut management = false;
     for (name, text) in &members {
         let member = (!name.is_empty()).then_some(name.as_str());
@@ -1718,15 +1717,24 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
                 Item::Maker(code, name) => {
                     makers.insert(code.to_lowercase(), name);
                 }
-                Item::Part(a) => drafts.push(draft(
-                    &a,
-                    fndefs,
-                    &unit,
-                    &mut notes,
-                    member.unwrap_or(""),
-                    &sources,
-                    &mut macros,
-                )),
+                Item::Part(a) => {
+                    let member = member.unwrap_or("");
+                    drafts.push(draft(
+                        &a,
+                        fndefs,
+                        &unit,
+                        &mut notes,
+                        member,
+                        &sources,
+                        &mut macros,
+                    ));
+                    let values = a.attrs.values().chain(a.free.iter().map(|(_, v)| v));
+                    named.push(documents::Named::of(
+                        (a.line, member, a.attr("P_ARTICLE_PARTNR")),
+                        values.map(String::as_str),
+                        a.attr("P_ARTICLE_PICTUREFILE"),
+                    ));
+                }
             }
             Ok(())
         })?;
@@ -1753,20 +1761,12 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
     }
     // The members not read: those never kept and the macros kept that no part named; a macro named but above the
     // member limit is said by its part (EW-IMP-209).
-    let named = |m: &String| macros.named.contains(m);
-    let ignored = ignored - macros.over.iter().filter(|m| named(m)).count()
-        + macros.members.iter().filter(|(m, _)| !named(m)).count();
-    if ignored > 0 {
-        notes.push(
-            Code::DROPPED_BY_DESIGN,
-            Severity::Info,
-            EplanSay::EdzMembersIgnored {
-                count: ignored.into(),
-            },
-            None,
-            None,
-        );
-    }
+    let used = |m: &String| macros.named.contains(m);
+    unread.retain(|m| !used(m));
+    let unused = macros.members.iter().map(|(m, _)| m).filter(|m| !used(m));
+    unread.extend(unused.cloned());
+    let files = documents::attach(&mut drafts, &named, documents, &mut unread, &mut notes);
+    documents::not_read(&unread, &mut notes);
     let format = if format == "parts-xml" && !management {
         "part-xml"
     } else {
@@ -1775,6 +1775,7 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
     Ok(PartsRead {
         format,
         drafts,
+        files,
         entries: crate::with_not_listed(notes.entries, &notes.suppressed, input.name()),
         suppressed: notes.suppressed,
     })

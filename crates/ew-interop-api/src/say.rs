@@ -1562,9 +1562,13 @@ says! {
         PieceInUse { piece: Named, device: Named, what: Named, pin } = "part-piece-in-use",
         /// A pin of no piece stays in the project: something is attached to it.
         PinInUse { device: Named, what: Named, pin } = "part-pin-in-use",
+        /// A document file of the source stays out: a person removed it from the part.
+        DocumentStaysOut { file } = "part-document-stays-out",
+        /// A document file that changed under its name replaces the one the part had.
+        DocumentReplaced { file } = "part-document-replaced",
     }
 
-    /// The findings of the EPLAN imports (EW-IMP-201 to 211): the Data Portal parts files (EDZ, part XML) and the
+    /// The findings of the EPLAN imports (EW-IMP-201 to 212): the Data Portal parts files (EDZ, part XML) and the
     /// report spreadsheets. A designation or a name is the source's own.
     pub enum EplanSay {
         /// The Data Portal terms notice was shown before an EDZ import (EW-IMP-201).
@@ -1598,8 +1602,18 @@ says! {
         EdzIsZip = "eplan-edz-is-zip",
         /// 3D model files of an EDZ are ignored.
         EdzModelsIgnored { count } = "eplan-edz-models-ignored",
-        /// Other members of an EDZ are not read.
+        /// Files of an EDZ without a file ending are not read.
         EdzMembersIgnored { count } = "eplan-edz-members-ignored",
+        /// Other files of an EDZ are not read, counted by their endings (`list`: `4 .dwg, 2 .xml`).
+        EdzNotRead { list } = "eplan-edz-not-read",
+        /// The document files an EDZ holds for a part (EW-IMP-212).
+        PartDocuments { part, count } = "eplan-part-documents",
+        /// A document file of an EDZ that none of its parts names is left out.
+        DocumentUnnamed { file } = "eplan-document-unnamed",
+        /// A document file is above the size its format may have and is left out (EW-IMP-212).
+        DocumentTooLarge { file, size: Bytes, limit: Bytes } = "eplan-document-too-large",
+        /// Document files do not come into a project's copy of a part (EW-IMP-212).
+        DocumentsNotInProject { count } = "eplan-documents-not-in-project",
         /// Lengths in another unit are converted to nanometres.
         LengthUnitConverted { file_unit } = "eplan-length-unit-converted",
         /// A part has more pins than one part or one file may have.

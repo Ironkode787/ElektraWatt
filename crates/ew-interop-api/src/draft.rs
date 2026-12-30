@@ -1,9 +1,21 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! The part a source reader hands to the parts import.
+//! The part a source reader hands to the parts import, and the document files that come with it.
+
+use std::sync::Arc;
 
 use serde_json::{Map, Value};
+
+/// A document file a parts source brings (doc 07 §3.6): the name it has there, for the sentences that name it, and its
+/// bytes. The library keeps it by the hash of its bytes, never under this name.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct SourceFile {
+    /// The file's name without its folders, as the source has it: a text, never a path.
+    pub name: String,
+    /// The file's bytes.
+    pub bytes: Arc<[u8]>,
+}
 
 /// One part as a source reader gives it: what the source says, before the target decides who the manufacturer is, what
 /// the item ID is and whether the target holds the part already (`ew-import-catalog`'s `Placer`). The members of the

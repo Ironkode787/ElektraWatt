@@ -8,7 +8,8 @@
 
 use std::io::Read;
 
-use crate::{MAX_FILE, MAX_TOTAL, OVER_ENTRIES, OVER_MEMBER, OVER_RATIO, OVER_TOTAL};
+use crate::archive::Bound;
+use crate::{MAX_FILE, OVER_ENTRIES, OVER_MEMBER, OVER_RATIO, OVER_TOTAL};
 
 const INVALID: &str = "eplan-archive-invalid";
 const METHOD: &str = "eplan-archive-method";
@@ -18,7 +19,7 @@ pub(crate) const MAX_COUNT: u64 = 4096;
 /// The most coders of one folder.
 const MAX_CODERS: u64 = 4;
 /// The largest dictionary of a coder: the decoder allocates it whole (LZMA2) or up to the unpacked size (LZMA).
-const MAX_DICTIONARY: u64 = MAX_TOTAL;
+const MAX_DICTIONARY: u64 = 64 * 1024 * 1024;
 /// The most unpacked bytes per packed byte of a folder; a folder of at most 1 KiB is exempt.
 pub(crate) const RATIO: u64 = 200;
 
@@ -204,7 +205,7 @@ fn folder<'a>(r: &mut Bytes<'a>) -> Result<Folder<'a>, String> {
 }
 
 /// A StreamsInfo; `max_unpack` bounds each declared unpacked size, `input` is the whole archive.
-fn streams<'a>(r: &mut Bytes<'a>, max_unpack: u64, input: usize) -> Result<Streams<'a>, String> {
+fn streams<'a>(r: &mut Bytes<'a>, max_unpack: Bound, input: usize) -> Result<Streams<'a>, String> {
     let mut s = Streams::default();
     let mut id = r.byte()?;
     if id == PACK_INFO {
@@ -243,13 +244,8 @@ fn streams<'a>(r: &mut Bytes<'a>, max_unpack: u64, input: usize) -> Result<Strea
         for f in &mut s.folders {
             for _ in 0..f.coders.len() {
                 let size = r.number()?;
-                if size > max_unpack {
-                    return Err(if max_unpack == MAX_FILE {
-                        OVER_MEMBER
-                    } else {
-                        OVER_TOTAL
-                    }
-                    .into());
+                if size > max_unpack.most {
+                    return Err(max_unpack.key.into());
                 }
                 f.sizes.push(size);
             }
@@ -331,17 +327,17 @@ fn streams<'a>(r: &mut Bytes<'a>, max_unpack: u64, input: usize) -> Result<Strea
 }
 
 /// A plain Header: archive properties, the main streams and the files' count, each bounded.
-fn header(r: &mut Bytes<'_>, input: usize) -> Result<(), String> {
+fn header(r: &mut Bytes<'_>, unpacked: Bound, input: usize) -> Result<(), String> {
     let mut id = r.byte()?;
     if id == ARCHIVE_PROPERTIES {
         r.skip_properties()?;
         id = r.byte()?;
     }
     if id == MAIN_STREAMS_INFO {
-        let s = streams(r, MAX_TOTAL, input)?;
+        let s = streams(r, unpacked, input)?;
         let total = s.folders.iter().try_fold(0u64, |a, f| a.checked_add(f.unpack()));
-        if total.is_none_or(|t| t > MAX_TOTAL) {
-            return Err(OVER_TOTAL.into());
+        if total.is_none_or(|t| t > unpacked.most) {
+            return Err(unpacked.key.into());
         }
         id = r.byte()?;
     }
@@ -402,8 +398,8 @@ fn decode(s: &Streams<'_>, bytes: &[u8]) -> Result<Vec<u8>, String> {
 /// `eplan-archive-invalid` for a damaged or inconsistent header, `eplan-archive-method` for a method other than
 /// copy, LZMA and LZMA2 (encryption included) or more coders than four, an `eplan-limit-…` key for a count, size,
 /// dictionary or ratio over
-/// its bound.
-pub(crate) fn check(bytes: &[u8]) -> Result<(), String> {
+/// its bound; `unpacked` bounds what the whole archive unpacks to.
+pub(crate) fn check(bytes: &[u8], unpacked: Bound) -> Result<(), String> {
     let start = bytes.get(8..SIGNATURE).ok_or(INVALID)?;
     let mut r = Bytes { b: start, at: 0 };
     if bytes[6] != 0 || r.u32()? != crc32fast::hash(&start[4..]) {
@@ -429,15 +425,19 @@ pub(crate) fn check(bytes: &[u8]) -> Result<(), String> {
     }
     let mut r = Bytes { b: next, at: 0 };
     match r.byte()? {
-        HEADER => header(&mut r, bytes.len()),
+        HEADER => header(&mut r, unpacked, bytes.len()),
         ENCODED_HEADER => {
-            let s = streams(&mut r, MAX_FILE, bytes.len())?;
+            let member = Bound {
+                most: MAX_FILE,
+                key: OVER_MEMBER,
+            };
+            let s = streams(&mut r, member, bytes.len())?;
             let decoded = decode(&s, bytes)?;
             let mut r = Bytes { b: &decoded, at: 0 };
             if r.byte()? != HEADER {
                 return Err(INVALID.into());
             }
-            header(&mut r, bytes.len())
+            header(&mut r, unpacked, bytes.len())
         }
         _ => Err(INVALID.into()),
     }

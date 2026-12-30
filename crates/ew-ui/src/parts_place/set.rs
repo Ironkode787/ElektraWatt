@@ -8,7 +8,7 @@
 use egui::{RichText, ScrollArea, Sense, Ui, UiBuilder, pos2, vec2};
 use ew_viewmodel::ew_api::parts_set::{SetRow, SetStatus};
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::parts::{project_stays, row_chip, row_reason, row_sentence};
+use ew_viewmodel::shell::parts::{file_lines, project_stays, row_chip, row_reason, row_sentence};
 use ew_viewmodel::shell::parts_place_state::{ImportSet, PartsPlace};
 use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::{count_key, key, strings};
@@ -329,6 +329,7 @@ fn what_was_read(ui: &mut Ui, shown: &ImportSet) {
     let rows = shown.set.iter().flat_map(|s| &s.rows);
     let lines: Vec<(bool, String)> = (project_stays(shown).into_iter().map(|l| (false, l)))
         .chain(rows.filter_map(|r| row_sentence(r).map(|l| (matches!(r.status, SetStatus::Refused(_)), l))))
+        .chain(file_lines(shown).into_iter().map(|l| (false, l)))
         .chain((shown.set.iter()).filter_map(|s| Some((false, s.not_listed_said(strings::rule_language())?))))
         .collect();
     if lines.is_empty() {

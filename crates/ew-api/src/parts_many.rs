@@ -493,5 +493,16 @@ pub fn table_columns(sheets: &[PartSheet]) -> Vec<(String, Vec<String>)> {
             None => out.push((member, texts)),
         }
     }
+    let addresses: Vec<String> = sheets
+        .iter()
+        .map(|s| {
+            crate::parts_set::datasheet_address(&s.original.documents)
+                .unwrap_or_default()
+                .to_owned()
+        })
+        .collect();
+    if addresses.iter().any(|a| !a.is_empty()) {
+        out.push((crate::parts_set::DATASHEET.to_owned(), addresses));
+    }
     out
 }

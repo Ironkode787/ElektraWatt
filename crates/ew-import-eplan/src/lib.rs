@@ -12,6 +12,7 @@
 #![forbid(unsafe_code)]
 
 mod archive;
+mod documents;
 mod macro_fns;
 mod parts;
 mod pxf;
@@ -39,6 +40,10 @@ pub const MAX_INPUT: u64 = 32 * 1024 * 1024;
 pub const MAX_FILE: u64 = 4 * 1024 * 1024;
 /// Maximum total unpacked archive bytes.
 pub const MAX_TOTAL: u64 = 64 * 1024 * 1024;
+/// Maximum EDZ of a parts import, which brings the part's documents (doc 14 §11).
+pub const MAX_EDZ: u64 = 128 * 1024 * 1024;
+/// Maximum total unpacked bytes of an EDZ of a parts import: of a ZIP what it reads, of a 7-Zip all it holds.
+pub const MAX_EDZ_UNPACKED: u64 = 256 * 1024 * 1024;
 
 /// The most findings one read lists (doc 14 §11 "Report volume").
 pub(crate) const MAX_ENTRIES: usize = 1_000;
@@ -69,6 +74,8 @@ pub(crate) fn with_not_listed(
 pub(crate) const OVER_INPUT: &str = "eplan-limit-input";
 pub(crate) const OVER_MEMBER: &str = "eplan-limit-member";
 pub(crate) const OVER_TOTAL: &str = "eplan-limit-total";
+pub(crate) const OVER_EDZ: &str = "eplan-limit-edz";
+pub(crate) const OVER_EDZ_UNPACKED: &str = "eplan-limit-edz-total";
 pub(crate) const OVER_FILES: &str = "eplan-limit-files";
 pub(crate) const OVER_RATIO: &str = "eplan-limit-ratio";
 pub(crate) const OVER_ENTRIES: &str = "eplan-limit-entries";
@@ -120,6 +127,8 @@ pub fn limit_of(key: &str) -> Option<(ew_interop_api::LimitWhat, u64)> {
         OVER_INPUT => (W::FileSize, MAX_INPUT),
         OVER_MEMBER => (W::ArchiveEntrySize, MAX_FILE),
         OVER_TOTAL => (W::ExpandedArchiveSize, MAX_TOTAL),
+        OVER_EDZ => (W::FileSize, MAX_EDZ),
+        OVER_EDZ_UNPACKED => (W::ExpandedArchiveSize, MAX_EDZ_UNPACKED),
         OVER_FILES => (W::CollectionSize, MAX_TOTAL),
         OVER_RATIO => (W::ArchiveEntryExpansionRatio, seven::RATIO),
         OVER_ENTRIES => (W::ArchiveEntryCount, seven::MAX_COUNT),

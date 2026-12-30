@@ -17,7 +17,10 @@ use ew_ids::{Uuid, v5};
 use ew_import_catalog::Over;
 use ew_interop_api::{Datum, Named, PartSay, Say};
 use ew_mltext::MlText;
-use ew_schema::{ContactKind, CpData, FnDef, Kind, LibCopy, LibDocument, LibRef, MechData, Part, PartKind};
+use ew_schema::{
+    AsRead, AsReadDocument, ContactKind, CpData, FnDef, Kind, LibCopy, LibDocument, LibRef, MechData, Part,
+    PartKind,
+};
 
 pub use ew_derive::part_lay::{UsedPin, Word, used_pins};
 
@@ -255,12 +258,21 @@ fn of_file(held: &Part, new: &Part, laid: &mut Laid, defs: part_lay::Defs<'_>) -
         out.mech = Some(m);
     }
     out.extra.extend(new.extra.clone());
+    let documents = lay_documents(new, &mut out, laid);
     // A file that brings nothing is no source of the part, and the part remembers nothing of it: it is the same.
     out.as_read = held.as_read.clone();
     if out == *held {
         return out;
     }
     out.as_read = laid.part().as_read.clone();
+    if let Some(read) = &mut out.as_read {
+        read.documents = documents;
+    } else if !documents.is_empty() {
+        out.as_read = Some(AsRead {
+            documents,
+            ..AsRead::default()
+        });
+    }
     for s in &new.meta.sources {
         if !out.meta.sources.contains(s) {
             out.meta.sources.push(s.clone());
@@ -272,6 +284,55 @@ fn of_file(held: &Part, new: &Part, laid: &mut Laid, defs: part_lay::Defs<'_>) -
     }
     out.meta.foreign_terms |= new.meta.foreign_terms;
     out
+}
+
+/// The document files of the file's part `new` laid over `out`, the part as laid so far (doc 14 §5.2.3), and what the
+/// part remembers of them then. A new one comes in; one a person removed stays out; one that changed under its name
+/// replaces the one read, the title and the kind as they are. What a person added is not touched.
+fn lay_documents(new: &Part, out: &mut Part, laid: &mut Laid) -> Vec<AsReadDocument> {
+    let mut memory = out
+        .as_read
+        .as_ref()
+        .map_or_else(Vec::new, |r| r.documents.clone());
+    let read = new.as_read.as_ref().map_or(&[][..], |r| &r.documents);
+    let brought = |sha256| {
+        new.documents
+            .iter()
+            .any(|d| d.file.is_some_and(|f| f.sha256 == sha256))
+    };
+    for document in &new.documents {
+        let Some(file) = document.file else {
+            continue;
+        };
+        let name = (read.iter().find(|r| r.sha256 == file.sha256))
+            .map_or_else(|| document.title.clone(), |r| r.name.clone());
+        let remembered = AsReadDocument {
+            name: name.clone(),
+            sha256: file.sha256,
+            extra: Default::default(),
+        };
+        let known = memory.iter().any(|r| r.sha256 == file.sha256);
+        if (out.documents.iter()).any(|d| d.file.is_some_and(|f| f.sha256 == file.sha256)) {
+            if !known {
+                memory.push(remembered);
+            }
+        } else if known {
+            laid.push(LayLine::DocumentStaysOut(name));
+        } else if let Some(was) = (memory.iter_mut()).find(|r| r.name == name && !brought(r.sha256)) {
+            let old = std::mem::replace(was, remembered).sha256;
+            match (out.documents.iter_mut()).find(|d| d.file.is_some_and(|f| f.sha256 == old)) {
+                Some(held) => {
+                    held.file = Some(file);
+                    laid.push(LayLine::DocumentReplaced(name));
+                }
+                None => laid.push(LayLine::DocumentStaysOut(name)),
+            }
+        } else {
+            out.documents.push(document.clone());
+            memory.push(remembered);
+        }
+    }
+    memory
 }
 
 /// What a lay over a project's copy says ([`Session::put_over`]), one sentence each.
@@ -383,6 +444,12 @@ fn say(line: &LayLine, functions: &Functions, at: Option<PinWords<'_>>) -> Say {
         },
         LayLine::StaysOut(p) => PartSay::PieceStaysOut { theirs: piece(p) },
         LayLine::PinStaysOut(name) => PartSay::PinStaysOut { pin: pin(name) },
+        LayLine::DocumentStaysOut(name) => PartSay::DocumentStaysOut {
+            file: Datum::from_file(name.as_str()),
+        },
+        LayLine::DocumentReplaced(name) => PartSay::DocumentReplaced {
+            file: Datum::from_file(name.as_str()),
+        },
         LayLine::InUse { piece: p, used } => {
             let (device, what) = at.map_or_else(|| (Text::bare(""), Text::bare("")), |at| at(used));
             let (device, what, pin) = (named(&device), named(&what), pin(&used.name));

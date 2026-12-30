@@ -744,6 +744,7 @@ part-member-in-group = { $p0 } ▸ { $p1 }
 part-member-like-sheet = Werkt als, Zelfde als, Gelijk aan, Gebaseerd op
 part-member-like = Gebaseerd op (artikelnummer)
     .was = Zoals (het nummer van een artikel waar het mee begint)
+part-member-datasheet-url = Datasheet (webadres)
 part-member-tech-data = Technische gegevens: { $p0 }
 part-member-free-prop = Vrije eigenschap: { $p0 }
 part-member-description-lang = { $p0 }, { $p1 }

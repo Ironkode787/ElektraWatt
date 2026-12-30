@@ -242,6 +242,20 @@ impl fmt::Display for AssetError {
 
 impl std::error::Error for AssetError {}
 
+/// The part-document format (PNG, JPEG, PDF) that bytes begin as, told by their first eight: what a reader of an
+/// archive asks before it has the whole member. Whether the whole file is one is [`sniff`]'s word.
+pub fn document_magic(bytes: &[u8]) -> Option<AssetFormat> {
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some(AssetFormat::Png)
+    } else if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+        Some(AssetFormat::Jpeg)
+    } else if bytes.starts_with(b"%PDF-") {
+        Some(AssetFormat::Pdf)
+    } else {
+        None
+    }
+}
+
 /// The format and intrinsic size of asset bytes, after the size limits (doc 05 §13.3). The pixel
 /// limit of a raster image is [`pixel_limit`]'s, which only the gates that bring an image in apply.
 ///
@@ -249,11 +263,12 @@ impl std::error::Error for AssetError {}
 ///
 /// [`AssetError`] for bytes of no known format, over a limit, or with a damaged raster header.
 pub fn sniff(bytes: &[u8]) -> Result<(AssetFormat, Option<(u32, u32)>), AssetError> {
-    let (format, size) = if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+    let document = document_magic(bytes);
+    let (format, size) = if document == Some(AssetFormat::Png) {
         (AssetFormat::Png, Some(png_size(bytes)?))
-    } else if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+    } else if document == Some(AssetFormat::Jpeg) {
         (AssetFormat::Jpeg, Some(jpeg_size(bytes)?))
-    } else if bytes.starts_with(b"%PDF-") {
+    } else if document == Some(AssetFormat::Pdf) {
         (AssetFormat::Pdf, None)
     } else if is_dxf(bytes) {
         (AssetFormat::Dxf, None)

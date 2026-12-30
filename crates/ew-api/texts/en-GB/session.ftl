@@ -670,6 +670,7 @@ error-cable-section-pe = A cable with one core cannot also have a protective con
 error-cable-section-no-csa = The cores have no cross-section. Type it in mm², such as 1.5, or type a size such as AWG20 or 250 kcmil.
 # A parts table's row: $p0 the count of its cores, $p1 the member that gives their size ("Cable ▸ Cross-section").
 error-cable-row-no-size = { $p0 } cores need a size. Enter it in the column for { $p1 }, or enter a cable that has a size under Based on.
+error-datasheet-not-web = a web address starts with http:// or https:// and has no spaces
 error-cable-section-csa = “{ $p0 }” is not a cross-section. Type it in mm², such as 1.5, or type a size such as AWG20 or 250 kcmil.
 error-cable-section-core = Core { $p0 } needs its own name (“{ $p1 }”), such as 1 or BN
 error-cable-section-colour = Core { $p0 }: “{ $p1 }” is not a colour code. Type one such as BK, BN or GNYE, or leave it empty.

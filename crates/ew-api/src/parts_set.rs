@@ -17,7 +17,7 @@ use ew_ids::Uuid;
 use ew_import_catalog::{Build, Built, MapError, Member, RowRefusal, RowStatus};
 use ew_interop_api::{CatalogSay, Datum, PartMember, Say};
 use ew_mltext::LangTag;
-use ew_schema::{Kind, LibCopy, LibDocument, Manufacturer, Part};
+use ew_schema::{DocumentKind, Kind, LibCopy, LibDocument, Manufacturer, Part, PartDocument};
 use serde_json::{Map, Value};
 
 use crate::catalog::{
@@ -42,6 +42,17 @@ pub const CABLE_CORES: [&str; 2] = ["cable.cores", "cable.csa"];
 /// The cable's outer diameter, whose one home on the sheet is its Cores form.
 pub(crate) const OUTER_DIAMETER: &str = "sections.cable.outer_diameter";
 
+/// The column of the web address of a part's datasheet (doc 07 §3.6), which is no field of the sheet. A path to a
+/// file is no address, and is not followed: a table from outside would choose what is read from the person's disk.
+pub const DATASHEET: &str = "datasheet";
+
+/// The web address of the datasheet of `documents`, which the column [`DATASHEET`] reads and writes.
+pub(crate) fn datasheet_address(documents: &[PartDocument]) -> Option<&str> {
+    (documents.iter())
+        .filter(|d| d.kind == DocumentKind::Datasheet)
+        .find_map(|d| d.url.as_deref())
+}
+
 /// The fields a column of a table goes to (doc 07 §3.6), in the declaration's order: every field of a part that is one
 /// value typed or chosen (the maker included), the sizes several kinds share once as [`SHARED_SIZES`], and the named
 /// technical values as `tech_data.<key>`. A reference to another part (a cabinet's plate) is chosen in the place, not
@@ -65,6 +76,7 @@ pub fn field_columns() -> Vec<&'static str> {
             out.extend(CABLE_CORES);
         }
     }
+    out.push(DATASHEET);
     out
 }
 
@@ -354,6 +366,17 @@ impl PartsSet {
                         .is_none_or(|l| l.line.is_none() && l.member.is_none())
             })
             .map(|e| crate::import::said(&e.say, lang))
+    }
+
+    /// What an EPLAN file's read leaves out of the file as a whole, a sentence of `lang` each: a document no part of it
+    /// names, and the files it does not read.
+    pub fn file_said(&self, lang: &str) -> Vec<String> {
+        (self.import.report.entries.iter())
+            .filter(|_| matches!(self.source, SetSource::Eplan { .. }))
+            .filter(|e| e.code == crate::import::Code::DROPPED_BY_DESIGN)
+            .filter(|e| e.location.as_ref().is_none_or(|l| l.line.is_none()))
+            .map(|e| crate::import::said(&e.say, lang))
+            .collect()
     }
 
     /// That rows above the column names were not read, in a sentence of `lang`; `None` where the names head the file.
@@ -696,7 +719,7 @@ impl Session {
         for (m, text) in texts {
             let field = match m {
                 Member::Field(f) if f == "kind" => continue,
-                Member::Field(f) if CABLE_CORES.contains(&f.as_str()) => continue,
+                Member::Field(f) if CABLE_CORES.contains(&f.as_str()) || f == DATASHEET => continue,
                 // A cable's outer diameter is typed into its Cores form.
                 Member::Field(f) if cable && f == OUTER_DIAMETER => "cable.diameter".to_owned(),
                 // A held part keeps its maker and its number: they are what found it.
@@ -781,6 +804,34 @@ impl Session {
             })
             .collect();
         part.description = self.described(&part.description, sheet.new, &described);
+        // The datasheet's web address: of the part's datasheet by address where it has one, else a new one.
+        let datasheet = Member::field(DATASHEET);
+        if let Some(url) = (texts.get(&datasheet))
+            .map(|t| t.trim())
+            .filter(|t| !t.is_empty())
+        {
+            if !ew_schema::is_web_address(url) {
+                return Err(refused(
+                    &datasheet,
+                    PartDraftError::Field(DraftMessage {
+                        field: DATASHEET.to_owned(),
+                        text: text!("error-datasheet-not-web"),
+                    }),
+                ));
+            }
+            let held =
+                (part.documents.iter_mut()).find(|d| d.kind == DocumentKind::Datasheet && d.url.is_some());
+            match held {
+                Some(d) => d.url = Some(url.to_owned()),
+                None => part.documents.push(PartDocument {
+                    title: "Datasheet".to_owned(),
+                    kind: DocumentKind::Datasheet,
+                    file: None,
+                    url: Some(url.to_owned()),
+                    extra: Default::default(),
+                }),
+            }
+        }
         let mut json = serde_json::to_value(&part).expect("a part has a JSON form");
         // A new cable a row gives no cores has none: the form's three cores are the window's start, not the row's.
         if cable
@@ -1248,8 +1299,7 @@ impl Session {
             .collect();
         let (new, changed, ..) = fresh.counts();
         if !docs.is_empty() {
-            self.libraries_mut()
-                .write(lib, &docs)
+            crate::catalog::write_parts(self.libraries_mut(), lib, &docs, &import.files)
                 .map_err(|e| SetSaveError::Catalog(CatalogError::Library(e)))?;
         }
         Ok((new, changed))

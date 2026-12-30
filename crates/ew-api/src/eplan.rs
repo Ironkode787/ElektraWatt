@@ -232,6 +232,7 @@ pub fn parts_import(
         placer.place(draft);
     }
     let mut import = placer.finish();
+    import.files = read.files;
     // A sensor whose part, as laid, has its electrical piece has nothing left to choose (EW-IMP-210).
     let chosen: Vec<u32> = (import.rows.iter())
         .filter(|r| {
@@ -573,8 +574,29 @@ impl Session {
                 continue;
             };
             matched.push((number.clone(), held.id.as_uuid()));
-            let new = import.read.get(&new.item_id.as_uuid()).unwrap_or(&new.item);
-            let (item, said) = self.put_over(&q, held, new, (Word::File, &[]));
+            let mut new = import
+                .read
+                .get(&new.item_id.as_uuid())
+                .unwrap_or(&new.item)
+                .clone();
+            // A project takes no document file from an import (doc 07 §3.6): the library's part brings them.
+            let mut not_brought = 0usize;
+            new.documents.retain(|d| {
+                let Some(file) = d.file else {
+                    return true;
+                };
+                let held_has =
+                    (held.item.documents.iter()).any(|h| h.file.is_some_and(|f| f.sha256 == file.sha256));
+                not_brought += usize::from(!held_has);
+                false
+            });
+            let (item, mut said) = self.put_over(&q, held, &new, (Word::File, &[]));
+            if not_brought > 0 {
+                let say = ew_interop_api::EplanSay::DocumentsNotInProject {
+                    count: not_brought.into(),
+                };
+                said.stays.push(ew_checks::rules::imp::import_text(&say.into()));
+            }
             if item == held.item {
                 stays.extend((!said.stays.is_empty()).then_some((number, said.stays)));
                 continue;

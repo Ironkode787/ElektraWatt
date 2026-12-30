@@ -6,12 +6,60 @@
 use std::collections::BTreeSet;
 use std::io::{Cursor, Read};
 
+use ew_interop_api::ew_schema::{AssetFormat, document_magic};
 use ew_interop_api::{ArchiveNameWhy, Datum, ImportError, RefuseSay};
 
 use crate::seven::{MAX_COUNT, RATIO};
 use crate::{
-    MAX_FILE, MAX_INPUT, MAX_TOTAL, OVER_ENTRIES, OVER_INPUT, OVER_MEMBER, OVER_RATIO, OVER_TOTAL, ReadError,
+    MAX_EDZ, MAX_EDZ_UNPACKED, MAX_FILE, MAX_INPUT, MAX_TOTAL, OVER_EDZ, OVER_EDZ_UNPACKED, OVER_ENTRIES,
+    OVER_INPUT, OVER_MEMBER, OVER_RATIO, OVER_TOTAL, ReadError,
 };
+
+/// A bound of a read and the key of its refusal ([`crate::limit_of`]).
+#[derive(Clone, Copy)]
+pub(crate) struct Bound {
+    pub(crate) most: u64,
+    pub(crate) key: &'static str,
+}
+
+/// What a read of an archive takes: the archive itself, its members unpacked in all, and whether the members that are
+/// documents by their content (PDF, PNG, JPEG) are read, each within the limit of its format. With documents a ZIP
+/// counts into the total only what is read.
+#[derive(Clone, Copy)]
+pub(crate) struct Caps {
+    pub(crate) archive: Bound,
+    pub(crate) unpacked: Bound,
+    pub(crate) documents: bool,
+}
+
+/// The read of a symbol import.
+pub(crate) const SYMBOL_CAPS: Caps = Caps {
+    archive: Bound {
+        most: MAX_INPUT,
+        key: OVER_INPUT,
+    },
+    unpacked: Bound {
+        most: MAX_TOTAL,
+        key: OVER_TOTAL,
+    },
+    documents: false,
+};
+
+/// The read of a parts import (doc 07 §3.6).
+pub(crate) const PART_CAPS: Caps = Caps {
+    archive: Bound {
+        most: MAX_EDZ,
+        key: OVER_EDZ,
+    },
+    unpacked: Bound {
+        most: MAX_EDZ_UNPACKED,
+        key: OVER_EDZ_UNPACKED,
+    },
+    documents: true,
+};
+
+/// The most bytes that tell a document by its first ones.
+const HEAD: u64 = 8;
 
 /// The name of a member with `/` for its separator, or the refusal that names it and why it is no path the reader takes.
 pub(crate) fn safe_name(name: &str) -> Result<String, ReadError> {
@@ -54,38 +102,52 @@ fn entry_refused(say: RefuseSay) -> ReadError {
     ReadError::Refused(ImportError::malformed(say, None))
 }
 
-/// The members read (name and bytes) and the names of those left unread.
-pub(crate) type Members = (Vec<(String, Vec<u8>)>, Vec<String>);
-
-pub(crate) fn read(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, ReadError> {
-    read_matching(bytes, &|_, _| true).map(|(files, _)| files)
+/// What a read of an archive gives: the members kept by their names and the documents by their content (name and
+/// bytes), the documents above the limit of their format (name, format and size), and the names of those left unread.
+#[derive(Default)]
+pub(crate) struct Members {
+    pub(crate) files: Vec<(String, Vec<u8>)>,
+    pub(crate) documents: Vec<(String, Vec<u8>)>,
+    pub(crate) too_large: Vec<(String, AssetFormat, u64)>,
+    pub(crate) skipped: Vec<String>,
 }
 
-/// The members `keep` names by name and size, and the names of the others, which are counted into the total and the
-/// ratio but never opened: a member above [`MAX_FILE`] that nobody reads (a 3D model, a picture) does not refuse the
-/// archive.
-pub(crate) fn read_matching(bytes: &[u8], keep: &dyn Fn(&str, u64) -> bool) -> Result<Members, ReadError> {
-    if bytes.len() as u64 > MAX_INPUT {
-        return Err(OVER_INPUT.into());
+pub(crate) fn read(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, ReadError> {
+    read_matching(bytes, SYMBOL_CAPS, &|_, _| true).map(|m| m.files)
+}
+
+/// The members `keep` names by name and size, the documents where `caps` reads them, and the names of the others, which
+/// are counted into the ratio but never opened (but for their first bytes, which tell a document): a member above
+/// [`MAX_FILE`] that nobody reads (a 3D model) does not refuse the archive.
+pub(crate) fn read_matching(
+    bytes: &[u8],
+    caps: Caps,
+    keep: &dyn Fn(&str, u64) -> bool,
+) -> Result<Members, ReadError> {
+    if bytes.len() as u64 > caps.archive.most {
+        return Err(caps.archive.key.into());
     }
     if bytes.starts_with(b"PK") {
-        return zip(bytes, keep);
+        return zip(bytes, caps, keep);
     }
     use sevenz_rust2::{ArchiveReader, Password};
-    crate::seven::check(bytes)?;
+    crate::seven::check(bytes, caps.unpacked)?;
     let mut reader = ArchiveReader::new(Cursor::new(bytes), Password::empty())
         .map_err(|_| "eplan-archive-invalid".to_owned())?;
     reader.set_thread_count(1);
     let mut decoded = 0u64;
     for block in &reader.archive().blocks {
-        decoded = decoded.checked_add(block.get_unpack_size()).ok_or(OVER_TOTAL)?;
-        if decoded > MAX_TOTAL
+        let most = caps.unpacked.most;
+        decoded = decoded
+            .checked_add(block.get_unpack_size())
+            .ok_or(caps.unpacked.key)?;
+        if decoded > most
             || block
                 .coders
                 .iter()
-                .any(|c| block.get_unpack_size_for_coder(c) > MAX_TOTAL)
+                .any(|c| block.get_unpack_size_for_coder(c) > most)
         {
-            return Err(OVER_TOTAL.into());
+            return Err(caps.unpacked.key.into());
         }
     }
     let mut total = 0u64;
@@ -102,35 +164,67 @@ pub(crate) fn read_matching(bytes: &[u8], keep: &dyn Fn(&str, u64) -> bool) -> R
         if !names.insert(name.to_ascii_lowercase()) {
             return Err(twice(&name));
         }
-        total = total.checked_add(file.size).ok_or(OVER_TOTAL)?;
+        total = total.checked_add(file.size).ok_or(caps.unpacked.key)?;
         if file.size > MAX_FILE && keep(&name, file.size) {
             return Err(OVER_MEMBER.into());
         }
-        if total > MAX_TOTAL {
-            return Err(OVER_TOTAL.into());
+        if total > caps.unpacked.most {
+            return Err(caps.unpacked.key.into());
         }
     }
     if total > (bytes.len() as u64).saturating_mul(RATIO) {
         return Err(OVER_RATIO.into());
     }
-    let mut files = Vec::new();
-    let mut skipped = Vec::new();
+    let mut out = Members::default();
     reader
         .for_each_entries(|entry, stream| {
-            if !entry.is_directory && !keep(&entry.name.replace('\\', "/"), entry.size) {
-                skipped.push(entry.name.replace('\\', "/"));
-            } else if !entry.is_directory {
-                let mut data = Vec::new();
-                stream.take(MAX_FILE + 1).read_to_end(&mut data)?;
-                if data.len() as u64 != entry.size || data.len() as u64 > MAX_FILE {
-                    return Err(sevenz_rust2::Error::Other("entry size mismatch".into()));
+            if entry.is_directory {
+                return Ok(true);
+            }
+            let name = entry.name.replace('\\', "/");
+            let mut data = Vec::new();
+            if caps.documents {
+                Read::take(&mut *stream, HEAD).read_to_end(&mut data)?;
+            }
+            // A member is what its first bytes say it is; a name makes a document of nothing.
+            let document = document_magic(&data);
+            let most = match document {
+                Some(format) if entry.size > format.max_bytes() as u64 => {
+                    out.too_large.push((name, format, entry.size));
+                    return Ok(true);
                 }
-                files.push((entry.name.replace('\\', "/"), data));
+                Some(format) => format.max_bytes() as u64,
+                None if keep(&name, entry.size) => MAX_FILE,
+                None => {
+                    out.skipped.push(name);
+                    return Ok(true);
+                }
+            };
+            // The bytes are counted, whatever the header said.
+            Read::take(&mut *stream, (most + 1).saturating_sub(data.len() as u64)).read_to_end(&mut data)?;
+            if data.len() as u64 != entry.size || data.len() as u64 > most {
+                return Err(sevenz_rust2::Error::Other("entry size mismatch".into()));
+            }
+            match document {
+                Some(_) => out.documents.push((name, data)),
+                None => out.files.push((name, data)),
             }
             Ok(true)
         })
         .map_err(|_| "eplan-archive-invalid".to_owned())?;
-    Ok((files, skipped))
+    Ok(out)
+}
+
+/// The first bytes of a ZIP member's `data`: a stored one's own, a deflated one's by unpacking that many.
+fn head(data: &[u8], method: usize) -> Vec<u8> {
+    if method == 0 {
+        return data[..data.len().min(HEAD as usize)].to_vec();
+    }
+    match miniz_oxide::inflate::decompress_to_vec_with_limit(data, HEAD as usize) {
+        Ok(head) => head,
+        Err(e) if e.status == miniz_oxide::inflate::TINFLStatus::HasMoreOutput => e.output,
+        Err(_) => Vec::new(),
+    }
 }
 
 fn u16_at(b: &[u8], at: usize) -> Result<usize, String> {
@@ -151,7 +245,7 @@ fn u32_at(b: &[u8], at: usize) -> Result<usize, String> {
 }
 
 /// Stored and raw-deflate ZIP, including ordinary comments and data descriptors. ZIP64/encryption refused.
-fn zip(b: &[u8], keep: &dyn Fn(&str, u64) -> bool) -> Result<Members, ReadError> {
+fn zip(b: &[u8], caps: Caps, keep: &dyn Fn(&str, u64) -> bool) -> Result<Members, ReadError> {
     let end = (b.len().saturating_sub(65557)..b.len().saturating_sub(21))
         .rev()
         .find(|&i| {
@@ -174,8 +268,7 @@ fn zip(b: &[u8], keep: &dyn Fn(&str, u64) -> bool) -> Result<Members, ReadError>
     let mut at = start;
     let mut total = 0u64;
     let mut names = BTreeSet::new();
-    let mut result = Vec::new();
-    let mut skipped = Vec::new();
+    let mut out = Members::default();
     let mut ranges = Vec::new();
     for _ in 0..count {
         if b.get(at..at + 4) != Some(b"PK\x01\x02") {
@@ -206,13 +299,16 @@ fn zip(b: &[u8], keep: &dyn Fn(&str, u64) -> bool) -> Result<Members, ReadError>
         if !names.insert(name.to_ascii_lowercase()) {
             return Err(twice(&name));
         }
-        total = total.checked_add(size as u64).ok_or(OVER_TOTAL)?;
         let wanted = keep(&name, size as u64);
         if size as u64 > MAX_FILE && wanted {
             return Err(OVER_MEMBER.into());
         }
-        if total > MAX_TOTAL {
-            return Err(OVER_TOTAL.into());
+        // A read without documents counts every member; one with them counts what it reads, below.
+        if !caps.documents {
+            total = total.checked_add(size as u64).ok_or(caps.unpacked.key)?;
+            if total > caps.unpacked.most {
+                return Err(caps.unpacked.key.into());
+            }
         }
         if size as u64 > (compressed as u64).saturating_mul(RATIO).max(1024) {
             return Err(OVER_RATIO.into());
@@ -244,12 +340,35 @@ fn zip(b: &[u8], keep: &dyn Fn(&str, u64) -> bool) -> Result<Members, ReadError>
             return Err("eplan-archive-invalid".into());
         }
         ranges.push((local, data_end));
-        if !wanted {
-            skipped.push(name);
-            continue;
-        }
         let data = b.get(data_start..data_end).ok_or("eplan-archive-invalid")?;
+        let first = if caps.documents {
+            head(data, method)
+        } else {
+            Vec::new()
+        };
+        let document = document_magic(&first);
+        match document {
+            Some(format) if size > format.max_bytes() => {
+                out.too_large.push((name, format, size as u64));
+                continue;
+            }
+            None if !wanted => {
+                out.skipped.push(name);
+                continue;
+            }
+            _ => {}
+        }
+        if caps.documents {
+            total = total.checked_add(size as u64).ok_or(caps.unpacked.key)?;
+            if total > caps.unpacked.most {
+                return Err(caps.unpacked.key.into());
+            }
+        }
+        // The bytes are counted, whatever the header says: a stored member is its size, a deflated one stops at it.
         let data = if method == 0 {
+            if data.len() != size {
+                return Err("eplan-archive-invalid".into());
+            }
             data.to_vec()
         } else {
             miniz_oxide::inflate::decompress_to_vec_with_limit(data, size)
@@ -258,10 +377,48 @@ fn zip(b: &[u8], keep: &dyn Fn(&str, u64) -> bool) -> Result<Members, ReadError>
         if data.len() != size || crc32fast::hash(&data) != crc {
             return Err("eplan-archive-invalid".into());
         }
-        result.push((name, data));
+        match document {
+            Some(_) => out.documents.push((name, data)),
+            None => out.files.push((name, data)),
+        }
     }
     if at != end {
         return Err("eplan-archive-invalid".into());
     }
-    Ok((result, skipped))
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use ew_zip::{Method, write};
+
+    use super::*;
+
+    /// A ZIP counts into the total what it reads and stops before it takes the memory of the member that passes the
+    /// bound; what it does not read is not counted.
+    #[test]
+    fn a_zip_counts_what_it_reads_against_the_bound() {
+        let pdf = [b"%PDF-".as_slice(), &[b'x'; 95]].concat();
+        let other = [b'y'; 1000];
+        let zip = write(&[
+            ("a.pdf", Method::Stored, &pdf),
+            ("b.pdf", Method::Stored, &pdf),
+            ("c.dwg", Method::Stored, &other),
+        ])
+        .expect("a ZIP");
+        let to = |most| Caps {
+            unpacked: Bound {
+                most,
+                key: OVER_EDZ_UNPACKED,
+            },
+            ..PART_CAPS
+        };
+        let read = read_matching(&zip, to(200), &|_, _| false).ok().expect("read");
+        assert_eq!(
+            (read.documents.len(), read.skipped.as_slice()),
+            (2, &["c.dwg".to_owned()][..])
+        );
+        let refused = read_matching(&zip, to(199), &|_, _| false).err();
+        assert!(matches!(refused, Some(ReadError::Key(key)) if key == OVER_EDZ_UNPACKED));
+    }
 }

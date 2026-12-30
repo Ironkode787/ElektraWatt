@@ -1,0 +1,249 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A part's documents through the imports (doc 14 §5.2.3, doc 07 §3.6): the files of an EDZ go into the library with
+//! their part, a second import follows what a person made of them, a project takes no file, and a table gives a
+//! datasheet's web address. Every archive is made here, of made-up parts and a few bytes with a document's first ones.
+
+use crate::common::{self, Dir};
+
+use ew_api::catalog::{ColumnMap, ImportInput};
+use ew_api::eplan::{self, FndefMap};
+use ew_api::library::Registry;
+use ew_api::parts_set::{SetRefusal, SetStatus};
+use ew_api::{Session, SessionOptions};
+use ew_ids::{Id, Uuid};
+use ew_schema::{DocumentKind, LibDocument, LibRef, PartDocument};
+use serde_json::json;
+
+const MANUAL: &[u8] = b"%PDF-1.7\n% made up, first\n";
+const NEWER: &[u8] = b"%PDF-1.7\n% made up, second\n";
+
+/// The first bytes of a PNG of 4 by 4 pixels.
+fn png() -> Vec<u8> {
+    let mut b = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".to_vec();
+    b.extend(4u32.to_be_bytes());
+    b.extend(4u32.to_be_bytes());
+    b.extend([8, 6, 0, 0, 0, 0, 0, 0, 0]);
+    b
+}
+
+/// An EDZ (a ZIP) of the made-up part K-22 of ACME with `description`, and `files` beside its part file.
+fn edz(description: &str, files: &[(&str, &[u8])]) -> ImportInput {
+    let part = format!(
+        r#"<part P_ARTICLE_PARTNR="K-22" P_ARTICLE_MANUFACTURER="ACME" P_ARTICLE_DESCR1="{description}"/>"#
+    );
+    let mut members = vec![("K-22.part.xml", ew_zip::Method::Stored, part.as_bytes())];
+    members.extend(files.iter().map(|(n, d)| (*n, ew_zip::Method::Stored, *d)));
+    ImportInput::new("k.edz", ew_zip::write(&members).unwrap()).unwrap()
+}
+
+/// A new project whose person has a user folder under `root`.
+fn project(root: &std::path::Path) -> Session {
+    Session::new_project(
+        ew_api::ProjectTemplate::Builtin,
+        ew_api::NewProjectKind::Schematic,
+        SessionOptions {
+            libraries: Some(common::tiers(root)),
+            ..SessionOptions::default()
+        },
+    )
+    .expect("a new project")
+}
+
+/// The one part of library `lib`.
+fn held(reg: &Registry, lib: Uuid) -> ew_schema::LibCopy<ew_schema::Part> {
+    let mut parts = reg.documents(lib, ew_schema::Kind::Part);
+    assert_eq!(parts.len(), 1, "one part");
+    let LibDocument::Part(part) = parts.remove(0) else {
+        panic!("a part")
+    };
+    let item = LibRef {
+        library: Id::from_uuid(lib),
+        item: Id::from_uuid(part.item_id.as_uuid()),
+        version_req: "*".into(),
+        extra: Default::default(),
+    };
+    match reg.resolve(&item).unwrap() {
+        LibDocument::Part(p) => p,
+        _ => panic!("a part"),
+    }
+}
+
+/// Each document's title and kind, with the bytes the library keeps for it.
+fn documents(reg: &Registry, part: &ew_schema::Part) -> Vec<(String, DocumentKind, Vec<u8>)> {
+    (part.documents.iter())
+        .map(|d| {
+            let file = d.file.expect("a file");
+            let (_, bytes) = reg.document(&file.sha256).expect("the library keeps it");
+            (d.title.clone(), d.kind.clone(), bytes)
+        })
+        .collect()
+}
+
+fn words(says: &[ew_interop_api::Say]) -> Vec<String> {
+    says.iter().map(|s| ew_api::import::said(s, "en-GB")).collect()
+}
+
+/// The set of an EDZ saved into My parts keeps its files; the same file again changes nothing; a document a person
+/// removed stays out, and a file that changed under its name replaces the one read, the title and the kind as he made
+/// them.
+#[test]
+fn a_part_takes_the_documents_of_its_edz_and_a_second_import_keeps_what_a_person_made_of_them() {
+    let root = Dir(ew_testdir::fresh_dir("eplan-documents"));
+    let mut s = project(&root.0);
+    let fndefs = FndefMap::shipped();
+    let photo = png();
+    let first = edz("Contactor", &[("docs/manual.pdf", MANUAL), ("docs/photo.png", &photo)]);
+    let import = ew_api::parts_set::SetTarget::of(s.libraries())
+        .read_eplan(&first, &fndefs)
+        .unwrap();
+    let set = s.eplan_set(&first, &fndefs, import);
+    assert_eq!(s.save_set(&set).unwrap(), (1, 0));
+    let lib = eplan::find_user_parts_library(s.libraries()).unwrap();
+    let part = held(s.libraries(), lib);
+    assert_eq!(
+        documents(s.libraries(), &part.item),
+        [
+            ("manual".to_owned(), DocumentKind::Document, MANUAL.to_vec()),
+            ("photo".to_owned(), DocumentKind::Picture, photo.clone()),
+        ]
+    );
+
+    let write = (None, true, false);
+    let again = eplan::import_into_library(s.libraries_mut(), lib, &first, &fndefs, write, false).unwrap();
+    assert_eq!(again.import.counts().unchanged, 1);
+    assert_eq!(held(s.libraries(), lib), part, "the same file changes nothing");
+
+    // A person renames the manual and takes the photo away.
+    let mut mine = part.clone();
+    mine.item.documents.truncate(1);
+    mine.item.documents[0].title = "Manual (EN)".to_owned();
+    mine.item.documents[0].kind = DocumentKind::Manual;
+    mine.item.documents.push(PartDocument {
+        title: "Page".to_owned(),
+        kind: DocumentKind::Datasheet,
+        file: None,
+        url: Some("https://example.invalid/k22".to_owned()),
+        extra: Default::default(),
+    });
+    mine.version = "1.0.1".into();
+    s.libraries_mut().write(lib, &[LibDocument::Part(mine)]).unwrap();
+
+    let second = edz("Contactor", &[("docs/manual.pdf", NEWER), ("docs/photo.png", &photo)]);
+    let done = eplan::import_into_library(s.libraries_mut(), lib, &second, &fndefs, write, false).unwrap();
+    let after = held(s.libraries(), lib);
+    let kept = &after.item.documents;
+    assert_eq!(kept.len(), 2, "{kept:?}");
+    assert_eq!((kept[0].title.as_str(), &kept[0].kind), ("Manual (EN)", &DocumentKind::Manual));
+    let (_, bytes) = s.libraries().document(&kept[0].file.unwrap().sha256).unwrap();
+    assert_eq!(bytes, NEWER);
+    assert_eq!(kept[1].title, "Page", "what a person added stays");
+    let row = &done.import.rows[0];
+    assert!(
+        words(&row.laid).contains(&"manual.pdf changed and replaces the one the part had.".to_owned()),
+        "{:?}",
+        words(&row.laid)
+    );
+    assert!(
+        words(&row.stays).iter().any(|w| w.starts_with("photo.png from the file is not added.")),
+        "{:?}",
+        words(&row.stays)
+    );
+    // Read once more, nothing changes, and the photo still stays out.
+    let third = eplan::import_into_library(s.libraries_mut(), lib, &second, &fndefs, write, false).unwrap();
+    assert_eq!(third.import.counts().unchanged, 1);
+    assert_eq!(held(s.libraries(), lib), after);
+}
+
+/// A project's copy takes the file's data but none of its files, and the update says so.
+#[test]
+fn a_project_takes_no_document_file_from_an_edz() {
+    let (project, records, mut lib) = common::sample_records();
+    let own = project.id.to_string();
+    let zero = format!("sha256:{}", "0".repeat(64));
+    let (maker, part) = (Uuid::from_u128(0xD1), Uuid::from_u128(0xD2));
+    let id = |item: Uuid| {
+        ew_ids::v5::lib_copy_id::<()>(own.parse().unwrap(), item)
+            .as_uuid()
+            .to_string()
+    };
+    let copy = |mut doc: serde_json::Value| {
+        let hash = ew_format::library_copy_hash(&LibDocument::from_value(doc.clone()).unwrap()).unwrap();
+        doc["sha256"] = json!(ew_schema::Sha256(hash).to_string());
+        LibDocument::from_value(doc).unwrap()
+    };
+    lib.push(copy(json!({
+        "$k": "manufacturer", "id": id(maker), "library_id": own, "item_id": maker.to_string(),
+        "version": "1.0.0", "sha256": zero, "key": "ACME", "name": "ACME"
+    })));
+    lib.push(copy(json!({
+        "$k": "part", "id": id(part), "library_id": own, "item_id": part.to_string(),
+        "version": "1.0.0", "sha256": zero, "meta": {"key": "acme.k22"},
+        "manufacturer": {"library": own, "item": maker.to_string(), "version_req": "*"},
+        "part_number": "K-22", "description": "Old words"
+    })));
+    let mut s = common::session_of(project, records, lib);
+    let import = s
+        .eplan_parts(&edz("Contactor", &[("manual.pdf", MANUAL)]), &FndefMap::shipped(), None)
+        .unwrap();
+    let update = s.update_parts_from_import(&import).unwrap();
+    let plan = update.plan.expect("its description comes in");
+    let stays: Vec<String> = (plan.stays.iter())
+        .map(|l| ew_api::catalogue().text_for(l, None))
+        .collect();
+    let line = "1 document from the file is not added to the copy in this project.";
+    assert!(stays.iter().any(|l| l.starts_with(line)), "{stays:?}");
+    let preview = s.preview(&plan.command).unwrap();
+    s.commit(preview).unwrap();
+    let q = s.query();
+    let held = q.parts().get(Id::from_uuid(id(part).parse().unwrap())).unwrap();
+    assert_eq!(held.item.documents, []);
+}
+
+/// A table's column of a datasheet's web address sets it, Export writes it back, another address replaces it, and what
+/// is no web address refuses its row in words.
+#[test]
+fn a_table_sets_the_web_address_of_a_parts_datasheet() {
+    let root = Dir(ew_testdir::fresh_dir("parts-set-datasheet"));
+    let mut s = project(&root.0);
+    let map = ColumnMap::new(
+        None,
+        [
+            ("manufacturer", "Maker"),
+            ("part_number", "Article"),
+            ("datasheet", "Sheet"),
+        ],
+    )
+    .unwrap();
+    let table = |address: &str| {
+        let text = format!("Maker;Article;Sheet\nACME;K-22;{address}\n");
+        ImportInput::new("parts.csv", text.into_bytes()).unwrap()
+    };
+    let set = s.table_set(&table("C:\\docs\\k22.pdf"), &map).unwrap();
+    let SetStatus::Refused(SetRefusal::Field { why, .. }) = &set.rows[0].status else {
+        panic!("{:?}", set.rows[0].status)
+    };
+    let said = format!("{why:?}");
+    assert!(said.contains("error-datasheet-not-web"), "{said}");
+    let address = |s: &Session| {
+        let lib = eplan::find_user_parts_library(s.libraries()).unwrap();
+        let part = held(s.libraries(), lib).item;
+        (part.documents.iter())
+            .map(|d| (d.kind.clone(), d.url.clone().unwrap_or_default()))
+            .collect::<Vec<_>>()
+    };
+    for url in ["https://example.invalid/k22", "https://example.invalid/k22-b"] {
+        let set = s.table_set(&table(url), &map).unwrap();
+        s.save_set(&set).unwrap();
+        assert_eq!(address(&s), [(DocumentKind::Datasheet, url.to_owned())]);
+        let again = s.table_set(&table(url), &map).unwrap();
+        assert_eq!(again.rows[0].status, SetStatus::Same);
+    }
+    let lib = eplan::find_user_parts_library(s.libraries()).unwrap();
+    let part = held(s.libraries(), lib);
+    let sheet = s.library_part_draft(lib, part.item_id.as_uuid()).unwrap();
+    let columns = ew_api::parts_many::table_columns(std::slice::from_ref(&sheet));
+    let datasheet = columns.iter().find(|(m, _)| m == "datasheet").map(|(_, v)| v.clone());
+    assert_eq!(datasheet, Some(vec!["https://example.invalid/k22-b".to_owned()]));
+}

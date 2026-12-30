@@ -648,6 +648,7 @@ error-cable-section-cores = “{ $p0 }” is geen aantal aders. Typ een geheel g
 error-cable-section-pe = Een kabel met één ader kan niet ook een beschermingsleiding hebben. Vul twee aders of meer in, of zet de beschermingsleiding uit.
 error-cable-section-no-csa = De aders hebben geen doorsnede. Typ die in mm², zoals 1,5, of typ een maat zoals AWG20 of 250 kcmil.
 error-cable-row-no-size = { $p0 } aders hebben een doorsnede nodig. Vul die in de kolom voor { $p1 } in, of vul bij Gebaseerd op een kabel in die er een heeft.
+error-datasheet-not-web = een webadres begint met http:// of https:// en heeft geen spaties
 error-cable-section-csa = “{ $p0 }” is geen doorsnede. Typ die in mm², zoals 1,5, of typ een maat zoals AWG20 of 250 kcmil.
 error-cable-section-core = Ader { $p0 } heeft een eigen naam nodig (“{ $p1 }”), zoals 1 of BN
 error-cable-section-colour = Ader { $p0 }: “{ $p1 }” is geen kleurcode. Typ er een zoals BK, BN of GNYE, of laat het leeg.

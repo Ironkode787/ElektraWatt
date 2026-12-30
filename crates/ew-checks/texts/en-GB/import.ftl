@@ -405,6 +405,8 @@ import-part-piece-stays-out = Piece { $theirs } from the file is not added. It w
 import-part-pin-stays-out = Pin { $pin } from the file is not added. It was removed from this part in Parts. Add it there to restore it.
 import-part-piece-in-use = Piece { $piece } stays unchanged in this project. { $device } has { $what } at pin { $pin }. Remove that first to apply the change.
 import-part-pin-in-use = Pin { $pin } stays in this project. { $device } has { $what } at this pin. Remove that first to apply the change.
+import-part-document-stays-out = { $file } from the file is not added. It was removed from this part in Parts. Add it there to restore it.
+import-part-document-replaced = { $file } changed and replaces the one the part had.
 import-eplan-edz-is-zip = the EDZ is a ZIP archive, not a 7-Zip archive
 import-eplan-edz-models-ignored =
     { $count ->
@@ -413,8 +415,21 @@ import-eplan-edz-models-ignored =
     }.
 import-eplan-edz-members-ignored =
     { $count ->
-        [one] 1 other file in the EDZ is not read (for example a picture)
-       *[other] { $count } other files in the EDZ are not read (for example pictures)
+        [one] 1 other file in the EDZ is not read
+       *[other] { $count } other files in the EDZ are not read
+    }
+import-eplan-edz-not-read = not read from the EDZ: { $list }
+import-eplan-part-documents =
+    { $count ->
+        [one] part “{ $part }” brings 1 document
+       *[other] part “{ $part }” brings { $count } documents
+    }
+import-eplan-document-unnamed = { $file } is left out. No part in the EDZ names it.
+import-eplan-document-too-large = { $file } is left out. It is { $size }. A document can be { $limit } at most.
+import-eplan-documents-not-in-project =
+    { $count ->
+        [one] 1 document from the file is not added to the copy in this project. Import the file into a library to keep it.
+       *[other] { $count } documents from the file are not added to the copy in this project. Import the file into a library to keep them.
     }
 import-eplan-length-unit-converted = lengths in “{ $file_unit }” are converted to nanometres
 import-eplan-part-pins-limit = part “{ $part }” has more pins than allowed for one part or one file. { $skipped } pins are left out.
@@ -426,7 +441,7 @@ import-eplan-part-free-property-name = the free property “{ $name }” of part
 import-eplan-part-free-property-twice = the free property “{ $name }” of part “{ $part }” occurs twice. The last value is kept.
 import-eplan-part-variants = part “{ $part }” has { $count } variants. The pins are read from the first, the others are kept as text under `eplan.variants`.
 import-eplan-part-drilling = part “{ $part }” has { $count } drilling positions. They cannot be imported yet.
-import-eplan-part-picture = the picture of part “{ $part }” is not imported. Pictures of parts are not supported yet.
+import-eplan-part-picture = the picture of part “{ $part }” is not imported. The file holds no PNG or JPEG file by the name the part gives.
 import-eplan-level-not-number = the level “{ $level }” of “{ $end }” is not a number. Level 1 is used.
 import-eplan-report-column-missing = the column “{ $header }” ({ $report_member }) is not in the table. The values are not imported.
 import-eplan-report-column-unmapped = the column “{ $header }” is not mapped. The values are not imported.

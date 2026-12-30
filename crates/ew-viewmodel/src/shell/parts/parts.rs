@@ -114,6 +114,15 @@ pub fn project_stays(shown: &ImportSet) -> Vec<String> {
         .collect()
 }
 
+/// What the file of the set holds that is not read, a sentence of What was read each (a document no part of an EDZ
+/// names, the files of an EDZ that are no part data).
+pub fn file_lines(shown: &ImportSet) -> Vec<String> {
+    (shown.set.iter())
+        .flat_map(|s| s.file_said(strings::rule_language()))
+        .map(|said| format!("{}.", strings::without_stop(&strings::sentence_start(&said))))
+        .collect()
+}
+
 /// What a row of the set is, in a sentence of What was read: refused with why, the same, a repeat, changed with its
 /// fields, the cells of the file its part does not hold, and what a new or a changed row lacks that a list or a check
 /// needs of it; `None` for a new row that lacks nothing of that.

@@ -74,6 +74,10 @@ pub fn member_text(member: &str, header: &str) -> Text {
     if let Some(cable) = cable_word(member) {
         return in_group(Group::Cable, cable);
     }
+    // The column of a datasheet's web address, which is no field of the sheet.
+    if member == "datasheet" {
+        return in_group(Group::Documents, word("part-member-datasheet-url"));
+    }
     match field(member) {
         Some(f) => in_group(f.group, word(f.word)),
         None if member.starts_with("tech_data.") => own("part-member-tech-data"),

@@ -68,6 +68,19 @@ impl<'a> Entry<'a> {
             crc: crc32fast::hash(data),
         }
     }
+
+    pub(crate) fn deflated(name: &'a str, data: &[u8]) -> Self {
+        Entry {
+            method: 8,
+            data: miniz_oxide::deflate::compress_to_vec(data, 6),
+            ..Entry::stored(name, data)
+        }
+    }
+
+    /// The entry with the header's size `size`, whatever its data unpack to.
+    pub(crate) fn declaring(self, size: u32) -> Self {
+        Entry { size, ..self }
+    }
 }
 
 /// A ZIP of `entries`; `local` overrides the local header offset of the central record at that index.
@@ -184,7 +197,7 @@ fn number(v: u64) -> Vec<u8> {
 }
 
 /// A 7z archive of `packed` streams and the next header `next` behind them.
-fn seven_of(packed: &[u8], next: &[u8]) -> Vec<u8> {
+pub(crate) fn seven_of(packed: &[u8], next: &[u8]) -> Vec<u8> {
     let mut start = Vec::new();
     start.extend((packed.len() as u64).to_le_bytes());
     start.extend((next.len() as u64).to_le_bytes());
@@ -251,7 +264,7 @@ pub(crate) fn seven(files: &[(&str, &[u8])], encoded: bool) -> Vec<u8> {
 
 /// The main streams of a header with one folder of `coder` (flags, method and properties) over `pack` packed
 /// bytes that unpack to `unpack`.
-fn one_folder(coder: &[u8], pack: u64, unpack: u64) -> Vec<u8> {
+pub(crate) fn one_folder(coder: &[u8], pack: u64, unpack: u64) -> Vec<u8> {
     let mut h = vec![0x01, 0x04, 0x06, 0x00, 0x01, 0x09];
     h.extend(number(pack));
     h.extend([0x00, 0x07, 0x0b, 0x01, 0x00, 0x01]);

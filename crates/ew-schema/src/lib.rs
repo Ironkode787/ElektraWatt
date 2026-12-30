@@ -114,8 +114,8 @@ mod waiver;
 pub use asset::{
     AssetError, AssetFormat, AssetRef, COMPANY_MEMBER, MAX_LOGO_BYTES, MAX_RASTER_BYTES, MAX_RASTER_PIXELS,
     MAX_SVG_BYTES, MAX_SVG_DEPTH, MAX_SVG_NODES, MAX_SVG_NUMBER, MAX_SVG_REF_DEPTH, MAX_TYPEFACE_BYTES,
-    MAX_UNDERLAY_BYTES, SvgHazard, base64_decode, base64_encode, company_logo, pixel_limit, sha256_mentions,
-    sniff, svg_hazard,
+    MAX_UNDERLAY_BYTES, SvgHazard, base64_decode, base64_encode, company_logo, document_magic, pixel_limit,
+    sha256_mentions, sniff, svg_hazard,
 };
 pub use bus::{
     AddrValue, BusMedium, BusPort, BusRate, BusSection, BusSystem, EtherCatAddress, IoLinkDevice, LogicalNet,

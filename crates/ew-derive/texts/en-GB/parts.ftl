@@ -743,6 +743,7 @@ part-member-in-group = { $p0 } ▸ { $p1 }
 part-member-like-sheet = Works like, Similar to, Same as, Based on
 part-member-like = Based on (part number)
     .was = Like (the number of a part it starts as)
+part-member-datasheet-url = Datasheet (web address)
 part-member-tech-data = Technical data: { $p0 }
 part-member-free-prop = Free property: { $p0 }
 part-member-description-lang = { $p0 }, { $p1 }

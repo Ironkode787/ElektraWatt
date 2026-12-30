@@ -406,6 +406,8 @@ import-part-piece-stays-out = Deel { $theirs } uit het bestand wordt niet toegev
 import-part-pin-stays-out = Aansluiting { $pin } uit het bestand wordt niet toegevoegd. Die is in Artikelen uit dit artikel verwijderd. Voeg de aansluiting daar toe om die terug te krijgen.
 import-part-piece-in-use = Deel { $piece } blijft in dit project ongewijzigd. { $device } heeft { $what } aan aansluiting { $pin }. Maak dat eerst los om de wijziging over te nemen.
 import-part-pin-in-use = Aansluiting { $pin } blijft in dit project. { $device } heeft { $what } aan deze aansluiting. Maak dat eerst los om de wijziging over te nemen.
+import-part-document-stays-out = { $file } uit het bestand wordt niet toegevoegd. Het is in Artikelen uit dit artikel verwijderd. Voeg het daar toe om het terug te krijgen.
+import-part-document-replaced = { $file } is gewijzigd en vervangt het bestand dat het artikel had.
 import-eplan-edz-is-zip = de EDZ is een ZIP-archief, geen 7-Zip-archief
 import-eplan-edz-models-ignored =
     { $count ->
@@ -414,8 +416,21 @@ import-eplan-edz-models-ignored =
     }.
 import-eplan-edz-members-ignored =
     { $count ->
-        [one] 1 ander bestand in de EDZ wordt niet gelezen (bijvoorbeeld een afbeelding)
-       *[other] { $count } andere bestanden in de EDZ worden niet gelezen (bijvoorbeeld afbeeldingen)
+        [one] 1 ander bestand in de EDZ wordt niet gelezen
+       *[other] { $count } andere bestanden in de EDZ worden niet gelezen
+    }
+import-eplan-edz-not-read = niet gelezen uit de EDZ: { $list }
+import-eplan-part-documents =
+    { $count ->
+        [one] artikel “{ $part }” brengt 1 document mee
+       *[other] artikel “{ $part }” brengt { $count } documenten mee
+    }
+import-eplan-document-unnamed = { $file } is weggelaten. Geen artikel in de EDZ noemt het.
+import-eplan-document-too-large = { $file } is weggelaten. Het is { $size } groot. Een document mag hoogstens { $limit } groot zijn.
+import-eplan-documents-not-in-project =
+    { $count ->
+        [one] 1 document uit het bestand wordt niet aan de kopie in dit project toegevoegd. Importeer het bestand in een bibliotheek om het te behouden.
+       *[other] { $count } documenten uit het bestand worden niet aan de kopie in dit project toegevoegd. Importeer het bestand in een bibliotheek om ze te behouden.
     }
 import-eplan-length-unit-converted = lengten in “{ $file_unit }” worden omgerekend naar nanometers
 import-eplan-part-pins-limit = artikel “{ $part }” heeft meer aansluitingen dan is toegestaan voor één artikel of één bestand. { $skipped } aansluitingen zijn weggelaten.
@@ -427,7 +442,7 @@ import-eplan-part-free-property-name = de vrije eigenschap “{ $name }” van a
 import-eplan-part-free-property-twice = de vrije eigenschap “{ $name }” van artikel “{ $part }” komt twee keer voor. De laatste waarde is bewaard.
 import-eplan-part-variants = artikel “{ $part }” heeft { $count } varianten. De aansluitingen zijn uit de eerste gelezen, de andere zijn als tekst bewaard onder `eplan.variants`.
 import-eplan-part-drilling = artikel “{ $part }” heeft { $count } boorposities. Die kunnen nog niet worden geïmporteerd.
-import-eplan-part-picture = de afbeelding van artikel “{ $part }” is niet geïmporteerd. Afbeeldingen van artikelen worden nog niet ondersteund.
+import-eplan-part-picture = de afbeelding van artikel “{ $part }” is niet geïmporteerd. Het bestand bevat geen PNG- of JPEG-bestand met de naam die het artikel noemt.
 import-eplan-level-not-number = de etage “{ $level }” van “{ $end }” is geen getal. Etage 1 wordt gebruikt.
 import-eplan-report-column-missing = de kolom “{ $header }” ({ $report_member }) staat niet in de tabel. De waarden worden niet geïmporteerd.
 import-eplan-report-column-unmapped = de kolom “{ $header }” is niet gekoppeld. De waarden worden niet geïmporteerd.

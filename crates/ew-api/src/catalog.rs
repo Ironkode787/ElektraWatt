@@ -567,13 +567,30 @@ impl LibraryPart {
         if take_over {
             reg.take_over_stale(library).map_err(CatalogError::Library)?;
         }
-        let write = reg.write(library, &docs).map_err(CatalogError::Library)?;
+        let write = write_parts(reg, library, &docs, &import.files).map_err(CatalogError::Library)?;
         Ok(LibraryImport {
             import,
             write: Some(write),
             redrawn,
         })
     }
+}
+
+/// Writes `docs` into the library `library` with the document files the import brings: the library keeps those of
+/// parts it does not have yet (doc 07 §3.6).
+pub(crate) fn write_parts(
+    reg: &mut library::Registry,
+    library: ew_ids::Uuid,
+    docs: &[LibDocument],
+    files: &[ew_interop_api::SourceFile],
+) -> Result<library::WriteReport, library::LibraryError> {
+    let files: Vec<library::DocumentFile<'_>> = (files.iter())
+        .map(|f| library::DocumentFile {
+            name: &f.name,
+            bytes: &f.bytes,
+        })
+        .collect();
+    reg.write_with_files(library, docs, &files)
 }
 
 /// The parts the library `library` holds, by item ID, each as the registry resolves it at any version.
