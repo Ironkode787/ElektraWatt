@@ -55,7 +55,7 @@ pub fn page_pixels((w, h): (f32, f32), width: u32, max_side: usize) -> (u32, u32
     let scale = if width >= pixels(w, largest) {
         largest
     } else {
-        f64::from(width) / w
+        (f64::from(width) / w).min(largest)
     };
     (pixels(w, scale), pixels(h, scale))
 }
@@ -166,6 +166,16 @@ mod tests {
                     "{size:?}: {w} × {h}"
                 );
                 assert_eq!(page_pixels(size, w, side), (w, h), "{size:?}: asked again");
+            }
+        }
+        // A very thin page asked 1 px wide (as Whole page asks) still never grows past `max_side`.
+        for size in [(1.0, 14_400.0), (5.0, 12_000.0), (10.0, 14_400.0)] {
+            for side in [2048, 8192] {
+                let (w, h) = page_pixels(size, 1, side);
+                assert!(
+                    w.min(h) >= 2 && w.max(h) <= side.min(4096) as u32,
+                    "{size:?} at width 1: {w} × {h}"
+                );
             }
         }
         let (w, h) = page_pixels((100.0, 100.0), 100_000, 16_384);
