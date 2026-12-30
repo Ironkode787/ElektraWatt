@@ -1,0 +1,18 @@
+{"$schema":"ew.uiscript/1","label":"brief-q3-fitter-papers reference solution"}
+{"action":"page.goto","params":{"folio":"101"}}
+{"action":"page.goto","params":{"folio":"102"}}
+{"action":"page.goto","params":{"folio":"901"}}
+{"action":"page.goto","params":{"folio":"902"}}
+{"action":"page.goto","params":{"folio":"912"}}
+{"action":"page.goto","params":{"folio":"913"}}
+{"action":"page.goto","params":{"folio":"914"}}
+{"action":"lists.wires","params":{}}
+{"action":"lists.export","params":{"path":"wire-list.csv"}}
+{"action":"page.goto","params":{"folio":"914"}}
+{"action":"lists.export","params":{"path":"consumables.csv"}}
+{"action":"page.goto","params":{"folio":"901"}}
+{"action":"lists.export","params":{"path":"parts-list.csv"}}
+{"action":"rework.archive","params":{"path":"as-built.ewz"}}
+{"action":"rework.export","params":{"path":"rework.csv"}}
+{"action":"ui.dismiss","params":{}}
+{"action":"file.export_pdf","params":{"path":"project.pdf","wait":true}}

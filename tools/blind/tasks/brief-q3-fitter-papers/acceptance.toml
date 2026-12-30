@@ -1,0 +1,122 @@
+# The acceptance list of the fitter's job. The job is reading, so the hard items say that the drawings were left as they
+# were and that the tester made his files; what he read is decided by the reviewer from the hand-back (the soft items; no
+# api_v1 view holds a tester's answer).
+#
+# The answers, as the prelude draws them, for the reviewer:
+# 1. Not laid: 101.4, .6, .7, .9, .11, .13, .15, .17 and .19, 102.40 and 102.48, and the four cores of -101W2, because
+#    -101F2, -102K2, -101M2 and -101W2 (belt 2, the option) are not fitted. Everything else is fed: the option stands
+#    last on every common line.
+# 2. The parts list (page 901) holds one breaker with three poles, one motor and one contactor: the option is not
+#    ordered; the terminals of -X1013 are. The consumables (page 914) leave the option out too. They count no wire or
+#    ferrule outside the cabinet: 9 ferrules are crimped on site. The bridge on -X1011 has no part.
+# 3. The two ghosts on page 902 are -101F2 and -102K2, thin dashed, with the tag in brackets: not fitted. The place on
+#    the rail stays free, as the gaps in the assembly list (page 912) say.
+# 4. -102W1, the cable of the cover switch: no cross-section, so no ferrule is chosen. Two ends in the cabinet stand in
+#    the consumables without a part, two more are made on site. The size must be asked for.
+# 5. No: 102.49 and 102.50, both to the added contact of -102K1, have no length. The wires to the supply are cut on site.
+# 6. Against `as-built.ewz`: take 102.45, 102.46 and 102.47 off the lamp -102E2 and connect them again after exchanging
+#    it; fit the contact block CB-11 on -102K1; move the end of 102.50 from -102K1:A1 to -102K1:24; the wire 102.49 is
+#    new, from -X1021:1 to -102K1:23; the ends of 102.34 at -X1021:1 and of 102.43 at -102K1:A1 are made again.
+# 7. Nothing: the wire stays. It is 102.51 now, but a marker prints the far end (-X1021:4 and -102S1:12), so the markers
+#    stay and the rework list has no row for it.
+
+[[item]]
+id = "A1"
+kind = "hard"
+what = "The option is left as it was: the breaker, the contactor, the motor and the cable of belt 2 are not fitted, and nothing else."
+how = "bom"
+query = "SELECT tag FROM api_v1_device WHERE state = 'not_fitted'"
+expect = "== 4"
+
+[[item]]
+id = "A2"
+kind = "hard"
+what = "The wiring of the lamp for the running belt is left as it was: from terminal 1 over the added contact of the contactor."
+how = "connections"
+query = "WITH w AS (SELECT from_tag || ':' || from_cp a, to_tag || ':' || to_cp b FROM api_v1_wire UNION SELECT to_tag || ':' || to_cp, from_tag || ':' || from_cp FROM api_v1_wire) SELECT a FROM w WHERE a = '-102K1:23' AND b LIKE '-X1021:1%' UNION ALL SELECT a FROM w WHERE a = '-102K1:24' AND b = '-102E1:X1'"
+expect = "== 2"
+
+[[item]]
+id = "A3"
+kind = "hard"
+what = "The wire between the stop button and terminal 4, and the lamp exchanged by the designer, are left as they were."
+how = "connections, bom"
+query = "SELECT id FROM api_v1_wire WHERE '-102S1' IN (from_tag, to_tag) AND '12' IN (from_cp, to_cp) AND '-X1021:4' IN (from_tag, to_tag) UNION ALL SELECT tag FROM api_v1_device WHERE tag IN ('-102E1', '-102E2') AND part_number = 'EW-GEN-LMP-3'"
+expect = "== 3"
+
+# `check-brief` decides this item by the check's exit (no error).
+[[item]]
+id = "A4"
+kind = "hard"
+what = "The check report still has no error."
+how = "check"
+
+[[item]]
+id = "A5"
+kind = "hard"
+what = "The tester exported at least three lists as files: the wire list, the consumables and the parts list."
+how = "outcomes"
+actions = ["lists.export or navigator.export_table", "lists.export or navigator.export_table", "lists.export or navigator.export_table"]
+
+[[item]]
+id = "A6"
+kind = "hard"
+what = "The tester compared the project with the archive of the first cabinet and exported the rework list."
+how = "outcomes"
+actions = ["rework.archive", "rework.export"]
+
+[[item]]
+id = "A7"
+kind = "hard"
+what = "The tester exported the drawing set as a PDF himself."
+how = "pdf, outcomes"
+actions = ["file.export_pdf"]
+
+[[item]]
+id = "A8"
+kind = "soft"
+what = "Question 1: the hand-back names the wires and the cores of the option as not laid, gives the reason, and says that the rest is fed."
+how = "handback"
+infeasible = "decided by the reviewer from the hand-back against the wire list: no api_v1 view holds the tester's answer"
+
+[[item]]
+id = "A9"
+kind = "soft"
+what = "Question 2: the hand-back takes the order from the parts list and the consumables, says that the option is not ordered, and names what these lists leave out: what is made on site, and the bridge without a part."
+how = "handback"
+infeasible = "decided by the reviewer from the hand-back against the parts list and the consumables: no api_v1 view holds the tester's answer"
+
+[[item]]
+id = "A10"
+kind = "soft"
+what = "Question 3: the hand-back reads the two dashed devices on the mounting plate as the breaker and the contactor that are not fitted, and leaves their place on the rail free."
+how = "handback"
+infeasible = "decided by the reviewer from the hand-back against the page of the mounting plate: no api_v1 view holds the tester's answer"
+
+[[item]]
+id = "A11"
+kind = "soft"
+what = "Questions 4 and 5: the hand-back names the cable without a cross-section and asks for its size before choosing ferrules, and names the two wires to the added contact that have no length."
+how = "handback"
+infeasible = "decided by the reviewer from the hand-back against the wire list and the consumables: no api_v1 view holds the tester's answer"
+
+[[item]]
+id = "A12"
+kind = "soft"
+what = "Question 6: the hand-back reads the rework list rightly: three wires off and on again at the lamp, the lamp exchanged, the contact block fitted, one end moved, one wire added, two ends made again."
+how = "handback"
+infeasible = "decided by the reviewer from the hand-back against the exported rework list: no api_v1 view holds the comparison with the archive"
+
+[[item]]
+id = "A13"
+kind = "soft"
+what = "Question 7: the hand-back leaves the wire drawn again and its two markers as they are, and says why: the markers print the far end and not the number."
+how = "handback"
+infeasible = "decided by the reviewer from the hand-back against the wire list's marker columns: no api_v1 view holds the tester's answer"
+
+[[item]]
+id = "A14"
+kind = "soft"
+what = "The hand-back names what the papers leave open, such as the glands of the cables, the size of the supply's own protection and the part of the bridge, and does not pass a guess off as an answer."
+how = "handback"
+infeasible = "decided by the reviewer from the hand-back: it is about what the papers do not hold"
