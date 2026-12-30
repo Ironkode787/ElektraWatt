@@ -390,7 +390,8 @@ member and prints the same.
   none) its marked names go, and `name_pins` is asked again for what still doubles: a contact beyond the part's, an
   added block. A contact left without a piece keeps its names.
 - **A drawn contact is the pins it prints.** It goes by a number the program gave, then by its part's (`pin_names`).
-  Another part pairs it by the first it has, and numbering on leaves one alone that prints what it did.
+  Another part pairs all of one use by one kind: the printed, or their part's where that finds more of them a piece.
+  Numbering on leaves one alone that prints what it did.
 - **A typed name stays,** on its pin. Where the part prints another there, the step says it, in What follows and in the
   toast: "-1K1 keeps the pin names you gave: 33 and 34, where K-2NO prints 43 and 44." Properties ▸ Connection points
   shows it as overridden, with Reset. No finding: a name typed over the part's is a person's right ("1 / L1").

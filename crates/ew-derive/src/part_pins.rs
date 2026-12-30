@@ -120,13 +120,17 @@ pub fn part_pins(
     def_of: &dyn Fn(&LibRef) -> Option<FnDef>,
 ) -> Vec<Option<TakenPiece>> {
     let mut taken: BTreeSet<usize> = functions.iter().filter_map(|f| f.piece).collect();
-    take(functions, part, def_of, &mut taken, &|_, _| Some(0))
+    let all = (0..functions.len()).collect();
+    take(functions, &[all], part, def_of, &mut taken, &|_, _| Some(0))
 }
 
 /// [`part_pins`] where the pieces `taken` are gone, the ones taken here added to them, and `rank` says which of the
-/// rest function `k` may take, the lower first.
+/// rest function `k` may take, the lower first. The functions of each of `turns` choose before those of the next. All of
+/// them go by one kind of name: what they print, or, where that finds more of them a piece, what their part called them
+/// where the program numbered them on.
 fn take(
     functions: &[OwnFunction],
+    turns: &[Vec<usize>],
     part: &Part,
     def_of: &dyn Fn(&LibRef) -> Option<FnDef>,
     taken: &mut BTreeSet<usize>,
@@ -134,38 +138,50 @@ fn take(
 ) -> Vec<Option<TakenPiece>> {
     let template = &part.function_template;
     let defs: Vec<Option<FnDef>> = template.iter().map(|t| def_of(&t.fndef)).collect();
-    let mut out: Vec<Option<TakenPiece>> = (functions.iter())
-        .map(|f| {
-            let n = f.piece?;
-            Some(stand(f, part, n, defs.get(n)?.as_ref()?))
-        })
-        .collect();
-    let mut left: Vec<usize> = (0..functions.len())
-        .filter(|k| functions[*k].piece.is_none())
-        .collect();
-    left.sort_by_key(|k| !functions[*k].main);
-    // The piece that prints what the function prints, then one that prints what its part called it where the program
-    // numbered it on, then any.
-    for by_name in [Some(false), Some(true), None] {
-        left.retain(|k| {
-            let f = &functions[*k];
-            let mut entries: Vec<(usize, &FnDef)> = (defs.iter().enumerate())
-                .filter_map(|(n, d)| Some((n, d.as_ref()?)))
-                .filter(|(n, d)| !taken.contains(n) && of_one_kind(&f.def, d) && rank(*k, *n).is_some())
-                .filter(|(n, d)| {
-                    by_name.is_none_or(|behind| prints_alike(f, behind, &ends(part, *n, Some(d))))
-                })
+    // How many the names found a piece, what each function takes, and the pieces gone then.
+    let matched = |behind: bool| {
+        let mut taken = taken.clone();
+        let mut out: Vec<Option<TakenPiece>> = (functions.iter())
+            .map(|f| {
+                let n = f.piece?;
+                Some(stand(f, part, n, defs.get(n)?.as_ref()?))
+            })
+            .collect();
+        let mut named = 0;
+        for turn in turns {
+            let mut left: Vec<usize> = (turn.iter().copied())
+                .filter(|k| functions[*k].piece.is_none())
                 .collect();
-            entries.sort_by_key(|(n, _)| (rank(*k, *n), template[*n].main != f.main, *n));
-            let stands: Vec<TakenPiece> = (entries.into_iter()).map(|(n, d)| stand(f, part, n, d)).collect();
-            let whole = stands.iter().find(|t| t.whole);
-            if let Some(t) = whole {
-                taken.insert(t.entry);
+            left.sort_by_key(|k| !functions[*k].main);
+            // The piece that prints the function's name, then any.
+            for by_name in [true, false] {
+                let before = left.len();
+                left.retain(|k| {
+                    let f = &functions[*k];
+                    let mut entries: Vec<(usize, &FnDef)> = (defs.iter().enumerate())
+                        .filter_map(|(n, d)| Some((n, d.as_ref()?)))
+                        .filter(|(n, d)| !taken.contains(n) && of_one_kind(&f.def, d) && rank(*k, *n).is_some())
+                        .filter(|(n, d)| !by_name || prints_alike(f, behind, &ends(part, *n, Some(d))))
+                        .collect();
+                    entries.sort_by_key(|(n, _)| (rank(*k, *n), template[*n].main != f.main, *n));
+                    let stands: Vec<TakenPiece> = (entries.into_iter()).map(|(n, d)| stand(f, part, n, d)).collect();
+                    let whole = stands.iter().find(|t| t.whole);
+                    if let Some(t) = whole {
+                        taken.insert(t.entry);
+                    }
+                    out[*k] = whole.or(stands.first()).cloned();
+                    whole.is_none()
+                });
+                if by_name {
+                    named += before - left.len();
+                }
             }
-            out[*k] = whole.or(stands.first()).cloned();
-            whole.is_none()
-        });
-    }
+        }
+        (named, out, taken)
+    };
+    let (printed, called) = (matched(false), matched(true));
+    let (_, out, gone) = if called.0 > printed.0 { called } else { printed };
+    *taken = gone;
     out
 }
 
@@ -274,8 +290,9 @@ pub(crate) fn stands_after(
 ///
 /// - A part corrected: the piece its own pairs with ([`part_lay::pairs`]).
 /// - Another part: of its category and contact kind, first the piece that prints what it prints, then the first left,
-///   each once ([`part_pins`]). The main function, the drawn and the wired ones choose before the rest, within each in
-///   the old part's order. A main pole (a contact 1-2, 3-4, … of a part that has 1-2 and 3-4) takes a pole first, and
+///   each once ([`part_pins`]). Where the program numbered contacts on, what their old part called them is tried too, for
+///   all of them together. The main function, the drawn and the wired ones choose before the rest, within each in the old
+///   part's order. A main pole (a contact 1-2, 3-4, … of a part that has 1-2 and 3-4) takes a pole first, and
 ///   an auxiliary contact takes none, unless it prints that pole's pins.
 /// - The main function takes the new main entry where no piece is left for it; any other has none.
 pub fn pieces_after(
@@ -315,28 +332,23 @@ fn of_another_part(
     order.sort_by_key(|k| (!formers[*k].own.main, !formers[*k].used, formers[*k].was));
     let (first, rest): (Vec<usize>, Vec<usize>) =
         (order.into_iter()).partition(|k| formers[*k].own.main || formers[*k].used);
-    let mut taken = BTreeSet::new();
-    let mut out = vec![None; formers.len()];
-    for chosen in [first, rest] {
-        let functions: Vec<OwnFunction> = chosen.iter().map(|k| formers[*k].own.clone()).collect();
-        let rank = |i: usize, n: usize| -> Option<u8> {
-            let pole = new_poles.get(n) == Some(&Some(true));
-            match old_poles.get(formers[chosen[i]].was).copied().flatten() {
-                // The old part gave it no numbers, so nothing tells what it was.
-                None => Some(0),
-                Some(true) => Some(u8::from(!pole)),
-                Some(false) => {
-                    let def = new.function_template.get(n).and_then(|t| def_of(&t.fndef));
-                    (!pole || prints_alike(&functions[i], false, &ends(new, n, def.as_ref()))).then_some(0)
-                }
+    let functions: Vec<OwnFunction> = formers.iter().map(|f| f.own.clone()).collect();
+    let rank = |k: usize, n: usize| -> Option<u8> {
+        let pole = new_poles.get(n) == Some(&Some(true));
+        match old_poles.get(formers[k].was).copied().flatten() {
+            // The old part gave it no numbers, so nothing tells what it was.
+            None => Some(0),
+            Some(true) => Some(u8::from(!pole)),
+            Some(false) => {
+                let def = new.function_template.get(n).and_then(|t| def_of(&t.fndef));
+                (!pole || prints_alike(&functions[k], false, &ends(new, n, def.as_ref()))).then_some(0)
             }
-        };
-        let pieces = take(&functions, new, def_of, &mut taken, &rank);
-        for (k, piece) in chosen.iter().zip(pieces) {
-            out[*k] = piece.filter(|t| t.whole).map(|t| t.entry);
         }
-    }
-    out
+    };
+    let pieces = take(&functions, &[first, rest], new, def_of, &mut BTreeSet::new(), &rank);
+    (pieces.into_iter())
+        .map(|piece| piece.filter(|t| t.whole).map(|t| t.entry))
+        .collect()
 }
 
 /// Per piece of part `p` whether it is a main pole: a contact of the pins 1-2, 3-4, 5-6 or 7-8 (`1/L1`, `2/T1` count as
