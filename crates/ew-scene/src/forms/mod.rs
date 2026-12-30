@@ -287,6 +287,7 @@ impl Lowerer<'_> {
                 max_lines: 1,
                 sheet: self.sheet,
                 pixel: None,
+                close_pitch: false,
             };
             let laid = lay_out(self.fonts, label, &style, &spec);
             self.missing(TextSite::GridLabel, label, &laid.shaped.missing);
@@ -321,6 +322,7 @@ impl Lowerer<'_> {
                     max_lines: 1,
                     sheet: self.sheet,
                     pixel: None,
+                    close_pitch: false,
                 };
                 for item in place(self.fonts, &shaped, &style, &s, &spec, pos, t.angle) {
                     self.push(item);
@@ -434,6 +436,7 @@ impl Lowerer<'_> {
             max_lines,
             sheet: self.sheet,
             pixel,
+            close_pitch: notice_cell,
         };
         let laid = match (&cell.overflow, floor) {
             (Overflow::Ellipsis, Some(floor)) => {

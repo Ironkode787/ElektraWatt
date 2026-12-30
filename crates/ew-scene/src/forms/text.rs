@@ -130,18 +130,22 @@ pub(crate) struct BoxSpec<'a> {
     pub sheet: SheetMap,
     /// The pixel of a screen whose layout the text copies ([`snapped`]); `None`: the face's own advances.
     pub pixel: Option<Nm>,
+    /// Whether wrapped multi-line text may close line pitch down to 1 em when full face line pitch exceeds the
+    /// cell height (only for notice cells).
+    pub close_pitch: bool,
 }
 
-/// Returns the line pitch (at most the face's own `line_pitch`, at least `style.size` = 1 em, ~1.4× cap height)
-/// at which `n` wrapped lines fit vertically inside `spec.rect`, or `None` if `n` lines do not fit even at 1 em.
-/// Single-line text or text whose face `line_pitch * n <= avail_h` keeps the face's own pitch unchanged.
+/// Returns the line pitch (at most the face's own `line_pitch`, at least `style.size` = 1 em, ~1.4× cap height
+/// when `spec.close_pitch` is set) at which `n` wrapped lines fit vertically inside `spec.rect`, or `None` if
+/// `n` lines do not fit. Non-notice cells (`!spec.close_pitch`), single-line text, or text whose face
+/// `line_pitch * n <= avail_h` keep the face's own pitch unchanged.
 fn fitted_pitch(fonts: &FontSet, n: usize, style: &TextStyle, spec: &BoxSpec<'_>) -> Option<Nm> {
     let m = fonts.vertical_metrics(style);
     let avail_h = spec.rect.height();
     if n <= 1 || Nm(m.line_pitch.0.saturating_mul(n as i64)) <= avail_h {
         return Some(m.line_pitch);
     }
-    if spec.valign == BASELINE {
+    if !spec.close_pitch || spec.valign == BASELINE {
         return None;
     }
     let gaps = (n as i64) - 1;
@@ -587,6 +591,7 @@ mod tests {
             max_lines: 1,
             sheet: SheetMap::IDENTITY,
             pixel: None,
+            close_pitch: false,
         };
         let items = place(fonts, &shaped, &style, text, &spec, at, Angle2::ZERO);
         // One item per line; callers put the link and the entity on it.
@@ -687,6 +692,7 @@ mod tests {
                     max_lines: 1,
                     sheet: SheetMap::IDENTITY,
                     pixel: None,
+                    close_pitch: false,
                 };
                 let laid = lay_out(fonts, text, &style, &spec);
                 if fonts.shape(text, &style, None).advance() <= avail_w {

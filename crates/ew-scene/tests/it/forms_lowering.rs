@@ -540,3 +540,82 @@ fn a_notice_of_190_characters_prints_whole_in_the_title_block() {
         assert!(cut.is_empty(), "{what}: cut={cut:?}, runs={notice_runs:?}");
     }
 }
+
+/// Only a `{project.notice}` cell closes wrapped line pitch below the face's own `line_pitch`.
+/// Another two-line cell (`{page.title}` in 60 mm, 8 mm and 7 mm high) keeps the face's line pitch and
+/// shrinks exactly as before FT-3094.
+#[test]
+fn non_notice_two_line_cell_keeps_face_line_pitch() {
+    for (height_mm, expected_max_em) in [(8_i64, Nm(3_000_000)), (7, Nm(2_600_000))] {
+        let cell_h = height_mm * 1_000_000;
+        let form: FormDef = serde_json::from_value(serde_json::json!({
+            "kind": "title_block",
+            "sheet": { "width": 60_000_000_i64, "height": cell_h },
+            "cells": [{
+                "rect": [[0, 0], [60_000_000_i64, cell_h]],
+                "value": "{page.title}",
+                "style": "text.normal",
+                "align": "middle_left",
+                "overflow": { "shrink_to_fit": { "min_cap_height": 1_200_000 } },
+                "ew.cell.max_lines": 2
+            }]
+        }))
+        .unwrap();
+        let mut b = PageBindings::default();
+        b.text("page.title", "Main cabinet power distribution and motor starter")
+            .unwrap();
+        let out = lower_form(&form, None, &b, bundled(), builtin());
+        let runs: Vec<_> = out
+            .display_list
+            .items
+            .iter()
+            .filter_map(|i| match &i.kind {
+                ItemKind::Glyphs(r) => Some(r),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            runs.len(),
+            2,
+            "{height_mm} mm: expected 2 wrapped lines, got {}",
+            runs.len()
+        );
+        assert!(
+            runs[0].size <= expected_max_em,
+            "{height_mm} mm: non-notice cell closed pitch instead of shrinking (em={} nm > {} nm)",
+            runs[0].size.0,
+            expected_max_em.0
+        );
+        let style = builtin().resolve("text.normal").unwrap().with_size(runs[0].size);
+        let pitch = bundled().vertical_metrics(&style).line_pitch;
+        let baseline_gap = Nm(runs[1].origin.y.0 - runs[0].origin.y.0);
+        assert_eq!(
+            baseline_gap, pitch,
+            "{height_mm} mm: non-notice cell changed line pitch ({} != face pitch {})",
+            baseline_gap.0, pitch.0
+        );
+    }
+}
+
+/// A short notice on the shipped cover keeps `text.normal`'s height (not `titleblock.notice`).
+#[test]
+fn cover_notice_keeps_text_normal_height() {
+    let mut b = bindings();
+    b.text("project.notice", "All rights reserved.").unwrap();
+    let out = lower_form(&cover_frame(), Some(&title_block()), &b, bundled(), builtin());
+    let run = out
+        .display_list
+        .items
+        .iter()
+        .find_map(|i| match &i.kind {
+            ItemKind::Glyphs(r) if r.text == "All rights reserved." => Some(r),
+            _ => None,
+        })
+        .expect("cover notice run");
+    let normal = builtin().get("text.normal").unwrap().em;
+    assert_eq!(
+        run.size, normal,
+        "cover notice should print at text.normal ({} nm), got {} nm",
+        normal.0, run.size.0
+    );
+}

@@ -768,6 +768,7 @@ fn push_wrapped(
         max_lines: lines,
         sheet,
         pixel: None,
+        close_pitch: false,
     };
     let laid = lay_out(fonts, s, style, &spec);
     if !laid.shaped.missing.is_empty() {
@@ -999,6 +1000,7 @@ impl Painter<'_> {
                 max_lines: 2,
                 sheet: self.sheet,
                 pixel: None,
+                close_pitch: false,
             },
         );
         if !laid.shaped.missing.is_empty() {

@@ -280,6 +280,7 @@ fn push_text(
         max_lines: 1,
         sheet,
         pixel: None,
+        close_pitch: false,
     };
     let mut laid = lay_out(fonts, s, style, &spec(if shrinks { &shrink } else { &ellipsis }));
     // Still too wide at the smallest size: cut with an ellipsis at that size (doc 09 §7 item 5), so that a cell never
@@ -1322,6 +1323,7 @@ mod tests {
             max_lines,
             sheet: SheetMap::IDENTITY,
             pixel: None,
+            close_pitch: false,
         };
         let laid = lay_out(bundled(), text, &style, &spec);
         let style = style.with_size(laid.shaped.run.size);
