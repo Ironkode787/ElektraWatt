@@ -1034,6 +1034,7 @@ preview-route-way-plain = { $p0 }: een route van { $p1 }
 preview-route-way-was = { $p0 }: een route door { $p1 }, { $p2 } (was { $p3 })
 preview-route-way-plain-was = { $p0 }: een route van { $p1 } (was { $p2 })
 preview-route-unfinished = { $p0 }: de route vervalt en de draad is niet af
+preview-route-entered = { $p0 }: de route vervalt en de draad houdt de ingevoerde lengte
 preview-route-replaced = { $p0 }: de oude route wordt vervangen door de nieuwe
 
 ## How a value beside its derived row is had (doc 16 §2.2): the provenance chip's words
@@ -1567,6 +1568,17 @@ package-contents-made-by = Gemaakt door ElektraWatt { $p0 }.
 route-ways-removed = { $count ->
         [one] 1 route wordt verwijderd omdat de draad niet meer in { $cabinet } ligt: { $wires }
        *[many] { $n } routes worden verwijderd omdat de draden niet meer in { $cabinet } liggen: { $wires }
+    }
+# De kaart en `ew route`: een draad met een ingevoerde lengte waarvoor Routeren geen route vindt, verliest de route
+# die niet meer geldig is.
+route-old-ways-removed = { $count ->
+        [one] 1 route die niet meer geldig is, wordt verwijderd: { $wires }
+       *[many] { $n } routes die niet meer geldig zijn, worden verwijderd: { $wires }
+    }
+# De melding en `ew route`: ingevoerde draden zonder route, in plaats van "alle draden zijn gerouteerd".
+route-typed-no-way = { $count ->
+        [one] 1 draad van { $cabinet } houdt de ingevoerde lengte en heeft geen route.
+       *[many] { $n } draden van { $cabinet } houden hun ingevoerde lengte en hebben geen route.
     }
 # Voorbeeld van Bibliotheek bijwerken: wat in een kopie verandert, één regel elk (`CopyUpdate::summary`).
 library-diff-cp-added = Aansluiting { $p0 } komt erbij

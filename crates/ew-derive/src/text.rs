@@ -2487,8 +2487,9 @@ pub fn length_can_be_typed(r: &crate::WireRecord) -> bool {
 /// "-109E1 is on a side wall: …".
 pub fn no_way(q: &crate::Q, why: crate::layout::NoWay, r: &crate::WireRecord) -> Text {
     use crate::layout::NoWay;
-    // How a sentence ends that asks for the length: as an alternative to what it says, or as all there is to do.
-    let typable = length_can_be_typed(r);
+    // How a sentence ends that asks for the length: as an alternative to what it says, or as all there is to do. A wire
+    // whose length is typed is not asked for it.
+    let typable = length_can_be_typed(r) && !matches!(r.length, WireLength::Typed(_));
     let or_length = || {
         if typable {
             text!("no-way-or-length")

@@ -1228,6 +1228,10 @@ pub struct RoutePageResult {
     pub routed: Vec<String>,
     /// The wires left unrouted, with why.
     pub unrouted: Vec<RouteUnrouted>,
+    /// On a panel page: the wires without a way that keep their typed length, with why; they do not make the exit
+    /// code 1.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub typed: Vec<RouteUnrouted>,
     /// The routed wires whose new route crosses a text that could not step aside (docs/design/06a-drafting.md §3.7), and
     /// the wires the plan leaves as they were that such a text now lies across, by their ends.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

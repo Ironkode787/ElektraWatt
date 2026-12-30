@@ -23,7 +23,7 @@ You need the cabinet's panel layout page with its devices placed and its ducts d
    - **Lengths**: each wire with its ends and its length;
    - **Entered manually**: each wire that keeps the length typed for it, with the length Route would give it, such as
      103.8 to the earth stud -103W2, typed longer than its way for the loop to the stud's ring lug ("keeps 800 mm ·
-     Route calculates …"), or, for a wire Route cannot lay, "keeps … mm · Route finds no route";
+     Route calculates …"), or, for a wire Route cannot lay, "keeps … mm · no route: …" with what stands in the way;
    - **Made on site**: each wire with an end outside the cabinet, in the field or in another cabinet, such as "its
      end … is in +FLD";
    - **Without a route**: each wire Route cannot lay, with what to do, such as "-102S1 is not placed. Place it, then route
@@ -86,7 +86,8 @@ You need the cabinet's panel layout page with its devices placed and its ducts d
     when you release).
 13. A way that no longer holds is **stale**. Its wire keeps its length, which the lists print after "≈" and explain at
     their head, and Length from says "stale". Choose **Route**: with nothing selected it plans only those wires.
-    **Apply** makes their lengths fresh again. A wire whose length you typed is never stale.
+    **Apply** makes their lengths fresh again. A wire whose length you typed keeps it. Where Route finds it no way,
+    **Apply** removes its old way, and it is no longer stale.
 
 The rules are in the [rule reference](../reference/rules/ew-layout.md): EW-LAY-008, EW-LAY-011 and, for the wires
 without a length, [EW-MFG-001](../reference/rules/ew-mfg-001.md).

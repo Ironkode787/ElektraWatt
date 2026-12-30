@@ -689,3 +689,78 @@ fn a_move_typed_in_properties_or_dragged_says_the_ways_it_leaves() {
     assert!(says_stale_ways(&shell, "The route"), "{:?}", toasts(&shell));
     shell.shutdown();
 }
+
+/// Typed wires Route finds no way for: -103F1's wires given 600 mm and -103F1 taken off the plate. Their rows under
+/// Entered manually say why beside the length they keep, the card names the old ways Apply removes, and the toast
+/// counts them, after Apply and on Route again, where it would else say that every wire is routed.
+#[test]
+fn typed_wires_without_a_way_say_why_on_the_card_and_are_counted_in_the_toast() {
+    let tmp = Tmp::new("vm-cabinet-typed");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "902");
+    // The card with every wire, the sample having nothing due, names -103F1's wires.
+    done(&mut shell, "layout.route", json!({}));
+    let wires: Vec<String> = (cabinet_card(&shell).expect("the card").route.lengths.iter())
+        .filter(|w| w.ends.contains("-103F1:"))
+        .map(|w| w.wire.to_string())
+        .collect();
+    assert!(!wires.is_empty());
+    done(&mut shell, "preview.cancel", json!({}));
+    let (session, _) = ew_api::Session::open_read_only(&tmp.sample_copy(), "test").expect("the sample");
+    let f1 = session.resolve_reference("tag:-103F1").expect("-103F1");
+    let placement = session
+        .query()
+        .idx()
+        .placements_of_device(serde_json::from_value(json!(f1.to_string())).expect("its ID"))
+        .next()
+        .expect("-103F1 placed");
+    drop(session);
+    for (cmd, params) in [
+        (
+            "fields.set",
+            json!({"kind": "connection", "targets": wires, "path": "overrides.length", "value": 600_000_000}),
+        ),
+        ("layout.remove", json!({"placement": placement.as_uuid()})),
+    ] {
+        done(&mut shell, "command.run", json!({"cmd": cmd, "params": params}));
+    }
+
+    done(&mut shell, "layout.route", json!({}));
+    let card = cabinet_card(&shell).expect("the card");
+    let groups: Vec<_> = card.columns().groups().cloned().collect();
+    let typed = (groups.iter().find(|g| g.heading == "Entered manually")).expect("Entered manually");
+    assert!(
+        (typed.rows.iter())
+            .any(|r| { r.cells[1].starts_with("keeps 600 mm · no route: -103F1 is not placed.") }),
+        "{:?}",
+        typed.rows
+    );
+    assert!(
+        (groups.iter()).any(|g| g.heading.contains(" no longer valid") && g.heading.contains(" removed: ")),
+        "{:?}",
+        groups.iter().map(|g| &g.heading).collect::<Vec<_>>()
+    );
+    // The card only removes old ways: its lead says so and counts no wire as routed.
+    let lead = ew_viewmodel::strings::render(&card.lead);
+    assert!(lead.contains(" removed.") && !lead.contains("routed"), "{lead}");
+    let counted = |shell: &ShellModel| {
+        (toasts(shell).iter())
+            .filter(|t| t.contains(" of +CAB keep") && t.ends_with(" no route."))
+            .count()
+    };
+    let all_routed = |shell: &ShellModel| {
+        (toasts(shell).iter())
+            .filter(|t| *t == "All wires of +CAB are routed.")
+            .count()
+    };
+    let routed_before = all_routed(&shell);
+    done(&mut shell, "preview.apply", json!({}));
+    assert_eq!(counted(&shell), 1, "{:?}", toasts(&shell));
+    // Nothing is due now: Route says the same of them, not that every wire is routed.
+    done(&mut shell, "layout.route", json!({}));
+    assert!(
+        counted(&shell) >= 1 && all_routed(&shell) <= routed_before,
+        "{:?}",
+        toasts(&shell)
+    );
+    assert!(cabinet_card(&shell).expect("the card").route.all);
+}

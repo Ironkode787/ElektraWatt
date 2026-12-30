@@ -19,7 +19,7 @@ use crate::catalogue::{Exit, exit};
 
 impl Leaf for RouteArgs {
     const EXITS: &'static [Exit] = &[
-        exit(0, "every wire it routes is routed"),
+        exit(0, "every wire it routes is routed, or keeps its typed length"),
         exit(1, "a wire stays unrouted"),
         exit(
             2,
@@ -182,8 +182,8 @@ pub(super) fn run_route(a: &RouteArgs, io: &mut Io<'_>) -> i32 {
 }
 
 /// `ew route --page <folio>` on a panel page: the cabinet's plan stored as one `layout.route` and saved (printed with
-/// `--dry-run`). Exit 0 when every wire of the cabinet Route lays has a way, 1 when one has none, 2 on a refused command
-/// and save errors.
+/// `--dry-run`). Exit 0 when every wire of the cabinet Route lays has a way or a typed length, 1 when one has neither,
+/// 2 on a refused command and save errors.
 fn route_cabinet(mut session: ew_api::Session, folio: &str, a: &RouteArgs, io: &mut Io<'_>) -> i32 {
     let (card, preview) = match session.cabinet_route(folio, false) {
         Some(Ok(planned)) => planned,
@@ -204,14 +204,22 @@ fn route_cabinet(mut session: ew_api::Session, folio: &str, a: &RouteArgs, io: &
         }
     };
     let routed: Vec<String> = card.laid().map(name).collect();
-    let unrouted: Vec<results::RouteUnrouted> = card
-        .without
-        .iter()
-        .map(|w| results::RouteUnrouted {
-            wire: name(w),
-            reason: w.reason_key().unwrap_or("no_duct").to_owned(),
-        })
+    let why_not = |w: &ew_api::cabinet_route::CardWire| results::RouteUnrouted {
+        wire: name(w),
+        reason: w.reason_key().unwrap_or("no_duct").to_owned(),
+    };
+    let unrouted: Vec<results::RouteUnrouted> = card.without.iter().map(why_not).collect();
+    let typed: Vec<results::RouteUnrouted> = (card.typed.iter())
+        .filter(|w| w.reason.is_some())
+        .map(why_not)
         .collect();
+    // In English, as the command line prints, by the text's own catalogue.
+    let english = |words: ew_api::Text| {
+        words
+            .home()
+            .map_or_else(|| words.english(), |c| c.text_for(&words, None))
+    };
+    let typed_words = card.typed_words().map(english);
     let verb = if a.dry_run { "Would route" } else { "Routed" };
     let wires = |n: usize| {
         if n == 1 {
@@ -229,11 +237,11 @@ fn route_cabinet(mut session: ew_api::Session, folio: &str, a: &RouteArgs, io: &
             card.cabinet
         )
     } else if card.without.is_empty() {
-        format!(
-            "Every wire of {} has its way.
-",
-            card.cabinet
-        )
+        // Not "every wire has its way" where a typed wire has none: its own sentence says so below.
+        match typed_words {
+            Some(_) => String::new(),
+            None => format!("Every wire of {} has its way.\n", card.cabinet),
+        }
     } else {
         format!(
             "No wire of {} gets a way on folio {folio}; {} without one:
@@ -251,16 +259,16 @@ fn route_cabinet(mut session: ew_api::Session, folio: &str, a: &RouteArgs, io: &
             why.trim_end_matches('.')
         ));
     }
-    // The ways of wires the cabinet no longer lays go with this run, whatever else it does.
-    if let Some(words) = card.gone_words() {
-        // In English, as the command line prints, by the text's own catalogue.
-        let words = words
-            .home()
-            .map_or_else(|| words.english(), |c| c.text_for(&words, None));
-        text.push_str(&format!("{words}.\n"));
+    // The ways of wires the cabinet no longer lays go with this run, whatever else it does, and so do the old ways of
+    // typed wires.
+    for words in [card.gone_words(), card.dropped_words()].into_iter().flatten() {
+        text.push_str(&format!("{}.\n", english(words)));
+    }
+    if let Some(words) = typed_words {
+        text.push_str(&format!("{words}\n"));
     }
     let mut saved = false;
-    if !a.dry_run && (!routed.is_empty() || card.gone > 0) {
+    if !a.dry_run && (!routed.is_empty() || card.gone > 0 || !card.dropped_wires.is_empty()) {
         if let Err(e) = session.commit(preview) {
             io.error(super::io::with_outcome(
                 format_args!("folio {folio}: {e}"),
@@ -286,6 +294,7 @@ fn route_cabinet(mut session: ew_api::Session, folio: &str, a: &RouteArgs, io: &
                     folio: folio.to_owned(),
                     routed,
                     unrouted,
+                    typed,
                     across_texts: Vec::new(),
                     moved: Vec::new(),
                     left: Vec::new(),
@@ -330,6 +339,7 @@ fn page_result(
                 }
             })
             .collect(),
+        typed: Vec::new(),
         across_texts: across.into_iter().map(words).collect(),
         moved: Vec::new(),
         left: Vec::new(),

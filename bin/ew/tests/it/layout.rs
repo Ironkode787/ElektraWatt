@@ -294,4 +294,42 @@ fn route_on_the_panel_page_stores_the_cabinets_ways() {
         !text.contains("are routed") && text.contains("  No way for ") && !text.contains(".."),
         "{text}"
     );
+
+    // A length typed for each of them: Route removes their old ways, says how many wires keep a length without a way,
+    // never that every wire has its way, and ends with 0. The JSON keeps each wire's reason.
+    let o = t.ew(&["route", &p, "--page", "902", "--dry-run", "--json"]);
+    let before: results::RouteResult = serde_json::from_str(&stdout(&o)).unwrap();
+    let routed: Vec<String> = layout()
+        .lines()
+        .filter(|l| l.contains("\"$k\":\"committed_route\""))
+        .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+        .filter_map(|v| v["wire"].as_str().map(str::to_owned))
+        .collect();
+    std::fs::write(
+        &log,
+        format!(
+            "{{\"$schema\":\"ew.cmdlog/1\",\"label\":\"lengths typed\"}}\n{}\n",
+            serde_json::json!({"cmd": "fields.set", "params": {"kind": "connection", "targets": routed,
+                "path": "overrides.length", "value": 900_000_000}})
+        ),
+    )
+    .unwrap();
+    let o = t.ew(&["apply", &p, &log.to_string_lossy()]);
+    assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
+    let stored = layout();
+    let o = t.ew(&["route", &p, "--page", "902", "--json"]);
+    assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
+    let json: results::RouteResult = serde_json::from_str(&stdout(&o)).unwrap();
+    let page = &json.pages[0];
+    assert!(json.saved && page.unrouted.is_empty(), "{json:?}");
+    assert_eq!(page.typed, before.pages[0].unrouted, "{json:?}");
+    assert_ne!(layout(), stored, "their old ways are removed");
+    let o = t.ew(&["route", &p, "--page", "902"]);
+    let text = stdout(&o);
+    assert_eq!(o.status.code(), Some(0), "{text}{}", stderr(&o));
+    assert!(
+        text.ends_with(" of +CAB keep their entered lengths and have no route.\n")
+            && text.lines().count() == 1,
+        "{text}"
+    );
 }

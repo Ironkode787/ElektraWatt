@@ -13,9 +13,9 @@ use crate::command::Counts;
 
 /// `layout.route` (`LayoutRoute`, doc 12 §8.5): plans the cabinet of a layout space and stores the plan, one
 /// `committed_route` per wire with a way (inserted or replaced, ID `v5(wire, "route")`); the space's stored ways whose
-/// wire is no longer a wire of the cabinet go. Nothing given plans the wires without a way and those whose way no longer
-/// holds; `wires` plans those wires, whatever their state; `all` every wire of the cabinet. The plan is
-/// `ew_derive::layout::plan_routes`', the preview's too.
+/// wire is no longer a wire of the cabinet go, and the old way of a wire with a typed length that gets no new one.
+/// Nothing given plans the wires without a way and those whose way no longer holds; `wires` plans those wires, whatever
+/// their state; `all` every wire of the cabinet. The plan is `ew_derive::layout::plan_routes`', the preview's too.
 ///
 /// Rejected: a space that does not exist (`/space`); a wire that is not a wire the cabinet's Route lays
 /// (`/wires/<i>`). Bulk: it reads the whole cabinet. Outcome: the ways stored (created) and the wires without a way

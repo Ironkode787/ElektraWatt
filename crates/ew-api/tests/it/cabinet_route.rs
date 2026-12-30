@@ -562,6 +562,11 @@ fn a_sum_beside_wires_without_a_length_is_approximate_when_it_holds_a_stale_one(
     );
 }
 
+/// Whether a finding of `rule` has the wire `w` among its targets.
+fn names(s: &Session, rule: &str, w: Uuid) -> bool {
+    (findings(s, rule).iter()).any(|f| f.targets.iter().any(|t| t.id.as_uuid() == w))
+}
+
 /// The findings of `rule` on the session.
 fn findings(s: &Session, rule: &str) -> Vec<ew_checks::Finding> {
     let q = s.query();
@@ -656,35 +661,197 @@ fn ew_lay_011_is_one_finding_per_cause_whatever_its_wires() {
     assert!(again[0].targets.len() < f[0].targets.len());
 }
 
-/// A typed length ends a stale way: with -X1031 turned, a length typed for each wire of EW-LAY-011 ends the finding,
-/// and neither the cabinet page nor the strip's Ways nor a wire's Length calls the way out of date.
+/// A typed length is not out of date, its wire's old way is, until Route has run. 103.5 given 900 mm, then -X1031 at
+/// one of its ends turned: EW-LAY-011, the page's next step, the strip's Ways, the wire's Way row and the page all say
+/// so. After Route none of them does, and the length typed stands.
 #[test]
-fn a_typed_length_ends_the_stale_way() {
+fn a_typed_wire_with_an_old_way_is_out_of_date_until_route_has_run() {
     let mut s = common::sample();
     let space = s.cabinet_of_folio("902").unwrap();
     run(&mut s, "layout.route", json!({"space": space})).expect("Route");
+    let w = wire(&s, "103.5");
+    let typed = json!({"kind": "connection", "targets": [w.to_string()], "path": "overrides.length", "value": 900_000_000});
+    run(&mut s, "fields.set", typed).expect("typed");
     let placement = turn_x1031(&mut s);
-    let wires: Vec<Uuid> = (findings(&s, "EW-LAY-011")[0].targets.iter())
-        .filter(|t| t.kind == ew_schema::Kind::Connection)
-        .map(|t| t.id.as_uuid())
-        .collect();
+    let strip_ways = |s: &Session| {
+        let sheet = s.property_sheet(&[placement.as_uuid()]);
+        let row =
+            (sheet.sections.iter().flat_map(|sec| &sec.rows)).find(|r| r.key == "placement/derived.ways");
+        match row.map(|r| &r.value) {
+            Some(ew_api::output::RowValue::One { text, .. }) => text.clone(),
+            _ => panic!("no Ways row"),
+        }
+    };
+    let dashed = |s: &Session| {
+        (s.ways_at("902", &[w]).iter())
+            .map(|x| x.stale)
+            .collect::<Vec<_>>()
+    };
+    let way_chip = |s: &Session| wire_row(s, "103.5", "way").expect("a Way row").1;
+
+    assert!(names(&s, "EW-LAY-011", w));
     assert!(s.cabinet_due("902").expect("the cabinet page").1 > 0);
-    run(
-        &mut s,
-        "fields.set",
-        json!({"kind": "connection", "targets": wires, "path": "overrides.length", "value": 900_000_000}),
-    )
-    .expect("typed");
+    assert!(strip_ways(&s).ends_with(" no longer valid"), "{}", strip_ways(&s));
+    assert_eq!(way_chip(&s), "outdated");
+    assert_eq!(dashed(&s), [true]);
+    // Its Length row gives no length of the old way.
+    let (length, chip) = wire_row(&s, "103.5", "length").expect("a Length row");
+    assert_eq!((length.as_str(), chip.as_str()), ("900 mm", "entered manually"));
+
+    run(&mut s, "layout.route", json!({"space": space})).expect("Route again");
     assert!(findings(&s, "EW-LAY-011").is_empty());
     assert_eq!(s.cabinet_due("902").expect("the cabinet page").1, 0);
-    let sheet = s.property_sheet(&[placement.as_uuid()]);
-    let ways = (sheet.sections.iter().flat_map(|sec| &sec.rows)).find(|r| r.key == "placement/derived.ways");
+    assert!(!strip_ways(&s).contains("no longer"), "{}", strip_ways(&s));
+    assert_eq!(way_chip(&s), "entered manually");
+    assert_eq!(dashed(&s), [false]);
+    let (length, chip) = wire_row(&s, "103.5", "length").expect("a Length row");
     assert!(
-        !matches!(ways.map(|r| &r.value), Some(ew_api::output::RowValue::One { text, .. }) if text.ends_with(" no longer valid")),
-        "{ways:?}"
+        length == "900 mm" && chip.starts_with("Entered manually. The routed length is "),
+        "{chip}"
     );
-    let (_, chip) = wire_row(&s, "103.5", "length").expect("a Length row");
-    assert!(!chip.contains("routed length"), "{chip}");
+}
+
+/// The dead end a person met: a contact of an added block drawn into the routed wire 101.6, another device on both sides
+/// of the contact's pin, so Route finds no way and the old way stays. A length typed, the wire is still out of date;
+/// Route then removes the old way, and EW-LAY-011 and the page are quiet about the wire.
+#[test]
+fn a_typed_length_ends_the_warning_once_route_finds_no_way() {
+    let mut s = common::sample();
+    let space = s.cabinet_of_folio("902").unwrap();
+    run(&mut s, "layout.route", json!({"space": space})).expect("Route");
+    let contact = added_contact(&mut s);
+
+    // The contact drawn onto 101.6, which it splits: the part that keeps the wire's record ends at one of its pins.
+    let w = wire(&s, "101.6");
+    let page = {
+        let q = s.query();
+        q.connections()
+            .get(ew_ids::Id::from_uuid(w))
+            .and_then(|c| c.page)
+            .expect("a drawn wire")
+    };
+    place_contact(&mut s, contact, page, [137_583_333, 66_145_833]);
+    let (plate, footprint, at) = {
+        let q = s.query();
+        let records = q.get::<ew_derive::WireRecordSet>(());
+        let r = (records.iter().find(|r| r.wire.id.as_uuid() == w)).expect("the wire");
+        let end = (r.wire.ends.iter().find(|e| e.cp.function == contact)).expect("an end at the contact");
+        let placement =
+            ew_derive::layout::placement_of_function(&q, contact).expect("placed with its device");
+        let spots = q
+            .get::<ew_derive::layout::PinSpots>(placement)
+            .as_ref()
+            .clone()
+            .expect("pins");
+        let spot = spots.spot((end.cp.function, end.cp.idx)).expect("its pin");
+        (spots.surface, spots.footprint, spot.at)
+    };
+    for (counter, y) in [
+        (98, footprint.min().y.0 - 15_000_000),
+        (99, footprint.max().y.0 + 15_000_000),
+    ] {
+        let devices = |s: &Session| {
+            (s.query().devices().iter())
+                .map(|(id, _)| id)
+                .collect::<BTreeSet<_>>()
+        };
+        let had = devices(&s);
+        run(
+            &mut s,
+            "device.create",
+            json!({"letter": "B", "counter": counter}),
+        )
+        .expect("a device");
+        let blocker = *devices(&s).difference(&had).next().expect("the new device");
+        run(
+            &mut s,
+            "layout.place",
+            json!({"device": blocker, "carrier": {"surface": plate}, "pose": {"t": [at.x.0, y, 0], "q": [1_000_000_000, 0, 0, 0]}}),
+        )
+        .expect("placed");
+    }
+
+    let drawn = |s: &Session| s.ways_at("902", &[w]).len();
+    let (card, preview) = s.cabinet_route("902", false).expect("902").expect("a plan");
+    let row = (card.without.iter().find(|r| r.wire == w)).expect("without a way");
+    assert_eq!(row.reason_key(), Some("blocked"), "{row:?}");
+    s.commit(preview).expect("Apply");
+    assert!(names(&s, "EW-LAY-011", w) && drawn(&s) == 1);
+
+    let typed = json!({"kind": "connection", "targets": [w.to_string()], "path": "overrides.length", "value": 600_000_000});
+    run(&mut s, "fields.set", typed).expect("typed");
+    assert!(names(&s, "EW-LAY-011", w), "its old way is still there");
+
+    let (card, preview) = s.cabinet_route("902", false).expect("902").expect("a plan");
+    let row = (card.typed.iter().find(|r| r.wire == w)).expect("under Entered manually");
+    assert_eq!(row.reason_key(), Some("blocked"), "{row:?}");
+    let (_, reason) = row.reason.as_ref().expect("a reason");
+    assert!(
+        reason.english().ends_with("Move that device or the duct."),
+        "{}",
+        reason.english()
+    );
+    // The old way goes: said as that, not as a wire the cabinet no longer lays, nor as a wire left unfinished.
+    let number = row.number.clone();
+    assert_eq!(card.dropped_wires, std::slice::from_ref(&number));
+    assert_eq!(card.gone, 0, "{card:?}");
+    let lines: Vec<String> = (s.preview_entities(&preview).iter())
+        .filter_map(|e| e.words.as_ref().map(ew_api::Text::english))
+        .filter(|l| l.starts_with(&format!("{number}: ")))
+        .collect();
+    assert_eq!(
+        lines,
+        [format!(
+            "{number}: the way is removed and the wire keeps its entered length"
+        )]
+    );
+    s.commit(preview).expect("Apply");
+    assert!(!names(&s, "EW-LAY-011", w));
+    assert_eq!(drawn(&s), 0, "the page draws no old way");
+}
+
+/// A contact block of a person's own added to the contactor -102Q1: one of its contacts.
+fn added_contact(s: &mut Session) -> ew_ids::Id<ew_schema::Function> {
+    own_part(
+        s,
+        "OWN-CB-11",
+        &[
+            ("ew.fn.contact-no", &["13", "14"]),
+            ("ew.fn.contact-nc", &["21", "22"]),
+        ],
+    );
+    let contactor = tagged(s, "-102Q1");
+    let had: BTreeSet<_> = functions(s, contactor).into_iter().map(|f| f.0).collect();
+    let target = PartTarget::Devices {
+        devices: vec![contactor.as_uuid()],
+        mode: AssignMode::Append,
+    };
+    let pick = offer(s, contactor, "OWN-CB-11").pick;
+    let add = s.part_pick_command(&target, &pick).expect("Add part…");
+    run(s, &add.name, add.params.clone()).expect("added");
+    (functions(s, contactor).into_iter())
+        .find(|f| !had.contains(&f.0))
+        .expect("a contact of the block")
+        .0
+}
+
+/// The contact `function` drawn at `pos` of `page`.
+fn place_contact(
+    s: &mut Session,
+    function: ew_ids::Id<ew_schema::Function>,
+    page: ew_ids::Id<ew_schema::Page>,
+    pos: [i64; 2],
+) {
+    let key = "ew.iec.contact-no@qet10";
+    let symbol = s.starter_symbol_copy(key).expect("a starter symbol");
+    let copies = s.starter_embed(key).map_or_else(Vec::new, |c| c.copies);
+    run(
+        s,
+        "device.place",
+        json!({"page": page, "symbol": symbol, "pos": pos,
+               "target": {"existing_function": {"function": function}}, "copies": copies}),
+    )
+    .expect("the contact drawn");
 }
 
 /// A contact block of a person's own added to the routed contactor -102Q1: its pins leave where the contactor's own do,
@@ -694,27 +861,7 @@ fn a_wire_through_a_contact_of_an_added_block_is_routed() {
     let mut s = common::sample();
     let space = s.cabinet_of_folio("902").unwrap();
     run(&mut s, "layout.route", json!({"space": space})).expect("Route");
-    own_part(
-        &mut s,
-        "OWN-CB-11",
-        &[
-            ("ew.fn.contact-no", &["13", "14"]),
-            ("ew.fn.contact-nc", &["21", "22"]),
-        ],
-    );
-    let contactor = tagged(&s, "-102Q1");
-    let had: BTreeSet<_> = functions(&s, contactor).into_iter().map(|f| f.0).collect();
-    let target = PartTarget::Devices {
-        devices: vec![contactor.as_uuid()],
-        mode: AssignMode::Append,
-    };
-    let pick = offer(&s, contactor, "OWN-CB-11").pick;
-    let add = s.part_pick_command(&target, &pick).expect("Add part…");
-    run(&mut s, &add.name, add.params.clone()).expect("added");
-    let contact = (functions(&s, contactor).into_iter())
-        .find(|f| !had.contains(&f.0))
-        .expect("a contact of the block")
-        .0;
+    let contact = added_contact(&mut s);
 
     // 102.4, from -102S1:13 in the door to -102Q1:13, led through that contact instead.
     let (page, carrier, ends) = {
@@ -729,16 +876,7 @@ fn a_wire_through_a_contact_of_an_added_block_is_routed() {
         (page.expect("a drawn wire"), r.wire.id, ends)
     };
     run(&mut s, "connection.delete", json!({"connections": [carrier]})).expect("deleted");
-    let key = "ew.iec.contact-no@qet10";
-    let symbol = s.starter_symbol_copy(key).expect("a starter symbol");
-    let copies = s.starter_embed(key).map_or_else(Vec::new, |c| c.copies);
-    run(
-        &mut s,
-        "device.place",
-        json!({"page": page, "symbol": symbol, "pos": [317_500_000, 63_500_000],
-               "target": {"existing_function": {"function": contact}}, "copies": copies}),
-    )
-    .expect("the contact drawn");
+    place_contact(&mut s, contact, page, [317_500_000, 63_500_000]);
     for (idx, end) in ends.into_iter().enumerate() {
         let pin = json!({"cp": {"function": contact, "idx": idx}});
         run(
@@ -1166,6 +1304,20 @@ fn a_typed_wire_without_a_way_is_listed_as_entered_manually() {
         .expect("101.8 under Entered manually");
     assert_eq!(row.reason_key(), Some("no_location"));
     assert!(!card.without.iter().any(|x| x.number == "101.8"));
+    let words = card.typed_words().expect("counted in a sentence");
+    let words = (words.home()).map_or_else(|| words.english(), |c| c.text_for(&words, None));
+    assert!(
+        words.ends_with(" of +CAB keeps its entered length and has no route."),
+        "{words}"
+    );
+    // Its sentence does not ask for the length it has.
+    for row in card.typed.iter().filter(|r| r.reason.is_some()) {
+        let reason = row.reason.as_ref().map(|(_, t)| t.english()).unwrap_or_default();
+        assert!(
+            !reason.contains("enter the length") && !reason.contains("Enter the length"),
+            "{reason}"
+        );
+    }
 }
 
 /// A routed wire its cabinet no longer routes has no way read anywhere (doc 12-3d §8.5): re-wired to a field device, to

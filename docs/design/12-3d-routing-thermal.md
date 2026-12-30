@@ -247,9 +247,11 @@ Of the cabinet's wires, a wire gets no way, and is told why in words with what t
 | An end is open | "its end at the interruption point L-1 is open: give the point its partner, or type the length" |
 | An end is on a device without a location | "its end -103F1:1 is on a device without a location: give the device its location, then route again" |
 
-A sentence asks for the length only where the wire keeps a value of its own; a wire every connection of which another
-wire shares keeps none. A wire with a length typed for it has its length: whatever the reason, it stands under Entered
-manually, not under Without a way.
+A sentence asks for the length only where the wire keeps a value of its own and has none typed; a wire every
+connection of which another wire shares keeps none. A wire with a length typed for it has its length: whatever the
+reason, it stands under Entered manually, not under Without a way. Where Route's toast or `ew route` would else say that
+every wire is routed, they count such wires instead ("1 wire of +CAB keeps its entered length and has no route."), and
+`ew route` ends with 0, its JSON giving each one's reason under `typed`.
 
 ### 8.3 The search
 
@@ -326,10 +328,10 @@ amendment 4). It no longer holds (it is **stale**) when:
 
 Nothing else stales a way: not another wire, not any other new duct (Route again uses it), not a renumbering, not the
 wire's size or colour (the fill follows them at once), and not the settings of §9 (the length follows them at once). A
-stale way keeps its length. A wire with a typed length is never out of date: the lists, EW-LAY-011, the page's next
-step, the Replace question and the Ways row leave it out, and Route lays its way again all the same, so that its duct
-counts it. The lists print a stale length with "≈" ([09](09-output.md) §12 item 12), and the Connections table's
-Length from says "stale". EW-LAY-011 reports one finding per cause, a moved device, a changed duct or a device whose
+stale way keeps its length: the lists print it with "≈" ([09](09-output.md) §12 item 12), and the Connections table's
+Length from says "stale". The lists print a typed length as typed, yet the way of its wire is stale all the same: the
+page, Properties, the page's next step, the Replace question and EW-LAY-011 say so until Route has run. Route lays it a
+new way or, where it finds none, removes the old one, and the typed length stands without a way. EW-LAY-011 reports one finding per cause, a moved device, a changed duct or a device whose
 front they run over, with its wires as targets: "The ways of 5 wires at -X1031 no longer hold: it moved. Route gives
 them new ones." (warning; error in release mode), with Route as its quick fix.
 
@@ -644,7 +646,8 @@ alone, in the accent. In the Preview tab the card:
   60: the part gives no inner size · limit 60 % · with default diameters (unverified)");
 - **Lengths:** per wire its number, its ends and its length, a wire whose way changes as "475 → 445 mm";
 - **Entered manually:** the wires that keep their typed length, with what Route gives ("101.1 keeps 400 mm; Route gives
-  180 mm"), or, for one Route lays no way, that it lays none ("103.8 keeps 750 mm; Route lays it no way");
+  180 mm"), or, for one Route lays no way, why ("103.8 keeps 750 mm · no route: …"); where Apply thereby removes an old
+  way, a line below the groups names its wire ("1 route that is no longer valid is removed: 103.8");
 - **Made on site** and **Without a route:** per wire the reason in the words of §8.2;
 - the tick **Route every wire again**, with the count of the wires whose way still holds; ticked, the card plans again;
 - Apply and Cancel.
@@ -666,7 +669,7 @@ presses Route, applies and prints: the lengths come with the list.
 **The day after.** He turns -X1031 so that its inner side faces the duct. The toast of the turn says "Turned -X1031.
 The ways of 5 wires no longer hold." with Route (a nudge, a drag and a measure typed in Properties say the same; a
 way that no longer holds stays drawn dashed where it was laid while a device at its end is selected, until Route
-lays it again); the HUD says it until he routes, counting the wires whose length is out of date as EW-LAY-011 and the part dialog's preview do, a wire with a length of his own not among them; the Connections table prints their
+lays it again); the HUD says it until he routes, counting the wires whose way no longer holds as EW-LAY-011 and the part dialog's preview do, a wire with a length of his own included; the Connections table prints their
 lengths "≈ 475" with Length from "stale"; Messages hold EW-LAY-011. Route then plans those five only, and the card
 lists "103.5 · 475 → 445 mm". A duct he moved, made higher or lower, shortened past a way or deleted says the same of its wires; one he only
 widened keeps their ways and lengths, and its fill chip falls.

@@ -961,7 +961,13 @@ fn way_row(q: &Q, conns: &[Id<Connection>]) -> Option<Built> {
             text,
         },
         provenance: Provenance::Derived {
-            via: ew_derive::text::wire_length_source(&r.length),
+            // A typed length is not out of date; its wire's old way is, until Route has run.
+            via: match (r.length, ew_derive::layout::route_status(q, &r.wire)) {
+                (WireLength::Typed(_), ew_derive::layout::RouteStatus::Stale { .. }) => {
+                    ew_derive::text::LengthFrom::Stale.text()
+                }
+                _ => ew_derive::text::wire_length_source(&r.length),
+            },
         },
         actions: Vec::new(),
     });

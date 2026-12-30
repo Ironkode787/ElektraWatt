@@ -191,16 +191,18 @@ fn route_words(change: ChangeKind, id: Uuid, current: &Q, candidate: Option<&Q>)
     };
     let route = q.table::<CommittedRoute>().get(route_id)?.clone();
     // The wire by its own number: its carrier can be a stretch it shares, whose title is another wire's.
-    let wire = q
-        .get::<ew_derive::WireRecordSet>(())
-        .iter()
-        .find(|r| r.wire.id == route.wire)
+    let records = q.get::<ew_derive::WireRecordSet>(());
+    let record = records.iter().find(|r| r.wire.id == route.wire);
+    let wire = record
         .and_then(|r| r.number.clone())
         .or_else(|| record_title(q, route.wire.as_uuid(), None))?;
     if change == ChangeKind::Removed {
         let kept = candidate.is_some_and(|c| !same_pins(c, &route).is_empty());
+        let entered = record.is_some_and(|r| matches!(r.length, ew_derive::WireLength::Typed(_)));
         return Some(if kept {
             text!("preview-route-replaced", wire)
+        } else if entered {
+            text!("preview-route-entered", wire)
         } else {
             text!("preview-route-unfinished", wire)
         });

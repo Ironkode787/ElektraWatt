@@ -867,6 +867,10 @@ cabinet-route-lead-gone = { $p0 ->
         [one] Routeren: kast { $p1 }. 1 route van een draad die niet meer in deze kast ligt, wordt verwijderd. Er is nog niets veranderd.
        *[other] Routeren: kast { $p1 }. { $p0 } routes van draden die niet meer in deze kast liggen, worden verwijderd. Er is nog niets veranderd.
     }
+cabinet-route-lead-dropped = { $p0 ->
+        [one] Routeren: kast { $p1 }. 1 route die niet meer geldig is, wordt verwijderd. Er is nog niets veranderd.
+       *[other] Routeren: kast { $p1 }. { $p0 } routes die niet meer geldig zijn, worden verwijderd. Er is nog niets veranderd.
+    }
 canvas-renumber-these-wires = Deze draden hernummeren…
 canvas-renumber-page-wires = De draden van deze pagina hernummeren…
 wires-renumber-title = Draden hernummeren
@@ -907,7 +911,7 @@ cabinet-route-duct-limit = maximale vulgraad { $p0 } %
 way-chip = { $p0 } · { $p1 }
 way-to-door = naar { $p0 } in de deur
 cabinet-route-typed-row = houdt { $p0 } · Routeren berekent { $p1 }
-cabinet-route-typed-no-way = houdt { $p0 } · Routeren vindt geen route
+cabinet-route-typed-no-way = houdt { $p0 } · geen route: { $p1 }
 cabinet-route-to-door = { $p0 ->
         [one] 1 draad naar de deur
        *[other] { $p0 } draden naar de deur

@@ -6,7 +6,7 @@
 
 use ew_derive::layout::{
     DuctFill, Planned, PlannedWire, RouteScope, RouteStatus, cabinet_name, carrier_label, carriers_in_order,
-    page_surface, plan_routes, route_status, routed_length, way_points,
+    page_surface, plan_routes, route_status, routed_length, stored_way, way_points,
 };
 use ew_derive::{PageOrder, PageRef, Q, WireLength, WireRecordSet, cp_label};
 use ew_ids::{Id, Uuid};
@@ -168,6 +168,9 @@ pub struct CabinetRoute {
     /// The wires of those ways, each by its number or its ends, in the wire list's order; a way whose wire is no
     /// physical wire any more is counted in `gone` and named by none.
     pub gone_wires: Vec<String>,
+    /// The wires with a typed length whose old way the plan removes, finding them no new one (doc 12-3d §8.5), each by
+    /// its number or its ends, in the wire list's order.
+    pub dropped_wires: Vec<String>,
 }
 
 impl CabinetRoute {
@@ -186,6 +189,25 @@ impl CabinetRoute {
             crate::package::counted(key!("route-ways-removed"), self.gone)
                 .with("cabinet", self.cabinet.clone())
                 .with("wires", self.gone_wires.join(", "))
+        })
+    }
+
+    /// The old ways of typed wires the plan removes, in words, as Route's card and `ew route` say them; `None` where it
+    /// removes none.
+    pub fn dropped_words(&self) -> Option<Text> {
+        let n = self.dropped_wires.len();
+        (n > 0).then(|| {
+            crate::package::counted(key!("route-old-ways-removed"), n)
+                .with("wires", self.dropped_wires.join(", "))
+        })
+    }
+
+    /// The wires with a typed length that get no way, counted in a sentence: the toast and `ew route` say it where
+    /// they would else say that the wires are routed; `None` without such a wire.
+    pub fn typed_words(&self) -> Option<Text> {
+        let n = self.typed.iter().filter(|w| w.reason.is_some()).count();
+        (n > 0).then(|| {
+            crate::package::counted(key!("route-typed-no-way"), n).with("cabinet", self.cabinet.clone())
         })
     }
 }
@@ -323,9 +345,9 @@ impl Session {
     }
 
     /// What Route has to do on the panel page labelled `folio` (doc 12 §12.5, the HUD's next step): the wires of its
-    /// cabinet Route lays that have no length yet, and those whose length is out of date (EW-LAY-011's count: a wire with
-    /// a typed length is neither, though Route still lays its way again); `None` for a page that shows no cabinet's
-    /// plate.
+    /// cabinet Route lays that have no length yet, and those whose way no longer holds (EW-LAY-011's count, whatever the
+    /// wire's length is: a length typed for a wire keeps the typed length and its way is still laid again); `None` for a
+    /// page that shows no cabinet's plate.
     pub fn cabinet_due(&self, folio: &str) -> Option<(usize, usize)> {
         let space = Id::<LayoutSpace>::from_uuid(self.cabinet_of_folio(folio)?);
         let q = self.query();
@@ -338,7 +360,7 @@ impl Session {
             if matches!(r.length, WireLength::Missing) {
                 missing += 1;
             }
-            if matches!(r.length, WireLength::Stale { .. }) {
+            if matches!(route_status(&q, &r.wire), RouteStatus::Stale { .. }) {
                 stale += 1;
             }
         }
@@ -462,7 +484,7 @@ fn site_end(q: &Q, space: Id<LayoutSpace>, r: &ew_derive::WireRecord) -> Option<
 /// without a way is laid alone once more, for the reason in words; the others it keeps, makes on site or cuts with
 /// their cable.
 fn planned_by(now: &Q, after: &Q, space: Id<LayoutSpace>, all: bool) -> Vec<PlannedWire> {
-    use ew_derive::layout::{CabinetWire, Way, cabinet_wires, stored_way};
+    use ew_derive::layout::{CabinetWire, Way, cabinet_wires};
     let stored = after.get::<WireRecordSet>(());
     let by_id: std::collections::BTreeMap<_, _> = stored.iter().map(|r| (r.wire.id, r)).collect();
     let mut without = std::collections::BTreeSet::new();
@@ -540,13 +562,33 @@ fn card(
         ways: Vec::new(),
         gone: 0,
         gone_wires: Vec::new(),
+        dropped_wires: Vec::new(),
     };
-    // The stored ways the plan removes, and the wires they were laid for; one laid again under another ID is not gone.
+    let named = |r: &ew_derive::WireRecord| r.number.clone().unwrap_or_else(|| ends_text(now, r));
+    // The typed wires whose old way the plan removes, finding them no new one.
+    let dropped: std::collections::BTreeSet<Id<ew_schema::Connection>> = plan
+        .iter()
+        .filter(|w| {
+            matches!(w.planned, Planned::NoWay(_))
+                && matches!(w.wire.length, WireLength::Typed(_))
+                && stored_way(now, &w.wire.wire).is_some()
+                && stored_way(after, &w.wire.wire).is_none()
+        })
+        .map(|w| w.wire.wire.id)
+        .collect();
+    out.dropped_wires = plan
+        .iter()
+        .filter(|w| dropped.contains(&w.wire.wire.id))
+        .map(|w| named(&w.wire))
+        .collect();
+    // The stored ways of wires no longer laid that the plan removes, and the wires they were laid for; one laid again
+    // under another ID is not gone.
     let gone: std::collections::BTreeSet<Id<ew_schema::Connection>> = now
         .table::<ew_schema::CommittedRoute>()
         .iter()
         .filter(|(id, c)| {
             c.space == space
+                && !dropped.contains(&c.wire)
                 && !after.table::<ew_schema::CommittedRoute>().contains(*id)
                 && !crate::output::preview::laid_again(now, after, c)
         })
@@ -557,7 +599,7 @@ fn card(
         .get::<WireRecordSet>(())
         .iter()
         .filter(|r| gone.contains(&r.wire.id))
-        .map(|r| r.number.clone().unwrap_or_else(|| ends_text(now, r)))
+        .map(named)
         .collect();
     // The lanes: each duct's planned ways side by side across its width, in the plan's order.
     let mut lanes: std::collections::BTreeMap<

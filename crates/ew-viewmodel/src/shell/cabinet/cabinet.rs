@@ -103,6 +103,12 @@ impl CabinetCard {
                 row(w, vec![name(w), w.ends.clone(), length])
             })
             .collect();
+        let reason = |w: &ew_api::cabinet_route::CardWire| {
+            w.reason
+                .as_ref()
+                .map(|(_, t)| strings::render(t))
+                .unwrap_or_default()
+        };
         let typed = r
             .typed
             .iter()
@@ -110,7 +116,7 @@ impl CabinetCard {
                 let typed = w.typed.map(mm).unwrap_or_default();
                 let words = match w.length {
                     Some(n) => strings::format(key!("cabinet-route-typed-row"), &[&typed, &mm(n)]),
-                    None => strings::format(key!("cabinet-route-typed-no-way"), &[&typed]),
+                    None => strings::format(key!("cabinet-route-typed-no-way"), &[&typed, &reason(w)]),
                 };
                 row(w, vec![name(w), words])
             })
@@ -129,14 +135,7 @@ impl CabinetCard {
         let without = r
             .without
             .iter()
-            .map(|w| {
-                let why = w
-                    .reason
-                    .as_ref()
-                    .map(|(_, t)| strings::render(t))
-                    .unwrap_or_default();
-                row(w, vec![name(w), why])
-            })
+            .map(|w| row(w, vec![name(w), reason(w)]))
             .collect();
         let tick = CardTick {
             words: if r.all || r.holding == 0 {
@@ -158,12 +157,17 @@ impl CabinetCard {
             ]
             .into_iter()
             // The stored ways Apply removes, named before it does (doc 12-3d §8.5).
-            .chain(r.gone_words().map(|t| CardGroup {
-                heading: strings::render(&t),
-                count: None,
-                rows: Vec::new(),
-                tick: None,
-            }))
+            .chain(
+                [r.gone_words(), r.dropped_words()]
+                    .into_iter()
+                    .flatten()
+                    .map(|t| CardGroup {
+                        heading: strings::render(&t),
+                        count: None,
+                        rows: Vec::new(),
+                        tick: None,
+                    }),
+            )
             .chain([CardGroup {
                 heading: String::new(),
                 count: None,
@@ -233,10 +237,14 @@ impl Area<State> {
             None => return Outcome::refused(key!("reason-route-page")),
         };
         // Nothing is due: the toast says so and the card opens with its tick set, every wire planned again. Ways of wires
-        // the cabinet no longer lays are a change of their own: the card removes them.
+        // the cabinet no longer lays, and old ways of typed wires, are changes of their own: the card removes them.
         let lays = route.laid().count();
-        if !all && lays == 0 && route.without.is_empty() && route.gone == 0 {
-            let text = strings::format(key!("toast-cabinet-all-hold"), &[&route.cabinet]);
+        if !all && lays == 0 && route.without.is_empty() && route.gone == 0 && route.dropped_wires.is_empty()
+        {
+            let text = match route.typed_words() {
+                Some(t) => strings::render(&t),
+                None => strings::format(key!("toast-cabinet-all-hold"), &[&route.cabinet]),
+            };
             self.notify(text, false);
             return self.cabinet_route_card(folio, true);
         }
@@ -244,6 +252,12 @@ impl Area<State> {
             strings::counted(
                 count_key!("cabinet-route-lead-gone"),
                 route.gone,
+                vec![route.cabinet.as_str().into()],
+            )
+        } else if lays == 0 && !route.dropped_wires.is_empty() {
+            strings::counted(
+                count_key!("cabinet-route-lead-dropped"),
+                route.dropped_wires.len(),
                 vec![route.cabinet.as_str().into()],
             )
         } else {
@@ -304,15 +318,17 @@ impl Area<State> {
         let routed = c.route.laid().count();
         let gone = c.route.gone;
         let cabinet = c.route.cabinet.clone();
+        let typed = c.route.typed_words().map(|t| strings::render(&t));
         let out = self.apply_bulk_card(card);
         if out == Outcome::Done {
-            // What it routed, then the ways it removed: also when it routed wires beside them.
-            let routed = (routed > 0 || gone == 0)
+            // What it routed, then the ways it removed (also when it routed wires beside them), then the typed wires
+            // without a way.
+            let routed = (routed > 0 || (gone == 0 && typed.is_none()))
                 .then(|| strings::format_counted(count_key!("toast-cabinet-routed"), routed, &[&cabinet]));
             let removed = (gone > 0)
                 .then(|| strings::format_counted(count_key!("toast-cabinet-gone"), gone, &[&cabinet]));
             let undo = self.undo_offer();
-            let sentences = routed.into_iter().chain(removed).collect();
+            let sentences = routed.into_iter().chain(removed).chain(typed).collect();
             self.notes
                 .push(crate::notifications::Note::of("edit", sentences).offering([undo]));
         }

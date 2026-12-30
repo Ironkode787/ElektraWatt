@@ -919,6 +919,10 @@ cabinet-route-lead-gone = { $p0 ->
         [one] Route: cabinet { $p1 }. 1 route of a wire that is no longer in this cabinet is removed. Nothing has changed yet.
        *[other] Route: cabinet { $p1 }. { $p0 } routes of wires that are no longer in this cabinet are removed. Nothing has changed yet.
     }
+cabinet-route-lead-dropped = { $p0 ->
+        [one] Route: cabinet { $p1 }. 1 route that is no longer valid is removed. Nothing has changed yet.
+       *[other] Route: cabinet { $p1 }. { $p0 } routes that are no longer valid are removed. Nothing has changed yet.
+    }
 canvas-renumber-these-wires = Renumber these wires…
 canvas-renumber-page-wires = Renumber this page's wires…
 wires-renumber-title = Renumber wires
@@ -959,7 +963,7 @@ cabinet-route-duct-limit = limit { $p0 } %
 way-chip = { $p0 } · { $p1 }
 way-to-door = to { $p0 } in the door
 cabinet-route-typed-row = keeps { $p0 } · Route calculates { $p1 }
-cabinet-route-typed-no-way = keeps { $p0 } · Route finds no route
+cabinet-route-typed-no-way = keeps { $p0 } · no route: { $p1 }
 cabinet-route-to-door = { $p0 ->
         [one] 1 wire to the door
        *[other] { $p0 } wires to the door

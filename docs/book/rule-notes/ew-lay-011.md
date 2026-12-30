@@ -2,7 +2,7 @@
 
 The stored ways of wires that no longer hold: an end's device moved, turned or is no longer placed, an end moved to
 another pin, a duct on the way moved, changed or is gone, or the way runs over a device's front while the ducts give the
-wire another one. One finding per cause, with its wires as targets; their lengths print with "≈" until Route lays them again. A wire whose length you typed is not reported. A warning, an error in release mode.
+wire another one. One finding per cause, with its wires as targets; their lengths print with "≈" until Route lays them again. A wire whose length you typed is reported too, until Route has run: where Route finds it no way, it removes the old one and your length stands. A warning, an error in release mode.
 
 ## Why
 
@@ -22,4 +22,4 @@ Run Route on the panel page (the quick fix): it lays the wires whose ways no lon
 
 ## Waiving
 
-Waive it only when the stale lengths are not used, for instance when the fitter measures these wires.
+Waive it only when the lengths are typed by hand and the ways do not matter.

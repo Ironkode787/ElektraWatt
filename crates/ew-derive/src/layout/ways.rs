@@ -27,7 +27,7 @@ use super::fill::{inner_area, wire_area};
 use super::pins::{PinSpot, PinSpots, placement_of_function};
 use super::queries::{CarrierGeometry, Mountability, Mountable, RailOccupancy};
 use crate::query::{Policy, Query};
-use crate::wire_record::{WireRecord, WireRecordSet};
+use crate::wire_record::{WireLength, WireRecord, WireRecordSet};
 use crate::wires::{EndKind, PhysicalWire, WireEnd};
 use crate::{Q, cut_to};
 
@@ -1193,7 +1193,8 @@ pub struct PlannedWire {
 pub struct RoutePlan {
     /// The wires.
     pub wires: Vec<PlannedWire>,
-    /// The stored ways of the space whose wire is no longer a wire of the cabinet: the next store removes them.
+    /// The stored ways the next store removes: those of the space whose wire is no longer a wire of the cabinet, and the
+    /// old way of a wire with a typed length that the plan lays no way for.
     pub gone: Vec<Id<CommittedRoute>>,
 }
 
@@ -1499,6 +1500,8 @@ pub fn plan_routes(q: &Q, space: Id<LayoutSpace>, scope: &RouteScope) -> RoutePl
         .map(|(r, _)| r.wire.id)
         .collect();
     let mut out = Vec::with_capacity(wires.len());
+    // The old ways of typed wires that get no new one.
+    let mut dropped = Vec::new();
     for (r, kind) in wires {
         let p = match kind {
             CabinetWire::Site => Planned::Site,
@@ -1512,18 +1515,28 @@ pub fn plan_routes(q: &Q, space: Id<LayoutSpace>, scope: &RouteScope) -> RoutePl
                         hold(&mut room, &graph, &way.steps, area);
                         Planned::Way(way)
                     }
-                    Err(why) => Planned::NoWay(why),
+                    Err(why) => {
+                        // A typed length stands without a way: an old way that no longer holds goes, and with it what
+                        // EW-LAY-011 says of the wire.
+                        if matches!(r.length, WireLength::Typed(_))
+                            && matches!(route_status(q, &r.wire), RouteStatus::Stale { .. })
+                        {
+                            dropped.push(v5::route_id(r.wire.id));
+                        }
+                        Planned::NoWay(why)
+                    }
                 }
             }
         };
         out.push(PlannedWire { wire: r, planned: p });
     }
-    let gone = q
+    let mut gone: Vec<Id<CommittedRoute>> = q
         .table::<CommittedRoute>()
         .iter()
         .filter(|(id, c)| c.space == space && (!current.contains(&c.wire) || *id != v5::route_id(c.wire)))
         .map(|(id, _)| id)
         .collect();
+    gone.extend(dropped);
     RoutePlan { wires: out, gone }
 }
 

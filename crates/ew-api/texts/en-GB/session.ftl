@@ -1063,6 +1063,7 @@ preview-route-way-plain = { $p0 }: a way of { $p1 }
 preview-route-way-was = { $p0 }: a way through { $p1 }, { $p2 } (was { $p3 })
 preview-route-way-plain-was = { $p0 }: a way of { $p1 } (was { $p2 })
 preview-route-unfinished = { $p0 }: the way is removed and the wire is unfinished
+preview-route-entered = { $p0 }: the way is removed and the wire keeps its entered length
 preview-route-replaced = { $p0 }: the old way is replaced by the new one
 
 ## How a value beside its derived row is had (doc 16 §2.2): the provenance chip's words
@@ -1604,6 +1605,16 @@ package-contents-made-by = Made by ElektraWatt { $p0 }.
 route-ways-removed = { $count ->
         [one] 1 way is removed because the wire is no longer laid in { $cabinet }: { $wires }
        *[many] { $n } ways are removed because the wires are no longer laid in { $cabinet }: { $wires }
+    }
+# The card and `ew route`: a wire with a typed length that Route finds no way for loses the way that no longer holds.
+route-old-ways-removed = { $count ->
+        [one] 1 route that is no longer valid is removed: { $wires }
+       *[many] { $n } routes that are no longer valid are removed: { $wires }
+    }
+# The toast and `ew route`: typed wires without a way, said instead of "all wires are routed".
+route-typed-no-way = { $count ->
+        [one] 1 wire of { $cabinet } keeps its entered length and has no route.
+       *[many] { $n } wires of { $cabinet } keep their entered lengths and have no route.
     }
 # Update library's preview: what changes in a copy, one line each (`CopyUpdate::summary`).
 library-diff-cp-added = Pin { $p0 } is added
