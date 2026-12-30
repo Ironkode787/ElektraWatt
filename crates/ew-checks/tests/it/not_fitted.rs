@@ -320,13 +320,7 @@ fn cases() -> Vec<(&'static str, &'static str, Fx, u128)> {
         );
         fx
     };
-    let mut wrong_connector = bus_net(
-        json!({}),
-        json!({}),
-        json!({}),
-        json!({"connector": "db9"}),
-        None,
-    );
+    let mut wrong_connector = bus_net(json!({}), json!({}), json!({}), json!({"connector": "db9"}), None);
     wrong_connector.part(
         0x7302,
         "NODE-2",
@@ -720,7 +714,9 @@ fn bus_rules_skip_not_fitted_devices_and_cables() {
         &json!([]),
         &json!({"contact_kind": "bus_port"}),
     );
-    fx.push(json!({"$k": "logical_net", "id": us(0x60), "bus": "profibus_dp", "name": "DP", "rate": 1_500_000}));
+    fx.push(
+        json!({"$k": "logical_net", "id": us(0x60), "bus": "profibus_dp", "name": "DP", "rate": 1_500_000}),
+    );
     fx.push(json!({"$k": "physical_net", "id": us(0x62), "name": "DP", "medium": "copper"}));
     for i in 0..33u32 {
         let n = 0x3000 + u128::from(i) * 0x10;

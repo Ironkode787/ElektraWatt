@@ -170,10 +170,7 @@ fn hole_under_f102(s: &Session) -> String {
         .iter()
         .find(|p| p.device == f102)
         .expect("-102F1 on 902");
-    let box_page = panel
-        .projection
-        .rect(p.footprint)
-        .expect("-102F1's page rect");
+    let box_page = panel.projection.rect(p.footprint).expect("-102F1's page rect");
     let q = s.query();
     let page = q
         .get::<PageOrder>(())
@@ -254,11 +251,7 @@ fn behind_door_g101(s: &Session) -> String {
         ItemKind::Path(path) => path.path.bounds() == Some(want),
         _ => false,
     });
-    if found {
-        "drawn".to_owned()
-    } else {
-        String::new()
-    }
+    if found { "drawn".to_owned() } else { String::new() }
 }
 
 fn wires_not_laid_sql(s: &Session) -> String {
