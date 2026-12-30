@@ -274,6 +274,40 @@ fn every_refusal_has_its_pointer() {
     assert!(e.model().table::<LibCopy<Manufacturer>>().get(&mfr).is_some());
 }
 
+/// A part kept in the project is written with a web address the program takes and no other, refused at its place
+/// with the sentence the library's way in has.
+#[test]
+fn a_web_address_the_program_does_not_take_is_refused_at_its_place() {
+    let mut e = engine(model());
+    let c = local_copy();
+    let with = |url: &str| {
+        let mut p = serde_json::to_value(&c.item).unwrap();
+        p["documents"] = json!([
+            {"title": "Datasheet", "url": "https://example.invalid/d.pdf"},
+            {"title": "Manual", "url": url},
+        ]);
+        p
+    };
+    for bad in [
+        "file:///etc/passwd",
+        "javascript:alert(1)",
+        r"\\server\share\doc.pdf",
+        r"https://example.invalid\x",
+    ] {
+        match e.preview(&edit(c.id, with(bad))).map(|_| ()).unwrap_err() {
+            CmdError::InvalidParams {
+                command, path, text, ..
+            } => {
+                assert_eq!(command, "part.edit_copy");
+                assert_eq!(path, "/part/documents/1/url", "{bad}");
+                assert_eq!(text.english(), "a web address starts with http:// or https://");
+            }
+            other => panic!("{bad}: {other:?}"),
+        }
+    }
+    run(&mut e, &edit(c.id, with("https://example.invalid/m.pdf"))).expect("a web address is taken");
+}
+
 /// The technical data are put into key order, so a caller may list them in any order.
 #[test]
 fn technical_data_are_sorted() {

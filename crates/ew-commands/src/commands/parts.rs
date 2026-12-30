@@ -18,7 +18,7 @@ use crate::error::CmdError;
 use crate::meta::CommandMeta;
 use crate::tx::TxBuilder;
 
-use super::library::read_copy;
+use super::library::{check_web_addresses, read_copy};
 
 /// `parts.import` (`ImportParts`): creates project-local part copies, the one command that does (a copy of
 /// another library is embedded with `library.embed`, which refuses project-local items), with the project-local
@@ -32,7 +32,8 @@ use super::library::read_copy;
 ///   (the rules of `library.embed`);
 /// - its `library_id` is the project's ID: the copy is project-local;
 /// - a part copy has a `key` (`meta.key`), which is what a re-import matches on; a key or a copy listed twice is
-///   invalid.
+///   invalid;
+/// - a part copy's web addresses are ones the program takes (`ew_schema::is_web_address`).
 ///
 /// **Duplicates.** A part copy whose key a project-local part copy of the project has already, or whose copy ID
 /// exists, is skipped and counted; nothing is updated (updating a part is FR-PRT-014's previewed command). The rest
@@ -104,6 +105,7 @@ impl Command for ImportParts {
                             text!("refusal-params-part-twice"),
                         ));
                     }
+                    check_web_addresses(Self::NAME, &at, &copy.item)?;
                     copies.push(copy);
                 }
                 LibDocument::Manufacturer(copy) => makers.push(copy),

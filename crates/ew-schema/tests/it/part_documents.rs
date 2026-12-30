@@ -251,16 +251,32 @@ fn asset_format_document_predicate_matches_pdf_png_jpeg() {
     assert!(!AssetFormat::Otf.is_document());
 }
 
-/// `is_web_address` accepts only `http://` or `https://` with something after the scheme and no white space or
-/// control characters; reading a persisted part with another URL still succeeds, while `LibDocument::validate`
+/// `is_web_address` accepts only `http://` or `https://` with a host after the scheme and no white space, control
+/// character or backslash; reading a persisted part with another URL still succeeds, while `LibDocument::validate`
 /// refuses it with `ValueCause::WebAddress`.
 #[test]
 fn web_address_is_checked_on_validate_and_tolerated_on_read() {
     for ok in [
         "http://example.invalid",
         "https://example.invalid/manual.pdf?v=1#p2",
+        "https://example.invalid:8443/a",
+        "http://[::1]/a",
+        "http://[::1]:80",
+        "https://bücher.example.invalid/é",
     ] {
         assert!(is_web_address(ok), "{ok}");
+    }
+    // A backslash is a path or a share to the system that opens it, and an address without a host names no page.
+    for bad in [
+        r"https://example.invalid\foo",
+        r"http://\\server\share\doc.pdf",
+        r"https://\",
+        "http:///etc/passwd",
+        "https:///C:/Windows/win.ini",
+        "http://?q=1",
+        "http://#frag",
+    ] {
+        assert!(!is_web_address(bad), "{bad:?}");
     }
     for bad in [
         "",

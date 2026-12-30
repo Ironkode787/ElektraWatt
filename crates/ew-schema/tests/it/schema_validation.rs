@@ -806,6 +806,30 @@ fn uuid_schema_agrees_with_the_reader() {
     );
 }
 
+/// The schema of a web address takes what `is_web_address` takes (a reader tolerates any text, the writes do not).
+#[test]
+fn web_address_schema_agrees_with_the_check() {
+    let v = Validator::new();
+    let schema = proxy_schema("WebAddress");
+    for (text, ok) in [
+        ("http://example.invalid", true),
+        ("https://example.invalid:8443/a?b=1#c", true),
+        ("http://[::1]/a", true),
+        ("https://bücher.example.invalid/é", true),
+        ("https://example.invalid\\foo", false),
+        ("http://\\\\server\\share", false),
+        ("http:///x", false),
+        ("http://?x", false),
+        ("http://#x", false),
+        ("https://", false),
+        ("https://a b", false),
+        ("ftp://example.invalid", false),
+    ] {
+        assert_eq!(ew_schema::is_web_address(text), ok, "check on {text}");
+        assert_eq!(v.is_valid(&schema, &json!(text)), ok, "schema on {text}");
+    }
+}
+
 #[test]
 fn integer_proxies_agree_with_the_readers() {
     let v = Validator::new();

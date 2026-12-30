@@ -19,6 +19,7 @@ use serde_json::Value;
 
 use crate::command::{Command, Outcome};
 use crate::commands::assign::embed_closure;
+use crate::commands::library::check_web_addresses;
 use crate::commands::library_update::{
     apply_remap, drawn_before, drop_gone_overrides, follow_drawn_cps, pin_moves,
 };
@@ -400,6 +401,7 @@ impl Command for EditPartCopy {
             return Err(bad("/copy", text!("refusal-part-edit-starter")));
         }
         let part = read_part(&self.part)?;
+        check_web_addresses(Self::NAME, "/part", &part)?;
         embed_closure(Self::NAME, tx, &self.copies)?;
         // What a part brings with it is a part the project holds (embedded with it), and never one a wire consumes:
         // the consumables count those (doc 07 §2.5).

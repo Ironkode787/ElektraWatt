@@ -7,7 +7,7 @@
 use std::collections::BTreeSet;
 
 use ew_ids::{Id, v5};
-use ew_schema::{AnyId, LibDocument, SchemaError, Sha256};
+use ew_schema::{AnyId, LibDocument, Part, SchemaError, Sha256};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -77,6 +77,24 @@ pub(crate) fn check_copy(
         ));
     }
     Ok((doc, l))
+}
+
+/// Every web address of `part`'s documents is one the program takes ([`ew_schema::is_web_address`]), refused at its
+/// place below `at` with the sentence the library's way in has: a command that writes a part kept in the project asks
+/// this, as `Registry::write` asks of a part written into a library. A part already held stays as it is.
+pub(crate) fn check_web_addresses(command: &'static str, at: &str, part: &Part) -> Result<(), CmdError> {
+    let bad = part
+        .documents
+        .iter()
+        .position(|d| d.url.as_deref().is_some_and(|u| !ew_schema::is_web_address(u)));
+    match bad {
+        None => Ok(()),
+        Some(i) => Err(CmdError::invalid_params(
+            command,
+            format!("{at}/documents/{i}/url"),
+            crate::error::cause_text(&ew_schema::Cause::Value(ew_schema::ValueCause::WebAddress)),
+        )),
+    }
 }
 
 /// Types one library document of a command parameter, a part of an earlier version's command log without its list of

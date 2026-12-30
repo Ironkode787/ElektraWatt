@@ -121,10 +121,11 @@ pub struct Part {
 }
 
 /// Whether `text` is a web address this program accepts (doc 07 §2.5, §3.6): starts with `http://` or
-/// `https://`, has something after the scheme, and contains no white space or control character.
+/// `https://`, names a host after it, and contains no white space, control character or backslash (which the
+/// system that opens an address may read as a path or a share).
 ///
-/// Checked when a library record is validated for writing and again by the UI before opening an address; not
-/// checked when reading a persisted record, so a library holding another address still opens.
+/// Checked when a part is written and again before an address is opened; not checked when reading a persisted
+/// record, so a library holding another address still opens.
 pub fn is_web_address(text: &str) -> bool {
     let Some(rest) = text
         .strip_prefix("https://")
@@ -132,7 +133,11 @@ pub fn is_web_address(text: &str) -> bool {
     else {
         return false;
     };
-    !rest.is_empty() && !rest.chars().any(|c| c.is_whitespace() || c.is_control())
+    !rest.is_empty()
+        && !rest.starts_with(['/', '?', '#'])
+        && !rest
+            .chars()
+            .any(|c| c == '\\' || c.is_whitespace() || c.is_control())
 }
 
 /// One document attached to a part ([`Part::documents`], doc 07 §2.5, §3.6): a title, a kind, and either a file

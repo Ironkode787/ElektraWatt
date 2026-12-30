@@ -193,6 +193,37 @@ fn only_the_manufacturers_of_inserted_parts_are_inserted() {
     assert_eq!(makers(&e), before, "the undo step was the first import");
 }
 
+/// A copy that holds a web address the program does not take is not created, refused at its place.
+#[test]
+fn a_web_address_the_program_does_not_take_is_refused() {
+    let mut e = engine(empty_model());
+    let before = parts(&e);
+    let with = |url: &str| {
+        let mut part = local_copies(1).remove(0);
+        part["documents"] = json!([{"title": "Datasheet", "url": url}]);
+        // The hash follows the added document.
+        let doc = LibDocument::from_value(part).unwrap();
+        let hash = library_copy_hash(&doc).unwrap();
+        let mut part = serde_json::to_value(&doc).unwrap();
+        part["sha256"] = json!(Sha256(hash).to_string());
+        part
+    };
+    for bad in [
+        "file:///etc/passwd",
+        r"http://\\server\share\doc.pdf",
+        "http:///x",
+    ] {
+        assert_eq!(
+            invalid_path(import(&mut e, vec![with(bad)])),
+            "/copies/0/documents/0/url",
+            "{bad}"
+        );
+    }
+    assert_eq!(parts(&e), before);
+    import(&mut e, vec![with("https://example.invalid/d.pdf")]).expect("a web address is taken");
+    assert_eq!(parts(&e), before + 1);
+}
+
 #[test]
 fn the_copies_are_checked() {
     let mut e = engine(empty_model());

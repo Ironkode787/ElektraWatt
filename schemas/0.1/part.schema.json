@@ -4293,8 +4293,8 @@
       "type": "array"
     },
     "WebAddress": {
-      "description": "A web address starting with http:// or https://, with something after the scheme and no white space or control character (doc 07 §2.5, §3.6).",
-      "pattern": "^https?://[^\\u0000-\\u0020\\u007F-\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]+$",
+      "description": "A web address starting with http:// or https://, with a host after it and no white space, control character or backslash (doc 07 §2.5, §3.6).",
+      "pattern": "^https?://[^/?#\\\\\\u0000-\\u0020\\u007F-\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000][^\\\\\\u0000-\\u0020\\u007F-\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]*$",
       "type": "string"
     },
     "WireSection": {
