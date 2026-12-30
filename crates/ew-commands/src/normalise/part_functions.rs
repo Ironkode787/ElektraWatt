@@ -946,9 +946,11 @@ fn follow_device(
         let bare = former.own.def.cps.is_empty();
         if !bare && tx.box_settled(f) {
             // An earlier pass dealt with it. Where it went, a new function may stand under its ID since.
-            let new_one = n.is_none() && (tx.get::<Function>(f)).is_some_and(|x| !ew_derive::left_over(&x));
+            let now = tx.get::<Function>(f);
+            let new_one = n.is_none() && now.as_ref().is_some_and(|x| !ew_derive::left_over(x));
             if !new_one {
-                out.had.insert(f, n);
+                let kept = now.as_ref().is_some_and(|x| ew_derive::left_over(x));
+                out.had.insert(f, if kept { None } else { n });
             }
             continue;
         }
@@ -960,18 +962,29 @@ fn follow_device(
             out.had.insert(f, entry.map(|(_, n)| n));
             continue;
         }
-        out.had.insert(f, n);
         match n {
             Some(n) => match follow(tx, dev, f, change, former.was, n)? {
-                Follow::Done(changed) => out.changed |= changed,
-                Follow::Kept => out.changed |= leave(tx, f)?.1,
+                Follow::Done(changed) => {
+                    out.had.insert(f, Some(n));
+                    out.changed |= changed;
+                }
+                Follow::Kept if !former.own.main && !bare && !other => {
+                    out.had.insert(f, None);
+                    out.changed |= leave(tx, f)?.1;
+                }
+                Follow::Kept => {
+                    out.had.insert(f, Some(n));
+                }
             },
             None if !former.own.main && !bare && !other => {
+                out.had.insert(f, None);
                 let (said, changed) = leave(tx, f)?;
                 drawn.extend(said);
                 out.changed |= changed;
             }
-            None => {}
+            None => {
+                out.had.insert(f, None);
+            }
         }
         if !bare {
             tx.settle_box(f);

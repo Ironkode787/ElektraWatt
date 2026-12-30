@@ -403,4 +403,12 @@ fn a_part_no_symbol_draws_leaves_the_device_as_it_was_and_says_why() {
             .any(|n| n.starts_with("-102F1 is still drawn as before because the project has no symbol for")),
         "{said:?}"
     );
+    // Keeping a main function for want of a symbol must not mark it as a leftover contact.
+    let q = s.query();
+    let main = (q.idx().functions_of_device(ew_ids::Id::from_uuid(f1)))
+        .filter_map(|f| q.functions().get(f))
+        .find(|f| f.role == ew_schema::FnRole::Main)
+        .expect("main function");
+    assert!(!ew_derive::left_over(main), "main function marked left_over: {main:?}");
+    assert!(main.cp_overrides.is_empty(), "{:?}", main.cp_overrides);
 }
