@@ -190,10 +190,10 @@ gives no error and one info. Setting -3X1 Off gives an error, and its rendered
 text changes from "Switch to "ON"" to "Switch to "OFF"" because the text is a property arrangement over
 `termination` (FR-BUS-004).
 
-**As built.** Check project's segment rules (EW-BUS-004, -006, -010) read the bus as built (`built_bus_segments`): a
-line that is not laid (§2.7) is not there, so the port before it is an end and no length, branch or net reaches beyond
-it, a port that such lines cut off from every other is in no segment, and a device that is not fitted has no switch and
-counts as no station.
+**The built bus.** Check project's segment rules (EW-BUS-004, -006, -010) and the Bus navigator's `end` and
+`terminated` badges read the bus as built (`built_bus_segments`): a line that is not laid (§2.7) is not there, so the
+port before it is an end and no length, branch or net reaches beyond it, a port that such lines cut off from every
+other is in no segment, and a device that is not fitted has no switch and counts as no station.
 
 **Addresses.**
 - `AddrValue::Tbd` renders "TBD", appears in the open-items list and blocks release (EW-BUS-001, FR-CHK-034). On a

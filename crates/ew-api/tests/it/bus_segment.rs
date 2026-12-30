@@ -10,6 +10,7 @@
 use crate::common;
 
 use ew_api::checks::{CheckMode, CheckReport, Finding, PRE_DELIVERY, Severity};
+use ew_api::output::NavKind;
 use ew_api::{AnyCommand, Session};
 use ew_derive::{
     BusSegments, NetMaster, NetMembersOf, Q, SegmentMember, bus_address_text, bus_termination_text,
@@ -145,6 +146,44 @@ fn the_cpu_port_is_the_master_of_the_net() {
     let members = q.get::<NetMembersOf>(lnet);
     assert!(members.ports.contains(&station), "{members:?}");
     assert_eq!(members.master, Some(NetMaster::Port(master)));
+}
+
+/// The bus navigator's `end` and `terminated` are those of the bus as built (doc 10 §3.8): a station that is not
+/// fitted has neither, and a line that is not laid ends nowhere and takes its plugs' switches with it.
+#[test]
+fn the_bus_trees_ends_and_terminations_are_those_of_the_bus_as_built() {
+    let badges = |s: &Session, tag: &str| -> Vec<String> {
+        let key = format!("bus_port:{}", port(s, tag).as_uuid());
+        let t = s
+            .navigator_texts(NavKind::Bus)
+            .render(|t| ew_api::catalogue().text_or_english(t, "en-GB"));
+        let node = (t.nodes.into_iter())
+            .find(|n| n.key.contains("segment:") && n.key.contains(&key))
+            .expect("the port in its segment");
+        (node.badges.into_iter())
+            .filter(|b| b == "end" || b.ends_with("terminated"))
+            .collect()
+    };
+    let both: &[&str] = &["end", "terminated"];
+    // What is not fitted, then the badges of the CPU's port and of the valve terminal's.
+    for (out, cpu, terminal) in [
+        (None, both, both),
+        (Some("-201K1"), both, &[][..]),
+        (Some("-105W1"), &[], &[]),
+    ] {
+        let mut s = common::sample();
+        with_physical_net(&mut s);
+        if let Some(tag) = out {
+            let device = s.resolve_reference(tag).expect("the device").to_string();
+            s.execute(&AnyCommand {
+                name: "fields.set".into(),
+                params: json!({"kind": "device", "targets": [device], "path": "state", "value": "not_fitted"}),
+            })
+            .expect("set not fitted");
+        }
+        assert_eq!(badges(&s, "-104A1"), cpu, "{out:?}: the CPU's port");
+        assert_eq!(badges(&s, "-201K1"), terminal, "{out:?}: the valve terminal's");
+    }
 }
 
 /// The derived half: a port prints its station address ("Node 3") and its termination, its own switch else that of the

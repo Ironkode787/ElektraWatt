@@ -64,8 +64,8 @@ fn port_role_word(r: &ew_schema::PortRole) -> &'static str {
 
 /// Bus (FR-UI-006, doc 10 §6): **Logical nets** → each logical net (its name, then its rate) → its ports, then the passive ports it runs through (a switch, a plug) with the badge `passes through`; **Physical
 /// nets** → each physical net (its name and medium) → its derived segments (`bus_segments`, A5) → their members in walk
-/// order, a port with the badge `end` at an end of its segment and its termination as `terminated` or `not
-/// terminated`, a cable by its tag; then **Ports without a net**; then **Ports not drawn yet**, each interface of a
+/// order, a port with the badge `end` at an end of the bus as built ([`ew_derive::built_bus_segments`]) and its built
+/// termination as `terminated` or `not terminated` (a station that is not fitted has neither), a cable by its tag; then **Ports without a net**; then **Ports not drawn yet**, each interface of a
 /// device's bus part that no drawn function carries (a device row with the badge `not drawn`, keyed
 /// `undrawn:<device>:<interface>`, by tag). A port row is a table row with [`BUS_COLUMNS`]; its
 /// record is the port's function, so selecting it shows the port in Properties, and a net's row selects the net
@@ -238,6 +238,8 @@ pub(super) fn bus_table(q: &Q, b: &mut Builder) {
                 vec![("kind".to_owned(), NavRole::Net.word().to_owned())],
             );
             b.nodes[node as usize].kinds = vec!["physical_net".to_owned()];
+            // The tree is the bus as drawn; where it ends and what terminates it are those of the bus as built.
+            let built = ew_derive::built_bus_segments(q, id);
             for (i, segment) in q.get::<BusSegments>(id).iter().enumerate() {
                 let s = b.push(
                     Some(node),
@@ -255,14 +257,18 @@ pub(super) fn bus_table(q: &Q, b: &mut Builder) {
                         SegmentMember::Function(f) => {
                             netted.insert(*f);
                             let mut badges = Vec::new();
-                            if segment.ends.contains(f) {
-                                badges.push("end".to_owned());
-                            }
-                            // The port's own switch, else that of the plug at a bus line's end on it (doc 10 §2.7).
-                            match ew_derive::port_termination(q, *f) {
-                                Some(OnOff::On) => badges.push("terminated".to_owned()),
-                                Some(OnOff::Off) => badges.push("not terminated".to_owned()),
-                                _ => {}
+                            let device = functions.get(*f).and_then(|x| x.device);
+                            if device.is_none_or(|d| ew_derive::is_fitted(q, d)) {
+                                if built.iter().any(|s| s.ends.contains(f)) {
+                                    badges.push("end".to_owned());
+                                }
+                                // The port's own switch, else that of the plug at a laid bus line's end on it
+                                // (doc 10 §2.7).
+                                match ew_derive::built_termination(q, *f) {
+                                    Some(OnOff::On) => badges.push("terminated".to_owned()),
+                                    Some(OnOff::Off) => badges.push("not terminated".to_owned()),
+                                    _ => {}
+                                }
                             }
                             if port_row(b, s, *f, badges, text!("nav-bus-listed-physical")).is_none() {
                                 // An external interruption point at an end: by its device's tag, else by its name.
