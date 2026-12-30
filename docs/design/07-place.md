@@ -724,6 +724,10 @@ number that only the project has.
   changed parts in one write; Discard drops the set. An EPLAN parts file's set also says how many of its parts the
   open project holds a copy of and how many of those would change, with **Update them…**, the update of those
   copies, which asks first as a Save does (§5.4): the same dialog, headed "Update 4 parts of this project?".
+- **Several files at once.** Import… takes several files in one go. The EPLAN parts files among them are one set,
+  headed by how many files were chosen, and What was read says for each what it held or why it was not read; a file
+  of another kind (a table, an outline, a symbol file) is said to be imported on its own, because each asks its own
+  questions (14 §5.2).
 - **Several parts selected** in the list (Ctrl takes a row in or out, Shift the rows up to it) show the fields they
   share on one sheet: a value they all have, or "mixed". A value typed goes to all of them, and "mixed" is never
   written; Save saves each as its next version in My parts and brings the open project's copies to them, in one
@@ -738,7 +742,8 @@ number that only the project has.
   parts, changed rows as changes. A column mapped to **Like** names a part by its number, or by its maker and number: a new row takes from it
   everything its own columns do not give (its pins and what it is drawn as, its clamps, what it comes with), so a
   family is one part made on its sheet and a table of the others. A table exported and imported unchanged brings
-  every row as the same.
+  every row as the same. A column of a datasheet's web address, **Datasheet (web address)**, sets the address of the
+  part's datasheet; a text that is no web address refuses its row, and Export writes it back.
 
 ### 5.10 The workshop stock
 

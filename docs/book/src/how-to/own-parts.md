@@ -178,10 +178,16 @@ documents with its starter libraries, and your workshop decides which maker file
   list, a wire's **Cross-section** and **Colour** for the stock. The map is saved under the name in **Saved as**, and the
   next table of that source is read the same way.
 - **An EPLAN parts file** (an EDZ, or a parts XML): before the first EDZ of a session a notice says that the EPLAN Data
-  Portal's terms restrict its data to EPLAN products. Where the open project holds copies of the file's parts, a line
+  Portal's terms restrict its data to EPLAN products. The PDF and picture files an EDZ holds come along as the parts'
+  documents when you save to My parts. **What was read** says how many each part brings and which files were left out.
+  A project takes no document file from an import. Where the open project holds copies of the file's parts, a line
   says how many and how many would change, and **Update them…** shows the changed fields before anything changes. A
   part you already have keeps every piece you made or changed in Parts, with its symbol and its pins; the file adds what
   the part lacks, and **What changes** says where the file reads a piece otherwise.
+- **Several files at once.** Choose several EPLAN parts files in the file dialog, such as a folder of EDZ files. Their
+  parts come in as one set, a part two files hold once, and **What was read** says for each file how many parts it
+  holds or why it was not read. Import a table, an outline or a symbol file on its own.
+- **A table's web address.** A column mapped to **Datasheet (web address)** sets the address of the part's datasheet.
 - **An outline drawing** (DXF) gives the open part its front outline, as **Import outline…** does.
 - **A symbol file**, on the **Symbols** shelf or on the drawing: a QElectroTech element, an EPLAN symbol file or a DXF
   drawing opens as a drawing of your own.

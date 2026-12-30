@@ -19,9 +19,22 @@ EPLAN macros (`.ema`, `.ems`, `.emp`) reference EPLAN's own symbol libraries; th
 ### 5.2 EDZ part import
 
 - **Container.** 7-Zip normally, ZIP for a minority (C-1, EW-IMP-203); content sniffing decides. Encrypted archives
-  are refused. Members are read under the archive limits of §11, and only `*.part.xml`, pictures, drilling and
-  connection-point data, and the schematic macro a part without function templates names (§5.2.1 rule 3), are
-  opened.
+  are refused. The data read is `*.part.xml`, `*.manufacturer.xml` and the schematic macro a part without function
+  templates names (§5.2.1 rule 3); a PDF, PNG or JPEG member, told by its content and never by its name, comes as a
+  document (*Documents*, below); every other member is counted by its ending and left.
+- **Limits.** An EDZ at most 128 MiB, a part file in it 4 MiB, at most 256 MiB unpacked (of a ZIP only what is read
+  counts, a 7z all of it), stopped by the bytes counted and not by what a header says. A document above 64 MiB (a
+  picture above 16 MiB) is left out and said, and its part comes in (EW-IMP-212).
+- **Documents.** A document is titled by its file name without the ending, a picture as Picture and a PDF as Document.
+  With one part in the EDZ every document is that part's; with several, a document goes to each part whose attributes
+  or free properties name it, and one that no part names is said and left out. A library keeps the files
+  ([07](07-behaviour-libraries.md)); a project takes none from an import, and its update says how many. Read again,
+  the same file changes nothing, a document a person took out stays out, and a file that changed under its name
+  replaces the one read, with the title and the kind he gave it.
+- **Several files.** Import… in Parts takes several at once. Each EPLAN parts file is read as one is, then the parts
+  of all are placed together, so a part two files hold is one row and its repeat. What was read says per file how many
+  parts it holds or why it was not read, and that a file of another kind is imported on its own. One terms notice
+  covers them, and Save reads them again.
 - **Initiation.** User action only, local file only; the Data Portal terms notice is shown before the first EDZ
   import of a session and logged (EW-IMP-201, FR-IMP-026; wording in [07](07-symbols-parts-macros.md) §3.6). The
   network sandbox job asserts that the import opens no connection (NFR-PRIV-01).
@@ -34,7 +47,7 @@ EPLAN macros (`.ema`, `.ems`, `.emp`) reference EPLAN's own symbol libraries; th
 | `<address>` (`P_PART_ADDRESS_SHORTNAME`, `P_PART_ADDRESS_LONGNAME`, else `P_PART_ADDRESS_NAME1`), of an EDZ's `*.manufacturer.xml` or a parts XML | the name of the maker the parts name by that short code (§5.2.2) |
 | `P_ARTICLE_ORDERNR`, `P_ARTICLE_TYPENR` | order number, type number |
 | `P_ARTICLE_DESCR1`, `P_ARTICLE_DESCR2` | `MlText`: `de_DE@text;en_US@text;` → {de-DE, en-US} (FR-I18N-008); `;;` inside a string is a literal separator |
-| `P_ARTICLE_PICTUREFILE` | picture asset, user library only |
+| `P_ARTICLE_PICTUREFILE` | the picture among the EDZ's members, which comes as one of the part's documents |
 | `<variant>` (`P_ARTICLE_VARIANT`) | part variant |
 | `<functiontemplate connectionDesignation connectiondescription terminalNr functiondefinition>` | template function with CPs; FnDef through `fndef-map.toml` (EPLAN category/group/id → EW FnDef), else a generic pin (EW-IMP-202) |
 | `P_ARTICLE_GROUPSYMBOLMACRO` (a part without templates) | its functions, read from that macro as templates (§5.2.1 rules 2 and 3) |
@@ -216,12 +229,13 @@ any; read again, the file fills what the part lacks and what he typed stays.
 template, `fluid.solenoids`, `fluid.ports[].thread`, `fluid.tube.colour`, `fluid.fitting`, `fluid.cylinder`) and,
 beside them, what it took from its file (`as_read`, §5.2.3); a sensor's wires are pins of its `cp_pattern` that no
 entry of its function template names, as a part in Parts may hold. The macro itself is not kept. The table's rows
-gain the optional member `of`; a user's table without it reads as before. `IMPORTER_VERSION` is 5.
+gain the optional member `of`; a user's table without it reads as before. `IMPORTER_VERSION` is 6.
 
 **Checks and lists.** EW-IMP-208 (info): a part's pieces are read from its schematic macro. EW-IMP-209 (warning): a
 part's schematic macro is not read, with why. EW-IMP-210 (info): a sensor comes in as its mark, plugged only, until a
 person chooses its electrical piece. EW-IMP-211 (info): a part read again keeps what was made in Parts where its
-file says otherwise (§5.2.3). EW-IMP-202 is said once per definition of a part, only where a named point
+file says otherwise (§5.2.3). EW-IMP-212 (info; warning for one above its limit): the documents of a part.
+EW-IMP-202 is said once per definition of a part, only where a named point
 becomes a generic pin, and for a valve whose actuation no function names alone. Their words, en-GB and nl-NL:
 
 | Note | en-GB | nl-NL |
@@ -232,6 +246,8 @@ becomes a generic pin, and for a valve whose actuation no function names alone. 
 | EW-IMP-209, not readable | the schematic macro “{macro}” of part “{part}” cannot be read: it comes in without pieces; choose what it is in Parts | de schemamacro “{macro}” van artikel “{part}” kan niet worden gelezen: het komt binnen zonder delen; kies in Artikelen wat het is |
 | EW-IMP-210 | sensor part “{part}” comes in as its cylinder sensor mark, plugged only: its file does not say which electrical piece its wires {pins} are (PNP or NPN, normally open or closed); choose its electrical piece in Parts, and it takes those wires by their names | sensorartikel “{part}” komt binnen als zijn cilindersensormarkering, alleen ingestoken: het bestand zegt niet welk elektrisch deel zijn draden {pins} zijn (PNP of NPN, maakcontact of verbreekcontact); kies in Artikelen zijn elektrische deel, dan neemt het die draden op hun naam over |
 | EW-IMP-211 | part “{part}” keeps what was made in Parts where its file says otherwise: {lines} | artikel “{part}” houdt wat in Artikelen is gemaakt waar het bestand iets anders zegt: {lines} |
+| EW-IMP-212, brought | part “{part}” brings {count} documents | artikel “{part}” brengt {count} documenten mee |
+| EW-IMP-212, above its limit | {file} is left out. It is {size}. A document may be at most {limit} | {file} is weggelaten. Het is {size} groot. Een document mag hoogstens {limit} groot zijn |
 | EW-IMP-202, what a pin carries | part “{part}” comes in as a box: its file does not say what each of its pins {pins} carries; say it in Parts, under Carries | artikel “{part}” komt binnen als kader: het bestand zegt niet wat elk van zijn aansluitingen {pins} voert; vul dat in Artikelen in, onder Voert |
 | EW-IMP-202, a valve's actuation | valve part “{part}” has {coils} coils and {pilots} pilot ports, which no valve function of its way names alone: it keeps the function of its row, with its solenoids as far as the coils go; choose its valve function in Parts, or name it in a row of your own | ventielartikel “{part}” heeft {coils} spoelen en {pilots} stuurpoorten, die geen enkele ventielfunctie van zijn wegen alleen noemt: het houdt de functie van zijn regel, met zijn spoelnummers zover de spoelen reiken; kies in Artikelen zijn ventielfunctie, of noem die in een eigen regel |
 
@@ -299,9 +315,9 @@ changes before Save (§5.2.1 rule 12).
 | 12 | **The same file read again changes nothing,** and says again what it left as made. | A second and a third reading: the same, with EW-IMP-211 as at the first. |
 
 **Stored.** `Part.as_read`, an optional member after the part's other typed members: `{ pieces: [{ fndef, pins }],
-pins }`, the pieces the part took from a file's reading, each with its pins' names in order, and the names of the
-pins it took outside them. Absent: it took nothing (a part made in Parts, a part of an older build). A held piece is
-the file's own when `as_read` has an entry of its function with its pins' names in order and no symbol was chosen for
+pins, documents: [{ name, sha256 }] }`, the pieces the part took from a file's reading, each with its pins' names in
+order, the names of the pins it took outside them, and the documents it took. Absent: it took nothing (a part made in
+Parts, a part of an older build). A held piece is the file's own when `as_read` has an entry of its function with its pins' names in order and no symbol was chosen for
 it; two pieces alike need two entries. (c) of *Whose word* holds only for a part without `as_read`: from the first
 reading on, the part knows. So a piece a person changes is his from then on, with no flag to keep in step.
 The lay writes it at each reading of a file: an entry for what came in or was corrected, and those of before that the
@@ -508,9 +524,8 @@ target_b = "Ziel 2"
     level designation (`LevelSpec.designation`) from a report.
 
 **Parts (§5.2, §5.3).** `ew_import_eplan::read_parts` reads an EDZ (the 7-Zip signature or `PK`;
-only `*.part.xml` members are opened, and `*.manufacturer.xml` ones for the makers' names, a 3D model or picture
-beyond the member limit that nobody reads does not refuse
-the archive; the archive limits are the older reader's, 32 MiB packed, 4 MiB a part file, 64 MiB unpacked, 200 : 1), an
+its `*.part.xml` members are opened, `*.manufacturer.xml` ones for the makers' names and the documents, a 3D model
+beyond the member limit that nobody reads does not refuse the archive; the limits of *Limits* above, and 200 : 1), an
 EPLAN parts XML or a bare part XML, streamed with quick-xml under `Limits` (a DOCTYPE refused), into `PartDraft`s of
 `ew-interop-api`; the crate does not depend on `ew-import-catalog` (an importer depends on permissive crates only), so
 the placing of a draft (manufacturer through the master list, `pn_norm` dedupe, item IDs, new / updated / unchanged /
@@ -523,8 +538,8 @@ function definition `functiondefcategory`, `functiondefgroup` and `functiondefid
 `<drillingPosition>`. Decisions: the pins of the first variant are the part's CPs, one template function per function
 definition, natural order within a group whose designations are all numbered and the template's order for lettered
 pins (L, N, PE, +, +, −, −); the further variants and the accessories stay in `extra` as `eplan.variants` and
-`eplan.accessories` (the part model has no member for either, doc 03 §7); the picture (a part holds none; libraries
-store no assets) and the drilling positions (there is no `FeaturePattern` record) are reported, not read;
+`eplan.accessories` (the part model has no member for either, doc 03 §7); the drilling positions (there is no
+`FeaturePattern` record) are reported, not read;
 at most 4,096 pins a part and 262,144 a file. A part carries its provenance (`eplan.edz:<file>` or `eplan.parts-xml:<file>`,
 the file's SHA-256, the date), the licence `LicenseRef-vendor-terms` and `foreign_terms`. `fndef-map.toml`
 (`data/fndef-map.toml`, rows of category, group, an optional id, `fndef` and an optional part `kind`) ships with a
@@ -554,7 +569,7 @@ diagram is said, a warning where the second row says something else, and so is a
 (taken as 1); the part column of a terminal diagram is read (`eplan.part`, as a device's); the lineage is `eplan` anchored on the
 mapping's key, so a newer export keeps the IDs. EW-IMP-206 and -207 are rules of the EW-IMP pack. `ew import
 eplan-report` writes the new project; the window's File ▸ Import… offers the mappings that fit the file's headers and
-has the column mapper: the detected columns (the header row found below a title), a kind of report and a member per column, saved under the file's source key as `eplan-report-<key>.toml` in the configuration directory, which the next file of the scheme is offered first; the new project opens on its migration report, as a QElectroTech import and a re-import do (`show_import_findings`), and the toast counts the findings; a file with more than 1,000 findings ends with one EW-IMP-001 line that counts the rest; `File ▸ Import…` is the one entry for every file: a csv or xlsx that no mapping fits and that reads as no parts table asks for the mapper or the parts import. **Not built:** the picture and the drilling positions
+has the column mapper: the detected columns (the header row found below a title), a kind of report and a member per column, saved under the file's source key as `eplan-report-<key>.toml` in the configuration directory, which the next file of the scheme is offered first; the new project opens on its migration report, as a QElectroTech import and a re-import do (`show_import_findings`), and the toast counts the findings; a file with more than 1,000 findings ends with one EW-IMP-001 line that counts the rest; `File ▸ Import…` is the one entry for every file: a csv or xlsx that no mapping fits and that reads as no parts table asks for the mapper or the parts import. **Not built:** the drilling positions
 (above), device connection points from a report, a re-import of a report into an existing project, import as a copy
 (FR-IMP-045, Could). The fuzz targets `edz_7z`, `edz_zip`, `parts_xml` and `eplan_table` are the hostile corpus's
 `eplan/` class read by `eplan_part_inputs` (the repository has no fuzz crate).
