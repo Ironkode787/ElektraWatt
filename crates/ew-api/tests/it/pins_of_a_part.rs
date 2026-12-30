@@ -2384,39 +2384,124 @@ fn a_rebuilt_copy_with_an_no_at_an_ncs_indices_leaves_the_drawn_nc() {
 }
 
 /// A wire on a contact nothing draws, which the new part has no contact for: it stays where it is, and the choice says
-/// so with the wired pins, in What follows and after.
+/// so with the wired pins, in What follows and after, in English and Dutch.
 #[test]
 fn a_wire_on_a_contact_nothing_draws_is_named_with_its_pins() {
-    for (at, line) in [
+    type WiredPins = (&'static [&'static str], &'static [u16]);
+    let cases: &[(&[WiredPins], &str, &str, &str)] = &[
         (
-            &[1][..],
+            &[(&["43", "44"], &[1])],
             "has a wire on 44, which MW-NEW does not have. The wire stays on 44.",
+            "heeft een draad op 44, die MW-NEW niet heeft. De draad blijft op 44.",
+            "13-14 23-24 43-44",
         ),
         (
-            &[0, 1],
+            &[(&["43", "44"], &[0, 1])],
             "has wires on 43 and 44, which MW-NEW does not have. The wires stay where they are.",
+            "heeft draden op 43 en 44, die MW-NEW niet heeft. De draden blijven waar ze zijn.",
+            "13-14 23-24 43-44",
         ),
-    ] {
+        (
+            &[(&["21", "22"], &[1]), (&["43", "44"], &[1])],
+            "has wires on 22 and 44, which MW-NEW does not have. The wires stay where they are.",
+            "heeft draden op 22 en 44, die MW-NEW niet heeft. De draden blijven waar ze zijn.",
+            "13-14 21-22 23-24 43-44",
+        ),
+    ];
+    for (wired, en, nl, free) in cases {
         let (mut s, k) = drawn();
-        relay_part(&mut s, "MW-OLD", &[(NO, &["13", "14"]), (NO, &["43", "44"])]);
+        relay_part(
+            &mut s,
+            "MW-OLD",
+            &[(NO, &["13", "14"]), (NC, &["21", "22"]), (NO, &["43", "44"])],
+        );
         relay_part(&mut s, "MW-NEW", &[(NO, &["13", "14"]), (NO, &["23", "24"])]);
         choose(&mut s, k, "MW-OLD");
-        let contact = (functions(&s, k).into_iter())
-            .find(|f| f.1 == ["43", "44"])
-            .expect("the contact")
-            .0;
-        for (col, idx) in (70..).step_by(10).zip(at) {
-            let to = lamp(&mut s, col);
-            connect(&mut s, (contact, *idx), (to, 0));
+        let mut col = 70;
+        let mut expected = Vec::new();
+        for (pins, indices) in *wired {
+            let contact = (functions(&s, k).into_iter())
+                .find(|f| f.1 == *pins)
+                .expect("the contact")
+                .0;
+            for idx in *indices {
+                let to = lamp(&mut s, col);
+                connect(&mut s, (contact, *idx), (to, 0));
+                col += 10;
+            }
+            expected.push((contact, *indices));
         }
         let tag = s.device_tag(k.as_uuid()).expect("a tag");
-        let said = |lines: Vec<String>| lines.contains(&format!("{tag} {line}"));
-        assert!(said(follows(&s, k, "MW-NEW")), "before");
+        let target = PartTarget::Devices {
+            devices: vec![k.as_uuid()],
+            mode: AssignMode::Own,
+        };
+        let plan = s
+            .replace_plan(&target, &offer(&s, k, "MW-NEW").pick, false, &Default::default())
+            .expect("a plan");
         let cmd = pick(&s, &[k], AssignMode::Own, "MW-NEW");
-        let after = said_by(&mut s, &cmd);
-        assert!(said(after.clone()), "after: {after:?}");
-        assert_eq!(wired_indices(&s, contact), at);
-        // The contact stays beside the new one, both undrawn.
-        assert_eq!(contacts_of(&s, k)[2], "13-14 23-24 43-44");
+        let after = match s.execute(&cmd) {
+            Err(ew_api::CmdError::NeedsPreview { .. }) => {
+                let p = s.preview(&cmd).expect("a preview");
+                let out = p.outcome().notices.clone();
+                s.commit(p).expect("committed");
+                out
+            }
+            done => done.expect("committed").outcome.notices,
+        };
+        for (lang, line) in [("en-GB", *en), ("nl-NL", *nl)] {
+            let want = format!("{tag} {line}");
+            let render = |texts: &[ew_api::Text]| -> Vec<String> {
+                (texts.iter())
+                    .map(|t| ew_api::catalogue().text_or_english(t, lang))
+                    .collect()
+            };
+            let before = render(&plan.wires);
+            let after = render(&after);
+            assert!(before.contains(&want), "before ({lang}): {before:?}");
+            assert!(after.contains(&want), "after ({lang}): {after:?}");
+        }
+        for (contact, indices) in expected {
+            assert_eq!(wired_indices(&s, contact), indices);
+        }
+        assert_eq!(contacts_of(&s, k)[2], *free);
     }
+}
+
+/// Saving a person's own relay in Parts when dropping a wired NC 21-22 and adding NO 23-24 keeps NC 21-22 wired and
+/// brings NO 23-24 in free; changing wired NC 21-22 in place to NO 21-22 pairs by the shared pin names.
+#[test]
+fn saving_a_relay_keeps_a_wired_nc_beside_a_new_no_and_pairs_same_pin_names() {
+    let row5 = Row {
+        case: 5,
+        old: &[(NO, &["13", "14"]), (NC, &["21", "22"])],
+        shown: &[(1, true)],
+        new: &[(NO, &["13", "14"]), (NO, &["23", "24"])],
+        by: &[],
+    };
+    let (mut s, k) = shown_relay(&row5);
+    let plan = s.part_edit_plan(&corrected(&s, &row5)).expect("save plan");
+    assert!(!plan.stays.is_empty(), "Rule 8 names the kept wired NC");
+    run(&mut s, &plan.command);
+    assert_eq!(contacts_of(&s, k), ["21-22", "22", "13-14 23-24"]);
+
+    let row6 = Row {
+        case: 6,
+        old: &[(NO, &["13", "14"]), (NC, &["21", "22"])],
+        shown: &[(1, true)],
+        new: &[(NO, &["13", "14"]), (NO, &["21", "22"])],
+        by: &[],
+    };
+    let (mut s, k) = shown_relay(&row6);
+    let plan = s.part_edit_plan(&corrected(&s, &row6)).expect("save plan");
+    assert!(plan.stays.is_empty(), "{:?}", plan.stays);
+    run(&mut s, &plan.command);
+    assert_eq!(contacts_of(&s, k), ["21-22", "22", "13-14"]);
+    let q = s.query();
+    let kind = (functions(&s, k).into_iter())
+        .find(|f| f.2 && f.1 == ["21", "22"])
+        .and_then(|f| q.functions().get(f.0))
+        .and_then(|f| q.fndefs().get(f.def))
+        .map(|d| d.item.contact_kind.clone());
+    assert_eq!(kind, Some(ew_schema::ContactKind::No));
 }
