@@ -277,6 +277,7 @@ fn behind_door(q: &Q, door: &MountingSurface) -> Vec<Rect> {
         .chain(
             placements(q, &placements_on(q, plate))
                 .into_iter()
+                .filter(|d| !d.not_fitted)
                 .map(|d| d.footprint),
         )
         .filter_map(|r| Some(Rect::from_points(shift(r.min())?, shift(r.max())?)))
@@ -576,6 +577,7 @@ fn feature_draws(q: &Q, surface: &MountingSurface) -> Vec<ew_scene::panel::Featu
                 .carriers_of_surface(surface.id)
                 .flat_map(|c| q.idx().placements_by_carrier(c).collect::<Vec<_>>()),
         )
+        .filter(|p| !not_fitted(q, *p))
         .filter_map(|p| {
             q.get::<PlacementGeometry>(p)
                 .as_ref()

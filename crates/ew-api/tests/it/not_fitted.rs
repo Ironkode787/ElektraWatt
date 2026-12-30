@@ -6,12 +6,14 @@
 
 use ew_api::Session;
 use ew_api::checks::{CheckMode, PRE_DELIVERY};
-use ew_api::output::NavKind;
+use ew_api::output::{NavKind, page_layer};
 use ew_api::sql::Profile;
 use ew_commands::Origin;
-use ew_derive::WireRecordSet;
+use ew_derive::{PageOrder, WireRecordSet};
+use ew_dl::{ItemKind, Layer};
 use ew_ids::{Id, Uuid};
 use ew_schema::LibDocument;
+use ew_units::{Pt2, Rect};
 use serde_json::json;
 
 use crate::common::{chip, run_cmd as run, sample, sample_records, session_of};
@@ -157,6 +159,106 @@ fn tag_on_the_panel_page(s: &Session) -> String {
     let panel = s.panel_tables("902").expect("902's panel");
     let placement = panel.placements.iter().find(|p| p.device == f1);
     placement.expect("-101F1 on 902").label.clone()
+}
+
+/// Whether the Rail 1 mounting hole under `-102F1` on page 902 is drawn hidden (dashed, no entity) or shown.
+fn hole_under_f102(s: &Session) -> String {
+    let f102 = device(s, "-102F1");
+    let panel = s.panel_tables("902").expect("902's panel");
+    let p = panel
+        .placements
+        .iter()
+        .find(|p| p.device == f102)
+        .expect("-102F1 on 902");
+    let box_page = panel
+        .projection
+        .rect(p.footprint)
+        .expect("-102F1's page rect");
+    let q = s.query();
+    let page = q
+        .get::<PageOrder>(())
+        .entries
+        .iter()
+        .find(|e| e.folio == "902")
+        .expect("folio 902")
+        .page;
+    let features = page_layer(&q, page, Layer::Features).list.clone();
+    let hit = features.items.iter().find(|item| {
+        let ItemKind::Path(path) = &item.kind else {
+            return false;
+        };
+        let Some(bounds) = path.path.bounds() else {
+            return false;
+        };
+        // A round hole's circle has non-zero width and height; its centre lines are flat.
+        bounds.width().0 > 0
+            && bounds.height().0 > 0
+            && box_page.contains(Pt2::new(
+                ew_units::Nm((bounds.min().x.0 + bounds.max().x.0) / 2),
+                ew_units::Nm((bounds.min().y.0 + bounds.max().y.0) / 2),
+            ))
+    });
+    let item = hit.expect("Rail 1 hole under -102F1");
+    let ItemKind::Path(path) = &item.kind else {
+        unreachable!()
+    };
+    let dashed = path.stroke.as_ref().is_some_and(|st| st.dash.is_some());
+    if dashed && item.entity.is_none() {
+        "hidden".to_owned()
+    } else if !dashed && item.entity.is_some() {
+        "shown".to_owned()
+    } else {
+        format!("dashed={dashed},entity={:?}", item.entity)
+    }
+}
+
+/// Whether `-101G1` on the mounting plate projects a behind-door outline onto the door page 904.
+fn behind_door_g101(s: &Session) -> String {
+    let g101 = device(s, "-101G1");
+    let plate_tables = s.panel_tables("902").expect("902's panel");
+    let door_tables = s.panel_tables("904").expect("904's panel");
+    let placement = plate_tables
+        .placements
+        .iter()
+        .find(|p| p.device == g101)
+        .expect("-101G1 on 902");
+    let q = s.query();
+    let plate = Id::from_uuid(plate_tables.surface);
+    let door = q
+        .table::<ew_schema::MountingSurface>()
+        .get(Id::from_uuid(door_tables.surface))
+        .expect("door surface");
+    let shift = |pt: Pt2| {
+        let e = ew_derive::layout::to_enclosure(&q, plate, pt).expect("to_enclosure");
+        Pt2::new(
+            ew_units::Nm(e.x.0 - door.frame.t[0].0),
+            ew_units::Nm(e.y.0 - door.frame.t[1].0),
+        )
+    };
+    let want = door_tables
+        .projection
+        .rect(Rect::from_points(
+            shift(placement.footprint.min()),
+            shift(placement.footprint.max()),
+        ))
+        .expect("projected behind-door rect");
+    let page = q
+        .get::<PageOrder>(())
+        .entries
+        .iter()
+        .find(|e| e.folio == "904")
+        .expect("folio 904")
+        .page;
+    let highlights = page_layer(&q, page, Layer::Highlights).list.clone();
+    let found = highlights.items.iter().any(|item| match &item.kind {
+        ItemKind::Path(path) => path.path.bounds() == Some(want),
+        _ => false,
+    });
+    if found {
+        "drawn".to_owned()
+    } else {
+        String::new()
+    }
 }
 
 fn wires_not_laid_sql(s: &Session) -> String {
@@ -414,6 +516,22 @@ const CASES: &[Case] = &[
         says: tag_on_the_panel_page,
         fitted: "-101F1",
         not_fitted: "(-101F1)",
+    },
+    Case {
+        case: "a ghost on the plate hides no rail hole underneath it",
+        change: nothing,
+        device: "-102F1",
+        says: hole_under_f102,
+        fitted: "hidden",
+        not_fitted: "shown",
+    },
+    Case {
+        case: "a ghost on the plate throws no behind-door outline onto the door page",
+        change: nothing,
+        device: "-101G1",
+        says: behind_door_g101,
+        fitted: "drawn",
+        not_fitted: "",
     },
     Case {
         case: "the SQL view of its wires",
