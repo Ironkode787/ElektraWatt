@@ -2705,3 +2705,102 @@ fn the_own_part_and_a_block_replaced_in_one_step_each_keep_their_wired_contact()
     assert_eq!(said.len(), 2, "{said:?}");
     assert!(!doubled(&s).is_empty(), "EW-CORE-045 names the leftover contacts");
 }
+
+/// Remove part and Type not known yet on an added block with wired contacts (the block rows beside case 10):
+/// Remove part refuses in words (drawn or undrawn wired) without moving wires; Type not known yet keeps the drawn
+/// contacts and wires with no line C and pairs them again once a real block replaces the placeholder.
+#[test]
+fn remove_part_refuses_and_type_not_known_yet_keeps_wired_contacts_of_a_block() {
+    const N13: Contact = (NO, &["13", "14"]);
+    const N23: Contact = (NO, &["23", "24"]);
+    let row = Row {
+        case: 10,
+        old: &[N13, N23],
+        shown: &[(0, true), (1, true)],
+        new: &[],
+        by: &[],
+    };
+    let (mut s, k) = shown_relay(&row, On::Block);
+    let added = block_number(&s, k).expect("added block");
+    let remove = command(
+        "fields.set",
+        json!({
+            "kind": "device",
+            "targets": [k.to_string()],
+            "path": "parts",
+            "value": [{"part": {"copy": part_copy(&s, "K-93").to_string()}, "qty": "1"}],
+        }),
+    );
+    let Err(ew_api::CmdError::Rejected { text, .. }) = s.execute(&remove) else {
+        panic!("Remove part on a block with drawn wired contacts must refuse");
+    };
+    let why = text.english();
+    assert!(
+        why.contains("BLK-OLD") && (why.contains("13-14") || why.contains("23-24")),
+        "{why}"
+    );
+    assert_eq!(contacts_of(&s, k), ["13-14 23-24", "14 24", "93-94"]);
+    assert!(doubled(&s).is_empty(), "{:?}", doubled(&s));
+
+    // Type not known yet… on the added block keeps both wired contacts and emits no line C.
+    let unknown = command(
+        "part.placeholder",
+        json!({
+            "devices": [k.to_string()],
+            "description": "Aux block",
+            "mode": "replace",
+            "from": part_copy(&s, "BLK-OLD").to_string(),
+            "added": added,
+        }),
+    );
+    let said = kept_lines(said_by(&mut s, &unknown));
+    assert!(said.is_empty(), "{said:?}");
+    assert_eq!(contacts_of(&s, k), ["13-14 23-24", "14 24", "93-94"]);
+
+    // Replacing the placeholder later with a matching block pairs both contacts cleanly and clears EW-CORE-045.
+    own_part(&mut s, "BLK-OK", &[N13, N23]);
+    let tbd = (s.query().devices().get(k))
+        .and_then(|d| d.parts.iter().find(|u| u.added == Some(added)))
+        .expect("placeholder use")
+        .part
+        .copy
+        .as_uuid();
+    let replace = pick(
+        &s,
+        &[k],
+        AssignMode::Replace {
+            from: tbd,
+            added: Some(added),
+        },
+        "BLK-OK",
+    );
+    assert!(kept_lines(said_by(&mut s, &replace)).is_empty());
+    assert_eq!(contacts_of(&s, k), ["13-14 23-24", "14 24", "93-94"]);
+    assert!(doubled(&s).is_empty(), "{:?}", doubled(&s));
+
+    // Remove part on an undrawn wired block contact refuses in words and leaves the wire intact.
+    let (mut s, k) = drawn();
+    contacts_part(&mut s, On::Block, "BLK-W", &[N13]);
+    put_on(&mut s, k, On::Block, "BLK-W");
+    let c = (functions(&s, k).into_iter())
+        .find(|f| !f.2 && f.1 == ["13", "14"])
+        .expect("undrawn block contact")
+        .0;
+    let to = lamp(&mut s, 70);
+    connect(&mut s, (c, 1), (to, 0));
+    let remove = command(
+        "fields.set",
+        json!({
+            "kind": "device",
+            "targets": [k.to_string()],
+            "path": "parts",
+            "value": [{"part": {"copy": part_copy(&s, "K-93").to_string()}, "qty": "1"}],
+        }),
+    );
+    let Err(ew_api::CmdError::Rejected { text, .. }) = s.execute(&remove) else {
+        panic!("Remove part on a block with an undrawn wired contact must refuse");
+    };
+    let why = text.english();
+    assert!(why.contains("BLK-W") && why.contains("13-14"), "{why}");
+    assert_eq!(contacts_of(&s, k), ["", "14", "13-14 93-94"]);
+}
