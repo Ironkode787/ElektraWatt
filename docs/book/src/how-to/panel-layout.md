@@ -107,7 +107,9 @@ click it to see the rows.
    tag, its item number in a balloon, both, or its tag where it fits and its balloon where it does not (what a new
    layout shows). The legend lists every item whatever the labels show. A legend added while the devices show their
    tags offers **Show item numbers**. Labels that would run into each other move apart, above and below the row, with a
-   line to their device. On the cabinet's own layout the tags leave out the cabinet's location.
+   line to their device. On the cabinet's own layout the tags leave out the cabinet's location. A device set
+   **Not fitted** stays in its place on the panel layout page (and in its DXF export) as a thin dashed ghost with its
+   tag in brackets, so you see the reserved space without building it.
 10. A layout without a legend gets one through **Add legend** in the page's right-click menu (also **Page ▸ Order ▸
    Add legend**): in the free space beside the layout where every row and every text fits there whole, one table as
    wide as its block and as long as its rows; otherwise, as a toast says, on its own page after the layout page. Click

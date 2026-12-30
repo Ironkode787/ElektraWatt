@@ -79,7 +79,7 @@ the colour profile, the wire cross-sections, identifiers and numbering, structur
 and formats, reports and checks, and a review. Each step says what it is, and under its fields its **Result** shows
 what your choices make, such as the name of the third contactor on page 102, and where you can change it later. The
 **Example** in the rest of the window shows a cover page, the wire colour and size table or a schematic page with
-your choices, large enough to read the title block; the colour and size steps turn it to the table. The logo of the first step is a file: **Browse…** beside it chooses an SVG, PNG or JPEG file. Your choices are kept until you finish: **Close** asks first, and keeps them unless you
+your choices, large enough to read the title block; the colour and size steps turn it to the table. The logo of the first step is a file: **Browse…** beside it chooses an SVG, PNG or JPEG file. Under the notice, **Text height (mm)** sets the notice's size in the title block (the **Title block notice** style in **Text styles…** changes it later): when a notice does not fit its cell, or the cell makes it smaller than asked, a line under the field says so. In the **Revisions** step, the first revision label can be a word such as "Draft" beside a numbered label such as "V1.0". Your choices are kept until you finish: **Close** asks first, and keeps them unless you
 choose **Close and discard my answers**; **New company standard…** then opens the wizard where you left off.
 
 A new company standard's texts print readably: no style is lower than 1.2 mm. Their heights and typefaces are on
