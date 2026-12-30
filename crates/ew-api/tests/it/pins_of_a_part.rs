@@ -1491,6 +1491,10 @@ type Contact = (&'static str, &'static [&'static str]);
 enum Route {
     /// Replace part: K-NEW chosen.
     Replace,
+    /// Replace in this project…: K-OLD replaced everywhere with K-NEW.
+    ReplaceEverywhere,
+    /// Properties' Part field / script `fields.set` of `parts`.
+    FieldsSet,
     /// K-OLD corrected in Parts and saved.
     Save,
     /// K-OLD corrected in a newer version, then Update them….
@@ -1629,7 +1633,7 @@ fn kept_lines(said: Vec<String>) -> Vec<String> {
 fn after(row: &Row, route: Route, want: &Left) -> Vec<String> {
     let (mut s, k) = shown_relay(row);
     let number = match route {
-        Route::Replace => "K-NEW",
+        Route::Replace | Route::ReplaceEverywhere | Route::FieldsSet => "K-NEW",
         _ => "K-OLD",
     };
     // The line where the choice is made (What follows, Save's question, the Update card), and after it.
@@ -1644,6 +1648,28 @@ fn after(row: &Row, route: Route, want: &Left) -> Vec<String> {
             };
             let cmd = s.part_pick_command(&target, &pick).expect("the pick's command");
             (Some(planned), said_by(&mut s, &cmd))
+        }
+        Route::ReplaceEverywhere => {
+            relay_part(&mut s, "K-NEW", row.new);
+            let from = part_copy(&s, "K-OLD");
+            let target = PartTarget::Devices {
+                devices: vec![k.as_uuid()],
+                mode: AssignMode::ReplaceEverywhere { from },
+            };
+            let pick = offer(&s, k, "K-NEW").pick;
+            let plan = s
+                .replace_plan(&target, &pick, false, &Default::default())
+                .expect("a plan");
+            let planned = plan.wires.iter().map(ew_api::Text::english).collect();
+            let cmd = s.part_pick_command(&target, &pick).expect("the pick's command");
+            (Some(planned), said_by(&mut s, &cmd))
+        }
+        Route::FieldsSet => {
+            relay_part(&mut s, "K-NEW", row.new);
+            let to = part_copy(&s, "K-NEW");
+            let set = json!({"kind": "device", "targets": [k.to_string()], "path": "parts",
+                "value": [{"part": {"copy": to.to_string()}, "qty": "1"}]});
+            (None, said_by(&mut s, &command("fields.set", set)))
         }
         Route::Save => {
             let plan = s.part_edit_plan(&corrected(&s, row)).expect("a plan");
@@ -1740,7 +1766,7 @@ fn check_rows(rows: &[Row]) {
 /// its wire, the contacts left free, what is said, and EW-CORE-045.
 #[test]
 fn a_drawn_contact_stays_the_contact_it_was_under_another_part() {
-    use Route::{Remove, Replace, Save, Unknown, Update};
+    use Route::{FieldsSet, Remove, Replace, ReplaceEverywhere, Save, Unknown, Update};
     const N13: Contact = (NO, &["13", "14"]);
     const N23: Contact = (NO, &["23", "24"]);
     const N33: Contact = (NO, &["33", "34"]);
@@ -1809,7 +1835,7 @@ fn a_drawn_contact_stays_the_contact_it_was_under_another_part() {
             shown: &[(1, false)],
             new: &[N13, N43],
             by: &[(
-                &[Replace],
+                &[Replace, ReplaceEverywhere, FieldsSet],
                 Left {
                     drawn: "21-22",
                     wired: "",
@@ -1895,7 +1921,7 @@ fn a_drawn_contact_stays_the_contact_it_was_under_another_part() {
             shown: &[(0, true), (3, true)],
             new: &[N13, N43],
             by: &[(
-                &[Replace, Save, Update],
+                &[Replace, ReplaceEverywhere, FieldsSet, Save, Update],
                 Left {
                     drawn: "13-14 43-44",
                     wired: "14 44",
@@ -1911,7 +1937,7 @@ fn a_drawn_contact_stays_the_contact_it_was_under_another_part() {
             shown: &[(0, false), (1, false)],
             new: &[N13],
             by: &[(
-                &[Replace, Save, Update],
+                &[Replace, ReplaceEverywhere, FieldsSet, Save, Update],
                 Left {
                     drawn: "13-14 23-24",
                     wired: "",
@@ -1995,6 +2021,22 @@ fn a_contact_without_a_piece_is_refused_wired_and_left_as_it_was_unwired() {
         (s.query().devices().get(k)).and_then(|d| d.parts.iter().find_map(|u| u.added))
     });
     let instead = AssignMode::Replace { from, added };
+    let target = PartTarget::Devices {
+        devices: vec![k.as_uuid()],
+        mode: instead.clone(),
+    };
+    let before = kept_lines(
+        s.replace_plan(&target, &offer(&s, k, "BLK-2").pick, false, &Default::default())
+            .expect("a plan")
+            .wires
+            .iter()
+            .map(ew_api::Text::english)
+            .collect(),
+    );
+    assert!(
+        matches!(&before[..], [one] if one.contains("61-62 at ") && one.contains("BLK-2")),
+        "before: {before:?}"
+    );
     let cmd = pick(&s, &[k], instead, "BLK-2");
     let said = kept_lines(said_by(&mut s, &cmd));
     assert!(
@@ -2004,6 +2046,13 @@ fn a_contact_without_a_piece_is_refused_wired_and_left_as_it_was_unwired() {
     let now = functions(&s, k);
     let left = now.iter().find(|f| f.0 == nc).expect("the NC stays");
     assert_eq!((&left.1[..], left.2), (&strs(&[&["61", "62"]])[0][..], true));
+    let mut free: Vec<String> = (now.iter())
+        .filter(|f| !f.2 && s.coil_or_contact(f.0.as_uuid()) == Some(false))
+        .map(|f| f.1.join("-"))
+        .collect();
+    free.sort();
+    assert_eq!(free, ["13-14", "53-54", "63-64"]);
+    assert!(!doubled(&s).is_empty(), "EW-CORE-045 names the leftover block contact");
 
     // Case 16: a name a person typed stays on a contact the part does not have, and the line names it.
     let (mut s, k) = relay(&[N13, N23], &[(0, false), (1, false)], &[N13]);
@@ -2012,6 +2061,11 @@ fn a_contact_without_a_piece_is_refused_wired_and_left_as_it_was_unwired() {
         .expect("the drawn NO")
         .0;
     type_names(&mut s, second, &["33", "34"]);
+    let before = kept_lines(follows(&s, k, "K-NEW"));
+    assert!(
+        matches!(&before[..], [one] if one.contains("33-34 at ") && one.contains("K-NEW")),
+        "before: {before:?}"
+    );
     let cmd = pick(&s, &[k], AssignMode::Own, "K-NEW");
     let said = kept_lines(said_by(&mut s, &cmd));
     assert!(
@@ -2021,6 +2075,12 @@ fn a_contact_without_a_piece_is_refused_wired_and_left_as_it_was_unwired() {
     let now = functions(&s, k);
     let left = now.iter().find(|f| f.0 == second).expect("it stays");
     assert_eq!(left.1, ["33", "34"]);
+    assert!(
+        !now.iter()
+            .any(|f| !f.2 && s.coil_or_contact(f.0.as_uuid()) == Some(false)),
+        "no free contacts left"
+    );
+    assert!(!doubled(&s).is_empty(), "EW-CORE-045 names the leftover typed contact");
 }
 
 /// A name an older project holds says not who gave it: it stays, as a person's.
@@ -2076,4 +2136,126 @@ fn saving_a_project_part_embeds_a_new_pieces_function_definition() {
         free.iter().any(|pins| pins == &["21", "22"]),
         "free contacts after Save: {free:?}"
     );
+}
+
+/// Case 15: a non-contact function of a device (a lamp beside a contact) stays drawn with its old pins and line C when
+/// the new part lacks it, and pairs again when a later part has one.
+#[test]
+fn a_non_contact_function_without_a_piece_stays_and_pairs_again_under_another_part() {
+    let (mut s, k) = drawn();
+    let lamp_fn: Contact = ("ew.fn.lamp", &["X1", "X2"]);
+    let lamp_fn2: Contact = ("ew.fn.lamp", &["L1", "L2"]);
+    relay_part(&mut s, "PB-LAMP", &[(NO, &["13", "14"]), lamp_fn]);
+    relay_part(&mut s, "PB-PLAIN", &[(NO, &["13", "14"])]);
+    relay_part(&mut s, "PB-LAMP-2", &[(NO, &["13", "14"]), lamp_fn2]);
+    choose(&mut s, k, "PB-LAMP");
+    for (pins, sym, col) in [(["13", "14"], CONTACT, 30), (["X1", "X2"], LAMP, 45)] {
+        let f = (functions(&s, k).into_iter())
+            .find(|f| !f.2 && f.1 == pins)
+            .expect("free function")
+            .0;
+        place(
+            &mut s,
+            sym,
+            col,
+            &json!({"existing_function": {"function": f.to_string()}}),
+        );
+    }
+    let before = kept_lines(follows(&s, k, "PB-PLAIN"));
+    assert!(
+        matches!(&before[..], [one] if one.contains("X1-X2 at ") && one.contains("PB-PLAIN")),
+        "before: {before:?}"
+    );
+    let cmd = pick(&s, &[k], AssignMode::Own, "PB-PLAIN");
+    let after = kept_lines(said_by(&mut s, &cmd));
+    assert!(
+        matches!(&after[..], [one] if one.contains("X1-X2 at ") && one.contains("PB-PLAIN")),
+        "after: {after:?}"
+    );
+    assert_eq!(
+        drawn_pins(&s, k),
+        strs(&[&["13", "14"], &["A1", "A2"], &["X1", "X2"]])
+    );
+    assert!(!functions(&s, k).iter().any(|f| !f.2), "nothing left free");
+
+    // Replacing with a part that has a lamp pairs the leftover lamp again.
+    let cmd2 = pick(&s, &[k], AssignMode::Own, "PB-LAMP-2");
+    assert!(kept_lines(said_by(&mut s, &cmd2)).is_empty());
+    assert_eq!(
+        drawn_pins(&s, k),
+        strs(&[&["13", "14"], &["A1", "A2"], &["L1", "L2"]])
+    );
+}
+
+/// Case 17: an older project already in Case 8 (two drawn NO contacts printing 13-14 on a 1-NO part, no program pin
+/// overrides) opens unchanged with no undo step and EW-CORE-045 firing, and replacing with a 2-NO part pairs both.
+#[test]
+fn an_older_project_with_doubled_contacts_opens_unchanged_and_pairs_on_replace() {
+    use ew_api::{Recovery, SessionOptions, StoreOptions};
+    use ew_model::{AnyRow, Op};
+
+    let tmp = ew_testdir::Tmp::new("case17-older");
+    let dir = tmp.path("older.ew");
+    let store = || {
+        let mut o = StoreOptions::new("0.0.0-test");
+        o.state_dir = Some(tmp.path("state"));
+        o
+    };
+    let (mut s, k) = drawn();
+    relay_part(&mut s, "K-2NO", &[(NO, &["13", "14"]), (NO, &["23", "24"])]);
+    relay_part(&mut s, "K-1NO", &[(NO, &["13", "14"])]);
+    choose(&mut s, k, "K-2NO");
+    for (pins, col) in [(["13", "14"], 30), (["23", "24"], 45)] {
+        let f = (functions(&s, k).into_iter())
+            .find(|f| !f.2 && f.1 == pins)
+            .expect("free contact")
+            .0;
+        place(
+            &mut s,
+            CONTACT,
+            col,
+            &json!({"existing_function": {"function": f.to_string()}}),
+        );
+    }
+    choose(&mut s, k, "K-1NO");
+    // Rewrite the leftover contact to the pre-0.5.6 Case 8 state (no cp_overrides, so both print 13-14) and save.
+    let model = s.world().model.clone();
+    let q = ew_derive::Q::new(&model);
+    let ops: Vec<Op> = (q.idx().functions_of_device(k))
+        .filter_map(|fid| q.functions().get(fid))
+        .filter(|f| ew_derive::left_over(f))
+        .map(|f| {
+            let older = Function {
+                cp_overrides: ew_schema::KeyedList::default(),
+                ..Function::clone(f)
+            };
+            Op::update(AnyRow::of(Function::clone(f)), AnyRow::of(older))
+        })
+        .collect();
+    assert_eq!(ops.len(), 1, "one leftover contact to rewrite");
+    let older = model
+        .apply_history(&ops, model.rev().next())
+        .expect("older model");
+    let mut s_old = Session::new(older, SessionOptions::default());
+    s_old.create(&dir, store()).expect("save older project");
+    drop(s_old);
+
+    let (mut s, _) =
+        Session::open(&dir, store(), SessionOptions::default(), Recovery::Keep).expect("reopen older project");
+    assert!(!s.is_dirty() && !s.history().can_undo(), "opens unchanged");
+    assert_eq!(
+        drawn_pins(&s, k),
+        strs(&[&["13", "14"], &["13", "14"], &["A1", "A2"]])
+    );
+    assert!(!doubled(&s).is_empty(), "EW-CORE-045 names doubled 13-14");
+
+    // Replacing with a 2-NO part pairs both drawn contacts cleanly.
+    relay_part(&mut s, "K-PAIR", &[(NO, &["13", "14"]), (NO, &["43", "44"])]);
+    choose(&mut s, k, "K-PAIR");
+    assert_eq!(
+        drawn_pins(&s, k),
+        strs(&[&["13", "14"], &["43", "44"], &["A1", "A2"]])
+    );
+    assert!(!functions(&s, k).iter().any(|f| !f.2), "no free contacts left");
+    assert!(doubled(&s).is_empty(), "EW-CORE-045 clears: {:?}", doubled(&s));
 }
