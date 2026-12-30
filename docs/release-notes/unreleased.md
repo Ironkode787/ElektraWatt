@@ -19,6 +19,7 @@ change here.
 - `behaviour-change`: The right-click menu of a front page no longer offers Wire colours and sizes…. The command is in Output ▸ Lists.
 - `text-change`: The project's field Document title is now named Subtitle (Dutch "Ondertitel"), because it is the second line on the cover.
 - `text-change`: The box of the drawing number on New project says "Leave empty to use the job number" (Dutch "Laat leeg voor het opdrachtnummer") instead of "as the job number".
+- `text-change`: The box of the end user on New project says "Leave empty to use the customer" (Dutch "Laat leeg voor de klant") instead of "as the customer".
 - `behaviour-change`: A toolbar button that stands alone in its place, such as New symbol, takes a click over its whole height. It took one on the middle part only.
 - `behaviour-change`: A wire to a device set Not fitted, and a core of a cable set Not fitted, is not laid. The wire list keeps its row and says "not laid", or "not connected" for a core of a fitted cable. No list cuts it, orders its wire, ferrules or markers, or routes it. After you set the device back, use Route again. Check project does not say that a device fed through it has lost its feed, so draw that wire past it. It says nothing about such a wire's size or about its cable.
 - `behaviour-change`: The rework list has a Pull row for each wire that is not laid any more and an Add row when it is laid again. A release made with 0.5.5 or earlier gives no Pull row for a device that was Not fitted then.

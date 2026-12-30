@@ -533,10 +533,17 @@ fn new_project_asks_for_the_job_and_the_drawings_print_it() {
     for line in [
         "field \"Job number\": \"2612\"",
         "field \"Drawing number\": \"2612\" (Leave empty to use the job number)",
-        "field \"End user\": \"Example Machines and Mixing Plants of the Northern Region\" (as the customer)",
+        "field \"End user\": \"Example Machines and Mixing Plants of the Northern Region\" (Leave empty to use the customer)",
     ] {
         assert!(text.contains(line), "{line}: {text}");
     }
+    done(&mut shell, "view.language", json!({"value": "nl"}));
+    let nl = shell.describe();
+    assert!(
+        nl.contains("Laat leeg voor de klant"),
+        "Dutch End user hint: {nl}"
+    );
+    done(&mut shell, "view.language", json!({"value": "en"}));
     assert_eq!(press_primary(&mut shell), Outcome::Done);
 
     // The cover, page 1: the name large, the job number, the drawing number, the customer and the end user.
