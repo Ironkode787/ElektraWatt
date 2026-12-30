@@ -9,12 +9,12 @@
 use std::collections::BTreeSet;
 
 use crate::common;
-use crate::rework_cabinet::{DUCT, ENCLOSURE, HEATER, PLATE, RAIL, STUD, cabinet, pose};
+use crate::rework_cabinet::{DUCT, ENCLOSURE, F1, HEATER, PLATE, RAIL, STUD, cabinet, face, pose};
 use crate::rework_parts::{
     BREAKER, CYLINDER, FITTING, FNDEF, NEW, OLD, PAGE, SYM, TUBE, VALVE, release, uses, work_on,
 };
 
-use common::{Fx, uid};
+use common::{Fx, LIBRARY, uid};
 use ew_derive::{NotListed, ReworkAction, ReworkItem, ReworkReason, ReworkSubject, rework_scope};
 use ew_schema::{ConnectionKind, Kind};
 use serde_json::{Value, json};
@@ -613,4 +613,60 @@ fn a_device_that_loses_or_gets_its_part_stays() {
         uses(fx, BREAKER, json!([{"part": {"copy": uid(OLD)}, "qty": "1"}]))
     });
     assert_eq!(got, [row(ReworkAction::ChangeParts, "fit part OLD-1")]);
+}
+
+/// A device taken off its rail and screwed on the plate at the same place needs its holes. Those that the release's
+/// hole table had are made. Those typed in Parts after the release are not: they are a row for the device put on the
+/// plate, and none for one that stays on its rail (rule 6: it keeps its place and its part).
+#[test]
+fn a_device_put_from_its_rail_on_the_plate_asks_for_the_holes_the_release_did_not_have() {
+    const P_BOTH: u128 = 0xb45; // a person's own part, on a rail or on two screws
+    const AT: u128 = 0x100; // the placement of a device of the cabinet
+    const MM: i64 = 1_000_000;
+    let holes_made = |rows: Vec<(ReworkAction, String)>| -> Vec<String> {
+        (rows.into_iter().filter(|(a, _)| *a == ReworkAction::MakeHoles))
+            .map(|(_, w)| w)
+            .collect()
+    };
+    let holes = || {
+        let hole = |x: i64| json!({"x": x * MM, "y": 10 * MM, "hole": {"fixing": "m4"}});
+        json!([hole(10), hole(190)])
+    };
+    let mut without = Fx::new();
+    cabinet(&mut without);
+    without.lib_item(
+        "part",
+        P_BOTH,
+        json!({"meta": {}, "kind": "device", "part_number": "OWN-BOTH", "mech": {"width": 200 * MM, "height": 90 * MM},
+            "manufacturer": {"library": uid(LIBRARY), "item": uid(0x9000), "version_req": "^1", "key": "Maker A"}}),
+    );
+    without.record(F1)["parts"] = json!([{"part": {"copy": uid(P_BOTH)}, "qty": "1"}]);
+    for (d, s) in [(F1, 150), (F1 + 1, 350), (F1 + 2, 368)] {
+        without.record(d + AT)["pose"] = pose(s * MM, 0, 0);
+    }
+    let type_holes = |fx: &mut Fx| {
+        let own = |p: &&mut Value| p["part_number"] == json!("OWN-BOTH");
+        fx.lib.iter_mut().find(own).expect("the part")["mech"]["holes"] = holes();
+    };
+    let on_plate = |fx: &mut Fx| {
+        fx.record(F1 + AT)["carrier"] = face(PLATE);
+        fx.record(F1 + AT)["pose"] = pose(100 * MM, 455 * MM, 0);
+    };
+    let mut with = without.clone();
+    type_holes(&mut with);
+    let none = Vec::<String>::new();
+    assert_eq!(holes_made(work_on(&with, on_plate).1), none);
+    assert_eq!(holes_made(work_on(&without, type_holes).1), none);
+    let made = holes_made(
+        work_on(&without, |fx| {
+            type_holes(fx);
+            on_plate(fx);
+        })
+        .1,
+    );
+    assert_eq!(made.len(), 1, "{made:?}");
+    assert!(
+        made[0].contains("X 110 Y 465") && made[0].contains("X 290 Y 465"),
+        "{made:?}"
+    );
 }

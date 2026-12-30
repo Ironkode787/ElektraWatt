@@ -747,6 +747,7 @@ rail-start-top = bovenste uiteinde
 carrier-on-page = { $p0 } · { $p1 }
 place-centre-at = midden op { $p0 }
 place-from-at = vanaf { $p0 }
+place-starts-at = begint { $p0 }
 place-span = { $p0 }–{ $p1 }
 place-on-rail = { $p0 } · { $p1 } · { $p2 } mm vanaf het { $p3 }
 place-on-surface = { $p0 } · X { $p1 }, Y { $p2 } mm vanaf de hoek { $p3 }{ $p4 }

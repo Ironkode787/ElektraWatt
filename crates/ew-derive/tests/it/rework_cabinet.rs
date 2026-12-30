@@ -2900,7 +2900,7 @@ fn a_device_that_only_loses_its_part_does_not_slide() {
         "Rail 1 · Mounting plate of +CAB1 · centre at 100 mm from its left end"
     );
 
-    // D-a: a strip whose terminal has no size prints "from 100 mm" / "vanaf 100 mm", never "centre at".
+    // D-a: a strip whose terminal has no size prints "starts 100 mm" / "begint 100 mm", never "centre at".
     let mut unsized_strip = release();
     unsized_strip.record(T + 4)["parts"] = json!([]);
     let q_strip = Q::new(&unsized_strip.build());
@@ -2910,14 +2910,14 @@ fn a_device_that_only_loses_its_part_does_not_slide() {
     let strip_text = ew_derive::text::device_place(&q_strip, &strip_places[0], &|_, _| String::new());
     assert_eq!(
         strip_text.english(),
-        "Rail 2 · Mounting plate of +CAB1 · from 100 mm from its left end"
+        "Rail 2 · Mounting plate of +CAB1 · starts 100 mm from its left end"
     );
     assert_eq!(
         ew_derive::text_in(
             &ew_derive::text::in_languages(&strip_text),
             Some(&"nl-NL".parse().expect("nl-NL"))
         ),
-        "Rail 2 · Montageplaat van +CAB1 · vanaf 100 mm vanaf het linkeruiteinde"
+        "Rail 2 · Montageplaat van +CAB1 · begint 100 mm vanaf het linkeruiteinde"
     );
 
     // M1 strip rail-to-plate: a strip (H = 90 mm, clip y = 45) rehomed in place onto the plate keeps its start

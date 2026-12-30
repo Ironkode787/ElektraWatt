@@ -2167,11 +2167,14 @@ pub fn rail_point_at(at: i128, strip: bool) -> Text {
     }
 }
 
-/// Along a rail: `from–to` when sized, `from <start>` for a strip of unknown length, or `centre at <mid>` for a
-/// device without a width.
+/// Along a rail, before "mm from its left end": `from–to` when sized, `starts <start>` for a strip of unknown length
+/// (never a second "from"), or `centre at <mid>` for a device without a width.
 pub(crate) fn rail_span(from: i128, to: i128, unknown: bool, strip: bool) -> Text {
-    if unknown {
-        rail_point_at((from + to).div_euclid(2), strip)
+    let at = (from + to).div_euclid(2);
+    if unknown && strip {
+        text!("place-starts-at", mm(at))
+    } else if unknown {
+        rail_point_at(at, false)
     } else {
         text!("place-span", mm(from), mm(to))
     }
@@ -2179,7 +2182,7 @@ pub(crate) fn rail_span(from: i128, to: i128, unknown: bool, strip: bool) -> Tex
 
 /// A place of a device in the layout (doc 13 §6.1), as the rework list's Mount device and Remove device rows name it,
 /// in the assembly list's words: "Rail 2 · Mounting plate, page 902 · 25–70 mm from its left end", "Rail 1 · Mounting
-/// plate, page 902 · centre at 100 mm from its left end", "Rail 2 · Mounting plate, page 902 · from 100 mm from its
+/// plate, page 902 · centre at 100 mm from its left end", "Rail 2 · Mounting plate, page 902 · starts 100 mm from its
 /// left end" (strip of unknown length), "Door, page 904 · X 360, Y 560 mm from its bottom-left corner, in hole H5".
 /// The device it stands on is written by `name`.
 pub fn device_place(q: &crate::Q, place: &crate::layout::DevicePlace, name: &crate::Naming) -> Text {

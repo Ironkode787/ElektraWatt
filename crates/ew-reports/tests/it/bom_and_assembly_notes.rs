@@ -366,7 +366,7 @@ fn an_unknown_length_strip_prints_from_not_centre_in_assembly_list_and_labels() 
     assert_eq!(pos_of(0x120, "nl-NL"), "midden op 200");
 
     // Device labels print "centre at 200 mm" / "midden op 200 mm" for the unsized device, and label_place +
-    // device_place prints "from 100 mm" / "vanaf 100 mm" for the unknown-length strip.
+    // device_place prints "starts 100 mm" / "begint 100 mm" for the unknown-length strip.
     let label_set = Registry::builtin()
         .by_name("labels")
         .unwrap()
@@ -416,7 +416,7 @@ fn an_unknown_length_strip_prints_from_not_centre_in_assembly_list_and_labels() 
     let strip_place = ew_derive::layout::label_place(&q, strip_id).expect("strip label_place");
     let strip_text = ew_derive::text::device_place(&q, &strip_place, &|_, _| String::new());
     assert!(
-        strip_text.english().contains("from 100 mm from its left end"),
+        strip_text.english().contains("starts 100 mm from its left end"),
         "{}",
         strip_text.english()
     );
@@ -425,7 +425,7 @@ fn an_unknown_length_strip_prints_from_not_centre_in_assembly_list_and_labels() 
             &ew_derive::text::in_languages(&strip_text),
             Some(&"nl-NL".parse().expect("nl"))
         )
-        .contains("vanaf 100 mm vanaf het linkeruiteinde")
+        .contains("begint 100 mm vanaf het linkeruiteinde")
     );
 }
 
