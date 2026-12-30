@@ -332,7 +332,7 @@ impl Area<State> {
         };
         reader.page = seen.page;
         reader.percent = seen.percent;
-        reader.most = seen.most;
+        reader.most = seen.most.min(STEPS[STEPS.len() - 1]);
         reader.max_side = seen.max_side;
         reader.wanted = seen.wanted;
         self.run_reader(false);
@@ -390,15 +390,23 @@ impl Area<State> {
             (None, Some("width")) => Zoom::Width,
             (None, Some("page")) => Zoom::Page,
             (None, Some("in")) => {
+                if reader.percent >= reader.most {
+                    return Outcome::Done;
+                }
                 Zoom::Percent(STEPS.into_iter().find(|s| *s > reader.percent).unwrap_or(last))
             }
-            (None, Some("out")) => Zoom::Percent(
-                STEPS
-                    .into_iter()
-                    .rev()
-                    .find(|s| *s < reader.percent)
-                    .unwrap_or(first),
-            ),
+            (None, Some("out")) => {
+                if reader.percent <= first {
+                    return Outcome::Done;
+                }
+                Zoom::Percent(
+                    STEPS
+                        .into_iter()
+                        .rev()
+                        .find(|s| *s < reader.percent)
+                        .unwrap_or(first),
+                )
+            }
             _ => return failed(key!("error-bad-param"), &["to"]),
         };
         if let Zoom::Percent(n) = reader.zoom {

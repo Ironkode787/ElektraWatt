@@ -153,6 +153,28 @@ fn a_very_tall_page_shows_as_small_as_its_picture_can_be() {
     assert_eq!((w, height), (25, 2048));
     assert!(percent < 25, "{percent}");
     assert!(no_larger(&h));
+    // Whole page fits it smaller still; zooming out from below 25 % must not jump back up.
+    dispatch(&mut h, "document.zoom", json!({"to": "page"}));
+    wait_jobs_and_settle(&mut h);
+    wait_jobs_and_settle(&mut h);
+    let whole = shown(&h).0;
+    assert!(whole < percent, "{whole} against {percent}");
+    dispatch(&mut h, "document.zoom", json!({"to": "out"}));
+    wait_jobs_and_settle(&mut h);
+    wait_jobs_and_settle(&mut h);
+    assert_eq!(shown(&h).0, whole);
+    h.state_mut().shell_mut().shutdown();
+}
+
+#[test]
+fn zoom_in_disables_at_400_per_cent_on_a_small_page() {
+    let tmp = Tmp::new();
+    let mut h = reading(&tmp, "small.pdf", &ew_testdir::sized_pdf(1, (200, 200)), 1.0);
+    dispatch(&mut h, "document.zoom", json!({"percent": 400}));
+    wait_jobs_and_settle(&mut h);
+    wait_jobs_and_settle(&mut h);
+    assert_eq!(shown(&h).0, 400);
+    assert!(no_larger(&h));
     h.state_mut().shell_mut().shutdown();
 }
 

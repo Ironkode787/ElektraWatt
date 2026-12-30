@@ -342,7 +342,10 @@ impl ReaderView {
             return;
         };
         let from = f32::from(reader.percent.max(1));
-        let to = (from * by).round().clamp(25.0, 400.0).min(f32::from(reader.most));
+        let to = (from * by)
+            .round()
+            .clamp(from.min(25.0), 400.0)
+            .min(f32::from(reader.most));
         if (to - from).abs() < 1.0 {
             return;
         }
