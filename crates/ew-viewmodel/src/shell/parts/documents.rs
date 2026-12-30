@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A part's documents in the window (doc 07 §5.15): Add files… and a file dropped on the sheet, and where a document
+//! A part's documents in the window (doc 07 §5.15): Add files… and files dropped on the sheet, and where a document
 //! is opened, from a row of the sheet, a card or the part dialog: a web address in the system's browser, a file in the
 //! reader ([`super::reader`]).
 
@@ -9,13 +9,14 @@ use std::path::Path;
 
 use ew_api::library::{LibraryError, document_mb};
 use ew_api::window::CardDocument;
-use ew_api::{AddDocumentError, AssetFormat, DocumentRow, DocumentTarget};
+use ew_api::{AddDocumentError, AssetFormat, DocumentRow, DocumentTarget, TextArg};
 use serde_json::{Map, Value};
 
 use super::State;
 use crate::key;
 use crate::shell::parts_place_state::SheetRefusal;
 use crate::shell::symbol_document::library_error;
+use crate::shell::table::list_param;
 use crate::shell::whole::Area;
 use crate::shell::{Outcome, Prompt, failed, string_param};
 use crate::strings;
@@ -45,13 +46,18 @@ pub fn source_words(row: &DocumentRow) -> String {
 }
 
 impl Area<State> {
-    /// `parts.document_add {path?}` (Add files… of Documents, or a file dropped on the sheet): the PDF or picture at
-    /// `path` into the open sheet, held until Save; without `path` the file dialog asks.
+    /// `parts.document_add {path?, paths?}` (Add files… of Documents, and files dropped on the sheet): the PDFs and
+    /// pictures at `paths` and `path` into the open sheet, held until Save; without either the file dialog asks. A
+    /// file that is not taken is said at the foot of the sheet, and the others are added.
     pub(crate) fn act_parts_document_add(&mut self, p: &Map<String, Value>) -> Outcome {
-        let path = match string_param(p, "path") {
-            Ok(path) => path,
+        let mut files = match list_param(p, "paths") {
+            Ok(paths) => paths.unwrap_or_default(),
             Err(e) => return e,
         };
+        match string_param(p, "path") {
+            Ok(path) => files.extend(path.map(str::to_owned)),
+            Err(e) => return e,
+        }
         let Some(open) = self.parts_place().and_then(|place| place.sheet.as_ref()) else {
             return Outcome::refused(key!("reason-no-part-open"));
         };
@@ -60,36 +66,48 @@ impl Area<State> {
         }
         // Said before a file is asked for.
         if !open.sheet.keeps_files(&open.lives) {
-            return self.document_refused(&AddDocumentError::OnlyHere);
+            return self.documents_refused(&[AddDocumentError::OnlyHere]);
         }
-        let Some(path) = path else {
+        if files.is_empty() {
             return self.need_path("parts.document_add", Prompt::OpenDocument, "path", p);
-        };
+        }
         let (Some(session), Some(place)) = self.parts_session_mut() else {
             return Outcome::refused(key!("reason-no-parts-place"));
         };
         let Some(open) = place.sheet.as_mut() else {
             return Outcome::refused(key!("reason-no-part-open"));
         };
-        match session.draft_add_document(&mut open.sheet, Path::new(path)) {
-            Ok(()) => {
-                self.sheet_changed();
-                Outcome::Done
-            }
-            Err(why) => self.document_refused(&why),
+        let refused: Vec<AddDocumentError> = (files.iter())
+            .filter_map(|file| (session.draft_add_document(&mut open.sheet, Path::new(file))).err())
+            .collect();
+        if refused.len() < files.len() {
+            self.sheet_changed();
+        }
+        if refused.is_empty() {
+            Outcome::Done
+        } else {
+            self.documents_refused(&refused)
         }
     }
 
-    /// Why a file is not taken, said at the foot of the sheet.
-    fn document_refused(&mut self, why: &AddDocumentError) -> Outcome {
-        let why = match why {
+    /// Why each file is not taken, a sentence each, said at the foot of the sheet.
+    fn documents_refused(&mut self, refused: &[AddDocumentError]) -> Outcome {
+        let mut each = refused.iter().map(|why| match why {
             AddDocumentError::NotYours => strings::keyed(key!("reason-part-not-yours"), Vec::new()),
             AddDocumentError::OnlyHere => strings::keyed(key!("parts-documents-only-here"), Vec::new()),
             AddDocumentError::Read(e) => strings::keyed(
                 key!("error-table-import-read"),
-                vec![ew_api::TextArg::Plain(e.to_string())],
+                vec![TextArg::Plain(e.to_string())],
             ),
             AddDocumentError::File(e) => library_error(&LibraryError::Document(e.clone())),
+        });
+        let why = match (each.next(), refused.len()) {
+            (Some(one), 1) => one,
+            (first, _) => {
+                let space = ew_api::Text::bare(" ");
+                let all = (first.into_iter().chain(each)).map(TextArg::Text).collect();
+                ew_api::Text::bare(TextArg::List(ew_l10n::List::new(all, space.clone(), space)))
+            }
         };
         let message = strings::render(&why);
         if let Some(open) = self.open_mut() {

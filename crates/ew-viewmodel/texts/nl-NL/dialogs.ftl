@@ -149,7 +149,7 @@ new-project-other-change = Een ander kiezen…
 # Nieuw kabeltype… (het kleine formulier van een kabelartikel) en het kabeldeel van een kabelartikel.
 prompt-open-font-title = Kies een lettertypebestand voor het standaardlettertype
 prompt-open-outline-title = Kies een DXF-tekening van de voorkant van het artikel
-prompt-open-document-title = Een document toevoegen
+prompt-open-document-title = Documenten toevoegen
 prompt-document-filter = PDF, PNG en JPEG
 new-project-folder-new = Deze map bestaat nog niet. De map wordt gemaakt als u op Maken klikt.
 new-project-folder-file = Er is al een bestand met de naam van deze map. Voer een andere map in, of kies er een met Bladeren….

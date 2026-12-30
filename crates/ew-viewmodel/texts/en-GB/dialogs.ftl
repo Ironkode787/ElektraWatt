@@ -155,7 +155,7 @@ new-project-other-change = Choose another…
 # New cable type… (a cable part's small form) and the cable section of a cable part.
 prompt-open-font-title = Choose a font file for the Standard typeface
 prompt-open-outline-title = Choose a DXF drawing of the part's front
-prompt-open-document-title = Add a document
+prompt-open-document-title = Add documents
 prompt-document-filter = PDF, PNG and JPEG
 new-project-folder-new = This folder does not exist yet. It is created when you click Create.
 new-project-folder-file = There is already a file with the name of this folder. Enter another folder, or choose one with Browse….

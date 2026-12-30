@@ -894,18 +894,21 @@ fn is_keyboard_event(e: &egui::Event) -> bool {
     )
 }
 
-/// What the dropped files do: on an open part sheet each becomes a document of the part, else the first goes to the
-/// Image tool (doc 16 §4.8). A folder is none. What a place does not take, its action refuses with its sentence.
+/// What the dropped files do: on an open part sheet they become documents of the part, as the files of Add files… do,
+/// else the first goes to the Image tool (doc 16 §4.8). A folder is none. What a place does not take, its action
+/// refuses with its sentence.
 pub(crate) fn dropped_actions(files: &[PathBuf], sheet_open: bool) -> Vec<Event> {
-    let action = if sheet_open {
-        "parts.document_add"
-    } else {
-        "image.file"
+    let files: Vec<_> = (files.iter().filter(|f| !f.is_dir()))
+        .map(|f| f.to_string_lossy())
+        .collect();
+    let Some(first) = files.first() else {
+        return Vec::new();
     };
-    let taken = if sheet_open { usize::MAX } else { 1 };
-    (files.iter().filter(|f| !f.is_dir()).take(taken))
-        .map(|f| Event::Action(action, json!({ "path": f.to_string_lossy() })))
-        .collect()
+    vec![if sheet_open {
+        Event::Action("parts.document_add", json!({ "paths": files }))
+    } else {
+        Event::Action("image.file", json!({ "path": first }))
+    }]
 }
 
 #[cfg(test)]
@@ -913,25 +916,25 @@ mod drop_tests {
     use super::*;
 
     /// The first dropped file goes to the Image tool, whatever its kind (the store says why it takes no other); on an
-    /// open part sheet each becomes a document of the part.
+    /// open part sheet all go to the part's documents at once, as the files Add files… picks do.
     #[test]
     fn a_dropped_file_goes_to_the_image_tool_or_onto_the_open_part_sheet() {
         let files = [PathBuf::from("plant.QET"), PathBuf::from("manual.pdf")];
         let said = |sheet_open: bool| {
             (dropped_actions(&files, sheet_open).into_iter())
                 .filter_map(|e| match e {
-                    Event::Action(id, params) => Some((id, params["path"].as_str()?.to_owned())),
+                    Event::Action(id, params) => Some((id, params)),
                     _ => None,
                 })
                 .collect::<Vec<_>>()
         };
-        assert_eq!(said(false), [("image.file", "plant.QET".to_owned())]);
+        assert_eq!(said(false), [("image.file", json!({"path": "plant.QET"}))]);
         assert_eq!(
             said(true),
-            [
-                ("parts.document_add", "plant.QET".to_owned()),
-                ("parts.document_add", "manual.pdf".to_owned()),
-            ]
+            [(
+                "parts.document_add",
+                json!({"paths": ["plant.QET", "manual.pdf"]})
+            )]
         );
         assert!(dropped_actions(&[], true).is_empty());
     }

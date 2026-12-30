@@ -1166,9 +1166,9 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             ),
         ),
     ),
-    // Add files… of a part's Documents, and a file dropped on the sheet (doc 07 §5.15).
+    // Add files… of a part's Documents, and files dropped on the sheet (doc 07 §5.15).
     with_params(
-        "path?:path",
+        "path?:path, paths?:list(path)",
         hidden(act(
             "parts.document_add",
             View,

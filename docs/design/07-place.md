@@ -764,8 +764,9 @@ chosen list the same rows, read-only; a card lists at most five, datasheets firs
 Parts there, and the hover card says how many there are.
 
 **A document** is a file (PDF, PNG or JPEG; a PDF up to 64 MiB, a picture up to 16 MiB) or a web address (`http` or
-`https` with a host and no user name or password; anything else is refused when typed). It has a title and a kind. **Add files…** and a file dropped
-on the open sheet take files. A file is held on the sheet until Save, which writes it into the library by the one way
+`https` with a host and no user name or password; anything else is refused when typed). It has a title and a kind. **Add files…**, whose dialog takes
+several files, and files dropped on the open sheet take files, by one way: each that is not taken is said at the foot
+of the sheet and the others are added. A file is held on the sheet until Save, which writes it into the library by the one way
 in ([§2.2](07-concepts.md#22-library-directory-and-index)); Cancel leaves nothing. A part of a library that is not the
 person's shows its documents and offers no Add. A part that is only in this project takes a web address, and a file
 once it is kept in My parts.

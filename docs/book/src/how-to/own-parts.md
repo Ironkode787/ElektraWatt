@@ -140,8 +140,8 @@ copy. **Back** returns to where you came from.
 A part keeps its datasheets, manuals, design guides and drawings, and you read them where the part is shown. They go
 with the part into My parts.
 
-1. Open a part of your own in Parts. Under **Documents**, choose **Add files…**, or drop the files on the sheet. A
-   PDF, PNG or JPEG file can be added, a PDF up to 64 MB and a picture up to 16 MB.
+1. Open a part of your own in Parts. Under **Documents**, choose **Add files…** and pick one file or several, or drop
+   the files on the sheet. A PDF, PNG or JPEG file can be added, a PDF up to 64 MB and a picture up to 16 MB.
 2. For a document on the maker's site, choose **Add web address** and type it. It starts with `http://` or
    `https://` and holds no user name or password.
 3. Give each document a **Title** and choose its **Kind**: Datasheet, Manual, Design guide, Certificate, Drawing,

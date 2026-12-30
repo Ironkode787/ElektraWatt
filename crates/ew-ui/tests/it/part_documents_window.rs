@@ -1,15 +1,61 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A document of a part read in the window beside its sheet (doc 07 §5.15): the keys turn its pages, what is wider
-//! than the narrower sheet scrolls into view sideways, and Escape closes the document and leaves the sheet.
+//! A part's documents in the window (doc 07 §5.15): Add files… takes several at once, and a document is read beside
+//! the sheet, where the keys turn its pages, what is wider than the narrower sheet scrolls into view sideways, and
+//! Escape closes the document and leaves the sheet.
 
 use crate::support::{MAIN, Scripted, Tmp, dispatch, harness, settle, wait_jobs_and_settle};
 use egui::{Modifiers, MouseWheelSource, MouseWheelUnit, TouchPhase, Vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use ew_ui::app::App;
+use ew_ui::app::{App, Pick};
+use ew_viewmodel::shell::{PickKind, Prompt};
 use serde_json::json;
+
+/// Add files… asks once for several files, which go as dropped files do: each document among them is a row of the
+/// sheet, and each file that is none is said at its foot.
+#[test]
+fn add_files_takes_several_files_in_one_dialog() {
+    assert_eq!(Prompt::OpenDocument.spec().kind, PickKind::Files);
+    let tmp = Tmp::new();
+    let files = ["datasheet.pdf", "notes.txt", "manual.pdf", "old.txt"].map(|n| tmp.path(n));
+    for file in &files {
+        let pdf = file.extension().is_some_and(|e| e == "pdf");
+        let bytes = if pdf {
+            ew_testdir::blank_pdf(1)
+        } else {
+            b"no document".to_vec()
+        };
+        std::fs::write(file, bytes).expect("written");
+    }
+    let platform = Scripted::default();
+    platform
+        .answers
+        .borrow_mut()
+        .push_back(Pick::Paths(files.to_vec()));
+    let mut h = harness(&tmp, platform.clone(), None);
+    settle(&mut h);
+    let project = json!({"dir": tmp.path("p.ew"), "template": "builtin"});
+    dispatch(&mut h, "file.new", project);
+    dispatch(&mut h, "parts.open", json!({}));
+    dispatch(&mut h, "parts.new", json!({"start": "terminal"}));
+    for (field, value) in [("manufacturer", "Example"), ("part_number", "EX-TB-5")] {
+        dispatch(&mut h, "parts.field", json!({"field": field, "value": value}));
+    }
+    dispatch(&mut h, "parts.save", json!({}));
+    wait_jobs_and_settle(&mut h);
+    h.get_by_label("Add files…").click();
+    settle(&mut h);
+    assert_eq!(*platform.asked.borrow(), [Prompt::OpenDocument]);
+    let titles: Vec<_> = (h.query_all_by_role_and_label(egui::Role::TextInput, "Title"))
+        .filter_map(|n| n.accesskit_node().value())
+        .collect();
+    assert_eq!(titles, ["datasheet", "manual"]);
+    h.get_by_label_contains("notes.txt is not a PDF, PNG or JPEG file");
+    h.get_by_label_contains("old.txt is not a PDF, PNG or JPEG file");
+    h.state_mut().shell_mut().shutdown();
+}
 
 #[test]
 fn a_document_beside_the_sheet_takes_the_keys_and_the_sheet_scrolls_sideways() {
