@@ -186,17 +186,13 @@ pub(crate) fn box_text_room(q: &Q, r: &Representation) -> (i64, i64) {
             .filter(|cp| ew_derive::transform_dir(&cp.dir, r.orient) == *dir)
             .filter_map(|cp| texts.iter().find(|t| t.idx == cp.idx))
             .map(|t| {
-                let signs = !t.text.chars().any(char::is_alphanumeric);
-                let reach = if turned && t.cell.is_some() {
+                if turned && t.cell.is_some() {
                     // Level in a card's cell: its line and the function text's under it. A card's box turned a
                     // quarter prints no cells (the scene's `cell_pins`), so its pins take the rule of any box.
-                    2 * line
-                } else if turned && signs {
-                    line
+                    ew_scene::page::PIN_TEXT_GAP.0 + 2 * line
                 } else {
-                    ew_scene::page::pin_text_length(&t.text, &styles, fonts)
-                };
-                ew_scene::page::PIN_TEXT_GAP.0 + reach
+                    pin_reach(&t.text, turned, line, &styles, fonts)
+                }
             })
             .max()
             .unwrap_or(0)
@@ -209,6 +205,24 @@ pub(crate) fn box_text_room(q: &Q, r: &Representation) -> (i64, i64) {
         steps(ew_schema::Dir4::Left, ew_schema::Dir4::Right),
         steps(ew_schema::Dir4::Up, ew_schema::Dir4::Down),
     )
+}
+
+/// How far the pin text `text` reaches into a box from its pin, `turned` on a top or bottom side, one `line` of pin
+/// text high ([`box_text_room`]).
+pub(crate) fn pin_reach(
+    text: &str,
+    turned: bool,
+    line: i64,
+    styles: &ew_text::TextStyleTable,
+    fonts: &ew_text::FontSet,
+) -> i64 {
+    let signs = !text.chars().any(char::is_alphanumeric);
+    let reach = if turned && signs {
+        line
+    } else {
+        ew_scene::page::pin_text_length(text, styles, fonts)
+    };
+    ew_scene::page::PIN_TEXT_GAP.0 + reach
 }
 
 /// [`pin_texts`] from the function's CP designations (`designation`, by function CP index) and the printed

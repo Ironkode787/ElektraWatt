@@ -574,6 +574,7 @@ parts-pieces-note-contact = A line connects the two pins of a contact.
 parts-pieces-note-clamps = Each pin’s clamp is listed below, under Connection points.
 parts-pieces-note-greyed = A greyed number is the usual number, not yet the number of this part. Type the number printed on the part.
 parts-pieces-coil-gone = Coil { $p0 } and its pins { $p1 } are removed together with the valve function.
+parts-pins-one-point = Pins with the same name are one connection point, such as the two + of a supply. If the device has several terminal blocks, put the block in front, such as X1:1 and X2:1.
 parts-piece-symbol = Symbol
 parts-piece-choose = Choose a function
 parts-piece-what-of = Function of piece { $p0 }

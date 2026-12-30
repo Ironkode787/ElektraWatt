@@ -276,6 +276,8 @@ the edges. The part says which pins it has and where they stand.
    voltage. **Add pin** adds one, the cross at a row's end removes it; each pin has its row under **Connection
    points** for its clamp. A PLC card's pins come from its channels and a part drawn with a symbol takes that symbol's
    connections: the group lists them and says so.
+   Pins of one name are one connection point, such as the two + of a supply. A device with several plugs or terminal
+   blocks takes the block in front, such as X1:1 and X2:1, and the box shows its pins block by block.
 
    **Output voltage** makes the pin an output, such as those of a power supply, a transformer or a UPS: type `24 V DC` or
    `230 V AC`, and `0 V` at the return. The wires on it are then fed from this device and have that voltage, each

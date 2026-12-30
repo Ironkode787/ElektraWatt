@@ -4,6 +4,33 @@
 //! Where the pins of a box nobody arranged stand on its edges (doc 07 §2.5, "The device box"): the rule a part's box
 //! without a layout, the black box tool and a bus symbol's sockets (doc 10 §2.7) share.
 
+/// The indices of the pins `cps` (index, name) of a box without a layout, in the order [`split`] then takes them: block
+/// by block, each in the order it first comes, where every pin's name has its terminal block in front (`X10:1`, as an
+/// imported part's, doc 14 §5.2.1 rule 9); else the order they have.
+pub fn by_block<S: AsRef<str>>(cps: &[(u16, S)]) -> Vec<u16> {
+    let mut blocks: Vec<&str> = Vec::new();
+    let found: Option<Vec<(usize, u16)>> = (cps.iter())
+        .map(|(idx, name)| {
+            let (block, pin) = name.as_ref().split_once(':')?;
+            if block.is_empty() || pin.is_empty() {
+                return None;
+            }
+            let at = blocks.iter().position(|b| *b == block).unwrap_or(blocks.len());
+            if at == blocks.len() {
+                blocks.push(block);
+            }
+            Some((at, *idx))
+        })
+        .collect();
+    match found {
+        Some(mut found) => {
+            found.sort_by_key(|(at, _)| *at);
+            found.into_iter().map(|(_, idx)| idx).collect()
+        }
+        None => cps.iter().map(|(idx, _)| *idx).collect(),
+    }
+}
+
 /// The pins of a box without a layout in their order along its edges and how many of them stand on top: with some
 /// but not all of them among `outputs` (a source's outputs) the others on top and those below, else the first half
 /// on top.

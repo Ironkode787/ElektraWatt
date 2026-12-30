@@ -107,7 +107,7 @@ pub fn pin_roles() -> Vec<String> {
     enum_words::<PotentialType>()
 }
 
-pub use ew_derive::box_edges::{split, spread};
+pub use ew_derive::box_edges::{by_block, split, spread};
 
 /// A card's box as "Draw on a page" draws it from the station view (docs/design/06a-drafting.md §7.5): `row`, the pins
 /// of its channels, in one row on its upper edge (`up`: a card of inputs, set at the foot of the drawing area) or its
@@ -254,6 +254,57 @@ pub fn steps(cps: &[u16], outputs: &[u16], layout: Option<&PartBox>, step: i64) 
         .flat_map(|(side, dir)| side.iter().map(move |(idx, at)| (*idx, dir.clone(), *at)))
         .collect();
     BoxSteps { w, h, pins }
+}
+
+/// [`steps`] of the named pins `cps` (index, name). A box without a layout takes them block by block ([`by_block`])
+/// and is at least `across` nanometres high ([`names_across`]), so that the names of its two edges stand apart.
+pub fn named_steps<S: AsRef<str>>(
+    cps: &[(u16, S)],
+    outputs: &[u16],
+    layout: Option<&PartBox>,
+    step: i64,
+    across: i64,
+) -> BoxSteps {
+    let step = step.max(1);
+    if layout.is_some() {
+        let pins: Vec<u16> = cps.iter().map(|c| c.0).collect();
+        return steps(&pins, outputs, layout, step);
+    }
+    let mut b = steps(&by_block(cps), outputs, None, step);
+    b.h = b.h.max(across.saturating_add(step - 1) / step);
+    b
+}
+
+/// How high in nanometres a box of the pins `cps` without a layout is at least, for the longest name of its top edge and
+/// that of its bottom edge to stand apart as the page prints them in `styles` and `fonts`, by the rule of a drawn box's
+/// pin texts (`box_text_room`); 0 without a name on one of them.
+pub fn names_across<S: AsRef<str>>(
+    cps: &[(u16, S)],
+    outputs: &[u16],
+    styles: &ew_text::TextStyleTable,
+    fonts: &ew_text::FontSet,
+) -> i64 {
+    let (order, top) = split(&by_block(cps), outputs);
+    let line = ew_scene::page::pin_text_line(styles, fonts).unwrap_or(0);
+    let longest = |edge: &[u16]| {
+        (cps.iter().filter(|c| edge.contains(&c.0) && !c.1.as_ref().is_empty()))
+            .map(|c| crate::output::pin_reach(c.1.as_ref(), true, line, styles, fonts))
+            .max()
+    };
+    match (longest(&order[..top]), longest(&order[top..])) {
+        // Half a millimetre between them.
+        (Some(a), Some(b)) => a + b + 500_000,
+        _ => 0,
+    }
+}
+
+impl crate::Session {
+    /// [`names_across`] in the project's text styles and fonts.
+    pub fn box_names_across(&self, cps: &[(u16, String)], outputs: &[u16]) -> i64 {
+        let q = self.query();
+        let styles = crate::output::text_style_table(&q);
+        names_across(cps, outputs, &styles, crate::output::fonts(&q))
+    }
 }
 
 impl BoxSteps {
@@ -549,12 +600,12 @@ impl PartSheet {
         {
             return card.one_box();
         }
-        steps(
-            &self.pin_indices(),
-            &self.outputs(),
-            self.box_.as_ref(),
-            EDIT_STEP,
-        )
+        let pins = self.drawn_pins();
+        let named: Vec<(u16, &str)> = pins.iter().map(|p| (p.idx, p.name.as_str())).collect();
+        let outputs = self.outputs();
+        let styles = crate::output::new_project_text_style_table();
+        let across = names_across(&named, &outputs, &styles, ew_text::bundled());
+        named_steps(&named, &outputs, self.box_.as_ref(), EDIT_STEP, across)
     }
 
     /// The pins by kind of a PLC card's draft: by its form's PLC section (a part of one's own), else the held one's;
@@ -1331,5 +1382,31 @@ mod tests {
             .map(|p| p.0)
             .collect();
         assert_eq!(below, [0, 1]);
+    }
+
+    /// A box nobody arranged takes pins with their terminal block in front block by block, and is as high as the names
+    /// of its two edges need; with a pin without a block, and with a layout, the order is the list's.
+    #[test]
+    fn a_box_without_a_layout_stands_its_blocks_together_and_as_high_as_its_names() {
+        let on = |b: &BoxSteps, side: Dir4| -> Vec<u16> {
+            b.pins.iter().filter(|p| p.1 == side).map(|p| p.0).collect()
+        };
+        let edges = |b: &BoxSteps| (on(b, Dir4::Up), on(b, Dir4::Down));
+        let cps: Vec<(u16, &str)> = (0..).zip(["X10:1", "X11:1", "X10:2", "X11:2"]).collect();
+        let b = named_steps(&cps, &[], None, EDIT_STEP, 0);
+        assert_eq!((edges(&b), b.h), ((vec![0, 2], vec![1, 3]), DEFAULT_HEIGHT));
+        let one_bare = [(0, "X10:1"), (1, "X11:1"), (2, "X10:2"), (3, "PE")];
+        let b = named_steps(&one_bare, &[], None, EDIT_STEP, 0);
+        assert_eq!(edges(&b), (vec![0, 1], vec![2, 3]));
+        // On a page of the 2.65 mm grid two such names are longer than the box of five steps is high.
+        let step = 2_645_833;
+        let long: Vec<(u16, &str)> = (0..).zip(["X1/P1:13", "X1/P2:14"]).collect();
+        let styles = crate::output::new_project_text_style_table();
+        let across = names_across(&long, &[], &styles, ew_text::bundled());
+        let b = named_steps(&long, &[], None, step, across);
+        assert!(b.h > DEFAULT_HEIGHT && b.h * step >= across, "{} {across}", b.h);
+        assert_eq!(names_across(&long[..1], &[], &styles, ew_text::bundled()), 0, "one edge");
+        let layout = b.layout(step);
+        assert_eq!(named_steps(&long, &[], Some(&layout), step, 10 * across), b);
     }
 }

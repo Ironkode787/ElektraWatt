@@ -158,8 +158,8 @@ pub type SharePage = Vec<(ew_api::part_box::BoxSteps, (i64, i64))>;
 /// direction)`.
 pub type BoxLayout = ((i64, i64), Vec<(i64, i64)>, Vec<(u16, (i64, i64), Dir)>);
 
-/// The box with corners `a` and `b` (page nm, grid points) and the CPs `cps` laid out on its top and bottom edges:
-/// with some but not all of them among `outputs` (a source's outputs) the others on top and those below, else the first
+/// The box with corners `a` and `b` (page nm, grid points) and the CPs `cps` laid out on its top and bottom edges,
+/// block by block where their names have them ([`ew_api::part_box::by_block`]): with some but not all of them among `outputs` (a source's outputs) the others on top and those below, else the first
 /// half on top; `None` for a rectangle without height, or without width when no CP widens it.
 pub fn layout(
     grid: PageGridMap,
@@ -176,8 +176,7 @@ pub fn layout(
         return None;
     }
     let n = cps.len();
-    let indices: Vec<u16> = cps.iter().map(|c| c.0).collect();
-    let (cps, top) = ew_api::part_box::split(&indices, outputs);
+    let (cps, top) = ew_api::part_box::split(&ew_api::part_box::by_block(cps), outputs);
     let bottom = n - top;
     if n > 0 {
         let need = i64::try_from(top.max(bottom)).unwrap_or(i64::MAX / 2) + 1;
@@ -363,6 +362,8 @@ pub struct BlackBoxTool {
     /// Whether a part without a symbol of its own is placed as a device (Place, Insert device, the station view's
     /// Place here), not drawn with the Black box tool: its pins give its box, one click places it.
     drawn_as_box: bool,
+    /// How high in nanometres a box nobody arranged is at least, for its pins' names ([`Self::with_names_across`]).
+    names_across: i64,
     /// A valve terminal's part made in a range: its range and the count a click gives the terminal
     /// ([`Self::with_range`]).
     range: Option<((u16, u16), u16)>,
@@ -391,6 +392,7 @@ impl BlackBoxTool {
             slots: None,
             pins: false,
             drawn_as_box: false,
+            names_across: 0,
             range: None,
             further: Vec::new(),
             plan: None,
@@ -402,6 +404,13 @@ impl BlackBoxTool {
     /// The tool placing a part that has no symbol of its own as a device ([`Self::part_sized`]).
     pub fn with_drawn_as_box(mut self, drawn_as_box: bool) -> BlackBoxTool {
         self.drawn_as_box = drawn_as_box;
+        self
+    }
+
+    /// The tool whose one-click box without a device box is at least `across` nanometres high, as its pins' names need
+    /// ([`ew_api::Session::box_names_across`]).
+    pub fn with_names_across(mut self, across: i64) -> BlackBoxTool {
+        self.names_across = across;
         self
     }
 
@@ -569,12 +578,16 @@ impl BlackBoxTool {
                 ((pos, outline, Vec::new()), Some(pitch))
             }
             None if self.pins => (pin_layout(grid, at, self.cps())?, None),
-            // Another part's box: as its device box lays it out, else its pins half on top and half below; its top-left
-            // corner at the pointer.
+            // Another part's box: as its device box lays it out, else its pins half on top and half below, as high as
+            // their names need; its top-left corner at the pointer.
             None => {
-                let pins: Vec<u16> = self.cps().iter().map(|c| c.0).collect();
-                let steps =
-                    ew_api::part_box::steps(&pins, self.outputs(), self.part_layout(), grid.step().max(1));
+                let steps = ew_api::part_box::named_steps(
+                    self.cps(),
+                    self.outputs(),
+                    self.part_layout(),
+                    grid.step().max(1),
+                    self.names_across,
+                );
                 (card_on_grid(&steps, cx.page.tables.grid, at)?, None)
             }
         })
@@ -1321,6 +1334,11 @@ mod tests {
             layout(g, (0, 0), (0, 5_000_000), &[], &[]).is_none(),
             "no width and no CP"
         );
+        // Pins with their terminal block in front stand block by block.
+        let named = ["X10:1", "X11:1", "X10:2", "X11:2"].map(str::to_owned);
+        let named: Vec<(u16, String)> = (0..).zip(named).collect();
+        let (_, _, laid) = layout(g, (0, 0), (12_000_000, 6_000_000), &named, &[]).unwrap();
+        assert_eq!(laid.iter().map(|c| c.0).collect::<Vec<_>>(), [0, 2, 1, 3]);
     }
 
     /// On a box drawn wider than the CPs need, the CPs spread over the edge one common whole-grid pitch apart,

@@ -310,7 +310,7 @@ impl OpenSheet {
             return Some(Says::error(&m.text));
         }
         let says = self.lacks_of_form(group);
-        let gone: Vec<String> = (self.sheet.coils_gone.iter())
+        let mut gone: Vec<String> = (self.sheet.coils_gone.iter())
             .filter(|_| group == Group::Schematic)
             .map(|(solenoid, pins)| {
                 strings::format(
@@ -319,6 +319,13 @@ impl OpenSheet {
                 )
             })
             .collect();
+        // Two pins of one name on a box are one connection point (doc 07 §2.5): said under the pins.
+        let pins = &self.sheet.pins;
+        let twice = (pins.iter().enumerate())
+            .any(|(i, p)| !p.name.is_empty() && pins[..i].iter().any(|q| q.name == p.name));
+        if group == Group::Schematic && twice && self.sheet.drawn_as_box() {
+            gone.push(strings::text(key!("parts-pins-one-point")).to_owned());
+        }
         if gone.is_empty() {
             return says;
         }

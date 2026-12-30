@@ -595,6 +595,8 @@ impl Area<State> {
                 .as_ref()
                 .is_none_or(|picker| picker.mode != PickerMode::BlackBox);
         let named = part.as_ref().map(|(choice, _)| choice.number().to_owned());
+        // What the names of a box nobody arranged need of its height.
+        let across = (self.project_session()).map_or(0, |s| s.box_names_across(&part_cps, &part_outputs));
         let target = match part {
             Some((choice, entry)) => {
                 let Some(letter) = letter_param
@@ -651,7 +653,8 @@ impl Area<State> {
             .with_rep_type(rep_type)
             .with_slots(slots)
             .with_range(range)
-            .with_drawn_as_box(drawn_as_box);
+            .with_drawn_as_box(drawn_as_box)
+            .with_names_across(across);
         let one_click = tool.one_click();
         self.activate_tool(Box::new(tool));
         // The hint alone went unread: the first click came before it.

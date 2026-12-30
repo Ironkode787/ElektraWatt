@@ -66,17 +66,18 @@ impl Pick {
 
 /// The browser's picture of a part's function drawn as a box: the box on the 4 mm grid as the part lays it out, else a
 /// PLC card's (`card`, its pins by kind) as the black box tool places it (doc 10 §3.6), else as that tool lays a plain
-/// box out, each pin with a step of lead; `None` when it does not fit the grid.
+/// box out, `across` nanometres high for its pins' names, each pin with a step of lead; `None` when it does not fit the
+/// grid.
 fn box_shape(
     f: &ew_api::output::CatalogueTemplateFn,
     card: Option<ew_api::output::CardPins>,
+    across: i64,
 ) -> Option<SymbolShape> {
-    use ew_api::part_box::{Dir4, EDIT_STEP, steps};
+    use ew_api::part_box::{Dir4, EDIT_STEP, named_steps};
     use ew_api::symbols::units::Grid;
-    let pins: Vec<u16> = f.cps.iter().map(|c| c.0).collect();
     let laid = match card.filter(|c| f.layout.is_none() && c.is_card()) {
         Some(card) => card.boxes(i64::MAX / 4).into_iter().next()?,
-        None => steps(&pins, &f.outputs, f.layout.as_ref(), EDIT_STEP),
+        None => named_steps(&f.cps, &f.outputs, f.layout.as_ref(), EDIT_STEP, across),
     };
     let (_, mut corners, cps) = laid.on_page(Grid::MM4, (0, 0))?;
     let (w, h) = corners.get(2).copied()?;
@@ -841,8 +842,10 @@ impl Area<State> {
             f.black_box || framed || f.layout.is_some()
         })
         .and_then(|(copy, f)| {
-            let card = self.project_session().map(|s| s.part_card_pins(copy, &f.cps));
-            box_shape(f, card)
+            let session = self.project_session();
+            let card = session.map(|s| s.part_card_pins(copy, &f.cps));
+            let across = session.map_or(0, |s| s.box_names_across(&f.cps, &f.outputs));
+            box_shape(f, card, across)
         })
         .map(Arc::new);
         let shape = boxed.or_else(|| {

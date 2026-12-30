@@ -557,6 +557,7 @@ parts-pieces-note-contact = Een lijn verbindt de twee aansluitingen van een cont
 parts-pieces-note-clamps = De klem van elke aansluiting staat hieronder, bij Aansluitpunten.
 parts-pieces-note-greyed = Een grijs nummer is het gebruikelijke nummer, nog niet het nummer van dit artikel. Typ het nummer dat op het artikel staat.
 parts-pieces-coil-gone = Spoel { $p0 } en de aansluitingen { $p1 } worden samen met de ventielfunctie verwijderd.
+parts-pins-one-point = Pinnen met dezelfde naam zijn één aansluitpunt, zoals de twee + van een voeding. Heeft het apparaat meerdere klemmenblokken, zet dan het blok ervoor, zoals X1:1 en X2:1.
 parts-piece-symbol = Symbool
 parts-piece-choose = Kies een functie
 parts-piece-what-of = Functie van deel { $p0 }

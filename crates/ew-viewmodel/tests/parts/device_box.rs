@@ -9,6 +9,7 @@ use crate::common::{
     self, Tmp, actual_size, cursor, done, grid_point, new_drawing, new_project, own_open, save_asked, tables,
 };
 use ew_api::geometry::Dir;
+use ew_api::part_fields::Group;
 use ew_viewmodel::shell::symbol_document::{DeviceBox, side_word};
 use ew_viewmodel::shell::{Outcome, ShellModel};
 use serde_json::json;
@@ -416,6 +417,32 @@ fn an_edge_chosen_and_a_pin_added_leave_the_other_pins_where_they_stand() {
     assert_eq!(device_box(&s).selection, [4]);
     let said = crate::common::failed(&mut s, "part.pin", json!({"pin": 0, "side": "top", "at": "here"}));
     assert!(!said.is_empty());
+}
+
+/// Pins of one name on a box are one connection point, and the sheet says so under them. With its terminal block in
+/// front each name stands alone, and a box nobody arranged shows the pins block by block.
+#[test]
+fn a_box_says_that_pins_of_one_name_are_one_point_and_shows_its_blocks_together() {
+    let said = |s: &ShellModel| {
+        let open = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("the part");
+        let says = open.form_says(Group::Schematic);
+        says.map_or_else(String::new, |says| says.whole)
+    };
+    let tmp = Tmp::new("device-box-one-name");
+    let mut s = new_project(&tmp);
+    new_box_part(&mut s, "ACM-IO-4", &["1", "2", "1", "2"]);
+    assert!(said(&s).contains("one connection point"), "{}", said(&s));
+    let tmp = Tmp::new("device-box-blocks");
+    let mut s = new_project(&tmp);
+    new_box_part(&mut s, "ACM-IO-4", &["X10:1", "X11:1", "X10:2", "X11:2"]);
+    assert!(!said(&s).contains("one connection point"), "{}", said(&s));
+    done(&mut s, "parts.draw", json!({"what": "box"}));
+    let table = pins(&s);
+    let edge = |side: &str| -> Vec<&str> {
+        (table.iter()).filter(|p| p.1 == side).map(|p| p.0.as_str()).collect()
+    };
+    assert_eq!(edge("top"), ["X10:1", "X10:2"], "{table:?}");
+    assert_eq!(edge("bottom"), ["X11:1", "X11:2"], "{table:?}");
 }
 
 /// Insert device finds a part by a number of its data and by a word inside a word, as the lists of parts do.

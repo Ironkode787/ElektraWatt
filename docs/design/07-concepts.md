@@ -521,8 +521,11 @@ A cable part carries what the features read: its cores, each with its own cross-
   2.65 mm grid, as the poles of the starter's symbols stand), so a box laid out on 4 mm comes out no tighter on a page
   of another grid and its pins stand on that page's grid points; every pin at least one step from the corners and from its neighbours,
   the box widened where the pins need it; a pin the layout does not list stands on the bottom edge after the
-  others. A part without `box` is drawn by two clicks, the first half of its pins on top and the rest below. The
-  placed box is the page's: its edges and pins are still dragged there (`box.reshape`), and a later change of the
+  others. A part without `box` is drawn by two clicks, or placed as a device by one, the first half of its pins on top
+  and the rest below; where every pin's name has its terminal block in front (`X10:1`,
+  [14](14-eplan-dxf-step.md) §5.2.1 rule 9) they are taken block by block, and a box of one click is as high as the
+  names of both edges need. Pins of one name on a box are one connection point, and the part's sheet says so under
+  them. The placed box is the page's: its edges and pins are still dragged there (`box.reshape`), and a later change of the
   part's layout asks before it redraws, naming each box and why. A part with a PLC section or network ports takes
   its pins from its channels and ports: what is the pin's own on the box is its place, and its name, what it
   carries, its channel and its address are the channel's and the port's. `box` is an optional member without
