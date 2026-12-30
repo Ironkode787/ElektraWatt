@@ -197,26 +197,32 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             s.act_frame_stats()
         }),
     )),
-    act(
-        "view.cpu_canvas",
-        View,
-        Menu::View,
-        &[],
-        always,
-        grp(Group::Show),
-        |s, _| s.act_cpu_canvas(),
+    with_icon(
+        "cpu-2",
+        act(
+            "view.cpu_canvas",
+            View,
+            Menu::View,
+            &[],
+            always,
+            grp(Group::Show),
+            |s, _| s.act_cpu_canvas(),
+        ),
     ),
     // View ▸ Wire colours, a view toggle of the session.
     keeps_banner(with_params(
         "on?:bool",
-        act(
-            "view.wire_colours",
-            View,
-            Menu::View,
-            &[],
-            has_pages,
-            slot(Menu::View),
-            |s, p| s.act_wire_colours(p),
+        with_icon(
+            "highlight",
+            act(
+                "view.wire_colours",
+                View,
+                Menu::View,
+                &[],
+                has_pages,
+                slot(Menu::View),
+                |s, p| s.act_wire_colours(p),
+            ),
         ),
     )),
     // The property grid.
@@ -233,14 +239,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // The Advanced rows of the property grid, and the rails' own control.
     with_params(
         "on?:bool",
-        act(
-            "props.show_advanced",
-            View,
-            Menu::View,
-            &[],
-            always,
-            grp(Group::Panels),
-            |s, p| s.lens_mut::<properties::State>().act_props_show_advanced(p),
+        with_icon(
+            "adjustments",
+            act(
+                "props.show_advanced",
+                View,
+                Menu::View,
+                &[],
+                always,
+                grp(Group::Panels),
+                |s, p| s.lens_mut::<properties::State>().act_props_show_advanced(p),
+            ),
         ),
     ),
     // Ctrl+1 to Ctrl+9: the left rail's entry at that position, each key the next entry (doc 16a §5.4).
@@ -927,27 +936,33 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     with_params(
         "on?:bool",
-        act(
-            "view.reduce_motion",
-            View,
-            Menu::View,
-            &[],
-            always,
-            slot(Menu::View),
-            |s, p| s.act_reduce_motion(p),
+        with_icon(
+            "sparkles",
+            act(
+                "view.reduce_motion",
+                View,
+                Menu::View,
+                &[],
+                always,
+                slot(Menu::View),
+                |s, p| s.act_reduce_motion(p),
+            ),
         ),
     ),
     // View ▸ Mouse wheel scrolls, the setting `wheel_scrolls`; off, the wheel zooms.
     with_params(
         "on?:bool",
-        act(
-            "view.wheel_scrolls",
-            View,
-            Menu::View,
-            &[],
-            always,
-            slot(Menu::View),
-            |s, p| s.act_wheel_scrolls(p),
+        with_icon(
+            "arrows-vertical",
+            act(
+                "view.wheel_scrolls",
+                View,
+                Menu::View,
+                &[],
+                always,
+                slot(Menu::View),
+                |s, p| s.act_wheel_scrolls(p),
+            ),
         ),
     ),
     // View ▸ Show tips, the setting `tips` (FR-UI-048), beside Reduce motion, and
@@ -1042,14 +1057,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     )),
     keeps_banner(with_params(
         "collapsed?:bool",
-        act(
-            "view.command_bar",
-            View,
-            Menu::View,
-            &["Ctrl+F1"],
-            bar_choosable,
-            grp(Group::Layout),
-            |s, p| s.lens_mut::<start::State>().act_command_bar(p),
+        with_icon(
+            "maximize",
+            act(
+                "view.command_bar",
+                View,
+                Menu::View,
+                &["Ctrl+F1"],
+                bar_choosable,
+                grp(Group::Layout),
+                |s, p| s.lens_mut::<start::State>().act_command_bar(p),
+            ),
         ),
     )),
     with_params(

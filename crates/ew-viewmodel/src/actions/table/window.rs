@@ -263,14 +263,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // Help ▸ Glossary, the glossary pane in the bottom dock, and its search text.
     keeps_banner(with_params(
         "on?:bool",
-        act(
-            "help.glossary",
-            View,
-            Menu::Help,
-            &[],
-            project_open,
-            slot(Menu::Help),
-            |s, p| s.act_help_glossary(p),
+        with_icon(
+            "book",
+            act(
+                "help.glossary",
+                View,
+                Menu::Help,
+                &[],
+                project_open,
+                slot(Menu::Help),
+                |s, p| s.act_help_glossary(p),
+            ),
         ),
     )),
     keeps_banner(with_params(

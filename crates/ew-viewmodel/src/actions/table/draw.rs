@@ -1395,14 +1395,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     )),
     keeps_banner(with_params(
         "on?:bool",
-        act(
-            "project.crossings",
-            Command,
-            Menu::Draw,
-            &[],
-            writable,
-            grp(Group::Connect),
-            |s, p| s.act_crossings(p),
+        with_icon(
+            "wave-sine",
+            act(
+                "project.crossings",
+                Command,
+                Menu::Draw,
+                &[],
+                writable,
+                grp(Group::Connect),
+                |s, p| s.act_crossings(p),
+            ),
         ),
     )),
     // Draw ▸ Connect ▸ Wire numbers ▸ Show on the pages: every wire's number on the page, the PDF and print; its button
@@ -1427,14 +1430,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // potential's code.
     keeps_banner(with_params(
         "on?:bool",
-        act(
-            "project.wire_numbering",
-            Command,
-            Menu::Draw,
-            &[],
-            writable,
-            grp_sub(Group::Connect, Submenu::WireNumbers),
-            |s, p| s.act_wire_numbering(p),
+        with_icon(
+            "ew-potential",
+            act(
+                "project.wire_numbering",
+                Command,
+                Menu::Draw,
+                &[],
+                writable,
+                grp_sub(Group::Connect, Submenu::WireNumbers),
+                |s, p| s.act_wire_numbering(p),
+            ),
         ),
     )),
     // Draw ▸ Connect ▸ Wire numbers ▸ Renumber wires (doc 08, 5.4). The design's menu button in Cable's column

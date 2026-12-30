@@ -496,11 +496,11 @@ mod tests {
         );
     }
 
-    /// Every entry of the app menu that runs an action and is no switch has a known icon, and every row that opens a
-    /// submenu has one too; a heading, which runs nothing, has none.
+    /// Every entry of the app menu that runs an action has a known icon, and every row that opens a submenu has one
+    /// too; a heading, which runs nothing, has none.
     #[test]
     fn every_app_menu_action_and_submenu_has_an_icon() {
-        use ew_viewmodel::actions::{MenuEntry, is_switch, menu_icon, menu_model, submenu_icon};
+        use ew_viewmodel::actions::{MenuEntry, menu_icon, menu_model, submenu_icon};
         use ew_viewmodel::shell::ShellModel;
 
         fn known(at: &str, icon: Option<&str>, wrong: &mut Vec<String>) {
@@ -508,21 +508,21 @@ mod tests {
                 wrong.push(format!("{at}: {icon:?}"));
             }
         }
-        fn item(model: &ShellModel, at: &str, item: &ActionItem, wrong: &mut Vec<String>) {
+        fn item(at: &str, item: &ActionItem, wrong: &mut Vec<String>) {
             let at = format!("{at} > {} ({})", item.label, item.id);
             if item.params.is_null() {
                 if item.icon.is_some() {
                     wrong.push(format!("{at}: a heading with an icon"));
                 }
-            } else if !is_switch(model, item.id) {
+            } else {
                 known(&at, item.icon, wrong);
             }
         }
-        fn entries(model: &ShellModel, at: &str, list: &[MenuEntry], wrong: &mut Vec<String>) {
+        fn entries(at: &str, list: &[MenuEntry], wrong: &mut Vec<String>) {
             for entry in list {
                 match entry {
                     MenuEntry::Separator => {}
-                    MenuEntry::Item(i) => item(model, at, i, wrong),
+                    MenuEntry::Item(i) => item(at, i, wrong),
                     MenuEntry::Submenu {
                         submenu,
                         label,
@@ -531,7 +531,7 @@ mod tests {
                         let at = format!("{at} > {label}");
                         known(&at, Some(submenu_icon(*submenu)), wrong);
                         for i in items {
-                            item(model, &at, i, wrong);
+                            item(&at, i, wrong);
                         }
                     }
                     MenuEntry::Group {
@@ -542,7 +542,7 @@ mod tests {
                     } => {
                         let at = format!("{at} > {label}");
                         known(&at, Some(*icon), wrong);
-                        entries(model, &at, inner, wrong);
+                        entries(&at, inner, wrong);
                     }
                 }
             }
@@ -556,7 +556,7 @@ mod tests {
         let mut wrong = Vec::new();
         for menu in menu_model(&model) {
             known(&menu.label, Some(menu_icon(menu.menu)), &mut wrong);
-            entries(&model, &menu.label, &menu.entries, &mut wrong);
+            entries(&menu.label, &menu.entries, &mut wrong);
         }
         assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }

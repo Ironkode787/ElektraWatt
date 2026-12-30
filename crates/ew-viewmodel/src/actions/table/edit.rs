@@ -55,14 +55,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // Doc 16a §5.7: View ▸ Bottom dock (Ctrl+J) closes the bottom dock and opens it again with the panes it had.
     keeps_banner(with_params(
         "on?:bool",
-        act(
-            "view.bottom_dock",
-            View,
-            Menu::View,
-            &["Ctrl+J"],
-            project_open,
-            grp(Group::Panels),
-            |s, p| s.act_bottom_dock(p),
+        with_icon(
+            "layout-bottombar",
+            act(
+                "view.bottom_dock",
+                View,
+                Menu::View,
+                &["Ctrl+J"],
+                project_open,
+                grp(Group::Panels),
+                |s, p| s.act_bottom_dock(p),
+            ),
         ),
     )),
     // Edit, Properties of selection (E and Alt+Enter on the canvas) and Project properties: the shell has no Project
