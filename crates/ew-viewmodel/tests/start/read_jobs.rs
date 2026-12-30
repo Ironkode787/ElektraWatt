@@ -85,7 +85,11 @@ fn a_read_of_several_files_is_cancelled_between_two_of_them() {
     let gate = ew_viewmodel::ew_api::ew_jobs::Gate::new();
     gate.hold("file");
     s.set_job_gate_for_tests(Some(gate.clone()));
-    done(&mut s, "parts.import", json!({"paths": [EDZ, EDZ], "terms": true}));
+    done(
+        &mut s,
+        "parts.import",
+        json!({"paths": [EDZ, EDZ], "terms": true}),
+    );
     // The first file read, the second not yet.
     gate.wait_reached("file");
     gate.release();
@@ -95,7 +99,10 @@ fn a_read_of_several_files_is_cancelled_between_two_of_them() {
     s.wait_jobs();
     assert!(s.import_set().is_none(), "nothing read");
     let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
-    assert_eq!(toast, "The import of 2 files was cancelled. Nothing was imported.");
+    assert_eq!(
+        toast,
+        "The import of 2 files was cancelled. Nothing was imported."
+    );
     s.shutdown();
 }
 

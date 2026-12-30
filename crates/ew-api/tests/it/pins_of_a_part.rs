@@ -2154,8 +2154,14 @@ fn a_contact_without_a_piece_is_refused_wired_and_left_as_it_was_unwired() {
     // The contacts a removed part or a stand-in leaves drawn and wired have no piece to follow, and a part whose 21-22
     // is an NO has no contact for the NC, though it prints its pins.
     for gone in [
-        ("fields.set", json!({"kind": "device", "path": "parts", "value": []})),
-        ("part.placeholder", json!({"description": "A relay", "mode": "replace_all"})),
+        (
+            "fields.set",
+            json!({"kind": "device", "path": "parts", "value": []}),
+        ),
+        (
+            "part.placeholder",
+            json!({"description": "A relay", "mode": "replace_all"}),
+        ),
     ] {
         let row = Row {
             case: 0,
@@ -2166,7 +2172,11 @@ fn a_contact_without_a_piece_is_refused_wired_and_left_as_it_was_unwired() {
         };
         let (mut s, k) = shown_relay(&row, On::Own);
         let (name, mut params) = gone;
-        let targets = if name == "fields.set" { "targets" } else { "devices" };
+        let targets = if name == "fields.set" {
+            "targets"
+        } else {
+            "devices"
+        };
         params[targets] = json!([k.to_string()]);
         run(&mut s, &command(name, params));
         relay_part(&mut s, "K-NO2122", &[N13, (NO, &["21", "22"])]);
@@ -2181,7 +2191,11 @@ fn a_contact_without_a_piece_is_refused_wired_and_left_as_it_was_unwired() {
             s.target_refusal(&target, &sheet).is_some(),
             "{name}: Save and use for"
         );
-        assert_eq!(offered(&s, &target, "K-OLD"), Ok(()), "{name}: the NC has its piece");
+        assert_eq!(
+            offered(&s, &target, "K-OLD"),
+            Ok(()),
+            "{name}: the NC has its piece"
+        );
     }
 
     // Case 13: the NC of an added block stays when the block that takes its place has NO contacts only.
@@ -2510,7 +2524,8 @@ fn a_part_that_gets_its_pieces_later_gives_its_devices_their_contacts() {
             }
             put_on(&mut s, k, on, number);
             let plan = if maker {
-                let coil = r#"<functiontemplate connectionDesignation="A1&#10;A2" functiondefinition="4.1.1"/>"#;
+                let coil =
+                    r#"<functiontemplate connectionDesignation="A1&#10;A2" functiondefinition="4.1.1"/>"#;
                 let templates = format!(
                     r#"{}<functiontemplate connectionDesignation="13&#10;14" functiondefinition="4.2.1"/>
                     <functiontemplate connectionDesignation="21&#10;22" functiondefinition="4.2.2"/>"#,
@@ -2951,7 +2966,8 @@ fn a_leftover_wired_contact_is_not_stripped_to_another_pieces_pin_in_the_dialog(
             devices: vec![k.as_uuid()],
             mode: replacing(&s, k, on, one),
         };
-        let refused = offered(&s, &target, one_b).expect_err("1-NO part has no contact for the leftover 23-24");
+        let refused =
+            offered(&s, &target, one_b).expect_err("1-NO part has no contact for the leftover 23-24");
         assert!(
             refused.contains("Contact { pins: \"23-24\" }"),
             "{on:?}: {refused}"
