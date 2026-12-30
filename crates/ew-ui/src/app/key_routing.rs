@@ -71,17 +71,24 @@ impl App {
             }
             return true;
         }
-        // The open document takes Escape and the page keys; where it covers the window, every key.
+        // The open document takes Escape and the page keys; where it covers the window, every key. A text field in use has
+        // them first. egui leaves a field on Escape before the frame, so the last frame says that one had the keyboard.
         if self.shell.reader().is_some() && !palette_open {
-            for (key, action, params) in [
-                (Key::Escape, "document.close", json!({})),
-                (Key::PageDown, "document.page", json!({ "to": "next" })),
-                (Key::PageUp, "document.page", json!({ "to": "previous" })),
-            ] {
-                if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, key)) {
-                    events.push(Event::Action(action, params));
-                    return true;
+            let in_field = self.keyboard.is_some() || ctx.text_edit_focused();
+            if !in_field {
+                for (key, action, params) in [
+                    (Key::Escape, "document.close", json!({})),
+                    (Key::PageDown, "document.page", json!({ "to": "next" })),
+                    (Key::PageUp, "document.page", json!({ "to": "previous" })),
+                ] {
+                    if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, key)) {
+                        events.push(Event::Action(action, params));
+                        return true;
+                    }
                 }
+            } else if self.shell.being_typed().is_none() && ctx.input(|i| i.key_pressed(Key::Escape)) {
+                // The field's Escape, which has left it, and nothing more; a text the shell holds is discarded below.
+                return true;
             }
             if self.shell.reader_over_window() {
                 return true;

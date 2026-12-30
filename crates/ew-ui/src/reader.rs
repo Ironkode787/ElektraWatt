@@ -250,13 +250,15 @@ impl ReaderView {
         });
         ui.label(RichText::new(label).color(t.text_secondary.color32()));
         if edit.lost_focus() {
-            let had = self.typed.take().is_some();
-            if (had || edit.changed())
+            let typed = self.typed.take().is_some() || edit.changed();
+            // Escape gives the page number back: nothing is sent, as for a field left without typing.
+            if typed
+                && !crate::focus::escape_pressed(ui.ctx())
                 && let Ok(page) = text.trim().parse::<u64>()
             {
                 events.push(Event::Action("document.page", json!({ "page": page })));
             }
-        } else if edit.has_focus() {
+        } else if edit.has_focus() && (edit.changed() || self.typed.is_some()) {
             self.typed = Some(text);
         }
     }

@@ -370,6 +370,82 @@ fn the_smallest_zoom_of_a_usual_page_is_25_per_cent() {
     h.state_mut().shell_mut().shutdown();
 }
 
+#[test]
+fn a_field_in_use_has_escape_and_the_page_keys_before_the_document() {
+    let tmp = Tmp::new();
+    let mut h = reading(&tmp, "three.pdf", &ew_testdir::blank_pdf(3), 1.0);
+    let value = |h: &Harness<'_, App>| {
+        h.get_by_role_and_label(egui::Role::TextInput, "Page")
+            .accesskit_node()
+            .value()
+    };
+    // The Page field, typed in: the keys are its own, and Escape gives the number back and leaves it.
+    h.get_by_role_and_label(egui::Role::TextInput, "Page").click();
+    settle(&mut h);
+    h.key_press(egui::Key::Backspace);
+    h.step();
+    h.event(egui::Event::Text("3".to_owned()));
+    h.step();
+    h.key_press(egui::Key::PageDown);
+    after(&mut h);
+    assert_eq!(on_page(&h), Some(0), "Page Down in the field turns no page");
+    h.key_press(egui::Key::Escape);
+    after(&mut h);
+    assert_eq!(on_page(&h), Some(0), "the document stays open, on its page");
+    assert_eq!(value(&h).as_deref(), Some("1"));
+    assert!(!h.ctx.text_edit_focused(), "the field is left");
+    assert!(h.query_all_by_label_contains("No document is open").next().is_none());
+    // Left without typing, the Page field turns nothing: a page scrolled down in stays where it is.
+    h.hover_at(egui::pos2(1400.0, 600.0));
+    h.event(egui::Event::MouseWheel {
+        unit: MouseWheelUnit::Point,
+        delta: Vec2::new(0.0, -200.0),
+        phase: TouchPhase::Move,
+        source: MouseWheelSource::Wheel,
+        modifiers: Modifiers::NONE,
+    });
+    for _ in 0..40 {
+        h.step();
+    }
+    after(&mut h);
+    let down = sheets(&h)[0].top();
+    h.get_by_role_and_label(egui::Role::TextInput, "Page").click();
+    settle(&mut h);
+    // A click on the reader's surround, left of the page.
+    let surround = egui::pos2(sheets(&h)[0].left() - 8.0, 600.0);
+    h.hover_at(surround);
+    h.drag_at(surround);
+    h.step();
+    h.drop_at(surround);
+    after(&mut h);
+    assert!(!h.ctx.text_edit_focused());
+    assert!((sheets(&h)[0].top() - down).abs() < 1.0);
+    // A field of the part's sheet beside it, typed in and not.
+    for typed in [true, false] {
+        h.get_by_role_and_label(egui::Role::TextInput, "Title").click();
+        settle(&mut h);
+        if typed {
+            h.event(egui::Event::Text("x".to_owned()));
+            settle(&mut h);
+        }
+        h.key_press(egui::Key::PageDown);
+        after(&mut h);
+        assert_eq!(on_page(&h), Some(0), "typed: {typed}");
+        h.key_press(egui::Key::Escape);
+        after(&mut h);
+        assert_eq!(on_page(&h), Some(0), "typed: {typed}");
+        assert!(!h.ctx.text_edit_focused(), "typed: {typed}");
+        assert!(h.state().shell().parts_place().is_some_and(|p| p.sheet.is_some()));
+    }
+    // No field in use: Escape closes the document and leaves the sheet.
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    assert_eq!(on_page(&h), None);
+    assert!(h.state().shell().parts_place().is_some_and(|p| p.sheet.is_some()));
+    assert!(h.query_all_by_label_contains("No document is open").next().is_none());
+    h.state_mut().shell_mut().shutdown();
+}
+
 /// Typing a page number and pressing Enter in the same frame jumps to that page instead of reading the previous
 /// frame's buffered text.
 #[test]
