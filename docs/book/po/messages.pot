@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-30T09:47:41Z\n"
+"POT-Creation-Date: 2026-12-30T14:26:14Z\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -6784,24 +6784,25 @@ msgid ""
 "A starter part and a part of another library show their documents; only a "
 "part of your own takes new ones. A part that is only in this project takes a "
 "web address, and takes a file after **Keep in my parts**. A document's file "
-"goes from a library when no part of that library names it any more; an older "
-"project whose copy still names it then says the file is not on this computer "
-"and can be updated from the library. ElektraWatt ships no documents with its "
-"starter libraries, and your workshop decides which maker files it keeps in a "
-"shared company library."
+"goes from a library when no part of that library names it any more. A file "
+"that came in with a maker's EDZ stays after you remove its document, until "
+"you delete the part. An older project whose copy names a file that has gone "
+"says it is not on this computer and can be updated from the library. "
+"ElektraWatt ships no documents with its starter libraries, and your workshop "
+"decides which maker files it keeps in a shared company library."
 msgstr ""
 
-#: src/how-to/own-parts.md:162
+#: src/how-to/own-parts.md:163
 msgid "Bring parts in from a file"
 msgstr ""
 
-#: src/how-to/own-parts.md:164
+#: src/how-to/own-parts.md:165
 msgid ""
 "**Import** in the bar of Parts reads a file of parts; **File ▸ Import…** "
 "goes on to Parts for one too."
 msgstr ""
 
-#: src/how-to/own-parts.md:166
+#: src/how-to/own-parts.md:167
 msgid ""
 "**A table** (CSV or Excel), such as a maker's list or a family of your own "
 "parts. The first row holds the column names. A title may stand above them "
@@ -6830,7 +6831,7 @@ msgid ""
 "source is read the same way."
 msgstr ""
 
-#: src/how-to/own-parts.md:182
+#: src/how-to/own-parts.md:183
 msgid ""
 "**An EPLAN parts file** (an EDZ, or a parts XML): before the first EDZ of a "
 "session a notice says that the EPLAN Data Portal's terms restrict its data "
@@ -6842,38 +6843,43 @@ msgid ""
 "shows the changed fields before anything changes. A part you already have "
 "keeps every piece you made or changed in Parts, with its symbol and its "
 "pins; the file adds what the part lacks, and **What changes** says where the "
-"file reads a piece otherwise."
-msgstr ""
-
-#: src/how-to/own-parts.md:189
-msgid ""
-"**Several files at once.** Choose several EPLAN parts files in the file "
-"dialog, such as a folder of EDZ files. Their parts come in as one set, a "
-"part two files hold once, and **What was read** says why a file was not read "
-"and how many parts the files hold. Each line about a file or a part names "
-"its file. Import a table, an outline or a symbol file on its own."
+"file reads a piece otherwise. Where a part's pins stand on two or more "
+"terminal blocks, its box names each pin by its block, such as X10:1 and "
+"X11:1. A part imported before gets these names when you import its file "
+"again, and a project's copy with **Update them…**. A PLC part comes in as a "
+"box with its pins, without channels and addresses."
 msgstr ""
 
 #: src/how-to/own-parts.md:193
+msgid ""
+"**Several files at once.** Choose several EPLAN parts files in the file "
+"dialog, such as a folder of EDZ files. Their parts come in as one set, a "
+"part two files hold once, and **What was read** says why a file was not "
+"read, how many files were read and how many parts they hold. Each line about "
+"a file or a part names its file, with its folder where two files have one "
+"name. Import a table, an outline or a symbol file on its own."
+msgstr ""
+
+#: src/how-to/own-parts.md:197
 msgid ""
 "**A table's web address.** A column mapped to **Datasheet (web address)** "
 "sets the address of the part's datasheet."
 msgstr ""
 
-#: src/how-to/own-parts.md:194
+#: src/how-to/own-parts.md:198
 msgid ""
 "**An outline drawing** (DXF) gives the open part its front outline, as "
 "**Import outline…** does."
 msgstr ""
 
-#: src/how-to/own-parts.md:195
+#: src/how-to/own-parts.md:199
 msgid ""
 "**A symbol file**, on the **Symbols** shelf or on the drawing: a "
 "QElectroTech element, an EPLAN symbol file or a DXF drawing opens as a "
 "drawing of your own."
 msgstr ""
 
-#: src/how-to/own-parts.md:198
+#: src/how-to/own-parts.md:202
 msgid ""
 "What a table or a parts file brings stands in the list as **This import**: "
 "each row **new**, **changed**, **the same** as the part in My parts, or "
@@ -6892,31 +6898,31 @@ msgid ""
 "project takes a part when a device uses it. **Discard** drops the set."
 msgstr ""
 
-#: src/how-to/own-parts.md:208
+#: src/how-to/own-parts.md:212
 msgid "Change many parts at once"
 msgstr ""
 
-#: src/how-to/own-parts.md:210
+#: src/how-to/own-parts.md:214
 msgid ""
 "In the list of Parts, hold **Ctrl** and click each part to take it in or out "
 "of the selection, or hold **Shift** and click to take the rows from the open "
 "part to that one."
 msgstr ""
 
-#: src/how-to/own-parts.md:212
+#: src/how-to/own-parts.md:216
 msgid ""
 "The sheet shows the fields the parts share: a value they all have, or "
 "**mixed** under a field they differ in. Where they have the same pins, the "
 "**Connections** table's cells are there too (\"Pin 1 · Clamp\")."
 msgstr ""
 
-#: src/how-to/own-parts.md:214
+#: src/how-to/own-parts.md:218
 msgid ""
 "Type a value: it goes to all of them. A field you leave **mixed** stays as "
 "each part has it."
 msgstr ""
 
-#: src/how-to/own-parts.md:215
+#: src/how-to/own-parts.md:219
 msgid ""
 "**Save** saves each part as its next version in My parts and brings the open "
 "project's copies to them in one step, which one **Undo** takes back in the "
@@ -6924,7 +6930,7 @@ msgid ""
 "connected, **Save** asks first, as for one part."
 msgstr ""
 
-#: src/how-to/own-parts.md:219
+#: src/how-to/own-parts.md:223
 msgid ""
 "A starter part among them is not yours to change: a line names it, and "
 "**Make my own from** it starts a part of your own from it. Where parts only "
@@ -6933,7 +6939,7 @@ msgid ""
 "them."
 msgstr ""
 
-#: src/how-to/own-parts.md:223
+#: src/how-to/own-parts.md:227
 msgid ""
 "**Export** in the bar of Parts writes the selected parts, or the open one, "
 "as a table (CSV, or Excel for a name ending in `.xlsx`), one column per "
@@ -6944,11 +6950,11 @@ msgid ""
 "**the same**."
 msgstr ""
 
-#: src/how-to/own-parts.md:228
+#: src/how-to/own-parts.md:232
 msgid "A terminal of several levels"
 msgstr ""
 
-#: src/how-to/own-parts.md:230
+#: src/how-to/own-parts.md:234
 msgid ""
 "Start from **Terminal** and choose its **Levels** (1 to 3). The Levels grid "
 "shows a row per level with its deck and its clamps, a on side 1 and b on "
@@ -6960,11 +6966,11 @@ msgid ""
 "it on the strip's rows in the Terminal strips table."
 msgstr ""
 
-#: src/how-to/own-parts.md:236
+#: src/how-to/own-parts.md:240
 msgid "A pneumatic part"
 msgstr ""
 
-#: src/how-to/own-parts.md:238
+#: src/how-to/own-parts.md:242
 msgid ""
 "**Fluid ▸ Place ▸ New pneumatic part…** opens What is it? at its Pneumatics "
 "cards: **Valve** (on its own, with its coil), **Valve for a terminal** (its "
@@ -6975,7 +6981,7 @@ msgid ""
 "cylinder is a cylinder, whichever card it began from."
 msgstr ""
 
-#: src/how-to/own-parts.md:244
+#: src/how-to/own-parts.md:248
 msgid ""
 "**Pneumatics** holds the table **Ports**, a row per port the pieces draw (A "
 "and B of a cylinder, 1 to 5 of a valve), with what it is (**Connection**), "
@@ -6987,7 +6993,7 @@ msgid ""
 "under Connection points."
 msgstr ""
 
-#: src/how-to/own-parts.md:250
+#: src/how-to/own-parts.md:254
 msgid ""
 "**A fitting** says the thread it screws in with, the tube it takes, and "
 "under **Internal or external** which of the two that thread is. Type further "
@@ -6995,7 +7001,7 @@ msgid ""
 "union (one more) or a T (two more): it needs no thread."
 msgstr ""
 
-#: src/how-to/own-parts.md:253
+#: src/how-to/own-parts.md:257
 msgid ""
 "**A valve's coils follow its function.** Choose the valve function under "
 "**Function** (its row shows its symbol); a bistable valve gets a second "
@@ -7003,7 +7009,7 @@ msgid ""
 "reads 14, 12."
 msgstr ""
 
-#: src/how-to/own-parts.md:256
+#: src/how-to/own-parts.md:260
 msgid ""
 "**A cylinder's piston and stroke are read from its type.** A type written "
 "series-piston-stroke, such as CY-32-100-PPV-A, fills Piston diameter 32 and "
@@ -7012,14 +7018,14 @@ msgid ""
 "draws until you choose one."
 msgstr ""
 
-#: src/how-to/own-parts.md:259
+#: src/how-to/own-parts.md:263
 msgid ""
 "**A valve terminal** has its **Kind** (Bus node or Multipin), its "
 "**Positions**, **Min. positions** and **Max. positions**, and **Solenoids "
 "per position**, which writes the outputs or the plug pins of every position."
 msgstr ""
 
-#: src/how-to/own-parts.md:262
+#: src/how-to/own-parts.md:266
 msgid ""
 "After **Save**, the message offers **Use it now** for a part a page places "
 "by itself: Parts closes and the part hangs on the pointer on the fluid page, "
@@ -7028,28 +7034,30 @@ msgid ""
 "position of a terminal, Add sensors… on a cylinder, a tube's end."
 msgstr ""
 
-#: src/how-to/own-parts.md:267
+#: src/how-to/own-parts.md:271
 msgid "A device that is a box with pins"
 msgstr ""
 
-#: src/how-to/own-parts.md:269
+#: src/how-to/own-parts.md:273
 msgid ""
 "A circuit protector, a power supply, a drive: a device the program has no "
 "symbol for is drawn as a box with its pins on the edges. The part says which "
 "pins it has and where they stand."
 msgstr ""
 
-#: src/how-to/own-parts.md:272
+#: src/how-to/own-parts.md:276
 msgid ""
 "Under **On the schematic**, **Pins** lists the part's pins, each with its "
 "name, its potential and its output voltage. **Add pin** adds one, the cross "
 "at a row's end removes it; each pin has its row under **Connection points** "
 "for its clamp. A PLC card's pins come from its channels and a part drawn "
 "with a symbol takes that symbol's connections: the group lists them and says "
-"so."
+"so. Pins of one name are one connection point, such as the two + of a "
+"supply. A device with several plugs or terminal blocks takes the block in "
+"front, such as X1:1 and X2:1, and the box shows its pins block by block."
 msgstr ""
 
-#: src/how-to/own-parts.md:277
+#: src/how-to/own-parts.md:283
 msgid ""
 "**Output voltage** makes the pin an output, such as those of a power supply, "
 "a transformer or a UPS: type `24 V DC` or `230 V AC`, and `0 V` at the "
@@ -7059,7 +7067,7 @@ msgid ""
 "the pins**."
 msgstr ""
 
-#: src/how-to/own-parts.md:281
+#: src/how-to/own-parts.md:287
 msgid ""
 "Choose **Arrange…**. The box opens as the drawing of Parts: drag each pin "
 "along its edge or onto another edge, drag the box's edges to size it, choose "
@@ -7067,7 +7075,7 @@ msgid ""
 "part](../reference/symbol-editor.md#the-box-of-a-part))."
 msgstr ""
 
-#: src/how-to/own-parts.md:284
+#: src/how-to/own-parts.md:290
 msgid ""
 "**Draw ▸ Place ▸ Device from part…** then places the part's box with one "
 "click, laid out as you drew it. On the page the box's edges and pins can "
@@ -7080,18 +7088,18 @@ msgid ""
 "left and right sides are horizontal."
 msgstr ""
 
-#: src/how-to/own-parts.md:290
+#: src/how-to/own-parts.md:296
 msgid ""
 "To change the box of a device already drawn, choose **Arrange box…** in its "
 "menu. Where boxes of the part are drawn already, Save asks first and names "
 "each box it draws anew, and **Save and change** redraws them."
 msgstr ""
 
-#: src/how-to/own-parts.md:293
+#: src/how-to/own-parts.md:299
 msgid "A part drawn with your own symbol"
 msgstr ""
 
-#: src/how-to/own-parts.md:295
+#: src/how-to/own-parts.md:301
 msgid ""
 "A piece's **Symbol** cell, under **On the schematic ▸ Drawn as**, offers the "
 "symbols of what the piece is; **Draw a new symbol…** draws one for it, its "
@@ -7102,7 +7110,7 @@ msgid ""
 "symbol](../reference/symbol-editor.md))."
 msgstr ""
 
-#: src/how-to/own-parts.md:300
+#: src/how-to/own-parts.md:306
 msgid ""
 "The PLC exchange with PLC software exports the stations of a configuration "
 "project; a switch or a device without a PLC section is not in the exported "
