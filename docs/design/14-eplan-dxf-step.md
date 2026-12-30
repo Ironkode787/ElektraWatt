@@ -117,7 +117,8 @@ is a second format, read as narrowly as the part file: a few attributes of one v
    1. A function no row maps that names no point makes nothing and is not reported: a frame (EPLAN's black boxes 1303
       and 6003), a graphic part of a function, a junction inside a valve's drawing (a distributor, 5900, with unnamed
       points), an operating element without a port. One that names a point makes a generic black box of those pins, as
-      before (EW-IMP-202, said once per definition of a part).
+      before (EW-IMP-202, said once per definition of a part). The functions of a PLC part (EPLAN's category 300), whose
+      channels are not read, are said once for the part instead: it is a box with its pins, without channels and addresses.
    2. **A device connection is the main piece's.** A function on EPLAN's device connections, 6002 for fluid power and
       1302 for electrical engineering, is no piece: its named points are pins of the part's main piece, each with its
       description (a valve's ports 1 to 5, which a macro may name one connection at a time). Each name is taken once, and
@@ -241,7 +242,7 @@ gain the optional member `of`; a user's table without it reads as before. `IMPOR
 part's schematic macro is not read, with why. EW-IMP-210 (info): a sensor comes in as its mark, plugged only, until a
 person chooses its electrical piece. EW-IMP-211 (info): a part read again keeps what was made in Parts where its
 file says otherwise (§5.2.3). EW-IMP-212 (info; warning for one above its limit): the documents of a part.
-EW-IMP-202 is said once per definition of a part, only where a named point
+EW-IMP-202 is said once per definition of a part (once for a part's PLC functions), only where a named point
 becomes a generic pin, and for a valve whose actuation no function names alone. Their words, en-GB and nl-NL:
 
 | Note | en-GB | nl-NL |
@@ -255,6 +256,7 @@ becomes a generic pin, and for a valve whose actuation no function names alone. 
 | EW-IMP-212, brought | part “{part}” brings {count} documents | artikel “{part}” brengt {count} documenten mee |
 | EW-IMP-212, above its limit | {file} is left out. It is {size}. A document may be at most {limit} | {file} is weggelaten. Het is {size} groot. Een document mag hoogstens {limit} groot zijn |
 | EW-IMP-202, what a pin carries | part “{part}” comes in as a box: its file does not say what each of its pins {pins} carries; say it in Parts, under Carries | artikel “{part}” komt binnen als kader: het bestand zegt niet wat elk van zijn aansluitingen {pins} voert; vul dat in Artikelen in, onder Voert |
+| EW-IMP-202, a PLC part | part “{part}” is a PLC part. It is imported as a box with its pins, without channels and addresses. | artikel “{part}” is een PLC-artikel. Het wordt geïmporteerd als apparaatkader met zijn aansluitingen, zonder kanalen en adressen. |
 | EW-IMP-202, a valve's actuation | valve part “{part}” has {coils} coils and {pilots} pilot ports, which no valve function of its way names alone: it keeps the function of its row, with its solenoids as far as the coils go; choose its valve function in Parts, or name it in a row of your own | ventielartikel “{part}” heeft {coils} spoelen en {pilots} stuurpoorten, die geen enkele ventielfunctie van zijn wegen alleen noemt: het houdt de functie van zijn regel, met zijn spoelnummers zover de spoelen reiken; kies in Artikelen zijn ventielfunctie, of noem die in een eigen regel |
 
 `{macro}` is the macro's file name, without its folders. In the window, What was read says for each row of an EPLAN

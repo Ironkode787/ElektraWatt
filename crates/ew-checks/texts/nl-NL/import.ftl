@@ -376,6 +376,7 @@ import-qet-collection-element-twice = { $path }: hetzelfde element als in een ee
 
 import-eplan-terms-notice-shown = de voorwaardenmelding van de EPLAN Data Portal is voor deze EDZ-import getoond
 import-eplan-fndef-not-mapped = de functiedefinitie “{ $definition }” van artikel “{ $part }” staat niet in de functiedefinitietabel. De aansluitingen zijn algemeen.
+import-eplan-plc-part-box = artikel “{ $part }” is een PLC-artikel. Het wordt geïmporteerd als apparaatkader met zijn aansluitingen, zonder kanalen en adressen.
 import-eplan-pins-not-known = artikel “{ $part }” is geïmporteerd als apparaatkader. Het bestand geeft niet aan wat de aansluitingen { $pins } voeren. Vul dat in Artikelen in, onder Potentiaal.
 import-eplan-valve-coils-kept = ventielartikel “{ $part }” heeft { $coils ->
         [one] 1 spoel

@@ -188,7 +188,7 @@ libraries, and your workshop decides which maker files it keeps in a shared comp
   the part lacks, and **What changes** says where the file reads a piece otherwise.
   Where a part's pins stand on two or more terminal blocks, its box names each pin by its block, such as X10:1 and
   X11:1. A part imported before gets these names when you import its file again, and a project's copy with
-  **Update them…**.
+  **Update them…**. A PLC part comes in as a box with its pins, without channels and addresses.
 - **Several files at once.** Choose several EPLAN parts files in the file dialog, such as a folder of EDZ files. Their
   parts come in as one set, a part two files hold once, and **What was read** says why a file was not read and how
   many parts the files hold. Each line about a file or a part names its file. Import a table, an outline or a symbol

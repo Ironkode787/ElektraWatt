@@ -1575,6 +1575,8 @@ says! {
         TermsNoticeShown = "eplan-terms-notice-shown",
         /// A part's function definition is not in the function-definition table: its pins are generic.
         FnDefNotMapped { definition, part } = "eplan-fndef-not-mapped",
+        /// A PLC part's channels are not read: it is a box with its pins, without channels and addresses (EW-IMP-202).
+        PlcPartBox { part } = "eplan-plc-part-box",
         /// The pins of a part's piece are not those of its function, and its file does not say what each carries: the
         /// piece is a black box of them (EW-IMP-202).
         PinsNotKnown { part, pins } = "eplan-pins-not-known",

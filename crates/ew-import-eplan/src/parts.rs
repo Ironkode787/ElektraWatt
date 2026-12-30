@@ -732,6 +732,9 @@ const DEVICE_CONNECTIONS: [&str; 2] = ["6002", "1302"];
 /// The category of EPLAN's operating elements, a valve's pilot where one names a point (rule 5.3).
 const PILOT_CATEGORY: &str = "5103";
 
+/// The category of EPLAN's PLC functions (channels, supplies, bus ports), which no row of the shipped table maps.
+const PLC_CATEGORY: &str = "300";
+
 /// One pin: its designation and its extras.
 type PinOf = (String, Map<String, Value>);
 
@@ -897,6 +900,7 @@ fn pins(
         }
     };
     let (mut held, mut skipped) = (0usize, 0usize);
+    let mut plc = false;
     for t in &templates {
         let category = t.key.as_ref().map(|k| k.0.as_str());
         let named = t
@@ -922,7 +926,12 @@ fn pins(
             // A frame, a graphic part, a junction: nothing, and nothing said (rule 5.1).
             None if found.is_empty() => continue,
             None => {
-                not_mapped(named, notes);
+                // A PLC part's channels are not read: one line says so for the part, not one for each definition.
+                if category == Some(PLC_CATEGORY) {
+                    plc = true;
+                } else {
+                    not_mapped(named, notes);
+                }
                 // A function whose EPLAN definition is not mapped: EW's generic black box.
                 (starter::FN_BLACKBOX.to_owned(), None)
             }
@@ -943,6 +952,15 @@ fn pins(
             }
         };
         groups[slot].2.extend(found);
+    }
+    if plc {
+        notes.push(
+            Code::imp(202),
+            Severity::Warning,
+            EplanSay::PlcPartBox { part: part() },
+            Some(member),
+            Some(article.line),
+        );
     }
     if skipped > 0 {
         notes.push(

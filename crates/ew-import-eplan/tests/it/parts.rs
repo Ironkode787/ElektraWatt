@@ -153,6 +153,47 @@ fn an_unmapped_function_definition_gives_generic_pins_until_the_user_maps_it() {
     );
 }
 
+/// EW-IMP-202 (doc 14 §5.2.1 rule 5.1): the channels of a PLC part (EPLAN's category 300) are not read: one line says
+/// that it is a box without them, once for the part instead of once a definition; a row of the user's own still wins.
+#[test]
+fn a_plc_part_says_once_that_it_comes_without_channels() {
+    let mine = FndefMap::shipped()
+        .with_user(
+            "[[map]]\ncategory = \"300\"\ngroup = \"1\"\nid = \"1\"\nfndef = \"ew.fn.coil\"\n",
+            |_| true,
+        )
+        .unwrap();
+    let rows: &[(&FndefMap, &[&str], &[&str])] = &[
+        (
+            &FndefMap::shipped(),
+            &["300.1.1", "300.1.3", "300.2.4", "300.4.2"],
+            &["eplan-plc-part-box"],
+        ),
+        (
+            &FndefMap::shipped(),
+            &["300.1.1", "99.1.1"],
+            &["eplan-fndef-not-mapped", "eplan-plc-part-box"],
+        ),
+        (&mine, &["300.1.1"], &[]),
+    ];
+    for (map, definitions, lines) in rows {
+        let templates: String = (definitions.iter().enumerate())
+            .map(|(i, d)| format!(r#"<functiontemplate connectionDesignation="{i}" functiondefinition="{d}"/>"#))
+            .collect();
+        let xml = format!(
+            r#"<part P_ARTICLE_PARTNR="ACM-PLC-16" P_ARTICLE_MANUFACTURER="Acme">{templates}</part>"#
+        );
+        let read = read_parts(&input("a.xml", xml.as_bytes()), map, &Limits::default()).unwrap();
+        let said: Vec<&str> = (read.entries.iter())
+            .filter(|e| e.code == Code::imp(202))
+            .map(|e| e.say.kind)
+            .collect();
+        assert_eq!(&said, lines, "{definitions:?}");
+        let pins = read.drafts[0].body["cp_pattern"].as_array().unwrap();
+        assert_eq!(pins.len(), definitions.len(), "{definitions:?}");
+    }
+}
+
 /// Each refusal of the user's rows is a kind of its own at its line and column, walked over every kind.
 #[test]
 fn the_users_rows_are_refused_by_kind_at_their_place() {

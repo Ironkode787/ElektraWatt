@@ -375,6 +375,7 @@ import-qet-collection-element-twice = { $path }: same element as in an earlier f
 
 import-eplan-terms-notice-shown = the EPLAN Data Portal terms notice was shown before this EDZ import
 import-eplan-fndef-not-mapped = the function definition “{ $definition }” of part “{ $part }” is not in the function-definition table. The pins are generic.
+import-eplan-plc-part-box = part “{ $part }” is a PLC part. It is imported as a box with its pins, without channels and addresses.
 import-eplan-pins-not-known = part “{ $part }” is imported as a box. The file does not specify what the pins { $pins } carry. Enter this in Parts, under Potential.
 import-eplan-valve-coils-kept = valve part “{ $part }” has { $coils ->
         [one] 1 coil
