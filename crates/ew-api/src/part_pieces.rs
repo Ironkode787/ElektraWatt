@@ -596,7 +596,7 @@ impl PartSheet {
         let had = self.original.cp_pattern.iter().map(|c| c.idx);
         let mut next = (self.pins.iter().map(|p| p.idx))
             .chain(had)
-            .map(|idx| idx + 1)
+            .map(|idx| idx.saturating_add(1))
             .max()
             .unwrap_or(0);
         // A new name takes the place of a pin no row names any more: a pin renamed in its cell keeps its index, so a
@@ -618,9 +618,10 @@ impl PartSheet {
                         PinRow { name, ..p }
                     }
                     None => {
-                        next += 1;
+                        let idx = next;
+                        next = next.saturating_add(1);
                         PinRow {
-                            idx: next - 1,
+                            idx,
                             name,
                             role: String::new(),
                             gives: String::new(),

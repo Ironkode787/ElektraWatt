@@ -565,4 +565,20 @@ fn a_pole_takes_a_pole_and_a_contact_never_one() {
         let got = pieces_after(&had(&old), &old, &new, version, &defs);
         assert_eq!(got, want, "{:?} to {:?}", said(&old), said(&new));
     }
+    // Spaces around the slash ("1 / L1", "2 / T1") still count as a main pole.
+    let old = part(&["coil A1 A2", "no 1 2", "no 3 4"], "");
+    let mut spaced = part(&["coil A1 A2", "no 13 14", "no 1/L1 2/T1", "no 3/L2 4/T2"], "");
+    let pattern: Vec<_> = (spaced.cp_pattern.iter().cloned())
+        .map(|mut cp| {
+            if let Some((a, b)) = cp.designation.as_str().split_once('/') {
+                cp.designation = ew_mltext::Ident::from_input(&format!("{a} / {b}")).expect("ident");
+            }
+            cp
+        })
+        .collect();
+    spaced.cp_pattern = ew_schema::KeyedList::from_vec(pattern).expect("pattern");
+    assert_eq!(
+        pieces_after(&had(&old), &old, &spaced, false, &defs),
+        [Some(0), Some(2), Some(3)],
+    );
 }

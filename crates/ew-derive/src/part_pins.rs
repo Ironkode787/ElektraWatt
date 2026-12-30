@@ -322,7 +322,7 @@ fn poles(p: &Part, def_of: &dyn Fn(&LibRef) -> Option<FnDef>) -> Vec<Option<bool
             }
             let contact = def.is_some_and(|d| matches!(d.contact_kind, ContactKind::No | ContactKind::Nc));
             let mut numbers: Vec<u8> = (ends.iter())
-                .filter_map(|e| e.name.split('/').next()?.parse().ok())
+                .filter_map(|e| e.name.split('/').next()?.trim().parse().ok())
                 .collect();
             numbers.sort_unstable();
             Some(match numbers[..] {
