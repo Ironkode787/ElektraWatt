@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-30T14:26:14Z\n"
+"POT-Creation-Date: 2026-12-30T16:40:15Z\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -4383,17 +4383,21 @@ msgid ""
 "are named in the same step: contact numbers move to the next free tens "
 "(13-14 becomes 23-24), other names take a number in front (1 and 2 become "
 "1.1 and 1.2; a second block 2.1 and 2.2). The names stay when another part "
-"is added later. To give a pin another name, right-click it ▸ **Rename "
-"connection point…**, or type it in Properties ▸ **Connection points**; a "
-"name you give is never changed by a later block, nor by replacing or "
-"updating the part, while the part has that pin."
+"is added later, and when you replace the block by one with the same pins. "
+"Where the device's own part or another block brings these numbers itself, "
+"the contact is numbered on again, and the message says so. When you change "
+"the block's pins in Parts, the contact takes the new names, and the message "
+"says so. To give a pin another name, right-click it ▸ **Rename connection "
+"point…**, or type it in Properties ▸ **Connection points**; a name you give "
+"is never changed by a later block, nor by replacing or updating the part, "
+"while the part has that pin."
 msgstr ""
 
-#: src/how-to/add-auxiliary-block.md:46
+#: src/how-to/add-auxiliary-block.md:49
 msgid "Take a block off"
 msgstr ""
 
-#: src/how-to/add-auxiliary-block.md:48
+#: src/how-to/add-auxiliary-block.md:51
 msgid ""
 "Right-click the block's row under **Parts** in Properties and choose "
 "**Remove part**. Its contacts that are neither drawn nor wired go with it; a "
@@ -4401,7 +4405,7 @@ msgid ""
 "symbol to delete first."
 msgstr ""
 
-#: src/how-to/add-auxiliary-block.md:52
+#: src/how-to/add-auxiliary-block.md:55
 msgid ""
 "When you replace the device's own part with **Replace part…**, the block "
 "stays on the device unless you tick **Take off** on its row under **Added "
@@ -4412,7 +4416,7 @@ msgid ""
 "step, which one Undo takes back."
 msgstr ""
 
-#: src/how-to/add-auxiliary-block.md:58
+#: src/how-to/add-auxiliary-block.md:61
 msgid ""
 "**Replace part…** on the device's own part offers a block of another kind as "
 "**Add it to -Q1 instead**, so a block is added, never put in the switch's "
@@ -4968,25 +4972,26 @@ msgid ""
 "**Entered manually**: each wire that keeps the length typed for it, with the "
 "length Route would give it, such as 103.8 to the earth stud -103W2, typed "
 "longer than its way for the loop to the stud's ring lug (\"keeps 800 mm · "
-"Route calculates …\"), or, for a wire to a device that mounts on no surface "
-"of its own, \"keeps … mm · Route finds no route\";"
+"Route calculates …\"), or, for a wire Route cannot lay, \"keeps … mm · no "
+"route: …\" with what stands in the way;"
 msgstr ""
 
-#: src/how-to/route-wires.md:28
+#: src/how-to/route-wires.md:27
 msgid ""
 "**Made on site**: each wire with an end outside the cabinet, in the field or "
 "in another cabinet, such as \"its end … is in +FLD\";"
 msgstr ""
 
-#: src/how-to/route-wires.md:30
+#: src/how-to/route-wires.md:29
 msgid ""
 "**Without a route**: each wire Route cannot lay, with what to do, such as "
-"\"-102S1 is not placed. Place it, then route again.\" or \"there is no duct "
-"at …. Draw a duct above or below …, or enter the length.\" An unfinished "
-"wire stands here too, with its reason: \"the end at interruption point … is "
-"open. Connect the interruption point to its counterpart, or enter the "
-"length.\", or \"end … is on a device without a location. Set the location of "
-"the device, then route again.\";"
+"\"-102S1 is not placed. Place it, then route again.\", \"there is no duct at "
+"…. Draw a duct above or below …, or enter the length.\" or \"another device "
+"stands between … and the duct. Move that device or the duct, or enter the "
+"length.\" An unfinished wire stands here too, with its reason: \"the end at "
+"interruption point … is open. Connect the interruption point to its "
+"counterpart, or enter the length.\", or \"end … is on a device without a "
+"location. Set the location of the device, then route again.\";"
 msgstr ""
 
 #: src/how-to/route-wires.md:35
@@ -5116,10 +5121,12 @@ msgid ""
 "A way that no longer holds is **stale**. Its wire keeps its length, which "
 "the lists print after \"≈\" and explain at their head, and Length from says "
 "\"stale\". Choose **Route**: with nothing selected it plans only those "
-"wires. **Apply** makes their lengths fresh again."
+"wires. **Apply** makes their lengths fresh again. A wire whose length you "
+"typed keeps it. Where Route finds it no way, **Apply** removes its old way, "
+"and it is no longer stale."
 msgstr ""
 
-#: src/how-to/route-wires.md:91
+#: src/how-to/route-wires.md:92
 msgid ""
 "The rules are in the [rule reference](../reference/rules/ew-layout.md): "
 "EW-LAY-008, EW-LAY-011 and, for the wires without a length, "
@@ -5282,13 +5289,16 @@ msgid ""
 "for each wire end that stays on it. A contact block that got another part is "
 "a Change parts row, with the same rows for the wires on its contacts. The "
 "tubes have their rows as the wires do: Add tube, Pull tube, Replace tube, "
-"and Re-mark for a tube with another number. Move device names a device that "
-"goes to another location or, for a sensor, to another cylinder or another "
-"place on its own; Move plug, Plug in and Unplug name the input of a sensor's "
-"plug, and Change core the core a wire leaves and the one it goes to."
+"and Re-mark for a tube with another number. A tube you deleted and drew "
+"again between the same two connection points, or from a tee to the same one, "
+"on the same page has its number of the released revision back. Move device "
+"names a device that goes to another location or, for a sensor, to another "
+"cylinder or another place on its own; Move plug, Plug in and Unplug name the "
+"input of a sensor's plug, and Change core the core a wire leaves and the one "
+"it goes to."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:84
+#: src/how-to/workshop-lists.md:86
 msgid ""
 "The cabinet itself has its rows too. Make holes gives each new hole with its "
 "size and its place on the plate, the door or the side; Close hole names a "
@@ -5311,14 +5321,14 @@ msgid ""
 "another number is no work and has no row."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:97
+#: src/how-to/workshop-lists.md:99
 msgid ""
 "Work the list from top to bottom. Where something still stands on the spot, "
 "**Reason** says what to take off first, such as \"-104E2 is still there. "
 "Take it off first.\""
 msgstr ""
 
-#: src/how-to/workshop-lists.md:100
+#: src/how-to/workshop-lists.md:102
 msgid ""
 "The line under the rows, which the exports have too, says what the list does "
 "not compare: \"Not on this list, so see the drawings: …\". That includes a "
@@ -5328,7 +5338,7 @@ msgid ""
 "yourself."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:104
+#: src/how-to/workshop-lists.md:106
 msgid ""
 "**Export…** writes the rework list as an Excel file or a CSV; the Excel file "
 "prints landscape, one page wide. **Labels for these changes…** opens Labels… "
@@ -5340,11 +5350,11 @@ msgid ""
 "tab, or choose an archive file.\""
 msgstr ""
 
-#: src/how-to/workshop-lists.md:110
+#: src/how-to/workshop-lists.md:112
 msgid "Order what a job takes"
 msgstr ""
 
-#: src/how-to/workshop-lists.md:112
+#: src/how-to/workshop-lists.md:114
 msgid ""
 "Choose **Output ▸ Lists ▸ Open order list** (on the Output tab **Order "
 "list**, beside **Parts list**). A project without one opens **Report "
@@ -5358,14 +5368,14 @@ msgid ""
 "under, so that the rows sort and filter by it."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:119
+#: src/how-to/workshop-lists.md:121
 msgid ""
 "**Counted from** says why a quantity is what it is, such as \"with "
 "EW-GEN-TRM-1, per rail group: 4 strips + 4 groups\" for the end brackets or "
 "\"2 rails, lengths summed\", so you need not open a part to trust a number."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:121
+#: src/how-to/workshop-lists.md:123
 msgid ""
 "A part's **Order number** is typed in Parts, under Identity. The generic "
 "starter parts have none: their cell stays empty and they are ordered by "
@@ -5375,7 +5385,7 @@ msgid ""
 "list prints it."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:125
+#: src/how-to/workshop-lists.md:127
 msgid ""
 "The parts list and the consumables offer the same columns: open the list's "
 "page, choose **Output ▸ List columns…** and tick Order number, Type, GTIN or "
@@ -5384,11 +5394,11 @@ msgid ""
 "and the lists of a company standard give every new project theirs."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:130
+#: src/how-to/workshop-lists.md:132
 msgid "Print the lists, or hand them over as files"
 msgstr ""
 
-#: src/how-to/workshop-lists.md:132
+#: src/how-to/workshop-lists.md:134
 msgid ""
 "To print a list, choose **Output ▸ Print…**, set **Range** to **Pages** and "
 "type the list's folios, such as `907-907.5`; or open the list's page and "
@@ -5397,7 +5407,7 @@ msgid ""
 "sections or the pages you type; **Export…** then asks for the file."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:136
+#: src/how-to/workshop-lists.md:138
 msgid ""
 "To hand one list over as a file, open its page and choose **Output ▸ "
 "Workshop ▸ Export list…** (also in the menu of the list's page). It writes "
@@ -5411,7 +5421,7 @@ msgid ""
 "on the sample project](headless-workflow.md))."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:145
+#: src/how-to/workshop-lists.md:147
 msgid ""
 "What each command does is in the [command bar "
 "reference](../reference/window/command-bar.md#output)."
@@ -6750,9 +6760,9 @@ msgstr ""
 
 #: src/how-to/own-parts.md:143
 msgid ""
-"Open a part of your own in Parts. Under **Documents**, choose **Add "
-"files…**, or drop the files on the sheet. A PDF, PNG or JPEG file can be "
-"added, a PDF up to 64 MB and a picture up to 16 MB."
+"Open a part of your own in Parts. Under **Documents**, choose **Add files…** "
+"and pick one file or several, or drop the files on the sheet. A PDF, PNG or "
+"JPEG file can be added, a PDF up to 64 MB and a picture up to 16 MB."
 msgstr ""
 
 #: src/how-to/own-parts.md:145

@@ -6904,10 +6904,13 @@ msgid ""
 "for each wire end that stays on it. A contact block that got another part is "
 "a Change parts row, with the same rows for the wires on its contacts. The "
 "tubes have their rows as the wires do: Add tube, Pull tube, Replace tube, "
-"and Re-mark for a tube with another number. Move device names a device that "
-"goes to another location or, for a sensor, to another cylinder or another "
-"place on its own; Move plug, Plug in and Unplug name the input of a sensor's "
-"plug, and Change core the core a wire leaves and the one it goes to."
+"and Re-mark for a tube with another number. A tube you deleted and drew "
+"again between the same two connection points, or from a tee to the same one, "
+"on the same page has its number of the released revision back. Move device "
+"names a device that goes to another location or, for a sensor, to another "
+"cylinder or another place on its own; Move plug, Plug in and Unplug name the "
+"input of a sensor's plug, and Change core the core a wire leaves and the one "
+"it goes to."
 msgstr ""
 "De eerste regels tellen het werk van elke stap in de volgorde waarin een "
 "monteur het doet, daarna staan de rijen onder die stappen: 1. Boren en "
@@ -6934,13 +6937,16 @@ msgstr ""
 "gekregen, is een rij Artikelen wijzigen, met dezelfde rijen voor de draden "
 "op zijn contacten. De slangen hebben hun rijen zoals de draden: Slang "
 "toevoegen, Slang verwijderen, Slang vervangen, en Merker vervangen voor een "
-"slang met een ander nummer. Apparaat verplaatsen noemt een apparaat dat naar "
-"een andere plaats gaat of, bij een sensor, naar een andere cilinder of een "
-"andere plek op de zijne; Stekker omsteken, Stekker insteken en Stekker "
-"losnemen noemen de ingang van de stekker van een sensor, en Andere ader "
-"nemen de ader die een draad verlaat en de ader waar hij naartoe gaat."
+"slang met een ander nummer. Een slang die u hebt verwijderd en op dezelfde "
+"pagina opnieuw hebt getekend tussen dezelfde twee aansluitpunten, of vanaf "
+"een T-stuk naar hetzelfde aansluitpunt, heeft zijn nummer van de vrijgegeven "
+"revisie terug. Apparaat verplaatsen noemt een apparaat dat naar een andere "
+"plaats gaat of, bij een sensor, naar een andere cilinder of een andere plek "
+"op de zijne; Stekker omsteken, Stekker insteken en Stekker losnemen noemen "
+"de ingang van de stekker van een sensor, en Andere ader nemen de ader die "
+"een draad verlaat en de ader waar hij naartoe gaat."
 
-#: src/how-to/workshop-lists.md:84
+#: src/how-to/workshop-lists.md:86
 msgid ""
 "The cabinet itself has its rows too. Make holes gives each new hole with its "
 "size and its place on the plate, the door or the side; Close hole names a "
@@ -6985,7 +6991,7 @@ msgstr ""
 "na. Een gat dat alleen een ander nummer kreeg, is geen werk en heeft geen "
 "rij."
 
-#: src/how-to/workshop-lists.md:97
+#: src/how-to/workshop-lists.md:99
 msgid ""
 "Work the list from top to bottom. Where something still stands on the spot, "
 "**Reason** says what to take off first, such as \"-104E2 is still there. "
@@ -6995,7 +7001,7 @@ msgstr ""
 "zegt **Reden** wat er eerst weg moet, zoals \"-104E2 zit daar nog. Haal dat "
 "eerst weg.\""
 
-#: src/how-to/workshop-lists.md:100
+#: src/how-to/workshop-lists.md:102
 msgid ""
 "The line under the rows, which the exports have too, says what the list does "
 "not compare: \"Not on this list, so see the drawings: …\". That includes a "
@@ -7011,7 +7017,7 @@ msgstr ""
 "welke kabelgoot hij ligt. De regel noemt ook een kast of een deur waarvan de "
 "vrijgave geen layout heeft: kijk daarvoor zelf op de pagina."
 
-#: src/how-to/workshop-lists.md:104
+#: src/how-to/workshop-lists.md:106
 msgid ""
 "**Export…** writes the rework list as an Excel file or a CSV; the Excel file "
 "prints landscape, one page wide. **Labels for these changes…** opens Labels… "
@@ -7032,11 +7038,11 @@ msgstr ""
 "geen vrijgegeven revisie om de wijzigingslijst mee te vergelijken. Geef het "
 "vrij op het tabblad Controle, of kies een archiefbestand.\""
 
-#: src/how-to/workshop-lists.md:110
+#: src/how-to/workshop-lists.md:112
 msgid "Order what a job takes"
 msgstr ""
 
-#: src/how-to/workshop-lists.md:112
+#: src/how-to/workshop-lists.md:114
 msgid ""
 "Choose **Output ▸ Lists ▸ Open order list** (on the Output tab **Order "
 "list**, beside **Parts list**). A project without one opens **Report "
@@ -7050,14 +7056,14 @@ msgid ""
 "under, so that the rows sort and filter by it."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:119
+#: src/how-to/workshop-lists.md:121
 msgid ""
 "**Counted from** says why a quantity is what it is, such as \"with "
 "EW-GEN-TRM-1, per rail group: 4 strips + 4 groups\" for the end brackets or "
 "\"2 rails, lengths summed\", so you need not open a part to trust a number."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:121
+#: src/how-to/workshop-lists.md:123
 msgid ""
 "A part's **Order number** is typed in Parts, under Identity. The generic "
 "starter parts have none: their cell stays empty and they are ordered by "
@@ -7067,7 +7073,7 @@ msgid ""
 "list prints it."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:125
+#: src/how-to/workshop-lists.md:127
 msgid ""
 "The parts list and the consumables offer the same columns: open the list's "
 "page, choose **Output ▸ List columns…** and tick Order number, Type, GTIN or "
@@ -7076,11 +7082,11 @@ msgid ""
 "and the lists of a company standard give every new project theirs."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:130
+#: src/how-to/workshop-lists.md:132
 msgid "Print the lists, or hand them over as files"
 msgstr "De lijsten afdrukken, of ze als bestanden overdragen"
 
-#: src/how-to/workshop-lists.md:132
+#: src/how-to/workshop-lists.md:134
 msgid ""
 "To print a list, choose **Output ▸ Print…**, set **Range** to **Pages** and "
 "type the list's folios, such as `907-907.5`; or open the list's page and "
@@ -7095,7 +7101,7 @@ msgstr ""
 "de huidige pagina, de pagina's die u in de paginalijst selecteerde, secties "
 "of de pagina's die u typt; **Exporteren…** vraagt daarna om het bestand."
 
-#: src/how-to/workshop-lists.md:136
+#: src/how-to/workshop-lists.md:138
 msgid ""
 "To hand one list over as a file, open its page and choose **Output ▸ "
 "Workshop ▸ Export list…** (also in the menu of the list's page). It writes "
@@ -7120,7 +7126,7 @@ msgstr ""
 "`ew export wires` en `ew export report` één lijst ([De opdrachtregel "
 "gebruiken op het voorbeeldproject](headless-workflow.md))."
 
-#: src/how-to/workshop-lists.md:145
+#: src/how-to/workshop-lists.md:147
 msgid ""
 "What each command does is in the [command bar "
 "reference](../reference/window/command-bar.md#output)."
@@ -8799,9 +8805,9 @@ msgstr ""
 
 #: src/how-to/own-parts.md:143
 msgid ""
-"Open a part of your own in Parts. Under **Documents**, choose **Add "
-"files…**, or drop the files on the sheet. A PDF, PNG or JPEG file can be "
-"added, a PDF up to 64 MB and a picture up to 16 MB."
+"Open a part of your own in Parts. Under **Documents**, choose **Add files…** "
+"and pick one file or several, or drop the files on the sheet. A PDF, PNG or "
+"JPEG file can be added, a PDF up to 64 MB and a picture up to 16 MB."
 msgstr ""
 
 #: src/how-to/own-parts.md:145
