@@ -3,8 +3,8 @@
   "id": "81ee0d6d-6c0e-55e4-b7fd-1896f594051f",
   "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
   "item_id": "29099ec6-0549-51c8-8ea4-c372b103111e",
-  "version": "1.3.0",
-  "sha256": "sha256:8136d5189ec25b419b95451fbe5cf17667c677a25d9851c9d11c80caa0d3f912",
+  "version": "1.2.0",
+  "sha256": "sha256:0e927832d2c7b4200e1beb500e515af463cb14cedbd866663746945b8c45530a",
   "kind": "frame",
   "sheet": {
     "width": 297000000,
@@ -732,9 +732,10 @@
         ]
       ],
       "value": "{project.notice}",
-      "style": "titleblock.notice",
+      "style": "text.normal",
       "align": "centre",
-      "overflow": "ellipsis"
+      "overflow": "ellipsis",
+      "ew.cell.max_lines": 3
     }
   ],
   "meta": {

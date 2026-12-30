@@ -293,15 +293,23 @@ fn the_cells_of_every_form_stand_apart_and_read_in_both_languages() {
                 );
             }
             if value == "{project.notice}" {
-                assert_eq!(
-                    cell.style.as_str(),
-                    ew_schema::NOTICE_STYLE,
-                    "{who}: notice cell uses its own text style"
-                );
-                assert!(
-                    !cell.extra.contains_key("ew.cell.max_lines"),
-                    "{who}: notice cell takes as many lines as its height holds"
-                );
+                if item.kind == FormKind::TitleBlock {
+                    assert_eq!(
+                        cell.style.as_str(),
+                        ew_schema::NOTICE_STYLE,
+                        "{who}: title block notice cell uses its own text style"
+                    );
+                    assert!(
+                        !cell.extra.contains_key("ew.cell.max_lines"),
+                        "{who}: title block notice cell takes as many lines as its height holds"
+                    );
+                } else {
+                    assert_eq!(
+                        cell.style.as_str(),
+                        "text.normal",
+                        "{who}: cover notice cell keeps text.normal"
+                    );
+                }
             }
         }
     }
