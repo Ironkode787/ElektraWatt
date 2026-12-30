@@ -819,8 +819,8 @@ fn core044_reports_open_tbd_values() {
     assert!(findings_of(&module("auto", "auto"), "EW-CORE-044").is_empty());
 }
 
-/// The function definitions of the contacts by kind, each the ID of its copy.
-const CONTACT_DEFS: [(&str, u128); 3] = [("no", 0x520), ("nc", 0x521), ("co", 0x522)];
+/// The function definitions of the contacts by kind, and of a coil, each the ID of its copy.
+const CONTACT_DEFS: [(&str, u128); 4] = [("no", 0x520), ("nc", 0x521), ("co", 0x522), ("coil", 0x523)];
 
 /// The pieces of a part with a contact of each of `kinds`: they name their definitions by library and item, as Parts
 /// writes them, so `fx` takes a copy of each under that name.
@@ -933,6 +933,65 @@ fn core045_an_added_part_made_in_parts_gives_its_templates_contacts() {
                 .ends_with("Its parts have 3 NO, 1 NC and 0 changeover."),
         "{f:#?}"
     );
+}
+
+/// EW-CORE-045: a contact kept from another part, that the parts of the device have none for, is named by its pins,
+/// whatever the counts say. A part without pieces says nothing of its contacts, nor does a device without a part.
+#[test]
+fn core045_names_a_contact_kept_from_another_part() {
+    // The part's pieces, the drawn contacts and the quantity; the last drawn contact prints names the program gave.
+    let kept = |part: &[&str], functions: &[&str], qty: &str| {
+        let mut fx = contacts_fx(part, functions);
+        let device = fx.rec_mut(&us(0x301));
+        if !device["parts"].as_array().expect("its parts").is_empty() {
+            device["parts"][0]["qty"] = json!(qty);
+        }
+        let last = fx.rec_mut(&us(0x1100 + functions.len() as u128));
+        for o in last["cp_overrides"].as_array_mut().expect("its pins") {
+            o["by_program"] = json!(true);
+        }
+        fx
+    };
+    let mut paired = kept(&["no"], &["no"], "1");
+    paired.rec_mut(&us(0x1101))["template_entry"] = json!(0);
+    let mut partless = kept(&["coil"], &["no"], "1");
+    partless.rec_mut(&us(0x301))["parts"] = json!([]);
+    let cases = [
+        (
+            "a coil alone in a relay's place",
+            kept(&["coil"], &["no"], "1"),
+            Some("11-12"),
+        ),
+        (
+            "the counts fit",
+            kept(&["no", "no"], &["no", "no"], "1"),
+            Some("21-22"),
+        ),
+        (
+            "a quantity of two",
+            kept(&["nc"], &["nc", "nc"], "2"),
+            Some("21-22"),
+        ),
+        ("a contact with its piece", paired, None),
+        ("a part without pieces", kept(&[], &["no"], "1"), None),
+        ("a device without a part", partless, None),
+    ];
+    for (case, fx, pins) in cases {
+        let m = fx.build();
+        let f = findings_of(&m, "EW-CORE-045");
+        assert_eq!(f.len(), usize::from(pins.is_some()), "{case}: {f:#?}");
+        for (f, p) in f.iter().zip(pins) {
+            let says = format!(" has a contact with pins {p} that its parts do not have.");
+            assert!(f.message().ends_with(&says), "{case}: {}", f.message());
+            assert_eq!(f.severity, Severity::Error, "{case}");
+            let targets = targets(f);
+            assert!(targets.contains(&(Kind::Device, uid(0x301))), "{case}");
+            assert_eq!(targets.len(), 2, "{case}");
+            let nl = &dutch(&m, "EW-CORE-045")[0];
+            let says = format!(" heeft een contact met de aansluitingen {p} dat de artikelen niet hebben.");
+            assert!(nl.ends_with(&says), "{case}: {nl}");
+        }
+    }
 }
 
 /// EW-CORE-045: a change-over contact of the part serves one normally open or one normally closed function,

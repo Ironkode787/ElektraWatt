@@ -48,6 +48,7 @@ change here.
 - `behaviour-change`: A maker's file read again, or Update them…, does not turn an NC contact into an NO one. A contact of the other kind comes in beside it, or takes its place where nothing is on it.
 - `behaviour-change`: A contact that is neither drawn nor wired goes when the part no longer has it, and a contact that the new part has in addition is free to place.
 - `behaviour-change`: Remove part and Type not known yet leave each contact its numbers.
+- `behaviour-change`: Check project (EW-CORE-045) names each contact on the pages that its part does not have, with its pins, also where the numbers of contacts fit. A contact drawn one too many is named beside the count.
 - `behaviour-change`: A device on a plate or in a door keeps its middle where it is when its part is chosen, removed, replaced or gets another size. It kept its lower left corner, so a lamp jumped by half its size. A terminal strip keeps its start.
 - `behaviour-change`: The rework list no longer says that a device moved when it only gained or lost its part, and it no longer leaves out a Check length row for such a device that did move.
 - `text-change`: The rework list and the device labels give a device without a width on a rail by its centre ("centre at 100 mm"), as the assembly list does. A terminal strip of unknown length is given by its start in all three ("starts 100 mm from its left end").

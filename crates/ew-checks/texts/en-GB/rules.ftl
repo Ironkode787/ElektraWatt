@@ -248,6 +248,7 @@ rule-ew-core-044 = { $form ->
 
 rule-ew-core-045 = { $form ->
         [pins] { $device } has { $count } contacts with the same pins { $pins }. A wire on one contact is also listed on the other. Give each contact its own pins.
+        [left] { $device } has a contact with pins { $pins } that its parts do not have.
        *[count] { $device } uses { $need_no } NO, { $need_nc } NC and { $need_co } changeover contacts. Its parts have { $have_no } NO, { $have_nc } NC and { $have_co } changeover.
     }
     .title = Auxiliary contacts exceed the part

@@ -249,6 +249,7 @@ rule-ew-core-044 = { $form ->
 
 rule-ew-core-045 = { $form ->
         [pins] { $device } heeft { $count } contacten met dezelfde aansluitingen { $pins }. Een draad op het ene contact staat in de lijsten ook bij het andere. Geef elk contact eigen aansluitingen.
+        [left] { $device } heeft een contact met de aansluitingen { $pins } dat de artikelen niet hebben.
        *[count] { $device } gebruikt { $need_no } maakcontacten, { $need_nc } verbreekcontacten en { $need_co } wisselcontacten. De artikelen hebben er { $have_no }, { $have_nc } en { $have_co }
     }
     .title = Meer hulpcontacten dan het artikel heeft

@@ -457,13 +457,17 @@ impl ContactCount {
     }
 }
 
-/// The contact functions of `device` (normally open, normally closed, change-over) that print the same pins, more than
-/// one each, by those pins in order. Two that share one pin alone (the halves of a change-over drawn as two contacts)
-/// are not.
-fn doubled_contacts(q: &Q, device: Id<Device>) -> Vec<(Vec<String>, Vec<Id<Function>>)> {
+/// The contact functions of `device` (normally open, normally closed, change-over) that `keep` takes, by the pins they
+/// print, in order; those of one set of pins in ID order.
+fn contacts_by_pins(
+    q: &Q,
+    device: Id<Device>,
+    keep: impl Fn(&Function) -> bool,
+) -> Vec<(Vec<String>, Vec<Id<Function>>)> {
     let mut by_pins: BTreeMap<Vec<String>, Vec<Id<Function>>> = BTreeMap::new();
     for f in q.idx().functions_of_device(device) {
         let contact = (q.functions().get(f))
+            .filter(|f| keep(f))
             .and_then(|f| q.fndefs().get(f.def))
             .is_some_and(|d| {
                 matches!(
@@ -483,7 +487,6 @@ fn doubled_contacts(q: &Q, device: Id<Device>) -> Vec<(Vec<String>, Vec<Id<Funct
         }
     }
     (by_pins.into_iter())
-        .filter(|(_, f)| f.len() > 1)
         .map(|(pins, mut f)| {
             f.sort();
             (pins, f)
@@ -499,8 +502,14 @@ fn doubled_contacts(q: &Q, device: Id<Device>) -> Vec<(Vec<String>, Vec<Id<Funct
 /// discriminator `contacts`.
 ///
 /// Where the numbers fit, or no part gives any, two contact functions that print the same pins are one contact drawn
-/// twice ([`doubled_contacts`]), so that a wire at the one is listed at the other: one finding per set of pins, targets
-/// the device and the functions, discriminator `pins:13,14`.
+/// twice, so that a wire at the one is listed at the other: one finding per set of pins, targets the device and the
+/// functions, discriminator `pins:13,14`. Two that share one pin alone (the halves of a change-over drawn as two
+/// contacts) are not.
+///
+/// Whatever the counts say, a contact its part has no piece for, kept from an earlier part or drawn beyond the pieces
+/// ([`ew_derive::left_over`]), is a finding: the lists name pins the part does not have. A part without pieces says
+/// nothing of its contacts, and a device without a part neither. One finding per set of pins, discriminator
+/// `left:13,14`.
 #[derive(Clone, Copy, Debug)]
 pub struct ContactsExceedPart;
 
@@ -542,41 +551,54 @@ impl Rule for ContactsExceedPart {
             need.add(&def.item.contact_kind, 1);
         }
         let tag = full_tag(q, device, ew_derive::text::record_name(ew_schema::Kind::Device));
-        if !has_data || have.holds(need) {
-            return (doubled_contacts(q, device).into_iter())
-                .map(|(pins, functions)| {
-                    let count = functions.len().to_string();
-                    let targets = std::iter::once(Target::new(Kind::Device, device))
-                        .chain(functions.into_iter().map(|f| Target::new(Kind::Function, f)));
-                    Finding::new(
-                        &CONTACTS_EXCEED_PART,
-                        targets,
-                        format!("pins:{}", pins.join(",")),
-                        tag.clone(),
-                    )
-                    .arg("form", "pins")
-                    .arg("device", tag.clone())
-                    .arg("count", count)
-                    .arg("pins", pins.join("-"))
-                })
-                .collect();
-        }
-        vec![
+        let at_pins = |form: &'static str, (pins, functions): (Vec<String>, Vec<Id<Function>>)| {
+            let count = functions.len().to_string();
+            let targets = std::iter::once(Target::new(Kind::Device, device))
+                .chain(functions.into_iter().map(|f| Target::new(Kind::Function, f)));
             Finding::new(
                 &CONTACTS_EXCEED_PART,
-                [Target::new(Kind::Device, device)],
-                "contacts",
+                targets,
+                format!("{form}:{}", pins.join(",")),
                 tag.clone(),
             )
-            .arg("form", "count")
-            .arg("device", tag)
-            .arg("need_no", need.no.to_string())
-            .arg("need_nc", need.nc.to_string())
-            .arg("need_co", need.co.to_string())
-            .arg("have_no", have.no.to_string())
-            .arg("have_nc", have.nc.to_string())
-            .arg("have_co", have.co.to_string()),
-        ]
+            .arg("form", form)
+            .arg("device", tag.clone())
+            .arg("count", count)
+            .arg("pins", pins.join("-"))
+        };
+        let mut out: Vec<Finding> = if !has_data || have.holds(need) {
+            (contacts_by_pins(q, device, |_| true).into_iter())
+                .filter(|(_, functions)| functions.len() > 1)
+                .map(|doubled| at_pins("pins", doubled))
+                .collect()
+        } else {
+            vec![
+                Finding::new(
+                    &CONTACTS_EXCEED_PART,
+                    [Target::new(Kind::Device, device)],
+                    "contacts",
+                    tag.clone(),
+                )
+                .arg("form", "count")
+                .arg("device", tag.clone())
+                .arg("need_no", need.no.to_string())
+                .arg("need_nc", need.nc.to_string())
+                .arg("need_co", need.co.to_string())
+                .arg("have_no", have.no.to_string())
+                .arg("have_nc", have.nc.to_string())
+                .arg("have_co", have.co.to_string()),
+            ]
+        };
+        // Whether the part the contact stands on, its added part's or the device's own, says what its pieces are.
+        let has_pieces = |func: &Function| {
+            let group = func.added.filter(|n| d.parts.iter().any(|u| u.added == Some(*n)));
+            (d.parts.iter().filter(|u| u.added == group))
+                .filter_map(|u| parts.get(u.part.copy))
+                .any(|p| !p.item.function_template.is_empty())
+        };
+        let kept = contacts_by_pins(q, device, |f| ew_derive::left_over(f) && has_pieces(f));
+        out.extend(kept.into_iter().map(|left| at_pins("left", left)));
+        out
     }
 }
 
