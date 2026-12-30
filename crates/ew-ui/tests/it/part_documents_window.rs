@@ -64,3 +64,46 @@ fn a_document_beside_the_sheet_takes_the_keys_and_the_sheet_scrolls_sideways() {
     );
     h.state_mut().shell_mut().shutdown();
 }
+
+/// Typing a page number and pressing Enter in the same frame jumps to that page instead of reading the previous
+/// frame's buffered text.
+#[test]
+fn typing_a_page_number_and_enter_in_one_frame_turns_to_that_page() {
+    let tmp = Tmp::new();
+    let datasheet = tmp.path("EX-TB-3 datasheet.pdf");
+    std::fs::write(&datasheet, ew_testdir::blank_pdf(3)).expect("written");
+    let mut h = harness(&tmp, Scripted::default(), None);
+    settle(&mut h);
+    let project = json!({"dir": tmp.path("p.ew"), "template": "builtin"});
+    dispatch(&mut h, "file.new", project);
+    dispatch(&mut h, "parts.open", json!({}));
+    dispatch(&mut h, "parts.new", json!({"start": "terminal"}));
+    for (field, value) in [("manufacturer", "Example"), ("part_number", "EX-TB-3")] {
+        dispatch(&mut h, "parts.field", json!({"field": field, "value": value}));
+    }
+    dispatch(&mut h, "parts.save", json!({}));
+    dispatch(&mut h, "parts.document_add", json!({"path": datasheet}));
+    dispatch(&mut h, "part.document_open", json!({"document": 1}));
+    wait_jobs_and_settle(&mut h);
+    h.get_by_role_and_label(egui::Role::TextInput, "Page").click();
+    settle(&mut h);
+    // Replace "1" with "3" and press Enter before the next frame runs.
+    h.event(egui::Event::Key {
+        key: egui::Key::Backspace,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    });
+    h.event(egui::Event::Text("3".to_owned()));
+    h.event(egui::Event::Key {
+        key: egui::Key::Enter,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    });
+    wait_jobs_and_settle(&mut h);
+    assert_eq!(h.state().shell().reader().map(|r| r.page), Some(2));
+    h.state_mut().shell_mut().shutdown();
+}

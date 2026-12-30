@@ -209,7 +209,10 @@ impl ReaderView {
         });
         ui.label(RichText::new(label).color(t.text_secondary.color32()));
         if edit.lost_focus() {
-            if let Some(page) = self.typed.take().and_then(|s| s.trim().parse::<u64>().ok()) {
+            let had = self.typed.take().is_some();
+            if (had || edit.changed())
+                && let Ok(page) = text.trim().parse::<u64>()
+            {
                 events.push(Event::Action("document.page", json!({ "page": page })));
             }
         } else if edit.has_focus() {
