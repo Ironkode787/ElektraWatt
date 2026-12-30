@@ -4,7 +4,9 @@
 //! Integration tests for part document storage, validation, reference-counted cleanup, cross-library copying,
 //! read-only protection, crash recovery and 0.5.5 library compatibility (FT-3103, step 2).
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(unix)]
+use std::path::PathBuf;
 
 use ew_ids::Uuid;
 use ew_library::{
@@ -727,10 +729,10 @@ fn read_only_libraries_are_not_written() {
     );
     reg.write_with_files(co_lib, &[manufacturer_doc(co_lib, maker), p1], &[file])
         .unwrap();
-    let manifest_before = std::fs::read(co_dir.join("library.json")).unwrap();
 
     #[cfg(unix)]
     {
+        let manifest_before = std::fs::read(co_dir.join("library.json")).unwrap();
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&co_dir, std::fs::Permissions::from_mode(0o555)).unwrap();
         let _restore = RestoreMode {
