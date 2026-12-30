@@ -2871,9 +2871,30 @@ fn a_block_numbered_on_is_the_pins_it_prints_under_another() {
             Some("24"),
             ("23-24", "13-14 53-54", &["is drawn with 23-24 at "], true),
         ),
-        (&[N13], &["23"], &[&[]], &[N53], None, ("53-54", "13-14", &[], false)),
-        (&[N13, N23], &["23", "33"], TWO, &[N13, N23], None, ("23-24 33-34", "13-14", &[], false)),
-        (&[N13, N23], &["23", "33"], TWO, &[N23, N33], None, ("23-24 33-34", "13-14", &[], false)),
+        (
+            &[N13],
+            &["23"],
+            &[&[]],
+            &[N53],
+            None,
+            ("53-54", "13-14", &[], false),
+        ),
+        (
+            &[N13, N23],
+            &["23", "33"],
+            TWO,
+            &[N13, N23],
+            None,
+            ("23-24 33-34", "13-14", &[], false),
+        ),
+        (
+            &[N13, N23],
+            &["23", "33"],
+            TWO,
+            &[N23, N33],
+            None,
+            ("23-24 33-34", "13-14", &[], false),
+        ),
         // The drawn contact goes by the same kind of name as the two free ones.
         (
             &[N13, N23, N33],

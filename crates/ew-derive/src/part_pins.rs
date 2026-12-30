@@ -160,11 +160,14 @@ fn take(
                     let f = &functions[*k];
                     let mut entries: Vec<(usize, &FnDef)> = (defs.iter().enumerate())
                         .filter_map(|(n, d)| Some((n, d.as_ref()?)))
-                        .filter(|(n, d)| !taken.contains(n) && of_one_kind(&f.def, d) && rank(*k, *n).is_some())
+                        .filter(|(n, d)| {
+                            !taken.contains(n) && of_one_kind(&f.def, d) && rank(*k, *n).is_some()
+                        })
                         .filter(|(n, d)| !by_name || prints_alike(f, behind, &ends(part, *n, Some(d))))
                         .collect();
                     entries.sort_by_key(|(n, _)| (rank(*k, *n), template[*n].main != f.main, *n));
-                    let stands: Vec<TakenPiece> = (entries.into_iter()).map(|(n, d)| stand(f, part, n, d)).collect();
+                    let stands: Vec<TakenPiece> =
+                        (entries.into_iter()).map(|(n, d)| stand(f, part, n, d)).collect();
                     let whole = stands.iter().find(|t| t.whole);
                     if let Some(t) = whole {
                         taken.insert(t.entry);
@@ -345,7 +348,14 @@ fn of_another_part(
             }
         }
     };
-    let pieces = take(&functions, &[first, rest], new, def_of, &mut BTreeSet::new(), &rank);
+    let pieces = take(
+        &functions,
+        &[first, rest],
+        new,
+        def_of,
+        &mut BTreeSet::new(),
+        &rank,
+    );
     (pieces.into_iter())
         .map(|piece| piece.filter(|t| t.whole).map(|t| t.entry))
         .collect()
