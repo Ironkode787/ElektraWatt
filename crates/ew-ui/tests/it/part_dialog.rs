@@ -102,6 +102,43 @@ fn the_cabinets_own_part_is_greyed_only_where_it_changes_nothing() {
     }
 }
 
+/// Why a part cannot stand there is read whole on its row: a reason too long for one line takes more, and the rows
+/// under it make room.
+#[test]
+fn a_reason_too_long_for_its_row_wraps() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp);
+    h.set_size(egui::vec2(1024.0, 900.0));
+    dispatch(
+        &mut h,
+        "select.set",
+        json!({"refs": ["tag:-101F1", "tag:-102F1"]}),
+    );
+    dispatch(&mut h, "part.choose", json!({"use": 0}));
+    dispatch(&mut h, "part.search", json!({"text": "", "fits": false}));
+    settle(&mut h);
+    let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = h.state().shell().dialog() else {
+        panic!("the part dialog")
+    };
+    let reasons: Vec<String> = (0..c.offers.len()).filter_map(|i| c.misfit(i)).collect();
+    let rows: Vec<egui::Rect> = (h.get_all_by_role(egui::Role::ListBoxOption))
+        .map(|r| r.rect())
+        .collect();
+    let mut wrapped = 0;
+    for t in support::texts(&h) {
+        let text = t.galley.text();
+        if t.galley.rows.len() > 1 && reasons.iter().any(|r| r == text) {
+            wrapped += 1;
+            let at = egui::Rect::from_min_size(t.pos, t.galley.size());
+            assert!(
+                rows.iter().any(|r| r.contains_rect(at)),
+                "{text}: outside its row"
+            );
+        }
+    }
+    assert!(wrapped > 0, "no reason takes two lines");
+}
+
 fn field<'a, 'h>(h: &'h Harness<'a, App>, name: &str) -> egui_kittest::Node<'h> {
     h.get_all_by_role(egui::Role::TextInput)
         .find(|n| n.accesskit_node().label().as_deref() == Some(name))

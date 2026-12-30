@@ -534,8 +534,8 @@ impl Columns {
 
 /// One offer of the list: the star, then its part number, maker, description, Data, Width and where it lives in their
 /// columns, each cut to its column with its whole text in the row's tooltip; the part in use greyed, "in use now"; a
-/// part that cannot stand there or fits only some of the devices greyed, its reason on a line under it, as the line
-/// of a part that lacks a value the part in use gives.
+/// part that cannot stand there or fits only some of the devices greyed, its reason whole under it, on as many lines as
+/// it takes, as that of a part that lacks a value the part in use gives.
 fn offer_row(
     ui: &mut Ui,
     (c, i, o): (&PartChooser, usize, &ew_viewmodel::ew_api::PartOffer),
@@ -552,7 +552,19 @@ fn offer_row(
             .then(|| strings::text(key!("badge-clamps-unsized")).to_owned())
     });
     let line = t.size_row;
-    let tall = line + if under.is_some() { t.size_row * 0.7 } else { 0.0 };
+    let under = under.map(|text| {
+        let room = columns.width - columns.x[1] - t.space_2;
+        ui.painter()
+            .layout(text, theme::font(&t.type_small), t.text_secondary.color32(), room)
+    });
+    // The height of one of its lines; each past the first makes the row that much higher.
+    let step = under
+        .as_ref()
+        .map_or(0.0, |g| g.size().y / g.rows.len().max(1) as f32);
+    let tall = line
+        + under
+            .as_ref()
+            .map_or(0.0, |g| t.size_row * 0.7 + g.size().y - step);
     let top = ui.cursor().min;
     let star_rect = egui::Rect::from_min_size(top, vec2(columns.x[0], line));
     let star = ui.put(
@@ -656,35 +668,18 @@ fn offer_row(
         ui.painter()
             .text(egui::pos2(x, y), align, shown, (*font).clone(), *colour);
     }
-    if let Some(under) = &under {
-        let font = theme::font(&t.type_small);
-        let room = columns.width - columns.x[1] - t.space_2;
-        let shown = elide_to(under, room, |s| {
-            ui.painter()
-                .layout_no_wrap(s.to_owned(), font.clone(), theme::NONE)
-                .size()
-                .x
-        });
-        cut |= shown != *under;
-        ui.painter().text(
-            egui::pos2(left + columns.x[1], rect.top() + line + t.size_row * 0.25),
-            egui::Align2::LEFT_CENTER,
-            shown,
-            font,
-            t.text_secondary.color32(),
-        );
+    if let Some(under) = under {
+        let first = rect.top() + line + t.size_row * 0.25;
+        let at = egui::pos2(left + columns.x[1], first - step / 2.0);
+        ui.painter().galley(at, under, t.text_secondary.color32());
     }
     let name = format!("{} ({}) \u{b7} {}", o.part_number, o.manufacturer, o.description);
     let row = if cut {
-        let whole = [
-            Some(name.clone()),
-            (!o.data.is_empty()).then(|| o.data.clone()),
-            under,
-        ]
-        .into_iter()
-        .flatten()
-        .collect::<Vec<_>>()
-        .join("\n");
+        let whole = [Some(name.clone()), (!o.data.is_empty()).then(|| o.data.clone())]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join("\n");
         row.tip(&whole)
     } else {
         row
