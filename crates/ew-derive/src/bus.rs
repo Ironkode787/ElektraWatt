@@ -99,7 +99,8 @@ fn node(e: &Endpoint) -> Option<Node> {
 /// The bus graph of the snapshot: per node, its neighbours with the cables of the edge between them.
 type Graph = BTreeMap<Node, BTreeMap<Node, BTreeSet<Id<Device>>>>;
 
-fn bus_graph(q: &Q) -> Graph {
+/// The graph of the bus lines as they are drawn, or, `built`, of those that are laid ([`crate::bus_line_laid`]).
+fn bus_graph(q: &Q, built: bool) -> Graph {
     let mut graph: Graph = BTreeMap::new();
     for (_, c) in q.connections().iter() {
         let ConnectionKind::Bus(line) = &c.kind else {
@@ -108,7 +109,7 @@ fn bus_graph(q: &Q) -> Graph {
         let (Some(a), Some(b)) = (node(&c.a), node(&c.b)) else {
             continue;
         };
-        if a == b {
+        if a == b || (built && !crate::bom::bus_line_laid(q, c)) {
             continue;
         }
         for (x, y) in [(a, b), (b, a)] {
@@ -138,20 +139,34 @@ impl Query for BusSegments {
     const POLICY: Policy = Policy::Memo;
 
     fn run(q: &Q, key: &Self::Key) -> Arc<Vec<BusSegment>> {
+        Arc::new(Self::walk(q, *key, false))
+    }
+}
+
+/// [`BusSegments`] as the cabinet is built, which EW-BUS-004 reads: over the lines that are laid alone
+/// ([`crate::bus_line_laid`]). A port that the others cut off from every other is on no bus, so in no segment.
+pub fn built_bus_segments(q: &Q, pnet: Id<PhysicalNet>) -> Vec<BusSegment> {
+    BusSegments::walk(q, pnet, true)
+}
+
+impl BusSegments {
+    fn walk(q: &Q, pnet: Id<PhysicalNet>, built: bool) -> Vec<BusSegment> {
         let functions = q.functions();
-        let Some(pnet) = q.table::<PhysicalNet>().get(*key) else {
-            return Arc::new(Vec::new());
+        let Some(net) = q.table::<PhysicalNet>().get(pnet) else {
+            return Vec::new();
         };
         let port = |f: Id<Function>| functions.get(f).and_then(|f| f.bus_port.clone());
-        let of_net = |f: Id<Function>| port(f).is_some_and(|p| p.physical_net == Some(*key));
-        let mut graph = bus_graph(q);
-        // the ports of the net are nodes even without a connection
-        for (id, f) in functions.iter() {
-            if f.bus_port.as_ref().is_some_and(|p| p.physical_net == Some(*key)) {
-                graph.entry(Node::Function(id)).or_default();
+        let of_net = |f: Id<Function>| port(f).is_some_and(|p| p.physical_net == Some(pnet));
+        let mut graph = bus_graph(q, built);
+        // the ports of the net are nodes even without a connection; as built, not one whose drawn lines are all out
+        let drawn = built.then(|| bus_graph(q, false));
+        for (id, _) in functions.iter() {
+            let node = Node::Function(id);
+            if of_net(id) && !(drawn.as_ref()).is_some_and(|d| d.contains_key(&node)) {
+                graph.entry(node).or_default();
             }
         }
-        let hint: BTreeMap<Id<Function>, usize> = pnet
+        let hint: BTreeMap<Id<Function>, usize> = net
             .order_hint
             .iter()
             .enumerate()
@@ -262,7 +277,7 @@ impl Query for BusSegments {
             ));
         }
         out.sort_by_key(|(start, _)| rank(start));
-        Arc::new(out.into_iter().map(|(_, s)| s).collect())
+        out.into_iter().map(|(_, s)| s).collect()
     }
 }
 
@@ -549,13 +564,14 @@ pub fn bus_termination_text(termination: Option<&OnOff>) -> Option<String> {
 }
 
 /// The termination of port `f` as the project is drawn: its own switch, else that of the plug at a bus line's end on it
-/// (doc 10 §2.7). EW-BUS-004, the Bus navigator's badge and the port's page text read it.
+/// (doc 10 §2.7). The Bus navigator's badge and the port's page text read it.
 pub fn port_termination(q: &Q, f: Id<Function>) -> Option<OnOff> {
     termination(q, f, false)
 }
 
-/// [`port_termination`] as the cabinet is built, which the bus overview and the settings of the rework list read: a device
-/// that is not fitted, and the plugs of a line that is not laid ([`crate::bus_line_laid`]), have no switch to set.
+/// [`port_termination`] as the cabinet is built, which EW-BUS-004, the bus overview and the settings of the rework list
+/// read: a device that is not fitted, and the plugs of a line that is not laid ([`crate::bus_line_laid`]), have no switch
+/// to set.
 pub fn built_termination(q: &Q, f: Id<Function>) -> Option<OnOff> {
     termination(q, f, true)
 }

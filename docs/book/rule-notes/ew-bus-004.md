@@ -1,7 +1,8 @@
 ## What it checks
 
 Over each segment of a physical bus net: at each end the nearest port with a termination switch must be On, and every
-other one Off. Reported: an end that is Off, a switch inside the segment that is On, an end without any termination
+other one Off. The bus is read as it is built, without the lines that are not laid (a cable set Not fitted, or a line
+without a cable to a device set Not fitted) and without the switch of a device that is not fitted. Reported: an end that is Off, a switch inside the segment that is On, an end without any termination
 left, and, at info, an external end whose partner is outside the project, and a switch whose state is of a newer
 format.
 

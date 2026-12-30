@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use ew_derive::{BusSegments, DeviceTag, NetMembersOf, Q, SegmentMember, external_partner_text};
+use ew_derive::{DeviceTag, NetMembersOf, Q, SegmentMember, external_partner_text};
 use ew_ids::Id;
 use ew_schema::{AddrValue, BusPort, BusSystem, Function, FunctionKind, Kind, NetAddress, OnOff, PortRole};
 
@@ -330,8 +330,9 @@ fn nearest_terminating(ports: &[(Id<Function>, Option<OnOff>)], from_start: bool
     indices.into_iter().find(|i| ports[*i].1.is_some())
 }
 
-/// EW-BUS-004 over the segments of the physical net (`bus_segments(pnet)`, doc 10 §3.8): at each end the nearest
-/// terminating element (a port with a termination switch, else a plug with one at a bus line's end on the port), walking inward, must be On, and every other terminating
+/// EW-BUS-004 over the segments of the physical net as the cabinet is built ([`ew_derive::built_bus_segments`], doc 10
+/// §3.8): at each end the nearest terminating element (a port with a termination switch, else a plug with one at a bus
+/// line's end on the port, [`ew_derive::built_termination`]), walking inward, must be On, and every other terminating
 /// element of the segment Off. Findings, with the port function as target:
 /// - an end's element that is Off (discriminator `end`), an error;
 /// - an element inside the segment that is On (`middle`), an error;
@@ -359,7 +360,7 @@ impl Rule for Termination {
         };
         let functions = q.functions();
         let mut out = Vec::new();
-        for segment in q.get::<BusSegments>(net).iter() {
+        for segment in ew_derive::built_bus_segments(q, net) {
             let terminated = segment
                 .functions()
                 .find_map(|f| {
@@ -379,7 +380,7 @@ impl Rule for Termination {
             }
             let ports: Vec<(Id<Function>, Option<OnOff>)> = segment
                 .functions()
-                .map(|f| (f, ew_derive::port_termination(q, f)))
+                .map(|f| (f, ew_derive::built_termination(q, f)))
                 .collect();
             let first = segment.members.iter().find_map(|m| match m {
                 SegmentMember::Function(f) => Some(*f),

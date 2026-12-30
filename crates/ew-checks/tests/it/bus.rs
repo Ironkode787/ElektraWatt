@@ -238,6 +238,41 @@ fn ew_bus_004_reads_the_plug_at_a_bus_line_s_end() {
     }
 }
 
+/// EW-BUS-004 reads the bus as built (doc 10 §3.8): behind a line that is not laid there is no bus, so the station
+/// before it is the end, and a station that such lines cut off from every other is not judged.
+#[test]
+fn ew_bus_004_reads_the_bus_as_built() {
+    const CABLE_1: u128 = 0x6000;
+    const CABLE_2: u128 = 0x6010;
+    // Which lines have a cable, what is not fitted, B's switch and the findings; A and C are switched on.
+    let off = || vec![row(Severity::Error, "end", NAME_B)];
+    for (case, cables, out, b, want) in [
+        ("the last cable", true, CABLE_2, "off", off()),
+        ("the last cable", true, CABLE_2, "on", Vec::new()),
+        ("the last station, no cable", false, C + 0x20_000, "off", off()),
+        (
+            "the last station, no cable",
+            false,
+            C + 0x20_000,
+            "on",
+            Vec::new(),
+        ),
+    ] {
+        let mut ports = consistent();
+        ports[1].2 = Some(b);
+        let mut fx = line(ports);
+        if cables {
+            for (line, cable, counter) in [(0x3001, CABLE_1, 1), (0x3002, CABLE_2, 2)] {
+                fx.cable(cable, counter);
+                fx.rec_mut(&us(line))["kind"] = json!({"bus": {"cable": us(cable)}});
+            }
+        }
+        fx.rec_mut(&us(out))["state"] = json!("not_fitted");
+        let f = findings_of(&fx.build(), "EW-BUS-004");
+        assert_eq!(rows(&f), want, "{case} not fitted, B {b}: {f:#?}");
+    }
+}
+
 /// EW-BUS-004: a ring has no end, so only a switch that is on inside it is reported.
 #[test]
 fn ew_bus_004_reports_only_a_switch_on_in_a_ring() {
