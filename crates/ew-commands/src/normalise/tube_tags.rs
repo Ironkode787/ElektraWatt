@@ -203,7 +203,7 @@ fn give_back(
     for (t, page, numbers) in drawn {
         waiting.remove(&t.id);
         let other = |l: Id<Connection>| !t.constituents.contains(&l) && !waiting.contains(&l);
-        let Some(number) = numbers.into_iter().find(|n| !held(tx, page, n, other)) else {
+        let Some(number) = numbers.into_iter().find(|n| !held(tx, page, n, scheme, other)) else {
             continue;
         };
         // A number of one's own stands on every line of its tube, a counter on the own line.
@@ -221,11 +221,12 @@ fn give_back(
     Ok(changed)
 }
 
-/// Whether a fluid line that `other` names holds what `number` prints on `page`.
+/// Whether a fluid line that `other` names holds what `number` prints on `page` under the line-tag `scheme`.
 fn held(
     tx: &TxBuilder<'_>,
     page: Id<Page>,
     number: &NumberSpec,
+    scheme: bool,
     other: impl Fn(Id<Connection>) -> bool,
 ) -> bool {
     let on = tx.get::<Page>(page);
@@ -237,9 +238,10 @@ fn held(
             (NumberSpec::Assigned(a), NumberSpec::Assigned(n)) => {
                 c.page == Some(page) && a.counter == n.counter
             }
-            (NumberSpec::Assigned(a), NumberSpec::Frozen(t)) => {
-                c.page == Some(page) && tag(a.counter) == t.as_str()
-            }
+            (NumberSpec::Assigned(a), NumberSpec::Frozen(t)) if scheme => c
+                .page
+                .and_then(|p| tx.get::<Page>(p))
+                .is_some_and(|p| ew_derive::counter_tag(Some(&p), a.counter) == t.as_str()),
             (NumberSpec::Frozen(s), NumberSpec::Assigned(n)) => s.as_str() == tag(n.counter),
             (NumberSpec::Frozen(s), NumberSpec::Frozen(t)) => s == t,
             _ => false,

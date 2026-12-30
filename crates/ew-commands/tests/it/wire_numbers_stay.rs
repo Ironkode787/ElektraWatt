@@ -1107,4 +1107,32 @@ fn released_tube_numbers_return_and_are_never_reused_for_another_tube() {
         .expect("pair IP name");
         assert_eq!([tag(&e, FN_A, 0), tag(&e, FN_B, 0)], [was.clone(), was]);
     }
+
+    // Without a line-tag scheme, hidden counters on other lines print nothing and do not block a released typed
+    // number from coming back; with the scheme on, a counter printed on another page blocks a matching typed tag.
+    {
+        let mut e = engine_seeded(numbered.clone(), 0x5708);
+        number(&mut e, LINE_2, json!({"frozen": "102.1"}));
+        let p = e
+            .preview(&SetProjectSettings {
+                member: "fluid".into(),
+                value: json!({"line_tags": "none"}),
+                copies: Vec::new(),
+            })
+            .expect("line tags off");
+        e.commit(p).expect("line tags off");
+        release_rev(&mut e, "V1.0");
+        delete(&mut e, LINE_2);
+        let again = draw(&mut e, cp_param(FN_A, 1), cp_param(FN_B, 1), PAGE_102);
+        assert_eq!(ew_derive::tube_tag(&ew_derive::Q::new(e.model()), again), "102.1");
+
+        let mut e = engine_seeded(numbered.clone(), 0x5709);
+        number(&mut e, LINE_2, json!({"frozen": "101.1"}));
+        release_rev(&mut e, "V1.0");
+        delete(&mut e, LINE_2);
+        let on_101 = draw(&mut e, cp_param(FN_A, 1), cp_param(FN_C, 0), PAGE_101);
+        assert_eq!(ew_derive::tube_tag(&ew_derive::Q::new(e.model()), on_101), "101.1");
+        let again = draw(&mut e, cp_param(FN_A, 1), cp_param(FN_B, 1), PAGE_102);
+        assert_ne!(ew_derive::tube_tag(&ew_derive::Q::new(e.model()), again), "101.1");
+    }
 }
