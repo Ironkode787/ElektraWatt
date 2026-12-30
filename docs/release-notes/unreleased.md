@@ -46,7 +46,7 @@ change here.
 - `behaviour-change`: A part with no free contact of the same kind for a wired contact is greyed out, with the pins, also where it takes an added block's place.
 - `behaviour-change`: Where a script or a change of several devices gives such a part all the same, the wired contact keeps its wire and its pins. The message names them, also for a contact that no page draws.
 - `behaviour-change`: A maker's file read again, or Update them…, does not turn an NC contact into an NO one. A contact of the other kind comes in beside it, or takes its place where nothing is on it.
-- `behaviour-change`: A contact that is neither drawn nor wired goes when the part no longer has it, and a contact that the new part has in addition is free to place.
+- `behaviour-change`: A contact that is neither drawn nor wired goes when the part no longer has it, and a contact that the new part has in addition is free to place, also when a part without any gets its contacts in Parts or from a maker's file.
 - `behaviour-change`: Remove part and Type not known yet leave each contact its numbers.
 - `behaviour-change`: Check project (EW-CORE-045) also names a contact on the pages that its part does not have, with its pins, where the numbers of contacts fit and so said nothing.
 - `behaviour-change`: A contact block that got another part has a row Take off and connect again in the rework list for each wire on its contacts.
