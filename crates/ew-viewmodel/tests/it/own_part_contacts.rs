@@ -107,7 +107,7 @@ const DRAWN_NO: &str = "ew.iec.contact-no@qet10";
 const DRAWN_NC: &str = "ew.iec.contact-nc@qet10";
 
 /// A contact added on the sheet is the part's, and one taken off is not, whichever way a person came to the part; one
-/// drawn beyond the pieces is reported with the count of the pieces and by its pins.
+/// drawn beyond the pieces is reported with the count of the pieces.
 #[test]
 fn check_project_counts_the_contacts_the_sheet_shows() {
     let tmp = Tmp::new("own-contacts");
@@ -129,14 +129,10 @@ fn check_project_counts_the_contacts_the_sheet_shows() {
         draw(&mut s, tag, DRAWN_NO, 1, (34 + 30 * i as i64, 20));
     }
     let too_many = found(&mut s, &tmp);
-    let ending = |end: &str| too_many.iter().filter(|m| m.ends_with(end)).count();
-    let counted = ending("Its parts have 5 NO, 1 NC and 0 changeover.");
-    let named = ending("that its parts do not have.");
-    assert_eq!(
-        (too_many.len(), counted, named),
-        (2 * ways.len(), ways.len(), ways.len()),
-        "{too_many:#?}"
-    );
+    assert_eq!(too_many.len(), ways.len(), "{too_many:#?}");
+    for m in too_many {
+        assert!(m.ends_with("Its parts have 5 NO, 1 NC and 0 changeover."), "{m}");
+    }
     s.shutdown();
 }
 
@@ -149,7 +145,7 @@ fn a_contact_taken_off_the_sheet_is_no_more_the_parts() {
     draw(&mut s, &tag, DRAWN_NO, 4, (10, 20));
     let said = found(&mut s, &tmp);
     assert!(
-        said.len() == 2 && (said.iter()).any(|m| m.ends_with("Its parts have 3 NO, 0 NC and 0 changeover.")),
+        said.len() == 1 && said[0].ends_with("Its parts have 3 NO, 0 NC and 0 changeover."),
         "{said:#?}"
     );
     s.shutdown();

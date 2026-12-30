@@ -550,10 +550,8 @@ fn a_contact_more_than_the_relay_has_stays_and_takes_a_piece_of_the_next_relay()
             assert_eq!(stands(&s, k, "K-1NO"), Ok(()), "{one:?}, wired: {wired}");
             choose(&mut s, k, "K-1NO");
             assert_eq!(drawn_pins(&s, k), strs(&[&one, &free, &["A1", "A2"]]));
-            // Named by its pins, and counted.
             let said = doubled(&s);
-            let says = |text: &str| said.iter().any(|m| m.contains(text));
-            assert!(said.len() == 2 && says("pins 23-24") && says("2 NO"), "{said:?}");
+            assert!(said.len() == 1 && said[0].contains("2 NO"), "{said:?}");
 
             own_relay(&mut s, "K-13-43", &[(NO, ["13", "14"]), (NO, ["43", "44"])]);
             assert_eq!(stands(&s, k, "K-13-43"), Ok(()), "{one:?}, wired: {wired}");

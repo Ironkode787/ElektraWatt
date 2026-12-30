@@ -327,7 +327,7 @@ pub type PartPin = (u16, Option<u16>);
    box, though its contact kind is `black_box`: its definition has points, and rules 2 and 3 hold.
 5. **No pin for a point.** Wired, the part cannot stand there, with that pin as the reason. Not wired, the function stays
    as it is and its piece is left free. A function for which no piece is left stays too: its wired points are looked up
-   by name as before, and EW-CORE-045 names the contact and its pins, whatever the counts say.
+   by name as before, and EW-CORE-045 counts a contact too many; where the counts fit, it names the contact's pins.
 
 **A function that had a piece** of the part before is paired again by `pieces_after`, beside `part_pins`: an added
 part's as the own part's. The fit, the replacing or correcting command, its symbols and its wires all ask it.

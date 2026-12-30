@@ -935,8 +935,9 @@ fn core045_an_added_part_made_in_parts_gives_its_templates_contacts() {
     );
 }
 
-/// EW-CORE-045: a contact kept from another part, that the parts of the device have none for, is named by its pins,
-/// whatever the counts say. A part without pieces says nothing of its contacts, nor does a device without a part.
+/// EW-CORE-045: a contact kept from another part, that the parts of the device have none for, is named by its pins
+/// where the counts fit or no part gives contacts. A part without pieces says nothing of its contacts, nor does a
+/// device without a part.
 #[test]
 fn core045_names_a_contact_kept_from_another_part() {
     // The part's pieces, the drawn contacts and the quantity; the last drawn contact prints names the program gave.

@@ -10,9 +10,9 @@ Where the number of contacts fits, or no part gives any, two contacts of one dev
 13 and 14 twice: one finding per pair of pins. Two contacts that share one pin alone are the halves of a change-over
 contact, and right.
 
-Whatever the numbers say, a contact that the part has none for, kept from an earlier part or drawn beyond the part's
-contacts: one finding per pair of pins, since the wire list and the labels would name pins that are not there. A part
-without pieces says nothing of its contacts, so nothing is said of them.
+Where the numbers fit, or no part gives a contact, a contact that the part has none for, such as one kept from an
+earlier part, is a finding too: one per pair of pins, since the wire list and the labels would name pins that are not
+there. A part without pieces says nothing of its contacts, so nothing is said of them.
 
 ## Why
 
