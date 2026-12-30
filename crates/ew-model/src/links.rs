@@ -1185,8 +1185,20 @@ const OWN_NOT_LINKS: &[(&str, &str, &str)] = &[
         "history: the frozen changed pages of a release keep naming a page that a later revision deletes \
          (FR-REV-009, FR-REV-022)",
     ),
-    // The numbered wires of a release are read for a wire that was deleted and drawn again, so each of their IDs
-    // names something that may be gone by design.
+    // The numbered wires and tubes of a release are read for one that was deleted and drawn again, so each of their
+    // IDs names something that may be gone by design.
+    (
+        "revision",
+        "release.tubes[].page",
+        "history: the page a released tube's number was on; a page deleted since matches no tube drawn again \
+         (FR-REV-009)",
+    ),
+    (
+        "revision",
+        "release.tubes[].ports[].function",
+        "history: the connection points a released tube ended at; a function deleted since is the case the record \
+         is kept for, and a port that names none matches no tube drawn again (FR-REV-009)",
+    ),
     (
         "revision",
         "release.wires[].ends[].function",

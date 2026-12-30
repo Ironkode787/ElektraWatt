@@ -324,6 +324,16 @@
             "null"
           ]
         },
+        "tubes": {
+          "description": "The numbered tubes of the release (doc 11 §2.4 rule 4): their numbers, pages and the connection points they end at,\nso that a tube deleted and drawn again between the same connection points gets its number back and a released\nnumber is not given to another tube. A tube between two tees ends at none and is not listed. Absent in releases\nthat recorded no tube and in `ARCHIVE.json`.",
+          "items": {
+            "$ref": "#/$defs/ReleasedTube"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "wires": {
           "description": "The numbered wires of the release (doc 08 §5.3, ADR-0011 amendment 4): their IDs, pages, stored numbers and\nends, so that a wire deleted and drawn again between the same two connection points gets its number back and\na released counter is not given to another wire. Absent in releases made before 0.5.6 and in `ARCHIVE.json`.\nNot links: a released revision is immutable and keeps naming records that a later revision deletes.",
           "items": {
@@ -335,6 +345,33 @@
           ]
         }
       },
+      "type": "object"
+    },
+    "ReleasedTube": {
+      "additionalProperties": true,
+      "description": "One numbered tube of a released revision ([`ReleaseRecord::tubes`], doc 11 §2.4 rule 4).\n\nNot links, as [`ReleasedWire`]. Members in byte order of their names.",
+      "properties": {
+        "number": {
+          "$ref": "#/$defs/NumberSpec",
+          "description": "The tube's stored number at release (`Assigned` or `Frozen`)."
+        },
+        "page": {
+          "$ref": "#/$defs/Uuid",
+          "description": "The page the number stood on."
+        },
+        "ports": {
+          "description": "The connection points the tube ended at, in canonical order: two, or one where its other end was a tee.",
+          "items": {
+            "$ref": "#/$defs/ReleasedWireEnd"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "number",
+        "page",
+        "ports"
+      ],
       "type": "object"
     },
     "ReleasedWire": {
@@ -373,7 +410,7 @@
     },
     "ReleasedWireEnd": {
       "additionalProperties": true,
-      "description": "One end of a [`ReleasedWire`]: the function, its CP index and the pin's printed name at release. Members in byte\norder of their names.",
+      "description": "One end of a [`ReleasedWire`] or a port of a [`ReleasedTube`]: the function, its CP index and the pin's printed\nname at release. Members in byte order of their names.",
       "properties": {
         "function": {
           "$ref": "#/$defs/Uuid",

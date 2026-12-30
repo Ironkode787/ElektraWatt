@@ -421,8 +421,12 @@ fn number(t: &Tubes<'_>, n: usize, a: &FluidTube, from: &[usize]) -> (Option<Ide
         .iter()
         .filter(|b| t.has_its_number(n, **b))
         .flat_map(|b| t.own_numbers(*b));
+    // What was put on a line of it in this transaction, a released number given back (`tube_tags`) included.
+    let set_now = changed_on(t, a, |c, _| own_number(c).cloned())
+        .into_iter()
+        .flatten();
     let mut held: Vec<Ident> = Vec::new();
-    for tag in on(own_is_new).chain(of_before).chain(on(new)) {
+    for tag in on(own_is_new).chain(of_before).chain(on(new)).chain(set_now) {
         if !held.contains(&tag) {
             held.push(tag);
         }

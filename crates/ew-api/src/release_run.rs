@@ -1275,6 +1275,7 @@ impl Session {
             ),
             page_digest_recipe: Some(PAGE_DIGEST_RECIPE),
             wires: None,
+            tubes: None,
             extra: ew_schema::Extra::new(),
         }
     }

@@ -222,6 +222,11 @@ made for tubes marks it; and fittings are proposed from the ports' threads, as a
    interruption points has one number (`ew_derive::tube_tag`): the one of the line the lists name it by, on every page
    it runs over, in Properties and in the lists. Its other lines keep the counters N-FL-5 gave them, which nothing shows
    while the pair stands and no other tube takes: the pair gone, the line on 201 is 201.5 again.
+   **After a release** the released revision remembers its tube numbers (`ReleaseRecord.tubes`: the number, its page
+   and the connection points the tube ends at). A tube drawn between the connection points of a released one, where no
+   tube was between them on that page before, gets that number back, a typed one included, unless another line holds
+   it, and no other new tube takes it. A tube from a tee to a port is known by the port. A tube between two tees has
+   no connection point to be known by and is not remembered, and a release made before remembers none.
 5. **Lengths.** A tube's length is, in this order: **typed**, the sum of its lines' typed lengths when each of its
    lines has one; **estimate**, the length of the project's estimate that matches the locations of its two ends
    (`fluid.estimates`, §5.4); else **missing**. An end's location is its device's location, the one the tube list
@@ -710,7 +715,7 @@ deterministic, with ties broken by ID.
 | N-FL-2 | Valve added to a module, or moved between positions | Lowest free position, or the requested one. Keeps the child counter equal to the position. With "push" insert, later siblings shift; the preview lists every changed child tag and every binding that no longer matches the position map (EW-PLC-012). Frozen child tags do not move |
 | N-FL-3 | New valve child under a `PlcModule`, a valve moved within it, or a coil function added by N-FL-1 after a part change | A reference to normaliser N2 of [10](10-plc-and-bus.md) §3.3, the single implementation (in `ew-commands`), whose trigger includes these cases: it binds each coil to the channel the part's solenoid-position map assigns, if that channel is unbound (FR-PLC-051). Map semantics belong to [10](10-plc-and-bus.md). An explicit binding in the command (QET import "as drawn", macro value set) wins |
 | N-FL-4 | First tube from a valve working port to a `Consumer` port of another device | Adds `DeviceLink{Drives}` unless one exists |
-| N-FL-5 | Tube connection created | Assigns the lowest free tube counter (§2.4 rule 4) when a line-tag scheme is active |
+| N-FL-5 | Tube connection created | Assigns the lowest free tube counter (§2.4 rule 4) when a line-tag scheme is active; a tube drawn again after a release gets its number back |
 | N-FL-6 | `senses` link created; an actuator's main representation moved, turned, mirrored, exchanged or put on another page | Puts its sensors' marks at their derived place, or moves them by the actuator's distance (§3.4 rules 3 and 4) |
 | N-FL-7 | A fluid line made, removed or given other ends or values; an interruption point made, removed or changed | Puts what is set on a tube back with the tube, on its lines (§2.4 rule 9) |
 
@@ -767,7 +772,9 @@ change's preview (`Engine::preview`) shows the notices. **N-FL-5** is `tube_tags
 line of the transaction without a counter, or with one another fluid line of its page holds, gets the lowest free
 counter of its page; without a scheme a new line has none (`wire_numbering` leaves fluid lines to it). A transaction
 that sets the scheme to `page_counter` where it was not counts every fluid line of the project as one of its own, so
-that the tubes drawn before get their counters in that step (§2.4 rule 4).
+that the tubes drawn before get their counters in that step (§2.4 rule 4). Before that it gives a tube drawn again its
+number of the last released revision, and a line that is new, comes to a page or holds no counter takes none that
+revision gave another tube (§2.4 rule 4).
 
 ### 4.3 Commands
 

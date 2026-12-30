@@ -855,3 +855,223 @@ fn released_wire_numbers_return_and_are_never_reused_for_another_wire() {
         }
     }
 }
+
+/// Released tube numbers (doc 11 §2.4 rule 4, §4.2): a tube drawn again between the connection points of a released
+/// one has its number back, a typed one included, and no other tube takes it.
+#[test]
+fn released_tube_numbers_return_and_are_never_reused_for_another_tube() {
+    use crate::cmd_fluid_media::{FN_A, FN_B, LINE, LINE_2, PNEU, model_with};
+    use ew_commands::commands::SetProjectSettings;
+    use ew_model::{AnyRow, Op};
+    use ew_schema::{Device, Function, IpDirection, LibDocument, Record};
+
+    const DEV_C: Id<Device> = id(0x7a12);
+    const FN_C: Id<Function> = id(0x7a22);
+    const IP_DEF: Id<ew_schema::FnDef> = id(0x7a01);
+    const IP_OUT: Id<Function> = id(0x7a23);
+    const IP_IN: Id<Function> = id(0x7a24);
+
+    // The two tubes of the fluid model, -Q91:1 to -Q92:1 and -Q91:2 to -Q92:2, a third device, a fluid page link and a
+    // route on the first tube to tee off.
+    let mut ip_def = fndef(IP_DEF, &["1"]);
+    let mut cps = std::mem::take(&mut ip_def.item.cps).into_vec();
+    cps[0].discipline = ew_schema::Discipline::Pneumatic;
+    ip_def.item.cps = ew_schema::KeyedList::from_vec(cps).expect("one CP");
+    let model = model_with(vec![LibDocument::Fndef(ip_def)]);
+    let link = |f, direction| {
+        let mut point = ip_function(f, "AIR", direction);
+        point.def = IP_DEF;
+        Record::Function(point)
+    };
+    let mut records = vec![
+        Record::Device(device(DEV_C, "Q", 93)),
+        Record::Function(function(FN_C, DEV_C, PNEU, ew_schema::FnRole::Main)),
+        link(IP_OUT, IpDirection::Source),
+        link(IP_IN, IpDirection::Target),
+        Record::Representation(rep(id(0x7a50), PAGE_101, vec![IP_OUT])),
+        Record::Representation(rep(id(0x7a51), PAGE_102, vec![IP_IN])),
+    ];
+    let line = ew_derive::Q::new(&model)
+        .connections()
+        .get(LINE)
+        .expect("the line")
+        .as_ref()
+        .clone();
+    let mut routed = line.clone();
+    routed.route = vec![pt(0, 0), pt(4 * G, 0)];
+    let mut ops: Vec<Op> = records
+        .drain(..)
+        .map(|r| match r {
+            Record::Device(d) => Op::insert(AnyRow::of(d)),
+            Record::Function(f) => Op::insert(AnyRow::of(f)),
+            Record::Representation(r) => Op::insert(AnyRow::of(r)),
+            other => panic!("not of this model: {other:?}"),
+        })
+        .collect();
+    ops.push(Op::update(AnyRow::of(line), AnyRow::of(routed)));
+    let model = model.apply_history(&ops, model.rev().next()).expect("the model");
+
+    let draw = |e: &mut Engine, a: EndpointParam, b: EndpointParam, page| -> Id<Connection> {
+        let branch = matches!(a, EndpointParam::OnConnection { .. });
+        let r = e
+            .execute(&Connect {
+                a,
+                b,
+                page: Some(page),
+                route: if branch {
+                    vec![]
+                } else {
+                    vec![pt(0, 0), pt(4 * G, 0)]
+                },
+                kind: ConnectionKind::Fluid(Box::default()),
+                computed: false,
+                dot: false,
+                copies: Vec::new(),
+            })
+            .expect("a tube");
+        typed(r.outcome.primary.expect("the line"))
+    };
+    let number = |e: &mut Engine, line: Id<Connection>, value: serde_json::Value| {
+        e.execute(&set_fields(KindName::Connection, line.cast(), "number", value))
+            .expect("the Tube number field");
+    };
+    // The line of the tube at a connection point, and the number that tube prints.
+    let line_at = |e: &Engine, f: Id<Function>, idx: u16| {
+        let at = ew_schema::Endpoint::Cp(f, idx);
+        rows::<Connection>(e)
+            .into_iter()
+            .find(|c| c.a == at || c.b == at)
+            .expect("a tube at the connection point")
+            .id
+    };
+    let tag = |e: &Engine, f, idx| ew_derive::tube_tag(&ew_derive::Q::new(e.model()), line_at(e, f, idx));
+
+    // Both tubes numbered, 102.1 and 102.2, and released.
+    let mut e = engine(model);
+    let preview = e
+        .preview(&SetProjectSettings {
+            member: "fluid".into(),
+            value: json!({"line_tags": "page_counter"}),
+            copies: Vec::new(),
+        })
+        .expect("Fluid settings");
+    e.commit(preview).expect("Fluid settings");
+    let numbered = e.model().clone();
+    release_rev(&mut e, "V1.0");
+    let released = e.model().clone();
+    assert_eq!([tag(&e, FN_A, 0), tag(&e, FN_A, 1)], ["102.1", "102.2"]);
+
+    // Both deleted and drawn again, the second first: it does not take the first one's number.
+    {
+        let mut e = engine_seeded(released.clone(), 0x5701);
+        delete(&mut e, LINE);
+        delete(&mut e, LINE_2);
+        draw(&mut e, cp_param(FN_A, 1), cp_param(FN_B, 1), PAGE_102);
+        draw(&mut e, cp_param(FN_A, 0), cp_param(FN_B, 0), PAGE_102);
+        assert_eq!([tag(&e, FN_A, 0), tag(&e, FN_A, 1)], ["102.1", "102.2"]);
+    }
+
+    // A tube drawn in between takes a new number; an emptied Tube number field takes none of another tube's.
+    {
+        let mut e = engine_seeded(released.clone(), 0x5702);
+        delete(&mut e, LINE);
+        number(&mut e, LINE_2, serde_json::Value::Null);
+        assert_eq!(tag(&e, FN_A, 1), "102.2", "the emptied field");
+        draw(&mut e, cp_param(FN_A, 0), cp_param(FN_C, 0), PAGE_102);
+        assert_eq!(tag(&e, FN_C, 0), "102.3", "the tube in between");
+        let again = draw(&mut e, cp_param(FN_A, 0), cp_param(FN_B, 0), PAGE_102);
+        assert_eq!(ew_derive::tube_tag(&ew_derive::Q::new(e.model()), again), "102.1");
+    }
+
+    // A release that recorded no tube numbers (made before): the lowest free number, as before.
+    {
+        let mut old = ew_derive::last_released_revision(&ew_derive::Q::new(&released))
+            .expect("V1.0")
+            .as_ref()
+            .clone();
+        old.release.as_mut().expect("release").tubes = None;
+        let before = numbered
+            .apply_history(&[Op::insert(AnyRow::of(old))], numbered.rev().next())
+            .expect("the older release");
+        let mut e = engine_seeded(before, 0x5703);
+        delete(&mut e, LINE);
+        delete(&mut e, LINE_2);
+        draw(&mut e, cp_param(FN_A, 1), cp_param(FN_B, 1), PAGE_102);
+        assert_eq!(tag(&e, FN_A, 1), "102.1");
+    }
+
+    // A tee: each piece is known by its connection point. The branch deleted and drawn again gives all three their
+    // numbers back, though another tube was drawn while the branch was gone.
+    {
+        let mut e = engine_seeded(numbered.clone(), 0x5704);
+        delete(&mut e, LINE_2);
+        let tee = |line| EndpointParam::OnConnection {
+            connection: line,
+            at: pt(2 * G, 0),
+        };
+        draw(&mut e, tee(LINE), cp_param(FN_A, 1), PAGE_102);
+        release_rev(&mut e, "V1.0");
+        let ports = [(FN_A, 0), (FN_B, 0), (FN_A, 1)];
+        let was = ports.map(|(f, i)| tag(&e, f, i));
+        let branch = line_at(&e, FN_A, 1);
+        delete(&mut e, branch);
+        draw(&mut e, cp_param(FN_B, 1), cp_param(FN_C, 0), PAGE_102);
+        assert!(!was.contains(&tag(&e, FN_C, 0)), "a released number");
+        let through = line_at(&e, FN_A, 0);
+        draw(&mut e, tee(through), cp_param(FN_A, 1), PAGE_102);
+        assert_eq!(ports.map(|(f, i)| tag(&e, f, i)), was);
+    }
+
+    // A typed number comes back too, also on the tube a dissolving tee leaves whole.
+    {
+        let mut e = engine_seeded(numbered.clone(), 0x5705);
+        number(&mut e, LINE, json!({"frozen": "X9"}));
+        release_rev(&mut e, "V1.0");
+        delete(&mut e, LINE);
+        let again = draw(&mut e, cp_param(FN_A, 0), cp_param(FN_B, 0), PAGE_102);
+        assert_eq!(ew_derive::tube_tag(&ew_derive::Q::new(e.model()), again), "X9");
+        delete(&mut e, again);
+        let elsewhere = draw(&mut e, cp_param(FN_A, 0), cp_param(FN_C, 0), PAGE_102);
+        let tee = EndpointParam::OnConnection {
+            connection: elsewhere,
+            at: pt(2 * G, 0),
+        };
+        draw(&mut e, tee, cp_param(FN_B, 0), PAGE_102);
+        let branch = line_at(&e, FN_C, 0);
+        delete(&mut e, branch);
+        assert_eq!(tag(&e, FN_A, 0), "X9");
+    }
+
+    // A tube over a page link, deleted and drawn again, either stretch first.
+    for from_end_first in [true, false] {
+        let mut e = engine_seeded(numbered.clone(), 0x5706);
+        delete(&mut e, LINE);
+        let mut stretches = [
+            (cp_param(FN_A, 0), cp_param(IP_OUT, 0), PAGE_101),
+            (cp_param(IP_IN, 0), cp_param(FN_B, 0), PAGE_102),
+        ];
+        for (a, b, page) in stretches.clone() {
+            draw(&mut e, a, b, page);
+        }
+        release_rev(&mut e, "V1.0");
+        let was = tag(&e, FN_A, 0);
+        let both = [line_at(&e, FN_A, 0), line_at(&e, FN_B, 0)];
+        e.execute(&DeleteConnections {
+            connections: both.to_vec(),
+        })
+        .expect("delete the tube");
+        draw(&mut e, cp_param(FN_B, 1), cp_param(FN_C, 0), PAGE_102);
+        assert_ne!(tag(&e, FN_C, 0), was, "a released number");
+        if !from_end_first {
+            stretches.reverse();
+        }
+        for (a, b, page) in stretches {
+            draw(&mut e, a, b, page);
+        }
+        assert_eq!(
+            [tag(&e, FN_A, 0), tag(&e, FN_B, 0)],
+            [was.clone(), was],
+            "{from_end_first}"
+        );
+    }
+}

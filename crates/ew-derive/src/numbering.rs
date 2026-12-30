@@ -47,6 +47,11 @@
 //! form (`102.20` on page 102 holds 20, [`page_counter`]). [`counters_on_page`] reads them; the next free number of a
 //! page is one above the highest of these and of the last released revision's ([`next_counter`]), and a wire drawn
 //! again between two connection points of that revision gets its number back ([`released_number`]).
+//!
+//! That revision keeps its tube numbers the same way ([`release_tubes`], doc 11 §2.4 rule 4): a tube drawn again
+//! between its connection points gets its number back ([`released_tube_numbers`]), and no other tube takes it
+//! ([`reserved_tube_counters`]). The tags themselves are given by the normaliser `tube_tags` of `ew-commands` (doc 11
+//! §4.2).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -54,13 +59,15 @@ use std::sync::Arc;
 use ew_ids::Id;
 use ew_mltext::{NaturalKey, natural_key};
 use ew_schema::{
-    Connection, Endpoint, Extra, NumberSpec, Page, PotentialType, ReleasedWire, ReleasedWireEnd,
+    Connection, Endpoint, Extra, NumberSpec, Page, PotentialType, ReleasedTube, ReleasedWire, ReleasedWireEnd,
 };
 
 use crate::cp_point::cp_cell;
 use crate::cps::FunctionCps;
 use crate::flow::PotentialFlow;
 use crate::flow_distance::CpFlowDistanceOf;
+use crate::fluid::{FluidTube, FluidTubes, tube_of};
+use crate::fluid_rows::{tube_number_line, tube_tag};
 use crate::joins::cp_label;
 use crate::names::PotentialNameOf;
 use crate::nets::CpRef;
@@ -214,19 +221,6 @@ pub fn drawing_order(q: &Q) -> Vec<DrawnWire> {
 pub fn release_wires(q: &Q) -> Vec<ReleasedWire> {
     let wires = all_physical_wires(q);
     let by_id: BTreeMap<Id<Connection>, &PhysicalWire> = wires.iter().map(|w| (w.id, w)).collect();
-    let end_of = |cp: CpRef| {
-        let pin = q
-            .get::<FunctionCps>(cp.function)
-            .iter()
-            .find(|c| c.idx == cp.idx)
-            .map_or_else(String::new, |c| c.designation.clone());
-        ReleasedWireEnd {
-            function: cp.function,
-            idx: cp.idx,
-            pin,
-            extra: Extra::new(),
-        }
-    };
     in_drawing_order(q, &wires)
         .into_iter()
         .filter_map(|d| {
@@ -235,10 +229,8 @@ pub fn release_wires(q: &Q) -> Vec<ReleasedWire> {
                 return None;
             }
             let phys = by_id.get(&d.wire)?;
-            let mut ends = [end_of(phys.ends[0].cp), end_of(phys.ends[1].cp)];
-            if (ends[1].function, ends[1].idx, &ends[1].pin) < (ends[0].function, ends[0].idx, &ends[0].pin) {
-                ends.swap(0, 1);
-            }
+            let mut ends = [released_end(q, phys.ends[0].cp), released_end(q, phys.ends[1].cp)];
+            ends.sort_by(end_order);
             Some(ReleasedWire {
                 ends,
                 number: d.number,
@@ -248,6 +240,54 @@ pub fn release_wires(q: &Q) -> Vec<ReleasedWire> {
             })
         })
         .collect()
+}
+
+/// A connection point as a release keeps it.
+fn released_end(q: &Q, cp: CpRef) -> ReleasedWireEnd {
+    let pin = q
+        .get::<FunctionCps>(cp.function)
+        .iter()
+        .find(|c| c.idx == cp.idx)
+        .map_or_else(String::new, |c| c.designation.clone());
+    ReleasedWireEnd {
+        function: cp.function,
+        idx: cp.idx,
+        pin,
+        extra: Extra::new(),
+    }
+}
+
+/// The canonical order of the ends a release keeps.
+fn end_order(a: &ReleasedWireEnd, b: &ReleasedWireEnd) -> std::cmp::Ordering {
+    (a.function, a.idx, &a.pin).cmp(&(b.function, b.idx, &b.pin))
+}
+
+/// Whether the connection point `cp` is the point `rel` of a release: the same function and printed pin name; where
+/// several pins of that function share the name, the same CP index.
+fn same_point(q: &Q, cp: CpRef, rel: &ReleasedWireEnd) -> bool {
+    if cp.function != rel.function {
+        return false;
+    }
+    let cps = q.get::<FunctionCps>(cp.function);
+    let Some(now_cp) = cps.iter().find(|c| c.idx == cp.idx) else {
+        return false;
+    };
+    if now_cp.designation != rel.pin {
+        return false;
+    }
+    let dup = cps.iter().filter(|c| c.designation == rel.pin).count() > 1;
+    !dup || cp.idx == rel.idx
+}
+
+/// Whether the connection points `now` are the points `then` of a release, in either order.
+fn same_points(q: &Q, now: &[CpRef], then: &[ReleasedWireEnd]) -> bool {
+    match (now, then) {
+        ([a], [x]) => same_point(q, *a, x),
+        ([a, b], [x, y]) => {
+            (same_point(q, *a, x) && same_point(q, *b, y)) || (same_point(q, *a, y) && same_point(q, *b, x))
+        }
+        _ => false,
+    }
 }
 
 /// The wires recorded on the last live released revision (`last_released_revision`), if any.
@@ -304,21 +344,7 @@ pub fn next_counter(q: &Q, page: Id<Page>, in_use: &BTreeSet<u32>) -> u32 {
 /// - no other wire (`other != wire.id`) holds that number.
 pub fn released_number(q: &Q, wire: &PhysicalWire, page: Id<Page>) -> Option<NumberSpec> {
     let wires = last_release_wires(q)?;
-    let end_matches = |cp: CpRef, rel: &ReleasedWireEnd| -> bool {
-        if cp.function != rel.function {
-            return false;
-        }
-        let cps = q.get::<FunctionCps>(cp.function);
-        let Some(now_cp) = cps.iter().find(|c| c.idx == cp.idx) else {
-            return false;
-        };
-        if now_cp.designation != rel.pin {
-            return false;
-        }
-        let dup = cps.iter().filter(|c| c.designation == rel.pin).count() > 1;
-        !dup || cp.idx == rel.idx
-    };
-    let [w0, w1] = [wire.ends[0].cp, wire.ends[1].cp];
+    let points = [wire.ends[0].cp, wire.ends[1].cp];
     let mut page_counters: Option<BTreeMap<Id<Connection>, u32>> = None;
     for entry in wires {
         if entry.page != page {
@@ -327,9 +353,7 @@ pub fn released_number(q: &Q, wire: &PhysicalWire, page: Id<Page>) -> Option<Num
         if !matches!(entry.number, NumberSpec::Assigned(_) | NumberSpec::Frozen(_)) {
             continue;
         }
-        let same_ends = (end_matches(w0, &entry.ends[0]) && end_matches(w1, &entry.ends[1]))
-            || (end_matches(w0, &entry.ends[1]) && end_matches(w1, &entry.ends[0]));
-        if !same_ends {
+        if !same_points(q, &points, &entry.ends) {
             continue;
         }
         // The released wire must be gone from the project (another connection with its ID is still live).
@@ -370,6 +394,74 @@ pub fn released_wires(q: &Q) -> BTreeSet<Id<Connection>> {
         .flatten()
         .map(|w| w.wire)
         .collect()
+}
+
+/// The connection points a tube ends at, as a release keeps them: two, or one where its other end is a tee (no point
+/// by which to know the tube again).
+pub fn tube_ports(q: &Q, tube: &FluidTube) -> Vec<ReleasedWireEnd> {
+    let mut ports: Vec<ReleasedWireEnd> = tube
+        .ends
+        .into_iter()
+        .filter_map(CpRef::of)
+        .map(|cp| released_end(q, cp))
+        .collect();
+    ports.sort_by(end_order);
+    ports
+}
+
+/// The numbered tubes of `q`, ready to store on [`ew_schema::ReleaseRecord::tubes`] when a revision is released
+/// (doc 11 §2.4 rule 4): every tube that prints a number on a page and ends at a connection point; a tube between two
+/// tees has none to be known by and is left out.
+pub fn release_tubes(q: &Q) -> Vec<ReleasedTube> {
+    q.get::<FluidTubes>(())
+        .iter()
+        .filter_map(|t| {
+            let line = tube_number_line(q, t.id)?;
+            let page = line.page?;
+            let ports = tube_ports(q, t);
+            (!ports.is_empty() && !tube_tag(q, t.id).is_empty()).then(|| ReleasedTube {
+                number: line.number.clone(),
+                page,
+                ports,
+                extra: Extra::new(),
+            })
+        })
+        .collect()
+}
+
+/// The tubes recorded on the last live released revision, if any.
+fn last_release_tubes(q: &Q) -> Option<Vec<ReleasedTube>> {
+    last_released_revision(q)?.release.as_ref()?.tubes.clone()
+}
+
+/// The numbers the last released revision gave on `page` to a tube between the connection points of `tube`. Whether
+/// another tube holds one by now is the caller's to see.
+pub fn released_tube_numbers(q: &Q, tube: &FluidTube, page: Id<Page>) -> Vec<NumberSpec> {
+    let points: Vec<CpRef> = tube.ends.into_iter().filter_map(CpRef::of).collect();
+    last_release_tubes(q)
+        .into_iter()
+        .flatten()
+        .filter(|t| t.page == page && same_points(q, &points, &t.ports))
+        .map(|t| t.number)
+        .collect()
+}
+
+/// The counters of `page` that fluid line `line` may not take anew: the last released revision gave them to other
+/// tubes (doc 11 §2.4 rule 4).
+pub fn reserved_tube_counters(q: &Q, line: Id<Connection>, page: Id<Page>) -> BTreeSet<u32> {
+    let counter = |n: &NumberSpec| released_counter(q, page, n);
+    let mut out: BTreeSet<u32> = last_release_tubes(q)
+        .into_iter()
+        .flatten()
+        .filter(|t| t.page == page)
+        .filter_map(|t| counter(&t.number))
+        .collect();
+    if let Some(tube) = tube_of(q, line) {
+        for n in released_tube_numbers(q, &tube, page).iter().filter_map(counter) {
+            out.remove(&n);
+        }
+    }
+    out
 }
 
 /// The wires `wires` in the drawing order (module documentation).

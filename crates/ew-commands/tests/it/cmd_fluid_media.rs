@@ -26,13 +26,13 @@ use ew_schema::{
 use ew_units::{Dec3, Nm};
 use serde_json::json;
 
-const PNEU: Id<FnDef> = id(0x7a00);
+pub(crate) const PNEU: Id<FnDef> = id(0x7a00);
 const DEV_A: Id<Device> = id(0x7a10);
 const DEV_B: Id<Device> = id(0x7a11);
-const FN_A: Id<Function> = id(0x7a20);
-const FN_B: Id<Function> = id(0x7a21);
-const LINE: Id<Connection> = id(0x7a30);
-const LINE_2: Id<Connection> = id(0x7a31);
+pub(crate) const FN_A: Id<Function> = id(0x7a20);
+pub(crate) const FN_B: Id<Function> = id(0x7a21);
+pub(crate) const LINE: Id<Connection> = id(0x7a30);
+pub(crate) const LINE_2: Id<Connection> = id(0x7a31);
 const TUBE_PART: Id<Part> = id(0x7a40);
 
 /// A model with two pneumatic devices -?Q91 and -?Q92 (CPs "1", "2") joined by two fluid lines on page 102, a wire of
@@ -42,7 +42,7 @@ fn model() -> Model {
 }
 
 /// [`model`] with the library documents `extra`.
-fn model_with(extra: Vec<LibDocument>) -> Model {
+pub(crate) fn model_with(extra: Vec<LibDocument>) -> Model {
     let (p, mut records, _) = mini_project_parts();
     let mut lib = library();
     lib.extend(extra);

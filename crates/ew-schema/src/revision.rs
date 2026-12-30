@@ -283,6 +283,12 @@ pub struct ReleaseRecord {
     /// Not links: a released revision is immutable and keeps naming records that a later revision deletes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wires: Option<Vec<ReleasedWire>>,
+    /// The numbered tubes of the release (doc 11 §2.4 rule 4): their numbers, pages and the connection points they end at,
+    /// so that a tube deleted and drawn again between the same connection points gets its number back and a released
+    /// number is not given to another tube. A tube between two tees ends at none and is not listed. Absent in releases
+    /// that recorded no tube and in `ARCHIVE.json`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tubes: Option<Vec<ReleasedTube>>,
     /// Unknown members.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,
@@ -309,8 +315,25 @@ pub struct ReleasedWire {
     pub extra: Extra,
 }
 
-/// One end of a [`ReleasedWire`]: the function, its CP index and the pin's printed name at release. Members in byte
-/// order of their names.
+/// One numbered tube of a released revision ([`ReleaseRecord::tubes`], doc 11 §2.4 rule 4).
+///
+/// Not links, as [`ReleasedWire`]. Members in byte order of their names.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+pub struct ReleasedTube {
+    /// The tube's stored number at release (`Assigned` or `Frozen`).
+    pub number: NumberSpec,
+    /// The page the number stood on.
+    #[schemars(with = "UuidS")]
+    pub page: Id<Page>,
+    /// The connection points the tube ended at, in canonical order: two, or one where its other end was a tee.
+    pub ports: Vec<ReleasedWireEnd>,
+    /// Unknown members.
+    #[serde(flatten, deserialize_with = "de_extra")]
+    pub extra: Extra,
+}
+
+/// One end of a [`ReleasedWire`] or a port of a [`ReleasedTube`]: the function, its CP index and the pin's printed
+/// name at release. Members in byte order of their names.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 pub struct ReleasedWireEnd {
     /// The function the wire ended at.

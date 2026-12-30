@@ -500,6 +500,7 @@ classDiagram
     +page_digest_recipe: u32?
     +changed_pages: Vec~PageId~
     +wires: Vec~ReleasedWire~?
+    +tubes: Vec~ReleasedTube~?
   }
   class Transmittal {
     +revision: RevisionId

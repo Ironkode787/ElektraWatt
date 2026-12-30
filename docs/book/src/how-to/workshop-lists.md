@@ -76,7 +76,9 @@ the Output tab.
     stock matches 4 mm² DBU. The lists show no part for it." A device with the same tag and another part is a row,
     Replace device, with a row Take off and connect again for each wire end that stays on it. A contact block that got
     another part is a Change parts row, with the same rows for the wires on its contacts. The tubes have their
-    rows as the wires do: Add tube, Pull tube, Replace tube, and Re-mark for a tube with another number. Move device
+    rows as the wires do: Add tube, Pull tube, Replace tube, and Re-mark for a tube with another number. A tube you
+    deleted and drew again between the same two connection points, or from a tee to the same one, on the same page
+    has its number of the released revision back. Move device
     names a device that goes to another location or, for a sensor, to another cylinder or another place on its own; Move
     plug, Plug in and Unplug name the input of a sensor's plug, and Change core the core a wire leaves and the one it
     goes to.
