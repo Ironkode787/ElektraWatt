@@ -2629,9 +2629,7 @@ fn saving_a_relay_keeps_a_wired_nc_beside_a_new_no_and_pairs_same_pin_names() {
             by: &[],
         };
         let (mut s, k) = shown_relay(&row5, on);
-        let plan = s
-            .part_edit_plan(&corrected(&s, &row5, on))
-            .expect("save plan");
+        let plan = s.part_edit_plan(&corrected(&s, &row5, on)).expect("save plan");
         assert!(!plan.stays.is_empty(), "{on:?}: Rule 8 names the kept wired NC");
         run(&mut s, &plan.command);
         let free5 = if on == On::Own {
@@ -2649,9 +2647,7 @@ fn saving_a_relay_keeps_a_wired_nc_beside_a_new_no_and_pairs_same_pin_names() {
             by: &[],
         };
         let (mut s, k) = shown_relay(&row6, on);
-        let plan = s
-            .part_edit_plan(&corrected(&s, &row6, on))
-            .expect("save plan");
+        let plan = s.part_edit_plan(&corrected(&s, &row6, on)).expect("save plan");
         assert!(plan.stays.is_empty(), "{on:?}: {:?}", plan.stays);
         run(&mut s, &plan.command);
         let free6 = if on == On::Own { "13-14" } else { "13-14 93-94" };
