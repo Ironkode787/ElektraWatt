@@ -2423,6 +2423,7 @@ impl Area<State> {
             Ok(d) => d.copy,
             Err(e) => return draft_refusal(e),
         };
+        sheet.cable.others = None;
         for field in ["part_number", "cable.csa"] {
             let _ = session.set_draft_field(&mut sheet, field, "");
         }

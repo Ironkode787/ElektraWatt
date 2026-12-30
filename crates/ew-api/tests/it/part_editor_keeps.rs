@@ -232,10 +232,24 @@ fn a_core_without_a_cross_section_leaves_the_field_empty_until_one_is_typed() {
     let copy = own_part(&mut s, "EW-GEN-CBL-6", |v| {
         v["sections"]["cable_cores"] = gap.clone();
     });
-    let d = s.part_draft(copy).expect("its draft");
+    let mut d = s.part_draft(copy).expect("its draft");
     assert_eq!(
         (d.cable.csa.as_str(), d.cable.others.as_deref()),
         ("", Some("1.5 mm\u{b2}"))
+    );
+    // The preview does not claim a shared cross-section while a core has none, and shows it once one is typed.
+    assert_eq!(d.cable.preview(false, None).as_deref(), Some("3G \u{b7} 1 2 3"));
+    assert!(
+        !d.cable
+            .preview(false, d.name())
+            .is_some_and(|p| p.contains("3G1.5")),
+        "{:?}",
+        d.cable.preview(false, d.name())
+    );
+    let _ = s.set_draft_field(&mut d, "cable.csa", "1.5");
+    assert_eq!(
+        d.cable.preview(false, d.name()).as_deref(),
+        Some("3G1.5 \u{b7} 1 2 3")
     );
     let (_, after) = saved(&mut s, copy, &[("cable.colour.0", "bk")]);
     let now = &after["sections"]["cable_cores"];

@@ -291,8 +291,15 @@ impl CableRows {
         if cores.is_empty() {
             return None;
         }
-        let mut kind =
-            ew_derive::cable_type_text(cores.iter().map(|c| (c.colour.as_ref(), c.csa.as_ref())), named);
+        // A core without a cross-section (Cross-section left empty, `others` set): the cores share no size until one
+        // is typed, so the preview agrees with `ew_derive::cable_type_text` instead of showing `others` for every core.
+        let gap = self.others.is_some() && self.csa.trim().is_empty();
+        let mut kind = ew_derive::cable_type_text(
+            cores
+                .iter()
+                .map(|c| (c.colour.as_ref(), (!gap).then_some(c.csa.as_ref()).flatten())),
+            named,
+        );
         if comma && named != Some(kind.as_str()) {
             kind = ew_l10n::render::decimal_with_comma(&kind);
         }
