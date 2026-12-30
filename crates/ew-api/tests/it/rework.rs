@@ -20,9 +20,12 @@ use ew_api::{
     AnyCommand, Approval, Origin, Recovery, ReleaseContext, ReworkBase, ReworkError, Session, SessionOptions,
     Submit,
 };
-use ew_derive::{FunctionCps, Q, ReworkAction};
+use ew_derive::{FunctionCps, Q, ReworkAction, ReworkSubject};
 use ew_ids::{Id, Uuid};
-use ew_schema::{Connection, Date, Device, Endpoint, Function, PartyRole, Record, Representation};
+use ew_mltext::Ident;
+use ew_schema::{
+    Connection, Date, Device, Endpoint, Function, NumberSpec, PartyRole, Record, Representation,
+};
 use ew_units::{Dec3, Nm};
 use serde_json::json;
 
@@ -1636,4 +1639,193 @@ fn a_wire_deleted_and_drawn_again_after_release_keeps_its_number_and_has_no_rewo
     );
     drop(q_old);
     s_old.close();
+}
+
+/// Where a moved end keeps its marker and the staying end's marker changes, both languages name the marker (not "the
+/// one" / "die", which also reads as the ferrule beside it).
+#[test]
+fn moved_end_marker_sentence_names_the_marker_in_both_languages() {
+    let base = ew_testdir::Tmp::new("ew-rework-marker-langs");
+    let dir = released_copy(&base);
+    let mut now = changed_sample();
+    let rework = now
+        .rework(&ReworkBase::File(archive_of(&dir)))
+        .expect("the archive opens");
+    for (lang, both, one) in [
+        (
+            "en-GB",
+            "and the marker at the moved end stay, the marker at the other end is new",
+            "the marker at the moved end stays, the marker at the other end is new",
+        ),
+        (
+            "nl-NL",
+            "en de merker op het verplaatste einde blijven, de merker op het andere einde is nieuw",
+            "de merker op het verplaatste einde blijft, de merker op het andere einde is nieuw",
+        ),
+    ] {
+        let (_, rows) = now.rework_texts(&rework, Some(lang));
+        let row = |wire: &str| {
+            rows.iter()
+                .find(|r| r.get(1).map(String::as_str) == Some(wire))
+                .expect("wire row")
+                .join(" | ")
+        };
+        assert!(row("104.5").contains(both), "{lang}: {}", row("104.5"));
+        assert!(row("104.7").contains(one), "{lang}: {}", row("104.7"));
+    }
+    // The end that stays set by hand to no marker loses it: the row speaks of the marker at the moved end alone.
+    let (wire, at_a) = {
+        let q = now.query();
+        let wires = q.get::<ew_derive::WireRecordSet>(());
+        let r = (wires.iter()).find(|r| r.number.as_deref() == Some("104.5"));
+        r.and_then(|r| r.ends[0].hand_at).expect("wire 104.5")
+    };
+    let path = if at_a {
+        "overrides.end_a"
+    } else {
+        "overrides.end_b"
+    };
+    let edit = json!({"kind": "connection", "targets": [wire.to_string()], "path": path, "value": {"marker": "none"}});
+    common::run_cmd(&mut now, "fields.set", edit);
+    let rework = now
+        .rework(&ReworkBase::File(archive_of(&dir)))
+        .expect("the archive opens");
+    let (_, rows) = now.rework_texts(&rework, Some("en-GB"));
+    let row = rows
+        .iter()
+        .find(|r| r.get(1).map(String::as_str) == Some("104.5"))
+        .expect("wire row")
+        .join(" | ");
+    assert!(
+        row.contains("and the marker at the moved end stay;") && row.contains("→ —"),
+        "{row}"
+    );
+}
+
+/// A number that moved to another wire says nothing of which wire is which (doc 13 §3.5): wires are paired by their
+/// connections and their ends. Renumber wires…, a neighbour's number typed, two numbers swapped and one number on two
+/// wires (a paste's) each move a number between the two wires at -102Q1:14: 102.8 (to -102E1:X1) and one more, drawn
+/// to a spare pin.
+#[test]
+fn a_number_moved_to_another_wire_pairs_no_other_wires() {
+    use ReworkAction::{Add, MoveEnd, Pull};
+    let sample = common::sample();
+    let w8 = wire(&sample, "102.8");
+    let q = sample.query();
+    let pin = |tag: &str, pin: &str| cp(&q, device(&sample, tag), pin);
+    let (door, clamp) = (pin("-102E1", "X1"), pin("-102Q1", "14"));
+    // Pins nothing is wired to, so no case joins two potentials.
+    let (spare, lamp, coil) = (
+        pin("-104A1-A1", "1"),
+        pin("-104A1-A1", "3"),
+        pin("-104A1-A1", "4"),
+    );
+    let number = |n: &str| NumberSpec::Frozen(Ident::from_input(n).expect("a number"));
+    let id = |i: u128| Id::from_uuid(Uuid::from_u128(0x019b_76da_ffff_7000_8000_0000_0000_0030 + i));
+    let other: Id<Connection> = id(0);
+    // The sample with each wire of `drawn` from -102Q1:14, drawn like 102.8 under its number, then `edit` made to each
+    // connection (`false` takes it out).
+    let wired = |drawn: &[(Id<Connection>, &Endpoint, &str)], edit: &dyn Fn(&mut Connection) -> bool| {
+        let (project, mut records, lib) = common::sample_records();
+        let like = records.iter().find_map(|r| match r {
+            Record::Connection(c) if c.id == w8 => Some(c.clone()),
+            _ => None,
+        });
+        for (id, to, n) in drawn {
+            let mut c = like.clone().expect("102.8");
+            (c.id, c.a, c.b, c.number) = (*id, clamp.clone(), (*to).clone(), number(n));
+            c.route.clear();
+            records.push(Record::Connection(c));
+        }
+        // Without ways in the cabinet no length says a moved wire is too short.
+        records.retain_mut(|r| match r {
+            Record::Connection(c) => edit(c),
+            Record::CommittedRoute(_) => false,
+            _ => true,
+        });
+        common::session_of(project, records, lib)
+    };
+    // The connection with `from` as one end goes to `to` there.
+    let moved = |c: &mut Connection, from: &Endpoint, to: &Endpoint| {
+        let end = if c.a == *from { &mut c.a } else { &mut c.b };
+        assert_eq!(end, from);
+        *end = to.clone();
+        c.route.clear();
+    };
+    let neighbour = (other, &spare, "102.70");
+    let before = wired(&[neighbour], &|_| true);
+    let twice = wired(&[(other, &spare, "N1")], &|c| {
+        if c.id == w8 {
+            c.number = number("N1");
+        }
+        true
+    });
+    let cases = [
+        (
+            "Renumber wires… after an end moved and a wire was added",
+            &before,
+            wired(&[neighbour, (id(1), &lamp, "102.8")], &|c| {
+                if c.id == w8 {
+                    moved(c, &door, &coil);
+                    c.number = number("102.90");
+                }
+                true
+            }),
+            [(MoveEnd, "102.90"), (Add, "102.8")],
+        ),
+        (
+            "the pulled neighbour's number typed",
+            &before,
+            wired(&[neighbour], &|c| {
+                if c.id == w8 {
+                    moved(c, &door, &coil);
+                    c.number = number("102.70");
+                }
+                c.id != other
+            }),
+            [(Pull, "102.70"), (MoveEnd, "102.70")],
+        ),
+        (
+            "two numbers swapped, each with an end moved",
+            &before,
+            wired(&[neighbour], &|c| {
+                if c.id == w8 {
+                    moved(c, &door, &coil);
+                    c.number = number("102.70");
+                } else if c.id == other {
+                    moved(c, &spare, &lamp);
+                    c.number = number("102.8");
+                }
+                true
+            }),
+            [(MoveEnd, "102.70"), (MoveEnd, "102.8")],
+        ),
+        (
+            "one number on two wires",
+            &twice,
+            wired(&[(id(1), &lamp, "N1")], &|c| {
+                if c.id == w8 {
+                    moved(c, &door, &coil);
+                    c.number = number("N2");
+                }
+                true
+            }),
+            [(MoveEnd, "N1"), (MoveEnd, "N2")],
+        ),
+    ];
+    for (what, before, now, expected) in cases {
+        let numbers: Vec<&str> = expected.iter().map(|(_, n)| *n).collect();
+        let mut rows: Vec<(ReworkAction, String)> = ew_derive::rework(&before.query(), &now.query())
+            .into_iter()
+            .filter_map(|item| match item.subject {
+                ReworkSubject::Wire(w) => w.number.clone().map(|n| (item.action, n)),
+                _ => None,
+            })
+            .filter(|(_, n)| numbers.contains(&n.as_str()))
+            .collect();
+        let mut expected = expected.map(|(a, n)| (a, n.to_owned())).to_vec();
+        rows.sort_by(|a, b| (&a.1, a.0).cmp(&(&b.1, b.0)));
+        expected.sort_by(|a, b| (&a.1, a.0).cmp(&(&b.1, b.0)));
+        assert_eq!(rows, expected, "{what}");
+    }
 }

@@ -778,12 +778,22 @@ pub fn rework_change(change: &ReworkChange) -> Text {
                 None => text!("rework-change-end", m.from.clone(), m.to.clone()),
             };
             // What goes along with the end as it is: its ferrule or lug, its marker.
+            // Where the marker at the end that stays is another or gone, the row says which marker stays.
             let keeps = match (m.made.as_ref().map(end_made), m.marker) {
+                (Some(made), true) if m.stays_remarked => Some(text!("rework-change-keeps-both-moved", made)),
                 (Some(made), true) => Some(text!("rework-change-keeps-both", made)),
                 (Some(made), false) => Some(text!("rework-change-keeps-made", made)),
+                (None, true) if m.stays_remarked => Some(text!("rework-change-keeps-marker-moved")),
                 (None, true) => Some(text!("rework-change-keeps-marker")),
                 (None, false) => None,
             };
+            let keeps = keeps.map(|keeps| {
+                if m.marker && m.stays_remarked && m.stays_marked {
+                    text!("rework-change-keeps-other-marker-new", keeps)
+                } else {
+                    keeps
+                }
+            });
             match keeps {
                 Some(keeps) => text!("rework-change-end-keeps", end, keeps),
                 None => end,

@@ -487,6 +487,10 @@ pub struct MovedEnd {
     pub made: Option<EndMade>,
     /// Whether it keeps its marker: it is marked, and its marker says what it said.
     pub marker: bool,
+    /// Whether the marker of the end that stays does not say what it said (destination marking names the far end).
+    pub stays_remarked: bool,
+    /// Whether the end that stays is marked now; a remarked end that is not has lost its marker.
+    pub stays_marked: bool,
     /// Whether the wire is replaced (a Replace row): a new wire is cut, both its ends made and marked anew, and then
     /// `stays`, `made` and `marker` say nothing.
     pub anew: bool,
@@ -1971,6 +1975,8 @@ fn changes(s: &Pair, b: &WireRecord, a: &WireRecord) -> (Vec<ReworkChange>, Vec<
             stays: same(other_b, other_a).then(|| end_label(now, a, other_a, s.now.name)),
             made: (keeps && same_made(eb, ea)).then(|| made(now, s.now.numbers, ea, size(a))),
             marker: !lines(ea).is_empty() && lines(eb) == lines(ea),
+            stays_remarked: same(other_b, other_a) && lines(&a.ends[oa]) != lines(&b.ends[ob]),
+            stays_marked: !lines(&a.ends[oa]).is_empty(),
             anew: false,
         }));
     }
