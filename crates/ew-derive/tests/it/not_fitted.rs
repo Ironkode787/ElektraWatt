@@ -10,11 +10,11 @@
 use std::collections::BTreeMap;
 
 use crate::common;
-use crate::rework_parts::work_on;
 use crate::rework_cabinet::{
     DOOR, ENCLOSURE, F1, F2, F3, FN, HEATER, HOME, LAMP, P_BREAKER, P_LAMP, P_TERMINAL, PLAIN, PLATE, RAIL,
     RAIL_2, SPACE, STRIP, T, cabinet, face, place, pose, rail, tag, take_out,
 };
+use crate::rework_parts::work_on;
 
 use common::{Fx, LIBRARY, id, uid};
 use ew_derive::layout::{
