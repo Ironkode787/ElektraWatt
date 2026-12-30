@@ -43,7 +43,7 @@ struct Lay<'a> {
 fn under_block(name: &Ident, old: &Ident) -> bool {
     let name = name.as_str();
     name.match_indices(':')
-        .any(|(at, _)| same_name(&name[at + 1..], old.as_str()))
+        .any(|(at, _)| at > 0 && same_name(&name[at + 1..], old.as_str()))
 }
 
 /// The one piece of a part beside its marks.
@@ -191,9 +191,7 @@ impl Lay<'_> {
     /// Rule 4: which held pin, or which point of an unnamed held piece, each pin of the file is.
     fn find_pins(&mut self) {
         let same = |a: &Ident, b: &Ident| same_name(a.as_str(), b.as_str());
-        // (a) The pin of its name: of the piece its own is paired with first; then the pin of its index, where the file
-        // puts a terminal block in front of the name it has or the one the part took there; then of its name wherever
-        // it stands.
+        // (a) The pin of its name: of the piece its own is paired with first, then wherever it stands.
         for (k, n) in self.pairs() {
             for i in self.of_piece(n) {
                 let name = self.pins[i].data.designation.clone();
@@ -202,16 +200,23 @@ impl Lay<'_> {
                 self.pins[i].held = at.and_then(|(p, _)| *p);
             }
         }
-        for i in 0..self.pins.len() {
-            let (idx, name) = (self.pins[i].data.idx, &self.pins[i].data.designation);
-            let had = self.held.cp_pattern.iter().find(|c| c.idx == idx);
-            if self.pins[i].held.is_none()
-                && self.free(idx)
-                && had.is_some_and(|c| {
-                    under_block(name, &c.designation) || self.taken_at(idx).any(|old| under_block(name, old))
-                })
-            {
-                self.pins[i].held = Some(idx);
+        // Where no free pin has the very name, one of a paired piece is the pin of its index, this piece's or no
+        // piece's, under the name it has or was taken under with a terminal block in front.
+        for (k, n) in self.pairs() {
+            for i in self.of_piece(n) {
+                let (idx, name) = (self.pins[i].data.idx, &self.pins[i].data.designation);
+                let had = self.held.cp_pattern.iter().find(|c| c.idx == idx);
+                if self.pins[i].held.is_none()
+                    && self.free(idx)
+                    && (self.ours[k].has(idx) || !self.ours.iter().any(|p| p.has(idx)))
+                    && !(self.held.cp_pattern.iter()).any(|c| self.free(c.idx) && same(&c.designation, name))
+                    && had.is_some_and(|c| {
+                        under_block(name, &c.designation)
+                            || self.taken_at(idx).any(|old| under_block(name, old))
+                    })
+                {
+                    self.pins[i].held = Some(idx);
+                }
             }
         }
         for i in 0..self.pins.len() {

@@ -302,6 +302,22 @@ fn rule_4_a_file_s_pin_is_a_held_pin() {
         let each: Vec<u16> = (0..).take(pins).collect();
         assert_eq!(indices, each, "{then:?}: the held pins keep their indices");
     }
+    // The name wherever it stands comes before a block in front: a wired pin stays on its terminal.
+    let swapped = lay(
+        &from_file(&["no 1 2", "no A:1 A:2"], ""),
+        &part(&["no A:1 2", "no 1 A:2"], ""),
+        Word::File,
+        &[used(0, Some(0), 0, "1"), used(1, Some(2), 0, "A:1")],
+        &defs,
+    );
+    assert_eq!(said(swapped.part()), ["no 1 2", "no A:1 A:2"]);
+    // A piece that pairs with none takes no index of another.
+    let other = becomes(
+        &from_file(&["nc 1 2"], ""),
+        &part(&["no X1:1 X1:2"], ""),
+        &["no X1:1 X1:2"],
+    );
+    assert!(other.part().cp_pattern.iter().map(|c| c.idx).eq(2..4));
 }
 
 /// Rule 5: a person's piece stays whole, with a line where the file reads it otherwise.
