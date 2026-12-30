@@ -662,6 +662,7 @@ parts-set-save = Save { $p0 } to My parts
 parts-set-as-it-will-be = as it will be · { $p0 }
 parts-set-ready-for = { $p0 } · Ready for
 parts-set-refused-line = { $p0 } cannot be imported: { $p1 }
+parts-set-cannot-import = Cannot be imported: { $p0 }
 parts-set-same-line = { $p0 }, is the same as the part you have. Nothing is saved for this row.
 parts-set-changed-line = { $p0 }, changes: { $p1 }.
 parts-set-like-unused = Based on is not used, because the part already exists

@@ -644,6 +644,7 @@ parts-set-save = { $p0 } opslaan in Mijn artikelen
 parts-set-as-it-will-be = zoals het wordt · { $p0 }
 parts-set-ready-for = { $p0 } · Klaar voor
 parts-set-refused-line = { $p0 } kan niet worden geïmporteerd: { $p1 }
+parts-set-cannot-import = Kan niet worden geïmporteerd: { $p0 }
 parts-set-same-line = { $p0 }, is hetzelfde als het artikel dat u hebt. Voor deze rij wordt niets opgeslagen.
 parts-set-changed-line = { $p0 }, wijzigt: { $p1 }.
 parts-set-like-unused = Gebaseerd op wordt niet gebruikt, omdat het artikel al bestaat

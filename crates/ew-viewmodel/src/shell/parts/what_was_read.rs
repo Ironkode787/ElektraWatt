@@ -317,12 +317,31 @@ fn one_line(said: &[&Sentence]) -> String {
 /// What several rows or files say alike, once: how many and which, at most [`NAMED`] of them by name.
 fn for_several(said: &[&Sentence], chosen: Option<usize>) -> String {
     let mut seen = BTreeSet::new();
-    let names: Vec<&str> = (said.iter())
+    let entries: Vec<(&str, &str)> = (said.iter())
         .filter(|s| seen.insert((s.row, s.name.as_str())))
-        .map(|s| s.name.as_str())
+        .map(|s| (s.subject.as_str(), s.name.as_str()))
+        .collect();
+    // When two rows share one part number (repeats or conflicts from several files), show each row's subject so its
+    // file is not lost.
+    let mut unique = BTreeSet::new();
+    let dup_name = entries.iter().any(|(_, name)| !unique.insert(*name));
+    let names: Vec<&str> = entries
+        .iter()
+        .map(|&(subject, name)| {
+            if dup_name && !subject.is_empty() {
+                subject
+            } else {
+                name
+            }
+        })
         .collect();
     let n = names.len().to_string();
-    let shown = names[..names.len().min(NAMED)].join(", ");
+    let sep = if names.iter().take(NAMED).any(|n| n.contains(", ")) {
+        "; "
+    } else {
+        ", "
+    };
+    let shown = names[..names.len().min(NAMED)].join(sep);
     let list = match names.len().saturating_sub(NAMED) {
         0 => shown,
         more => strings::format(key!("parts-set-and-more"), &[&shown, &more.to_string()]),
@@ -343,7 +362,7 @@ fn for_several(said: &[&Sentence], chosen: Option<usize>) -> String {
         },
         Kind::Refused => format!(
             "{} {}",
-            whole(&one_line(&[first])),
+            whole(&strings::format(key!("parts-set-cannot-import"), &[&first.words])),
             holds(key!("parts-set-holds-for"))
         ),
         Kind::Alone | Kind::Note | Kind::LeftOut | Kind::LikeUnused => {

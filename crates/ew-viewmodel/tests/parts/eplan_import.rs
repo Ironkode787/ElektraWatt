@@ -489,6 +489,67 @@ fn what_was_read_of_one_file_says_a_note_of_two_parts_once() {
     s.shutdown();
 }
 
+/// When two files conflict on or repeat the same part number, collapsing keeps each file's name instead of dropping
+/// the second file, and a collapsed refusal does not name only the first row as its subject.
+#[test]
+fn collapsed_refusals_and_repeats_keep_each_file_name() {
+    let tmp = Tmp::new("eplan-collapsed-files");
+    let mut s = on_sample(&tmp);
+    let file = |name: &str, bytes: &[u8]| {
+        let path = tmp.0.join(name);
+        std::fs::write(&path, bytes).unwrap();
+        path
+    };
+    let a = file("a.edz", &edz_of("K-1", "Contactor", MANUAL));
+    let c1 = file("c1.edz", &edz_of("K-1", "Other 1", MANUAL));
+    let c2 = file("c2.edz", &edz_of("K-1", "Other 2", MANUAL));
+    let r1 = file("r1.edz", &edz_of("K-1", "Contactor", MANUAL));
+    let r2 = file("r2.edz", &edz_of("K-1", "Contactor", MANUAL));
+    done(
+        &mut s,
+        "parts.import",
+        json!({"paths": [a, c1, c2, r1, r2], "terms": true}),
+    );
+    s.wait_jobs();
+    let lines = read_lines(&s);
+    assert_eq!(
+        lines[0],
+        "Cannot be imported: it has the same manufacturer and number as the one in a.edz, but other values. \
+         This holds for 2 parts: c1.edz, K-1; c2.edz, K-1."
+    );
+    assert!(
+        lines
+            .iter()
+            .any(|l| l == "2 parts repeat a part read before: r1.edz, K-1; r2.edz, K-1. Each is saved once."),
+        "{lines:#?}"
+    );
+    assert!(strings::set_locale("nl"));
+    let lines = read_lines(&s);
+    assert_eq!(
+        lines[0],
+        "Kan niet worden geïmporteerd: dezelfde fabrikant en hetzelfde nummer staan in a.edz, met andere waarden. \
+         Dit geldt voor 2 artikelen: c1.edz, K-1; c2.edz, K-1."
+    );
+    assert!(strings::set_locale("en"));
+
+    done(&mut s, "parts.discard", json!({}));
+    let csv = file(
+        "missing.csv",
+        b"Maker;Part number;Description\nACME;;First\nACME;;Second\n",
+    );
+    done(&mut s, "parts.import", json!({"path": csv.to_string_lossy()}));
+    s.wait_jobs();
+    let lines = read_lines(&s);
+    assert_eq!(
+        lines,
+        [
+            "Cannot be imported: it has no part number. Enter one in the file and read it again, or leave the row out. \
+             This holds for 2 parts: Row 2, Row 3."
+        ]
+    );
+    s.shutdown();
+}
+
 /// A parts file that cannot be read ends its read in the banner with the words that name it, and no set stands in Parts:
 /// the read's end comes after the step that started it, so the window shows its failure there.
 #[test]
