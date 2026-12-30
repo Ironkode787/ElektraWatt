@@ -6,6 +6,7 @@
 //! [`KEPT`] drawn pages are kept. A file or a page that cannot be drawn says so and nothing else.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use ew_api::ew_jobs::{Job, JobCtl, JobEnd, JobOptions, Waker};
 use ew_api::{AssetFormat, PagePixels};
@@ -22,6 +23,10 @@ pub const KEPT: usize = 8;
 const STEPS: [u16; 15] = [
     25, 33, 50, 67, 75, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400,
 ];
+
+/// The openings so far. The window knows a new one by its number ([`Reader::opening`]) and keeps what it remembers of a
+/// document under it, so no number comes twice, closed in between or not.
+static OPENINGS: AtomicU64 = AtomicU64::new(0);
 
 /// How large the pages show.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -273,7 +278,8 @@ impl Area<State> {
 
     /// Opens a document in the reader, in place of one already open.
     pub(super) fn open_reader(&mut self, title: String, kind: String, format: AssetFormat, bytes: Arc<[u8]>) {
-        let opening = self.reader().map_or(1, |r| r.opening + 1);
+        // From 1: the view starts at 0, which is no opening.
+        let opening = OPENINGS.fetch_add(1, Ordering::Relaxed) + 1;
         let beneath = self.beneath();
         self.state_mut().reader = Some(Box::new(Reader {
             title,

@@ -465,6 +465,43 @@ fn a_field_in_use_has_escape_and_the_page_keys_before_the_document() {
     h.state_mut().shell_mut().shutdown();
 }
 
+/// Closed partway down page 1, then opened again, itself or another of its page size: every opening starts at the top of
+/// page 1 and is drawn, at the zoom it first opened with.
+#[test]
+fn a_document_opened_again_starts_at_the_top_of_page_1_and_is_drawn() {
+    let tmp = Tmp::new();
+    let mut h = reading(&tmp, "four.pdf", &ew_testdir::blank_pdf(4), 1.0);
+    let other = tmp.path("three.pdf");
+    std::fs::write(&other, ew_testdir::blank_pdf(3)).expect("written");
+    dispatch(&mut h, "parts.document_add", json!({"path": other}));
+    after(&mut h);
+    let (top, first) = (sheets(&h)[0].top(), shown(&h));
+    for document in [1, 2] {
+        h.hover_at(egui::pos2(1400.0, 600.0));
+        h.event(egui::Event::MouseWheel {
+            unit: MouseWheelUnit::Point,
+            delta: Vec2::new(0.0, -200.0),
+            phase: TouchPhase::Move,
+            source: MouseWheelSource::Wheel,
+            modifiers: Modifiers::NONE,
+        });
+        for _ in 0..40 {
+            h.step();
+        }
+        after(&mut h);
+        assert!(sheets(&h)[0].top() < top - 100.0);
+        h.key_press(egui::Key::Escape);
+        settle(&mut h);
+        assert_eq!(on_page(&h), None);
+        dispatch(&mut h, "part.document_open", json!({"document": document}));
+        after(&mut h);
+        assert_eq!(on_page(&h), Some(0), "document {document}");
+        assert_eq!(shown(&h), first, "document {document}");
+        assert!((sheets(&h)[0].top() - top).abs() < 1.0, "document {document}");
+    }
+    h.state_mut().shell_mut().shutdown();
+}
+
 /// Typing a page number and pressing Enter in the same frame jumps to that page instead of reading the previous
 /// frame's buffered text.
 #[test]
