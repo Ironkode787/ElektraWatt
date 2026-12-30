@@ -44,12 +44,14 @@ enum Step {
     OwnAway,
     /// The first block is set to Type not known yet.
     Unknown,
+    /// The relay's part is taken off.
+    OwnOff,
 }
 
 /// A way the drawn contacts are wired (each by its place in [`Row::drawn`]), and what the step says then.
 type Way = (&'static [usize], &'static [&'static str]);
 
-/// A row: the relay K-13 with `relay` and the blocks `blocks`, the contacts `drawn` (by the first pin they print),
+/// A row: the relay K-13 with `relay` (empty: drawn without a part) and the blocks `blocks`, the contacts `drawn` (by the first pin they print),
 /// the change of `changed` to `new`, and what stays.
 #[derive(Clone, Copy)]
 struct Row {
@@ -75,6 +77,8 @@ struct Row {
 
 /// The ways a part is chosen, and the ways a part is corrected.
 const CHOOSE: &[Route] = &[Route::Replace, Route::ReplaceEverywhere, Route::FieldsSet];
+/// The ways a relay without a part of its own gets one.
+const FIRST: &[Route] = &[Route::Replace, Route::FieldsSet];
 const EDIT: &[Route] = &[Route::Save, Route::Update];
 
 /// The relay with its NO 13-14 and the block BLK-OLD of the same, numbered on to 23-24 and drawn, under another block.
@@ -97,15 +101,19 @@ const ROW: Row = Row {
 const AT_13_14: &str = "pins 13 and 14 are named 33 and 34 on";
 const AT_23_24: &str =
     "pins 23 and 24 are named 33 and 34 on {tag} because 23 and 24 are already in use there";
+const FREE_ON_23: &str =
+    "pins 13 and 14 are named 23 and 24 on {tag} because 13 and 14 are already in use there";
 
 /// A row's project: the contacts drawn are placed, and wired as `wired` says.
 fn numbered_block(row: &Row, wired: &[usize]) -> (Session, Id<Device>) {
     let (mut s, k) = drawn();
-    relay_part(&mut s, "K-13", row.relay);
     for (number, contacts) in BLOCKS.iter().zip(row.blocks) {
         own_part(&mut s, number, contacts);
     }
-    choose(&mut s, k, "K-13");
+    if !row.relay.is_empty() {
+        relay_part(&mut s, "K-13", row.relay);
+        choose(&mut s, k, "K-13");
+    }
     for (number, _) in BLOCKS.iter().zip(row.blocks) {
         let add = pick(&s, &[k], AssignMode::Append, number);
         run(&mut s, &add);
@@ -131,14 +139,14 @@ fn uses(s: &Session, k: Id<Device>) -> Vec<PartUse> {
     uses
 }
 
-/// The part use of `k` that `changed` names.
-fn changed_use(s: &Session, k: Id<Device>, changed: Changed) -> PartUse {
-    let at = match changed {
-        Changed::Own => 0,
-        Changed::First => 1,
-        Changed::Second => 2,
-    };
-    uses(s, k).swap_remove(at)
+/// The part use of `k` that `changed` names; none for the own part of a relay that has none.
+fn changed_use(s: &Session, k: Id<Device>, changed: Changed) -> Option<PartUse> {
+    let blocks = || uses(s, k).into_iter().filter(|u| u.added.is_some());
+    match changed {
+        Changed::Own => uses(s, k).into_iter().find(|u| u.added.is_none()),
+        Changed::First => blocks().next(),
+        Changed::Second => blocks().nth(1),
+    }
 }
 
 /// The steps a row takes before its change.
@@ -150,10 +158,19 @@ fn take_steps(s: &mut Session, k: Id<Device>, steps: &[Step]) {
                 choose(s, k, "K-53");
             }
             Step::Unknown => {
-                let block = changed_use(s, k, Changed::First);
+                let block = changed_use(s, k, Changed::First).expect("a block");
                 let unknown = json!({"devices": [k.to_string()], "description": "A block", "mode": "replace",
                     "from": block.part.copy.to_string(), "added": block.added});
                 said_by(s, &command("part.placeholder", unknown));
+            }
+            Step::OwnOff => {
+                let blocks: Vec<Value> = (uses(s, k).iter())
+                    .filter(|u| u.added.is_some())
+                    .map(|u| json!({"part": {"copy": u.part.copy.to_string()}, "qty": "1", "added": u.added}))
+                    .collect();
+                let set =
+                    json!({"kind": "device", "targets": [k.to_string()], "path": "parts", "value": blocks});
+                said_by(s, &command("fields.set", set));
             }
         }
     }
@@ -164,7 +181,7 @@ fn take_steps(s: &mut Session, k: Id<Device>, steps: &[Step]) {
 fn choose_new(
     s: &mut Session,
     k: Id<Device>,
-    use_: &PartUse,
+    use_: Option<&PartUse>,
     row: &Row,
     route: Route,
 ) -> (Vec<String>, Option<String>) {
@@ -175,14 +192,12 @@ fn choose_new(
         own_part(s, "BLK-NEW", row.new);
         "BLK-NEW"
     };
-    let from = use_.part.copy.as_uuid();
+    let added = use_.and_then(|u| u.added);
+    let from = || use_.expect("a part to replace").part.copy.as_uuid();
     let mode = match route {
-        Route::ReplaceEverywhere => AssignMode::ReplaceEverywhere { from },
+        Route::ReplaceEverywhere => AssignMode::ReplaceEverywhere { from: from() },
         _ if row.changed == Changed::Own => AssignMode::Own,
-        _ => AssignMode::Replace {
-            from,
-            added: use_.added,
-        },
+        _ => AssignMode::Replace { from: from(), added },
     };
     let target = PartTarget::Devices {
         devices: vec![k.as_uuid()],
@@ -201,9 +216,9 @@ fn choose_new(
     let cmd = match route {
         Route::FieldsSet => {
             let new = part_copy(s, number);
-            let value: Vec<Value> = (uses(s, k).iter())
+            let mut value: Vec<Value> = (uses(s, k).iter())
                 .map(|u| {
-                    let copy = if u.added == use_.added {
+                    let copy = if u.added == added {
                         new
                     } else {
                         u.part.copy.as_uuid()
@@ -215,6 +230,9 @@ fn choose_new(
                     v
                 })
                 .collect();
+            if use_.is_none() {
+                value.insert(0, json!({"part": {"copy": new.to_string()}, "qty": "1"}));
+            }
             command(
                 "fields.set",
                 json!({"kind": "device", "targets": [k.to_string()], "path": "parts", "value": value}),
@@ -392,6 +410,40 @@ fn a_block_numbered_on_is_the_pins_it_prints_under_another() {
             after: (&["23-24"], "53-54"),
             ..ROW
         },
+        // The relay's first part of its own, after its block: the drawn contact stays, the free one is numbered on.
+        Row {
+            case: 3,
+            relay: &[],
+            drawn: &["13"],
+            changed: Changed::Own,
+            new: &[N13],
+            routes: FIRST,
+            after: (&["13-14"], "23-24"),
+            ways: &[(&[], &[FREE_ON_23]), (&[0], &[FREE_ON_23])],
+            ..ROW
+        },
+        Row {
+            case: 18,
+            relay: &[],
+            drawn: &["13"],
+            changed: Changed::Own,
+            new: &[N13, N23],
+            routes: FIRST,
+            after: (&["13-14"], "23-24 33-34"),
+            ways: &[(&[], &[AT_13_14]), (&[0], &[AT_13_14])],
+            ..ROW
+        },
+        // The relay's part taken off, then one whose 23-24 meets the block's number.
+        Row {
+            case: 3,
+            steps: &[Step::OwnOff],
+            changed: Changed::Own,
+            new: &[N13, N23],
+            routes: FIRST,
+            after: (&["33-34"], "13-14 23-24"),
+            ways: &[(&[], &[AT_23_24]), (&[0], &[AT_23_24])],
+            ..ROW
+        },
         // A contact left by Type not known yet takes the pins of the part chosen for it.
         Row {
             case: 14,
@@ -491,7 +543,7 @@ fn a_block_numbered_on_is_the_pins_it_prints_under_another() {
             );
             let tag = s.device_tag(k.as_uuid()).expect("a tag");
             let (said, odd) = if matches!(route, Route::Save | Route::Update) {
-                let (said, listed) = correct(&mut s, &use_, row, route);
+                let (said, listed) = correct(&mut s, use_.as_ref().expect("a part to correct"), row, route);
                 let mut listed: Vec<(&str, &str)> = listed
                     .iter()
                     .map(|(was, is)| (was.as_str(), is.as_str()))
@@ -500,7 +552,7 @@ fn a_block_numbered_on_is_the_pins_it_prints_under_another() {
                 let odd = (listed != row.lists).then(|| format!("What changes lists {listed:?}"));
                 (said, odd)
             } else {
-                choose_new(&mut s, k, &use_, row, route)
+                choose_new(&mut s, k, use_.as_ref(), row, route)
             };
             wrong.extend(odd.map(|odd| format!("{at}: {odd}")));
             let said: Vec<String> = (said.into_iter())

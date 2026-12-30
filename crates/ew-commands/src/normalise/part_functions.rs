@@ -104,6 +104,13 @@ impl Normaliser for PartFunctions {
             };
             changed |= drop_left_added(tx, &before, &dev)?;
             changed |= keep_box_pin_names(tx, &before, &dev)?;
+            // A use that joined, left or changed its part, the first own part included: the pins are named at the end.
+            let uses = |d: &Device| -> BTreeSet<(Option<u16>, Id<Part>)> {
+                d.parts.iter().map(|u| (u.added, u.part.copy)).collect()
+            };
+            if uses(&before) != uses(&dev) {
+                named.insert(dev.id);
+            }
             // Per group of part uses: the device's own ones, and each added part by its number.
             let groups: BTreeSet<Option<u16>> = before.parts.iter().map(|u| u.added).collect();
             for group in groups {
@@ -114,9 +121,6 @@ impl Normaliser for PartFunctions {
                         .collect()
                 };
                 let (was, now) = (copies(&before), copies(&dev));
-                if was != now {
-                    named.insert(dev.id);
-                }
                 let (left, joined): (Vec<_>, Vec<_>) = (
                     was.difference(&now).copied().collect(),
                     now.difference(&was).copied().collect(),
