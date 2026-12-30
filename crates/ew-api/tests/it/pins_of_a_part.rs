@@ -2835,6 +2835,30 @@ fn remove_part_refuses_and_type_not_known_yet_keeps_wired_contacts_of_a_block() 
     assert_eq!(contacts_of(&s, k), ["", "14", "13-14 93-94"]);
 }
 
+/// A wire on a contact left over is at no piece of the part: Save in Parts takes away the free contact 13-14, whose
+/// function has the same definition.
+#[test]
+fn save_in_parts_takes_a_free_contact_away_beside_a_wired_contact_left_over() {
+    let row = Row {
+        case: 0,
+        old: &[(NO, &["13", "14"]), (NO, &["23", "24"])],
+        shown: &[(1, true)],
+        new: &[],
+        by: &[],
+    };
+    let (mut s, k) = shown_relay(&row, On::Own);
+    relay_part(&mut s, "K-1NO", &[(NO, &["13", "14"])]);
+    let replace = pick(&s, &[k], AssignMode::Own, "K-1NO");
+    run(&mut s, &replace);
+    assert_eq!(contacts_of(&s, k), ["23-24", "24", "13-14"]);
+    let mut sheet = s.part_draft(part_copy(&s, "K-1NO")).expect("its sheet");
+    sheet.remove_piece(1);
+    let plan = s.part_edit_plan(&sheet).expect("a plan");
+    assert!(plan.stays.is_empty(), "{:?}", plan.stays);
+    run(&mut s, &plan.command);
+    assert_eq!(contacts_of(&s, k), ["23-24", "24", ""]);
+}
+
 /// A wired contact left over without a piece (`by_program` pin names `23-24`) keeps the pins it prints, never stripped
 /// back to the part's `14`: a 1-NO part (`13-14` only) has no contact for it and is greyed out with
 /// `Contact { pins: "23-24" }`, while a 2-NO part (`13-14`, `23-24`) stands, both for the device's own part and for an

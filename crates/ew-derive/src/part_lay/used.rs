@@ -23,7 +23,8 @@ pub struct UsedPin {
 }
 
 /// The pins of part copy `held` that a device of the project has something attached to: a wire or a tube, a potential,
-/// a medium, a bond or a channel; in the devices' and the functions' order.
+/// a medium, a bond or a channel; in the devices' and the functions' order. A contact left over prints pins of no piece
+/// ([`crate::left_over`]), and a piece is one function's ([`crate::formers`]).
 pub fn used_pins(q: &Q, held: &LibCopy<Part>) -> Vec<UsedPin> {
     let ends = (q.connections().iter())
         .flat_map(|(_, c)| [&c.a, &c.b])
@@ -49,6 +50,12 @@ pub fn used_pins(q: &Q, held: &LibCopy<Part>) -> Vec<UsedPin> {
         }
         let mut functions: Vec<Id<Function>> = idx.functions_of_device(d).collect();
         functions.sort();
+        // The piece each function has, of whichever use of the part.
+        let has: BTreeMap<Id<Function>, usize> = (device.parts.iter())
+            .filter(|u| u.part.copy == held.id)
+            .flat_map(|u| crate::formers(q, d, u.added, held.id))
+            .map(|f| (f.f, f.was))
+            .collect();
         for f in functions {
             let Some(function) = q.functions().get(f) else {
                 continue;
@@ -56,7 +63,7 @@ pub fn used_pins(q: &Q, held: &LibCopy<Part>) -> Vec<UsedPin> {
             let at: Vec<u16> = (attached.range((f, 0)..=(f, u16::MAX)))
                 .map(|(_, i)| *i)
                 .collect();
-            if at.is_empty() {
+            if at.is_empty() || crate::left_over(function) {
                 continue;
             }
             let uses = (device.parts.iter())
@@ -74,7 +81,7 @@ pub fn used_pins(q: &Q, held: &LibCopy<Part>) -> Vec<UsedPin> {
             if follows.as_ref().is_some_and(|(copy, _, _)| *copy != held.id) {
                 continue;
             }
-            let piece = follows.map(|(_, _, n)| n);
+            let piece = has.get(&f).copied();
             let cps = q.get::<crate::FunctionCps>(f);
             for end in at {
                 let Some(cp) = cps.iter().find(|c| c.idx == end) else {
