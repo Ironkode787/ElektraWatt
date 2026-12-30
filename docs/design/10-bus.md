@@ -183,14 +183,17 @@ present only on a connector or device with a termination switch (FR-BUS-004).
    whose `ExternalRef` names the master; failing that, from the end with the smallest (`order_hint` position, ID).
 
 **Termination (EW-BUS-004).** At each end, the termination state of the nearest terminating element (connector port
-or device port with a switch) must be On, and every other terminating element on the segment must be Off. The check
-reads the bus as built: a line that is not laid (§2.7) is not there, so the port before it is an end, a port that such
-lines cut off from every other is in no segment, and a device that is not fitted has no switch. An
+or device port with a switch) must be On, and every other terminating element on the segment must be Off. An
 external end whose state is unknown gives one info (FR-BUS-016). In the running example the segment is external end
 (JE-N1000-03, master) · -3W1 · -3X1 (On) · -201U1:DP, the order of FR-BUS-003 and [03](03-domain-model.md) §14. It
 gives no error and one info. Setting -3X1 Off gives an error, and its rendered
 text changes from "Switch to "ON"" to "Switch to "OFF"" because the text is a property arrangement over
 `termination` (FR-BUS-004).
+
+**As built.** Check project's segment rules (EW-BUS-004, -006, -010) read the bus as built (`built_bus_segments`): a
+line that is not laid (§2.7) is not there, so the port before it is an end and no length, branch or net reaches beyond
+it, a port that such lines cut off from every other is in no segment, and a device that is not fitted has no switch and
+counts as no station.
 
 **Addresses.**
 - `AddrValue::Tbd` renders "TBD", appears in the open-items list and blocks release (EW-BUS-001, FR-CHK-034). On a

@@ -756,8 +756,10 @@ fn bus_rules_skip_not_fitted_devices_and_cables() {
         v
     };
     assert_eq!(forms(&before), ["length", "stations"], "{before:#?}");
+    // Not fitted, the cable takes its length with it, and the first station, which it alone joins, is on no bus.
     fx.rec_mut(&us(0x1700))["state"] = json!("not_fitted");
-    assert_eq!(forms(&release(&fx.build(), "EW-BUS-006")), ["stations"]);
-    fx.rec_mut(&us(0x3000 + 32 * 0x10))["state"] = json!("not_fitted");
     assert!(release(&fx.build(), "EW-BUS-006").is_empty());
+    fx.rec_mut(&us(0x1700))["state"] = json!("used");
+    fx.rec_mut(&us(0x3000 + 32 * 0x10))["state"] = json!("not_fitted");
+    assert_eq!(forms(&release(&fx.build(), "EW-BUS-006")), ["length"]);
 }

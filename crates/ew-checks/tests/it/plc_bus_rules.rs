@@ -943,6 +943,95 @@ fn ew_bus_006_reports_a_branch_above_1_5_mbit_s() {
     }
 }
 
+/// Stations `-A1` to `-A<count>` of a 12 Mbit/s PROFIBUS line, each joined to the one before it, those from `second`
+/// on on logical net [`LNET2`]; `branch` joins one more to `-A2`. The lines into the stations `cabled` run on a cable
+/// of 60 m of their own. Station `n` is the device `station(n)`, its line's cable `station(n) + 4`.
+fn line_fx(count: u32, branch: bool, cabled: &[u32], second: u32) -> Fx {
+    let mut fx = Fx::base();
+    fx.fndef_with(
+        PORT_DEF,
+        PORT_SYM,
+        &[(0, "A", Value::Null), (1, "B", Value::Null)],
+        &json!([]),
+        &json!({"contact_kind": "bus_port"}),
+    );
+    fx.push(
+        json!({"$k": "logical_net", "id": us(LNET), "bus": "profibus_dp", "name": "DP", "rate": 12_000_000}),
+    );
+    fx.push(json!({"$k": "logical_net", "id": us(LNET2), "bus": "profibus_dp", "name": "DP2"}));
+    fx.push(json!({"$k": "physical_net", "id": us(PNET), "name": "DP", "medium": "copper"}));
+    for n in 1..=count + u32::from(branch) {
+        let lnet = if n < second { LNET } else { LNET2 };
+        port_device(&mut fx, station(n), n, "slave", Some(lnet));
+        if n == 1 {
+            continue;
+        }
+        let from = if n > count { 2 } else { n - 1 };
+        let mut kind = json!({"bus": {}});
+        if cabled.contains(&n) {
+            let cable = station(n) + 4;
+            fx.cable(cable, n);
+            fx.rec_mut(&us(cable))["cable"] = json!({"length": {"manual": 60_000_000_000_i64}});
+            kind = json!({"bus": {"cable": us(cable)}});
+        }
+        let (a, b) = (
+            Ep::Cp(station(from) + 1, u16::from(n <= count)),
+            Ep::Cp(station(n) + 1, 0),
+        );
+        fx.conn(station(n) + 2, P1, a, b, &json!({"kind": kind}));
+    }
+    fx
+}
+
+fn station(n: u32) -> u128 {
+    0x3000 + u128::from(n) * 0x10
+}
+
+/// EW-BUS-006 and EW-BUS-010 read the bus as built (doc 10 §3.8): what a cable or a station that is not fitted leaves
+/// out is no part of a segment's length, of its stations, of a branch or of its logical nets.
+#[test]
+fn ew_bus_006_and_010_read_the_bus_as_built() {
+    let cable = |n: u32| station(n) + 4;
+    // The case, its rule, the line as drawn and what is not fitted.
+    for (case, rule, mut fx, out) in [
+        (
+            "a length over a cable",
+            "EW-BUS-006",
+            line_fx(4, false, &[2, 3, 4], 9),
+            cable(3),
+        ),
+        (
+            "a branch to a station",
+            "EW-BUS-006",
+            line_fx(4, true, &[], 9),
+            station(5),
+        ),
+        (
+            "a branch on a cable",
+            "EW-BUS-006",
+            line_fx(4, true, &[5], 9),
+            cable(5),
+        ),
+        (
+            "33 stations, the first cable",
+            "EW-BUS-006",
+            line_fx(33, false, &[2], 34),
+            cable(2),
+        ),
+        (
+            "two nets tied by one cable",
+            "EW-BUS-010",
+            line_fx(4, false, &[3], 3),
+            cable(3),
+        ),
+    ] {
+        assert_eq!(found(&fx.build(), rule).len(), 1, "{case}, as drawn");
+        fx.rec_mut(&us(out))["state"] = json!("not_fitted");
+        let f = found(&fx.build(), rule);
+        assert!(f.is_empty(), "{case}, as built: {f:#?}");
+    }
+}
+
 /// EW-BUS-009: two ports mated without a cable have one connector type.
 #[test]
 fn ew_bus_009_reports_ports_mated_with_different_connectors() {

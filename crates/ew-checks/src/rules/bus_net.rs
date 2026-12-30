@@ -9,7 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::net::Ipv4Addr;
 
-use ew_derive::{BusSegments, NetMaster, NetMembersOf, Q, SegmentMember, part_confidence};
+use ew_derive::{NetMaster, NetMembersOf, Q, SegmentMember, part_confidence};
 use ew_ids::Id;
 use ew_schema::Confidence;
 use ew_schema::{
@@ -357,9 +357,10 @@ fn profibus_length_m(rate: u32) -> u64 {
     }
 }
 
-/// EW-BUS-006 over the segments of a PROFIBUS DP physical net (`bus_segments(pnet)`): more stations than a segment
-/// takes (`stations`: ports that are not passive), a longer segment than the net's rate allows (`length`: the summed
-/// manual lengths of its cables, compared to the nanometre), and a branch at a rate above 1.5 Mbit/s (`stub`).
+/// EW-BUS-006 over the segments of a PROFIBUS DP physical net as the cabinet is built
+/// ([`ew_derive::built_bus_segments`]): more stations than a segment takes (`stations`: fitted ports that are not
+/// passive), a longer segment than the net's rate allows (`length`: the summed manual lengths of its cables, compared
+/// to the nanometre), and a branch at a rate above 1.5 Mbit/s (`stub`).
 /// Warnings: the limits are unverified data. A net without a rate checks the stations only. A segment is PROFIBUS by
 /// its logical net, else when every port in it is a PROFIBUS DP port; any other segment is not judged.
 #[derive(Clone, Copy, Debug)]
@@ -376,7 +377,7 @@ impl Rule for SegmentLimits {
         };
         let functions = q.functions();
         let mut out = Vec::new();
-        for segment in q.get::<BusSegments>(pnet).iter() {
+        for segment in ew_derive::built_bus_segments(q, pnet) {
             let net = segment
                 .logical_net
                 .and_then(|n| q.table::<LogicalNet>().get(n).cloned());
@@ -437,7 +438,7 @@ impl Rule for SegmentLimits {
                 .members
                 .iter()
                 .filter_map(|m| match m {
-                    SegmentMember::Cable(c) if ew_derive::is_fitted(q, *c) => {
+                    SegmentMember::Cable(c) => {
                         q.devices()
                             .get(*c)
                             .and_then(|d| match d.aspects.cable.as_ref()?.length {
@@ -445,7 +446,7 @@ impl Rule for SegmentLimits {
                                 _ => None,
                             })
                     }
-                    SegmentMember::Cable(_) | SegmentMember::Function(_) => None,
+                    SegmentMember::Function(_) => None,
                 })
                 .fold(0i64, i64::saturating_add);
             // compared in nanometres, so 100.4 m is longer than 100 m; printed to the millimetre
@@ -681,8 +682,9 @@ pub const NET_MISMATCH: RuleMeta = RuleMeta {
     supersedes: &[],
 };
 
-/// EW-BUS-010 over the segments of a physical net: the ports of one segment (joined by `Bus` connections) that name
-/// different logical nets. One finding per segment, every port that names a net a target, the nets by name.
+/// EW-BUS-010 over the segments of a physical net as the cabinet is built ([`ew_derive::built_bus_segments`]): the
+/// fitted ports of one segment (joined by `Bus` lines that are laid) that name different logical nets. One finding per
+/// segment, every port that names a net a target, the nets by name.
 #[derive(Clone, Copy, Debug)]
 pub struct NetMismatch;
 
@@ -697,7 +699,7 @@ impl Rule for NetMismatch {
         };
         let functions = q.functions();
         let mut out = Vec::new();
-        for segment in q.get::<BusSegments>(pnet).iter() {
+        for segment in ew_derive::built_bus_segments(q, pnet) {
             let named: Vec<(Id<Function>, Id<LogicalNet>)> = segment
                 .functions()
                 .filter_map(|f| {

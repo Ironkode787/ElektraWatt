@@ -1,6 +1,8 @@
 ## What it checks
 
-Ports joined by bus connections that belong to different logical nets.
+Ports joined by bus connections that belong to different logical nets. The bus is read as it is built: a line that is
+not laid (a cable set Not fitted, or a line without a cable to a device set Not fitted) joins no ports, and a station
+set Not fitted names no net.
 
 ## Why
 

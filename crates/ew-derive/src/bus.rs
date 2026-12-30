@@ -143,7 +143,7 @@ impl Query for BusSegments {
     }
 }
 
-/// [`BusSegments`] as the cabinet is built, which EW-BUS-004 reads: over the lines that are laid alone
+/// [`BusSegments`] as the cabinet is built, which Check project reads: over the lines that are laid alone
 /// ([`crate::bus_line_laid`]). A port that the others cut off from every other is on no bus, so in no segment.
 pub fn built_bus_segments(q: &Q, pnet: Id<PhysicalNet>) -> Vec<BusSegment> {
     BusSegments::walk(q, pnet, true)
