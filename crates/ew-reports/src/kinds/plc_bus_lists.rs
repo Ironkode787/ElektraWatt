@@ -358,8 +358,9 @@ fn port_row(
 /// master end: position, station, port, address, connector, termination, cable, cable length and the external flag. A
 /// cable is the member between the two functions it joins. A passive port is a connector, but for a switch (a passive
 /// interface whose part counts its sockets, doc 10 §2.7), which stands as a station with its port and no address. The
-/// termination is the one the cabinet is built with ([`ew_derive::built_termination`]); the length of a cable that is
-/// not fitted says so.
+/// termination is the one the cabinet is built with ([`ew_derive::built_termination`]). The rows are those of the bus
+/// as drawn: a cable that is not fitted says so in its length, a station or a connector after its tag, and either has
+/// no termination.
 #[derive(Clone, Copy, Debug)]
 pub struct BusOverview;
 
@@ -427,19 +428,17 @@ impl ReportKindDef for BusOverview {
                         let func = functions.get(*f);
                         let external = segment.external_ends.contains(f);
                         put(c, &mut cells, "external", Cell::Bool(external));
-                        match (func.and_then(|x| x.bus_port.clone()), func.and_then(|x| x.device)) {
+                        let device = func.and_then(|x| x.device);
+                        let fitted = device.is_none_or(|d| ew_derive::is_fitted(q, d));
+                        let terminated = fitted.then(|| ew_derive::built_termination(q, *f)).flatten();
+                        match (func.and_then(|x| x.bus_port.clone()), device) {
                             (Some(p), Some(d)) if p.role == PortRole::Passive && !switch_port(q, d, &p) => {
-                                put(c, &mut cells, "connector", Cell::Tag(d));
-                                put(
-                                    c,
-                                    &mut cells,
-                                    "termination",
-                                    termination(&ew_derive::built_termination(q, *f)),
-                                );
+                                put(c, &mut cells, "connector", member_tag(q, d, fitted));
+                                put(c, &mut cells, "termination", termination(&terminated));
                             }
                             (Some(p), device) => {
                                 if let Some(d) = device {
-                                    put(c, &mut cells, "station", Cell::Tag(d));
+                                    put(c, &mut cells, "station", member_tag(q, d, fitted));
                                 }
                                 put(c, &mut cells, "port", Cell::ident(p.interface.as_str()));
                                 let address = match &p.address {
@@ -450,12 +449,7 @@ impl ReportKindDef for BusOverview {
                                     _ => Cell::Empty,
                                 };
                                 put(c, &mut cells, "address", address);
-                                put(
-                                    c,
-                                    &mut cells,
-                                    "termination",
-                                    termination(&ew_derive::built_termination(q, *f)),
-                                );
+                                put(c, &mut cells, "termination", termination(&terminated));
                             }
                             (None, _) => {
                                 put(
@@ -475,6 +469,17 @@ impl ReportKindDef for BusOverview {
         }
         set
     }
+}
+
+/// The tag of a station or a connector on its overview row, followed by "(not fitted)" where it is not.
+fn member_tag(q: &Q, device: Id<Device>, fitted: bool) -> Cell {
+    if fitted {
+        return Cell::Tag(device);
+    }
+    let names = Names::new(q);
+    let tag = names.device(device);
+    let word = crate::words::in_languages(&text!("cell-not-fitted"));
+    names.cell(ew_derive::map_ml(&word, |word| format!("{tag} ({word})")))
 }
 
 /// Whether port `p` of device `d` is a switch's: a part of the device declares its interface with a socket count.
