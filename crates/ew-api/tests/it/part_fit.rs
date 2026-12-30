@@ -5,10 +5,16 @@
 //! a wire, one without the pins it has wired, and one of another kind do not, each with its sentence.
 
 use crate::common;
+use crate::joined_contacts::{drawn, place};
+use crate::pins_of_a_part::{connect, lamp, relay_part};
+use crate::qet_elements::{choose, functions, offer};
 
 use ew_derive::{Misfit, fit_report};
 use ew_ids::Id;
 use ew_schema::{CpData, Device, KeyedList, LibRef, Part};
+use serde_json::json;
+
+const NC: &str = "ew.fn.contact-nc";
 
 /// The part's CP pattern with `edit` applied to each CP.
 fn pattern(part: &Part, edit: impl Fn(&mut CpData)) -> KeyedList<CpData> {
@@ -349,4 +355,66 @@ fn part_offers_resolves_project_held_fndefs_not_in_installed_libraries() {
         Ok(()),
         "uses_fit must resolve project-held FnDefs from q.fndefs()"
     );
+}
+
+/// A relay with a NC 31-32 wired at 31, and what each part says of it: one without the pin, one with the pin on a
+/// changeover contact beside a free NC, one with the pin on its NC.
+#[test]
+fn a_wired_pin_on_a_contact_of_another_kind_is_said_so() {
+    const CO: &str = "ew.fn.contact-co";
+    const CO31: (&str, &[&str]) = (CO, &["31", "32", "34"]);
+    let (mut s, k) = drawn();
+    relay_part(&mut s, "K-NC", &[(NC, &["31", "32"])]);
+    relay_part(&mut s, "K-21", &[(NC, &["21", "22"])]);
+    relay_part(&mut s, "K-CO", &[CO31, (NC, &["21", "22"])]);
+    relay_part(&mut s, "K-31", &[(NC, &["31", "32"])]);
+    choose(&mut s, k, "K-NC");
+    let (nc, _, _) = (functions(&s, k).into_iter())
+        .find(|f| f.1.first().is_some_and(|p| p == "31"))
+        .expect("the NC");
+    let target = json!({"existing_function": {"function": nc.to_string()}});
+    place(&mut s, "ew.iec.contact-nc@qet10", 30, &target);
+    let to = lamp(&mut s, 70);
+    connect(&mut s, (nc, 0), (to, 0));
+    let said = |number: &str, tag: &str| {
+        offer(&s, k, number).misfit.map(|m| {
+            let text = s.misfit_text(k.as_uuid(), &m.misfit);
+            ew_api::catalogue().text_or_english(&text, tag)
+        })
+    };
+    let rows = [
+        ("K-21", "en-GB", Some("It has no pin 31, but -1K1:31 is wired")),
+        (
+            "K-CO",
+            "en-GB",
+            Some(
+                "Its pin 31 is on a changeover contact, and -1K1:31-32 is a normally closed contact. Take that \
+                 contact off the page first, or choose a part with a normally closed contact 31-32.",
+            ),
+        ),
+        (
+            "K-CO",
+            "nl-NL",
+            Some(
+                "Aansluiting 31 zit bij dit artikel op een wisselcontact, en -1K1:31-32 is een verbreekcontact. Haal \
+                 dat contact eerst van de pagina, of kies een artikel met een verbreekcontact 31-32.",
+            ),
+        ),
+        ("K-31", "en-GB", None),
+    ];
+    for (number, tag, expected) in rows {
+        assert_eq!(said(number, tag).as_deref(), expected, "{number} {tag}");
+    }
+    // What the sentence asks: with the contact off the page, and its wire with it, the part stands.
+    let rep = (s.query().idx().reps_of_function(nc).next()).expect("drawn");
+    let wire = (s.query().connections().iter().next()).expect("the wire").0;
+    common::run_cmd(
+        &mut s,
+        "edit.delete",
+        json!({"targets": [
+            {"kind": "representation", "id": rep.to_string()},
+            {"kind": "connection", "id": wire.to_string()},
+        ]}),
+    );
+    assert!(offer(&s, k, "K-CO").misfit.is_none());
 }

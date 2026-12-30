@@ -974,6 +974,10 @@ misfit-function = Een artikel van een andere soort. De functie is anders dan die
 misfit-function-kinds = Een artikel van een andere soort: { $p0 }, geen { $p1 }
 misfit-pin = Het heeft geen aansluiting { $p0 }, maar { $p1 }:{ $p0 } is bedraad
 misfit-contact = Het heeft geen vrij contact van dezelfde soort voor { $p0 }:{ $p1 }, dat bedraad is.
+misfit-pin-other-contact = Aansluiting { $p0 } zit bij dit artikel op { $p1 }, en { $p2 }:{ $p3 } is { $p4 }. Haal dat contact eerst van de pagina, of kies een artikel met { $p4 } { $p3 }.
+misfit-kind-no = een maakcontact
+misfit-kind-nc = een verbreekcontact
+misfit-kind-co = een wisselcontact
 misfit-clamp = Klem { $p0 } is geschikt voor { DECIMAL($p1) } tot { DECIMAL($p2) } mm², maar draad { $p3 } is { DECIMAL($p4) }
 misfit-clamp-unnumbered = Klem { $p0 } is geschikt voor { DECIMAL($p1) } tot { DECIMAL($p2) } mm², maar een draad erop is { DECIMAL($p3) }
 

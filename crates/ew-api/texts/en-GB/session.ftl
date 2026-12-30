@@ -1003,6 +1003,10 @@ misfit-function = A part of another kind. Its function differs from that of the 
 misfit-function-kinds = A part of another kind: { $p0 }, not { $p1 }
 misfit-pin = It has no pin { $p0 }, but { $p1 }:{ $p0 } is wired
 misfit-contact = It has no free contact of the same kind for { $p0 }:{ $p1 }, which is wired.
+misfit-pin-other-contact = Its pin { $p0 } is on { $p1 }, and { $p2 }:{ $p3 } is { $p4 }. Take that contact off the page first, or choose a part with { $p4 } { $p3 }.
+misfit-kind-no = a normally open contact
+misfit-kind-nc = a normally closed contact
+misfit-kind-co = a changeover contact
 misfit-clamp = Clamp { $p0 } is for { DECIMAL($p1) } to { DECIMAL($p2) } mm², but wire { $p3 } is { DECIMAL($p4) }
 misfit-clamp-unnumbered = Clamp { $p0 } is for { DECIMAL($p1) } to { DECIMAL($p2) } mm², but a wire on it is { DECIMAL($p3) }
 

@@ -12,8 +12,8 @@ use ew_ids::Id;
 use ew_mltext::natural_key;
 use ew_model::EndpointKey;
 use ew_schema::{
-    Connection, CpData, Csa, Device, Enclosure, FnDef, FnRole, Function, LibRef, MountingSurface, Part,
-    PartKind, SurfaceKind, TemplateFn, template_entry_of_function,
+    Connection, ContactKind, CpData, Csa, Device, Enclosure, FnDef, FnRole, Function, LibRef,
+    MountingSurface, Part, PartKind, SurfaceKind, TemplateFn, template_entry_of_function,
 };
 use ew_units::Dec3;
 
@@ -45,6 +45,17 @@ pub enum Misfit {
     MissingPin {
         /// The designation as the device prints it.
         pin: String,
+    },
+    /// The part has the pin `pin` the device has wired, but on a contact of another kind than the wired one.
+    PinOnOtherContact {
+        /// The designation as the device prints it.
+        pin: String,
+        /// The pins the wired contact prints (`31-32`).
+        pins: String,
+        /// The kind of the wired contact.
+        is: ContactKind,
+        /// The kind of the part's contact that has the pin.
+        on: ContactKind,
     },
     /// The clamp `pin` takes `takes` (mm²); the wire `wire` on it is `csa`, compared by its area.
     ClampTooSmall {
@@ -325,6 +336,46 @@ fn may_be_blanking_plate(part: &Part) -> bool {
         && s.fluid.as_ref().is_none_or(|f| f.fitting.is_none())
 }
 
+/// Why the wired connection point `cp` of function `f`, which prints `cps`, is no pin of `part`: a contact whose pin
+/// the part has on a contact of another kind, else a pin the part does not have.
+fn missing(
+    q: &Q,
+    f: Id<Function>,
+    cps: &[crate::Cp],
+    cp: &crate::Cp,
+    part: &Part,
+    def_of: &dyn Fn(&LibRef) -> Option<FnDef>,
+) -> Misfit {
+    let contact = |k: &ContactKind| matches!(k, ContactKind::No | ContactKind::Nc | ContactKind::Co);
+    let key = natural_key(&cp.designation);
+    let is = (q.functions().get(f))
+        .and_then(|f| q.fndefs().get(f.def))
+        .map(|d| d.item.contact_kind.clone())
+        .filter(contact);
+    // The kinds of the part's contacts that have the pin.
+    let on: Vec<ContactKind> = (part.function_template.iter().enumerate())
+        .filter_map(|(n, t)| {
+            let def = def_of(&t.fndef)?;
+            let has = (part_lay::ends(part, n, Some(&def)).iter()).any(|e| natural_key(&e.name) == key);
+            (has && contact(&def.contact_kind)).then_some(def.contact_kind)
+        })
+        .collect();
+    let pin = cp.designation.clone();
+    match is {
+        Some(is) if !on.contains(&is) && !on.is_empty() => Misfit::PinOnOtherContact {
+            pin,
+            pins: cps
+                .iter()
+                .map(|c| c.designation.as_str())
+                .collect::<Vec<_>>()
+                .join("-"),
+            is,
+            on: on[0].clone(),
+        },
+        _ => Misfit::MissingPin { pin },
+    }
+}
+
 /// Whether the CPs of function `f` stand in no part's CP pattern: a bus port's, which the part's bus section describes
 /// (a station's DP port with its pins A and B), and those of the supply drawn with a valve terminal, which are the
 /// supply plate's (its ports 1, 3 and 5; doc 11 §3.2).
@@ -410,14 +461,7 @@ pub fn use_fit(
             let data = match judged(q, (f, cp), part, pieces.get(&f)) {
                 Judged::Pin(data) => data,
                 Judged::Unnamed => continue,
-                Judged::Missing => {
-                    return (
-                        Some(Misfit::MissingPin {
-                            pin: cp.designation.clone(),
-                        }),
-                        false,
-                    );
-                }
+                Judged::Missing => return (Some(missing(q, f, &cps, cp, part, def_of)), false),
             };
             if crate::lead::moulded_pin(part, data) {
                 continue;

@@ -1301,6 +1301,23 @@ impl Session {
                     ew_derive::short_tag(&q, Id::from_uuid(device))
                 )
             }
+            ew_derive::Misfit::PinOnOtherContact { pin, pins, is, on } => {
+                // A contact of a kind, in words.
+                let contact = |k: &ew_schema::ContactKind| match k {
+                    ew_schema::ContactKind::No => text!("misfit-kind-no"),
+                    ew_schema::ContactKind::Nc => text!("misfit-kind-nc"),
+                    _ => text!("misfit-kind-co"),
+                };
+                let tag = ew_derive::short_tag(&q, Id::from_uuid(device));
+                text!(
+                    "misfit-pin-other-contact",
+                    pin.clone(),
+                    contact(on),
+                    tag,
+                    pins.clone(),
+                    contact(is)
+                )
+            }
             ew_derive::Misfit::ClampTooSmall {
                 pin,
                 takes,
