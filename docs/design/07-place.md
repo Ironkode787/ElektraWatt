@@ -111,6 +111,8 @@ The list's head is a switch **Parts | Symbols**, the search field, three scopes 
 - **Filters**: Kind, Manufacturer, each a menu with the count of hits per choice, and **Incomplete**, the parts that
   lack a datum a feature reads. A way in that looks for one datum narrows it to that one, whatever reads it, and the
   chip says which ("Missing order number", from the order list's toast, doc 13 §3.7); a click takes it off.
+- **Every part** the scope and the filters find is in the list, under its group; so are a set's rows and the symbols.
+  The window lays out the rows on screen alone, so that a long list costs no more to show than a short one.
 - **A row** is two lines (three under Incomplete, below): the part number and the maker, then the description;
   at its right where the part lives (mine, starter, a library's name, only this project); a dot where it lacks
   something, whose tooltip says what in

@@ -28,7 +28,7 @@ use crate::layout::PaneKind;
 use crate::properties::PartCard;
 use crate::shell::Frame;
 use crate::shell::parts_place_state::{
-    Asking, BusPart, LIST_ROWS, ListCounts, OpenSheet, Origin, PartsPlace, SheetRefusal, lives_word,
+    Asking, BusPart, ListCounts, OpenSheet, Origin, PartsPlace, SheetRefusal, lives_word,
 };
 use crate::shell::whole::{Area, run_handler};
 use crate::shell::{Dialog, Outcome, Prompt, Screen, failed, flag, string_param};
@@ -550,7 +550,6 @@ impl Area<State> {
                 .filter(|f| matches!(f.offer.pick, PartPick::Held(c) if in_use.contains(&c)))
                 .count(),
         };
-        found.truncate(LIST_ROWS);
         place.found = found;
         read_again(session, place);
         if let Some(open) = &mut place.sheet

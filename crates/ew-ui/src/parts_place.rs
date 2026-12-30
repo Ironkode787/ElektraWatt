@@ -14,7 +14,7 @@ use ew_viewmodel::ew_api::part_fields::Group;
 use ew_viewmodel::ew_api::parts::{Lives, PartFound, PartScope};
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::shell::parts::parts_place::{group_hint, group_line, lives_words, table_hint, table_title};
-use ew_viewmodel::shell::parts_place_state::{Asking, LIST_ROWS, OpenSheet, PartsPlace};
+use ew_viewmodel::shell::parts_place_state::{Asking, OpenSheet, PartsPlace};
 use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::{count_key, key, strings};
 use serde_json::json;
@@ -1478,6 +1478,10 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
                             continue;
                         }
                         for row in rows.into_iter().map(|i| &place.found[i]) {
+                            let lines = if place.says_lack(row) { 3.0 } else { 2.0 };
+                            if off_screen(ui, lines * t.size_row) {
+                                continue;
+                            }
                             let param = row.param();
                             let chosen = open == Some(row.copy)
                                 || place.many.as_ref().is_some_and(|m| m.parts.contains(&param));
@@ -1514,6 +1518,19 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
                 });
         },
     );
+}
+
+/// Takes the room of a row of `height` of a list of rows that is not on screen, and says that it did: the list lays
+/// out the rows a person sees, however long it is. A row within its own height of what shows is laid out as well, so
+/// that Tab goes on past the edge.
+fn off_screen(ui: &mut Ui, height: f32) -> bool {
+    let top = ui.cursor().top();
+    let clip = ui.clip_rect();
+    let off = top + 2.0 * height < clip.top() || top - height > clip.bottom();
+    if off {
+        ui.allocate_space(vec2(ui.available_width(), height));
+    }
+    off
 }
 
 /// A group's row of the list (doc 16a §6.6): its chevron, its word and its count at the right; a click folds it.

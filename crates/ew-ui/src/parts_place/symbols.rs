@@ -19,8 +19,7 @@ pub(super) fn symbol_shelf(ui: &mut Ui, place: &PartsPlace, events: &mut Vec<Eve
         .id_salt("parts-symbols")
         .auto_shrink([false, false])
         .show(ui, |ui| {
-            let (recent, rest): (Vec<_>, Vec<_>) =
-                place.symbols.iter().take(LIST_ROWS).partition(|s| s.recent);
+            let (recent, rest): (Vec<_>, Vec<_>) = place.symbols.iter().partition(|s| s.recent);
             for (word, rows) in [
                 (strings::text(key!("parts-group-drawn-lately")), recent),
                 (strings::text(key!("parts-group-symbols")), rest),
@@ -30,6 +29,9 @@ pub(super) fn symbol_shelf(ui: &mut Ui, place: &PartsPlace, events: &mut Vec<Eve
                 }
                 let _ = list_group(ui, word, rows.len(), false);
                 for s in rows {
+                    if off_screen(ui, 2.0 * t.size_row) {
+                        continue;
+                    }
                     if symbol_row(ui, s).clicked() {
                         events.push(Event::Action("parts.open", json!({ "symbol": s.address })));
                     }

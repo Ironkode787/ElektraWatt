@@ -28,9 +28,6 @@ pub fn lives_word(lives: &Lives) -> String {
     }
 }
 
-/// The most rows the list shows at once.
-pub const LIST_ROWS: usize = 200;
-
 /// Where the person came from, which the strip over the sheet names and Back returns to.
 #[derive(Clone, PartialEq, Debug)]
 pub enum Origin {
@@ -521,10 +518,9 @@ pub struct PartsPlace {
     pub lacking: ew_api::parts::Lacking,
     /// The list's maker filter.
     pub maker: Option<String>,
-    /// The list's rows, at most [`LIST_ROWS`].
+    /// The list's rows, every part it finds: the window lays out the ones on screen.
     pub found: Vec<PartFound>,
-    /// What the list holds before it is cut to [`LIST_ROWS`] (the count line): every part, those of My parts, those
-    /// the project holds.
+    /// The count line's numbers: every part, those of My parts, those the project uses.
     pub counts: ListCounts,
     /// The makers of the parts the list finds without its maker filter, in their order: the Maker filter's choices.
     pub makers: Vec<String>,
@@ -776,9 +772,18 @@ fn lack_line(row: &PartFound) -> Option<LackLine> {
 impl PartsPlace {
     /// What row `row` of the list says it lacks: while Incomplete narrows the list, else nothing ([`LackLine`]).
     pub fn lack_line(&self, row: &PartFound) -> Option<LackLine> {
-        (self.lacking == ew_api::parts::Lacking::Something)
-            .then(|| lack_line(row))
-            .flatten()
+        self.says_lack(row).then(|| lack_line(row)).flatten()
+    }
+
+    /// Whether [`Self::lack_line`] says something of `row`, without its words: what gives a row that is not on screen
+    /// its height.
+    pub fn says_lack(&self, row: &PartFound) -> bool {
+        self.lacking == ew_api::parts::Lacking::Something
+            && (row.lacks.iter().any(Lack::is_warning)
+                || row
+                    .missing
+                    .iter()
+                    .any(|p| ew_api::part_fields::field(p).is_some()))
     }
 
     /// The count at the heading of group `group` of the list, which shows `rows` rows: Recently opened its rows; a kind

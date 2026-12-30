@@ -26,7 +26,7 @@ fn every_row_of_the_parts_views_is_named() {
         for scope in ["all", "project", "mine"] {
             dispatch(&mut h, "parts.find", json!({ "shelf": shelf, "scope": scope }));
             settle(&mut h);
-            // The view walked is the one asked for, and on the parts shelf its first row is named by its number.
+            // The view walked is the one asked for, and on the parts shelf the first row shown is named by its number.
             let place = h.state().shell().parts_place().expect("Parts");
             assert_eq!(
                 (place.shelf_symbols, place.scope.word()),
@@ -34,8 +34,14 @@ fn every_row_of_the_parts_views_is_named() {
                 "the view of {shelf} {scope}"
             );
             let first = (shelf == "parts")
-                .then(|| place.found.first().map(|f| f.offer.part_number.clone()))
-                .flatten();
+                .then(|| {
+                    place
+                        .list_groups()
+                        .into_iter()
+                        .find_map(|(_, rows, _)| rows.first().copied())
+                })
+                .flatten()
+                .map(|i| place.found[i].offer.part_number.clone());
             if let Some(number) = first {
                 assert!(
                     h.query_by_label_contains(&number).is_some(),
