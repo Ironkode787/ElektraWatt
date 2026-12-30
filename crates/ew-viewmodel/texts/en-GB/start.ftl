@@ -200,6 +200,7 @@ wizard-error-logo-size = The logo file is larger than 512 KiB. Choose a smaller 
 wizard-error-logo-refused = The logo is not accepted: { $p0 }.
 wizard-notice-logo-gone = The logo file you chose last time could not be read. Choose the logo again.
 wizard-notice-saved-dropped = The value you entered here last time, { $p0 }, was not kept. { $p1 }
+wizard-notice-shrunk = The title block makes this notice smaller to fit its cell.
 wizard-logo-raster = { $p0 } (raster image)
 wizard-error-field = That is not a field of the wizard.
 wizard-error-choice = That is not one of the choices.

@@ -1111,14 +1111,30 @@ fn a_dutch_window_writes_the_cross_sections_with_a_comma() {
 }
 
 /// FT-3094: a 190-character two-sentence notice fits the shipped title blocks at the starting text height without
-/// warning; a notice too long for the floor gives the editor's exact warning in English and Dutch (without refusing
-/// the field); lowering `company_notice_height` clears the warning and writes the `titleblock.notice` style.
+/// warning; raising Text height so the cell shrinks the notice without cutting shows a quiet note (live while typing
+/// and once committed, in English and Dutch); a notice too long for the floor gives the editor's exact warning alone
+/// (without refusing the field); lowering `company_notice_height` clears both and writes the `titleblock.notice` style.
 #[test]
 fn notice_height_and_overflow_warning_in_wizard() {
+    struct Restore;
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            strings::set_locale("en");
+        }
+    }
+    let _restore = Restore;
     assert!(strings::set_locale("en"));
+
+    let mut w = Wizard::new(Draft::default(), Step::Company);
+    // Short notice fits at the starting height with neither note nor warning.
+    w.draft
+        .set("company_notice", "Copyright Northwind Controls BV.")
+        .unwrap();
+    assert_eq!(w.notice_warning(None), None);
+    assert_eq!(w.notice_shrunk(None), None);
+
     let notice_190 = "All rights reserved by Northwind Controls Ltd. This technical drawing remains our sole property and must not be copied, modified, or disclosed to third parties without prior written consent.";
     assert_eq!(notice_190.chars().count(), 190);
-    let mut w = Wizard::new(Draft::default(), Step::Company);
     w.draft.set("company_notice", notice_190).unwrap();
     assert_eq!(
         w.notice_warning(None),
@@ -1126,6 +1142,30 @@ fn notice_height_and_overflow_warning_in_wizard() {
         "190-character notice should fit at the starting height without warning"
     );
 
+    // Raising the text height on a notice that fills its cell shrinks it without cutting: quiet note appears
+    // live while typing and once committed, in English and Dutch.
+    assert_eq!(
+        w.notice_shrunk(Some((NOTICE_HEIGHT_FIELD, "2.4"))).as_deref(),
+        Some("The title block makes this notice smaller to fit its cell."),
+        "live typing raised height shows English shrunk note"
+    );
+    w.draft.set(NOTICE_HEIGHT_FIELD, "2.4").unwrap();
+    assert_eq!(w.notice_warning(None), None);
+    assert_eq!(
+        w.notice_shrunk(None).as_deref(),
+        Some("The title block makes this notice smaller to fit its cell."),
+        "committed raised height shows English shrunk note"
+    );
+    assert!(strings::set_locale("nl"));
+    assert_eq!(
+        w.notice_shrunk(None).as_deref(),
+        Some("Het titelblok maakt deze mededeling kleiner zodat ze in het vak past."),
+        "Dutch shrunk note"
+    );
+    assert!(strings::set_locale("en"));
+
+    // Resetting height to 1.32 mm and setting a too-long notice shows only the overflow warning (never the shrunk note).
+    w.draft.set(NOTICE_HEIGHT_FIELD, DEFAULT_NOTICE_HEIGHT).unwrap();
     let too_long = format!(
         "{notice_190} Any unauthorized reproduction, distribution, or commercial exploitation in whole or in part is strictly prohibited and subject to legal action."
     );
@@ -1137,6 +1177,11 @@ fn notice_height_and_overflow_warning_in_wizard() {
         ),
         "English overflow warning"
     );
+    assert_eq!(
+        w.notice_shrunk(None),
+        None,
+        "overflow warning takes precedence over shrunk note"
+    );
     assert!(strings::set_locale("nl"));
     assert_eq!(
         w.notice_warning(None).as_deref(),
@@ -1147,12 +1192,17 @@ fn notice_height_and_overflow_warning_in_wizard() {
     );
     assert!(strings::set_locale("en"));
 
-    // Lowering text height to 0.9 mm clears the warning and writes `titleblock.notice` into `text_styles`.
+    // Lowering text height to 0.9 mm clears the warning and shrunk note and writes `titleblock.notice` into `text_styles`.
     w.draft.set(NOTICE_HEIGHT_FIELD, "0.9").unwrap();
     assert_eq!(
         w.notice_warning(None),
         None,
         "lowering text height clears the overflow warning"
+    );
+    assert_eq!(
+        w.notice_shrunk(None),
+        None,
+        "lowering text height clears the shrunk note"
     );
     let styles_cmd = w
         .draft

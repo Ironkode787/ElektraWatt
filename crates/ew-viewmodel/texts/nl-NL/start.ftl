@@ -194,6 +194,7 @@ wizard-error-logo-size = Het logobestand is groter dan 512 KiB. Kies een kleiner
 wizard-error-logo-refused = Het logo wordt niet geaccepteerd: { $p0 }.
 wizard-notice-logo-gone = Het logobestand dat u de vorige keer koos, kon niet worden gelezen. Kies het logo opnieuw.
 wizard-notice-saved-dropped = De waarde die u hier de vorige keer invoerde, { $p0 }, is niet bewaard. { $p1 }
+wizard-notice-shrunk = Het titelblok maakt deze mededeling kleiner zodat ze in het vak past.
 wizard-logo-raster = { $p0 } (rasterafbeelding)
 wizard-error-field = Dat is geen veld van de wizard.
 wizard-error-choice = Dat is geen van de keuzes.

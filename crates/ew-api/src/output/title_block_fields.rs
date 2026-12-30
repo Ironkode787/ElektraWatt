@@ -360,22 +360,64 @@ pub fn notice_cut_text() -> crate::Text {
     text!("notice-titleblock-notice-cut")
 }
 
-/// Whether `notice` overflows any `{project.notice}` cell in `(frame, title_block)` when laid out with `fonts` and
-/// `styles`.
-fn notice_overflows_in(
+/// How a project's notice text fits its `{project.notice}` cell in a form pair.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum NoticeFit {
+    /// Fits at the requested `titleblock.notice` text height.
+    Fits,
+    /// Fits without being cut, but the title-block cell shrank it below the requested text height.
+    Shrunk,
+    /// Cut with an ellipsis or otherwise overflows the cell.
+    Cut,
+}
+
+/// Whether any glyph run in `items` was shaped smaller than `limit`.
+fn any_run_smaller(items: &[ew_dl::Item], limit: ew_units::Nm) -> bool {
+    items.iter().any(|item| match &item.kind {
+        ew_dl::ItemKind::Glyphs(run) => run.size < limit,
+        ew_dl::ItemKind::Group(group) => any_run_smaller(&group.items, limit),
+        _ => false,
+    })
+}
+
+/// A copy of `form` keeping only `{project.notice}` cells styled with `titleblock.notice` (while keeping sibling
+/// cells' `overflow` policies intact so the shrink floor matches the real form).
+fn notice_style_only(form: &ew_schema::FormDef, hide_grid: bool) -> ew_schema::FormDef {
+    let mut copy = form.clone();
+    copy.graphics.clear();
+    if hide_grid {
+        copy.extra
+            .insert("ew.frame.show_grid".to_owned(), Value::Bool(false));
+    }
+    for cell in &mut copy.cells {
+        cell.label = None;
+        let is_styled_notice = cell.style.as_str() == ew_schema::NOTICE_STYLE
+            && cell
+                .value
+                .as_deref()
+                .is_some_and(|v| v.contains("{project.notice}"));
+        if !is_styled_notice {
+            cell.value = None;
+        }
+    }
+    copy
+}
+
+/// How `notice` fits `{project.notice}` cells in `(frame, title_block)` when laid out with `fonts` and `styles`.
+fn notice_fit_in(
     notice: &str,
     frame: &ew_schema::FormDef,
     title_block: Option<&ew_schema::FormDef>,
     fonts: &ew_text::FontSet,
     styles: &ew_text::TextStyleTable,
-) -> bool {
+) -> NoticeFit {
     if notice.trim().is_empty() {
-        return false;
+        return NoticeFit::Fits;
     }
     let mut bindings = ew_scene::forms::PageBindings::new();
     let _ = bindings.text("project.notice", notice);
     let out = ew_scene::forms::lower_form(frame, title_block, &bindings, fonts, styles);
-    out.findings.iter().any(|f| {
+    let cut = out.findings.iter().any(|f| {
         let ew_scene::forms::FormFinding::Overflow { cell, .. } = f else {
             return false;
         };
@@ -386,19 +428,42 @@ fn notice_overflows_in(
         form.and_then(|f| f.cells.get(cell.index))
             .and_then(|c| c.value.as_deref())
             .is_some_and(|v| v.contains("{project.notice}"))
-    })
+    });
+    if cut {
+        return NoticeFit::Cut;
+    }
+    if let Some(requested) = styles.resolve(ew_schema::NOTICE_STYLE).map(|s| s.size) {
+        let frame_only = notice_style_only(frame, true);
+        let tb_only = title_block.map(|tb| notice_style_only(tb, false));
+        let only = ew_scene::forms::lower_form(&frame_only, tb_only.as_ref(), &bindings, fonts, styles);
+        if any_run_smaller(&only.display_list.items, requested) {
+            return NoticeFit::Shrunk;
+        }
+    }
+    NoticeFit::Fits
 }
 
-/// Whether `notice` overflows any `{project.notice}` cell in the given shipped/JSON `(frame, title_block)` form
-/// pairs at `notice_em` (or the default `titleblock.notice` height when `None`). Used by the company-standard
-/// wizard so the preview warning follows the exact same layout engine as a project's title block.
-pub fn notice_overflows_json(
+/// Whether `notice` overflows any `{project.notice}` cell in `(frame, title_block)` when laid out with `fonts` and
+/// `styles`.
+fn notice_overflows_in(
+    notice: &str,
+    frame: &ew_schema::FormDef,
+    title_block: Option<&ew_schema::FormDef>,
+    fonts: &ew_text::FontSet,
+    styles: &ew_text::TextStyleTable,
+) -> bool {
+    notice_fit_in(notice, frame, title_block, fonts, styles) == NoticeFit::Cut
+}
+
+/// How `notice` fits `{project.notice}` cells in the given shipped/JSON `(frame, title_block)` form pairs at
+/// `notice_em` (or the default `titleblock.notice` height when `None`). `Cut` takes precedence over `Shrunk`.
+pub fn notice_fit_json(
     notice: &str,
     notice_em: Option<ew_units::Nm>,
     forms: &[(&str, Option<&str>)],
-) -> bool {
+) -> NoticeFit {
     if notice.trim().is_empty() {
-        return false;
+        return NoticeFit::Fits;
     }
     let mut settings = ew_schema::ProjectSettings {
         text_styles: ew_schema::new_project_text_styles(),
@@ -433,16 +498,30 @@ pub fn notice_overflows_json(
         (s.key.as_str(), s.em, weight, family)
     }));
     let fonts = ew_text::bundled();
+    let mut fit = NoticeFit::Fits;
     for (frame_json, tb_json) in forms {
         let Ok(frame) = serde_json::from_str::<ew_schema::FormDef>(frame_json) else {
             continue;
         };
         let tb = tb_json.and_then(|j| serde_json::from_str::<ew_schema::FormDef>(j).ok());
-        if notice_overflows_in(notice, &frame, tb.as_ref(), fonts, &table) {
-            return true;
+        match notice_fit_in(notice, &frame, tb.as_ref(), fonts, &table) {
+            NoticeFit::Cut => return NoticeFit::Cut,
+            NoticeFit::Shrunk => fit = NoticeFit::Shrunk,
+            NoticeFit::Fits => {}
         }
     }
-    false
+    fit
+}
+
+/// Whether `notice` overflows any `{project.notice}` cell in the given shipped/JSON `(frame, title_block)` form
+/// pairs at `notice_em` (or the default `titleblock.notice` height when `None`). Used by the company-standard
+/// wizard so the preview warning follows the exact same layout engine as a project's title block.
+pub fn notice_overflows_json(
+    notice: &str,
+    notice_em: Option<ew_units::Nm>,
+    forms: &[(&str, Option<&str>)],
+) -> bool {
+    notice_fit_json(notice, notice_em, forms) == NoticeFit::Cut
 }
 
 impl Session {

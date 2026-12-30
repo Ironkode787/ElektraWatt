@@ -317,6 +317,11 @@ fn step_form(ui: &mut Ui, shell: &ShellModel, wizard: &Wizard, events: &mut Vec<
         {
             ui.add_space(t.space_1);
             ui.add(egui::Label::new(RichText::new(warning).color(t.warning.color32())).wrap());
+        } else if meta.key == NOTICE_HEIGHT_FIELD
+            && let Some(note) = wizard.notice_shrunk(typed)
+        {
+            ui.add_space(t.space_1);
+            secondary(ui, &t, &note);
         }
         ui.add_space(t.space_5);
     }

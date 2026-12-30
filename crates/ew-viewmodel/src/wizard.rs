@@ -1402,12 +1402,15 @@ impl Draft {
         notice_height_parse(raw, false).ok().map(|(_, em)| em)
     }
 
-    /// Whether the notice text (using optional live-typed overrides) is cut in the title block or cover of the
-    /// chosen frame.
-    pub fn notice_overflows(&self, notice_override: Option<&str>, height_override: Option<&str>) -> bool {
+    /// How the notice text (using optional live-typed overrides) fits the title block and cover of the chosen frame.
+    pub fn notice_fit(
+        &self,
+        notice_override: Option<&str>,
+        height_override: Option<&str>,
+    ) -> ew_api::output::NoticeFit {
         let notice = notice_override.unwrap_or_else(|| self.get("company_notice"));
         if notice.trim().is_empty() {
-            return false;
+            return ew_api::output::NoticeFit::Fits;
         }
         let em = match height_override {
             Some(raw) => {
@@ -1434,7 +1437,13 @@ impl Draft {
         if let Some(cover) = shipped_form_str("ew.frame.qet-a4-landscape-cover") {
             forms.push((cover, shipped_form_str(TITLE_BLOCK)));
         }
-        ew_api::output::notice_overflows_json(notice, em, &forms)
+        ew_api::output::notice_fit_json(notice, em, &forms)
+    }
+
+    /// Whether the notice text (using optional live-typed overrides) is cut in the title block or cover of the
+    /// chosen frame.
+    pub fn notice_overflows(&self, notice_override: Option<&str>, height_override: Option<&str>) -> bool {
+        self.notice_fit(notice_override, height_override) == ew_api::output::NoticeFit::Cut
     }
 
     /// Every command that builds the basic project from the built-in one: the embedding of the shipped forms, the
@@ -2081,6 +2090,16 @@ impl Wizard {
         self.draft
             .notice_overflows(notice_override, height_override)
             .then(|| strings::render(&ew_api::output::notice_cut_text()))
+    }
+
+    /// Quiet note when the company notice fits without being cut, but the title-block cell makes it smaller than the
+    /// chosen text height (with `typed` for live feedback while typing); `None` when it fits as asked, overflows, or
+    /// is empty.
+    pub fn notice_shrunk(&self, typed: Option<(&str, &str)>) -> Option<String> {
+        let notice_override = typed.and_then(|(k, v)| (k == "company_notice").then_some(v));
+        let height_override = typed.and_then(|(k, v)| (k == NOTICE_HEIGHT_FIELD).then_some(v));
+        (self.draft.notice_fit(notice_override, height_override) == ew_api::output::NoticeFit::Shrunk)
+            .then(|| strings::text(key!("wizard-notice-shrunk")).to_owned())
     }
 
     /// The text of the last refused edit or failed finish in the window's language, if any.
