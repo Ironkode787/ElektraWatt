@@ -4,17 +4,18 @@
 //! A block the program numbered on, under another part (doc 07 §3.3.1): a row per block and new part, by every way of
 //! choosing one. The helpers of a part's pins are [`crate::pins_of_a_part`]'s.
 
+use crate::common;
 use crate::joined_contacts::{doubled, drawn, place};
 use crate::pins_of_a_part::{
-    Contact, NO, On, Route, block_number, command, connect, contacts_of, lamp, offered, part_copy, pick,
-    relay_part, replacing, said_by,
+    Contact, NO, On, Route, block_number, command, connect, contacts_of, lamp, makers_file, offered,
+    part_copy, pick, relay_here, relay_part, replacing, said_by,
 };
-use crate::qet_elements::{choose, functions, own_part, run};
+use crate::qet_elements::{add_pieces, choose, functions, own_part, run};
 
 use ew_api::{AssignMode, PartTarget, Session};
 use ew_ids::Id;
 use ew_schema::Device;
-use serde_json::json;
+use serde_json::{Value, json};
 
 /// A relay with the NO 13-14 and the block BLK-OLD of the contacts `old`, numbered on past it: the contacts that print
 /// `drawn` as their first pin are drawn, and each of `wired`, a second pin of theirs, has a wire.
@@ -185,4 +186,116 @@ fn a_block_numbered_on_is_the_pins_it_prints_under_another() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// An added block without pieces that gets its first contacts in Parts or from a maker's file numbers them on past
+/// pins already taken on the device, with one pin-renumber notice and no duplicate pins.
+#[test]
+fn an_added_block_that_gets_its_first_contacts_numbers_on_past_taken_pins() {
+    const NC: &str = "ew.fn.contact-nc";
+    let contacts: [Contact; 2] = [(NO, &["13", "14"]), (NC, &["21", "22"])];
+    for maker in [false, true] {
+        let (mut s, k) = relay_here(1, false);
+        relay_part(&mut s, "K-13", &[(NO, &["13", "14"])]);
+        relay_part(&mut s, "K-ALL", &contacts);
+        choose(&mut s, k, "K-13");
+        let number = if maker {
+            let first = makers_file(&s, "MF-BLK-EMPTY", "Aux block", "");
+            let docs: Vec<Value> = (first.manufacturers.iter().chain(&first.parts))
+                .map(|d| serde_json::to_value(d).expect("JSON"))
+                .collect();
+            common::run_cmd(&mut s, "parts.import", json!({"copies": docs}));
+            "MF-BLK-EMPTY"
+        } else {
+            own_part(&mut s, "BLK-EMPTY", &[]);
+            "BLK-EMPTY"
+        };
+        let add = pick(&s, &[k], AssignMode::Append, number);
+        run(&mut s, &add);
+        let plan = if maker {
+            let templates = r#"<functiontemplate connectionDesignation="13&#10;14" functiondefinition="4.2.1"/>
+                <functiontemplate connectionDesignation="21&#10;22" functiondefinition="4.2.2"/>"#;
+            let again = makers_file(&s, number, "Aux block", templates);
+            let update = s.update_parts_from_import(&again).expect("an update");
+            update.plan.expect("something changes").command
+        } else {
+            let mut sheet = s.part_draft(part_copy(&s, number)).expect("its sheet");
+            add_pieces(&s, &mut sheet, &contacts);
+            s.part_edit_plan(&sheet).expect("a plan").command
+        };
+        let notices: Vec<String> = said_by(&mut s, &plan)
+            .into_iter()
+            .filter(|n| n.contains("already in use"))
+            .collect();
+        assert_eq!(notices.len(), 1, "maker={maker}: {notices:?}");
+        assert_eq!(contacts_of(&s, k), ["13-14", "", "23-24 31-32"], "maker={maker}");
+        assert!(doubled(&s).is_empty(), "maker={maker}: {:?}", doubled(&s));
+    }
+}
+
+/// Replacing an added block with one that adds a contact whose tens already fit emits one pin-renumber notice, naming
+/// only the pins whose names actually changed (never `63` named `63`), and leaves the unchanged pins unmarked.
+#[test]
+fn replacing_an_added_block_names_only_changed_pins_once() {
+    const NC: &str = "ew.fn.contact-nc";
+    const CONTACT: &str = "ew.iec.contact-no@qet10";
+    let (mut s, k) = relay_here(1, false);
+    relay_part(&mut s, "K-12", &[(NO, &["13", "14"]), (NC, &["21", "22"])]);
+    choose(&mut s, k, "K-12");
+    own_part(
+        &mut s,
+        "BLK-OLD",
+        &[(NO, &["13", "14"]), (NC, &["21", "22"]), (NC, &["31", "32"])],
+    );
+    own_part(
+        &mut s,
+        "BLK-NEW",
+        &[
+            (NO, &["63", "64"]),
+            (NO, &["33", "34"]),
+            (NC, &["21", "22"]),
+            (NC, &["31", "32"]),
+        ],
+    );
+    let add = pick(&s, &[k], AssignMode::Append, "BLK-OLD");
+    run(&mut s, &add);
+    // Draw the shifted 33-34 contact of BLK-OLD so replacing BLK-OLD with BLK-NEW keeps 33-34 on its own piece while
+    // renumbering the two NC contacts (21-22 -> 41-42, 31-32 -> 51-52) and adding the undrawn 63-64.
+    let f33 = (functions(&s, k).into_iter())
+        .find(|f| !f.2 && f.1 == ["33", "34"])
+        .expect("shifted 33-34")
+        .0;
+    place(
+        &mut s,
+        CONTACT,
+        80,
+        &json!({"existing_function": {"function": f33.to_string()}}),
+    );
+    let cmd = pick(&s, &[k], replacing(&s, k, On::Block, "BLK-OLD"), "BLK-NEW");
+    let all = said_by(&mut s, &cmd);
+    let notices: Vec<String> = all
+        .iter()
+        .filter(|n| n.contains("already in use"))
+        .cloned()
+        .collect();
+    assert_eq!(notices.len(), 1, "one notice, not two; all={all:?}");
+    assert!(
+        notices[0].contains("21") && notices[0].contains("41") && notices[0].contains("51"),
+        "{notices:?}"
+    );
+    assert!(
+        !notices[0].contains("63") && !notices[0].contains("64"),
+        "unchanged pins must not be named: {notices:?}"
+    );
+    let q = s.query();
+    let f63 = (functions(&s, k).into_iter())
+        .find(|f| f.1 == ["63", "64"])
+        .expect("63-64 contact")
+        .0;
+    let func = q.functions().get(f63).expect("function");
+    assert!(
+        func.cp_overrides.iter().all(|o| !o.by_program),
+        "unchanged pins must not be marked by_program: {:?}",
+        func.cp_overrides
+    );
 }

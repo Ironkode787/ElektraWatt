@@ -184,7 +184,11 @@ fn a_part_takes_the_documents_of_its_edz_and_a_second_import_keeps_what_a_person
     huge_png.extend([8, 6, 0, 0, 0, 0, 0, 0, 0]);
     let with_huge = ImportInput::new(
         "huge.edz",
-        edz_of("K-24", "Relay", &[("docs/manual.pdf", MANUAL), ("docs/huge.png", &huge_png)]),
+        edz_of(
+            "K-24",
+            "Relay",
+            &[("docs/manual.pdf", MANUAL), ("docs/huge.png", &huge_png)],
+        ),
     )
     .unwrap();
     let import = ew_api::parts_set::SetTarget::of(s.libraries())
@@ -428,7 +432,10 @@ fn a_project_update_does_not_warn_about_a_document_a_person_removed() {
     // 1. Re-reading the exact same EDZ emits no "not added to the copy in this project" warning.
     let same = s
         .eplan_parts(
-            &edz("Contactor", &[("docs/manual.pdf", MANUAL), ("docs/photo.png", &photo)]),
+            &edz(
+                "Contactor",
+                &[("docs/manual.pdf", MANUAL), ("docs/photo.png", &photo)],
+            ),
             &fndefs,
             None,
         )
@@ -446,7 +453,10 @@ fn a_project_update_does_not_warn_about_a_document_a_person_removed() {
     photo2.push(0);
     let changed_removed = s
         .eplan_parts(
-            &edz("Contactor", &[("docs/manual.pdf", MANUAL), ("docs/photo.png", &photo2)]),
+            &edz(
+                "Contactor",
+                &[("docs/manual.pdf", MANUAL), ("docs/photo.png", &photo2)],
+            ),
             &fndefs,
             None,
         )
@@ -461,7 +471,10 @@ fn a_project_update_does_not_warn_about_a_document_a_person_removed() {
     // 3. Re-reading with a brand-new document (or changed manual.pdf) still warns.
     let added_doc = s
         .eplan_parts(
-            &edz("Contactor", &[("docs/manual.pdf", NEWER), ("docs/photo.png", &photo)]),
+            &edz(
+                "Contactor",
+                &[("docs/manual.pdf", NEWER), ("docs/photo.png", &photo)],
+            ),
             &fndefs,
             None,
         )

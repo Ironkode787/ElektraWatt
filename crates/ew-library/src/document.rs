@@ -105,8 +105,7 @@ pub fn check_document(name: &str, bytes: &[u8]) -> Result<AssetRef, DocumentErro
     match sniff(bytes) {
         Ok((format, size)) if format.is_document() => {
             if format.is_raster()
-                && let Err(AssetError::TooManyPixels { width, height, .. }) =
-                    pixel_limit(format, size)
+                && let Err(AssetError::TooManyPixels { width, height, .. }) = pixel_limit(format, size)
             {
                 return Err(DocumentError::TooManyPixels {
                     name: name.to_owned(),

@@ -1005,9 +1005,7 @@ fn plain_datasheet_headers_map_in_english_and_dutch_and_refuse_userinfo() {
         );
         let refused = lines_with(&shell, "\"Row 3");
         assert!(
-            refused
-                .iter()
-                .any(|l| l.contains("user name or password")),
+            refused.iter().any(|l| l.contains("user name or password")),
             "{header}: {refused:?}"
         );
         shell.shutdown();

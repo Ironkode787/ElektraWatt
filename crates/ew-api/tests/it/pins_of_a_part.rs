@@ -129,7 +129,7 @@ pub(crate) fn lamp(s: &mut Session, col: i64) -> Id<Function> {
 
 /// A relay's coil drawn here with `contacts` contacts placed onto it, and, where `wired`, a wire at the second pin of
 /// each to a lamp.
-fn relay_here(contacts: i64, wired: bool) -> (Session, Id<Device>) {
+pub(crate) fn relay_here(contacts: i64, wired: bool) -> (Session, Id<Device>) {
     let (mut s, k) = drawn();
     for i in 0..contacts {
         join(&mut s, k, 30 + 10 * i);
@@ -2480,7 +2480,12 @@ fn makers_part(s: &Session, on: On, definition: &str, pins: &str) -> ew_api::cat
 }
 
 /// A maker's parts file of the made-up part `number` with the function templates `templates`.
-fn makers_file(s: &Session, number: &str, descr: &str, templates: &str) -> ew_api::catalog::PartsImport {
+pub(crate) fn makers_file(
+    s: &Session,
+    number: &str,
+    descr: &str,
+    templates: &str,
+) -> ew_api::catalog::PartsImport {
     let xml = format!(
         r#"<partsmanagement>
         <part P_ARTICLE_PARTNR="{number}" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_DESCR1="{descr}">
@@ -2544,54 +2549,6 @@ fn a_part_that_gets_its_pieces_later_gives_its_devices_their_contacts() {
             run(&mut s, &plan);
             assert_eq!(contacts_of(&s, k), want, "{on:?}, maker's file: {maker}");
         }
-    }
-}
-
-/// An added block without pieces that gets its first contacts in Parts or from a maker's file numbers them on past
-/// pins already taken on the device, with one pin-renumber notice and no duplicate pins.
-#[test]
-fn an_added_block_that_gets_its_first_contacts_numbers_on_past_taken_pins() {
-    let contacts: [Contact; 2] = [(NO, &["13", "14"]), (NC, &["21", "22"])];
-    for maker in [false, true] {
-        let (mut s, k) = relay_here(1, false);
-        relay_part(&mut s, "K-13", &[(NO, &["13", "14"])]);
-        relay_part(&mut s, "K-ALL", &contacts);
-        choose(&mut s, k, "K-13");
-        let number = if maker {
-            let first = makers_file(&s, "MF-BLK-EMPTY", "Aux block", "");
-            let docs: Vec<Value> = (first.manufacturers.iter().chain(&first.parts))
-                .map(|d| serde_json::to_value(d).expect("JSON"))
-                .collect();
-            common::run_cmd(&mut s, "parts.import", json!({"copies": docs}));
-            "MF-BLK-EMPTY"
-        } else {
-            own_part(&mut s, "BLK-EMPTY", &[]);
-            "BLK-EMPTY"
-        };
-        let add = pick(&s, &[k], AssignMode::Append, number);
-        run(&mut s, &add);
-        let plan = if maker {
-            let templates = r#"<functiontemplate connectionDesignation="13&#10;14" functiondefinition="4.2.1"/>
-                <functiontemplate connectionDesignation="21&#10;22" functiondefinition="4.2.2"/>"#;
-            let again = makers_file(&s, number, "Aux block", templates);
-            let update = s.update_parts_from_import(&again).expect("an update");
-            update.plan.expect("something changes").command
-        } else {
-            let mut sheet = s.part_draft(part_copy(&s, number)).expect("its sheet");
-            add_pieces(&s, &mut sheet, &contacts);
-            s.part_edit_plan(&sheet).expect("a plan").command
-        };
-        let notices: Vec<String> = said_by(&mut s, &plan)
-            .into_iter()
-            .filter(|n| n.contains("already in use"))
-            .collect();
-        assert_eq!(notices.len(), 1, "maker={maker}: {notices:?}");
-        assert_eq!(
-            contacts_of(&s, k),
-            ["13-14", "", "23-24 31-32"],
-            "maker={maker}"
-        );
-        assert!(doubled(&s).is_empty(), "maker={maker}: {:?}", doubled(&s));
     }
 }
 
@@ -3022,145 +2979,4 @@ fn a_leftover_wired_contact_is_not_stripped_to_another_pieces_pin_in_the_dialog(
         );
         assert_eq!(offered(&s, &target, two_b), Ok(()), "{on:?}: 2-NO part fits");
     }
-}
-
-/// Replacing an added block with one that adds a contact whose tens already fit emits one pin-renumber notice, naming
-/// only the pins whose names actually changed (never `63` named `63`), and leaves the unchanged pins unmarked.
-#[test]
-fn replacing_an_added_block_names_only_changed_pins_once() {
-    let (mut s, k) = relay_here(1, false);
-    relay_part(&mut s, "K-12", &[(NO, &["13", "14"]), (NC, &["21", "22"])]);
-    choose(&mut s, k, "K-12");
-    own_part(
-        &mut s,
-        "BLK-OLD",
-        &[(NO, &["13", "14"]), (NC, &["21", "22"]), (NC, &["31", "32"])],
-    );
-    own_part(
-        &mut s,
-        "BLK-NEW",
-        &[
-            (NO, &["63", "64"]),
-            (NO, &["33", "34"]),
-            (NC, &["21", "22"]),
-            (NC, &["31", "32"]),
-        ],
-    );
-    let add = pick(&s, &[k], AssignMode::Append, "BLK-OLD");
-    run(&mut s, &add);
-    // Draw the shifted 33-34 contact of BLK-OLD so replacing BLK-OLD with BLK-NEW keeps 33-34 on its own piece while
-    // renumbering the two NC contacts (21-22 -> 41-42, 31-32 -> 51-52) and adding the undrawn 63-64.
-    let f33 = (functions(&s, k).into_iter())
-        .find(|f| !f.2 && f.1 == ["33", "34"])
-        .expect("shifted 33-34")
-        .0;
-    place(
-        &mut s,
-        CONTACT,
-        80,
-        &json!({"existing_function": {"function": f33.to_string()}}),
-    );
-    let cmd = pick(&s, &[k], replacing(&s, k, On::Block, "BLK-OLD"), "BLK-NEW");
-    let all = said_by(&mut s, &cmd);
-    let notices: Vec<String> = all
-        .iter()
-        .filter(|n| n.contains("already in use"))
-        .cloned()
-        .collect();
-    assert_eq!(notices.len(), 1, "one notice, not two; all={all:?}");
-    assert!(
-        notices[0].contains("21") && notices[0].contains("41") && notices[0].contains("51"),
-        "{notices:?}"
-    );
-    assert!(
-        !notices[0].contains("63") && !notices[0].contains("64"),
-        "unchanged pins must not be named: {notices:?}"
-    );
-    let q = s.query();
-    let f63 = (functions(&s, k).into_iter())
-        .find(|f| f.1 == ["63", "64"])
-        .expect("63-64 contact")
-        .0;
-    let func = q.functions().get(f63).expect("function");
-    assert!(
-        func.cp_overrides.iter().all(|o| !o.by_program),
-        "unchanged pins must not be marked by_program: {:?}",
-        func.cp_overrides
-    );
-}
-
-/// `part_offers` (`uses_fit`) resolves function definitions held in the project when the library they came from is not
-/// installed on this computer, instead of greying out fitting parts as missing a wired contact.
-#[test]
-fn part_offers_resolves_project_held_fndefs_not_in_installed_libraries() {
-    use ew_schema::{ContactKind, FnRole, LibDocument};
-
-    let (project, records, mut lib) = common::sample_records();
-    let s0 = common::session_of(project.clone(), records.clone(), lib.clone());
-    let q = s0.query();
-    let (dev, own_copy, contact_def) = q
-        .devices()
-        .iter()
-        .find_map(|(d, dev)| {
-            let own = dev.own_part()?;
-            let copy = q.parts().get(own.part.copy)?;
-            let f = q.idx().functions_of_device(d).find(|&f| {
-                let Some(func) = q.functions().get(f) else {
-                    return false;
-                };
-                let Some(def) = q.fndefs().get(func.def) else {
-                    return false;
-                };
-                func.role != FnRole::Main
-                    && matches!(
-                        def.item.contact_kind,
-                        ContactKind::No | ContactKind::Nc | ContactKind::Co
-                    )
-                    && !q.idx().connected_cps_of_function(f).is_empty()
-            })?;
-            let def = q.fndefs().get(q.functions().get(f)?.def)?;
-            Some((d, (**copy).clone(), (**def).clone()))
-        })
-        .expect("a sample device with a wired contact");
-    drop(q);
-    drop(s0);
-
-    let colleague = ew_ids::Uuid::from_u128(0xc011_ea90_0000_4000_8000_0000_0000_0077);
-    let mut col_def = contact_def.clone();
-    col_def.library_id = Id::from_uuid(colleague);
-    col_def.id = ew_ids::v5::lib_copy_id(colleague, col_def.item_id.as_uuid());
-    let mut col_doc = LibDocument::Fndef(col_def);
-    let hash = ew_format::library_copy_hash(&col_doc).expect("hash");
-    if let LibDocument::Fndef(ref mut c) = col_doc {
-        c.sha256 = ew_schema::Sha256(hash);
-    }
-    lib.push(col_doc);
-
-    let mut col_part = own_copy;
-    col_part.library_id = Id::from_uuid(colleague);
-    col_part.item_id = Id::from_uuid(ew_ids::Uuid::from_u128(0xc011_ea90_0000_4000_8000_0000_0000_0078));
-    col_part.id = ew_ids::v5::lib_copy_id(colleague, col_part.item_id.as_uuid());
-    col_part.item.part_number = "K-COL-FIT".parse().expect("ident");
-    for entry in &mut col_part.item.function_template {
-        if entry.fndef.library == contact_def.library_id && entry.fndef.item == contact_def.item_id {
-            entry.fndef.library = Id::from_uuid(colleague);
-        }
-    }
-    let mut part_doc = LibDocument::Part(col_part);
-    let hash = ew_format::library_copy_hash(&part_doc).expect("hash");
-    if let LibDocument::Part(ref mut c) = part_doc {
-        c.sha256 = ew_schema::Sha256(hash);
-    }
-    lib.push(part_doc);
-
-    let s = common::session_of(project, records, lib);
-    let target = PartTarget::Devices {
-        devices: vec![dev.as_uuid()],
-        mode: AssignMode::Own,
-    };
-    assert_eq!(
-        offered(&s, &target, "K-COL-FIT"),
-        Ok(()),
-        "uses_fit must resolve project-held FnDefs from q.fndefs()"
-    );
 }
