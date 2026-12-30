@@ -172,3 +172,20 @@ fn what_a_part_takes_no_file_of_is_said_on_its_sheet() {
     assert!(matches!(added, Outcome::Refused { .. }), "{added:?}");
     s.shutdown();
 }
+
+/// A part's document size in Parts takes the window's decimal mark (doc 16 §12), not the open project's: in Dutch with
+/// an English (decimal-point) project open, it still reads with a comma.
+#[test]
+fn a_document_size_takes_the_windows_decimal_mark_in_parts() {
+    let tmp = Tmp::new("documents-decimal");
+    let mut s = own_part(&tmp, "EX-TB-10");
+    let pdf = file(&tmp, "EX-TB-10.pdf", &ew_testdir::blank_pdf(1));
+    done(&mut s, "parts.document_add", json!({"path": pdf}));
+    done(&mut s, "view.language", json!({"value": "nl"}));
+    let nl = common::lines_with(&s, "  document ");
+    assert_eq!(nl, [r#"  document 1 "EX-TB-10" "Document" "PDF, 0,1 MB""#]);
+    done(&mut s, "view.language", json!({"value": "en"}));
+    let en = common::lines_with(&s, "  document ");
+    assert_eq!(en, [r#"  document 1 "EX-TB-10" "Document" "PDF, 0.1 MB""#]);
+    s.shutdown();
+}

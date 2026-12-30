@@ -25,18 +25,14 @@ pub fn kind_word(kind: &str) -> String {
     strings::field_choice_text("part", "documents[0].kind", kind)
 }
 
-/// A file's format and size ("PDF, 2.4 MB"); its format alone where no library on this computer has it.
+/// A file's format and size ("PDF, 2.4 MB", "PDF, 2,4 MB" in Dutch: Parts takes the window's decimal mark, doc 16
+/// §12); its format alone where no library on this computer has it.
 pub fn file_words(format: AssetFormat, len: Option<u64>) -> String {
     let Some(len) = len else {
         return format.name().to_owned();
     };
-    strings::render(&strings::keyed(
-        key!("parts-document-size"),
-        vec![
-            ew_api::TextArg::Plain(format.name().to_owned()),
-            ew_api::TextArg::Measured(document_mb(usize::try_from(len).unwrap_or(usize::MAX))),
-        ],
-    ))
+    let size = strings::decimal(&document_mb(usize::try_from(len).unwrap_or(usize::MAX)));
+    strings::format(key!("parts-document-size"), &[format.name(), &size])
 }
 
 /// What a row of the sheet's Documents says of where the document is: its web address, else its file's words.
