@@ -1906,7 +1906,10 @@ mod tests {
             .next()
             .expect("starter parts present");
         let (_, starter_item_id, _) = identity(&first_starter).expect("starter part identity");
-        assert!(reg.resolve(&mk_ref(starter_parts_id, starter_item_id, "*")).is_ok());
+        assert!(
+            reg.resolve(&mk_ref(starter_parts_id, starter_item_id, "*"))
+                .is_ok()
+        );
 
         // Read-only community tier library on disk.
         let ro_tiers = LibraryTiers {

@@ -632,8 +632,7 @@ pub(crate) struct Told {
 impl Told {
     /// Whether this summary was made for the window's current language generation and decimal mark.
     pub(crate) fn is_current(&self) -> bool {
-        self.generation == strings::generation()
-            && self.comma == strings::LengthOf::open_project().comma()
+        self.generation == strings::generation() && self.comma == strings::LengthOf::open_project().comma()
     }
 }
 

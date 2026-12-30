@@ -334,7 +334,10 @@ fn what_is_told_of_a_set_follows_project_changes_and_decimal_mark() {
     // the open project's decimal mark without touching the UI language generation.
     let dutch_dir = tmp.0.join("dutch.ew");
     {
-        let mut maker = ShellModel::new(Mode::Gui, tmp.config().with_libraries(Some(library_tiers(&tmp.0))));
+        let mut maker = ShellModel::new(
+            Mode::Gui,
+            tmp.config().with_libraries(Some(library_tiers(&tmp.0))),
+        );
         done(&mut maker, "view.language", json!({"value": "nl"}));
         done(
             &mut maker,
@@ -347,7 +350,11 @@ fn what_is_told_of_a_set_follows_project_changes_and_decimal_mark() {
     }
 
     let mut s = on_sample(&tmp);
-    let told = |s: &ShellModel, at: &str| match s.import_set().unwrap_or_else(|| panic!("no set at {at}")).read_lines() {
+    let told = |s: &ShellModel, at: &str| match s
+        .import_set()
+        .unwrap_or_else(|| panic!("no set at {at}"))
+        .read_lines()
+    {
         std::borrow::Cow::Borrowed(lines) => lines.as_ptr(),
         std::borrow::Cow::Owned(_) => panic!("made as it was asked for at {at}"),
     };
@@ -362,7 +369,11 @@ fn what_is_told_of_a_set_follows_project_changes_and_decimal_mark() {
     done(&mut s, "parts.save", json!({}));
     let edz = tmp.0.join("K-1.edz");
     std::fs::write(&edz, edz_of("K-1", "Contactor", MANUAL)).unwrap();
-    done(&mut s, "parts.import", json!({"path": edz.to_string_lossy(), "terms": true}));
+    done(
+        &mut s,
+        "parts.import",
+        json!({"path": edz.to_string_lossy(), "terms": true}),
+    );
     s.wait_jobs();
     let before_update = read_lines(&s);
     done(&mut s, "parts.import", json!({"update": true}));
@@ -427,8 +438,16 @@ fn what_is_told_of_a_set_follows_project_changes_and_decimal_mark() {
     let existing = s.parts_place().expect("parts place").found[0].param();
     done(&mut s, "parts.open", json!({"part": existing}));
     done(&mut s, "parts.new", json!({"start": "device"}));
-    done(&mut s, "parts.field", json!({"field": "manufacturer", "value": "Acme"}));
-    done(&mut s, "parts.field", json!({"field": "part_number", "value": "K-90"}));
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "manufacturer", "value": "Acme"}),
+    );
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "part_number", "value": "K-90"}),
+    );
     done(&mut s, "parts.save", json!({}));
     done(&mut s, "parts.find", json!({"scope": "import", "text": ""}));
     assert_eq!(
