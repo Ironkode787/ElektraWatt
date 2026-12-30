@@ -31,7 +31,7 @@ use crate::{archive, documents};
 pub const IMPORTER_ID: &str = "eplan";
 
 /// The importer's version, recorded in the report; bumped on every mapping change.
-pub const IMPORTER_VERSION: &str = "6";
+pub const IMPORTER_VERSION: &str = "7";
 
 /// The most pins of one part, and of one file (a part's pins are JSON for the library: a hostile list of millions would
 /// not fit the 256 MB of doc 14 §11).
@@ -803,6 +803,22 @@ fn named_pins(t: &Template, held: &mut usize, notes: &mut Notes, skipped: &mut u
     out
 }
 
+/// The terminal block a pin's `terminalNr` names, without a leading minus (doc 14 §5.2.1 rule 9): none where the file
+/// gives none, only digits (a terminal's number, not a block) or the pin's own name.
+fn block(pin: &PinOf) -> Option<&str> {
+    let text = pin.1.get("eplan.terminal_nr")?.as_str()?;
+    let text = text.strip_prefix('-').unwrap_or(text);
+    (!text.bytes().all(|b| b.is_ascii_digit()) && text != pin.0).then_some(text)
+}
+
+/// `pin` named by its terminal block, a colon and its number (`X10:1`); as it is without a block.
+fn with_block(mut pin: PinOf) -> PinOf {
+    if let Some(block) = block(&pin) {
+        pin.0 = format!("{block}:{}", pin.0);
+    }
+    pin
+}
+
 /// Whether a file's pin `pin` has the name of `point`, a minus written as a hyphen or as a minus sign.
 fn named_as(pin: &PinOf, point: &PointOf) -> bool {
     pin.0.replace('\u{2212}', "-") == point.0
@@ -948,16 +964,33 @@ fn pins(
         .or_else(|| {
             (groups.iter()).position(|g| g.0 != starter::FN_BLACKBOX && g.0 != starter::FN_VALVE_COIL)
         });
+    // Whether the part's pins stand on two or more terminal blocks: a box then tells its pins apart by them.
+    let several = {
+        let mut blocks = (groups.iter().flat_map(|g| &g.2))
+            .chain(&device)
+            .chain(&pilots)
+            .filter_map(block);
+        blocks.next().is_some_and(|first| blocks.any(|b| b != first))
+    };
     // The device connections and the pilot are the main piece's pins, each name once; a mark takes none: they are pins
-    // of the part that no piece takes (rule 5.2). Without a main piece they are a black box's.
+    // of the part that no piece takes (rule 5.2). Without a main piece they are a black box's. A box of a part of
+    // several blocks takes each name once a block: the pins of another block go last, so that every pin before them
+    // keeps its index.
     let pilot_count = pilots.len();
     let mut loose: Vec<PinOf> = Vec::new();
+    let mut other_blocks: Vec<PinOf> = Vec::new();
     match main_at {
         Some(n) if (fndefs.fluid)(&groups[n].0) == Some(FluidFn::Mark) => loose = device,
         Some(n) => {
+            let apart = several && groups[n].0 == starter::FN_BLACKBOX;
             for p in device.into_iter().chain(pilots) {
                 if !groups[n].2.iter().any(|q| q.0 == p.0) {
                     groups[n].2.push(p);
+                } else if apart {
+                    let mut taken = groups[n].2.iter().chain(&other_blocks);
+                    if !taken.any(|q| q.0 == p.0 && block(q) == block(&p)) {
+                        other_blocks.push(p);
+                    }
                 }
             }
         }
@@ -1092,6 +1125,7 @@ fn pins(
     let mut cps = Vec::new();
     let mut template = Vec::new();
     let mut kind = None;
+    let mut main_entry = None;
     for (n, (fndef, k, group)) in groups.into_iter().enumerate() {
         // A piece without pins is none, unless it is the main piece that takes none (a mark).
         if group.is_empty() && !(Some(n) == main_at && (fndefs.fluid)(&fndef) == Some(FluidFn::Mark)) {
@@ -1100,8 +1134,12 @@ fn pins(
         if kind.is_none() {
             kind = k;
         }
+        // A box of a part of several terminal blocks names each pin by its block, put in front after the sort above,
+        // which is by the number alone: each pin keeps its index, so that an update leaves every wire on its terminal.
+        let boxed = several && fndef == starter::FN_BLACKBOX;
         let mut indices = Vec::new();
-        for (designation, extra) in group {
+        for pin in group {
+            let (designation, extra) = if boxed { with_block(pin) } else { pin };
             indices.push(cps.len());
             cps.push(cp(cps.len(), designation, extra));
         }
@@ -1109,6 +1147,7 @@ fn pins(
         f.insert("fndef".into(), builtin(&fndef));
         if Some(n) == main_at {
             f.insert("main".into(), json!(true));
+            main_entry = Some(template.len());
         }
         f.insert("cps".into(), json!(indices));
         template.push(Value::Object(f));
@@ -1128,6 +1167,13 @@ fn pins(
         );
     }
     for (designation, extra) in loose {
+        cps.push(cp(cps.len(), designation, extra));
+    }
+    for pin in other_blocks {
+        let (designation, extra) = with_block(pin);
+        if let Some(of_main) = main_entry.and_then(|e| template[e]["cps"].as_array_mut()) {
+            of_main.push(json!(cps.len()));
+        }
         cps.push(cp(cps.len(), designation, extra));
     }
     if template.is_empty() {

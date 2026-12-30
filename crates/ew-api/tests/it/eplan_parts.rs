@@ -1621,6 +1621,119 @@ fn the_update_of_a_project_finds_a_part_held_under_the_short_code() {
     assert!(update.plan.is_some(), "its description changes");
 }
 
+/// A made-up card `ACM-PLC-16` whose pins 1 and 2 stand on the terminal blocks X10 and X11; without `blocks`, as
+/// importer 6 read it, which named a pin by its number alone.
+fn acme_card(blocks: bool) -> ImportInput {
+    let functions = ["X10", "X11"].map(|block| {
+        let nrs = blocks.then(|| format!(r#" terminalNr="{block}&#10;{block}""#));
+        format!(
+            r#"<functiontemplate connectionDesignation="1&#10;2"{} functiondefinition="99.1.1"/>"#,
+            nrs.unwrap_or_default()
+        )
+    });
+    let xml = format!(
+        r#"<part P_ARTICLE_PARTNR="ACM-PLC-16" P_ARTICLE_MANUFACTURER="Acme">{}</part>"#,
+        functions.concat()
+    );
+    ImportInput::new("acme-plc.xml", xml.into_bytes()).unwrap()
+}
+
+/// Doc 14 §5.2.1 rule 9: two pins of one number on two terminal blocks were one point. The file imported again names
+/// each by its block, and the project's copy that takes it, by Update them… from the file or from a part imported
+/// afresh, keeps each wire on its terminal and the two apart.
+#[test]
+fn a_card_of_two_terminal_blocks_imported_again_keeps_each_wire_on_its_terminal() {
+    use crate::pins_of_a_part::{connect, draw_box, lamp, newest, part_copy};
+    let fndefs = eplan::fndef_map(None).unwrap();
+    // The card `blocks` in the My parts of a new session over `root`.
+    let imported = |root: &Dir, blocks: bool| {
+        let mut s = new_session(root);
+        // Another maker's part, which makes My parts.
+        make_part(&mut s, "Other", "9", &[]);
+        let lib = eplan::find_user_parts_library(s.libraries()).unwrap();
+        let (reg, file) = (s.libraries_mut(), acme_card(blocks));
+        eplan::import_into_library(reg, lib, &file, &fndefs, (None, true, false), false).unwrap();
+        (s, lib)
+    };
+    for from_file in [true, false] {
+        let root = Dir(ew_testdir::fresh_dir("eplan-terminal-blocks"));
+        let (mut s, lib) = imported(&root, false);
+        let part = (s.libraries().documents(lib, ew_schema::Kind::Part).into_iter())
+            .find_map(|d| match d {
+                LibDocument::Part(p) if p.item.part_number.as_str() == "ACM-PLC-16" => Some(LibRef {
+                    library: p.library_id,
+                    item: p.item_id,
+                    version_req: "*".into(),
+                    extra: Default::default(),
+                }),
+                _ => None,
+            })
+            .expect("the card");
+        let embed = common::embed_of(&s, &[part]);
+        common::run_cmd(&mut s, &embed.name, embed.params);
+        let known = crate::pins_of_a_part::devices(&s);
+        let target = json!({"from_part": {
+            "part": part_copy(&s, "ACM-PLC-16").to_string(), "template": 0, "letter": "A",
+        }});
+        draw_box(&mut s, 50, &[None; 4], target);
+        let card = crate::qet_elements::functions(&s, newest(&s, &known))[0].0;
+        let (one, other) = (lamp(&mut s, 70), lamp(&mut s, 80));
+        connect(&mut s, (card, 0), (one, 0));
+        connect(&mut s, (card, 1), (other, 0));
+        // The potential at the card's pin `idx`, its name and the lamp its wire ends on.
+        let at = |s: &Session, idx: u16| {
+            let q = s.query();
+            let end = ew_schema::Endpoint::Cp(card, idx);
+            let to = q.connections().iter().find_map(|(_, c)| match () {
+                _ if c.a == end => Some(c.b.clone()),
+                _ if c.b == end => Some(c.a.clone()),
+                _ => None,
+            });
+            let potentials = q.get::<ew_derive::PotentialPartition>(());
+            let potential = potentials.potential_at(ew_model::EndpointKey::Cp(card, idx));
+            let cps = q.get::<ew_derive::FunctionCps>(card);
+            let pin = cps.iter().find(|p| p.idx == idx).expect("a pin");
+            (potential.map(|p| p.id), pin.designation.to_string(), to)
+        };
+        let before = [at(&s, 0), at(&s, 1)];
+        assert_eq!((before[0].1.as_str(), before[1].1.as_str()), ("1", "1"));
+        assert_eq!(before[0].0, before[1].0, "one point");
+
+        let plan = if from_file {
+            let import = s.eplan_parts(&acme_card(true), &fndefs, None).unwrap();
+            let updates = s.update_parts_from_import(&import).unwrap();
+            updates.plan.expect("the pins' names differ")
+        } else {
+            // The card as a first import of 0.5.6 reads it, under the identity the project's copy has.
+            let fresh = Dir(ew_testdir::fresh_dir("eplan-terminal-blocks-fresh"));
+            let (_, lib) = imported(&fresh, true);
+            let mut next = held_part(&s, "ACM-PLC-16");
+            let maker = next.item.manufacturer.clone();
+            next.item = part_like(&common::tiers(&fresh.0), lib, "ACM-PLC-16");
+            next.item.manufacturer = maker;
+            next.version = ew_schema::next_patch(&next.version).unwrap();
+            let doc = copy(serde_json::to_value(LibDocument::Part(next)).unwrap());
+            s.update_from_documents(&[doc], &[]).unwrap()
+        };
+        let renamed = &plan.pins.iter().next().expect("its pins are named").1.renamed;
+        for (was, is) in [("1", "X10:1"), ("1", "X11:1")] {
+            let said = renamed.iter().any(|(a, b)| a == was && b == is);
+            assert!(said, "{from_file}: {was} is now {is}: {renamed:?}");
+        }
+        let preview = s.preview(&plan.command).unwrap();
+        s.commit(preview).unwrap();
+
+        let after = [at(&s, 0), at(&s, 1)];
+        let names = (after[0].1.as_str(), after[1].1.as_str());
+        assert_eq!(names, ("X10:1", "X11:1"), "{from_file}");
+        assert_ne!(after[0].0, after[1].0, "{from_file}: two points");
+        for i in 0..2 {
+            assert!(after[i].2.is_some(), "{from_file}: the wire stays");
+            assert_eq!(after[i].2, before[i].2, "{from_file}: and on its terminal");
+        }
+    }
+}
+
 /// Doc 11 §3.2, "by every way there": a correction of the project's copy of a valve that stands on a terminal is refused
 /// in words where it gives the valve a coil with pins to wire; the parts of an EDZ laid over that copy leave the
 /// internal coil a person gave it (doc 14 §5.2.3 rule 5) and say what they read.

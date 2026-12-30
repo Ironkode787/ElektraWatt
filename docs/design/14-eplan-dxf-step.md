@@ -49,7 +49,7 @@ EPLAN macros (`.ema`, `.ems`, `.emp`) reference EPLAN's own symbol libraries; th
 | `P_ARTICLE_DESCR1`, `P_ARTICLE_DESCR2` | `MlText`: `de_DE@text;en_US@text;` → {de-DE, en-US} (FR-I18N-008); `;;` inside a string is a literal separator |
 | `P_ARTICLE_PICTUREFILE` | the picture among the EDZ's members, which comes as one of the part's documents |
 | `<variant>` (`P_ARTICLE_VARIANT`) | part variant |
-| `<functiontemplate connectionDesignation connectiondescription terminalNr functiondefinition>` | template function with CPs; FnDef through `fndef-map.toml` (EPLAN category/group/id → EW FnDef), else a generic pin (EW-IMP-202) |
+| `<functiontemplate connectionDesignation connectiondescription terminalNr functiondefinition>` | template function with CPs, `terminalNr` a pin's terminal block (§5.2.1 rule 9); FnDef through `fndef-map.toml` (EPLAN category/group/id → EW FnDef), else a generic pin (EW-IMP-202) |
 | `P_ARTICLE_GROUPSYMBOLMACRO` (a part without templates) | its functions, read from that macro as templates (§5.2.1 rules 2 and 3) |
 | `P_ARTICLE_PRODUCTSUBGROUP` | a tube part or a fitting (§5.2.1 rule 1) |
 | `P_ARTICLE_CONNECTIONDESIGNATION` (of the first `<variant>`) | the threads of a drawn fluid part's ports (§5.2.1 rule 9) |
@@ -120,7 +120,8 @@ is a second format, read as narrowly as the part file: a few attributes of one v
       before (EW-IMP-202, said once per definition of a part).
    2. **A device connection is the main piece's.** A function on EPLAN's device connections, 6002 for fluid power and
       1302 for electrical engineering, is no piece: its named points are pins of the part's main piece, each with its
-      description (a valve's ports 1 to 5, which a macro may name one connection at a time); where the main piece is a
+      description (a valve's ports 1 to 5, which a macro may name one connection at a time). Each name is taken once, and
+      by a box of a part of several terminal blocks once a block, the pins of a second block last (rule 9); where the main piece is a
       mark, which takes no pin, they are pins of the part that no piece takes (a sensor's wires BK, BN and BU, rule 8).
    3. **A pilot.** An operating element (5103) that names a point is the valve's pilot: the point (14) is a pin of the
       valve.
@@ -150,7 +151,12 @@ is a second format, read as narrowly as the part file: a few attributes of one v
    nowhere in the window, as no imported pin's does.
 9. **Pins go to the points of their name.** Within a piece, where every pin's name is a point of its function
    definition, each pin is that point (a valve's 1 to 5 and 14, in whatever order the file gives them); else the pins
-   are its points in natural order (a cylinder's 1 and 2 are A and B). The pins keep the file's names. A piece's entry
+   are its points in natural order (a cylinder's 1 and 2 are A and B). The pins keep the file's names, but for those of
+   a black box of a part whose pins stand on two or more terminal blocks: it names each by its block, a colon and its
+   number (`X10:1`), as two pins of one name are one point. The block is the pin's `terminalNr` without a leading minus;
+   one of digits alone or equal to the pin's name is none, and a pin without a block stays as it is. The block goes in
+   front after the order is made, which is the number's, so that each pin keeps its index and a part read again leaves
+   every wire on its terminal. A piece's entry
    binds its pins to the points in order, so a point the file leaves unnamed before a named one (a valve's 3 between
    its ports 1, 2 and 4) is a pin named as its function definition names it; rule 10's lines go to the ports the file
    names. **What a pin carries is never guessed.** Where the points carry different potentials (a power supply's L, N,
@@ -229,7 +235,7 @@ any; read again, the file fills what the part lacks and what he typed stays.
 template, `fluid.solenoids`, `fluid.ports[].thread`, `fluid.tube.colour`, `fluid.fitting`, `fluid.cylinder`) and,
 beside them, what it took from its file (`as_read`, §5.2.3); a sensor's wires are pins of its `cp_pattern` that no
 entry of its function template names, as a part in Parts may hold. The macro itself is not kept. The table's rows
-gain the optional member `of`; a user's table without it reads as before. `IMPORTER_VERSION` is 6.
+gain the optional member `of`; a user's table without it reads as before. `IMPORTER_VERSION` is 7.
 
 **Checks and lists.** EW-IMP-208 (info): a part's pieces are read from its schematic macro. EW-IMP-209 (warning): a
 part's schematic macro is not read, with why. EW-IMP-210 (info): a sensor comes in as its mark, plugged only, until a

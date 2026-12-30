@@ -727,7 +727,7 @@ fn at(origin: i64, n: i64) -> i64 {
 
 /// A box drawn at column `col` for `target` (of `box.black`), a pin per entry of `names` in index order; `None`: the
 /// part names it.
-fn draw_box(s: &mut Session, col: i64, names: &[Option<&str>], target: Value) {
+pub(crate) fn draw_box(s: &mut Session, col: i64, names: &[Option<&str>], target: Value) {
     if let Some(embed) = s.starter_embed("ew.gen.blackbox@qet10") {
         common::run_cmd(s, "library.embed", json!(embed));
     }

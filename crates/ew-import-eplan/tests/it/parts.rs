@@ -252,6 +252,89 @@ fn each_function_of_a_file_is_a_piece_and_joins_only_free_points() {
     );
 }
 
+/// Doc 14 §5.2.1 rule 9: a box of a part whose pins stand on two or more terminal blocks names each pin by its block,
+/// `X10:1`, and keeps each at the index its number alone gave it, so that an update leaves every wire on its terminal;
+/// made-up parts.
+#[test]
+fn a_box_of_several_terminal_blocks_names_each_pin_by_its_block() {
+    // A function: its definition, its pins and their `terminalNr`, one per pin.
+    type Function = (&'static str, &'static str, &'static str);
+    /// A definition no row maps (a box), a device connection, a coil of the table.
+    const BOX: &str = "99.1.1";
+    const DEVICE: &str = "1302.1.1";
+    const COIL: &str = "4.1.1";
+    // The functions, and the pins' names in the order of their indices.
+    let rows: &[(&[Function], &[&str])] = &[
+        // Numbers repeat over two blocks: the index is the number's, the block only in the name.
+        (
+            &[(BOX, "1,2", "X10,X10"), (BOX, "1,2", "X11,X11")],
+            &["X10:1", "X11:1", "X10:2", "X11:2"],
+        ),
+        // Two blocks without a repeat: one form for every such part.
+        (
+            &[(BOX, "1,2", "X10,X10"), (BOX, "3,4", "X11,X11")],
+            &["X10:1", "X10:2", "X11:3", "X11:4"],
+        ),
+        // One block, and none: the number alone.
+        (&[(BOX, "1,2", "X10,X10")], &["1", "2"]),
+        (&[(BOX, "1,2", "")], &["1", "2"]),
+        // A leading minus goes, the rest stays; a lettered pin takes its block as a numbered one does.
+        (
+            &[(BOX, "1,P1/PN", "-X1/P1,-X1"), (BOX, "2", "X10")],
+            &["X1/P1:1", "X10:2", "X1:P1/PN"],
+        ),
+        // Digits alone are a terminal's number, and the pin's own name says nothing: no block.
+        (&[(BOX, "1,2,PE", "7,8,PE")], &["1", "2", "PE"]),
+        // A pin without a block among pins of two stays as it is.
+        (&[(BOX, "1,2,3", "X10,X11,")], &["X10:1", "X11:2", "3"]),
+        // Device connections beside a box: each name once a block; those of a second block go last.
+        (
+            &[
+                (BOX, "1,2", "X10,X10"),
+                (DEVICE, "1", "X11"),
+                (DEVICE, "2", "X11"),
+                (DEVICE, "1", "X10"),
+            ],
+            &["X10:1", "X10:2", "X11:1", "X11:2"],
+        ),
+        // One block: a device connection of a number the box has is that pin.
+        (&[(BOX, "1,2", "X10,X10"), (DEVICE, "1", "X10")], &["1", "2"]),
+        // Device connections alone.
+        (
+            &[(DEVICE, "1", "X10"), (DEVICE, "1", "X11"), (DEVICE, "2", "X10")],
+            &["X10:1", "X11:1", "X10:2"],
+        ),
+        // A function of the table is left alone: its pins find their points by name.
+        (&[(COIL, "A1,A2", "X10,X11")], &["A1", "A2"]),
+    ];
+    for (functions, names) in rows {
+        let templates: String = (functions.iter())
+            .map(|(definition, pins, blocks)| {
+                format!(
+                    r#"<functiontemplate connectionDesignation="{}" terminalNr="{}" functiondefinition="{definition}"/>"#,
+                    pins.replace(',', "&#10;"),
+                    blocks.replace(',', "&#10;"),
+                )
+            })
+            .collect();
+        let xml = format!(
+            r#"<part P_ARTICLE_PARTNR="ACM-PLC-16" P_ARTICLE_MANUFACTURER="Acme">{templates}</part>"#
+        );
+        let body = &read("a.xml", xml.as_bytes()).unwrap().drafts[0].body;
+        let pins: Vec<(u64, &str)> = (body["cp_pattern"].as_array().unwrap().iter())
+            .map(|c| (c["idx"].as_u64().unwrap(), c["designation"].as_str().unwrap()))
+            .collect();
+        let expected: Vec<(u64, &str)> = (0..).zip(names.iter().copied()).collect();
+        assert_eq!(pins, expected, "{functions:?}");
+        // The one piece has every pin.
+        let mut of_piece: Vec<u64> = (body["function_template"][0]["cps"].as_array().unwrap().iter())
+            .map(|i| i.as_u64().unwrap())
+            .collect();
+        of_piece.sort_unstable();
+        assert_eq!(of_piece, (0..names.len() as u64).collect::<Vec<_>>(), "{functions:?}");
+    }
+}
+
 /// The pins of a terminal are sorted naturally within their function definition ("10" after "3"); a lettered
 /// group keeps the template's order.
 #[test]
