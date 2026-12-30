@@ -444,6 +444,22 @@ fn a_block_numbered_on_is_the_pins_it_prints_under_another() {
             ways: &[(&[], &[AT_23_24]), (&[0], &[AT_23_24])],
             ..ROW
         },
+        // Back from Type not known yet with the relay's 13-14 still there, drawn or not: the number stays.
+        Row {
+            case: 13,
+            steps: &[Step::Unknown],
+            new: &[N13],
+            ..ROW
+        },
+        Row {
+            case: 13,
+            drawn: &["23", "13"],
+            steps: &[Step::Unknown],
+            new: &[N13],
+            after: (&["23-24", "13-14"], ""),
+            ways: &[(&[], &[]), (&[0], &[]), (&[0, 1], &[])],
+            ..ROW
+        },
         // A contact left by Type not known yet takes the pins of the part chosen for it.
         Row {
             case: 14,

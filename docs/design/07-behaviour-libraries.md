@@ -389,8 +389,10 @@ member and prints the same.
   Properties, by Rename connection point… or by a script has no mark, and Reset takes the mark with the name.
 - **A number stays while the part calls the pins what it did.** Where a change of a device's parts, or of a part's
   pins, gives a function's pins other names of the part than it had before the step, or gives a contact that had no
-  piece one, its marked names go and it prints the part's. A contact left without a piece keeps its names. One function
-  answers it, `name_again`, once for each device the step changes, from the project before the step and after it.
+  piece one, its marked names go and it prints the part's. A contact left without a piece keeps its names, and one that
+  gets a piece keeps them too while a part or a person gives one of that piece's names to another contact: passing
+  through Type not known yet loses no number. One function answers it, `name_again`, once for each device the step
+  changes, from the project before the step and after it.
 - **A contact its part has no piece for goes with its last symbol**, its wires with it: nothing can bring it back but
   drawing it. One the part has stays, not drawn, and so does one of a device without a part or of a part without pieces.
   It has no piece where another part left it without one, or where the pin derivation gives it none of its own and no

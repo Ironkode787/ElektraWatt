@@ -541,8 +541,10 @@ fn take_entry(
                 .map(|(_, name)| fold(name));
             if o.designation.as_ref().map(|d| fold(d.as_str())) == own {
                 o.designation = None;
+                o.by_program = false;
             }
-            unmarked(o)
+            // A number stays here: `name_again` says whether it goes.
+            if o.by_program { Some(o) } else { unmarked(o) }
         });
         if let Ok(kept) = KeyedList::from_vec(kept.collect()) {
             x.cp_overrides = kept;
@@ -752,8 +754,9 @@ pub(crate) fn name_again(tx: &mut TxBuilder<'_>, dev: &Device) -> Result<bool, C
 }
 
 /// The names the program gave go from each function of `functions` whose part calls its pins otherwise than before the
-/// step (`base`), and from a contact that had no piece and has one now; those functions. One named again in this step
-/// keeps what it was given.
+/// step (`base`), and from a contact that had no piece and has one now, unless a part or a person gives one of its
+/// part's names to another function: that one is numbered still. Those functions. One named again in this step keeps
+/// what it was given.
 fn redone_names(
     tx: &mut TxBuilder<'_>,
     base: &ew_derive::Q,
@@ -777,12 +780,26 @@ fn redone_names(
     let mut redone = Vec::new();
     let drop: Vec<Id<Function>> = {
         let now = ew_derive::Q::new(tx.planning_model()?);
+        // Whether a function other than `f` prints `name` as its part or a person gives it.
+        let held = |f: Id<Function>, name: &str| {
+            functions.iter().filter(|o| **o != f).any(|&o| {
+                let marked = |idx| {
+                    let x = now.functions().get(o);
+                    x.is_some_and(|x| x.cp_overrides.iter().any(|v| v.idx == idx && v.by_program))
+                };
+                let cps = now.get::<ew_derive::FunctionCps>(o);
+                cps.iter().any(|c| fold(&c.designation) == name && !marked(c.idx))
+            })
+        };
         let mut drop = Vec::new();
         for &f in functions {
             let (Some(was), Some(is)) = (base.functions().get(f), now.functions().get(f)) else {
                 continue;
             };
             if was.device != Some(dev.id) || given(was).is_empty() || ew_model::left_over(is) {
+                continue;
+            }
+            if ew_model::left_over(was) && part_names(&now, f).iter().any(|n| held(f, n)) {
                 continue;
             }
             if ew_model::left_over(was) || part_names(base, f) != part_names(&now, f) {
