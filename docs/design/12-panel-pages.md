@@ -91,12 +91,12 @@ project made before 0.4.0: its rails' and ducts' fixing holes, its parts' holes 
 it moves (owner, 2026-11-27).
 
 **A device that is not fitted** ([03](03-foundations.md) §4.2) stays in its place as a ghost (owner, 2026-12-29): the
-lines of its placement, and of a strip's end brackets, in the thin pen, 4:2 dashed in the dashes of `P052`, and its
-tag in brackets, "(-F2)". No cross and no word; it prints and reaches the DXF, with no hole and no item number. The
-**dashed lines** of a panel page are told apart by their pen and their dash: a size that is not known (`P026`, its own
-dashes), what lies under or behind something else (thin, in the dashes of `P026`: a hole under a footprint, and on a
-door's page, on screen only and in grey, the footprints behind it), and a device that is not fitted (thin, the long
-dash).
+lines of its placement in the thin pen, 4:2 dashed in the dashes of `P052`, and its tag in brackets, "(-F2)". No cross
+and no word; it prints and reaches the DXF, with no hole, no end brackets and no item number. The **dashed lines** of
+a panel page are told apart by their pen and their dash: a size that is not known (`P026`, its own dashes), a hidden
+hole under a footprint (`P013`, in the dashes of `P026`), the plate's rails, ducts and footprints behind a door
+(`P013`, its own short dashes, in grey and on screen only), and a device that is not fitted (`P013`, the long dash of
+`P052`).
 
 Carrier outlines and duct labels carry the carrier's entity, footprints and labels the placement's; the surface
 outlines and a rail's axis carry none, so a click on a footprint selects the placement. **Texts stand on a ground of
