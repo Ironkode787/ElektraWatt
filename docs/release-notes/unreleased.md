@@ -42,3 +42,4 @@ change here.
 - `behaviour-change`: A maker's file read again, or Update them…, does not turn an NC contact into an NO one. A contact of the other kind comes in beside it, or takes its place where nothing is on it.
 - `behaviour-change`: A contact that is neither drawn nor wired goes when the part no longer has it, and a contact that the new part has in addition is free to place.
 - `behaviour-change`: Remove part and Type not known yet leave each contact its numbers.
+- `behaviour-change`: Known limit: the lines above about contacts hold for a device's own part. An added contact block that gets another part still takes its contacts by pin order, so a wire can move to another contact. The message after the step names it.
