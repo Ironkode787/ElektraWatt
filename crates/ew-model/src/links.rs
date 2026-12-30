@@ -1185,6 +1185,26 @@ const OWN_NOT_LINKS: &[(&str, &str, &str)] = &[
         "history: the frozen changed pages of a release keep naming a page that a later revision deletes \
          (FR-REV-009, FR-REV-022)",
     ),
+    // The numbered wires of a release are read for a wire that was deleted and drawn again, so each of their IDs
+    // names something that may be gone by design.
+    (
+        "revision",
+        "release.wires[].ends[].function",
+        "history: the two ends a released wire had; a function deleted since is the case the record is kept \
+         for, and an end that names none matches no wire drawn again (FR-REV-009)",
+    ),
+    (
+        "revision",
+        "release.wires[].page",
+        "history: the page a released wire was on; a page deleted since matches no wire drawn again \
+         (FR-REV-009)",
+    ),
+    (
+        "revision",
+        "release.wires[].wire",
+        "history: the ID the wire had at the release; the wire deleted since is the case the record is kept \
+         for (FR-REV-009)",
+    ),
     (
         "revision",
         "sign_off.waivers_ack[]",
