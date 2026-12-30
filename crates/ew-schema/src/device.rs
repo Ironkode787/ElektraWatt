@@ -1076,8 +1076,8 @@ pub struct CpOverride {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub closure: Option<PortClosure>,
     /// The program gave [`designation`](Self::designation), so that two contacts of a device do not print the same pins
-    /// (doc 07 §3.3.1): it goes when a part names the pin; absent: a person typed it. An optional member, additive
-    /// within format 0.1 (ADR-0011 amendment 6): an older build keeps it and prints the same.
+    /// (doc 07 §3.3.1): it goes when its part names the pin otherwise than before; absent: a person typed it. An
+    /// optional member, additive within format 0.1 (ADR-0011 amendment 6): an older build keeps it and prints the same.
     #[serde(default, skip_serializing_if = "is_false")]
     pub by_program: bool,
     /// Unknown members.

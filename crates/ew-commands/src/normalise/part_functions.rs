@@ -48,7 +48,10 @@
 //! that `ew_derive::part_pins` finds for it, each of its points the pin found there; what the part has more is made
 //! undrawn, and so offered. Its drawing stays: a representation keeps its symbol, with a pin map where the indices
 //! differ. A valve is N-FL-1's; a terminal takes its entry and gets no further function, its levels being its part's.
-//! A pin name the program gave goes with the old piece, and one a person typed stays, with a notice (doc 07 §3.3.1).
+//!
+//! **Pin names** (doc 07 §3.3.1, [`name_again`], once for each device the step changes): a name the program gave goes
+//! when the function's part names its pins otherwise than before, and what would then print the same is numbered on;
+//! one a person typed stays, with a notice.
 //!
 //! Idempotent: a function that followed follows an entry of a part use of its device, so it is not taken again, and one
 //! left without a piece is left the same way again.
@@ -67,10 +70,11 @@ use ew_schema::{
 use ew_units::{Grid, Pt2};
 
 use crate::commands::added_part::{
-    HeldBy, Hold, drop_marked_names, function_hold, name_pins, pins_double, program_name, unmarked,
+    HeldBy, Hold, drop_marked_names, function_hold, name_pins, numbered, printed, printed_beside,
+    program_name, unmarked,
 };
 use crate::commands::connection::follow_moved_cps;
-use crate::commands::library_update::{apply_remap, attached, attached_except_module};
+use crate::commands::library_update::{apply_remap, attached, attached_except_module, say_renamed};
 use crate::error::CmdError;
 use crate::geometry::{rep_cps, rep_cps_checked, sub};
 use crate::normalise::Normaliser;
@@ -88,6 +92,8 @@ impl Normaliser for PartFunctions {
 
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<bool, CmdError> {
         let mut changed = false;
+        // The devices whose parts, or whose parts' pins, this step changes: their pins are named at the end.
+        let mut named: BTreeSet<Id<Device>> = BTreeSet::new();
         // (a) A part replaced by another.
         for key in tx.changed_of(Kind::Device) {
             let Some(dev) = tx.get::<Device>(key.1.cast()) else {
@@ -108,6 +114,9 @@ impl Normaliser for PartFunctions {
                         .collect()
                 };
                 let (was, now) = (copies(&before), copies(&dev));
+                if was != now {
+                    named.insert(dev.id);
+                }
                 let (left, joined): (Vec<_>, Vec<_>) = (
                     was.difference(&now).copied().collect(),
                     now.difference(&was).copied().collect(),
@@ -153,6 +162,7 @@ impl Normaliser for PartFunctions {
                 .filter(|d| d.parts.iter().any(|u| u.part.copy == new.id))
                 .collect();
             users.sort_by_key(|d| d.id);
+            named.extend(users.iter().map(|d| d.id));
             let change = Change::Updated(&old.item, &new);
             for dev in users {
                 let groups: BTreeSet<Option<u16>> = (dev.parts.iter())
@@ -170,6 +180,11 @@ impl Normaliser for PartFunctions {
                         changed |= settle(tx, &dev, change, group, &followed.had)?;
                     }
                 }
+            }
+        }
+        for id in named {
+            if let Some(dev) = tx.get::<Device>(id) {
+                changed |= name_again(tx, &dev)?;
             }
         }
         Ok(changed)
@@ -303,8 +318,6 @@ fn own_function(tx: &TxBuilder<'_>, base: &ew_derive::Q, (f, piece): &Follower) 
 struct Taken {
     /// The entries of the part that have a function now.
     entries: BTreeSet<usize>,
-    /// The functions that have none.
-    left: Vec<Id<Function>>,
     /// Whether anything changed.
     changed: bool,
 }
@@ -325,16 +338,12 @@ fn take_pieces(
     let pieces = ew_derive::part_pins(&own, part, &|r| def_of(tx, r));
     let mut out = Taken {
         entries: functions.iter().filter_map(|(_, piece)| *piece).collect(),
-        left: Vec::new(),
         changed: false,
     };
     for ((f, _), found) in (functions.into_iter().zip(pieces)).filter(|((_, piece), _)| piece.is_none()) {
-        match found.filter(|t| t.whole) {
-            Some(found) => {
-                out.entries.insert(found.entry);
-                out.changed |= take_entry(tx, device, f, part_ref, part, &found)?;
-            }
-            None => out.left.push(f.id),
+        if let Some(found) = found.filter(|t| t.whole) {
+            out.entries.insert(found.entry);
+            out.changed |= take_entry(tx, device, f, part_ref, part, &found)?;
         }
     }
     Ok(out)
@@ -399,7 +408,6 @@ pub(crate) fn take_entries(tx: &mut TxBuilder<'_>, dev: &Device) -> Result<bool,
             changed |= insert_entry(tx, dev.id, n, def, FnRole::Aux, KeyedList::default(), None)?;
         }
     }
-    changed |= name_again(tx, dev, &functions, &taken.left)?;
     Ok(changed)
 }
 
@@ -586,78 +594,267 @@ fn typed_names_stay(
     });
 }
 
-/// The pin names of `dev` after a part of it became another (doc 07 §3.3.1): the names the program gave go from the
-/// part's functions `of_it`; then what still doubles is named again: a contact of `left`, those of them without a piece
-/// (never the main function), and the functions of each added part, but for those [`to_number`] leaves. A contact left
-/// without a piece keeps the names it has ([`ew_derive::left_over`]). What printed a name twice before the transaction,
-/// without the program having named it, does so still. Whether a name changed.
-fn name_again(
-    tx: &mut TxBuilder<'_>,
-    dev: &Device,
-    of_it: &[Follower],
-    left: &[Id<Function>],
-) -> Result<bool, CmdError> {
+/// A function of a device as [`name_again`] settles it.
+struct Printed {
+    f: Id<Function>,
+    /// Never numbered: the main function, a port, what is no contact or box, and a contact left without a piece.
+    fixed: bool,
+    /// Left without a piece ([`ew_derive::left_over`]).
+    kept: bool,
+    /// The group of part uses it belongs to, and the copy whose piece it has.
+    group: Option<u16>,
+    of: Option<Id<Part>>,
+    used: bool,
+    numbered: bool,
+    /// The names it prints, folded: those a person typed, and the others.
+    typed: Vec<String>,
+    names: Vec<String>,
+    /// Whether it prints what it did before the step.
+    stood: bool,
+    /// Those of its names before the step that another function printed too, where the program had given it none.
+    twice: BTreeSet<String>,
+}
+
+impl Printed {
+    /// Its place in the order: in use and named by its part, then free and named by its part, then in use with a number,
+    /// then free with one; of the first, what prints what it did; the device's own part before the added ones.
+    fn order(&self) -> (u8, bool, Option<u16>, bool, Id<Function>) {
+        let rank = u8::from(!self.used) + 2 * u8::from(self.numbered);
+        (
+            rank,
+            rank == 0 && !self.stood,
+            self.group,
+            self.of.is_none(),
+            self.f,
+        )
+    }
+
+    /// Whether `name` is taken for `self` by another function: one a person typed, or one of a function `settled`
+    /// already. What one part use prints twice by its own names is the part's business, and a contact the device's own
+    /// part names does not give way to one left without a piece, which EW-CORE-045 reports beside it.
+    fn taken(&self, name: &str, all: &[Printed], settled: &BTreeSet<Id<Function>>) -> bool {
+        let own_use = |o: &Printed| {
+            self.of.is_some() && (o.group, o.of) == (self.group, self.of) && !o.numbered && !self.numbered
+        };
+        let beside = |o: &Printed| o.kept && self.group.is_none() && self.of.is_some();
+        all.iter().filter(|o| o.f != self.f).any(|o| {
+            o.typed.iter().any(|n| n == name)
+                || settled.contains(&o.f) && !own_use(o) && !beside(o) && o.names.iter().any(|n| n == name)
+        })
+    }
+}
+
+/// The pin names of the functions of `dev` once its parts and their pins are in place (doc 07 §3.3.1), asked once for
+/// each device of the step. A name the program gave stands while its part calls the pins what it did before the step,
+/// else it goes. Settled in the order of [`Printed::order`], a function that would print a name taken is numbered on
+/// ([`name_pins`], which says what its pins printed): the device's own free contacts one by one, an added part's free
+/// ones together. What printed a name twice before the step without a number does so still, and a typed name stays.
+/// What changes at a wire without a number is said as matched by pin order. A terminal's, a strip's, a cable's and a
+/// valve's functions are named by other rules. Whether a name changed.
+pub(crate) fn name_again(tx: &mut TxBuilder<'_>, dev: &Device) -> Result<bool, CmdError> {
+    if other_rules(tx, dev) {
+        return Ok(false);
+    }
     let mut functions = tx.functions_of_device(dev.id);
     functions.sort();
-    let keeps =
-        |tx: &TxBuilder<'_>, f: Id<Function>| tx.get::<Function>(f).is_some_and(|x| ew_derive::left_over(&x));
-    let aux = |f: &&Id<Function>| {
-        tx.get::<Function>(**f)
-            .is_some_and(|x| x.role != FnRole::Main && !ew_derive::left_over(&x))
-    };
-    let mut arrive: Vec<Vec<Id<Function>>> = left.iter().filter(aux).map(|f| vec![*f]).collect();
-    for n in dev.parts.iter().filter_map(|u| u.added) {
-        let theirs = |f: &Id<Function>| {
-            tx.get::<Function>(*f)
-                .is_some_and(|x| x.added == Some(n) && !ew_derive::left_over(&x))
-        };
-        arrive.push(functions.iter().copied().filter(theirs).collect());
-    }
-    let names = |tx: &TxBuilder<'_>, functions: &[Id<Function>]| -> Vec<KeyedList<ew_schema::CpOverride>> {
+    let overrides = |tx: &TxBuilder<'_>| -> Vec<KeyedList<ew_schema::CpOverride>> {
         (functions.iter())
             .filter_map(|f| tx.get::<Function>(*f).map(|x| x.cp_overrides.clone()))
             .collect()
     };
-    let start = names(tx, &functions);
-    let of_arriving: Vec<_> = arrive.iter().map(|a| names(tx, a)).collect();
-    for (f, _) in of_it {
-        if !keeps(tx, f.id) {
-            drop_marked_names(tx, f.id)?;
+    let start = overrides(tx);
+    let base = ew_derive::Q::new(tx.base_model());
+    let redone = redone_names(tx, &base, dev, &functions)?;
+    let all = printed_names(tx, &base, dev, &functions)?;
+
+    let mut order: Vec<&Printed> = all.iter().filter(|p| !p.fixed).collect();
+    order.sort_by_key(|p| p.order());
+    let mut settled: BTreeSet<Id<Function>> = all.iter().filter(|p| p.fixed).map(|p| p.f).collect();
+    let mut aside: Vec<&Printed> = Vec::new();
+    for p in &order {
+        let doubled: Vec<&String> = (p.names.iter()).filter(|n| p.taken(n, &all, &settled)).collect();
+        if doubled.iter().all(|n| p.twice.contains(*n)) {
+            settled.insert(p.f);
+        } else {
+            aside.push(p);
         }
     }
-    for (group, before) in arrive.iter().zip(of_arriving) {
-        let by_program = before.iter().any(|o| o.iter().any(|o| o.by_program));
-        let doubled = pins_double(&ew_derive::Q::new(tx.base_model()), dev.id, group);
-        if doubled && !by_program || !pins_double(&ew_derive::Q::new(tx.planning_model()?), dev.id, group) {
+    let mut done: BTreeSet<Id<Function>> = BTreeSet::new();
+    for p in &aside {
+        if done.contains(&p.f) {
             continue;
         }
-        let numbered = to_number(tx, dev.id, group)?;
-        let said = name_pins(tx, dev.id, &numbered)?;
-        if names(tx, group) != before {
-            said.into_iter().for_each(|said| tx.notice(said));
+        let group: Vec<Id<Function>> = if p.used || p.group.is_none() {
+            vec![p.f]
+        } else {
+            (order.iter())
+                .filter(|o| o.group == p.group && !o.used)
+                .filter(|o| !o.numbered || aside.iter().any(|a| a.f == o.f))
+                .map(|o| o.f)
+                .collect()
+        };
+        for f in &group {
+            settled.remove(f);
         }
+        let (others, before) = {
+            let now = ew_derive::Q::new(tx.planning_model()?);
+            let mut others: Vec<String> = settled.iter().flat_map(|f| printed(&now, *f)).collect();
+            others.extend(all.iter().filter(|o| o.f != p.f).flat_map(|o| o.typed.clone()));
+            let mut before = BTreeMap::new();
+            for f in group.iter().filter(|f| base.functions().contains(**f)) {
+                let was = base.get::<ew_derive::FunctionCps>(*f);
+                let is = now.get::<ew_derive::FunctionCps>(*f);
+                before.extend((was.iter().zip(is.iter())).map(|(a, b)| ((*f, b.idx), a.designation.clone())));
+            }
+            (others, before)
+        };
+        if let Some(said) = name_pins(tx, dev.id, &group, Some((&others, &before)))? {
+            tx.notice(said);
+        }
+        done.extend(group.iter().copied());
+        settled.extend(group);
     }
-    Ok(names(tx, &functions) != start)
+
+    // What prints its part's new names with no line of its own yet.
+    let mut renamed = Vec::new();
+    for f in redone.into_iter().filter(|f| !done.contains(f)) {
+        if tx.get::<Function>(f).is_none_or(|x| numbered(&x)) {
+            continue;
+        }
+        let moved: Vec<(u16, String, String)> = {
+            let now = ew_derive::Q::new(tx.planning_model()?);
+            let was = base.get::<ew_derive::FunctionCps>(f);
+            let is = now.get::<ew_derive::FunctionCps>(f);
+            (was.iter().zip(is.iter()))
+                .filter(|(a, b)| a.designation != b.designation)
+                .map(|(a, b)| (b.idx, a.designation.clone(), b.designation.clone()))
+                .collect()
+        };
+        renamed.extend(
+            (moved.into_iter())
+                .filter(|(idx, _, _)| !attached(tx, f, *idx).is_empty())
+                .map(|(_, was, is)| (f, was, is)),
+        );
+    }
+    if let Some((first, _, _)) = renamed.first() {
+        say_renamed(tx, vec![(*first, renamed)], true);
+    }
+    Ok(overrides(tx) != start)
 }
 
-/// Of the functions `group` of `dev`, those that may be numbered on. A drawn or wired one that prints what it printed
-/// before, and no other does, is not: it is the pins it prints (doc 07 §3.3.1).
-fn to_number(
+/// The names the program gave go from each function of `functions` whose part calls its pins otherwise than before the
+/// step (`base`), and from a contact that had no piece and has one now; those functions. One named again in this step
+/// keeps what it was given.
+fn redone_names(
     tx: &mut TxBuilder<'_>,
-    dev: Id<Device>,
-    group: &[Id<Function>],
+    base: &ew_derive::Q,
+    dev: &Device,
+    functions: &[Id<Function>],
 ) -> Result<Vec<Id<Function>>, CmdError> {
-    let before = ew_derive::Q::new(tx.base_model());
+    let given = |x: &Function| -> BTreeSet<String> {
+        (x.cp_overrides.iter())
+            .filter(|o| o.by_program)
+            .filter_map(|o| o.designation.as_ref().map(|d| fold(d.as_str())))
+            .collect()
+    };
+    let part_names = |q: &ew_derive::Q, f: Id<Function>| -> Vec<String> {
+        let mut names: Vec<String> = (q.get::<ew_derive::FunctionCps>(f).iter())
+            .filter_map(|c| ew_derive::base_cp_designation(q, f, c.idx))
+            .map(|n| fold(&n))
+            .collect();
+        names.sort();
+        names
+    };
+    let mut redone = Vec::new();
+    let drop: Vec<Id<Function>> = {
+        let now = ew_derive::Q::new(tx.planning_model()?);
+        let mut drop = Vec::new();
+        for &f in functions {
+            let (Some(was), Some(is)) = (base.functions().get(f), now.functions().get(f)) else {
+                continue;
+            };
+            if was.device != Some(dev.id) || given(was).is_empty() || ew_derive::left_over(is) {
+                continue;
+            }
+            if ew_derive::left_over(was) || part_names(base, f) != part_names(&now, f) {
+                redone.push(f);
+                if given(is).is_subset(&given(was)) {
+                    drop.push(f);
+                }
+            }
+        }
+        drop
+    };
+    for f in drop {
+        drop_marked_names(tx, f)?;
+    }
+    Ok(redone)
+}
+
+/// Each function of `functions` of `dev` as [`name_again`] settles it.
+fn printed_names(
+    tx: &mut TxBuilder<'_>,
+    base: &ew_derive::Q,
+    dev: &Device,
+    functions: &[Id<Function>],
+) -> Result<Vec<Printed>, CmdError> {
+    let held: Vec<(Arc<Function>, Option<Id<Part>>)> = (functions.iter())
+        .filter_map(|f| tx.get::<Function>(*f))
+        .map(|x| {
+            let of = followed(tx, &dev.parts, &x, None).map(|(part, _)| part);
+            (x, of)
+        })
+        .collect();
     let now = ew_derive::Q::new(tx.planning_model()?);
-    let prints = |q: &ew_derive::Q, f: Id<Function>| -> Vec<String> {
-        let cps = q.get::<ew_derive::FunctionCps>(f);
-        cps.iter().map(|c| c.designation.clone()).collect()
+    let sorted = |mut names: Vec<String>| {
+        names.sort();
+        names
     };
-    let used = |f: Id<Function>| {
-        now.idx().reps_of_function(f).next().is_some() || !now.idx().connected_cps_of_function(f).is_empty()
-    };
-    Ok((group.iter().copied())
-        .filter(|f| !used(*f) || prints(&now, *f) != prints(&before, *f) || pins_double(&now, dev, &[*f]))
+    Ok((held.into_iter())
+        .map(|(x, of)| {
+            let f = x.id;
+            let (typed, names): (Vec<_>, Vec<_>) = (now.get::<ew_derive::FunctionCps>(f).iter())
+                .map(|c| {
+                    let typed = (x.cp_overrides.iter())
+                        .any(|o| o.idx == c.idx && o.designation.is_some() && !o.by_program);
+                    (typed, fold(&c.designation))
+                })
+                .partition(|(typed, _)| *typed);
+            let was = base.functions().get(f);
+            let before: Vec<String> = was
+                .map(|_| printed(base, f).iter().map(|n| fold(n)).collect())
+                .unwrap_or_default();
+            let twice = match was {
+                Some(was) if was.device == Some(dev.id) && !numbered(was) => {
+                    let beside = printed_beside(base, dev.id, &[f]);
+                    (before.iter().filter(|n| beside.iter().any(|b| fold(b) == **n)))
+                        .cloned()
+                        .collect()
+                }
+                _ => BTreeSet::new(),
+            };
+            let names: Vec<String> = names.into_iter().map(|(_, n)| n).collect();
+            let typed: Vec<String> = typed.into_iter().map(|(_, n)| n).collect();
+            let all = names.iter().chain(&typed).cloned().collect();
+            let kept = ew_derive::left_over(&x);
+            Printed {
+                f,
+                fixed: x.role == FnRole::Main
+                    || !matches!(x.kind, FunctionKind::Normal | FunctionKind::BlackBox)
+                    || x.bus_port.is_some()
+                    || kept,
+                kept,
+                group: group_of(&x, &dev.parts),
+                of,
+                used: now.idx().reps_of_function(f).next().is_some()
+                    || !now.idx().connected_cps_of_function(f).is_empty(),
+                numbered: numbered(&x),
+                typed,
+                names,
+                stood: sorted(all) == sorted(before),
+                twice,
+            }
+        })
         .collect())
 }
 
@@ -670,9 +867,9 @@ fn part_ref_of(dev: &Device, group: Option<u16>, copy: Id<Part>) -> ew_schema::P
 }
 
 /// What follows once the functions of the group `group` of `dev` that had a piece of the part before took theirs
-/// (`had`, [`follow_device`]): every other function of the group takes a piece left, the names the program gave are
-/// given again, one a person typed is said to stay, and each piece without a function gets an undrawn one, of a
-/// corrected part only a piece the correction added. Whether anything changed.
+/// (`had`, [`follow_device`]): every other function of the group takes a piece left, one a person typed is said to
+/// stay, and each piece without a function gets an undrawn one, of a corrected part only a piece the correction added.
+/// Whether anything changed.
 fn settle(
     tx: &mut TxBuilder<'_>,
     dev: &Device,
@@ -741,9 +938,6 @@ fn settle(
             }
             changed |= insert_entry(tx, dev.id, n, &def, FnRole::Aux, KeyedList::default(), group)?;
         }
-    }
-    if !version || change.was().0.function_template.is_empty() {
-        changed |= name_again(tx, dev, &followers, &taken.left)?;
     }
     Ok(changed)
 }
@@ -1355,7 +1549,9 @@ fn follow(
         .then(|| followed_ends(tx, &base, (change.was().0, was), (&new.item, Some(n))));
     let mut remap: BTreeMap<(Id<Function>, u16), u16> = BTreeMap::new();
     let mut kept: BTreeMap<u16, u16> = BTreeMap::new();
-    let mut renamed: Vec<ew_l10n::TextArg> = Vec::new();
+    let mut renamed: Vec<(Id<Function>, String, String)> = Vec::new();
+    // A contact with a number is judged and said by `name_again`.
+    let has_number = numbered(&func);
     for (idx, names) in &before {
         let designation = &names[0];
         // With the same FnDef a CP keeps its index (a command that renamed a pin moved what is on it already); with
@@ -1378,21 +1574,16 @@ fn follow(
                 // D3: a symbol keeps its points; where a wired point prints another number (and no typed override
                 // hides it), say so, from the part's name for it.
                 if same
+                    && !has_number
                     && !names.contains(now_name)
                     && !func
                         .cp_overrides
                         .iter()
-                        .any(|o| o.idx == *idx && o.designation.is_some() && !o.by_program)
+                        .any(|o| o.idx == *idx && o.designation.is_some())
                     && !attached(tx, f, *idx).is_empty()
                 {
-                    renamed.push(
-                        text!(
-                            "notice-library-update-pin-renamed",
-                            names.last().unwrap_or(designation).clone(),
-                            now_name.clone()
-                        )
-                        .into(),
-                    );
+                    let was = names.last().unwrap_or(designation).clone();
+                    renamed.push((f, was, now_name.clone()));
                 }
             }
             None => {
@@ -1429,11 +1620,7 @@ fn follow(
     // The same FnDef: its CPs follow the part by the CP derivation; only its pins were checked, and its place told.
     if same {
         if !renamed.is_empty() {
-            tx.notice(text!(
-                "notice-library-update-pins-by-position",
-                words::function(tx, f),
-                words::comma_list(renamed)
-            ));
+            say_renamed(tx, vec![(f, renamed)], false);
         }
         if moved {
             tx.update::<Function>(f, |x| x.template_entry = u16::try_from(n).ok())?;

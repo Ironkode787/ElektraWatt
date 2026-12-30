@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::command::{Command, Outcome};
+use crate::commands::added_part::printed;
 use crate::commands::connection::{WayOut, follow_moved_cps_leaving};
 use crate::commands::library::{check_copy, read_copy};
 use crate::error::CmdError;
@@ -780,27 +781,52 @@ fn pinless_box_moves(
 /// The moves accumulated across one `library.update` (or `part.edit_copy`): the CP remap, the unwired endpoints that
 /// leave the part (so `follow_part_boxes` drops them rather than letting them collide), the template entries taken by
 /// bare boxes whose part gained pins, the blocked pins (each entry once, though several copies, a symbol and its FnDef,
-/// reach the same pin), the positional-rename notices, and the function endpoints already noticed as renamed so a
-/// rename appears once across copies.
+/// reach the same pin), the pins taken by position ([`say_renamed`]), and the function endpoints already noticed as
+/// renamed so a rename appears once across copies.
 #[derive(Default)]
 pub(crate) struct PinMoveOut {
     pub(crate) remap: BTreeMap<(Id<Function>, u16), u16>,
     pub(crate) dropped: BTreeSet<(Id<Function>, u16)>,
     pub(crate) settled_entries: Vec<(Id<Function>, usize)>,
     pub(crate) blocked: Vec<TextArg>,
-    pub(crate) renamed: Vec<Text>,
+    pub(crate) renamed: Vec<Renamed>,
     seen_renamed: BTreeSet<(Id<Function>, u16)>,
 }
 
-impl PinMoveOut {
-    /// The notices of the pins taken by their place: one per device, then once that what is connected to them stays
-    /// connected (it was said with each device).
-    pub(crate) fn take_notices(&mut self) -> Vec<Text> {
-        let mut out = std::mem::take(&mut self.renamed);
-        if !out.is_empty() {
-            out.push(text!("notice-library-update-pins-kept"));
-        }
-        out
+/// The pins of one device that a change renames at what is connected to them: a function that names the device, and each
+/// pin by its function, its name before and its name now.
+pub(crate) type Renamed = (Id<Function>, Vec<(Id<Function>, String, String)>);
+
+/// Says the pins `renamed`, a line per device that they are matched by pin order, and with `kept` once after them that
+/// what is connected to them stays connected. Worded when the normalisers are done, of the pins their function prints as
+/// said then: one numbered on since, or under a name a person typed, is not.
+pub(crate) fn say_renamed(tx: &mut TxBuilder<'_>, renamed: Vec<Renamed>, kept: bool) {
+    fn prints(tx: &TxBuilder<'_>, pins: &[(Id<Function>, String, String)]) -> Vec<TextArg> {
+        // The view a notice is worded on holds what the transaction leaves as its base.
+        let q = ew_derive::Q::new(tx.base_model());
+        (pins.iter())
+            .filter(|(f, _, now)| printed(&q, *f).contains(now))
+            .map(|(_, was, now)| text!("notice-library-update-pin-renamed", was.clone(), now.clone()).into())
+            .collect()
+    }
+    let all: Vec<_> = renamed.iter().flat_map(|(_, pins)| pins.clone()).collect();
+    for (first, pins) in renamed {
+        tx.notice_named(move |tx| {
+            let pins = prints(tx, &pins);
+            (!pins.is_empty()).then(|| {
+                let on = crate::words::function(tx, first);
+                text!(
+                    "notice-library-update-pins-by-position",
+                    on,
+                    crate::words::comma_list(pins)
+                )
+            })
+        });
+    }
+    if kept {
+        tx.notice_named(move |tx| {
+            (!prints(tx, &all).is_empty()).then(|| text!("notice-library-update-pins-kept"))
+        });
     }
 }
 
@@ -809,7 +835,7 @@ impl PinMoveOut {
 /// and a part's or a FnDef's by position (`position_pairs`; a symbol's CPs are named by the FnDef CP they draw, which no position renames): each endpoint
 /// that moves into `out.remap` ((function, old endpoint) → new endpoint); a pin that goes while something is attached
 /// to it, in words, into `out.blocked` (each pin and wire once); per device, the pins taken by position that something is
-/// attached to, in words, into `out.renamed` ("-101G1: + is now +1, + is now +2; …"). Shared by `library.update` and
+/// attached to into `out.renamed` ("-101G1: + is now +1, + is now +2; …"). Shared by `library.update` and
 /// `part.edit_copy` (a corrected card's wire stays at its pin). Rejected: one endpoint moved to two places.
 pub(crate) fn pin_moves(
     tx: &TxBuilder<'_>,
@@ -831,8 +857,7 @@ pub(crate) fn pin_moves(
         by_position.extend(position_pairs(&old_cps, &new_cps, &mut target));
     }
     // Per device: its first function (which names the device) and its pins taken by position.
-    type Pins = (Id<Function>, Vec<TextArg>);
-    let mut by_device: BTreeMap<Option<Id<Device>>, Pins> = BTreeMap::new();
+    let mut by_device: BTreeMap<Option<Id<Device>>, Renamed> = BTreeMap::new();
     for f in affected_functions(tx, held, new) {
         let moves = match (held, new) {
             (LibDocument::Part(h), LibDocument::Part(c)) => {
@@ -858,7 +883,7 @@ pub(crate) fn pin_moves(
             {
                 let device = tx.get::<Function>(f).and_then(|func| func.device);
                 let pins = &mut by_device.entry(device).or_insert_with(|| (f, Vec::new())).1;
-                pins.push(text!("notice-library-update-pin-renamed", designation, now).into());
+                pins.push((f, designation, now));
             }
             match to {
                 None => {
@@ -899,13 +924,7 @@ pub(crate) fn pin_moves(
             }
         }
     }
-    for (f, pins) in by_device.into_values() {
-        out.renamed.push(text!(
-            "notice-library-update-pins-by-position",
-            crate::words::function(tx, f),
-            crate::words::comma_list(pins)
-        ));
-    }
+    out.renamed.extend(by_device.into_values());
     Ok(())
 }
 
@@ -988,7 +1007,8 @@ impl Command for UpdateLibraryCopies {
             tx.put_row(row);
         }
         // With the function definitions its new pieces name, which the pairing of the pieces reads.
-        let (moves, renamed) = self.pin_remap(tx, &updates, &seen)?;
+        let moves = self.pin_remap(tx, &updates, &seen)?;
+        say_renamed(tx, moves.renamed, true);
         let (remap, dropped, settled_entries) = (moves.remap, moves.dropped, moves.settled_entries);
         // The representations of an updated symbol or a function whose CPs remap, with where their CPs stand before the
         // update: the routes of their connections follow the CPs that move.
@@ -1042,8 +1062,7 @@ impl Command for UpdateLibraryCopies {
             crate::commands::part_edit::repoint_part_copy(tx, k.from, k.to)?;
         }
         // An updated part's rating sizes the wires its devices protect: the wires it resizes are named.
-        let mut notices = renamed;
-        notices.extend(crate::commands::assign::restyled_wires(tx, true)?);
+        let mut notices = crate::commands::assign::restyled_wires(tx, true)?;
         notices.extend(crate::commands::layout::sizes_follow_parts(tx));
         Ok(Outcome {
             primary,
@@ -1119,14 +1138,14 @@ impl UpdateLibraryCopies {
     }
 
     /// The function CPs whose index the update changes: the explicit mappings, one per updated copy, and the pins each
-    /// changed copy moves; with the pins taken by position, in words per device (the outcome's notices). Refused when a
-    /// pin that something is attached at would go.
+    /// changed copy moves; with the pins taken by position, per device. Refused when a pin that something is attached at
+    /// would go.
     fn pin_remap(
         &self,
         tx: &TxBuilder<'_>,
         updates: &[Update],
         seen: &BTreeSet<AnyKey>,
-    ) -> Result<(PinMoveOut, Vec<Text>), CmdError> {
+    ) -> Result<PinMoveOut, CmdError> {
         let name = Self::NAME;
         // the explicit mappings, by copy
         let mut maps: BTreeMap<AnyId, (usize, &CpMapParam)> = BTreeMap::new();
@@ -1169,8 +1188,7 @@ impl UpdateLibraryCopies {
                 crate::words::list(out.blocked)
             ));
         }
-        let notices = out.take_notices();
-        Ok((out, notices))
+        Ok(out)
     }
 
     /// The closure documents to embed, each checked, given once and not held; refused when a changed copy's new

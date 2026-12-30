@@ -433,7 +433,7 @@ impl Command for JoinDevice {
             }
             None => {
                 tx.put(after);
-                notices.extend(added_part::name_pins(tx, self.device, &[function])?);
+                notices.extend(added_part::name_pins(tx, self.device, &[function], None)?);
             }
         }
         // The emptied source device goes (in the slot case with the old function, which nothing names now); the
@@ -668,7 +668,7 @@ impl JoinDevice {
         for functions in groups.values() {
             outcome
                 .notices
-                .extend(added_part::name_pins(tx, self.device, functions)?);
+                .extend(added_part::name_pins(tx, self.device, functions, None)?);
         }
         tx.delete((Kind::Device, source_device.id.cast()))?;
         Ok(outcome)

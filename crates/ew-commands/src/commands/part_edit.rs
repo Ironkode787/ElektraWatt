@@ -486,8 +486,8 @@ impl Command for EditPartCopy {
         for b in &self.redraw {
             b.run(tx)?;
         }
-        let mut notices = out.take_notices();
-        notices.extend(crate::commands::assign::restyled_wires(tx, true)?);
+        super::library_update::say_renamed(tx, out.renamed, true);
+        let mut notices = crate::commands::assign::restyled_wires(tx, true)?;
         notices.extend(crate::commands::layout::sizes_follow_parts(tx));
         Ok(Outcome {
             notices,

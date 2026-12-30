@@ -1667,9 +1667,9 @@ fn corrected(s: &Session, row: &Row, on: On) -> ew_api::PartSheet {
     d
 }
 
-/// The copy of the old part in a newer version that draws as `command` (its Save) writes it.
-fn newer_version(s: &Session, on: On, command: &AnyCommand) -> ew_schema::LibDocument {
-    let copy = part_copy(s, on.parts().0);
+/// The copy of the part `number` in a newer version that draws as `command` (its Save) writes it.
+pub(crate) fn newer_version(s: &Session, number: &str, command: &AnyCommand) -> ew_schema::LibDocument {
+    let copy = part_copy(s, number);
     let held = {
         let q = s.query();
         let c = q.parts().get(Id::from_uuid(copy)).expect("held");
@@ -1775,7 +1775,7 @@ fn after(row: &Row, on: On, route: Route, want: &Left) -> Vec<String> {
         Route::Update => {
             let save = s.part_edit_plan(&corrected(&s, row, on)).expect("a plan").command;
             let plan = s
-                .update_from_documents(&[newer_version(&s, on, &save)], &[])
+                .update_from_documents(&[newer_version(&s, on.parts().0, &save)], &[])
                 .expect("an update");
             let planned = plan.kept.iter().map(ew_api::Text::english).collect();
             (Some(planned), said_by(&mut s, &plan.command))

@@ -515,7 +515,7 @@ impl Command for AssignPart {
                         crate::words::part_use(tx, &part_ref),
                         crate::words::device(tx, *d)
                     ));
-                    notices.extend(added_part::name_pins(tx, *d, &made)?);
+                    notices.extend(added_part::name_pins(tx, *d, &made, None)?);
                 }
                 AssignModeParam::ReplaceAll => {
                     tx.update::<Device>(*d, |dev| dev.parts = vec![new_use(qty, None)])?
@@ -564,7 +564,10 @@ impl Command for AssignPart {
             // A cable takes that part's cores again (EW-CORE-032's fix), unless an added part was what changed.
             if self.mode != AssignModeParam::Append && own_before == Some(self.part) {
                 let dev = tx.require::<Device>(*d)?;
-                crate::normalise::part_functions::take_entries(tx, &dev)?;
+                // Its parts stay as they are, so the normaliser does not name its pins: that is done here.
+                if crate::normalise::part_functions::take_entries(tx, &dev)? {
+                    crate::normalise::part_functions::name_again(tx, &dev)?;
+                }
                 if self.added.is_none()
                     && self.from.is_none_or(|from| from == self.part)
                     && let Some(own) = dev.own_part()

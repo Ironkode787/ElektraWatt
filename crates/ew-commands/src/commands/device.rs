@@ -435,7 +435,7 @@ impl Command for PlaceSymbol {
                 tx.require::<Device>(*device)?;
                 let def = place_fndef(tx, &symbol, *fndef)?;
                 let f = insert_function(tx, Some(*device), def, role.clone())?;
-                notices.extend(super::added_part::name_pins(tx, *device, &[f])?);
+                notices.extend(super::added_part::name_pins(tx, *device, &[f], None)?);
                 f
             }
             PlaceTarget::FromPart {
@@ -2565,7 +2565,7 @@ fn add_part_for_entry(
         crate::words::part_use(tx, &part_ref),
         crate::words::device(tx, device)
     )];
-    notices.extend(super::added_part::name_pins(tx, device, &made)?);
+    notices.extend(super::added_part::name_pins(tx, device, &made, None)?);
     Ok((placed, notices))
 }
 

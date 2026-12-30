@@ -1,38 +1,120 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A block the program numbered on, under another part (doc 07 §3.3.1): a row per block and new part, by every way of
-//! choosing one. The helpers of a part's pins are [`crate::pins_of_a_part`]'s.
+//! A block the program numbered on, under another part or other pins (doc 07 §3.3.1): a row per block and change, by
+//! every way of making it. The helpers of a part's pins are [`crate::pins_of_a_part`]'s.
 
 use crate::common;
 use crate::joined_contacts::{doubled, drawn, place};
 use crate::pins_of_a_part::{
-    Contact, NO, On, Route, block_number, command, connect, contacts_of, lamp, makers_file, offered,
-    part_copy, pick, relay_here, relay_part, replacing, said_by,
+    Contact, NO, Route, command, connect, contacts_of, lamp, makers_file, newer_version, offered, part_copy,
+    pick, relay_here, relay_part, said_by,
 };
 use crate::qet_elements::{add_pieces, choose, functions, own_part, run};
 
 use ew_api::{AssignMode, PartTarget, Session};
 use ew_ids::Id;
-use ew_schema::Device;
+use ew_schema::{Device, PartUse};
 use serde_json::{Value, json};
 
-/// A relay with the NO 13-14 and the block BLK-OLD of the contacts `old`, numbered on past it: the contacts that print
-/// `drawn` as their first pin are drawn, and each of `wired`, a second pin of theirs, has a wire.
-fn numbered_block(old: &[Contact], drawn_at: &[&str], wired: &[&str]) -> (Session, Id<Device>) {
+const N13: Contact = (NO, &["13", "14"]);
+const N23: Contact = (NO, &["23", "24"]);
+const N33: Contact = (NO, &["33", "34"]);
+const N53: Contact = (NO, &["53", "54"]);
+
+/// The blocks of a row, in the order they are added.
+const BLOCKS: [&str; 2] = ["BLK-OLD", "BLK-2"];
+
+/// The part use of a row's device that changes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Changed {
+    /// The relay's own part.
+    Own,
+    /// Its first block.
+    First,
+    /// Its second block.
+    Second,
+}
+
+/// A step taken before the change.
+#[derive(Clone, Copy, Debug)]
+enum Step {
+    /// The relay's part becomes K-53, whose 53-54 meets no block.
+    OwnAway,
+    /// The first block is set to Type not known yet.
+    Unknown,
+}
+
+/// A way the drawn contacts are wired (each by its place in [`Row::drawn`]), and what the step says then.
+type Way = (&'static [usize], &'static [&'static str]);
+
+/// A row: the relay K-13 with `relay` and the blocks `blocks`, the contacts `drawn` (by the first pin they print),
+/// the change of `changed` to `new`, and what stays.
+#[derive(Clone, Copy)]
+struct Row {
+    /// The case of the question this row answers.
+    case: u8,
+    relay: &'static [Contact],
+    blocks: &'static [&'static [Contact]],
+    drawn: &'static [&'static str],
+    steps: &'static [Step],
+    changed: Changed,
+    new: &'static [Contact],
+    /// The pin the dialog refuses the new part for.
+    refused: Option<&'static str>,
+    routes: &'static [Route],
+    /// The pins of the drawn contacts after, in the order of `drawn`, and those of the free ones.
+    after: (&'static [&'static str], &'static str),
+    /// The pins that Save and Update list under What changes: each as it was printed and as it is now.
+    lists: &'static [(&'static str, &'static str)],
+    ways: &'static [Way],
+    /// Whether EW-CORE-045 speaks after.
+    check: bool,
+}
+
+/// The ways a part is chosen.
+const CHOOSE: &[Route] = &[Route::Replace, Route::ReplaceEverywhere, Route::FieldsSet];
+
+/// The relay with its NO 13-14 and the block BLK-OLD of the same, numbered on to 23-24 and drawn, under another block.
+const ROW: Row = Row {
+    case: 0,
+    relay: &[N13],
+    blocks: &[&[N13]],
+    drawn: &["23"],
+    steps: &[],
+    changed: Changed::First,
+    new: &[],
+    refused: None,
+    routes: CHOOSE,
+    after: (&["23-24"], "13-14"),
+    lists: &[],
+    ways: &[(&[], &[]), (&[0], &[])],
+    check: false,
+};
+
+const AT_13_14: &str = "pins 13 and 14 are named 33 and 34 on";
+const AT_23_24: &str =
+    "pins 23 and 24 are named 33 and 34 on {tag} because 23 and 24 are already in use there";
+
+/// A row's project: the contacts drawn are placed, and wired as `wired` says.
+fn numbered_block(row: &Row, wired: &[usize]) -> (Session, Id<Device>) {
     let (mut s, k) = drawn();
-    relay_part(&mut s, "K-13", &[(NO, &["13", "14"])]);
-    own_part(&mut s, "BLK-OLD", old);
+    relay_part(&mut s, "K-13", row.relay);
+    for (number, contacts) in BLOCKS.iter().zip(row.blocks) {
+        own_part(&mut s, number, contacts);
+    }
     choose(&mut s, k, "K-13");
-    let add = pick(&s, &[k], AssignMode::Append, "BLK-OLD");
-    run(&mut s, &add);
-    for (n, first) in (0..).zip(drawn_at) {
-        let (contact, pins, _) = (functions(&s, k).into_iter())
+    for (number, _) in BLOCKS.iter().zip(row.blocks) {
+        let add = pick(&s, &[k], AssignMode::Append, number);
+        run(&mut s, &add);
+    }
+    for (i, (n, first)) in (0..).zip(row.drawn).enumerate() {
+        let (contact, _, _) = (functions(&s, k).into_iter())
             .find(|f| f.1.first().is_some_and(|pin| pin == first))
-            .expect("the block's contact, numbered on");
+            .expect("a contact that prints it");
         let target = json!({"existing_function": {"function": contact.to_string()}});
         place(&mut s, "ew.iec.contact-no@qet10", 30 + 10 * n, &target);
-        if wired.contains(&pins[1].as_str()) {
+        if wired.contains(&i) {
             let to = lamp(&mut s, 70 + 10 * n);
             connect(&mut s, (contact, 1), (to, 0));
         }
@@ -40,131 +122,315 @@ fn numbered_block(old: &[Contact], drawn_at: &[&str], wired: &[&str]) -> (Sessio
     (s, k)
 }
 
-/// A block the program numbered on is the pins it prints (doc 07 §3.3.1): a part that prints them, or the part's own,
-/// keeps each drawn contact and its wire there; a part with neither is refused while a wire is on it. The contacts of the
-/// block go by one kind of name together: an identical block changes nothing.
+/// The part uses of `k`, the relay's own first, then its blocks by their numbers.
+fn uses(s: &Session, k: Id<Device>) -> Vec<PartUse> {
+    let mut uses = s.query().devices().get(k).expect("the relay").parts.to_vec();
+    uses.sort_by_key(|u| u.added);
+    uses
+}
+
+/// The part use of `k` that `changed` names.
+fn changed_use(s: &Session, k: Id<Device>, changed: Changed) -> PartUse {
+    let at = match changed {
+        Changed::Own => 0,
+        Changed::First => 1,
+        Changed::Second => 2,
+    };
+    uses(s, k).swap_remove(at)
+}
+
+/// The steps a row takes before its change.
+fn take_steps(s: &mut Session, k: Id<Device>, steps: &[Step]) {
+    for step in steps {
+        match step {
+            Step::OwnAway => {
+                relay_part(s, "K-53", &[N53]);
+                choose(s, k, "K-53");
+            }
+            Step::Unknown => {
+                let block = changed_use(s, k, Changed::First);
+                let unknown = json!({"devices": [k.to_string()], "description": "A block", "mode": "replace",
+                    "from": block.part.copy.to_string(), "added": block.added});
+                said_by(s, &command("part.placeholder", unknown));
+            }
+        }
+    }
+}
+
+/// The part of `use_` chosen as `new`, by `route`; what the step says, and what differs where the dialog's offer of it
+/// is not as `refused` says.
+fn choose_new(
+    s: &mut Session,
+    k: Id<Device>,
+    use_: &PartUse,
+    row: &Row,
+    route: Route,
+) -> (Vec<String>, Option<String>) {
+    let number = if row.changed == Changed::Own {
+        relay_part(s, "K-NEW", row.new);
+        "K-NEW"
+    } else {
+        own_part(s, "BLK-NEW", row.new);
+        "BLK-NEW"
+    };
+    let from = use_.part.copy.as_uuid();
+    let mode = match route {
+        Route::ReplaceEverywhere => AssignMode::ReplaceEverywhere { from },
+        _ if row.changed == Changed::Own => AssignMode::Own,
+        _ => AssignMode::Replace {
+            from,
+            added: use_.added,
+        },
+    };
+    let target = PartTarget::Devices {
+        devices: vec![k.as_uuid()],
+        mode,
+    };
+    let offer_said = offered(s, &target, number);
+    let why = row.refused.map(|pin| format!("MissingPin {{ pin: \"{pin}\" }}"));
+    let sheet = s.part_draft(part_copy(s, number)).expect("its sheet");
+    let fits = match (&offer_said, &why) {
+        (Ok(()), None) => true,
+        (Err(said), Some(why)) => said.contains(why),
+        _ => false,
+    };
+    let odd = (!fits || s.target_refusal(&target, &sheet).is_some() != row.refused.is_some())
+        .then(|| format!("offered {offer_said:?}"));
+    let cmd = match route {
+        Route::FieldsSet => {
+            let new = part_copy(s, number);
+            let value: Vec<Value> = (uses(s, k).iter())
+                .map(|u| {
+                    let copy = if u.added == use_.added {
+                        new
+                    } else {
+                        u.part.copy.as_uuid()
+                    };
+                    let mut v = json!({"part": {"copy": copy.to_string()}, "qty": "1"});
+                    if let Some(n) = u.added {
+                        v["added"] = json!(n);
+                    }
+                    v
+                })
+                .collect();
+            command(
+                "fields.set",
+                json!({"kind": "device", "targets": [k.to_string()], "path": "parts", "value": value}),
+            )
+        }
+        _ => pick(s, &[k], mode, number),
+    };
+    (said_by(s, &cmd), odd)
+}
+
+/// The part of `use_` corrected to the pins of `new`, piece by piece, and saved (`Save`) or taken from a newer version
+/// (`Update`); what the step says, and each pin that What changes lists.
+fn correct(s: &mut Session, use_: &PartUse, row: &Row, route: Route) -> (Vec<String>, Vec<(String, String)>) {
+    let number = (s.query().parts().get(use_.part.copy))
+        .map(|c| c.item.part_number.to_string())
+        .expect("the part");
+    let mut d = s.part_draft(use_.part.copy.as_uuid()).expect("its sheet");
+    // A relay's first row is its coil.
+    let first = usize::from(row.changed == Changed::Own);
+    for (i, (what, pins)) in (first..).zip(row.new) {
+        if i == d.pieces.len() {
+            d.add_piece();
+            s.set_draft_field(&mut d, &format!("pieces[{i}].what"), what)
+                .expect("a kind");
+        }
+        for (k, pin) in pins.iter().enumerate() {
+            s.set_draft_field(&mut d, &format!("pieces[{i}].pins[{k}]"), pin)
+                .expect("a pin");
+        }
+    }
+    let save = s.part_edit_plan(&d).expect("a plan");
+    let (command, pins) = if matches!(route, Route::Update) {
+        let plan = s
+            .update_from_documents(&[newer_version(s, &number, &save.command)], &[])
+            .expect("an update");
+        (plan.command, plan.pins)
+    } else {
+        (save.command, save.pins)
+    };
+    let lists = pins.into_iter().flat_map(|(_, change)| change.renamed).collect();
+    (said_by(s, &command), lists)
+}
+
+/// A block the program numbered on is the pins it prints (doc 07 §3.3.1) while its part calls them what it did before
+/// and no part's own name needs them: a part that names them otherwise gives its own, and where two would print the
+/// same, the names a part gives beat a number, a contact in use beats a free one, and what gives way is numbered on,
+/// with a line that names the pins the page printed. A part with neither the printed pins nor its own is refused while
+/// a wire is on one.
 #[test]
 fn a_block_numbered_on_is_the_pins_it_prints_under_another() {
-    const N13: Contact = (NO, &["13", "14"]);
-    const N23: Contact = (NO, &["23", "24"]);
-    const N33: Contact = (NO, &["33", "34"]);
-    const N53: Contact = (NO, &["53", "54"]);
-    const ONE: &[&[&str]] = &[&[], &["24"]];
-    const TWO: &[&[&str]] = &[&[], &["34"], &["24", "34"]];
-    // The block before, its drawn contacts, the ways they are wired, the new block, the pin the dialog refuses it for,
-    // then what stays: the drawn contacts, the free ones, the lines about contacts and pin names, and whether
-    // EW-CORE-045 speaks.
-    type Kept = (&'static str, &'static str, &'static [&'static str], bool);
-    type Numbered = (
-        &'static [Contact],
-        &'static [&'static str],
-        &'static [&'static [&'static str]],
-        &'static [Contact],
-        Option<&'static str>,
-        Kept,
-    );
-    let rows: [Numbered; 8] = [
-        (&[N13], &["23"], ONE, &[N23], None, ("23-24", "13-14", &[], false)),
-        (
-            &[N13],
-            &["23"],
-            ONE,
-            &[N13, N23],
-            None,
-            (
-                "23-24",
-                "13-14 33-34",
-                &["pins 13 and 14 are named 33 and 34 on"],
-                false,
-            ),
-        ),
-        (&[N13], &["23"], ONE, &[N13], None, ("23-24", "13-14", &[], false)),
-        (
-            &[N13],
-            &["23"],
-            &[&["24"]],
-            &[N53],
-            Some("24"),
-            ("23-24", "13-14 53-54", &["is drawn with 23-24 at "], true),
-        ),
-        (
-            &[N13],
-            &["23"],
-            &[&[]],
-            &[N53],
-            None,
-            ("53-54", "13-14", &[], false),
-        ),
-        (
-            &[N13, N23],
-            &["23", "33"],
-            TWO,
-            &[N13, N23],
-            None,
-            ("23-24 33-34", "13-14", &[], false),
-        ),
-        (
-            &[N13, N23],
-            &["23", "33"],
-            TWO,
-            &[N23, N33],
-            None,
-            ("23-24 33-34", "13-14", &[], false),
-        ),
+    let table: &[Row] = &[
+        // A block replaced by another: 23-24, its own numbers.
+        Row {
+            case: 9,
+            new: &[N23],
+            ..ROW
+        },
+        Row {
+            case: 9,
+            new: &[N13, N23],
+            after: (&["23-24"], "13-14 33-34"),
+            ways: &[(&[], &[AT_13_14]), (&[0], &[AT_13_14])],
+            ..ROW
+        },
+        Row {
+            case: 7,
+            new: &[N13],
+            ..ROW
+        },
+        Row {
+            case: 10,
+            new: &[N53],
+            refused: Some("24"),
+            after: (&["23-24"], "13-14 53-54"),
+            ways: &[(&[0], &["is drawn with 23-24 at "])],
+            check: true,
+            ..ROW
+        },
+        Row {
+            case: 11,
+            new: &[N53],
+            after: (&["53-54"], "13-14"),
+            ways: &[(&[], &[])],
+            ..ROW
+        },
+        Row {
+            case: 9,
+            blocks: &[&[N13, N23]],
+            drawn: &["23", "33"],
+            new: &[N13, N23],
+            after: (&["23-24", "33-34"], "13-14"),
+            ways: &[(&[], &[]), (&[1], &[]), (&[0, 1], &[])],
+            ..ROW
+        },
+        Row {
+            case: 9,
+            blocks: &[&[N13, N23]],
+            drawn: &["23", "33"],
+            new: &[N23, N33],
+            after: (&["23-24", "33-34"], "13-14"),
+            ways: &[(&[], &[]), (&[1], &[]), (&[0, 1], &[])],
+            ..ROW
+        },
         // The drawn contact goes by the same kind of name as the two free ones.
-        (
-            &[N13, N23, N33],
-            &["23"],
-            ONE,
-            &[N13, N23, N33],
-            None,
-            ("23-24", "13-14 33-34 43-44", &[], false),
-        ),
+        Row {
+            case: 9,
+            blocks: &[&[N13, N23, N33]],
+            new: &[N13, N23, N33],
+            after: (&["23-24"], "13-14 33-34 43-44"),
+            ..ROW
+        },
+        // The relay's own part.
+        Row {
+            case: 1,
+            changed: Changed::Own,
+            new: &[N53],
+            after: (&["23-24"], "53-54"),
+            ..ROW
+        },
+        // The relay's own 23-24 beats the block's number: the block is numbered on.
+        Row {
+            case: 3,
+            changed: Changed::Own,
+            new: &[N13, N23],
+            after: (&["33-34"], "13-14 23-24"),
+            ways: &[(&[], &[AT_23_24]), (&[0], &[AT_23_24])],
+            ..ROW
+        },
+        Row {
+            case: 5,
+            blocks: &[&[N13], &[N53]],
+            changed: Changed::Second,
+            new: &[N23],
+            after: (&["33-34"], "13-14 23-24"),
+            ways: &[(&[], &[AT_23_24]), (&[0], &[AT_23_24])],
+            ..ROW
+        },
+        // Both print their part's own names: the one in use stays, the free one is numbered on.
+        Row {
+            case: 6,
+            blocks: &[&[N23]],
+            changed: Changed::Own,
+            new: &[N13, N23],
+            after: (&["23-24"], "13-14 33-34"),
+            ways: &[(&[], &[AT_23_24]), (&[0], &[AT_23_24])],
+            ..ROW
+        },
+        Row {
+            case: 6,
+            blocks: &[&[N23], &[N53]],
+            changed: Changed::Second,
+            new: &[N23],
+            after: (&["23-24"], "13-14 33-34"),
+            ways: &[
+                (
+                    &[],
+                    &[
+                        "pins 53 and 54 are named 33 and 34 on {tag} because 23 and 24 are already in use there",
+                    ],
+                ),
+                (
+                    &[0],
+                    &[
+                        "pins 53 and 54 are named 33 and 34 on {tag} because 23 and 24 are already in use there",
+                    ],
+                ),
+            ],
+            ..ROW
+        },
+        // Another block with the same pins, the clash gone: the block keeps its numbers.
+        Row {
+            case: 8,
+            steps: &[Step::OwnAway],
+            new: &[N13],
+            after: (&["23-24"], "53-54"),
+            ..ROW
+        },
+        // A contact left by Type not known yet takes the pins of the part chosen for it.
+        Row {
+            case: 14,
+            steps: &[Step::Unknown, Step::OwnAway],
+            new: &[N13],
+            after: (&["13-14"], "53-54"),
+            ways: &[
+                (&[], &[]),
+                (&[0], &["{tag}: 24 is now 14 (matched by pin order)"]),
+            ],
+            ..ROW
+        },
     ];
     let mut wrong = Vec::new();
-    for (old, drawn_at, ways, new, refused, (drawn_pins, free, lines, check)) in rows {
-        for (&wired, route) in ways
+    for row in table {
+        for (&(wired, lines), &route) in row
+            .ways
             .iter()
-            .flat_map(|w| [Route::Replace, Route::ReplaceEverywhere, Route::FieldsSet].map(|r| (w, r)))
+            .flat_map(|way| row.routes.iter().map(move |route| (way, route)))
         {
-            let (mut s, k) = numbered_block(old, drawn_at, wired);
-            own_part(&mut s, "BLK-NEW", new);
-            let mode = match route {
-                Route::ReplaceEverywhere => AssignMode::ReplaceEverywhere {
-                    from: part_copy(&s, "BLK-OLD"),
-                },
-                _ => replacing(&s, k, On::Block, "BLK-OLD"),
+            let (mut s, k) = numbered_block(row, wired);
+            take_steps(&mut s, k, row.steps);
+            let use_ = changed_use(&s, k, row.changed);
+            let at = format!(
+                "case {} ({:?} to {:?}) wired {wired:?} {route:?}",
+                row.case, row.changed, row.new
+            );
+            let tag = s.device_tag(k.as_uuid()).expect("a tag");
+            let (said, odd) = if matches!(route, Route::Save | Route::Update) {
+                let (said, listed) = correct(&mut s, &use_, row, route);
+                let mut listed: Vec<(&str, &str)> = listed
+                    .iter()
+                    .map(|(was, is)| (was.as_str(), is.as_str()))
+                    .collect();
+                listed.sort_unstable();
+                let odd = (listed != row.lists).then(|| format!("What changes lists {listed:?}"));
+                (said, odd)
+            } else {
+                choose_new(&mut s, k, &use_, row, route)
             };
-            let target = PartTarget::Devices {
-                devices: vec![k.as_uuid()],
-                mode,
-            };
-            let row = format!("{old:?} to {new:?} wired {wired:?} {route:?}");
-            let offer_said = offered(&s, &target, "BLK-NEW");
-            let why = refused.map(|pin| format!("MissingPin {{ pin: \"{pin}\" }}"));
-            let sheet = s.part_draft(part_copy(&s, "BLK-NEW")).expect("its sheet");
-            let fits = match (&offer_said, &why) {
-                (Ok(()), None) => true,
-                (Err(said), Some(why)) => said.contains(why),
-                _ => false,
-            };
-            if !fits || s.target_refusal(&target, &sheet).is_some() != refused.is_some() {
-                wrong.push(format!("{row}: offered {offer_said:?}"));
-            }
-            let said = match route {
-                Route::FieldsSet => {
-                    let value = json!([
-                        {"part": {"copy": part_copy(&s, "K-13").to_string()}, "qty": "1"},
-                        {"part": {"copy": part_copy(&s, "BLK-NEW").to_string()}, "qty": "1", "added": block_number(&s, k)},
-                    ]);
-                    let set = json!({"kind": "device", "targets": [k.to_string()], "path": "parts", "value": value});
-                    said_by(&mut s, &command("fields.set", set))
-                }
-                _ => {
-                    let cmd = pick(&s, &[k], mode, "BLK-NEW");
-                    said_by(&mut s, &cmd)
-                }
-            };
+            wrong.extend(odd.map(|odd| format!("{at}: {odd}")));
             let said: Vec<String> = (said.into_iter())
                 .filter(|t| {
                     ["is drawn with", " named ", " is now "]
@@ -172,16 +438,22 @@ fn a_block_numbered_on_is_the_pins_it_prints_under_another() {
                         .any(|w| t.contains(w))
                 })
                 .collect();
-            if said.len() != lines.len() || !lines.iter().all(|l| said.iter().any(|t| t.contains(l))) {
-                wrong.push(format!("{row}: said {said:?}"));
+            let expected: Vec<String> = lines.iter().map(|l| l.replace("{tag}", &tag)).collect();
+            if said.len() != expected.len() || !expected.iter().all(|l| said.iter().any(|t| t.contains(l))) {
+                wrong.push(format!("{at}: said {said:?}"));
             }
-            let at = wired.join(" ");
+            let printed = |i: &usize| row.after.0[*i].split('-').nth(1).expect("a second pin");
+            let mut at_wires: Vec<&str> = wired.iter().map(printed).collect();
+            at_wires.sort_unstable();
+            let mut drawn = row.after.0.to_vec();
+            drawn.sort_unstable();
+            let held = [drawn.join(" "), at_wires.join(" "), row.after.1.to_owned()];
             let got = contacts_of(&s, k);
-            if got != [drawn_pins, at.as_str(), free] {
-                wrong.push(format!("{row}: drawn, wired, free: {got:?}"));
+            if got != held {
+                wrong.push(format!("{at}: drawn, wired, free: {got:?}, not {held:?}"));
             }
-            if doubled(&s).is_empty() == check {
-                wrong.push(format!("{row}: EW-CORE-045 {:?}", doubled(&s)));
+            if doubled(&s).is_empty() == row.check {
+                wrong.push(format!("{at}: EW-CORE-045 {:?}", doubled(&s)));
             }
         }
     }
@@ -233,10 +505,10 @@ fn an_added_block_that_gets_its_first_contacts_numbers_on_past_taken_pins() {
     }
 }
 
-/// Replacing an added block with one that adds a contact whose tens already fit emits one pin-renumber notice, naming
-/// only the pins whose names actually changed (never `63` named `63`), and leaves the unchanged pins unmarked.
+/// Replacing an added block with one that adds a contact whose tens are free keeps the numbers of the contacts it has:
+/// nothing the page printed changes, so nothing is said, and the new contact keeps its part's names.
 #[test]
-fn replacing_an_added_block_names_only_changed_pins_once() {
+fn replacing_an_added_block_keeps_the_numbers_of_its_contacts() {
     const NC: &str = "ew.fn.contact-nc";
     const CONTACT: &str = "ew.iec.contact-no@qet10";
     let (mut s, k) = relay_here(1, false);
@@ -259,8 +531,7 @@ fn replacing_an_added_block_names_only_changed_pins_once() {
     );
     let add = pick(&s, &[k], AssignMode::Append, "BLK-OLD");
     run(&mut s, &add);
-    // Draw the shifted 33-34 contact of BLK-OLD so replacing BLK-OLD with BLK-NEW keeps 33-34 on its own piece while
-    // renumbering the two NC contacts (21-22 -> 41-42, 31-32 -> 51-52) and adding the undrawn 63-64.
+    // Draw the shifted 33-34 contact of BLK-OLD so replacing BLK-OLD with BLK-NEW keeps 33-34 on its own piece.
     let f33 = (functions(&s, k).into_iter())
         .find(|f| !f.2 && f.1 == ["33", "34"])
         .expect("shifted 33-34")
@@ -271,28 +542,23 @@ fn replacing_an_added_block_names_only_changed_pins_once() {
         80,
         &json!({"existing_function": {"function": f33.to_string()}}),
     );
-    let cmd = pick(&s, &[k], replacing(&s, k, On::Block, "BLK-OLD"), "BLK-NEW");
-    let all = said_by(&mut s, &cmd);
-    let notices: Vec<String> = all
-        .iter()
-        .filter(|n| n.contains("already in use"))
-        .cloned()
-        .collect();
-    assert_eq!(notices.len(), 1, "one notice, not two; all={all:?}");
-    assert!(
-        notices[0].contains("21") && notices[0].contains("41") && notices[0].contains("51"),
-        "{notices:?}"
-    );
-    assert!(
-        !notices[0].contains("63") && !notices[0].contains("64"),
-        "unchanged pins must not be named: {notices:?}"
-    );
-    let q = s.query();
-    let f63 = (functions(&s, k).into_iter())
+    let from = uses(&s, k)[1].clone();
+    let mode = AssignMode::Replace {
+        from: from.part.copy.as_uuid(),
+        added: from.added,
+    };
+    let cmd = pick(&s, &[k], mode, "BLK-NEW");
+    let said = said_by(&mut s, &cmd);
+    assert!(said.iter().all(|n| !n.contains("already in use")), "{said:?}");
+    let numbered = functions(&s, k);
+    for pins in [["33", "34"], ["41", "42"], ["51", "52"], ["63", "64"]] {
+        assert!(numbered.iter().any(|f| f.1 == pins), "{pins:?}: {numbered:?}");
+    }
+    let f63 = (numbered.iter())
         .find(|f| f.1 == ["63", "64"])
         .expect("63-64 contact")
         .0;
-    let func = q.functions().get(f63).expect("function");
+    let func = s.query().functions().get(f63).cloned().expect("function");
     assert!(
         func.cp_overrides.iter().all(|o| !o.by_program),
         "unchanged pins must not be marked by_program: {:?}",

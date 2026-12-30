@@ -10,7 +10,7 @@
 //! part use alone (`ew_schema::template_entry_of_function`). Adding never changes the device's main function, its own
 //! part or its tag.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ew_ids::Id;
 use ew_l10n::{Text, TextArg};
@@ -253,10 +253,15 @@ pub(crate) fn unmarked(mut o: CpOverride) -> Option<CpOverride> {
     says.then_some(o)
 }
 
+/// Whether the program gave a pin of function `f` its name ([`CpOverride::by_program`]).
+pub(crate) fn numbered(f: &Function) -> bool {
+    f.cp_overrides.iter().any(|o| o.by_program)
+}
+
 /// The names the program gave the pins of function `f` taken away; whether there was one.
 pub(crate) fn drop_marked_names(tx: &mut TxBuilder<'_>, f: Id<Function>) -> Result<bool, CmdError> {
     let func = tx.require::<Function>(f)?;
-    if !func.cp_overrides.iter().any(|o| o.by_program) {
+    if !numbered(&func) {
         return Ok(false);
     }
     let kept = func.cp_overrides.iter().cloned().filter_map(unmarked).collect();
@@ -267,7 +272,7 @@ pub(crate) fn drop_marked_names(tx: &mut TxBuilder<'_>, f: Id<Function>) -> Resu
 }
 
 /// The pin names the functions of `device` beside `group` print.
-fn printed_beside(q: &ew_derive::Q, device: Id<Device>, group: &[Id<Function>]) -> Vec<String> {
+pub(crate) fn printed_beside(q: &ew_derive::Q, device: Id<Device>, group: &[Id<Function>]) -> Vec<String> {
     (q.idx().functions_of_device(device))
         .filter(|f| !group.contains(f))
         .flat_map(|f| printed(q, f))
@@ -275,21 +280,18 @@ fn printed_beside(q: &ew_derive::Q, device: Id<Device>, group: &[Id<Function>]) 
 }
 
 /// The pin names function `f` prints.
-fn printed(q: &ew_derive::Q, f: Id<Function>) -> Vec<String> {
+pub(crate) fn printed(q: &ew_derive::Q, f: Id<Function>) -> Vec<String> {
     let cps = q.get::<ew_derive::FunctionCps>(f);
     cps.iter().map(|c| c.designation.clone()).collect()
 }
 
-/// Whether a pin name of `group` is printed on another function of `device` too.
-pub(crate) fn pins_double(q: &ew_derive::Q, device: Id<Device>, group: &[Id<Function>]) -> bool {
-    let others = printed_beside(q, device, group);
-    let doubles = |name: String| others.iter().any(|o| fold(o) == fold(&name));
-    group.iter().flat_map(|f| printed(q, *f)).any(doubles)
-}
+/// What `name_again` names a group past: the names settled on the device, and what the page printed at each pin before
+/// the step.
+pub(crate) type Past<'a> = (&'a [String], &'a BTreeMap<(Id<Function>, u16), String>);
 
 /// The default pin names of an arriving group on `device` (doc 03 §7 "pin names", rule of the default on attaching):
 /// `group` is the functions of one arriving part use, or the one function without a part, already on `device`. Where
-/// one of its printed names is printed on another function of `device` already (ASCII case-insensitive), every pin of
+/// one of its names is printed on another function of `device` already (ASCII case-insensitive), every pin of
 /// the group without a name the person gave is renamed in the same step, stored as a rename (`cp_overrides`) that the
 /// program gave ([`CpOverride::by_program`]), so that a printed name does not change when another part is added later. A
 /// name the program gave before is none: it goes first, and the pin may be named again:
@@ -298,19 +300,24 @@ pub(crate) fn pins_double(q: &ew_derive::Q, device: Id<Device>, group: &[Id<Func
 ///   several tens takes as many free tens, in order);
 /// - otherwise the lowest free `n ≥ 1` goes in front (1, 2 become 1.1, 1.2; a second block 2.1, 2.2).
 ///
-/// The notice that says so ("pins 1 and 2 are named 1.1 and 1.2 on -Q1: 1 and 2 are already in use there"); `None` where
-/// nothing collides.
+/// With `past` `None` the names taken are those of every other function, and a pin printed before what its part calls
+/// it. The notice that says what a pin printed and prints now ("pins 1 and 2 are named 1.1 and 1.2 on -Q1 because 1 and
+/// 2 are already in use there"); `None` where each prints what it did.
 pub(crate) fn name_pins(
     tx: &mut TxBuilder<'_>,
     device: Id<Device>,
     group: &[Id<Function>],
+    past: Option<Past<'_>>,
 ) -> Result<Option<Text>, CmdError> {
     for f in group {
         drop_marked_names(tx, *f)?;
     }
     let (others, pins) = {
         let q = ew_derive::Q::new(tx.planning_model()?);
-        let others = printed_beside(&q, device, group);
+        let others = match past {
+            Some((settled, _)) => settled.to_vec(),
+            None => printed_beside(&q, device, group),
+        };
         // The group's pins without a name the person gave, each with its printed name.
         let mut pins: Vec<(Id<Function>, u16, String)> = Vec::new();
         for f in group {
@@ -339,27 +346,32 @@ pub(crate) fn name_pins(
         .filter(|(_, _, name)| taken.contains(&fold(name)))
         .map(|(_, _, name)| name.clone())
         .collect();
-    if colliding.is_empty() {
-        return Ok(None);
-    }
     let names: Vec<&str> = pins.iter().map(|(_, _, n)| n.as_str()).collect();
-    let new = by_tens(&names, &others).unwrap_or_else(|| by_prefix(&names, &taken));
+    let new = if colliding.is_empty() {
+        pins.iter().map(|(_, _, n)| n.clone()).collect()
+    } else {
+        by_tens(&names, &others).unwrap_or_else(|| by_prefix(&names, &taken))
+    };
     let (mut old, mut named) = (Vec::new(), Vec::new());
-    for ((f, idx, was), name) in pins.iter().zip(&new) {
-        if was == name {
-            continue;
+    for ((f, idx, part), name) in pins.iter().zip(&new) {
+        if part != name {
+            let Ok(designation) = Ident::from_input(name) else {
+                continue;
+            };
+            let func = tx.require::<Function>(*f)?;
+            let mut overrides: Vec<CpOverride> = func.cp_overrides.iter().cloned().collect();
+            program_name(&mut overrides, *idx, designation);
+            let overrides = KeyedList::from_vec(overrides)
+                .map_err(|e| CmdError::internal(format!("the pin names of {f}: {e}")))?;
+            tx.update::<Function>(*f, |func| func.cp_overrides = overrides)?;
         }
-        let Ok(designation) = Ident::from_input(name) else {
-            continue;
-        };
-        let func = tx.require::<Function>(*f)?;
-        let mut overrides: Vec<CpOverride> = func.cp_overrides.iter().cloned().collect();
-        program_name(&mut overrides, *idx, designation);
-        let overrides = KeyedList::from_vec(overrides)
-            .map_err(|e| CmdError::internal(format!("the pin names of {f}: {e}")))?;
-        tx.update::<Function>(*f, |func| func.cp_overrides = overrides)?;
-        old.push(was.clone());
-        named.push(name.clone());
+        let was = past
+            .and_then(|(_, printed)| printed.get(&(*f, *idx)))
+            .unwrap_or(part);
+        if was != name {
+            old.push(was.clone());
+            named.push(name.clone());
+        }
     }
     if old.is_empty() {
         return Ok(None);
@@ -367,14 +379,20 @@ pub(crate) fn name_pins(
     let words = |list: &[String]| -> TextArg {
         crate::words::and_list(list.iter().map(|s| TextArg::Plain(s.clone())).collect())
     };
-    let mut colliding = colliding;
-    colliding.sort();
-    colliding.dedup();
+    // Why: what a pin printed is in use there now, else what its part calls it is.
+    let mut why: Vec<String> = (old.iter().filter(|o| taken.contains(&fold(o))))
+        .cloned()
+        .collect();
+    if why.is_empty() {
+        why = colliding;
+    }
+    why.sort();
+    why.dedup();
     // "1 is already in use there", "1 and 2 are already in use there": the clause agrees with the names it lists.
-    let taken = if colliding.len() == 1 {
-        text!("notice-pins-taken-one", words(&colliding))
+    let taken = if why.len() == 1 {
+        text!("notice-pins-taken-one", words(&why))
     } else {
-        text!("notice-pins-taken-many", words(&colliding))
+        text!("notice-pins-taken-many", words(&why))
     };
     let (old_words, new_words, on) = (words(&old), words(&named), crate::words::device(tx, device));
     Ok(Some(if old.len() == 1 {
