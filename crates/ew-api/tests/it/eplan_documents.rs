@@ -504,6 +504,17 @@ fn a_table_sets_the_web_address_of_a_parts_datasheet() {
     };
     let said = format!("{why:?}");
     assert!(said.contains("error-datasheet-not-web"), "{said}");
+    let user_set = s
+        .table_set(&table("https://user:pass@example.invalid/k22.pdf"), &map)
+        .unwrap();
+    let SetStatus::Refused(SetRefusal::Field { why, .. }) = &user_set.rows[0].status else {
+        panic!("{:?}", user_set.rows[0].status)
+    };
+    let user_said = format!("{why:?}");
+    assert!(
+        user_said.contains("error-part-document-user"),
+        "userinfo address must give the user/password reason: {user_said}"
+    );
     let address = |s: &Session| {
         let lib = eplan::find_user_parts_library(s.libraries()).unwrap();
         let part = held(s.libraries(), lib).item;

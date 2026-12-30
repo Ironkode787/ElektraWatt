@@ -974,3 +974,42 @@ fn a_like_cell_names_a_part_of_any_maker_by_its_number() {
     done(&mut shell, "parts.save", json!({}));
     shell.shutdown();
 }
+
+/// The plain column headers "Datasheet (web address)" (English) and "Datasheet (webadres)" (Dutch) auto-map to the
+/// datasheet web address column, and an address carrying a user name or password is refused with the user/password
+/// reason.
+#[test]
+fn plain_datasheet_headers_map_in_english_and_dutch_and_refuse_userinfo() {
+    for header in ["Datasheet (web address)", "Datasheet (webadres)"] {
+        let tmp = Tmp::new("parts-set-datasheet-header");
+        let file = tmp.0.join("list.csv");
+        let csv = format!(
+            "Maker;Part number;{header}\n\
+             Example;DS-1;https://example.invalid/ds1.pdf\n\
+             Example;DS-2;https://user:pass@example.invalid/ds2.pdf\n"
+        );
+        std::fs::write(&file, csv).unwrap();
+        let mut shell = with_my_parts(&tmp, Mode::Headless);
+        common::make_project(&mut shell, &tmp.0.join("proj.ew"), &[]);
+        done(
+            &mut shell,
+            "parts.import",
+            json!({"path": file.to_string_lossy()}),
+        );
+        let columns = lines_with(&shell, "column ");
+        assert!(
+            columns.contains(&format!(
+                "column \"{header}\" \"https://example.invalid/ds1.pdf\" datasheet"
+            )),
+            "{header}: {columns:?}"
+        );
+        let refused = lines_with(&shell, "\"Row 3");
+        assert!(
+            refused
+                .iter()
+                .any(|l| l.contains("user name or password")),
+            "{header}: {refused:?}"
+        );
+        shell.shutdown();
+    }
+}

@@ -960,12 +960,16 @@ impl Session {
             .map(|t| t.trim())
             .filter(|t| !t.is_empty())
         {
-            if !ew_schema::is_web_address(url) {
+            if let Some(cause) = ew_schema::web_address_cause(url) {
+                let text = match cause {
+                    ew_schema::ValueCause::WebAddressUser => text!("error-part-document-user"),
+                    _ => text!("error-datasheet-not-web"),
+                };
                 return Err(refused(
                     &datasheet,
                     PartDraftError::Field(DraftMessage {
                         field: DATASHEET.to_owned(),
-                        text: text!("error-datasheet-not-web"),
+                        text,
                     }),
                 ));
             }

@@ -300,6 +300,10 @@ impl PartsMap {
         if member == "like" {
             return group.is_none() && is("part-member-like", name);
         }
+        if member == "datasheet" {
+            return is("part-member-datasheet-url", name)
+                && group.is_none_or(|g| is(ew_api::part_fields::Group::Documents.word(), g));
+        }
         if let Some(language) = member.strip_prefix("description.") {
             let Some(f) = ew_api::part_fields::field("description") else {
                 return false;
@@ -333,6 +337,9 @@ impl PartsMap {
     /// A field's word without its group ("Maker", "Fabrikant", "Part number"), as a header names it, in every shipped
     /// language.
     fn plain_words(member: &str) -> Vec<String> {
+        if member == "datasheet" {
+            return strings::shipped_renders(&ew_api::part_fields::word("part-member-datasheet-url"));
+        }
         ew_api::part_fields::field(member)
             .map(|f| ew_api::part_fields::word(f.word))
             .or_else(|| ew_api::part_fields::cable_word(member))
