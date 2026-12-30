@@ -704,50 +704,6 @@ in both, unasked; one version raised apart, each side with an order number of it
 goes, and Cancel writes nothing; two Saves in a row ask nothing; Use it for every part with this piece… keeps the order
 number that only the project has.
 
-### 5.9 Many at once
-
-- **A table mapped once.** Import… with a table (CSV, Excel) shows as the sheet which column is what: each column
-  of the file with its first value and the field it goes to, chosen from the fields by their words and groups; Not
-  imported for a column no field keeps. A column whose header is a field's word or its name is mapped already. The map
-  is saved under the source's name when the set is saved, and read again for the next table of that source. Width,
-  Height and Depth go to the field of that name the row's kind has. A changed map reads the set again at once.
-- **The set.** What a table or a parts file brings stands in the list as a scope of its own, This import, each row
-  new, changed, the same or refused with its reason, and a dot where it lacks something; the sheet's What was read
-  says each refusal and each row that is the same in a sentence: first what was not read or not taken, then what a
-  person may want to know, then the rest, and what two or more rows say alike once, with how many and at most five of
-  them by name (the sheet's Ready for says per part what it lacks). A row shows beside it as it will be: its kind, its
-  fields and Ready for. A row is laid over the part My parts holds of its maker and number; a row of a part he can read that is not his (a starter part, another library's, one only in this project), of a table or of an EPLAN file, is the same where it repeats it, else refused with the way in (Make my own from it, Keep in my parts); only a row that names no part he can read is new. A changed row names the fields it changes. A new or changed row that lacks what a list or a check cannot do
-  without (the readers that refuse the part or pass it by) comes in all the same, and What was read says so in the
-  sheet's sentences; the column help names the values the lists need (a terminal's width, a ferrule's cross-sections,
-  a wire's size and colour). A filled cell whose field the row's kind has not, or that another column of the row fills
-  as well, is left out of the part and What was read says which, with its column and its value. Its texts are read as
-  the part's sheet reads them, so a text that does not read refuses its row in the sheet's words. Nothing is saved
-  until **Save n to My parts**, which reads the file again against My parts as it is then and writes the new and the
-  changed parts in one write; Discard drops the set. An EPLAN parts file's set also says how many of its parts the
-  open project holds a copy of and how many of those would change, with **Update them…**, the update of those
-  copies, which asks first as a Save does (§5.4): the same dialog, headed "Update 4 parts of this project?".
-- **Several files at once.** Import… takes several files in one go. The EPLAN parts files among them are one set,
-  headed by how many files were chosen. What was read says why a file was not read and how many parts the files
-  hold, and each line about a file or a row names its file, the findings left out of each file's report too; a file
-  of another kind (a table, an outline, a symbol file) is said to be imported on its own, because each asks its own
-  questions (14 §5.2).
-- **Several parts selected** in the list (Ctrl takes a row in or out, Shift the rows up to it) show the fields they
-  share on one sheet: a value they all have, or "mixed". A value typed goes to all of them, and "mixed" is never
-  written; Save saves each as its next version in My parts and brings the open project's copies to them, in one
-  undo step, by the rule of every Save (§5.4): at once, its toast saying how many parts and which devices, or after
-  the one question where it changes what is drawn or connected. A starter part among them, or one of a library he
-  cannot write, locks the sheet in a line that names it, with Make my own from it for each. Where parts only in this
-  project are among them, Save reads **Keep in my parts and save**: they are kept in My parts with the values typed,
-  in the same Save as the others (§3.1: the toast, or the question where there is one, names what is kept). The Connection points table is shared too where the selected parts have the same
-  pins, a cell each by its pin and column; the other tables, the forms and the drawings are a single part's.
-- **A spreadsheet for a family.** Export as a table… writes the selected parts, or the open one, with the declared
-  columns in the window's words (CSV or Excel, by the file's extension). Fifty terminals of one family are made there by copying rows; the import reads them back, new rows as new
-  parts, changed rows as changes. A column mapped to **Like** names a part by its number, or by its maker and number: a new row takes from it
-  everything its own columns do not give (its pins and what it is drawn as, its clamps, what it comes with), so a
-  family is one part made on its sheet and a table of the others. A table exported and imported unchanged brings
-  every row as the same. A column of a datasheet's web address, **Datasheet (web address)**, sets the address of the
-  part's datasheet; a text that is no web address refuses its row, and Export writes it back.
-
 ### 5.10 The workshop stock
 
 The stock of the open project (§2.5) is shown and changed in one place, the Workshop stock tab of the list: In this
