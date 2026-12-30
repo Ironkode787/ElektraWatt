@@ -256,7 +256,7 @@ pub use note::{DeriveNote, NoteFact, SchemeIssue};
 pub use numbering::{
     DrawnWire, WireNumber, WireNumbers, counter_label, counters_on_page, drawing_order, in_drawing_order,
     next_counter, numbers_on_open, orient_wire, page_counter, release_wires, released_counters_on_page,
-    released_number, wire_page,
+    released_number, released_wires, wire_page,
 };
 pub use pages::{
     GeneratedPage, Origin, PageEntry, PageKey, PageOrder, PageOrderV, PageRef, PageRefStructure, PageTitle,

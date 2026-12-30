@@ -16,7 +16,9 @@
 //! - any other wire is new. Drawn again between the two connection points of a wire that the last released revision
 //!   had and the project no longer has, it gets that wire's number back (`ew_derive::released_number`). Else it takes
 //!   the next free counter of its page (`ew_derive::next_counter`: one above the highest in use there or in that
-//!   revision), in the drawing order of the new wires, never by ID.
+//!   revision), in the drawing order of the new wires, never by ID. A wire made only of wires drawn since that revision
+//!   is new to it too: the first stretch drawn of a wire over a page link is a wire of its own, and the second, joining
+//!   it, brings the released number back.
 //!
 //! A wire whose page changed (Move to page, a paste, a page renumbered or reordered that makes the other end of a wire
 //! to another page its From end) gets its number of the last released revision back in the same way, else keeps its
@@ -29,7 +31,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ew_derive::{
     DrawnWire, PhysicalWire, Q, counters_on_page, in_drawing_order, next_counter, orient_wire, page_counter,
-    released_counters_on_page, released_number, wire_changes, wire_page,
+    released_counters_on_page, released_number, released_wires, wire_changes, wire_page,
 };
 use ew_ids::Id;
 use ew_model::{AnyKey, AnyRow, ApplyOptions, EndpointKey, Model, Op};
@@ -103,10 +105,12 @@ fn page_order_changed(tx: &mut TxBuilder<'_>) -> Result<bool, CmdError> {
 }
 
 /// The number a wire after the command brings: that of a wire before, or the one the command put on it; `None` for
-/// a new wire. `moved`: it arrives on its page.
+/// a new wire. `moved`: it arrives on its page. `asks`: the last released revision is asked before a brought counter
+/// is kept, as it arrives or is made only of wires that revision did not have.
 struct Brought {
     number: Option<NumberSpec>,
     moved: bool,
+    asks: bool,
 }
 
 /// The number each connection of the wires after the command should hold (see the module documentation).
@@ -152,7 +156,7 @@ fn plan(qb: &Q, before: &Before, qa: &Q, after: &[PhysicalWire]) -> Vec<(Id<Conn
                     in_use.extend(page_counter(qa, page, t.as_str()));
                     given.insert(*w, NumberSpec::Frozen(t.clone()));
                 }
-                Some(NumberSpec::Assigned(a)) if !b.moved => {
+                Some(NumberSpec::Assigned(a)) if !b.asks => {
                     in_use.insert(a.counter);
                     given.insert(*w, NumberSpec::Assigned(a.clone()));
                 }
@@ -185,14 +189,14 @@ fn plan(qb: &Q, before: &Before, qa: &Q, after: &[PhysicalWire]) -> Vec<(Id<Conn
                 _ => {}
             }
         }
-        // 3. A wire that arrives keeps its counter where it is free and not reserved by the last release.
+        // 3. A wire the release gave nothing keeps the counter it brings where that is free, one that arrives where
+        //    the last release does not reserve it either.
         for (w, b) in &wires {
             if given.contains_key(w) {
                 continue;
             }
             if let Some(NumberSpec::Assigned(a)) = &b.number
-                && b.moved
-                && !released.contains(&a.counter)
+                && !(b.moved && released.contains(&a.counter))
                 && in_use.insert(a.counter)
             {
                 given.insert(*w, NumberSpec::Assigned(a.clone()));
@@ -241,6 +245,7 @@ fn brought(qb: &Q, before: &Before, qa: &Q, after: &[PhysicalWire]) -> Vec<(Draw
         }
     }
     let kept: BTreeSet<usize> = same.values().copied().collect();
+    let released = released_wires(qa);
     // Each wire before that is not kept whole gives its number to one wire after: the one that holds its From end,
     // else the one that keeps its ID, else the one that holds its To end.
     let mut given: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
@@ -282,8 +287,9 @@ fn brought(qb: &Q, before: &Before, qa: &Q, after: &[PhysicalWire]) -> Vec<(Draw
                     .map_or(NumberSpec::Unassigned, |c| c.number.clone());
                 (number, wire_page(qb, &was[ib]) != page)
             };
-            let (number, moved) = if let Some(&ib) = same.get(&ia) {
-                from_before(ib)
+            let (number, moved, asks) = if let Some(&ib) = same.get(&ia) {
+                let (number, moved) = from_before(ib);
+                (number, moved, moved)
             } else if let Some(sources) = given.get(&ia) {
                 // A number of one's own wins, else the lowest counter.
                 let numbers: Vec<(NumberSpec, bool)> = sources.iter().map(|ib| from_before(*ib)).collect();
@@ -291,7 +297,7 @@ fn brought(qb: &Q, before: &Before, qa: &Q, after: &[PhysicalWire]) -> Vec<(Draw
                     NumberSpec::Assigned(a) => a.counter,
                     _ => u32::MAX,
                 };
-                numbers
+                let (number, moved) = numbers
                     .iter()
                     .find(|(n, _)| matches!(n, NumberSpec::Frozen(_)))
                     .or_else(|| {
@@ -301,13 +307,15 @@ fn brought(qb: &Q, before: &Before, qa: &Q, after: &[PhysicalWire]) -> Vec<(Draw
                             .min_by_key(|(n, _)| counter(n))
                     })
                     .cloned()
-                    .unwrap_or((NumberSpec::Unassigned, false))
+                    .unwrap_or((NumberSpec::Unassigned, false));
+                let unreleased = sources.iter().all(|ib| !released.contains(&before[*ib].id));
+                (number, moved, moved || unreleased)
             } else {
                 // New to the wiring: what the command put on it (a paste's copy) arrives on its page.
-                (d.number.clone(), true)
+                (d.number.clone(), true, true)
             };
             let number = matches!(number, NumberSpec::Assigned(_) | NumberSpec::Frozen(_)).then_some(number);
-            Some((d, Brought { number, moved }))
+            Some((d, Brought { number, moved, asks }))
         })
         .collect()
 }

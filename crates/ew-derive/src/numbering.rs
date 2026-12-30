@@ -363,6 +363,15 @@ pub fn released_number(q: &Q, wire: &PhysicalWire, page: Id<Page>) -> Option<Num
     None
 }
 
+/// The carriers of the wires the last released revision recorded.
+pub fn released_wires(q: &Q) -> BTreeSet<Id<Connection>> {
+    last_release_wires(q)
+        .into_iter()
+        .flatten()
+        .map(|w| w.wire)
+        .collect()
+}
+
 /// The wires `wires` in the drawing order (module documentation).
 pub fn in_drawing_order(q: &Q, wires: &[PhysicalWire]) -> Vec<DrawnWire> {
     let order = q.get::<DrawnPageOrder>(());

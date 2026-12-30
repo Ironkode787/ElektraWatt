@@ -9,7 +9,9 @@ use std::collections::BTreeMap;
 use crate::common;
 
 use common::*;
-use ew_commands::commands::{Connect, CreateBond, DeleteConnections, EndpointParam, KindName};
+use ew_commands::commands::{
+    Connect, CreateBond, DeleteConnections, EditJunction, EndpointParam, KindName, WiringChoice,
+};
 use ew_commands::{CmdError, Engine};
 use ew_ids::Id;
 use ew_model::Model;
@@ -335,9 +337,9 @@ fn release_rev(e: &mut Engine, label: &str) -> Id<ew_schema::Revision> {
     rev_id
 }
 
-/// Table of cases C1–C13 (doc 08 §5.3): released wire numbers return when drawn again between the same two
+/// Table of cases C1–C15 (doc 08 §5.3): released wire numbers return when drawn again between the same two
 /// connection points (for a device with a person's own part and one without a part) and are never given to another
-/// wire; covers C1–C13 and D6 (empty Wire number field, Move to page, hand-typed number, Renumber wires).
+/// wire; covers C1–C15 and D6 (empty Wire number field, Move to page, hand-typed number, Renumber wires).
 #[test]
 fn released_wire_numbers_return_and_are_never_reused_for_another_wire() {
     use ew_commands::commands::{EditPartCopy, WireScope, WithdrawRevision};
@@ -765,6 +767,91 @@ fn released_wire_numbers_return_and_are_never_reused_for_another_wire() {
                 ConnectionKind::Core(COND_B),
             );
             assert_eq!(row(&e, core).number, NumberSpec::Unassigned, "{label} C13");
+        }
+
+        // C14: a wire over a page link, deleted on both pages and drawn again, either stretch first, has its number
+        // back.
+        for from_end_first in [true, false] {
+            let mut e = engine_seeded(released.clone(), 0x5614);
+            let held = |e: &Engine, stretches: [Id<Connection>; 2]| {
+                stretches.into_iter().find_map(|c| match &row(e, c).number {
+                    NumberSpec::Assigned(a) => Some(a.counter),
+                    _ => None,
+                })
+            };
+            let was = held(&e, [CON_W11A, CON_W11B]).expect("the number of W11");
+            e.execute(&DeleteConnections {
+                connections: vec![CON_W11A, CON_W11B],
+            })
+            .expect("delete W11");
+            let mut stretches = [
+                (FN_101F1, 1, FN_IP_101, 0, PAGE_101),
+                (FN_IP_102, 0, FN_102G1, 0, PAGE_102),
+            ];
+            if !from_end_first {
+                stretches.reverse();
+            }
+            let new = stretches
+                .map(|(fa, a, fb, b, page)| draw_on(&mut e, fa, a, fb, b, page, ConnectionKind::Wire));
+            assert_eq!(held(&e, new), Some(was), "{label} C14 {from_end_first}");
+        }
+
+        // C15: a released wire keeps the number typed on it since, chained through a third point and back.
+        {
+            let orig = row(&engine(released.clone()), w_a).as_ref().clone();
+            let mut routed = orig.clone();
+            routed.route = vec![pt(0, 0), pt(4 * G, 0)];
+            let update = ew_model::Op::update(ew_model::AnyRow::of(orig), ew_model::AnyRow::of(routed));
+            let routed = released
+                .clone()
+                .apply_history(&[update], released.rev().next())
+                .expect("route w_a");
+            let mut e = engine_seeded(routed, 0x5615);
+            let typed_number = json!({"frozen": format!("102.{}", top + 7)});
+            e.execute(&set_fields(
+                KindName::Connection,
+                w_a.cast(),
+                "number",
+                typed_number,
+            ))
+            .expect("type a number");
+            let r = e
+                .execute(&Connect {
+                    a: EndpointParam::OnConnection {
+                        connection: w_a,
+                        at: pt(2 * G, 0),
+                    },
+                    b: cp_param(FN_102F2, 9),
+                    page: Some(PAGE_102),
+                    route: vec![],
+                    kind: ConnectionKind::Wire,
+                    computed: false,
+                    dot: false,
+                    copies: Vec::new(),
+                })
+                .expect("the branch");
+            let branch: Id<Connection> = typed(r.outcome.primary.expect("the branch"));
+            let junction = rows::<ew_schema::Junction>(&e)
+                .into_iter()
+                .find(|j| j.sequence.contains(&branch))
+                .expect("the junction");
+            let mut sequence = junction.sequence.clone();
+            sequence.retain(|c| *c != branch);
+            sequence.insert(1, branch);
+            e.execute(&EditJunction {
+                junction: junction.id,
+                style: None,
+                wiring: Some(WiringChoice::Chain),
+                sequence: Some(sequence),
+            })
+            .expect("chain through the third point");
+            delete(&mut e, branch);
+            let ends = [cp(FN_102F2, 4), cp(FN_102F2, 5)];
+            let whole = rows::<Connection>(&e)
+                .into_iter()
+                .find(|c| ends.contains(&c.a) && ends.contains(&c.b))
+                .expect("the wire whole again");
+            assert_eq!(counter(&e, whole.id), top + 7, "{label} C15");
         }
     }
 }

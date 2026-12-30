@@ -78,7 +78,7 @@ Wire tool, a wire made on placing or on a move, a paste, a macro, an import, a s
 
 | What happens | The wire's number |
 |---|---|
-| A wire is made: drawn, made on placing or on a move, pasted, duplicated, brought by a macro | Between the same two pins (function and name, then index) on the same page as a gone wire of the last release (`ReleaseRecord.wires`) whose number nobody holds: that number back, typed ones included (`released_number`). Else the **next free number** (`next_counter`), one above the highest in use or in that release; gaps stay open |
+| A wire is made: drawn, made on placing or on a move, pasted, duplicated, brought by a macro, or made of wires drawn since (a page link) | Between the same two pins (function and name, then index) on the same page as a gone wire of the last release (`ReleaseRecord.wires`) whose number nobody holds: that number back, typed ones included (`released_number`). Else the **next free number** (`next_counter`), one above the highest in use or in that release; gaps stay open |
 | Its route is edited, the symbols at its ends are moved on the page, the page is routed anew | Stays |
 | One end is put on another pin | Stays: it is the same wire, ended elsewhere |
 | A terminal's sides are swapped, or a part is chosen or corrected whose pins stand in another order: wires exchange clamps | Stays, each wire its own |
