@@ -295,8 +295,11 @@ fn a_block_without_the_pin_of_a_wired_contact_is_greyed_with_the_pin() {
     let contact = rep_at(&s, (66, 30)).expect("the placed contact");
     let end = |rep: &TableRep| {
         let cps = tables(&s).cps.clone();
-        let c = cps.iter().filter(|c| c.rep == rep.id).last().expect("its pins");
-        (c.label.clone(), json!({"cp": {"function": c.function.to_string(), "idx": c.idx}}))
+        let c = cps.iter().rfind(|c| c.rep == rep.id).expect("its pins");
+        (
+            c.label.clone(),
+            json!({"cp": {"function": c.function.to_string(), "idx": c.idx}}),
+        )
     };
     let ((pin, a), (_, b)) = (end(&contact), end(&coil));
     let page = common::page_id(&s, "101");

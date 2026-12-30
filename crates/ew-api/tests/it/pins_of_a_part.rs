@@ -1750,8 +1750,7 @@ fn after(row: &Row, on: On, route: Route, want: &Left) -> Vec<String> {
                     {"part": {"copy": to}, "qty": "1", "added": block_number(&s, k)},
                 ]),
             };
-            let set =
-                json!({"kind": "device", "targets": [k.to_string()], "path": "parts", "value": value});
+            let set = json!({"kind": "device", "targets": [k.to_string()], "path": "parts", "value": value});
             (None, said_by(&mut s, &command("fields.set", set)))
         }
         Route::Save => {
@@ -2077,9 +2076,7 @@ fn a_drawn_contact_stays_the_contact_it_was_under_another_part() {
 /// as the dialog asks it.
 fn offered(s: &Session, target: &PartTarget, number: &str) -> Result<(), String> {
     let devices = s.own_devices(target);
-    let function = (devices.first())
-        .and_then(|d| s.main_function(*d))
-        .map(|f| f.0);
+    let function = (devices.first()).and_then(|d| s.main_function(*d)).map(|f| f.0);
     let offers = s.part_offers(&ew_api::PartOfferQuery {
         text: number.to_owned(),
         function,
@@ -2532,7 +2529,10 @@ fn a_wire_on_a_contact_nothing_draws_is_named_with_its_pins() {
             "13-14 21-22 23-24 43-44",
         ),
     ];
-    for (on, (wired, en, nl, free)) in [On::Own, On::Block].into_iter().flat_map(|on| cases.iter().map(move |c| (on, c))) {
+    for (on, (wired, en, nl, free)) in [On::Own, On::Block]
+        .into_iter()
+        .flat_map(|on| cases.iter().map(move |c| (on, c)))
+    {
         let (mut s, k) = drawn();
         contacts_part(
             &mut s,
@@ -2610,7 +2610,9 @@ fn saving_a_relay_keeps_a_wired_nc_beside_a_new_no_and_pairs_same_pin_names() {
         by: &[],
     };
     let (mut s, k) = shown_relay(&row5, On::Own);
-    let plan = s.part_edit_plan(&corrected(&s, &row5, On::Own)).expect("save plan");
+    let plan = s
+        .part_edit_plan(&corrected(&s, &row5, On::Own))
+        .expect("save plan");
     assert!(!plan.stays.is_empty(), "Rule 8 names the kept wired NC");
     run(&mut s, &plan.command);
     assert_eq!(contacts_of(&s, k), ["21-22", "22", "13-14 23-24"]);
@@ -2623,7 +2625,9 @@ fn saving_a_relay_keeps_a_wired_nc_beside_a_new_no_and_pairs_same_pin_names() {
         by: &[],
     };
     let (mut s, k) = shown_relay(&row6, On::Own);
-    let plan = s.part_edit_plan(&corrected(&s, &row6, On::Own)).expect("save plan");
+    let plan = s
+        .part_edit_plan(&corrected(&s, &row6, On::Own))
+        .expect("save plan");
     assert!(plan.stays.is_empty(), "{:?}", plan.stays);
     run(&mut s, &plan.command);
     assert_eq!(contacts_of(&s, k), ["21-22", "22", "13-14"]);

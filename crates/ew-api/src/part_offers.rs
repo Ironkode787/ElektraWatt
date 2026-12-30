@@ -1204,10 +1204,7 @@ impl Session {
             return Vec::new();
         };
         let (from, one) = match mode {
-            AssignMode::Replace {
-                from,
-                added: Some(n),
-            } => (*from, Some(*n)),
+            AssignMode::Replace { from, added: Some(n) } => (*from, Some(*n)),
             AssignMode::ReplaceEverywhere { from } => (*from, None),
             _ => return Vec::new(),
         };
