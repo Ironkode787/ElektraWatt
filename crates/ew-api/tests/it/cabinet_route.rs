@@ -1877,3 +1877,85 @@ fn a_blocked_pin_reports_the_blocked_reason_on_routes_card() {
         "{nl}"
     );
 }
+
+/// Removing the old stored way of a typed wire Route finds no way for touches only wires Route tried in that cabinet:
+/// routing a selection that omits the wire leaves its old way alone, routing another cabinet leaves it alone, and Undo
+/// of Route brings the removed old way and EW-LAY-011 back.
+#[test]
+fn removing_old_typed_ways_respects_selection_cabinet_and_undo() {
+    let mut s = common::sample();
+    let space = s.cabinet_of_folio("902").expect("+CAB");
+    let w = wire(&s, "101.8");
+    let other = wire(&s, "101.1");
+    let route_id = ew_ids::v5::route_id::<_, ew_schema::CommittedRoute>(
+        ew_ids::Id::<ew_schema::Connection>::from_uuid(w),
+    );
+    let stored = |s: &Session| {
+        s.query()
+            .table::<ew_schema::CommittedRoute>()
+            .get(route_id)
+            .cloned()
+    };
+    let before = stored(&s).expect("101.8 has a stored way");
+    let f1_pl = {
+        let q = s.query();
+        let f1 = tagged(&s, "-103F1");
+        q.idx().placements_of_device(f1).next().expect("-103F1 placed")
+    };
+    // Give 101.8 a typed length and take -103F1 off the plate so 101.8's old way is stale and Route finds none.
+    run(
+        &mut s,
+        "fields.set",
+        json!({"kind": "connection", "targets": [w.to_string()], "path": "overrides.length", "value": 600_000_000}),
+    )
+    .expect("typed");
+    run(&mut s, "layout.remove", json!({"placement": f1_pl.as_uuid()})).expect("unplaced -103F1");
+    assert!(names(&s, "EW-LAY-011", w));
+    assert_eq!(stored(&s), Some(before.clone()));
+
+    // 1. Routing a selection that excludes 101.8 leaves 101.8's old way untouched.
+    run(
+        &mut s,
+        "layout.route",
+        json!({"space": space, "wires": [other.to_string()]}),
+    )
+    .expect("route another wire");
+    assert_eq!(
+        stored(&s),
+        Some(before.clone()),
+        "outside selection keeps its old way"
+    );
+
+    // 2. Routing another cabinet (+FLD) leaves +CAB's stale typed wire untouched.
+    let field = {
+        let q = s.query();
+        q.structure_nodes()
+            .iter()
+            .find(|(_, n)| n.code.as_str() == "FLD")
+            .map(|(id, _)| id.as_uuid())
+            .expect("+FLD")
+    };
+    run(&mut s, "layout.space.create", json!({"location": field})).expect("second cabinet");
+    let other_space = {
+        let q = s.query();
+        q.table::<ew_schema::LayoutSpace>()
+            .iter()
+            .find(|(id, _)| id.as_uuid() != space)
+            .map(|(id, _)| id.as_uuid())
+            .expect("the second space")
+    };
+    run(&mut s, "layout.route", json!({"space": other_space})).expect("route other cabinet");
+    assert_eq!(
+        stored(&s),
+        Some(before.clone()),
+        "routing another cabinet keeps +CAB's old way"
+    );
+
+    // 3. Routing +CAB removes 101.8's old way, and Undo restores the exact record and EW-LAY-011.
+    run(&mut s, "layout.route", json!({"space": space})).expect("route +CAB");
+    assert!(stored(&s).is_none(), "old way removed");
+    assert!(!names(&s, "EW-LAY-011", w), "EW-LAY-011 quiet");
+    s.undo(&ew_api::Origin::Gui).expect("Undo Route");
+    assert_eq!(stored(&s), Some(before), "Undo restores the exact old way");
+    assert!(names(&s, "EW-LAY-011", w), "EW-LAY-011 returns on Undo");
+}
