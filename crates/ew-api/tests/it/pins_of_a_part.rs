@@ -2547,6 +2547,54 @@ fn a_part_that_gets_its_pieces_later_gives_its_devices_their_contacts() {
     }
 }
 
+/// An added block without pieces that gets its first contacts in Parts or from a maker's file numbers them on past
+/// pins already taken on the device, with one pin-renumber notice and no duplicate pins.
+#[test]
+fn an_added_block_that_gets_its_first_contacts_numbers_on_past_taken_pins() {
+    let contacts: [Contact; 2] = [(NO, &["13", "14"]), (NC, &["21", "22"])];
+    for maker in [false, true] {
+        let (mut s, k) = relay_here(1, false);
+        relay_part(&mut s, "K-13", &[(NO, &["13", "14"])]);
+        relay_part(&mut s, "K-ALL", &contacts);
+        choose(&mut s, k, "K-13");
+        let number = if maker {
+            let first = makers_file(&s, "MF-BLK-EMPTY", "Aux block", "");
+            let docs: Vec<Value> = (first.manufacturers.iter().chain(&first.parts))
+                .map(|d| serde_json::to_value(d).expect("JSON"))
+                .collect();
+            common::run_cmd(&mut s, "parts.import", json!({"copies": docs}));
+            "MF-BLK-EMPTY"
+        } else {
+            own_part(&mut s, "BLK-EMPTY", &[]);
+            "BLK-EMPTY"
+        };
+        let add = pick(&s, &[k], AssignMode::Append, number);
+        run(&mut s, &add);
+        let plan = if maker {
+            let templates = r#"<functiontemplate connectionDesignation="13&#10;14" functiondefinition="4.2.1"/>
+                <functiontemplate connectionDesignation="21&#10;22" functiondefinition="4.2.2"/>"#;
+            let again = makers_file(&s, number, "Aux block", templates);
+            let update = s.update_parts_from_import(&again).expect("an update");
+            update.plan.expect("something changes").command
+        } else {
+            let mut sheet = s.part_draft(part_copy(&s, number)).expect("its sheet");
+            add_pieces(&s, &mut sheet, &contacts);
+            s.part_edit_plan(&sheet).expect("a plan").command
+        };
+        let notices: Vec<String> = said_by(&mut s, &plan)
+            .into_iter()
+            .filter(|n| n.contains("already in use"))
+            .collect();
+        assert_eq!(notices.len(), 1, "maker={maker}: {notices:?}");
+        assert_eq!(
+            contacts_of(&s, k),
+            ["13-14", "", "23-24 31-32"],
+            "maker={maker}"
+        );
+        assert!(doubled(&s).is_empty(), "maker={maker}: {:?}", doubled(&s));
+    }
+}
+
 /// A maker's file read again that prints an NO on other pins where it printed the NC: the drawn NC 21-22 never becomes
 /// that NO, which comes in free, for the device's own part and for an added block. Unwired, the part loses the NC and
 /// the symbol keeps its pins; wired, the NC stays.

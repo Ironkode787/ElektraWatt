@@ -742,7 +742,7 @@ fn settle(
             changed |= insert_entry(tx, dev.id, n, &def, FnRole::Aux, KeyedList::default(), group)?;
         }
     }
-    if !version {
+    if !version || change.was().0.function_template.is_empty() {
         changed |= name_again(tx, dev, &followers, &taken.left)?;
     }
     Ok(changed)
