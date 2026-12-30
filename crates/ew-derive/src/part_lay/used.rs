@@ -14,7 +14,7 @@ pub struct UsedPin {
     pub piece: Option<usize>,
     /// The pin of the part; `None` for a point of the piece's function.
     pub pin: Option<u16>,
-    /// The name the part gives it.
+    /// The name it goes by ([`crate::pin_names`]): the number the program gave it, else the part's.
     pub name: String,
     /// The function of the device.
     pub function: Id<Function>,
@@ -92,7 +92,7 @@ pub fn used_pins(q: &Q, held: &LibCopy<Part>) -> Vec<UsedPin> {
                 if piece.is_none() && pin.is_none() {
                     continue;
                 }
-                let name = crate::base_cp_designation(q, f, end);
+                let name = crate::pin_names(q, f, end).into_iter().next();
                 out.push(UsedPin {
                     piece,
                     pin,

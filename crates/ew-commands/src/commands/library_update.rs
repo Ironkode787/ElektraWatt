@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::command::{Command, Outcome};
-use crate::commands::added_part::printed;
+use crate::commands::added_part::{numbered, printed};
 use crate::commands::connection::{WayOut, follow_moved_cps_leaving};
 use crate::commands::library::{check_copy, read_copy};
 use crate::error::CmdError;
@@ -835,8 +835,9 @@ pub(crate) fn say_renamed(tx: &mut TxBuilder<'_>, renamed: Vec<Renamed>, kept: b
 /// and a part's or a FnDef's by position (`position_pairs`; a symbol's CPs are named by the FnDef CP they draw, which no position renames): each endpoint
 /// that moves into `out.remap` ((function, old endpoint) → new endpoint); a pin that goes while something is attached
 /// to it, in words, into `out.blocked` (each pin and wire once); per device, the pins taken by position that something is
-/// attached to into `out.renamed` ("-101G1: + is now +1, + is now +2; …"). Shared by `library.update` and
-/// `part.edit_copy` (a corrected card's wire stays at its pin). Rejected: one endpoint moved to two places.
+/// attached to into `out.renamed` ("-101G1: + is now +1, + is now +2; …"), but for a contact with a number, which the
+/// normaliser `part_functions` judges and says. Shared by `library.update` and `part.edit_copy` (a corrected card's wire
+/// stays at its pin). Rejected: one endpoint moved to two places.
 pub(crate) fn pin_moves(
     tx: &TxBuilder<'_>,
     held: &LibDocument,
@@ -878,6 +879,7 @@ pub(crate) fn pin_moves(
         });
         for (endpoint, designation, to, now) in moves {
             if let Some(now) = now
+                && !tx.get::<Function>(f).is_some_and(|x| numbered(&x))
                 && !attached(tx, f, endpoint).is_empty()
                 && out.seen_renamed.insert((f, endpoint))
             {

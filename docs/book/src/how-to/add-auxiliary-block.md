@@ -39,9 +39,12 @@ In Parts, right-click the block's part and choose **Add to a device…**, then t
 
 Where a block brings a pin name the device prints already, the block's pins are named in the same step: contact
 numbers move to the next free tens (13-14 becomes 23-24), other names take a number in front (1 and 2 become 1.1 and
-1.2; a second block 2.1 and 2.2). The names stay when another part is added later. To give a pin another name,
-right-click it ▸ **Rename connection point…**, or type it in Properties ▸ **Connection points**; a name you give is
-never changed by a later block, nor by replacing or updating the part, while the part has that pin.
+1.2; a second block 2.1 and 2.2). The names stay when another part is added later, and when you replace the block by
+one with the same pins. Where the device's own part or another block brings these numbers itself, the contact is
+numbered on again, and the message says so. When you change the block's pins in Parts, the contact takes the new
+names, and the message says so. To give a pin another name, right-click it ▸ **Rename connection point…**, or type
+it in Properties ▸ **Connection points**; a name you give is never changed by a later block, nor by replacing or
+updating the part, while the part has that pin.
 
 ## Take a block off
 

@@ -51,7 +51,7 @@
 //!
 //! **Pin names** (doc 07 §3.3.1, [`name_again`], once for each device the step changes): a name the program gave goes
 //! when the function's part names its pins otherwise than before, and what would then print the same is numbered on;
-//! one a person typed stays, with a notice.
+//! one a person typed stays, with a notice. A change of a part's pins alone brings its devices here too.
 //!
 //! Idempotent: a function that followed follows an entry of a part use of its device, so it is not taken again, and one
 //! left without a piece is left the same way again.
@@ -153,7 +153,8 @@ impl Normaliser for PartFunctions {
             let Some(old) = tx.base_row(&key).and_then(|r| r.get::<LibCopy<Part>>().cloned()) else {
                 continue;
             };
-            if old.item.function_template == new.item.function_template {
+            let drawn_anew = old.item.function_template != new.item.function_template;
+            if !drawn_anew && old.item.cp_pattern == new.item.cp_pattern {
                 continue;
             }
             let mut users: Vec<Arc<Device>> = tx
@@ -163,6 +164,10 @@ impl Normaliser for PartFunctions {
                 .collect();
             users.sort_by_key(|d| d.id);
             named.extend(users.iter().map(|d| d.id));
+            // Pins alone: nothing is drawn anew.
+            if !drawn_anew {
+                continue;
+            }
             let change = Change::Updated(&old.item, &new);
             for dev in users {
                 let groups: BTreeSet<Option<u16>> = (dev.parts.iter())

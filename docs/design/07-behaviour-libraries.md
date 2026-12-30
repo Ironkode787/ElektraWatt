@@ -387,12 +387,20 @@ member and prints the same.
 
 - `name_pins` alone writes the mark, and reads a marked name as none, so it may name the pin again. A name typed in
   Properties, by Rename connection point… or by a script has no mark, and Reset takes the mark with the name.
-- **When a function gets another piece** (its first part, or a part that replaces its part; a new version of its part is
-  none) its marked names go, and `name_pins` is asked again for what still doubles: a contact beyond the part's, an
-  added block. A contact left without a piece keeps its names.
+- **A number stays while the part calls the pins what it did.** Where a change of a device's parts, or of a part's
+  pins, gives a function's pins other names of the part than it had before the step, or gives a contact that had no
+  piece one, its marked names go and it prints the part's. A contact left without a piece keeps its names. One function
+  answers it, `name_again`, once for each device the step changes, from the project before the step and after it.
+- **A part's names beat a number.** The functions are settled in turn: in use (drawn or wired) and named by the part,
+  those that print what they did first; free and named by the part; in use with a number; free with a number; in each,
+  the device's own part before the added ones. One that would print a name settled before it is numbered on
+  (`name_pins`), the device's own free contacts one by one, an added part's free ones together. What printed a name
+  twice before the step without a number does so still, and the device's own part does not give way to a contact left
+  without a piece: EW-CORE-045 says the two.
+- **A contact in use never changes without a line** that names its pins as the page printed them: the line of the
+  numbering, or "is now" (matched by pin order) for a part's new name.
 - **A drawn contact is the pins it prints.** It goes by a number the program gave, then by its part's (`pin_names`).
   Another part pairs all of one use by one kind: the printed, or their part's where that finds more of them a piece.
-  Numbering on leaves one alone that prints what it did.
 - **A typed name stays,** on its pin. Where the part prints another there, the step says it, in What follows and in the
   toast: "-1K1 keeps the pin names you gave: 33 and 34, where K-2NO prints 43 and 44." Properties ▸ Connection points
   shows it as overridden, with Reset. No finding: a name typed over the part's is a person's right ("1 / L1").
@@ -401,7 +409,7 @@ member and prints the same.
 
 | Place today | Becomes |
 |---|---|
-| `take_entries`, `take_entry` (`part_functions`): their own choice of the piece; points paired with the part's printed names; every `black_box` definition left out | ask `part_pins`, with the names from before the step; only rule 4's box keeps its definition; the marked names go, then `name_pins` for the functions left |
+| `take_entries`, `take_entry` (`part_functions`): their own choice of the piece; points paired with the part's printed names; every `black_box` definition left out | ask `part_pins`, with the names from before the step; only rule 4's box keeps its definition; the marked names go, then `name_again` for the device |
 | `part_functions` on a replaced part: a contact beyond the old part's never gets a piece of the new one | after the followers, such a contact (one whose piece another function has) takes a piece left, by `part_pins`; a piece no function has gets an undrawn one |
 | `part_functions` on a replaced part: a marked name stays on its pin | goes, by the rule above; a typed one follows its pin as before |
 | `pin_of` (`part_fit`): the printed name, else any piece whose function names it so | goes. A function without a piece asks `part_pins`, and its clamp is that piece's; one that has a piece is looked up by `pin_names`, so that a typed name never blocks |

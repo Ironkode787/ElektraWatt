@@ -239,8 +239,8 @@ device prints already (ASCII case-insensitive), the arriving group (the function
 function) is renamed in the same step and stored as renames the program gave (`by_program`), so that a printed name
 does not change when another part is added later: names that are all contact numbers of two digits move to the lowest free tens (13-14 becomes 23-24),
 others take the lowest free number and a dot in front (1 and 2 become 1.1 and 1.2; a second block 2.1 and 2.2). A
-slot fill renames nothing, and a name the person gave is kept. A name the program gave goes when the function gets a
-piece of a part ([07-behaviour-libraries](07-behaviour-libraries.md) §3.3.1). He renames a pin by right-click ▸
+slot fill renames nothing, and a name the person gave is kept. A name the program gave goes when the function's part
+names its pins otherwise than before ([07-behaviour-libraries](07-behaviour-libraries.md) §3.3.1). He renames a pin by right-click ▸
 Rename connection point… or in Properties ▸ Connection points.
 
 **Black boxes and device CPs.** -102G1, -102F2 and the CPX blocks on folio 106 are functions of kind `BlackBox`

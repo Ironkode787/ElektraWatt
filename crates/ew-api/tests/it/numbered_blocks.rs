@@ -20,6 +20,7 @@ use serde_json::{Value, json};
 const N13: Contact = (NO, &["13", "14"]);
 const N23: Contact = (NO, &["23", "24"]);
 const N33: Contact = (NO, &["33", "34"]);
+const N43: Contact = (NO, &["43", "44"]);
 const N53: Contact = (NO, &["53", "54"]);
 
 /// The blocks of a row, in the order they are added.
@@ -72,8 +73,9 @@ struct Row {
     check: bool,
 }
 
-/// The ways a part is chosen.
+/// The ways a part is chosen, and the ways a part is corrected.
 const CHOOSE: &[Route] = &[Route::Replace, Route::ReplaceEverywhere, Route::FieldsSet];
+const EDIT: &[Route] = &[Route::Save, Route::Update];
 
 /// The relay with its NO 13-14 and the block BLK-OLD of the same, numbered on to 23-24 and drawn, under another block.
 const ROW: Row = Row {
@@ -402,6 +404,76 @@ fn a_block_numbered_on_is_the_pins_it_prints_under_another() {
             ],
             ..ROW
         },
+        // The block's pins corrected: the part's new names.
+        Row {
+            case: 15,
+            new: &[N43],
+            routes: EDIT,
+            after: (&["43-44"], "13-14"),
+            lists: &[("23", "43"), ("24", "44")],
+            ways: &[
+                (&[], &[]),
+                (&[0], &["{tag}: 24 is now 44 (matched by pin order)"]),
+            ],
+            ..ROW
+        },
+        Row {
+            case: 16,
+            new: &[N23],
+            routes: EDIT,
+            ..ROW
+        },
+        // The relay's 43-44 in use: the block is numbered on again, as it was.
+        Row {
+            case: 17,
+            relay: &[N13, N43],
+            drawn: &["43", "23"],
+            new: &[N43],
+            routes: EDIT,
+            after: (&["43-44", "23-24"], "13-14"),
+            ways: &[(&[], &[]), (&[0, 1], &[])],
+            ..ROW
+        },
+        // A correction that brings a free contact which doubles: it is numbered on.
+        Row {
+            case: 18,
+            new: &[N13, N13],
+            routes: EDIT,
+            after: (&["23-24"], "13-14 33-34"),
+            ways: &[
+                (
+                    &[],
+                    &[
+                        "pins 13 and 14 are named 33 and 34 on {tag} because 13 and 14 are already in use there",
+                    ],
+                ),
+                (
+                    &[0],
+                    &[
+                        "pins 13 and 14 are named 33 and 34 on {tag} because 13 and 14 are already in use there",
+                    ],
+                ),
+            ],
+            ..ROW
+        },
+        // The relay's part calls its drawn contact 23-24: the part's word beats the block's number.
+        Row {
+            case: 19,
+            drawn: &["13", "23"],
+            changed: Changed::Own,
+            new: &[N23],
+            routes: EDIT,
+            after: (&["23-24", "13-14"], ""),
+            lists: &[("13", "23"), ("14", "24"), ("23", "13"), ("24", "14")],
+            ways: &[(
+                &[0, 1],
+                &[
+                    "{tag}: 14 is now 24 (matched by pin order)",
+                    "pins 23 and 24 are named 13 and 14 on {tag} because 23 and 24 are already in use there",
+                ],
+            )],
+            ..ROW
+        },
     ];
     let mut wrong = Vec::new();
     for row in table {
@@ -458,6 +530,40 @@ fn a_block_numbered_on_is_the_pins_it_prints_under_another() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// A newer version of a block that would lose the pin a wire is on leaves the piece as it is, and names that pin as the
+/// page prints it: by the number the program gave it.
+#[test]
+fn a_part_file_that_would_lose_a_numbered_pin_names_it_as_the_page_prints_it() {
+    let (s, _) = numbered_block(&ROW, &[0]);
+    let held = part_copy(&s, "BLK-OLD");
+    let held = s
+        .query()
+        .parts()
+        .get(Id::from_uuid(held))
+        .expect("held")
+        .item
+        .clone();
+    let mut part = json!({"function_template": held.function_template, "cp_pattern": held.cp_pattern});
+    // Other pins, at indices of their own.
+    for (cp, name) in (part["cp_pattern"].as_array_mut().expect("pins").iter_mut()).zip(["43", "44"]) {
+        cp["idx"] = json!(cp["idx"].as_u64().expect("an index") + 20);
+        cp["designation"] = json!(name);
+    }
+    for i in (part["function_template"]
+        .as_array_mut()
+        .expect("pieces")
+        .iter_mut())
+    .flat_map(|t| t["cps"].as_array_mut().expect("its pins"))
+    {
+        *i = json!(i.as_u64().expect("an index") + 20);
+    }
+    let later = newer_version(&s, "BLK-OLD", &command("", json!({ "part": part })));
+    let plan = s.update_from_documents(&[later], &[]).expect("an update");
+    let words = ew_api::catalogue();
+    let stays: Vec<String> = plan.stays.iter().map(|l| words.text_for(l, None)).collect();
+    assert!(stays.iter().any(|l| l.contains("at pin 24")), "{stays:?}");
 }
 
 /// An added block without pieces that gets its first contacts in Parts or from a maker's file numbers them on past
