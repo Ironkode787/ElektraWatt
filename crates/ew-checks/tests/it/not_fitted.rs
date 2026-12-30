@@ -858,4 +858,13 @@ fn ew_pot_027_names_what_a_device_not_fitted_cuts_apart() {
     let f = found(&mut core, &[0x502]);
     assert_eq!(says(&f), [cut("E102", "-1X1011:1", "-1E101:1", ".")]);
     assert!(found(&mut core, &[0x6000]).is_empty());
+    // A star junction whose hub is not fitted warns with its junction fix; moving the fitted terminal to the hub clears it.
+    let mut star = line(&[2, 0, 1]);
+    star.rec_mut(&us(0x3001))["wiring"] = json!("star");
+    let f = found(&mut star, &[0x502]);
+    assert_eq!(f.len(), 1, "{:?}", says(&f));
+    assert!(f[0].fix.is_some());
+    let mut star_ok = line(&[0, 1, 2]);
+    star_ok.rec_mut(&us(0x3001))["wiring"] = json!("star");
+    assert!(found(&mut star_ok, &[0x502]).is_empty());
 }

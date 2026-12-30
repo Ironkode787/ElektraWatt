@@ -87,7 +87,7 @@ impl Rule for LineCut {
         }
         // What stays joined: the laid wires, the bridges and the two sides of a terminal.
         let mut still = Joins::new();
-        for w in wires.iter().filter(|w| !w.ends.iter().any(|e| gone(e.cp))) {
+        for w in wires.iter().filter(|w| ew_derive::not_laid(q, w).is_none()) {
             join(&mut still, w.ends[0].cp, w.ends[1].cp);
         }
         let mut sides: BTreeMap<Id<Function>, CpRef> = BTreeMap::new();
