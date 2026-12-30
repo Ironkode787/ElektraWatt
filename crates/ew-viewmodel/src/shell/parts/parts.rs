@@ -572,7 +572,7 @@ impl Area<State> {
                     }));
                 }
             };
-            let input = match catalog::read_input(&path, &catalog::table_limits()) {
+            let input = match eplan::read_input(&path, catalog::table_limits()) {
                 Ok(input) => input,
                 // Over the input limit: the limit and what it counts, as every reader's is worded.
                 Err(e @ catalog::CatalogError::Import(_)) => {

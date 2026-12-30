@@ -162,6 +162,18 @@ fn a_part_takes_the_documents_of_its_edz_and_a_second_import_keeps_what_a_person
     assert_eq!(held(s.libraries(), lib), after);
 }
 
+/// An EDZ above its bound is refused by its size alone, before its bytes are read.
+#[test]
+fn an_edz_above_its_bound_is_not_read() {
+    let root = Dir(ew_testdir::fresh_dir("eplan-edz-size"));
+    let path = root.0.join("big.edz");
+    let mut file = std::fs::File::create(&path).unwrap();
+    std::io::Write::write_all(&mut file, b"PK").unwrap();
+    file.set_len(128 * 1024 * 1024 + 1).unwrap();
+    let refused = eplan::read_input(&path, ew_api::catalog::table_limits()).unwrap_err();
+    assert!(matches!(refused, ew_api::catalog::CatalogError::Import(_)), "{refused}");
+}
+
 /// Several files read as one set: a part two of them hold is one row and its repeat, each file says what it gave and
 /// one that cannot be read says why while the others come in, and Save writes the documents though the set holds none.
 /// A file that no longer reads at Save writes nothing and the set says so.

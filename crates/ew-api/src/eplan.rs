@@ -358,6 +358,19 @@ pub fn is_edz_file(path: &Path) -> bool {
     read.is_ok() && is_edz(&head)
 }
 
+/// Reads the parts file `path` as an import input within `limits`; an EDZ above [`ew_import_eplan::MAX_EDZ`] is
+/// refused before its bytes are read.
+///
+/// # Errors
+///
+/// As [`crate::catalog::read_input`].
+pub fn read_input(path: &Path, mut limits: Limits) -> Result<ImportInput, CatalogError> {
+    if is_edz_file(path) {
+        limits.max_input_bytes = limits.max_input_bytes.min(ew_import_eplan::MAX_EDZ);
+    }
+    crate::catalog::read_input(path, &limits)
+}
+
 /// The file `path` read as one of several, or in words why it was not.
 fn read_file(
     path: &Path,
@@ -367,7 +380,7 @@ fn read_file(
     use ew_checks::rules::imp;
     let name = crate::catalog::base_name(path);
     let said = |e: &ImportError| imp::file_not_read_text(&name, imp::import_text(e.say()));
-    let input = crate::catalog::read_input(path, &crate::catalog::table_limits()).map_err(|e| match e {
+    let input = read_input(path, crate::catalog::table_limits()).map_err(|e| match e {
         CatalogError::Import(e) => said(&e),
         _ => imp::file_not_read_text(&name, imp::file_unopened_text()),
     })?;

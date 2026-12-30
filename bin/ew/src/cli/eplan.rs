@@ -216,7 +216,7 @@ pub(super) fn run_import_eplan_parts(a: &ImportEplanPartsArgs, io: &mut Io<'_>) 
             return 2;
         }
     };
-    let input = match ew_api::catalog::read_input(&a.file, &ew_api::catalog::Limits::default()) {
+    let input = match eplan::read_input(&a.file, ew_api::catalog::Limits::default()) {
         Ok(i) => i,
         Err(e) => {
             io.error(e.said_by_default());
