@@ -513,26 +513,27 @@ fn current_revision_cases() {
     }
 }
 
-/// The revisions rank by `LabelFormat::order_revisions`: in the `letter` format `AA` follows `Z`, while free
-/// labels stand in the order in which they were made (after `AA` when made last, before `V1.0` when made first).
+/// The revisions rank by `LabelFormat::order_revisions`: on equal dates `AA` follows `Z` in the `letter`
+/// format (and natural label order decides when all labels are outside the format), while a later date
+/// makes a free label current.
 #[test]
 fn the_current_revision_follows_the_project_label_order_past_z() {
-    let rev = |n: u128, label: &str| json!({"$k": "revision", "id": uid(n), "label": label, "state": "released", "date": "2026-01-05"});
+    let rev = |n: u128, label: &str, date: &str| json!({"$k": "revision", "id": uid(n), "label": label, "state": "released", "date": date});
     let mut fx = Fx::new();
     fx.project_set("settings", json!({"revision_label": "letter"}));
     for (n, label) in [(1, "Draft"), (2, "AA"), (3, "Z"), (4, "Y")] {
-        fx.push(rev(n, label));
+        fx.push(rev(n, label, "2026-01-05"));
     }
     assert_eq!(label_of(&fx), Some(text("AA")));
-    // A free label made last is current.
-    fx.push(rev(5, "Final"));
+    // A free label dated later is current.
+    fx.push(rev(5, "Final", "2026-01-06"));
     assert_eq!(label_of(&fx), Some(text("Final")));
-    // The same labels under the default format are all free labels: creation order decides.
+    // The same labels on the same day under the default format are all free labels: natural order decides.
     let mut fx = Fx::new();
     for (n, label) in [(1, "AA"), (2, "Z"), (3, "Y")] {
-        fx.push(rev(n, label));
+        fx.push(rev(n, label, "2026-01-05"));
     }
-    assert_eq!(label_of(&fx), Some(text("Y")));
+    assert_eq!(label_of(&fx), Some(text("Z")));
 }
 
 #[test]

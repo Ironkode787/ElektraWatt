@@ -2403,3 +2403,253 @@ fn a_page_an_older_version_printed_otherwise_is_not_called_changed() {
         s.close();
     }
 }
+
+/// After `V1.0` is released at a higher generation, Save As restarts generation at 1; renaming the next
+/// open revision to `"As built"` and releasing it on a later day makes `"As built"` the last released
+/// revision everywhere (title block, `released_labels`, `rework_releases`, `last_released_revision`).
+#[test]
+fn save_as_then_free_label_release_is_latest() {
+    let (base, _dir, mut s, integrity) = approved_copy("save-as-free");
+    // Advance generations before releasing V1.0 so V1.0's release generation is well above 3.
+    let rep = s.query().reps().ids().next().expect("a symbol");
+    for _ in 0..3 {
+        run(
+            &mut s,
+            "rep.move",
+            serde_json::json!({"reps": [rep.to_string()], "delta": [7_937_500, 0]}),
+        );
+        s.save().expect("saved");
+        run(
+            &mut s,
+            "rep.move",
+            serde_json::json!({"reps": [rep.to_string()], "delta": [-7_937_500, 0]}),
+        );
+        s.save().expect("saved");
+    }
+    let page = s.query().get::<ew_derive::PageOrder>(()).entries[0].page;
+    let ew_derive::PageRef::Drawn(page_id) = page else {
+        panic!("expected drawn page");
+    };
+    let plan = s
+        .route_plan("1", &ew_api::routing::RouteScope::Page)
+        .expect("folio 1");
+    if let Some(params) = plan.params {
+        run(&mut s, "layout.apply", serde_json::json!(params));
+        s.save().expect("routed");
+    }
+    approve(&mut s, &integrity);
+    let mut ctx1 = context();
+    ctx1.date = Date::new(2026, 3, 1).unwrap();
+    let r1 = s
+        .release(&ctx1, &integrity, &options(&NoGit, None))
+        .expect("V1.0 released");
+    assert!(r1.generation > 3, "V1.0 generation={}", r1.generation);
+
+    // Save As restarts generation at 1; copy V1.0's archive beside the Save As copy so rework sees both.
+    let copy_dir = base.join("saved-as.ew");
+    s.create(&copy_dir, store_options(&base.join("state-save-as")))
+        .expect("Save As");
+    let beside = archive::default_root(&copy_dir).expect("archive root");
+    std::fs::create_dir_all(&beside).expect("archive root dir");
+    std::fs::copy(
+        &r1.archive,
+        beside.join(r1.archive.file_name().expect("archive name")),
+    )
+    .expect("copied V1.0 archive");
+    s.close();
+    let (mut s2, integrity2) = open(&copy_dir, &base.join("state-save-as-2"));
+    // Content edit triggers revision.ensure_open (opens V2.0).
+    run(
+        &mut s2,
+        "fields.set",
+        serde_json::json!({
+            "kind": "page",
+            "targets": [page_id.to_string()],
+            "path": "title",
+            "value": {"en-GB": "Updated after Save As"},
+        }),
+    );
+    let open_id = ew_derive::open_revision(&s2.query()).expect("open revision").id;
+    run(
+        &mut s2,
+        "fields.set",
+        serde_json::json!({
+            "kind": "revision",
+            "targets": [open_id.to_string()],
+            "path": "label",
+            "value": "As built",
+        }),
+    );
+    run(
+        &mut s2,
+        "revision.set_author",
+        serde_json::json!({
+            "revision": open_id.to_string(),
+            "role": "author",
+        }),
+    );
+    s2.save().expect("saved before approve");
+    let day2 = Date::new(2026, 3, 2).unwrap();
+    s2.approve(
+        &Approval {
+            label: "As built".into(),
+            checker: PartyRole::Checker,
+            date: day2,
+            waivers_ack: Vec::new(),
+        },
+        &integrity2,
+    )
+    .unwrap_or_else(|e| panic!("approved As built: {e}"));
+    s2.save().expect("sign-off saves");
+    let mut ctx2 = context();
+    ctx2.label = "As built".into();
+    ctx2.date = day2;
+    let r2 = s2
+        .release(&ctx2, &integrity2, &options(&NoGit, None))
+        .expect("As built released");
+    assert!(
+        r2.generation < r1.generation,
+        "Save As restarted generation: r2={} < r1={}",
+        r2.generation,
+        r1.generation
+    );
+
+    assert_eq!(
+        ew_derive::last_released_revision(&s2.query())
+            .as_deref()
+            .map(|r| r.label.as_str()),
+        Some("As built")
+    );
+    assert_eq!(s2.released_labels(), ["V1.0", "As built"]);
+    let rework: Vec<String> = s2.rework_releases().into_iter().map(|r| r.label).collect();
+    assert_eq!(rework, ["As built", "V1.0"]);
+    let tb = s2.query().get::<ew_derive::TitleBlockValues>(page);
+    assert_eq!(
+        tb.get("revision.current.label"),
+        Some(&ew_derive::TbValue::Text("As built".into()))
+    );
+    s2.close();
+}
+
+/// Promise to older projects: formatted labels alone, dated in their order, come out identically to 0.5.5
+/// in all eight revision-ordering / next-label sites.
+#[test]
+fn formatted_dated_revisions_match_055_in_all_eight_places() {
+    use sha2::Digest as _;
+    let (base, dir, s, _integrity) = approved_copy("eight-places");
+    let open_id = ew_derive::open_revision(&s.query()).expect("V1.0 open").id;
+    let page = s.query().get::<ew_derive::PageOrder>(()).entries[0].page;
+    let ew_derive::PageRef::Drawn(page_id) = page else {
+        panic!("expected drawn page");
+    };
+    // Replace the fixture's single open V1.0 with three dated released formatted revisions (V1.0, V2.0, V10.0)
+    // and matching archive placeholders beside a saved copy so `rework_releases` also resolves all three.
+    let mut records: Vec<ew_schema::Record> = Vec::new();
+    let loaded = ew_format::load(None, &project_files(dir.as_path()).1, &Limits::default());
+    for rec in loaded.records {
+        if let ew_schema::Record::Revision(r) = &rec
+            && r.id == open_id
+        {
+            continue;
+        }
+        records.push(rec);
+    }
+    let out_dir = base.join("eight.ew");
+    let arch_root = archive::default_root(&out_dir).expect("archive root");
+    std::fs::create_dir_all(&arch_root).expect("archive root dir");
+    for (n, label, date) in [
+        (10u128, "V1.0", "2025-01-01"),
+        (11, "V2.0", "2025-02-01"),
+        (12, "V10.0", "2025-03-01"),
+    ] {
+        let name = format!("{label}.ewarchive");
+        let bytes = format!("archive-{label}");
+        std::fs::write(arch_root.join(&name), bytes.as_bytes()).expect("archive placeholder");
+        let hex = ew_schema::Sha256(sha2::Sha256::digest(bytes.as_bytes()).into()).to_string();
+        records.push(
+            serde_json::from_value(serde_json::json!({
+                "$k": "revision",
+                "id": ew_ids::Uuid::from_u128(n).hyphenated().to_string(),
+                "label": label,
+                "date": date,
+                "state": "released",
+                "release": {
+                    "released_on": date,
+                    "archive": { "name": name, "sha256": hex },
+                },
+            }))
+            .unwrap(),
+        );
+    }
+    s.close();
+    let mut s = Session::from_records(loaded.project.expect("project"), records, loaded.lib, seeded(77))
+        .expect("session");
+    s.create(&out_dir, store_options(&base.join("state-eight")))
+        .expect("saved eight-places project");
+
+    // 1. ew-commands revision.create: refuses backwards V9.0 and proposes V11.0.
+    let err = s
+        .execute_with(
+            &cmd("revision.create", serde_json::json!({"label": "V9.0"})),
+            Submit::from(Origin::Gui),
+        )
+        .expect_err("V9.0 backwards refused");
+    assert!(format!("{err:?}").contains("V11.0"), "{err:?}");
+
+    // 2. ew-commands revision.ensure_open: content edit opens V11.0.
+    run(
+        &mut s,
+        "fields.set",
+        serde_json::json!({
+            "kind": "page",
+            "targets": [page_id.to_string()],
+            "path": "title",
+            "value": {"en-GB": "Edited"},
+        }),
+    );
+    assert_eq!(
+        ew_derive::open_revision(&s.query())
+            .as_deref()
+            .map(|r| r.label.as_str()),
+        Some("V11.0")
+    );
+
+    // 3. ew-checks EW-REL-004: clean on V11.0.
+    assert!(ew_checks::rules::rel::label_order(&s.query()).is_empty());
+
+    // 4. ew-derive title_block: last_released = V10.0, current = V11.0.
+    assert_eq!(
+        ew_derive::last_released_revision(&s.query())
+            .as_deref()
+            .map(|r| r.label.as_str()),
+        Some("V10.0")
+    );
+    let tb = s.query().get::<ew_derive::TitleBlockValues>(page);
+    assert_eq!(
+        tb.get("revision.current.label"),
+        Some(&ew_derive::TbValue::Text("V11.0".into()))
+    );
+
+    // 5. ew-reports revision_overview: rows in exact order V1.0, V2.0, V10.0, V11.0.
+    let rows = ew_reports::kinds::revision_rows(&s.query());
+    let overview_labels: Vec<String> = rows
+        .rows
+        .iter()
+        .map(|r| match &r.cells[0] {
+            ew_reports::Cell::Ident(s) => s.clone(),
+            other => panic!("unexpected cell {other:?}"),
+        })
+        .collect();
+    assert_eq!(overview_labels, ["V1.0", "V2.0", "V10.0", "V11.0"]);
+
+    // 6. ew-api title_block_fields: next after V11.0 is V12.0.
+    let facts = s.title_block_facts(page_id.as_uuid()).expect("folio 1 facts");
+    assert_eq!(facts.revision_next.as_deref(), Some("V12.0"));
+
+    // 7. ew-api release: released_labels = V1.0, V2.0, V10.0.
+    assert_eq!(s.released_labels(), ["V1.0", "V2.0", "V10.0"]);
+
+    // 8. ew-api rework: newest-first = V10.0, V2.0, V1.0.
+    let rework: Vec<String> = s.rework_releases().into_iter().map(|r| r.label).collect();
+    assert_eq!(rework, ["V10.0", "V2.0", "V1.0"]);
+}

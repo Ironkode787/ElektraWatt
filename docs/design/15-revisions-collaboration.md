@@ -33,9 +33,10 @@ changes state (FR-REV-009): withdrawing it adds a separate record in state `With
 - **Next label.** The proposal (`LabelFormat::next_after`) bumps the major part of the last label that follows the
   format (after V2.0 the system proposes V3.0), or proposes the format's first label when no existing revision follows
   the format (after `"Draft"` in a `V` project: `V1.0`). A minor bump is offered for internal issues.
-- **Ordering.** Revisions are ordered by `LabelFormat::order_revisions`: revisions stand in the order in which they
-  were made wherever a label gives no order, while between any two labels that follow the format, the format's order
-  holds (`V2.0 < V10.0`, `09 < 10`, `Z < AA`). EW-REL-004 compares only labels that follow the format and rejects
+- **Ordering.** Revisions are ordered by `LabelFormat::order_revisions`: non-open revisions before the open one;
+  by the date the revision was made (`release.released_on`, else `date`); two with the same date or without one
+  by the project's label format (`V2.0 < V10.0`, `09 < 10`, `Z < AA`) then natural label order; then
+  `release.generation`, then record `id`. EW-REL-004 compares only labels that follow the format and rejects
   one that goes backwards.
 
 ### 5.3 Opening the next revision and printing it

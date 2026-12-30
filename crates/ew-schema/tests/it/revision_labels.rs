@@ -99,18 +99,21 @@ fn the_next_label_after_existing_labels() {
 /// the form, two free labels, and a free label last.
 #[test]
 fn order_revisions_and_next_after_table() {
-    let rev = |n: u128, label: &str| -> Revision {
-        serde_json::from_value(json!({
+    let rev = |n: u128, label: &str, date: Option<&str>| -> Revision {
+        let mut obj = json!({
             "id": ew_ids::Uuid::from_u128(n).hyphenated().to_string(),
             "label": label,
             "state": "released",
-        }))
-        .unwrap()
+        });
+        if let Some(d) = date {
+            obj["date"] = json!(d);
+        }
+        serde_json::from_value(obj).unwrap()
     };
     struct Case {
         format: LabelFormat,
         name: &'static str,
-        input: &'static [(u128, &'static str)],
+        input: &'static [(u128, &'static str, Option<&'static str>)],
         expected_order: &'static [&'static str],
         expected_next: &'static str,
     }
@@ -126,35 +129,46 @@ fn order_revisions_and_next_after_table() {
         case(
             LabelFormat::VMajorMinor,
             "v: only labels of the form",
-            &[(1, "V10.0"), (2, "V2.0"), (3, "V1.0")],
+            &[(1, "V10.0", None), (2, "V2.0", None), (3, "V1.0", None)],
             &["V1.0", "V2.0", "V10.0"],
             "V11.0",
         ),
         case(
             LabelFormat::VMajorMinor,
             "v: Draft first then V1.0",
-            &[(1, "Draft"), (2, "V1.0")],
+            &[(1, "Draft", Some("2026-01-01")), (2, "V1.0", Some("2026-01-02"))],
             &["Draft", "V1.0"],
             "V2.0",
         ),
         case(
             LabelFormat::VMajorMinor,
             "v: free label between two of the form",
-            &[(1, "V1.0"), (2, "Interim"), (3, "V2.0")],
+            &[
+                (1, "V1.0", Some("2026-01-01")),
+                (2, "Interim", Some("2026-01-02")),
+                (3, "V2.0", Some("2026-01-03")),
+            ],
             &["V1.0", "Interim", "V2.0"],
             "V3.0",
         ),
         case(
             LabelFormat::VMajorMinor,
             "v: two free labels",
-            &[(1, "Review"), (2, "Draft")],
+            &[
+                (1, "Review", Some("2026-01-01")),
+                (2, "Draft", Some("2026-01-02")),
+            ],
             &["Review", "Draft"],
             "V1.0",
         ),
         case(
             LabelFormat::VMajorMinor,
             "v: free label last",
-            &[(1, "V1.0"), (2, "V2.0"), (3, "Draft")],
+            &[
+                (1, "V1.0", Some("2026-01-01")),
+                (2, "V2.0", Some("2026-01-02")),
+                (3, "Draft", Some("2026-01-03")),
+            ],
             &["V1.0", "V2.0", "Draft"],
             "V3.0",
         ),
@@ -162,35 +176,46 @@ fn order_revisions_and_next_after_table() {
         case(
             LabelFormat::TwoDigit,
             "nn: only labels of the form",
-            &[(1, "10"), (2, "02"), (3, "01")],
+            &[(1, "10", None), (2, "02", None), (3, "01", None)],
             &["01", "02", "10"],
             "11",
         ),
         case(
             LabelFormat::TwoDigit,
             "nn: Draft first then 01",
-            &[(1, "Draft"), (2, "01")],
+            &[(1, "Draft", Some("2026-01-01")), (2, "01", Some("2026-01-02"))],
             &["Draft", "01"],
             "02",
         ),
         case(
             LabelFormat::TwoDigit,
             "nn: free label between two of the form",
-            &[(1, "01"), (2, "Interim"), (3, "02")],
+            &[
+                (1, "01", Some("2026-01-01")),
+                (2, "Interim", Some("2026-01-02")),
+                (3, "02", Some("2026-01-03")),
+            ],
             &["01", "Interim", "02"],
             "03",
         ),
         case(
             LabelFormat::TwoDigit,
             "nn: two free labels",
-            &[(1, "Review"), (2, "Draft")],
+            &[
+                (1, "Review", Some("2026-01-01")),
+                (2, "Draft", Some("2026-01-02")),
+            ],
             &["Review", "Draft"],
             "01",
         ),
         case(
             LabelFormat::TwoDigit,
             "nn: free label last",
-            &[(1, "01"), (2, "02"), (3, "Draft")],
+            &[
+                (1, "01", Some("2026-01-01")),
+                (2, "02", Some("2026-01-02")),
+                (3, "Draft", Some("2026-01-03")),
+            ],
             &["01", "02", "Draft"],
             "03",
         ),
@@ -198,41 +223,52 @@ fn order_revisions_and_next_after_table() {
         case(
             LabelFormat::Letter,
             "letter: only labels of the form",
-            &[(1, "AA"), (2, "Z"), (3, "Y")],
+            &[(1, "AA", None), (2, "Z", None), (3, "Y", None)],
             &["Y", "Z", "AA"],
             "AB",
         ),
         case(
             LabelFormat::Letter,
             "letter: Draft first then A",
-            &[(1, "Draft"), (2, "A")],
+            &[(1, "Draft", Some("2026-01-01")), (2, "A", Some("2026-01-02"))],
             &["Draft", "A"],
             "B",
         ),
         case(
             LabelFormat::Letter,
             "letter: free label between two of the form",
-            &[(1, "A"), (2, "Interim"), (3, "B")],
+            &[
+                (1, "A", Some("2026-01-01")),
+                (2, "Interim", Some("2026-01-02")),
+                (3, "B", Some("2026-01-03")),
+            ],
             &["A", "Interim", "B"],
             "C",
         ),
         case(
             LabelFormat::Letter,
             "letter: two free labels",
-            &[(1, "Review"), (2, "Draft")],
+            &[
+                (1, "Review", Some("2026-01-01")),
+                (2, "Draft", Some("2026-01-02")),
+            ],
             &["Review", "Draft"],
             "A",
         ),
         case(
             LabelFormat::Letter,
             "letter: free label last",
-            &[(1, "A"), (2, "B"), (3, "Draft")],
+            &[
+                (1, "A", Some("2026-01-01")),
+                (2, "B", Some("2026-01-02")),
+                (3, "Draft", Some("2026-01-03")),
+            ],
             &["A", "B", "Draft"],
             "C",
         ),
     ];
     for c in &cases {
-        let revs: Vec<Revision> = c.input.iter().map(|(n, l)| rev(*n, l)).collect();
+        let revs: Vec<Revision> = c.input.iter().map(|(n, l, d)| rev(*n, l, *d)).collect();
         let ordered: Vec<&str> = c
             .format
             .order_revisions(revs.iter())
@@ -265,6 +301,122 @@ fn order_revisions_and_next_after_table() {
             Some(first)
         );
     }
+}
+
+/// Review cases for `LabelFormat::order_revisions`: imported dated/undated free labels with hash IDs,
+/// mixed formatted and free labels made in order, and Save As where generation resets.
+#[test]
+fn order_revisions_review_cases() {
+    let hash_id = |seed: &str| {
+        ew_ids::Uuid::new_v5(&ew_ids::Uuid::NAMESPACE_OID, seed.as_bytes())
+            .hyphenated()
+            .to_string()
+    };
+    let rev = |seed: &str,
+               label: &str,
+               date: Option<&str>,
+               released_on: Option<&str>,
+               generation: Option<u64>,
+               state: &str|
+     -> Revision {
+        let mut obj = json!({
+            "id": hash_id(seed),
+            "label": label,
+            "state": state,
+        });
+        if let Some(d) = date {
+            obj["date"] = json!(d);
+        }
+        if released_on.is_some() || generation.is_some() {
+            let mut rel = json!({});
+            if let Some(d) = released_on {
+                rel["released_on"] = json!(d);
+            }
+            if let Some(g) = generation {
+                rel["generation"] = json!(g);
+            }
+            obj["release"] = rel;
+        }
+        serde_json::from_value(obj).unwrap()
+    };
+    let v = LabelFormat::VMajorMinor;
+    let labels = |revs: &[Revision]| -> Vec<String> {
+        v.order_revisions(revs.iter())
+            .into_iter()
+            .map(|r| r.label.as_str().to_owned())
+            .collect()
+    };
+
+    // 1. Imported A, B, C, D with dates under default V format (hash IDs out of order, no release record).
+    let abcd_dated = vec![
+        rev("imp-A", "A", Some("2025-01-10"), None, None, "released"),
+        rev("imp-B", "B", Some("2025-02-10"), None, None, "released"),
+        rev("imp-C", "C", Some("2025-03-10"), None, None, "released"),
+        rev("imp-D", "D", Some("2025-04-10"), None, None, "released"),
+    ];
+    assert_eq!(labels(&abcd_dated), ["A", "B", "C", "D"]);
+
+    // 2. Imported "1" to "4" with dates and without dates.
+    let one_to_four_dated = vec![
+        rev("imp-1", "1", Some("2025-01-01"), None, None, "released"),
+        rev("imp-2", "2", Some("2025-02-01"), None, None, "released"),
+        rev("imp-3", "3", Some("2025-03-01"), None, None, "released"),
+        rev("imp-4", "4", Some("2025-04-01"), None, None, "released"),
+    ];
+    assert_eq!(labels(&one_to_four_dated), ["1", "2", "3", "4"]);
+    let one_to_four_undated = vec![
+        rev("imp-4", "4", None, None, None, "released"),
+        rev("imp-1", "1", None, None, None, "released"),
+        rev("imp-3", "3", None, None, None, "released"),
+        rev("imp-2", "2", None, None, None, "released"),
+    ];
+    assert_eq!(labels(&one_to_four_undated), ["1", "2", "3", "4"]);
+
+    // 3. "Draft, V1.0, As built, V2.0" made in that order (hash IDs out of order).
+    let mixed = vec![
+        rev("m-draft", "Draft", Some("2025-01-01"), None, None, "released"),
+        rev("m-v1", "V1.0", Some("2025-02-01"), None, None, "released"),
+        rev(
+            "m-asbuilt",
+            "As built",
+            Some("2025-03-01"),
+            None,
+            None,
+            "released",
+        ),
+        rev("m-v2", "V2.0", Some("2025-04-01"), None, None, "released"),
+    ];
+    assert_eq!(labels(&mixed), ["Draft", "V1.0", "As built", "V2.0"]);
+
+    // 4. Import without dates (natural label order decides, not hash IDs).
+    let abcd_undated = vec![
+        rev("imp-C", "C", None, None, None, "released"),
+        rev("imp-A", "A", None, None, None, "released"),
+        rev("imp-D", "D", None, None, None, "released"),
+        rev("imp-B", "B", None, None, None, "released"),
+    ];
+    assert_eq!(labels(&abcd_undated), ["A", "B", "C", "D"]);
+
+    // 5. Save As resets generation: V1.0 released at generation 7, Save As, then "As built" released at generation 3.
+    let save_as = vec![
+        rev(
+            "sa-v1",
+            "V1.0",
+            Some("2026-03-01"),
+            Some("2026-03-01"),
+            Some(7),
+            "released",
+        ),
+        rev(
+            "sa-asbuilt",
+            "As built",
+            Some("2026-03-02"),
+            Some("2026-03-02"),
+            Some(3),
+            "released",
+        ),
+    ];
+    assert_eq!(labels(&save_as), ["V1.0", "As built"]);
 }
 
 /// The setting: absent means `v_major_minor`, so a project without it (Golden A) reads as before; the three forms

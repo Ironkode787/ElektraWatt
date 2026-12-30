@@ -368,9 +368,9 @@ impl JsonSchema for Digest128 {
 ///
 /// A revision label either follows this format or is a free label (any valid [`Ident`], such as `"Draft"`).
 /// Labels in the format increase in the format's own order ([`LabelFormat::order_key`]): `V2.0 < V10.0`,
-/// `09 < 10`, `Z < AA`. Revisions of a project are ordered by [`LabelFormat::order_revisions`]: revisions
-/// stand in the order in which they were made wherever a label gives no order, while between any two
-/// revisions whose labels follow the format, the format's order holds. The proposal for the next revision
+/// `09 < 10`, `Z < AA`. Revisions of a project are ordered by [`LabelFormat::order_revisions`]: non-open
+/// revisions before the open one, by date (`release.released_on`, else `date`), then by label format and
+/// natural label order, then `release.generation`, then `id`. The proposal for the next revision
 /// bumps the major part ([`LabelFormat::next`], [`LabelFormat::next_after`]).
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -489,38 +489,29 @@ impl LabelFormat {
         text.parse().ok()
     }
 
-    /// Orders `revisions` from earliest to latest in the project's revision order.
+    /// Orders `revisions` from earliest to latest in the project's revision order:
     ///
-    /// Non-open revisions come before the open revision. Within each group, revisions stand in the order in which
-    /// they were made (`release.generation`, then record `id`) wherever a label gives no order; between any two
-    /// revisions whose labels follow this format, the format's own order ([`LabelFormat::order_key`]) holds.
+    /// 1. non-open revisions before the open revision;
+    /// 2. by the date the revision was made: `release.released_on`, else `date` (undated before dated);
+    /// 3. two with the same date, or both without one: by this label format ([`LabelFormat::order_key`]),
+    ///    then natural label order ([`ew_mltext::natural_key`]);
+    /// 4. then `release.generation`, then record `id`.
     pub fn order_revisions<'a>(
         &self,
         revisions: impl IntoIterator<Item = &'a Revision>,
     ) -> Vec<&'a Revision> {
         let mut out: Vec<&'a Revision> = revisions.into_iter().collect();
-        let made = |r: &Revision| {
+        out.sort_by_cached_key(|r| {
+            let day = r.release.as_ref().and_then(|rel| rel.released_on).or(r.date);
             (
                 r.is_open(),
+                day,
+                self.order_key(r.label.as_str()),
+                ew_mltext::natural_key(r.label.as_str()),
                 r.release.as_ref().and_then(|rel| rel.generation),
                 r.id,
             )
-        };
-        out.sort_by_key(|r| made(r));
-        let split = out.partition_point(|r| !r.is_open());
-        let (closed, open) = out.split_at_mut(split);
-        for group in [closed, open] {
-            let mut formatted: Vec<(usize, (u64, u64), &'a Revision)> = group
-                .iter()
-                .enumerate()
-                .filter_map(|(i, r)| self.order_key(r.label.as_str()).map(|k| (i, k, *r)))
-                .collect();
-            let slots: Vec<usize> = formatted.iter().map(|(i, _, _)| *i).collect();
-            formatted.sort_by_key(|(_, k, r)| (*k, made(r)));
-            for (slot, (_, _, rev)) in slots.into_iter().zip(formatted) {
-                group[slot] = rev;
-            }
-        }
+        });
         out
     }
 

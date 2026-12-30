@@ -149,25 +149,25 @@ mod tests {
         Uuid::from_u128(n).hyphenated().to_string()
     }
 
-    /// Released revisions labelled in the `letter` format past Z, stored out of order, plus free labels at the
-    /// start ("Draft") and end ("pre-1"); all undated, so the project's revision order decides.
+    /// Released revisions labelled in the `letter` format past Z on the same day, stored out of order, plus
+    /// an earlier free label ("Draft") and a later free label ("pre-1").
     fn model() -> ew_model::Model {
         let project: Project = serde_json::from_value(json!({
             "id": uid(1), "derivation_profile": "2027.1", "settings": {"revision_label": "letter"},
         }))
         .unwrap();
         let records: Vec<Record> = [
-            (0x05u128, "Draft"),
-            (0x10, "AA"),
-            (0x11, "Z"),
-            (0x12, "Y"),
-            (0x13, "AB"),
-            (0x14, "pre-1"),
+            (0x05u128, "Draft", "2026-01-01"),
+            (0x10, "AA", "2026-01-02"),
+            (0x11, "Z", "2026-01-02"),
+            (0x12, "Y", "2026-01-02"),
+            (0x13, "AB", "2026-01-02"),
+            (0x14, "pre-1", "2026-01-03"),
         ]
         .into_iter()
-        .map(|(n, label)| {
+        .map(|(n, label, date)| {
             serde_json::from_value(json!({
-                "$k": "revision", "id": uid(n), "label": label, "state": "released",
+                "$k": "revision", "id": uid(n), "label": label, "date": date, "state": "released",
             }))
             .unwrap()
         })
@@ -175,8 +175,8 @@ mod tests {
         ew_model::Model::from_records(project, records, []).unwrap()
     }
 
-    /// Folio 911 lists the revisions in `LabelFormat::order_revisions` order: formatted labels in format order
-    /// (`Y < Z < AA < AB`) and free labels in the order in which they were made.
+    /// Folio 911 lists the revisions in `LabelFormat::order_revisions` order: by date, then format order
+    /// (`Y < Z < AA < AB`) and natural label order on equal dates.
     #[test]
     fn the_rows_follow_the_project_label_order_past_z() {
         let m = model();

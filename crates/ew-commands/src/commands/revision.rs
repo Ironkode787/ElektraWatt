@@ -237,8 +237,7 @@ fn refuse_label_out_of_order(
         ordered
             .into_iter()
             .rev()
-            .find(|r| format.order_key(r.label.as_str()).is_some())
-            .filter(|r| format.order_key(r.label.as_str()) >= Some(key))
+            .find(|r| format.order_key(r.label.as_str()) >= Some(key))
     } else {
         ordered
             .into_iter()

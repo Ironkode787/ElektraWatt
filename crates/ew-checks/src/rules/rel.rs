@@ -122,8 +122,7 @@ pub fn label_order(q: &Q) -> Vec<Finding> {
             .order_revisions(current.iter().copied().filter(|r| r.id != open.id))
             .into_iter()
             .rev()
-            .find(|r| format.order_key(r.label.as_str()).is_some())
-            .filter(|r| format.order_key(r.label.as_str()) >= Some(key));
+            .find(|r| format.order_key(r.label.as_str()) >= Some(key));
         if let Some(r) = later {
             out.push(
                 Finding::new(
