@@ -292,7 +292,9 @@ fn zip(b: &[u8], caps: Caps, keep: &dyn Fn(&str, u64) -> bool) -> Result<Members
         if flags & (1 | 64) != 0 || !matches!(method, 0 | 8) {
             return Err("eplan-archive-method".into());
         }
-        if name.ends_with('/') && size == 0 {
+        if name.ends_with('/') && size == 0 && compressed == 0 {
+            let check = name.strip_suffix('/').filter(|s| !s.is_empty()).unwrap_or(name);
+            safe_name(check)?;
             continue;
         }
         let name = safe_name(name)?;
@@ -312,6 +314,9 @@ fn zip(b: &[u8], caps: Caps, keep: &dyn Fn(&str, u64) -> bool) -> Result<Members
         }
         if size as u64 > (compressed as u64).saturating_mul(RATIO).max(1024) {
             return Err(OVER_RATIO.into());
+        }
+        if method == 0 && compressed != size {
+            return Err("eplan-archive-invalid".into());
         }
         if b.get(local..local + 4) != Some(b"PK\x03\x04")
             || u16_at(b, local + 6)? != flags

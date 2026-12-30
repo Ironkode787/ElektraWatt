@@ -97,15 +97,11 @@ fn a_document_is_told_by_its_content_and_its_name_is_a_text() {
             "{said:?}"
         );
     }
-    // A name that climbs out of the archive refuses it whole.
-    let out = zip_of(
-        &[
-            Entry::stored("items/K-22.part.xml", &k22),
-            Entry::stored("../x.pdf", PDF),
-        ],
-        None,
-    );
-    assert!(read(&out).is_err());
+    // A name that climbs out of the archive refuses it whole, a directory entry included.
+    for bad in [Entry::stored("../x.pdf", PDF), Entry::stored("../../evil/", b"")] {
+        let out = zip_of(&[Entry::stored("items/K-22.part.xml", &k22), bad], None);
+        assert!(read(&out).is_err());
+    }
 }
 
 /// With two parts a document goes to each whose attributes or free properties name it, and one that none names is said
@@ -211,12 +207,16 @@ fn an_edz_above_its_bounds_or_with_a_lying_header_is_refused() {
     );
     let k22 = part("K-22", "", "");
     let long = [PDF, &[b'x'; 4000]].concat();
+    let mut lying_stored = PDF.to_vec();
+    lying_stored.resize(400 * 1024, b' ');
     for lie in [
         // It unpacks to more than the header says.
         Entry::deflated("a.pdf", &long).declaring(100),
         // It holds less than the header says.
         Entry::deflated("a.pdf", &long).declaring(5000),
         Entry::stored("a.pdf", PDF).declaring(200),
+        // A stored member claiming more than the document limit when its bytes are far smaller.
+        Entry::stored("a.pdf", &lying_stored).declaring(70 * 1024 * 1024),
     ] {
         let edz = zip_of(&[Entry::stored("K-22.part.xml", &k22), lie], None);
         assert!(matches!(read(&edz), Err(ImportError::Malformed { .. })));
