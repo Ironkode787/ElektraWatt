@@ -231,6 +231,9 @@ impl Area<State> {
                     .as_deref_mut()
                     .and_then(|p| p.many.as_deref_mut())
                 {
+                    if matches!(&e, PartDraftError::Refused("reason-part-unchanged")) {
+                        m.changed = false;
+                    }
                     m.error = Some(refusal);
                     self.said_at(crate::shell::said::Said::Sheet);
                 }

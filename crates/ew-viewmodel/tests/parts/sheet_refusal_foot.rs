@@ -121,3 +121,40 @@ fn a_value_typed_into_many_parts_is_refused_at_the_foot_alone() {
     );
     assert!(matches!(out, Outcome::Failed { .. }), "{out:?}");
 }
+
+#[test]
+fn saving_an_unchanged_saved_part_clears_its_changed_mark() {
+    let tmp = Tmp::new("sheet-unchanged-clears-mark");
+    let mut s = project(&tmp);
+    done(&mut s, "parts.open", json!({}));
+    done(&mut s, "parts.new", json!({"start": "device"}));
+    for (field, value) in [
+        ("manufacturer", "Example"),
+        ("part_number", "NW-CLR-1"),
+        ("description", "Control relay"),
+    ] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    assert!(!s.parts_place().unwrap().sheet.as_ref().unwrap().changed);
+
+    // Add a document row, type in it, then remove it: the sheet still thinks it is changed,
+    // while Save finds nothing to save and must clear the changed mark so Back leaves cleanly.
+    done(&mut s, "parts.row", json!({"table": "documents"}));
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "documents[0].title", "value": "Temp"}),
+    );
+    done(&mut s, "parts.row", json!({"table": "documents", "remove": 1}));
+    assert!(s.parts_place().unwrap().sheet.as_ref().unwrap().changed);
+
+    let out = refused_at_the_foot_alone(&mut s, "parts.save", json!({}), "nothing to save");
+    assert!(matches!(out, Outcome::Refused { .. }), "{out:?}");
+    assert!(
+        !s.parts_place().unwrap().sheet.as_ref().unwrap().changed,
+        "Save finding nothing to save clears the changed mark"
+    );
+    done(&mut s, "parts.back", json!({}));
+    assert!(s.dialog().is_none(), "Back does not ask to save an unchanged part");
+}

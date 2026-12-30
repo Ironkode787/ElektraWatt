@@ -2009,6 +2009,10 @@ impl Area<State> {
             PartDraftError::Field(m) if m.text.key() == "error-part-cell-needed" => Some(m.field.clone()),
             _ => None,
         };
+        // Where Save finds nothing to save on an already saved part, the sheet is no longer marked changed.
+        if matches!(&e, PartDraftError::Refused("reason-part-unchanged")) && open.lives != Lives::New {
+            open.changed = false;
+        }
         open.error = Some(SheetRefusal {
             field: column,
             why: draft_why(&e),
