@@ -162,12 +162,12 @@ fn each_part_takes_the_documents_that_name_it() {
 }
 
 /// A document above the limit of its format is left out, its part comes in with the others, and the report says the
-/// size and the limit.
+/// size and the limit without also claiming a named picture is missing.
 #[test]
 fn a_part_comes_in_without_a_document_above_its_limit() {
     let mut big = png(10, 10);
     big.resize(16 * 1024 * 1024 + 1, 0);
-    let k22 = part("K-22", "", "");
+    let k22 = part("K-22", r#"P_ARTICLE_PICTUREFILE="big.png""#, "");
     let members = [
         ("K-22.part.xml", k22.as_slice()),
         ("big.png", &big),
@@ -186,6 +186,10 @@ fn a_part_comes_in_without_a_document_above_its_limit() {
         assert!(
             large.contains("file=big.png") && large.contains("limit=16777216"),
             "{large}"
+        );
+        assert!(
+            !said.iter().any(|s| s.starts_with("eplan-part-picture")),
+            "an oversized picture must not also report a missing picture: {said:?}"
         );
     }
 }

@@ -150,21 +150,21 @@ pub(crate) fn attach(
             });
         }
     }
-    for (member, format, len) in too_large {
+    for (member, format, len) in &too_large {
         let limit = format.max_bytes() as u64;
         // Just above the limit it would read as the limit: at least the next tenth of a MiB.
         let say = EplanSay::DocumentTooLarge {
-            file: Datum::from_file(base(&member)),
-            size: len.max(limit + 104_858).into(),
+            file: Datum::from_file(base(member)),
+            size: (*len).max(limit + 104_858).into(),
             limit: limit.into(),
         };
-        let to = takers(&member);
+        let to = takers(member);
         if to.is_empty() {
             notes.push(
                 Code::DROPPED_BY_DESIGN,
                 Severity::Warning,
                 say,
-                Some(&member),
+                Some(member),
                 None,
             );
             continue;
@@ -186,7 +186,10 @@ pub(crate) fn attach(
         let part = || Datum::from_file(&at.number);
         let pictured = documents
             .iter()
-            .any(|(m, d, _)| d.kind == DocumentKind::Picture && at.picture.iter().any(|name| names(m, name)));
+            .any(|(m, d, _)| d.kind == DocumentKind::Picture && at.picture.iter().any(|name| names(m, name)))
+            || too_large
+                .iter()
+                .any(|(m, f, _)| f.is_raster() && at.picture.iter().any(|name| names(m, name)));
         if !at.picture.is_empty() && !pictured {
             notes.push(
                 Code::DROPPED_BY_DESIGN,
