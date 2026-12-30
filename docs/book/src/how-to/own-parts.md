@@ -148,10 +148,10 @@ with the part into My parts.
    Picture or Document. Then **Save**.
 
 **Open** on a row reads the document. The same rows stand on the part's card and in the dialog where you choose a
-part. A file opens in a reader inside ElektraWatt, beside the sheet in Parts. Scroll with the wheel, turn a page with
-**Page Up** and **Page Down**, or type the number of a page. **Fit width**, **Whole page**, **+**, **−** and Ctrl with
-the wheel change the size, as far as the page can be drawn. **Open in another program** gives a copy to your system's
-program, and **Esc** closes the reader. A web address opens in your browser.
+part. A file opens in a reader inside ElektraWatt, beside the sheet in Parts. Scroll with the wheel or drag the page,
+turn a page with **Page Up** and **Page Down**, or type the number of a page. **Fit width**, **Whole page**, **+**, **−**
+and Ctrl with the wheel change the size, as far as the page can be drawn. **Open in another program** gives a copy to
+your system's program, and **Esc** closes the reader. A web address opens in your browser.
 
 A starter part and a part of another library show their documents; only a part of your own takes new ones. A part
 that is only in this project takes a web address, and takes a file after **Keep in my parts**. ElektraWatt ships no
