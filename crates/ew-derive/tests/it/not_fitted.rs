@@ -736,6 +736,7 @@ fn a_bus_cable_that_is_not_fitted_is_out_with_its_plugs() {
             ("set aside", &fitted, &unfitted, &remove[..]),
             ("set aside and a plug changed", &fitted, &changed, &remove[..]),
             ("set back", &unfitted, &fitted, &add[..]),
+            ("deleted while not fitted", &unfitted, &before_it, &[][..]),
         ] {
             let got = work_on(release, |fx| *fx = now.clone()).1;
             if got != want {
