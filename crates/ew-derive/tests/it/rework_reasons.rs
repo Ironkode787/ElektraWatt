@@ -7,11 +7,13 @@
 
 use crate::common;
 
-use common::{Fx, id, uid};
+use common::{Fx, LIBRARY, id, uid};
 use ew_derive::{
     Q, ReworkAction, ReworkItem, ReworkReason, ReworkSubject, WireRecordSet, WorkshopSetting, rework,
+    text::rework_changes,
 };
-use ew_ids::Id;
+use ew_ids::{Id, Uuid, v5};
+use ew_mltext::LangTag;
 use ew_schema::Connection;
 use serde_json::{Value, json};
 
@@ -347,5 +349,852 @@ fn a_wire_drawn_again_is_the_wire_the_fitter_has_unless_its_own_number_differs()
         wire_actions(&items),
         [ReworkAction::MoveEnd],
         "the same number of its own"
+    );
+}
+
+/// The v5 copy ID of a fixture FnDef item in [`LIBRARY`], so `template_cps` pairs a device's part pattern with it.
+fn fndef_copy_id(item: u128) -> String {
+    v5::lib_copy_id::<ew_schema::FnDef>(Uuid::from_u128(LIBRARY), Uuid::from_u128(item)).to_string()
+}
+
+/// Adds a template-origin FnDef with item ID `item` and its exact v5 copy ID.
+fn add_fndef(fx: &mut Fx, item: u128, category: [&str; 3], cps: Value) {
+    fx.lib(json!({
+        "$k": "fndef",
+        "id": fndef_copy_id(item),
+        "library_id": uid(LIBRARY),
+        "item_id": uid(item),
+        "version": "1.0.0",
+        "sha256": common::sha((item % 251) as u8),
+        "meta": {},
+        "category": category,
+        "contact_kind": "pole",
+        "cps": cps,
+    }));
+}
+
+/// Adds a symbol drawing FnDef `fndef_item` with CPs `0..count`.
+fn add_sym(fx: &mut Fx, n: u128, fndef_item: u128, count: u16) {
+    let cps: Vec<Value> = (0..count)
+        .map(|i| json!({"idx": i, "fn_cp": i, "pos": [0, i64::from(i) * 1_000_000], "dir": "up"}))
+        .collect();
+    fx.lib_item(
+        "symbol",
+        n,
+        json!({
+            "meta": {},
+            "name": "symbol",
+            "fndef": {"library": uid(LIBRARY), "item": uid(fndef_item), "version_req": "^1"},
+            "grid": {"num": 4_000_000, "den": 1},
+            "cps": cps,
+            "anchor": "origin",
+        }),
+    );
+}
+
+/// Adds a person's own part copy `copy_n` whose single template entry draws FnDef `fndef_item` with pattern `pins`.
+fn add_own_part(
+    fx: &mut Fx,
+    copy_n: u128,
+    number: &str,
+    maker: &str,
+    fndef_item: u128,
+    pins: &[(u16, &str)],
+    sections: Value,
+) {
+    let cp_pattern: Vec<Value> = pins
+        .iter()
+        .map(|(idx, d)| json!({"idx": idx, "designation": d}))
+        .collect();
+    let idx_list: Vec<u16> = pins.iter().map(|(idx, _)| *idx).collect();
+    fx.lib_item(
+        "part",
+        copy_n,
+        json!({
+            "meta": {},
+            "kind": "device",
+            "part_number": number,
+            "unit": "piece",
+            "manufacturer": {"library": uid(LIBRARY), "item": uid(0x9000), "version_req": "^1", "key": maker},
+            "cp_pattern": cp_pattern,
+            "function_template": [{
+                "fndef": {"library": uid(LIBRARY), "item": uid(fndef_item), "version_req": "^1"},
+                "main": true,
+                "cps": idx_list,
+            }],
+            "sections": sections,
+        }),
+    );
+}
+
+/// Replaces the `cp_pattern` and template CP indices of part copy `copy_n` in place (as `part.edit_copy` does).
+fn edit_part_pins(fx: &mut Fx, copy_n: u128, pins: &[(u16, &str)]) {
+    let key = uid(copy_n);
+    let doc = fx
+        .lib
+        .iter_mut()
+        .find(|d| d["id"] == json!(key))
+        .expect("the part copy");
+    doc["cp_pattern"] = json!(
+        pins.iter()
+            .map(|(idx, d)| json!({"idx": idx, "designation": d}))
+            .collect::<Vec<_>>()
+    );
+    doc["function_template"][0]["cps"] = json!(pins.iter().map(|(idx, _)| *idx).collect::<Vec<_>>());
+}
+
+/// The English rows of a rework list: `(action, change text)`.
+fn rows_en(items: &[ReworkItem]) -> Vec<(ReworkAction, String)> {
+    let en: LangTag = "en-GB".parse().expect("a tag");
+    items
+        .iter()
+        .map(|i| {
+            let all = ew_derive::text::in_languages(&rework_changes(&i.changes));
+            (i.action, ew_derive::text_in(&all, Some(&en)).to_owned())
+        })
+        .collect()
+}
+
+/// Which connection point a wire's end is between two revisions (doc 13 §3.5, FT-2981): cases B1–B10 and a device set
+/// Not fitted in either state, with a part a person made himself.
+#[test]
+fn ends_between_revisions() {
+    use ReworkAction as A;
+
+    const COIL_ITEM_A: u128 = 0x1_0600;
+    const COIL_ITEM_B: u128 = 0x1_0601;
+    const OTHER_ITEM: u128 = 0x1_0602;
+    const TERM_ITEM: u128 = 0x1_0603;
+    const VLV_ITEM: u128 = 0x1_0604;
+    const BUS_ITEM: u128 = 0x1_0605;
+    const SIL_ITEM: u128 = 0x1_0606;
+    const SYM_A: u128 = 0x610;
+    const SYM_B: u128 = 0x611;
+    const SYM_OTHER: u128 = 0x612;
+    const SYM_TERM: u128 = 0x613;
+    const SYM_VLV: u128 = 0x614;
+    const SYM_BUS: u128 = 0x615;
+    const SYM_SIL: u128 = 0x616;
+    const OWN_COIL: u128 = 0x800;
+    const ALT_COIL_B: u128 = 0x801;
+    const ALT_COIL_A: u128 = 0x802;
+    const OWN_VLV: u128 = 0x803;
+    const OWN_BUS: u128 = 0x804;
+    const OWN_SIL: u128 = 0x805;
+    const TUBE_PART: u128 = 0x806;
+    const K1_DEV: u128 = 0x2_1001;
+    const K1_FN: u128 = 0x1001;
+    const K1_REP: u128 = 0x1_1001;
+    const A9_DEV: u128 = 0x2_1002;
+    const A9_FN: u128 = 0x1002;
+    const A9_REP: u128 = 0x1_1002;
+    const A8_DEV: u128 = 0x2_1003;
+    const A8_FN: u128 = 0x1003;
+    const A8_REP: u128 = 0x1_1003;
+    const W_LINE: u128 = 0x2001;
+    const W_JMP: u128 = 0x2002;
+    const W_TWIN: u128 = 0x2003;
+    const W_REDRAW: u128 = 0x2009;
+
+    // Coil -K1 with an own part OWN-COIL-1 (pins 0:"13", 1:"14") and partner -A9 (0:"a", 1:"b"), wire W_LINE from
+    // -K1:13 to -A9:a.
+    let coil_base = |pins: &[(u16, &str)], marking: Option<&str>| -> Fx {
+        let mut fx = Fx::new();
+        if let Some(m) = marking {
+            fx.project_set("settings", json!({"workshop": {"marking": m}}));
+        }
+        let cp_vals = |ps: &[(u16, &str)]| {
+            json!(
+                ps.iter()
+                    .map(|(i, d)| json!({"idx": i, "designation": d}))
+                    .collect::<Vec<_>>()
+            )
+        };
+        add_fndef(&mut fx, COIL_ITEM_A, ["Coils", "Coils", "Relay"], cp_vals(pins));
+        add_fndef(
+            &mut fx,
+            COIL_ITEM_B,
+            ["Coils", "Coils", "Relay"],
+            cp_vals(&[(0, "14"), (1, "13")]),
+        );
+        add_fndef(
+            &mut fx,
+            OTHER_ITEM,
+            ["Misc", "Misc", "Plain"],
+            cp_vals(&[(0, "a"), (1, "b")]),
+        );
+        add_sym(&mut fx, SYM_A, COIL_ITEM_A, pins.len() as u16);
+        add_sym(&mut fx, SYM_B, COIL_ITEM_B, 2);
+        add_sym(&mut fx, SYM_OTHER, OTHER_ITEM, 2);
+        add_own_part(
+            &mut fx,
+            OWN_COIL,
+            "OWN-COIL-1",
+            "Maker A",
+            COIL_ITEM_A,
+            pins,
+            json!({}),
+        );
+        add_own_part(
+            &mut fx,
+            ALT_COIL_B,
+            "ALT-COIL-1",
+            "Maker B",
+            COIL_ITEM_B,
+            &[(0, "14"), (1, "13")],
+            json!({}),
+        );
+        add_own_part(
+            &mut fx,
+            ALT_COIL_A,
+            "ALT-COIL-2",
+            "Maker B",
+            COIL_ITEM_A,
+            &[(0, "14"), (1, "13")],
+            json!({}),
+        );
+        fx.page(P1, 1, None, "multi_line", &[], "one");
+        fx.device(K1_DEV, "K", Some(1))
+            .with("parts", json!([{"part": {"copy": uid(OWN_COIL)}, "qty": "1"}]));
+        fx.push(json!({
+            "$k": "function", "id": uid(K1_FN), "device": uid(K1_DEV), "def": fndef_copy_id(COIL_ITEM_A),
+        }));
+        fx.rep(K1_REP, P1, SYM_A, &[K1_FN], 0, 1_000_000);
+        fx.device(A9_DEV, "A", Some(9));
+        fx.push(json!({
+            "$k": "function", "id": uid(A9_FN), "device": uid(A9_DEV), "def": fndef_copy_id(OTHER_ITEM),
+        }));
+        fx.rep(A9_REP, P1, SYM_OTHER, &[A9_FN], 0, 2_000_000);
+        fx.device(A8_DEV, "A", Some(8));
+        fx.push(json!({
+            "$k": "function", "id": uid(A8_FN), "device": uid(A8_DEV), "def": fndef_copy_id(OTHER_ITEM),
+        }));
+        fx.rep(A8_REP, P1, SYM_OTHER, &[A8_FN], 0, 3_000_000);
+        fx.push(json!({
+            "$k": "connection", "id": uid(W_LINE), "page": uid(P1),
+            "a": {"cp": [uid(K1_FN), 0]}, "b": {"cp": [uid(A9_FN), 0]},
+            "overrides": {"csa": "1.5"},
+            "number": {"assigned": {"counter": 1}},
+        }));
+        fx
+    };
+
+    // Fluid valve -Q1 with own part OWN-VLV-1, cylinder -M1, and silencer -R1 for B10a/c/d.
+    let fluid_base = |pins: &[(u16, &str)], valve_sections: Value| -> Fx {
+        let mut fx = Fx::new();
+        fx.project_set("settings", json!({"fluid": {"line_tags": "page_counter"}}));
+        let port_cps: Value = json!(
+            pins.iter()
+                .map(|(i, d)| json!({"idx": i, "designation": d, "discipline": "pneumatic"}))
+                .collect::<Vec<_>>()
+        );
+        add_fndef(&mut fx, VLV_ITEM, ["Fluid", "Fluid", "Valve"], port_cps);
+        add_fndef(
+            &mut fx,
+            SIL_ITEM,
+            ["Fluid", "Fluid", "Silencer"],
+            json!([{"idx": 0, "designation": "1", "discipline": "pneumatic"}]),
+        );
+        add_sym(&mut fx, SYM_VLV, VLV_ITEM, pins.len() as u16);
+        add_sym(&mut fx, SYM_SIL, SIL_ITEM, 1);
+        add_own_part(
+            &mut fx,
+            OWN_VLV,
+            "OWN-VLV-1",
+            "Maker A",
+            VLV_ITEM,
+            pins,
+            valve_sections,
+        );
+        add_own_part(
+            &mut fx,
+            OWN_SIL,
+            "OWN-SIL-1",
+            "Maker A",
+            SIL_ITEM,
+            &[(0, "1")],
+            json!({"fluid": {"ports": [{"designation": "1", "connection": "external_thread", "thread": "g1/8"}]}}),
+        );
+        fx.lib_item(
+            "part",
+            TUBE_PART,
+            json!({
+                "meta": {}, "kind": "device", "part_number": "OWN-TUBE-6", "unit": "metre",
+                "manufacturer": {"library": uid(LIBRARY), "item": uid(0x9000), "version_req": "^1", "key": "Maker A"},
+                "sections": {"fluid": {"tube": {"od": 6_000_000, "id": 4_000_000, "material": "pu"}}},
+            }),
+        );
+        fx.page(P1, 201, None, "fluid", &[], "fluid");
+        fx.device(K1_DEV, "Q", Some(1))
+            .with("parts", json!([{"part": {"copy": uid(OWN_VLV)}, "qty": "1"}]));
+        fx.push(json!({
+            "$k": "function", "id": uid(K1_FN), "device": uid(K1_DEV), "def": fndef_copy_id(VLV_ITEM),
+        }));
+        fx.rep(K1_REP, P1, SYM_VLV, &[K1_FN], 0, 1_000_000);
+        fx.device(A9_DEV, "M", Some(1));
+        fx.push(json!({
+            "$k": "function", "id": uid(A9_FN), "device": uid(A9_DEV), "def": fndef_copy_id(VLV_ITEM),
+        }));
+        fx.rep(A9_REP, P1, SYM_VLV, &[A9_FN], 0, 2_000_000);
+        fx
+    };
+
+    type Case<'a> = (
+        &'static str,
+        Box<dyn Fn() -> (Fx, Fx) + 'a>,
+        Box<dyn Fn(&[ReworkItem]) -> Result<(), String> + 'a>,
+    );
+
+    let cases: Vec<Case<'_>> = vec![
+        // B1 (FT-2981): 13 and 14 swap places in own part OWN-COIL-1; jumper (Bare/RingLug) and wire follow -> no row.
+        (
+            "B1: pins 13 and 14 swapped in own part",
+            Box::new(|| {
+                let mut base = coil_base(&[(0, "13"), (1, "14")], None);
+                base.push(json!({
+                    "$k": "connection", "id": uid(W_JMP), "page": uid(P1),
+                    "a": {"cp": [uid(K1_FN), 0]}, "b": {"cp": [uid(K1_FN), 1]},
+                    "overrides": {"csa": "1.5", "end_a": {"treatment": "bare"}, "end_b": {"treatment": "ring_lug"}},
+                    "number": {"assigned": {"counter": 2}},
+                }));
+                let mut now = base.clone();
+                edit_part_pins(&mut now, OWN_COIL, &[(0, "14"), (1, "13")]);
+                now.record(W_LINE)["a"] = json!({"cp": [uid(K1_FN), 1]});
+                now.record(W_JMP)["a"] = json!({"cp": [uid(K1_FN), 1]});
+                now.record(W_JMP)["b"] = json!({"cp": [uid(K1_FN), 0]});
+                (base, now)
+            }),
+            Box::new(|items| {
+                let rows = rows_en(items);
+                if rows.is_empty() {
+                    Ok(())
+                } else {
+                    Err(format!("expected no row, got {rows:?}"))
+                }
+            }),
+        ),
+        // B1 (same_wire): wire deleted and redrawn from -K1:13 to -A9:b while 13 and 14 swapped -> one MoveEnd.
+        (
+            "B1_same_wire: wire redrawn to another pin while 13 and 14 swapped",
+            Box::new(|| {
+                let base = coil_base(&[(0, "13"), (1, "14")], Some("wire_number"));
+                let mut now = base.clone();
+                edit_part_pins(&mut now, OWN_COIL, &[(0, "14"), (1, "13")]);
+                now.records.retain(|r| r["id"] != json!(uid(W_LINE)));
+                now.push(json!({
+                    "$k": "connection", "id": uid(W_REDRAW), "page": uid(P1),
+                    "a": {"cp": [uid(K1_FN), 1]}, "b": {"cp": [uid(A9_FN), 1]},
+                    "overrides": {"csa": "1.5"},
+                    "number": {"assigned": {"counter": 9}},
+                }));
+                (base, now)
+            }),
+            Box::new(|items| {
+                let rows = rows_en(items);
+                if rows.len() == 1 && rows[0].0 == A::MoveEnd && rows[0].1.contains("-1A9:a → -1A9:b") {
+                    Ok(())
+                } else {
+                    Err(format!("expected one MoveEnd -1A9:a → -1A9:b, got {rows:?}"))
+                }
+            }),
+        ),
+        // B1 (reasons): twin ferrule partner on -K1:13 pulled while 13 and 14 swapped -> PartnerPulled kept.
+        (
+            "B1_reason: twin partner pulled while 13 and 14 swapped",
+            Box::new(|| {
+                let mut base = coil_base(&[(0, "13"), (1, "14")], None);
+                base.push(json!({
+                    "$k": "connection", "id": uid(W_TWIN), "page": uid(P1),
+                    "a": {"cp": [uid(K1_FN), 0]}, "b": {"cp": [uid(A8_FN), 0]},
+                    "overrides": {"csa": "1.5"},
+                    "number": {"assigned": {"counter": 3}},
+                }));
+                let mut now = base.clone();
+                edit_part_pins(&mut now, OWN_COIL, &[(0, "14"), (1, "13")]);
+                now.record(W_LINE)["a"] = json!({"cp": [uid(K1_FN), 1]});
+                now.records.retain(|r| r["id"] != json!(uid(W_TWIN)));
+                (base, now)
+            }),
+            Box::new(|items| {
+                let remake = items.iter().find(|i| {
+                    i.action == A::RemakeEnd
+                        && matches!(&i.subject, ReworkSubject::Wire(w) if w.wire.id == id(W_LINE))
+                });
+                match remake {
+                    Some(i)
+                        if i.reasons.iter().any(
+                            |r| matches!(r, ReworkReason::PartnerPulled { at, .. } if at == "-1K1:13"),
+                        ) =>
+                    {
+                        Ok(())
+                    }
+                    other => Err(format!(
+                        "expected RemakeEnd with PartnerPulled at -1K1:13, got {other:?} (all: {:?})",
+                        rows_en(items)
+                    )),
+                }
+            }),
+        ),
+        // B2: 13 renamed to 1 in own part -> no MoveEnd; Remark where destination marker prints the pin.
+        (
+            "B2: pin 13 renamed to 1",
+            Box::new(|| {
+                let base = coil_base(&[(0, "13"), (1, "14")], None);
+                let mut now = base.clone();
+                edit_part_pins(&mut now, OWN_COIL, &[(0, "1"), (1, "14")]);
+                (base, now)
+            }),
+            Box::new(|items| {
+                let rows = rows_en(items);
+                if rows.len() == 1 && rows[0].0 == A::Remark && rows[0].1.contains("-1K1:13 → -1K1:1") {
+                    Ok(())
+                } else {
+                    Err(format!("expected one Remark -1K1:13 → -1K1:1, got {rows:?}"))
+                }
+            }),
+        ),
+        // B3: both renamed and swapped (13, 14 -> 2, 1), wire kept its index -> no row (wire-number marker).
+        (
+            "B3: both renamed and swapped",
+            Box::new(|| {
+                let base = coil_base(&[(0, "13"), (1, "14")], Some("wire_number"));
+                let mut now = base.clone();
+                edit_part_pins(&mut now, OWN_COIL, &[(0, "2"), (1, "1")]);
+                (base, now)
+            }),
+            Box::new(|items| {
+                let rows = rows_en(items);
+                if rows.is_empty() {
+                    Ok(())
+                } else {
+                    Err(format!("expected no row, got {rows:?}"))
+                }
+            }),
+        ),
+        // B4: a pin added (21) -> no row.
+        (
+            "B4: a pin added",
+            Box::new(|| {
+                let base = coil_base(&[(0, "13"), (1, "14")], None);
+                let mut now = base.clone();
+                edit_part_pins(&mut now, OWN_COIL, &[(0, "13"), (1, "14"), (2, "21")]);
+                (base, now)
+            }),
+            Box::new(|items| {
+                let rows = rows_en(items);
+                if rows.is_empty() {
+                    Ok(())
+                } else {
+                    Err(format!("expected no row, got {rows:?}"))
+                }
+            }),
+        ),
+        // B5: a pin removed after the wire moved off it first -> MoveEnd (including when the kept pin shifts into its index).
+        (
+            "B5: a pin removed after wire moved first",
+            Box::new(|| {
+                let mut base = coil_base(&[(0, "13"), (1, "14"), (2, "21")], Some("wire_number"));
+                base.record(W_LINE)["a"] = json!({"cp": [uid(K1_FN), 2]});
+                let mut now = base.clone();
+                edit_part_pins(&mut now, OWN_COIL, &[(0, "13"), (1, "14")]);
+                now.record(W_LINE)["a"] = json!({"cp": [uid(K1_FN), 1]});
+                (base, now)
+            }),
+            Box::new(|items| {
+                let rows = rows_en(items);
+                if rows.len() == 1 && rows[0].0 == A::MoveEnd && rows[0].1.contains("-1K1:21 → -1K1:14") {
+                    Ok(())
+                } else {
+                    Err(format!("expected MoveEnd -1K1:21 → -1K1:14, got {rows:?}"))
+                }
+            }),
+        ),
+        (
+            "B5_shifted: removed pin's index taken by kept pin",
+            Box::new(|| {
+                let base = coil_base(&[(0, "13"), (1, "14")], Some("wire_number"));
+                let mut now = base.clone();
+                // Pin 13 removed; pin 14 now stands at index 0, where the moved wire lands.
+                edit_part_pins(&mut now, OWN_COIL, &[(0, "14")]);
+                (base, now)
+            }),
+            Box::new(|items| {
+                let rows = rows_en(items);
+                if rows.len() == 1 && rows[0].0 == A::MoveEnd && rows[0].1.contains("-1K1:13 → -1K1:14") {
+                    Ok(())
+                } else {
+                    Err(format!("expected MoveEnd -1K1:13 → -1K1:14, got {rows:?}"))
+                }
+            }),
+        ),
+        // B6: another maker's part with another FnDef, 13 and 14 in the other order, wire followed by name -> ReplaceDevice + Reconnect at -K1:13, no MoveEnd.
+        (
+            "B6: other maker's part with other FnDef, 13 and 14 reversed",
+            Box::new(|| {
+                let base = coil_base(&[(0, "13"), (1, "14")], None);
+                let mut now = base.clone();
+                now.record(K1_DEV)["parts"] = json!([{"part": {"copy": uid(ALT_COIL_B)}, "qty": "1"}]);
+                now.record(K1_FN)["def"] = json!(fndef_copy_id(COIL_ITEM_B));
+                now.record(K1_REP)["symbol"] = json!(uid(SYM_B));
+                now.record(W_LINE)["a"] = json!({"cp": [uid(K1_FN), 1]});
+                (base, now)
+            }),
+            Box::new(|items| {
+                let rows = rows_en(items);
+                let expected = vec![
+                    (A::Reconnect, "at -1K1:13, the wire stays".to_owned()),
+                    (A::ReplaceDevice, "part OWN-COIL-1 → ALT-COIL-1".to_owned()),
+                ];
+                if rows == expected {
+                    Ok(())
+                } else {
+                    Err(format!("expected {expected:?}, got {rows:?}"))
+                }
+            }),
+        ),
+        // B7: another maker's part with the SAME FnDef, 13 and 14 in the other order, wire kept index 0 (prints 14) -> ReplaceDevice + MoveEnd -K1:13 → -K1:14.
+        (
+            "B7: other maker's part with same FnDef, 13 and 14 reversed",
+            Box::new(|| {
+                let base = coil_base(&[(0, "13"), (1, "14")], Some("wire_number"));
+                let mut now = base.clone();
+                now.record(K1_DEV)["parts"] = json!([{"part": {"copy": uid(ALT_COIL_A)}, "qty": "1"}]);
+                (base, now)
+            }),
+            Box::new(|items| {
+                let rows = rows_en(items);
+                let has_replace = rows
+                    .iter()
+                    .any(|(a, t)| *a == A::ReplaceDevice && t == "part OWN-COIL-1 → ALT-COIL-2");
+                let has_move = rows
+                    .iter()
+                    .any(|(a, t)| *a == A::MoveEnd && t.contains("-1K1:13 → -1K1:14"));
+                let has_reconnect = rows.iter().any(|(a, _)| *a == A::Reconnect);
+                if has_replace && has_move && !has_reconnect && rows.len() == 2 {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "expected ReplaceDevice + MoveEnd -1K1:13 → -1K1:14 (no Reconnect), got {rows:?}"
+                    ))
+                }
+            }),
+        ),
+        // B8: names swapped on the device itself (Properties cp_overrides), with own part and without a part -> MoveEnd 13 → 14.
+        (
+            "B8_own_part: names swapped on the device itself",
+            Box::new(|| {
+                let base = coil_base(&[(0, "13"), (1, "14")], Some("wire_number"));
+                let mut now = base.clone();
+                now.record(K1_FN)["cp_overrides"] = json!([
+                    {"idx": 0, "designation": "14"},
+                    {"idx": 1, "designation": "13"},
+                ]);
+                (base, now)
+            }),
+            Box::new(|items| {
+                let rows = rows_en(items);
+                if rows.len() == 1 && rows[0].0 == A::MoveEnd && rows[0].1.contains("-1K1:13 → -1K1:14") {
+                    Ok(())
+                } else {
+                    Err(format!("expected MoveEnd -1K1:13 → -1K1:14, got {rows:?}"))
+                }
+            }),
+        ),
+        (
+            "B8_no_part: names swapped on a device without a part",
+            Box::new(|| {
+                let mut base = coil_base(&[(0, "13"), (1, "14")], Some("wire_number"));
+                base.record(K1_DEV)["parts"] = json!([]);
+                let mut now = base.clone();
+                now.record(K1_FN)["cp_overrides"] = json!([
+                    {"idx": 0, "designation": "14"},
+                    {"idx": 1, "designation": "13"},
+                ]);
+                (base, now)
+            }),
+            Box::new(|items| {
+                let rows = rows_en(items);
+                if rows.len() == 1 && rows[0].0 == A::MoveEnd && rows[0].1.contains("-1K1:13 → -1K1:14") {
+                    Ok(())
+                } else {
+                    Err(format!("expected MoveEnd -1K1:13 → -1K1:14, got {rows:?}"))
+                }
+            }),
+        ),
+        // B9a: two pins both named PE stay in order; moving from PE#1 to PE#2 is MoveEnd.
+        (
+            "B9_pe: two pins both named PE stay in order",
+            Box::new(|| {
+                let base = coil_base(&[(0, "PE"), (1, "PE")], Some("wire_number"));
+                let mut now = base.clone();
+                now.record(W_LINE)["a"] = json!({"cp": [uid(K1_FN), 1]});
+                (base, now)
+            }),
+            Box::new(|items| {
+                let rows = rows_en(items);
+                if rows.len() == 1 && rows[0].0 == A::MoveEnd && rows[0].1.contains("-1K1:PE#1 → -1K1:PE#2")
+                {
+                    Ok(())
+                } else {
+                    Err(format!("expected MoveEnd -1K1:PE#1 → -1K1:PE#2, got {rows:?}"))
+                }
+            }),
+        ),
+        // B9b: Swap sides on a terminal -> MoveEnd a → b.
+        (
+            "B9_swap_sides: swap sides on a terminal",
+            Box::new(|| {
+                const STRIP: u128 = 0x2_1010;
+                let mut base = Fx::new();
+                base.project_set("settings", json!({"workshop": {"marking": "wire_number"}}));
+                add_fndef(
+                    &mut base,
+                    TERM_ITEM,
+                    ["Terminals", "Terminals", "FeedThrough"],
+                    json!([
+                        {"idx": 0, "designation": "a", "level": 1, "side": "side1", "clamp": {"clamp": "a"}},
+                        {"idx": 1, "designation": "b", "level": 1, "side": "side2", "clamp": {"clamp": "b"}},
+                    ]),
+                );
+                add_fndef(
+                    &mut base,
+                    OTHER_ITEM,
+                    ["Misc", "Misc", "Plain"],
+                    json!([{"idx": 0, "designation": "a"}, {"idx": 1, "designation": "b"}]),
+                );
+                add_sym(&mut base, SYM_TERM, TERM_ITEM, 2);
+                add_sym(&mut base, SYM_OTHER, OTHER_ITEM, 2);
+                base.page(P1, 1, None, "multi_line", &[], "one");
+                base.device(STRIP, "X", Some(1)).with("strip", json!({}));
+                base.device(K1_DEV, "X", None).with(
+                    "terminal",
+                    json!({"strip": uid(STRIP), "seq": 1, "designation": "1"}),
+                );
+                base.push(json!({
+                    "$k": "function", "id": uid(K1_FN), "device": uid(K1_DEV), "def": fndef_copy_id(TERM_ITEM),
+                }));
+                base.rep(K1_REP, P1, SYM_TERM, &[K1_FN], 0, 1_000_000);
+                base.device(A9_DEV, "A", Some(9));
+                base.push(json!({
+                    "$k": "function", "id": uid(A9_FN), "device": uid(A9_DEV), "def": fndef_copy_id(OTHER_ITEM),
+                }));
+                base.rep(A9_REP, P1, SYM_OTHER, &[A9_FN], 0, 2_000_000);
+                base.push(json!({
+                    "$k": "connection", "id": uid(W_LINE), "page": uid(P1),
+                    "a": {"cp": [uid(K1_FN), 0]}, "b": {"cp": [uid(A9_FN), 0]},
+                    "overrides": {"csa": "1.5"},
+                    "number": {"assigned": {"counter": 1}},
+                }));
+                let mut now = base.clone();
+                now.record(W_LINE)["a"] = json!({"cp": [uid(K1_FN), 1]});
+                (base, now)
+            }),
+            Box::new(|items| {
+                let rows = rows_en(items);
+                if rows.len() == 1 && rows[0].0 == A::MoveEnd && rows[0].1.contains("-1X1:1/a → -1X1:1/b") {
+                    Ok(())
+                } else {
+                    Err(format!("expected MoveEnd -1X1:1/a → -1X1:1/b, got {rows:?}"))
+                }
+            }),
+        ),
+        // B10a: a tube's port at another index in own fluid part -> no row.
+        (
+            "B10_tube: tube port swapped in own part",
+            Box::new(|| {
+                let mut base = fluid_base(&[(0, "1"), (1, "2")], json!({}));
+                base.push(json!({
+                    "$k": "connection", "id": uid(W_LINE), "page": uid(P1),
+                    "kind": {"fluid": {"tube": {"part": {"copy": uid(TUBE_PART)}}}},
+                    "a": {"cp": [uid(K1_FN), 0]}, "b": {"cp": [uid(A9_FN), 0]},
+                    "number": {"assigned": {"counter": 1}},
+                }));
+                let mut now = base.clone();
+                edit_part_pins(&mut now, OWN_VLV, &[(0, "2"), (1, "1")]);
+                now.record(W_LINE)["a"] = json!({"cp": [uid(K1_FN), 1]});
+                (base, now)
+            }),
+            Box::new(|items| {
+                let rows = rows_en(items);
+                if rows.is_empty() {
+                    Ok(())
+                } else {
+                    Err(format!("expected no row, got {rows:?}"))
+                }
+            }),
+        ),
+        // B10b: a bus port at another index in own bus part -> no row.
+        (
+            "B10_bus: bus port swapped in own part",
+            Box::new(|| {
+                const BUS_CABLE: u128 = 0x2_1020;
+                let mut base = Fx::new();
+                add_fndef(
+                    &mut base,
+                    BUS_ITEM,
+                    ["Plc", "Bus", "Port"],
+                    json!([{"idx": 0, "designation": "P1"}, {"idx": 1, "designation": "P2"}]),
+                );
+                add_sym(&mut base, SYM_BUS, BUS_ITEM, 2);
+                add_own_part(
+                    &mut base,
+                    OWN_BUS,
+                    "OWN-BUS-1",
+                    "Maker A",
+                    BUS_ITEM,
+                    &[(0, "P1"), (1, "P2")],
+                    json!({}),
+                );
+                base.page(P1, 1, None, "multi_line", &[], "bus");
+                base.device(K1_DEV, "U", Some(1))
+                    .with("parts", json!([{"part": {"copy": uid(OWN_BUS)}, "qty": "1"}]));
+                base.push(json!({
+                    "$k": "function", "id": uid(K1_FN), "device": uid(K1_DEV), "def": fndef_copy_id(BUS_ITEM),
+                    "bus_port": {"interface": "X1", "bus": "profinet", "role": "slave", "address": "tbd"},
+                }));
+                base.rep(K1_REP, P1, SYM_BUS, &[K1_FN], 0, 1_000_000);
+                base.device(A9_DEV, "U", Some(2));
+                base.push(json!({
+                    "$k": "function", "id": uid(A9_FN), "device": uid(A9_DEV), "def": fndef_copy_id(BUS_ITEM),
+                    "bus_port": {"interface": "X1", "bus": "profinet", "role": "slave", "address": "tbd"},
+                }));
+                base.rep(A9_REP, P1, SYM_BUS, &[A9_FN], 0, 2_000_000);
+                base.device(BUS_CABLE, "W", Some(1)).with("cable", json!({}));
+                base.push(json!({
+                    "$k": "connection", "id": uid(W_LINE), "page": uid(P1),
+                    "kind": {"bus": {"cable": uid(BUS_CABLE)}},
+                    "a": {"cp": [uid(K1_FN), 0]}, "b": {"cp": [uid(A9_FN), 0]},
+                }));
+                let mut now = base.clone();
+                edit_part_pins(&mut now, OWN_BUS, &[(0, "P2"), (1, "P1")]);
+                now.record(W_LINE)["a"] = json!({"cp": [uid(K1_FN), 1]});
+                (base, now)
+            }),
+            Box::new(|items| {
+                let rows = rows_en(items);
+                if rows.is_empty() {
+                    Ok(())
+                } else {
+                    Err(format!("expected no row, got {rows:?}"))
+                }
+            }),
+        ),
+        // B10c: a closed port at another index in own fluid part -> no row.
+        (
+            "B10_closure: closed port swapped in own part",
+            Box::new(|| {
+                let mut base = fluid_base(&[(0, "3"), (1, "5")], json!({}));
+                base.record(K1_FN)["cp_overrides"] = json!([{"idx": 0, "closure": {"kind": "plug"}}]);
+                let mut now = base.clone();
+                edit_part_pins(&mut now, OWN_VLV, &[(0, "5"), (1, "3")]);
+                now.record(K1_FN)["cp_overrides"] = json!([{"idx": 1, "closure": {"kind": "plug"}}]);
+                (base, now)
+            }),
+            Box::new(|items| {
+                let rows = rows_en(items);
+                if rows.is_empty() {
+                    Ok(())
+                } else {
+                    Err(format!("expected no row, got {rows:?}"))
+                }
+            }),
+        ),
+        // B10d: a device screwed into a port (SeatAt::Port) at another index in own fluid part -> no row.
+        (
+            "B10_seat_port: port-mounted device on swapped port",
+            Box::new(|| {
+                let mut base = fluid_base(
+                    &[(0, "3"), (1, "5")],
+                    json!({"fluid": {"ports": [
+                        {"designation": "3", "connection": "internal_thread", "thread": "g1/8"},
+                        {"designation": "5", "connection": "internal_thread", "thread": "g1/8"},
+                    ]}}),
+                );
+                base.device(A8_DEV, "R", Some(1))
+                    .with("parts", json!([{"part": {"copy": uid(OWN_SIL)}, "qty": "1"}]));
+                base.push(json!({
+                    "$k": "function", "id": uid(A8_FN), "device": uid(A8_DEV), "def": fndef_copy_id(SIL_ITEM),
+                }));
+                base.rep(A8_REP, P1, SYM_SIL, &[A8_FN], 0, 3_000_000);
+                base.push(json!({
+                    "$k": "connection", "id": uid(W_LINE), "page": uid(P1),
+                    "kind": {"fluid": {}},
+                    "a": {"cp": [uid(A8_FN), 0]}, "b": {"cp": [uid(K1_FN), 0]},
+                }));
+                let mut now = base.clone();
+                edit_part_pins(&mut now, OWN_VLV, &[(0, "5"), (1, "3")]);
+                now.record(W_LINE)["b"] = json!({"cp": [uid(K1_FN), 1]});
+                (base, now)
+            }),
+            Box::new(|items| {
+                let rows = rows_en(items);
+                if rows.is_empty() {
+                    Ok(())
+                } else {
+                    Err(format!("expected no row, got {rows:?}"))
+                }
+            }),
+        ),
+        // Not fitted in now (with pins swapped): wire is pulled, not paired back in.
+        (
+            "not_fitted_now: wire to Not fitted device in now is pulled even with swapped pins",
+            Box::new(|| {
+                let base = coil_base(&[(0, "13"), (1, "14")], None);
+                let mut now = base.clone();
+                edit_part_pins(&mut now, OWN_COIL, &[(0, "14"), (1, "13")]);
+                now.record(W_LINE)["a"] = json!({"cp": [uid(K1_FN), 1]});
+                now.record(A9_DEV)["state"] = json!("not_fitted");
+                (base, now)
+            }),
+            Box::new(|items| {
+                let actions: Vec<A> = items.iter().map(|i| i.action).collect();
+                if actions == [A::RemoveDevice, A::Pull] {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "expected [RemoveDevice, Pull], got {actions:?}: {:?}",
+                        rows_en(items)
+                    ))
+                }
+            }),
+        ),
+        // Not fitted in base (with pins swapped): wire is added, not paired as kept.
+        (
+            "not_fitted_base: wire to Not fitted device in base is added even with swapped pins",
+            Box::new(|| {
+                let mut base = coil_base(&[(0, "13"), (1, "14")], None);
+                base.record(A9_DEV)["state"] = json!("not_fitted");
+                let mut now = coil_base(&[(0, "13"), (1, "14")], None);
+                edit_part_pins(&mut now, OWN_COIL, &[(0, "14"), (1, "13")]);
+                now.record(W_LINE)["a"] = json!({"cp": [uid(K1_FN), 1]});
+                (base, now)
+            }),
+            Box::new(|items| {
+                let actions: Vec<A> = items.iter().map(|i| i.action).collect();
+                if actions == [A::MountDevice, A::Add] {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "expected [MountDevice, Add], got {actions:?}: {:?}",
+                        rows_en(items)
+                    ))
+                }
+            }),
+        ),
+    ];
+
+    let mut failures = Vec::new();
+    for (name, build, check) in cases {
+        let (base, now) = build();
+        let (items, _, _) = work(&base, &now);
+        if let Err(msg) = check(&items) {
+            failures.push(format!("{name}: {msg}"));
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "{} case(s) failed:\n  {}",
+        failures.len(),
+        failures.join("\n  ")
     );
 }

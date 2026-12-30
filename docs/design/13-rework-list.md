@@ -16,9 +16,14 @@ lines of every device, what each sits on, the plugs and the bus lines run on bot
 settings of the devices ([the cabinet in the rework list](13-rework-cabinet.md)).
 
 **Which wire is which.** A wire of now is the wire of the release with the same ID; a wire whose carrier changed (a
-junction edit) is matched by its two end CPs, so it is not pulled and added again. The same matching gives the wire
-numbers before and after a change that a preview lists ([16](16-ux-ui.md) §7.6): one function of `ew-derive`. A tube
-and a bus cable are matched the same way, a bus cable also by the cable that carries it, and a device by its ID.
+junction edit) is matched by its two end CPs, so it is not pulled and added again. Between two revisions, a kept
+function's connection points are paired once from both states (`Points` via `part_lay::follow_ends`): by the pin's
+printed name and its place (its pin in the part, else its own index) — same place and name first, then same name, then
+same place renamed. Every end comparison of the rework list (wires, tubes, bus cables, port closures, port-mounted
+devices, twin-ferrule reasons and Take off and connect again) asks that pairing, so two pins swapped in Parts give no
+false row and names swapped on a device itself give Move end. One-step command previews keep the plain matching by index
+(`wire_changes`, `tube_changes`, [16](16-ux-ui.md) §7.6). A tube and a bus cable are matched the same way, a bus cable
+also by the cable that carries it, and a device by its ID.
 
 **The same wire for the fitter.** A wire of the release that is gone and a new wire are one wire to the fitter when
 both are numbered and they have the same cross-section, colour and wire part and exactly one end on the same CP: a

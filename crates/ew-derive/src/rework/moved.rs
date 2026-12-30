@@ -20,8 +20,8 @@ use ew_l10n::Text;
 use super::cabinet::Cabinet;
 use super::reach::{End, Length, Run, reach};
 use super::{
-    LengthOf, PartKey, ReworkAction, ReworkChange, ReworkItem, ReworkSubject, cable_length, matched,
-    part_key, part_name,
+    LengthOf, PartKey, PointKey, Points, ReworkAction, ReworkChange, ReworkItem, ReworkSubject, cable_length,
+    matched, part_key, part_name,
 };
 use crate::nets::CpRef;
 use crate::plc::Slot;
@@ -164,12 +164,19 @@ fn kept_rank(q: &Q, other: &Q, module: Id<Device>, station: Id<Device>) -> Optio
 }
 
 /// The move of a kept device to another device, or to another place on it; `None` where it sits as it did.
-fn seat_change(cabinet: &Cabinet<'_>, base: &Q, now: &Q, d: Id<Device>) -> Option<ReworkChange> {
+fn seat_change(
+    cabinet: &Cabinet<'_>,
+    base: &Q,
+    now: &Q,
+    points: &Points,
+    d: Id<Device>,
+) -> Option<ReworkChange> {
     let (was, is) = (seat(base, d), seat(now, d));
     let same = match (&was, &is) {
         (Some((s, SeatAt::Slot(Slot::Positional(_)))), Some((t, SeatAt::Slot(Slot::Positional(_))))) => {
             s == t && kept_rank(base, now, d, *s) == kept_rank(now, base, d, *t)
         }
+        (Some((s, SeatAt::Port(p))), Some((t, SeatAt::Port(q)))) => s == t && points.same(*p, *q),
         _ => was == is,
     };
     (!same).then(|| ReworkChange::Seat(seat_words(cabinet, base, d), seat_words(cabinet, now, d)))
@@ -213,9 +220,10 @@ pub(super) fn moves(
     cabinet: &Cabinet<'_>,
     base: &Q,
     now: &Q,
+    points: &Points,
     d: Id<Device>,
 ) -> impl Iterator<Item = ReworkChange> + use<> {
-    (location_change(base, now, d).into_iter()).chain(seat_change(cabinet, base, now, d))
+    (location_change(base, now, d).into_iter()).chain(seat_change(cabinet, base, now, points, d))
 }
 
 /// The closed ports of `d`, each with how it is closed.
@@ -233,9 +241,22 @@ fn closures(q: &Q, now: &Q, d: Id<Device>) -> BTreeMap<CpRef, (ClosureKind, Opti
 }
 
 /// The ports of the kept device `d` that are closed another way, closed now or opened.
-pub(super) fn closure_changes(cabinet: &Cabinet<'_>, base: &Q, now: &Q, d: Id<Device>) -> Vec<ReworkChange> {
-    let (was, is) = (closures(base, now, d), closures(now, now, d));
-    let ports: BTreeSet<&CpRef> = was.keys().chain(is.keys()).collect();
+pub(super) fn closure_changes(
+    cabinet: &Cabinet<'_>,
+    base: &Q,
+    now: &Q,
+    points: &Points,
+    d: Id<Device>,
+) -> Vec<ReworkChange> {
+    let was: BTreeMap<PointKey<CpRef>, _> = closures(base, now, d)
+        .into_iter()
+        .map(|(p, c)| (points.cp_before(p), c))
+        .collect();
+    let is: BTreeMap<PointKey<CpRef>, _> = closures(now, now, d)
+        .into_iter()
+        .map(|(p, c)| (points.cp_after(p), c))
+        .collect();
+    let ports: BTreeSet<&PointKey<CpRef>> = was.keys().chain(is.keys()).collect();
     let words = |c: Option<&(ClosureKind, Option<PartKey>)>| {
         c.map(|(kind, part)| Closed {
             kind: kind.clone(),
@@ -246,10 +267,11 @@ pub(super) fn closure_changes(cabinet: &Cabinet<'_>, base: &Q, now: &Q, d: Id<De
         .into_iter()
         .filter(|p| was.get(p) != is.get(p))
         .map(|p| {
-            // A port that went with its function is named as the release has it.
-            let there = now.functions().get(p.function).is_some();
-            let q = if there { now } else { base };
-            let at = crate::cp_label_with(q, *p, &cabinet.names(q));
+            // A port that went with its pin or function is named as the release has it.
+            let at = match *p {
+                PointKey::Now(cp) => crate::cp_label_with(now, cp, &cabinet.names(now)),
+                PointKey::BaseOnly(cp) => crate::cp_label_with(base, cp, &cabinet.names(base)),
+            };
             ReworkChange::Closure(at, words(was.get(p)), words(is.get(p)))
         })
         .collect()
@@ -434,15 +456,22 @@ pub(super) fn bus_ends(b: &BusCable) -> Vec<End> {
 /// (Add bus cable), and a kept one whose end goes to another port (Move end) or takes another plug (Re-make end). A
 /// line whose cable `items` takes out or puts in is that cable's row, which then says between which ports, and so is one
 /// that must be shown to reach; a line without a cable of its own says that itself.
-pub(super) fn bus_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q, items: &mut Vec<ReworkItem>) {
+pub(super) fn bus_work(
+    cabinet: &Cabinet<'_>,
+    base: &Q,
+    now: &Q,
+    points: &Points,
+    items: &mut Vec<ReworkItem>,
+) {
     let (before, after) = (bus_cables(cabinet, base), bus_cables(cabinet, now));
-    let ends = |b: &BusCable| {
-        let mut ends = [b.ends[0].at, b.ends[1].at];
-        ends.sort();
-        ends
-    };
     let (mut kept, mut gone, mut new) = (Vec::new(), Vec::new(), Vec::new());
-    for p in matched(&before, &after, |b| b.id, ends) {
+    for p in matched(
+        &before,
+        &after,
+        |b| b.id,
+        |b| points.pair_key([b.ends[0].at, b.ends[1].at], true),
+        |b| points.pair_key([b.ends[0].at, b.ends[1].at], false),
+    ) {
         match (p.before, p.after) {
             // A line laid with another cable: the one comes out, the other goes in.
             (Some(b), Some(a)) if b.cable != a.cable && b.cable.is_some() && a.cable.is_some() => {
@@ -456,7 +485,11 @@ pub(super) fn bus_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q, items: &mut Vec
         }
     }
     new.retain(|a| {
-        let one_end = |b: &BusCable| b.ends.iter().any(|x| a.ends.iter().any(|y| x.at == y.at));
+        let one_end = |b: &BusCable| {
+            b.ends
+                .iter()
+                .any(|x| a.ends.iter().any(|y| points.same_key(x.at, y.at)))
+        };
         let found = (gone.iter()).position(|b| b.cable == a.cable && (b.cable.is_some() || one_end(b)));
         if let Some(i) = found {
             kept.push((gone.remove(i), a));
@@ -501,12 +534,13 @@ pub(super) fn bus_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q, items: &mut Vec
     }
     for (b, a) in kept {
         // An end is compared with the release's end at the same place of the line, else by the pairing that keeps one.
-        let turned = a.ends[0].at == b.ends[1].at || a.ends[1].at == b.ends[0].at;
+        let turned =
+            points.same_key(b.ends[1].at, a.ends[0].at) || points.same_key(b.ends[0].at, a.ends[1].at);
         let (mut changes, mut later, mut landed) = (Vec::new(), Vec::new(), Vec::new());
         for (i, ea) in a.ends.iter().enumerate() {
             let was = if turned { 1 - i } else { i };
             let eb = &b.ends[was];
-            if eb.at != ea.at {
+            if !points.same_key(eb.at, ea.at) {
                 landed.push(Text::bare(crate::text::bus_end(ea)));
                 changes.push(ReworkChange::BusEnd(Box::new([eb.clone(), ea.clone()])));
             }

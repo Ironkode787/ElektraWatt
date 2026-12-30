@@ -369,7 +369,7 @@ fn pair_carriers(base: &Q, now: &Q) -> BTreeMap<Id<Carrier>, Id<Carrier>> {
 
 impl<'a> Cabinet<'a> {
     /// The two states paired.
-    pub(super) fn of(base: &'a Q, now: &'a Q) -> Cabinet<'a> {
+    pub(super) fn of(base: &'a Q, now: &'a Q, points: &super::Points) -> Cabinet<'a> {
         let mut out = Cabinet {
             base,
             now,
@@ -395,7 +395,7 @@ impl<'a> Cabinet<'a> {
         }
         out.pair_rails();
         out.pair_strips();
-        let went = |d: &Id<Device>| moved::moves(&out, base, now, *d).next().is_some();
+        let went = |d: &Id<Device>| moved::moves(&out, base, now, points, *d).next().is_some();
         out.elsewhere = out.kept.iter().copied().filter(went).collect();
         out
     }
@@ -577,8 +577,8 @@ impl<'a> Cabinet<'a> {
     /// ([`moved::moves`]), and to another place of the cabinet, placement by placement: a device may stand in several (a
     /// main switch and its door handle), each then named by its part. A part beside the device's own that comes or goes
     /// says where it stands as a change of its parts.
-    pub(super) fn moves(&self, d: Id<Device>) -> Vec<ReworkChange> {
-        let mut out: Vec<ReworkChange> = moved::moves(self, self.base, self.now, d).collect();
+    pub(super) fn moves(&self, d: Id<Device>, points: &super::Points) -> Vec<ReworkChange> {
+        let mut out: Vec<ReworkChange> = moved::moves(self, self.base, self.now, points, d).collect();
         let device = self.now.devices().get(d);
         if let Some(t) = device.and_then(|x| x.aspects.terminal.clone()) {
             let strip = self
