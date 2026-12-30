@@ -695,15 +695,6 @@ fn settle(
     let taken = take_pieces(tx, dev.id, &followers, &new_ref, &new.item)?;
     let mut changed = taken.changed;
     if !version {
-        for (f, n) in had.iter().filter_map(|(f, n)| Some((*f, (*n)?))) {
-            let took = tx.get::<Function>(f).is_some_and(|x| {
-                x.template_entry == u16::try_from(n).ok() && !is_bare_box(tx, &x) && !tx.box_settled(f)
-            });
-            if took {
-                let def = tx.require::<LibCopy<FnDef>>(entry_def(&template[n]))?;
-                typed_names_stay(tx, dev.id, f, &new_ref, &entry_cps(&new.item, n, &def.item));
-            }
-        }
         changed |= name_again(tx, dev, &followers, &taken.left)?;
     }
     // A terminal's levels, a strip and a cable are their parts' by other rules.
@@ -1344,6 +1335,9 @@ fn follow(
         if moved {
             tx.update::<Function>(f, |x| x.template_entry = u16::try_from(n).ok())?;
         }
+        if !change.version() {
+            typed_names_stay(tx, dev.id, f, &part_ref_of(dev, group, new.id), &after);
+        }
         return Ok(Follow::Done(moved));
     }
     // Each representation with the symbol that draws the new FnDef, and where its CPs stand now.
@@ -1398,6 +1392,9 @@ fn follow(
         redraw(tx, &rep, symbol, &before, |g, i| {
             Some(remap.get(&(g, i)).copied().unwrap_or(i))
         })?;
+    }
+    if !change.version() {
+        typed_names_stay(tx, dev.id, f, &part_ref_of(dev, group, new.id), &after);
     }
     Ok(Follow::Done(true))
 }

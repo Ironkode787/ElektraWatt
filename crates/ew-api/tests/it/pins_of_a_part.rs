@@ -585,6 +585,37 @@ fn a_typed_pin_name_stays_and_the_step_says_what_the_part_prints_there() {
     }
 }
 
+/// Replacing a part on a contact whose pin names a person typed says that those names stay, once, in What follows and
+/// in the step's notices.
+#[test]
+fn a_typed_pin_name_is_reported_when_replacing_a_part() {
+    let (mut s, k) = relay_here(2, false);
+    own_relay(&mut s, "K-OLD", &[(NO, ["13", "14"]), (NO, ["23", "24"])]);
+    own_relay(&mut s, "K-NEW", &[(NO, ["13", "14"]), (NO, ["43", "44"])]);
+    choose(&mut s, k, "K-OLD");
+    let second = (functions(&s, k).into_iter())
+        .find(|f| f.2 && f.1 == ["23", "24"])
+        .expect("the drawn 23-24")
+        .0;
+    type_names(&mut s, second, &["33", "34"]);
+    let tag = s.device_tag(k.as_uuid()).expect("a tag");
+    let says = format!("{tag} keeps the pin names you entered: 33 and 34, where K-NEW has 43 and 44");
+    let planned = follows(&s, k, "K-NEW");
+    assert_eq!(planned.iter().filter(|t| **t == says).count(), 1, "{planned:?}");
+    let cmd = pick(&s, &[k], AssignMode::Own, "K-NEW");
+    let notices = said_by(&mut s, &cmd);
+    assert_eq!(notices.iter().filter(|t| **t == says).count(), 1, "{notices:?}");
+    assert_eq!(
+        drawn_pins(&s, k),
+        strs(&[&["13", "14"], &["33", "34"], &["A1", "A2"]])
+    );
+    type_names(&mut s, second, &["", ""]);
+    assert_eq!(
+        drawn_pins(&s, k),
+        strs(&[&["13", "14"], &["43", "44"], &["A1", "A2"]])
+    );
+}
+
 /// The representation of function `f`, by its ID text.
 fn rep(s: &Session, f: Id<Function>) -> String {
     let q = s.query();
