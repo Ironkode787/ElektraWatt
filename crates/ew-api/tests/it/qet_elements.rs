@@ -93,16 +93,21 @@ pub(crate) fn own_part(s: &mut Session, number: &str, pieces: &[(&str, &[&str])]
     for (f, v) in [("manufacturer", "Example"), ("part_number", number)] {
         s.set_draft_field(&mut d, f, v).expect(f);
     }
+    add_pieces(s, &mut d, pieces);
+    let made = s.new_part_command(&d).expect("the part saves");
+    run(s, &made.command);
+}
+
+/// The rows of `pieces` added to the sheet `d`, which has none yet.
+pub(crate) fn add_pieces(s: &Session, d: &mut ew_api::PartSheet, pieces: &[(&str, &[&str])]) {
     for (i, (what, pins)) in pieces.iter().enumerate() {
         d.add_piece();
         let pins = (pins.iter().enumerate()).map(|(k, pin)| (format!("pieces[{i}].pins[{k}]"), *pin));
         for (f, v) in [(format!("pieces[{i}].what"), *what)].into_iter().chain(pins) {
-            s.set_draft_field(&mut d, &f, v)
+            s.set_draft_field(d, &f, v)
                 .unwrap_or_else(|e| panic!("{f}: {e:?}"));
         }
     }
-    let made = s.new_part_command(&d).expect("the part saves");
-    run(s, &made.command);
 }
 
 pub(crate) const TWO_AND_TWO: &[(&str, [&str; 2])] = &[

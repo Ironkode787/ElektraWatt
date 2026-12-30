@@ -9,8 +9,8 @@ use crate::common;
 use crate::joined_contacts::{CONTACT, doubled, drawn, join, place};
 use crate::qet_bound::{def, diagram, placed, wire};
 use crate::qet_elements::{
-    choose, drawn_pins, found, functions, imported, kind, offer, own_box, own_part, own_relay, run, strs,
-    tagged, wires,
+    add_pieces, choose, drawn_pins, found, functions, imported, kind, offer, own_box, own_part, own_relay,
+    run, strs, tagged, wires,
 };
 
 use ew_api::output::NavKind;
@@ -2457,17 +2457,79 @@ fn makers_part(s: &Session, on: On, definition: &str, pins: &str) -> ew_api::cat
         ),
         On::Block => ("MF-BLK", "Aux block", ""),
     };
+    let templates = format!(
+        r#"{coil}
+        <functiontemplate connectionDesignation="13&#10;14" functiondefinition="4.2.1"/>
+        <functiontemplate connectionDesignation="{pins}" functiondefinition="{definition}"/>"#
+    );
+    makers_file(s, number, descr, &templates)
+}
+
+/// A maker's parts file of the made-up part `number` with the function templates `templates`.
+fn makers_file(s: &Session, number: &str, descr: &str, templates: &str) -> ew_api::catalog::PartsImport {
     let xml = format!(
         r#"<partsmanagement>
         <part P_ARTICLE_PARTNR="{number}" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_DESCR1="{descr}">
-        {coil}
-        <functiontemplate connectionDesignation="13&#10;14" functiondefinition="4.2.1"/>
-        <functiontemplate connectionDesignation="{pins}" functiondefinition="{definition}"/></part>
+        {templates}</part>
         </partsmanagement>"#
     );
     let input = ew_api::catalog::ImportInput::new("mf.xml", xml.into_bytes()).expect("a file");
     let fndefs = ew_api::eplan::fndef_map(None).expect("the table");
     s.eplan_parts(&input, &fndefs, None).expect("read")
+}
+
+/// A part that had no pieces gets the NO 13-14 and the NC 21-22, in Parts or by a maker's file read again: its devices
+/// take them as those of a part chosen then. A contact drawn before takes its piece of the device's own part, never one
+/// of an added block, and the rest come in free.
+#[test]
+fn a_part_that_gets_its_pieces_later_gives_its_devices_their_contacts() {
+    let contacts: [Contact; 2] = [(NO, &["13", "14"]), (NC, &["21", "22"])];
+    for on in [On::Own, On::Block] {
+        let want = match on {
+            On::Own => ["13-14", "14", "21-22"],
+            On::Block => ["93-94", "94", "13-14 21-22"],
+        };
+        for maker in [false, true] {
+            let (mut s, k) = relay_here(1, true);
+            // Every definition the pieces name is in the project.
+            relay_part(&mut s, "K-ALL", &contacts);
+            let number = match (maker, on) {
+                (false, _) => {
+                    own_part(&mut s, "K-EMPTY", &[]);
+                    "K-EMPTY"
+                }
+                (true, On::Own) => "MF-1",
+                (true, On::Block) => "MF-BLK",
+            };
+            if maker {
+                let first = makers_file(&s, number, "Relay", "");
+                let docs: Vec<Value> = (first.manufacturers.iter().chain(&first.parts))
+                    .map(|d| serde_json::to_value(d).expect("JSON"))
+                    .collect();
+                common::run_cmd(&mut s, "parts.import", json!({"copies": docs}));
+            }
+            put_on(&mut s, k, on, number);
+            let plan = if maker {
+                let coil = r#"<functiontemplate connectionDesignation="A1&#10;A2" functiondefinition="4.1.1"/>"#;
+                let templates = format!(
+                    r#"{}<functiontemplate connectionDesignation="13&#10;14" functiondefinition="4.2.1"/>
+                    <functiontemplate connectionDesignation="21&#10;22" functiondefinition="4.2.2"/>"#,
+                    if on == On::Own { coil } else { "" }
+                );
+                let again = makers_file(&s, number, "Relay", &templates);
+                let update = s.update_parts_from_import(&again).expect("an update");
+                update.plan.expect("something changes").command
+            } else {
+                let mut sheet = s.part_draft(part_copy(&s, number)).expect("its sheet");
+                let coil = (on == On::Own).then_some(COIL);
+                let pieces: Vec<_> = coil.into_iter().chain(contacts).collect();
+                add_pieces(&s, &mut sheet, &pieces);
+                s.part_edit_plan(&sheet).expect("a plan").command
+            };
+            run(&mut s, &plan);
+            assert_eq!(contacts_of(&s, k), want, "{on:?}, maker's file: {maker}");
+        }
+    }
 }
 
 /// A maker's file read again that prints an NO on other pins where it printed the NC: the drawn NC 21-22 never becomes

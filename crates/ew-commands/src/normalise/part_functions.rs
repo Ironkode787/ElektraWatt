@@ -162,7 +162,11 @@ impl Normaliser for PartFunctions {
                 for group in groups {
                     let followed = follow_device(tx, &dev, change, group)?;
                     changed |= followed.changed;
-                    if !followed.had.is_empty() {
+                    // A part that had no pieces gave none to follow: as the device's own part or an added one it
+                    // takes them all the same. Else a use none of whose functions had a piece is left alone.
+                    let first = old.item.function_template.is_empty()
+                        && (group.is_some() || dev.own_part().is_some_and(|u| u.part.copy == new.id));
+                    if first || !followed.had.is_empty() {
                         changed |= settle(tx, &dev, change, group, &followed.had)?;
                     }
                 }
