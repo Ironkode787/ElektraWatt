@@ -687,17 +687,26 @@ impl Frame {
     }
 
     /// Completion toast after `library.update` applies, counting the library copies it changed
-    /// ([`ew_api::copies_updated`]); it says so when none needed it. The library update, the paste's update and an EPLAN
-    /// set's update all end here.
+    /// ([`ew_api::copies_updated`]) and repeating any kept-contact line; it says so when none needed it. The library
+    /// update, the paste's update and an EPLAN set's update all end here.
     fn libraries_update_toast(&self, card: &Card) -> Option<String> {
         if card.edit.command.name != UpdateLibraryCopies::NAME {
             return None;
         }
         let preview = card.preview.result.as_ref().ok()?;
-        Some(strings::format_count(
+        let head = strings::format_count(
             crate::count_key!("toast-libraries-updated"),
             ew_api::copies_updated(preview),
-        ))
+        );
+        let kept = (preview.outcome().notices.iter())
+            .filter(|n| {
+                matches!(
+                    n.key(),
+                    "notice-part-drawing-kept-contact-one" | "notice-part-drawing-kept-contact-many"
+                )
+            })
+            .map(strings::render);
+        Some(std::iter::once(head).chain(kept).collect::<Vec<_>>().join(" "))
     }
 
     /// What Apply of a PLC addressing card did, as its toast says it (after Freeze addresses it says

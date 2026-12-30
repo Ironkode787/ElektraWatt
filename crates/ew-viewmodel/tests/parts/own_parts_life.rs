@@ -1529,3 +1529,100 @@ fn a_starter_part_says_in_words_where_it_is_listed() {
         done(&mut s, "parts.back", json!({}));
     }
 }
+
+/// Saving a part in Parts (both in My parts and project-only) and applying Update from Libraries repeat the
+/// kept-contact line in the toast after the step.
+#[test]
+fn kept_contact_line_is_repeated_in_save_and_update_toasts() {
+    let tmp = Tmp::new("kept-contact-toasts");
+    let mut s = sample(&tmp);
+    done(
+        &mut s,
+        "page.new",
+        json!({"folio": "109", "title": "Contacts", "type": "multi_line"}),
+    );
+    done(&mut s, "page.goto", json!({"folio": "109"}));
+    let pieces = [
+        ("+pieces", ""),
+        ("pieces[0].what", "ew.fn.coil"),
+        ("pieces[0].pins", "A1, A2"),
+        ("+pieces", ""),
+        ("pieces[1].what", "ew.fn.contact-no"),
+        ("pieces[1].pins", "13, 14"),
+        ("+pieces", ""),
+        ("pieces[2].what", "ew.fn.contact-no"),
+        ("pieces[2].pins", "23, 24"),
+    ];
+    let place_relay = |s: &mut ShellModel, part: &str, tag: &str, y: i64| {
+        done(s, "cursor.set", json!({"x_mm": 40, "y_mm": y}));
+        done(s, "tool.place", json!({}));
+        done(s, "place.pick", json!({"part": part, "letter": "K"}));
+        done(s, "canvas.activate", json!({"alt": true}));
+        done(s, "ui.dismiss", json!({}));
+        for (x, pins) in [(70, "13-14"), (100, "23-24")] {
+            done(s, "cursor.set", json!({"x_mm": x, "y_mm": y}));
+            done(s, "tool.place", json!({}));
+            done(
+                s,
+                "place.pick",
+                json!({"symbol": "ew.iec.contact-no@qet10", "function": format!("{tag}:{pins}")}),
+            );
+            done(s, "canvas.activate", json!({"alt": true}));
+            done(s, "ui.dismiss", json!({}));
+        }
+    };
+
+    // 1. Save of a part in My parts.
+    done(&mut s, "parts.new", json!({"start": "device"}));
+    fill(&mut s, &[("manufacturer", "Example"), ("part_number", "K-MINE")]);
+    fill(&mut s, &pieces);
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    place_relay(&mut s, "K-MINE", "-109K1", 40);
+    done(&mut s, "parts.open", json!({"part": "K-MINE"}));
+    done(&mut s, "parts.row", json!({"table": "pieces", "remove": 3}));
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.save", json!({"confirm": true}));
+    let mine_toast = toast(&s);
+    assert!(
+        mine_toast.contains("-109K1 is drawn with 23-24 at 109-")
+            && mine_toast.contains("which K-MINE does not have. The symbol keeps its old pin names."),
+        "save_own toast: {mine_toast}"
+    );
+    done(&mut s, "parts.back", json!({}));
+
+    // 2. Update from Libraries (undo takes the project's step back while My parts keeps v2).
+    done(&mut s, "edit.undo", json!({}));
+    done(&mut s, "libraries.update", json!({}));
+    done(&mut s, "preview.apply", json!({}));
+    let update_toast = toast(&s);
+    assert!(
+        update_toast.contains("1 library item updated.")
+            && update_toast.contains("-109K1 is drawn with 23-24 at 109-")
+            && update_toast.contains("which K-MINE does not have. The symbol keeps its old pin names."),
+        "libraries_update toast: {update_toast}"
+    );
+
+    // 3. Save of a project-only part.
+    project_parts(
+        &mut s,
+        &tmp,
+        "K-HERE,Example,K-HERE,device,,Relay 2 NO,piece,,,,,,,,,,,\n",
+    );
+    done(&mut s, "parts.open", json!({"part": "K-HERE"}));
+    fill(&mut s, &pieces);
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    place_relay(&mut s, "K-HERE", "-109K2", 100);
+    done(&mut s, "parts.open", json!({"part": "K-HERE"}));
+    done(&mut s, "parts.row", json!({"table": "pieces", "remove": 3}));
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.save", json!({"confirm": true}));
+    let here_toast = toast(&s);
+    assert!(
+        here_toast.contains("-109K2 is drawn with 23-24 at 109-")
+            && here_toast.contains("which K-HERE does not have. The symbol keeps its old pin names."),
+        "parts_save_here toast: {here_toast}"
+    );
+    s.shutdown();
+}

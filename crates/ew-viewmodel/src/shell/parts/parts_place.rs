@@ -2081,10 +2081,11 @@ impl Area<State> {
                 ],
             ))
         };
-        // What the change did to the wires and to the devices, and an added part the part no longer names, which stays
-        // on the devices that carry it: the toast says so.
+        // What the change did to the wires and to the devices, any contact kept without a piece, and an added part the
+        // part no longer names, which stays on the devices that carry it: the toast says so.
         let said = std::iter::once(said)
             .chain(self.wires_changed(&looks, &[]))
+            .chain(plan.kept.iter().map(strings::render))
             .chain(plan.added_kept.iter().map(strings::render))
             .collect::<Vec<_>>()
             .join(" ");
