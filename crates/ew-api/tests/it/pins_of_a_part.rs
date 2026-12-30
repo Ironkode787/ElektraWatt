@@ -2412,12 +2412,21 @@ fn an_older_project_with_doubled_contacts_opens_unchanged_and_pairs_on_replace()
     assert!(doubled(&s).is_empty(), "EW-CORE-045 clears: {:?}", doubled(&s));
 }
 
-/// A maker's parts file of the made-up relay MF-1: its coil, NO 13-14, and one contact more.
-fn makers_relay(s: &Session, definition: &str, pins: &str) -> ew_api::catalog::PartsImport {
+/// A maker's parts file of a made-up relay (`MF-1`: coil, NO 13-14, one contact more) or added block (`MF-BLK`: NO
+/// 13-14, one contact more).
+fn makers_part(s: &Session, on: On, definition: &str, pins: &str) -> ew_api::catalog::PartsImport {
+    let (number, descr, coil) = match on {
+        On::Own => (
+            "MF-1",
+            "Relay",
+            r#"<functiontemplate connectionDesignation="A1&#10;A2" functiondefinition="4.1.1"/>"#,
+        ),
+        On::Block => ("MF-BLK", "Aux block", ""),
+    };
     let xml = format!(
         r#"<partsmanagement>
-        <part P_ARTICLE_PARTNR="MF-1" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_DESCR1="Relay">
-        <functiontemplate connectionDesignation="A1&#10;A2" functiondefinition="4.1.1"/>
+        <part P_ARTICLE_PARTNR="{number}" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_DESCR1="{descr}">
+        {coil}
         <functiontemplate connectionDesignation="13&#10;14" functiondefinition="4.2.1"/>
         <functiontemplate connectionDesignation="{pins}" functiondefinition="{definition}"/></part>
         </partsmanagement>"#
@@ -2428,37 +2437,46 @@ fn makers_relay(s: &Session, definition: &str, pins: &str) -> ew_api::catalog::P
 }
 
 /// A maker's file read again that prints an NO on other pins where it printed the NC: the drawn NC 21-22 never becomes
-/// that NO, which comes in free. Unwired, the part loses the NC and the symbol keeps its pins; wired, the NC stays.
+/// that NO, which comes in free, for the device's own part and for an added block. Unwired, the part loses the NC and
+/// the symbol keeps its pins; wired, the NC stays.
 #[test]
 fn a_makers_file_read_again_never_makes_a_drawn_nc_the_new_no() {
-    for wired in [false, true] {
-        let (mut s, k) = drawn();
-        // Every contact's definition is in the project.
-        own_part(&mut s, "K-ALL", &[(NO, &["1", "2"]), (NC, &["3", "4"])]);
-        let first = makers_relay(&s, "4.2.2", "21&#10;22");
-        let docs: Vec<Value> = (first.manufacturers.iter().chain(&first.parts))
-            .map(|d| serde_json::to_value(d).expect("JSON"))
-            .collect();
-        common::run_cmd(&mut s, "parts.import", json!({"copies": docs}));
-        choose(&mut s, k, "MF-1");
-        let nc = (functions(&s, k).into_iter())
-            .find(|f| f.1 == ["21", "22"])
-            .expect("the NC")
-            .0;
-        let target = json!({"existing_function": {"function": nc.to_string()}});
-        place(&mut s, "ew.iec.contact-nc@qet10", 30, &target);
-        if wired {
-            let to = lamp(&mut s, 70);
-            connect(&mut s, (nc, 1), (to, 0));
-        }
+    for on in [On::Own, On::Block] {
+        for wired in [false, true] {
+            let (mut s, k) = drawn();
+            // Every contact's definition is in the project.
+            own_part(&mut s, "K-ALL", &[(NO, &["1", "2"]), (NC, &["3", "4"])]);
+            let first = makers_part(&s, on, "4.2.2", "21&#10;22");
+            let docs: Vec<Value> = (first.manufacturers.iter().chain(&first.parts))
+                .map(|d| serde_json::to_value(d).expect("JSON"))
+                .collect();
+            common::run_cmd(&mut s, "parts.import", json!({"copies": docs}));
+            let number = if on == On::Own { "MF-1" } else { "MF-BLK" };
+            put_on(&mut s, k, on, number);
+            let nc = (functions(&s, k).into_iter())
+                .find(|f| f.1 == ["21", "22"])
+                .expect("the NC")
+                .0;
+            let target = json!({"existing_function": {"function": nc.to_string()}});
+            place(&mut s, "ew.iec.contact-nc@qet10", 30, &target);
+            if wired {
+                let to = lamp(&mut s, 70);
+                connect(&mut s, (nc, 1), (to, 0));
+            }
 
-        let again = makers_relay(&s, "4.2.1", "23&#10;24");
-        let update = s.update_parts_from_import(&again).expect("an update");
-        let plan = update.plan.expect("something changes");
-        let said = kept_lines(said_by(&mut s, &plan.command));
-        let at = if wired { "22" } else { "" };
-        assert_eq!(contacts_of(&s, k), ["21-22", at, "13-14 23-24"], "wired: {wired}");
-        assert_eq!(said.len(), usize::from(!wired), "{said:?}");
+            let again = makers_part(&s, on, "4.2.1", "23&#10;24");
+            let update = s.update_parts_from_import(&again).expect("an update");
+            let plan = update.plan.expect("something changes");
+            let said = kept_lines(said_by(&mut s, &plan.command));
+            let at = if wired { "22" } else { "" };
+            let free = if on == On::Own {
+                "13-14 23-24"
+            } else {
+                "13-14 23-24 93-94"
+            };
+            assert_eq!(contacts_of(&s, k), ["21-22", at, free], "{on:?} wired: {wired}");
+            assert_eq!(said.len(), usize::from(!wired), "{on:?}: {said:?}");
+        }
     }
 }
 
@@ -2598,46 +2616,54 @@ fn a_wire_on_a_contact_nothing_draws_is_named_with_its_pins() {
     }
 }
 
-/// Saving a person's own relay in Parts when dropping a wired NC 21-22 and adding NO 23-24 keeps NC 21-22 wired and
-/// brings NO 23-24 in free; changing wired NC 21-22 in place to NO 21-22 pairs by the shared pin names.
+/// Saving a person's own relay or added block in Parts when dropping a wired NC 21-22 and adding NO 23-24 keeps NC
+/// 21-22 wired and brings NO 23-24 in free; changing wired NC 21-22 in place to NO 21-22 pairs by the shared pin names.
 #[test]
 fn saving_a_relay_keeps_a_wired_nc_beside_a_new_no_and_pairs_same_pin_names() {
-    let row5 = Row {
-        case: 5,
-        old: &[(NO, &["13", "14"]), (NC, &["21", "22"])],
-        shown: &[(1, true)],
-        new: &[(NO, &["13", "14"]), (NO, &["23", "24"])],
-        by: &[],
-    };
-    let (mut s, k) = shown_relay(&row5, On::Own);
-    let plan = s
-        .part_edit_plan(&corrected(&s, &row5, On::Own))
-        .expect("save plan");
-    assert!(!plan.stays.is_empty(), "Rule 8 names the kept wired NC");
-    run(&mut s, &plan.command);
-    assert_eq!(contacts_of(&s, k), ["21-22", "22", "13-14 23-24"]);
+    for on in [On::Own, On::Block] {
+        let row5 = Row {
+            case: 5,
+            old: &[(NO, &["13", "14"]), (NC, &["21", "22"])],
+            shown: &[(1, true)],
+            new: &[(NO, &["13", "14"]), (NO, &["23", "24"])],
+            by: &[],
+        };
+        let (mut s, k) = shown_relay(&row5, on);
+        let plan = s
+            .part_edit_plan(&corrected(&s, &row5, on))
+            .expect("save plan");
+        assert!(!plan.stays.is_empty(), "{on:?}: Rule 8 names the kept wired NC");
+        run(&mut s, &plan.command);
+        let free5 = if on == On::Own {
+            "13-14 23-24"
+        } else {
+            "13-14 23-24 93-94"
+        };
+        assert_eq!(contacts_of(&s, k), ["21-22", "22", free5], "{on:?} row5");
 
-    let row6 = Row {
-        case: 6,
-        old: &[(NO, &["13", "14"]), (NC, &["21", "22"])],
-        shown: &[(1, true)],
-        new: &[(NO, &["13", "14"]), (NO, &["21", "22"])],
-        by: &[],
-    };
-    let (mut s, k) = shown_relay(&row6, On::Own);
-    let plan = s
-        .part_edit_plan(&corrected(&s, &row6, On::Own))
-        .expect("save plan");
-    assert!(plan.stays.is_empty(), "{:?}", plan.stays);
-    run(&mut s, &plan.command);
-    assert_eq!(contacts_of(&s, k), ["21-22", "22", "13-14"]);
-    let q = s.query();
-    let kind = (functions(&s, k).into_iter())
-        .find(|f| f.2 && f.1 == ["21", "22"])
-        .and_then(|f| q.functions().get(f.0))
-        .and_then(|f| q.fndefs().get(f.def))
-        .map(|d| d.item.contact_kind.clone());
-    assert_eq!(kind, Some(ew_schema::ContactKind::No));
+        let row6 = Row {
+            case: 6,
+            old: &[(NO, &["13", "14"]), (NC, &["21", "22"])],
+            shown: &[(1, true)],
+            new: &[(NO, &["13", "14"]), (NO, &["21", "22"])],
+            by: &[],
+        };
+        let (mut s, k) = shown_relay(&row6, on);
+        let plan = s
+            .part_edit_plan(&corrected(&s, &row6, on))
+            .expect("save plan");
+        assert!(plan.stays.is_empty(), "{on:?}: {:?}", plan.stays);
+        run(&mut s, &plan.command);
+        let free6 = if on == On::Own { "13-14" } else { "13-14 93-94" };
+        assert_eq!(contacts_of(&s, k), ["21-22", "22", free6], "{on:?} row6");
+        let q = s.query();
+        let kind = (functions(&s, k).into_iter())
+            .find(|f| f.2 && f.1 == ["21", "22"])
+            .and_then(|f| q.functions().get(f.0))
+            .and_then(|f| q.fndefs().get(f.def))
+            .map(|d| d.item.contact_kind.clone());
+        assert_eq!(kind, Some(ew_schema::ContactKind::No), "{on:?} kind");
+    }
 }
 
 /// A relay's own part and its block replaced in one step (`fields.set` of `parts`): each keeps the wired contact that its
