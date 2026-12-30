@@ -424,10 +424,10 @@ pub(super) fn bus_cables(cabinet: &Cabinet<'_>, q: &Q) -> Vec<BusCable> {
         let ConnectionKind::Bus(line) = &c.kind else {
             continue;
         };
-        // A line whose cable is not fitted is not there, and a plug that is out is not on it.
-        let Some(there) = crate::bom::plugs_there(q, c) else {
+        // A line that is not laid is not there, nor are its plugs.
+        if !crate::bom::bus_line_laid(q, c) {
             continue;
-        };
+        }
         let (Some(a), Some(b)) = (end(&c.a), end(&c.b)) else {
             continue;
         };
@@ -436,10 +436,7 @@ pub(super) fn bus_cables(cabinet: &Cabinet<'_>, q: &Q) -> Vec<BusCable> {
             id,
             cable: line.cable,
             ends: [a, b],
-            plugs: [
-                plug(&line.plug_a).filter(|_| there[0]),
-                plug(&line.plug_b).filter(|_| there[1]),
-            ],
+            plugs: [plug(&line.plug_a), plug(&line.plug_b)],
         };
         out.push((ew_mltext::natural_key(&tag), bus));
     }

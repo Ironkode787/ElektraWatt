@@ -665,20 +665,20 @@ const CASES: &[Case] = &[
         goes_in: "AddCable W2",
     },
     Case {
-        case: "a device on a bus line without a cable takes its plug",
+        case: "a device on a bus line without a cable: the line is not laid and takes the plugs at both its ends",
         device: BUS_3,
         state: NOT_FITTED,
-        lost: "parts: PLG-3, no part: K7, waits: K7",
-        comes_out: "RemoveDevice K7, RemakeEnd ?",
-        goes_in: "MountDevice K7, RemakeEnd ?",
+        lost: "parts: PLG-3, parts: PLG-4, no part: K7, waits: K7",
+        comes_out: "RemoveDevice K7, PullBus ?",
+        goes_in: "MountDevice K7, AddBus ?",
     },
     Case {
         case: "a device with a line to a page link: the plug at the link stays on its cable",
         device: BUS_4,
         state: NOT_FITTED,
-        lost: "parts: PLG-4, no part: K8, waits: K8",
-        comes_out: "RemoveDevice K8, RemakeEnd ?",
-        goes_in: "MountDevice K8, RemakeEnd ?",
+        lost: "parts: PLG-3, parts: PLG-4, no part: K8, waits: K8",
+        comes_out: "RemoveDevice K8, PullBus ?",
+        goes_in: "MountDevice K8, AddBus ?",
     },
     Case {
         case: "a reserved lamp keeps its hole and its label",
@@ -698,10 +698,11 @@ const CASES: &[Case] = &[
     },
 ];
 
-/// A bus cable that is not fitted is out with both its plugs, as the parts list leaves them out (doc 13 §3.5): the
-/// rework list takes out what went in with it, and finds nothing else to make again or to set.
+/// A bus line that is not laid, its cable not fitted or, without a cable of its own, a device at one of its ends, is out
+/// with both its plugs, as the parts list leaves them out (doc 13 §3.5): the rework list takes out what went in with it,
+/// and finds nothing else to make again or to set.
 #[test]
-fn a_bus_cable_that_is_not_fitted_is_out_with_its_plugs() {
+fn a_bus_line_that_is_not_laid_is_out_with_its_plugs() {
     let mut wrong = Vec::new();
     for own_part in [true, false] {
         let mut fitted = project();
@@ -744,6 +745,38 @@ fn a_bus_cable_that_is_not_fitted_is_out_with_its_plugs() {
                     "own part {own_part}, {case}\n  got: {got:?}\n  expected: {want:?}"
                 ));
             }
+        }
+    }
+    // The line without a cable, the device at its other end not fitted.
+    let mut fitted = project();
+    for d in [BUS_3, BUS_4] {
+        fitted.record(d + 0x1000)["bus_port"] =
+            json!({"interface": "X1", "bus": "profibus_dp", "role": "slave", "address": "tbd"});
+    }
+    fitted.record(0xb71)["kind"]["bus"]["plug_a"]["termination"] = json!("on");
+    let mut unfitted = fitted.clone();
+    unfitted.record(BUS_4)["state"] = json!(NOT_FITTED);
+    let out = "plug at -K7:X1: PLG-3 → —; plug at -K8:X1: PLG-4 → —";
+    let into = "plug at -K7:X1: — → PLG-3; plug at -K8:X1: — → PLG-4";
+    let add = [
+        (ReworkAction::AddBus, into.to_owned()),
+        (ReworkAction::CheckSetting, "Termination — → on".to_owned()),
+    ];
+    for (case, release, now, want) in [
+        (
+            "set aside",
+            &fitted,
+            &unfitted,
+            &[(ReworkAction::PullBus, out.to_owned())][..],
+        ),
+        ("set back", &unfitted, &fitted, &add[..]),
+    ] {
+        let mut got = work_on(release, |fx| *fx = now.clone()).1;
+        got.retain(|(action, _)| !matches!(action, ReworkAction::RemoveDevice | ReworkAction::MountDevice));
+        if got != want {
+            wrong.push(format!(
+                "without a cable, {case}\n  got: {got:?}\n  expected: {want:?}"
+            ));
         }
     }
     assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
@@ -796,6 +829,27 @@ fn a_device_not_fitted_is_in_no_list_of_what_is_there() {
         "parts: BRK-18, labels: K5, waits: K5, no part: K6, waits: K6, parts: BUS-8 6 m, parts: + BUS-8 3 m, \
          parts: PLG-1, parts: PLG-2, labels: W2, cut: W2",
     );
+    // A line without a cable with neither of its devices: one line comes out.
+    let mut both = project();
+    for d in [BUS_3, BUS_4] {
+        both.record(d)["state"] = json!(NOT_FITTED);
+    }
+    let both = both.build();
+    let case = "a bus line without a cable with neither of its devices";
+    check(
+        case,
+        "comes out",
+        rows(&Q::new(&fitted), &Q::new(&both)),
+        "RemoveDevice K7, RemoveDevice K8, PullBus ?",
+    );
+    // Drawn since the release to a device that is not fitted: nobody lays it.
+    let mut now = project();
+    now.record(BUS_3)["state"] = json!(NOT_FITTED);
+    let mut before = now.clone();
+    before.records.retain(|r| r["id"] != json!(uid(0xb71)));
+    let (before, now) = (before.build(), now.build());
+    let case = "a bus line without a cable drawn since the release to a device not fitted";
+    check(case, "rework", rows(&Q::new(&before), &Q::new(&now)), "");
     // What holds a strip holds its terminals.
     let mut held = project();
     held.record(LAST)["parent"] = json!(uid(LAMP_3));

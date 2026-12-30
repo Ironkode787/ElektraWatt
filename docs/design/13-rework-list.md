@@ -70,7 +70,7 @@ Replace and Close hole of a rail or a duct), of a device or a terminal that stan
 | Change parts | a kept device has other parts beside its own (a second part, an accessory, a bridge of a strip), got or lost its own, or a port of it is closed another way | `fit 2 × BLOCK-1`; of a part with a place of its own that place, `LMP-22 goes here: Door, page 904 · …`, `LMP-22 comes off here: …`; `take off the bridge 1, 2 (EW-GEN-BRG-2)`; `take its part OLD-1 off`; `at -201Q1:3: plug → silencer` |
 | Unplug | the plug of a device comes out of its input and goes into no other | `plug out of I0.3 at -201K1` |
 | Take off and connect again | a kept wire or core ends at a device or a terminal that is replaced, or at a contact of an added block that another part takes the place of, on the clamp it had: one row per end. Not where another row has that end loose (Move end, Re-make end), nor for a wire that is cut anew or a core of a replaced cable | `at -102F1:1, the wire stays`; where the new part names the clamp another way, `from -101G1:+1 to -101G1:V+, the wire stays` |
-| Pull, Pull bus cable, Pull tube | a wire, a bus cable or a tube of the release is gone, or a wire is not laid any more (a device it needs is not fitted, [13](13-manufacturing-outputs.md) §3.3); the cores of a cable that comes out get none, its Remove cable says it | a wire: —; a bus cable: its plugs; a tube: what it is, `PU 6×4 BU, EW-GEN-TUB-6` |
+| Pull, Pull bus cable, Pull tube | a wire, a bus cable or a tube of the release is gone, or a wire or a bus line is not laid any more (a device it needs is not fitted, [13](13-manufacturing-outputs.md) §3.3); the cores of a cable that comes out get none, its Remove cable says it | a wire: —; a bus cable: its plugs; a tube: what it is, `PU 6×4 BU, EW-GEN-TUB-6` |
 | Change core | a kept wire runs over another core | `core 2 → 3`, with the cable where it is another one; both its markers are printed anew |
 | Replace, Replace cable, Replace tube | a kept wire changed its cross-section, colour or wire part (one name for another), became a core or was one; a wire, a cable or a tube is too short for an end that moved or whose device did | `size 1.5 → 2.5 mm²` and every other change; a moved end of a replaced wire as `end -104A1-A1:2 → -104A1-A1:4: a new wire is cut, both its ends made and marked anew`, as the labels of the change print both its markers |
 | Replace tube | a kept tube changed its size, material, colour or part | `tube PU 6×4 BU, EW-GEN-TUB-6 → PU 8×6 BU, EW-GEN-TUB-8` and every other change |
@@ -81,15 +81,15 @@ Replace and Close hole of a rail or a duct), of a device or a terminal that stan
 | Re-mark | the text of a marker at an end of a wire or tube changed | `marker at -101Q1:1: -X1011:L1 → -X1012:L1` |
 | Re-label | a device, terminal, strip or cable label's text changed, or a plate in the door has another text, is new or is gone at a kept device | the old and the new text |
 | Mount device, Add terminal, Add cable | a device label, terminal marker or cable marker is new; a strip whose first terminals are new is one Mount device, and Add terminal is for a terminal that goes into a strip the release had | a device: where it goes (below), "place missing" where the layout gives a device, or a part of it with a place of its own, none, "in +FLD" or "on the machine" outside the cabinet, "see page 102-D6" where no cabinet is drawn; then its parts; a strip: also `terminals 1 to 8, 8 in all; End bracket: 2 × BRK-6; End plate: 1 × PLT-2`; a terminal: `after -X1021:8` and its part; a cable: its part, with its type where the part's number does not say it, and in Length mm the length a person typed (empty without one) |
-| Add, Add bus cable, Add tube | a wire, a bus cable or a tube is new, or a wire is laid that was not; the cores of a cable that goes in get none, its Add cable says it | a wire: —; a bus cable: its plugs; a tube: what it is |
+| Add, Add bus cable, Add tube | a wire, a bus cable or a tube is new, or a wire or a bus line is laid that was not; the cores of a cable that goes in get none, its Add cable says it | a wire: —; a bus cable: its plugs; a tube: what it is |
 | Plug in | a plug goes into an input and came out of none, also that of a new device | `plug into I0.5 at -201K1` |
 
 A device stands when it is in both states: one that gets its first part or loses its last is not mounted or removed, its
 parts changed. A **plug** is a channel whose target a person named and at whose pin no wire lands (a sensor plugged into a
 valve terminal); a wired channel's target is a statement about the wiring, whose wires have their rows. A bus line whose
 cable goes in or comes out with it is that cable's row, which says between which ports, with its plugs. A bus line whose
-cable is not fitted is not there, nor is a plug that is out (a line without a cable of its own, at a device that is not
-fitted), and a terminating resistor that goes with its plug has no Check setting. What hangs on a device that moved
+cable is not fitted is not laid, nor is one without a cable of its own where a device at either end is not fitted: it
+has no plugs, and a terminating resistor that goes with its plug has no Check setting. What hangs on a device that moved
 to another location goes along with it, and a cable's ends say where it lies: neither has a row of its own. A location with
 another name is the same location. A module put in before others shifts their slots; only one whose order among the kept
 modules changed is moved.

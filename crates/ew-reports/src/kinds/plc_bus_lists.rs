@@ -509,8 +509,8 @@ fn termination(t: &Option<OnOff>) -> Cell {
 type Ends = ((Id<Function>, Option<Id<Part>>), (Id<Function>, Option<Id<Part>>));
 
 /// `bus_cable_list` (FR-BUS-008, doc 10 §5): one row per cable of a `Bus` connection, in natural order of its tag:
-/// cable, bus system, part, length, the two ends (a plug that is there named after its end,
-/// `-101A1:DP · plug EW-GEN-PLG-1`, [`ew_derive::plugs_there`]) and the physical net (segment) of its ports.
+/// cable, bus system, part, length, the two ends (a plug named after its end where the line is laid,
+/// `-101A1:DP · plug EW-GEN-PLG-1`, [`ew_derive::bus_line_laid`]) and the physical net (segment) of its ports.
 #[derive(Clone, Copy, Debug)]
 pub struct BusCableList;
 
@@ -546,14 +546,12 @@ impl ReportKindDef for BusCableList {
             let (Some(cable), Endpoint::Cp(a, _), Endpoint::Cp(b, _)) = (line.cable, &conn.a, &conn.b) else {
                 continue;
             };
-            let [at_a, at_b] = ew_derive::plugs_there(q, conn).unwrap_or_default();
-            let plug = |p: &Option<Box<ew_schema::BusPlug>>, there| {
-                p.as_ref().filter(|_| there).map(|p| p.part.copy)
-            };
+            let laid = ew_derive::bus_line_laid(q, conn);
+            let plug = |p: &Option<Box<ew_schema::BusPlug>>| p.as_ref().filter(|_| laid).map(|p| p.part.copy);
             by_cable
                 .entry(cable)
                 .or_default()
-                .push(((*a, plug(&line.plug_a, at_a)), (*b, plug(&line.plug_b, at_b))));
+                .push(((*a, plug(&line.plug_a)), (*b, plug(&line.plug_b))));
         }
         let mut cables: Vec<_> = by_cable
             .into_iter()

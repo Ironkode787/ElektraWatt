@@ -419,37 +419,37 @@ fn end_device(q: &Q, end: &ew_schema::Endpoint) -> Option<Id<Device>> {
     q.functions().get(end.function()?)?.device
 }
 
-/// Which plugs of the bus line `conn` are there, a's then b's: `None` where its cable is not fitted, which takes the line
-/// out with both plugs. Without a cable of its own, a plug goes with the device at its end, at an end without one with
-/// the device at the other end, and is not there where that device is not fitted. The parts list, the bus lists, the
-/// rework list and the settings it names ask here.
-pub fn plugs_there(q: &Q, conn: &ew_schema::Connection) -> Option<[bool; 2]> {
+/// Whether the bus line `conn` is laid: one with a cable of its own where that cable is fitted, one without where the
+/// devices at both its ends are, as a wire is. A line that is not laid has no plug at either end. The parts list, the
+/// bus lists, the rework list and the settings it names ask here. `false` for a connection that is no bus line.
+pub fn bus_line_laid(q: &Q, conn: &ew_schema::Connection) -> bool {
     let ew_schema::ConnectionKind::Bus(line) = &conn.kind else {
-        return None;
+        return false;
     };
-    if line.cable.is_some_and(|c| !crate::is_fitted(q, c)) {
-        return None;
+    match line.cable {
+        Some(cable) => crate::is_fitted(q, cable),
+        None => ([&conn.a, &conn.b].into_iter())
+            .filter_map(|end| end_device(q, end))
+            .all(|d| crate::is_fitted(q, d)),
     }
-    let there = |end, other| {
-        line.cable.is_some()
-            || (end_device(q, end).or_else(|| end_device(q, other))).is_none_or(|d| crate::is_fitted(q, d))
-    };
-    Some([there(&conn.a, &conn.b), there(&conn.b, &conn.a)])
 }
 
 /// The device whose part lines count the plug at end `end` of the bus line `conn` (a plug at an end without a
 /// device was in no list): the device at that end, else the line's cable, else the device at the other end. A device
-/// that is not fitted gives its plug to the line's cable, which is made with it. `None` for a plug that is not there
-/// ([`plugs_there`]).
+/// that is not fitted gives its plug to the line's cable, which is made with it. `None` on a line that is not laid
+/// ([`bus_line_laid`]).
 fn plug_owner(q: &Q, conn: &ew_schema::Connection, end: &ew_schema::Endpoint) -> Option<Id<Device>> {
     let ew_schema::ConnectionKind::Bus(line) = &conn.kind else {
         return None;
     };
-    let at = usize::from(!std::ptr::eq(end, &conn.a));
-    if !plugs_there(q, conn)?[at] {
+    if !bus_line_laid(q, conn) {
         return None;
     }
-    let other = if at == 0 { &conn.b } else { &conn.a };
+    let other = if std::ptr::eq(end, &conn.a) {
+        &conn.b
+    } else {
+        &conn.a
+    };
     match end_device(q, end) {
         Some(d) if crate::is_fitted(q, d) => Some(d),
         Some(_) => line.cable,

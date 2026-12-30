@@ -48,8 +48,9 @@ present only on a connector or device with a termination switch (FR-BUS-004).
   A new cable chosen for lines whose cable then carries nothing (no other line, no core, no drawing) removes that
   cable in the same step, and the form proposes the tag the numbering then gives. A plug at an end without a device
   (an interruption point) counts with the line's cable, else with the device at the other end. A plug at an end whose
-  device is not fitted counts with the line's cable too, and nowhere without one; a line whose cable is not fitted has
-  no plugs.
+  device is not fitted counts with the line's cable too. A line that is not laid has no plugs: one whose cable is not
+  fitted, and one without a cable of its own where a device at either end is not fitted (`ew_derive::bus_line_laid`,
+  the one answer the parts list, the bus lists and the rework list read).
 - `NetAddress` types `profinet {name, ip?, mask?, gateway?}`, `ethercat {position?, alias?}`
   and `io_link_port` besides `profibus` (new values that an older reader keeps as `Unknown`); `BusPort` has the
   optional `mrp` (`manager`, `client`). The P1/P2 neighbours of FR-BUS-010 are the ports' `Bus` connections, read from

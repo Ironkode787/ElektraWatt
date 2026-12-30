@@ -555,7 +555,7 @@ pub fn port_termination(q: &Q, f: Id<Function>) -> Option<OnOff> {
 }
 
 /// [`port_termination`] as the cabinet is built, which the bus overview and the settings of the rework list read: a device
-/// that is not fitted, and a plug that is not there ([`crate::plugs_there`]), have no switch to set.
+/// that is not fitted, and the plugs of a line that is not laid ([`crate::bus_line_laid`]), have no switch to set.
 pub fn built_termination(q: &Q, f: Id<Function>) -> Option<OnOff> {
     termination(q, f, true)
 }
@@ -583,22 +583,15 @@ fn plug_termination(q: &Q, f: Id<Function>, built: bool) -> Option<OnOff> {
                 let ConnectionKind::Bus(line) = &conn.kind else {
                     return None;
                 };
-                let there = if built {
-                    crate::bom::plugs_there(q, conn)?
-                } else {
-                    [true; 2]
-                };
-                [
-                    (&conn.a, &line.plug_a, there[0]),
-                    (&conn.b, &line.plug_b, there[1]),
-                ]
-                .into_iter()
-                .find_map(|(end, plug, there)| match (end, plug) {
-                    (Endpoint::Cp(ef, ei), Some(p)) if there && (*ef, *ei) == (f, idx) => {
-                        p.termination.clone()
-                    }
-                    _ => None,
-                })
+                if built && !crate::bom::bus_line_laid(q, conn) {
+                    return None;
+                }
+                [(&conn.a, &line.plug_a), (&conn.b, &line.plug_b)]
+                    .into_iter()
+                    .find_map(|(end, plug)| match (end, plug) {
+                        (Endpoint::Cp(ef, ei), Some(p)) if (*ef, *ei) == (f, idx) => p.termination.clone(),
+                        _ => None,
+                    })
             })
         })
 }

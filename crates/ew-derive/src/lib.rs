@@ -152,7 +152,7 @@ pub use assembly::{
 };
 pub use bom::{
     BomMode, BomRow, BomRows, Counted, CountedFrom, DevicePartLines, LineSource, PartLine, TubePart,
-    TubePartLines, plugs_there,
+    TubePartLines, bus_line_laid,
 };
 pub use cell::{
     Cell, CellOf, FrameGridOf, FrameSettings, FrameSettingsValue, RepAnchorCell, anchor_point,
