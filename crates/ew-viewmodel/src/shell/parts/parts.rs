@@ -342,22 +342,22 @@ impl Area<State> {
     }
 
     /// The set counted against the project ([`Self::count_copies`]) and what is told of all its rows made where it
-    /// is not: a new set, other copies, another language. Run as the set is read and after each action, so that no
-    /// frame makes it.
+    /// is not: a new set, other copies, another language or decimal mark. Run as the set is read and after each
+    /// action, so that no frame makes it.
     pub(in crate::shell) fn count_set(&mut self) {
         self.count_copies();
-        let locale = strings::locale();
         let Some(shown) = self.parts_place.as_deref_mut().and_then(|p| p.set.as_deref_mut()) else {
             return;
         };
-        if shown.told.as_ref().is_some_and(|t| t.locale == locale) {
+        if shown.told.as_ref().is_some_and(Told::is_current) {
             return;
         }
         let lacking = (shown.set.iter())
             .flat_map(|s| s.rows.iter().map(SetRow::lacks))
             .collect();
         shown.told = Some(Told {
-            locale,
+            generation: strings::generation(),
+            comma: strings::LengthOf::open_project().comma(),
             lines: what_was_read(shown),
             lacking,
         });

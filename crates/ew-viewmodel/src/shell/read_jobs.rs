@@ -157,7 +157,11 @@ impl Whole {
             return failed(key!("error-import-dropped"), &[&pending.name]);
         }
         match end {
-            JobEnd::Done(finish) => finish(self),
+            JobEnd::Done(finish) => {
+                let outcome = finish(self);
+                self.count_set();
+                outcome
+            }
             JobEnd::Cancelled => {
                 let message = strings::format(key!("error-import-cancelled"), &[&pending.name]);
                 self.notify(message.clone(), false);

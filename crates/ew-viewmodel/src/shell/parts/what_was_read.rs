@@ -81,10 +81,10 @@ impl Sentence {
 
 impl ImportSet {
     /// What was read of the set, a line each: the lines the shell keeps, which it makes again after an action that
-    /// changes the set, the project's copies or the language.
+    /// changes the set, the project's copies, the language or the decimal mark.
     pub fn read_lines(&self) -> Cow<'_, [ReadLine]> {
         match &self.told {
-            Some(t) if t.locale == strings::locale() => Cow::Borrowed(&t.lines),
+            Some(t) if t.is_current() => Cow::Borrowed(&t.lines),
             _ => Cow::Owned(what_was_read(self)),
         }
     }

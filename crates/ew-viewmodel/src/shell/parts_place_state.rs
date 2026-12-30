@@ -619,12 +619,22 @@ pub struct ReadLine {
 /// What is told of the whole set of an import: a pass over all its rows, made once.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) struct Told {
-    /// The language it was made in.
-    pub(crate) locale: &'static str,
+    /// The language generation it was made in ([`strings::generation`]).
+    pub(crate) generation: u64,
+    /// Whether measured numbers wrote a decimal comma when it was made ([`strings::LengthOf::open_project`]).
+    pub(crate) comma: bool,
     /// What was read, a line each ([`ImportSet::read_lines`]).
     pub(crate) lines: Vec<ReadLine>,
     /// Whether the part of each row lacks a datum ([`ew_api::parts_set::SetRow::lacks`]), by the row's index.
     pub(crate) lacking: Vec<bool>,
+}
+
+impl Told {
+    /// Whether this summary was made for the window's current language generation and decimal mark.
+    pub(crate) fn is_current(&self) -> bool {
+        self.generation == strings::generation()
+            && self.comma == strings::LengthOf::open_project().comma()
+    }
 }
 
 impl ImportSet {
@@ -642,9 +652,14 @@ impl ImportSet {
 
     /// Whether the part of row `row` lacks a datum a feature cannot do without.
     pub fn row_lacks(&self, row: usize) -> bool {
-        self.told
-            .as_ref()
-            .is_some_and(|t| t.lacking.get(row) == Some(&true))
+        match &self.told {
+            Some(t) => t.lacking.get(row) == Some(&true),
+            None => self
+                .set
+                .as_ref()
+                .and_then(|s| s.rows.get(row))
+                .is_some_and(ew_api::parts_set::SetRow::lacks),
+        }
     }
 
     /// The row shown as it will be.

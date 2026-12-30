@@ -322,6 +322,126 @@ fn what_is_told_of_a_set_is_made_once_and_again_in_another_language() {
     done(&mut s, "view.language", json!({"value": "en"}));
     assert_ne!(dutch, english);
     assert_eq!(read_lines(&s), english);
+    s.shutdown();
+}
+
+/// What is told of a set stays current when the open project's copies, its decimal mark, or My parts change, and when
+/// the set is discarded and another file is read.
+#[test]
+fn what_is_told_of_a_set_follows_project_changes_and_decimal_mark() {
+    let tmp = Tmp::new("eplan-told-fresh");
+    // Prepare a project whose decimal mark is a comma before the main shell starts, so opening it later changes only
+    // the open project's decimal mark without touching the UI language generation.
+    let dutch_dir = tmp.0.join("dutch.ew");
+    {
+        let mut maker = ShellModel::new(Mode::Gui, tmp.config().with_libraries(Some(library_tiers(&tmp.0))));
+        done(&mut maker, "view.language", json!({"value": "nl"}));
+        done(
+            &mut maker,
+            "file.new",
+            json!({"dir": dutch_dir.to_string_lossy(), "template": "builtin"}),
+        );
+        done(&mut maker, "file.save", json!({}));
+        done(&mut maker, "view.language", json!({"value": "en"}));
+        maker.shutdown();
+    }
+
+    let mut s = on_sample(&tmp);
+    let told = |s: &ShellModel, at: &str| match s.import_set().unwrap_or_else(|| panic!("no set at {at}")).read_lines() {
+        std::borrow::Cow::Borrowed(lines) => lines.as_ptr(),
+        std::borrow::Cow::Owned(_) => panic!("made as it was asked for at {at}"),
+    };
+
+    // A part held in My parts and in the project whose EDZ brings a document file: once the project copy is updated to
+    // match the EDZ, the copy stays without the document file, which adds a project-stays line to What was read.
+    // Undo, close and reopen each keep the cached summary in step with the project.
+    done(&mut s, "parts.new", json!({"start": "device"}));
+    for (f, v) in [("manufacturer", "ACME"), ("part_number", "K-1")] {
+        done(&mut s, "parts.field", json!({"field": f, "value": v}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    let edz = tmp.0.join("K-1.edz");
+    std::fs::write(&edz, edz_of("K-1", "Contactor", MANUAL)).unwrap();
+    done(&mut s, "parts.import", json!({"path": edz.to_string_lossy(), "terms": true}));
+    s.wait_jobs();
+    let before_update = read_lines(&s);
+    done(&mut s, "parts.import", json!({"update": true}));
+    done(&mut s, "preview.apply", json!({}));
+    let _ = told(&s, "after apply");
+    let with_stays = read_lines(&s);
+    assert_ne!(with_stays, before_update, "stays line added: {with_stays:?}");
+    let stays_line = with_stays
+        .iter()
+        .find(|l| !before_update.contains(l))
+        .expect("a project-stays line")
+        .clone();
+    done(&mut s, "edit.undo", json!({}));
+    let _ = told(&s, "after undo");
+    assert_eq!(read_lines(&s), before_update, "undo clears stays line");
+    done(&mut s, "edit.redo", json!({}));
+    let _ = told(&s, "after redo");
+    assert!(read_lines(&s).contains(&stays_line), "redo restores stays line");
+    done(&mut s, "file.save_project", json!({}));
+    let project = tmp.sample_copy();
+    done(&mut s, "file.close", json!({"discard": true}));
+    assert_eq!(s.project_name(), None);
+    let _ = told(&s, "after close");
+    assert!(
+        !read_lines(&s).contains(&stays_line),
+        "project closed: {:?}",
+        read_lines(&s)
+    );
+    done(
+        &mut s,
+        "file.open",
+        json!({"dir": project.to_string_lossy(), "discard": true}),
+    );
+    let _ = told(&s, "after reopen");
+    assert!(
+        read_lines(&s).contains(&stays_line),
+        "project reopened: {:?}",
+        read_lines(&s)
+    );
+
+    // Discard + second import (a CSV table, where `held` is None): opening a project with a decimal comma while the
+    // UI stays in English (same language generation) still refreshes What was read.
+    done(&mut s, "parts.discard", json!({}));
+    let csv = tmp.0.join("list.csv");
+    std::fs::write(&csv, "Maker;Part number;Kind\nAcme;K-90;device\n").unwrap();
+    done(&mut s, "parts.import", json!({"path": csv.to_string_lossy()}));
+    let before_gen = strings::generation();
+    let before_mark = told(&s, "after csv import");
+    assert!(s.import_set().expect("csv set").row_lacks(0));
+    done(
+        &mut s,
+        "file.open",
+        json!({"dir": dutch_dir.to_string_lossy(), "discard": true}),
+    );
+    assert_eq!(strings::generation(), before_gen, "same UI language generation");
+    let after_mark = told(&s, "after dutch open");
+    assert_ne!(after_mark, before_mark, "decimal mark change refreshed told");
+
+    // SetSaveError::Changed refreshes the cached summary instead of leaving it stale: opening an existing part hides
+    // the set without discarding it, then saving a new K-90 into My parts makes Save judge the set anew.
+    done(&mut s, "parts.find", json!({"scope": "mine", "text": "K-1"}));
+    let existing = s.parts_place().expect("parts place").found[0].param();
+    done(&mut s, "parts.open", json!({"part": existing}));
+    done(&mut s, "parts.new", json!({"start": "device"}));
+    done(&mut s, "parts.field", json!({"field": "manufacturer", "value": "Acme"}));
+    done(&mut s, "parts.field", json!({"field": "part_number", "value": "K-90"}));
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.find", json!({"scope": "import", "text": ""}));
+    assert_eq!(
+        crate::common::refused(&mut s, "parts.save", json!({})),
+        "reason-set-read-again"
+    );
+    let _ = told(&s, "after set-read-again");
+    assert!(
+        read_lines(&s).iter().any(|l| l.contains("same as")),
+        "refreshed after My parts changed: {:?}",
+        read_lines(&s)
+    );
+    s.shutdown();
 }
 
 /// Of many files chosen at once what was read fits the pane: the files not read and the refused row first, each with

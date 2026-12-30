@@ -53,6 +53,10 @@ impl Whole {
     pub(in crate::shell) fn command_refused(&mut self, e: &ew_api::CmdError, out: Outcome) -> Outcome {
         self.lens_mut::<parts::State>().command_refused(e, out)
     }
+    /// parts' `count_set`.
+    pub(in crate::shell) fn count_set(&mut self) {
+        self.lens_mut::<parts::State>().count_set()
+    }
     /// parts' `device_part_card`.
     pub fn device_part_card(&self, device: ew_api::output::Uuid) -> Option<crate::part_card::PartCardView> {
         self.lens::<parts::State>().device_part_card(device)
