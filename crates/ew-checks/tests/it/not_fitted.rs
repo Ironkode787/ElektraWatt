@@ -131,7 +131,10 @@ fn cases() -> Vec<(&'static str, &'static str, Fx, u128)> {
         fx.fndef_with(
             0x560,
             0x561,
-            &[(0, "1", serde_json::Value::Null), (1, "2", serde_json::Value::Null)],
+            &[
+                (0, "1", serde_json::Value::Null),
+                (1, "2", serde_json::Value::Null),
+            ],
             &json!([{"a": 0, "b": 1, "kind": {"pass_through": {"opens": true}}}]),
             &json!({"category": ["ProtectionOvercurrent", "MCB", "1P"]}),
         );
@@ -145,7 +148,13 @@ fn cases() -> Vec<(&'static str, &'static str, Fx, u128)> {
         fx.ip(0x1101, P1, "L1", "target");
         fx.push(json!({"$k": "external_ref", "id": us(0x950), "device": "X0"}));
         fx.rec_mut(&us(0x1101))["kind"]["ip"]["external"] = json!(us(0x950));
-        fx.conn(0x2002, P1, Ep::Cp(0x1101, 0), Ep::Cp(0x1001, 0), &serde_json::Value::Null);
+        fx.conn(
+            0x2002,
+            P1,
+            Ep::Cp(0x1101, 0),
+            Ep::Cp(0x1001, 0),
+            &serde_json::Value::Null,
+        );
         fx.func(0x1002, P1);
         fx.cable(0x6000, 1);
         let mut core = json!({"$k": "conductor", "id": us(0x6001), "cable": us(0x6000), "core": "1"});

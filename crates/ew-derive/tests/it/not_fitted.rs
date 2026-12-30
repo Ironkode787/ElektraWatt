@@ -754,9 +754,12 @@ fn a_device_not_fitted_is_in_no_list_of_what_is_there() {
     }
     // A cable core turned around by `run_one_way` still names its From end when both ends are not fitted.
     let mut turned = project();
-    turned.push(json!({"$k": "conductor", "id": uid(0xb34), "cable": uid(CABLE), "core": "GY", "csa": "1.5"}));
-    turned.push(json!({"$k": "connection", "id": uid(0xb35), "page": uid(PAGE), "kind": {"core": uid(0xb34)},
-        "a": {"cp": [uid(T + 1 + 0x1000), 1]}, "b": {"cp": [uid(MOTOR + 0x1000), 2]}}));
+    turned
+        .push(json!({"$k": "conductor", "id": uid(0xb34), "cable": uid(CABLE), "core": "GY", "csa": "1.5"}));
+    turned.push(
+        json!({"$k": "connection", "id": uid(0xb35), "page": uid(PAGE), "kind": {"core": uid(0xb34)},
+        "a": {"cp": [uid(T + 1 + 0x1000), 1]}, "b": {"cp": [uid(MOTOR + 0x1000), 2]}}),
+    );
     turned.record(STRIP)["state"] = json!(NOT_FITTED);
     turned.record(MOTOR)["state"] = json!(NOT_FITTED);
     let turned = turned.build();
