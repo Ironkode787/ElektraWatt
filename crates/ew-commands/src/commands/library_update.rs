@@ -611,7 +611,7 @@ fn piece_moves(
     let func = tx.get::<Function>(f)?;
     let device = tx.get::<Device>(func.device?)?;
     let (_, was) = followed(tx, &device.parts, &func, None).filter(|(copy, _)| *copy == held.id)?;
-    if ew_derive::left_over(&func) {
+    if ew_model::left_over(&func) {
         return Some((false, Vec::new()));
     }
     let own = ew_derive::own_function(&ew_derive::Q::new(tx.base_model()), f, None)?;

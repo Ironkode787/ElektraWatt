@@ -81,6 +81,12 @@ impl Session {
         )
     }
 
+    /// Whether `function` is a contact its part has no piece for ([`ew_derive::part_lacks_contact`]).
+    pub fn part_lacks_contact(&self, function: Uuid) -> bool {
+        let q = self.query();
+        (q.functions().get(Id::from_uuid(function))).is_some_and(|f| ew_derive::part_lacks_contact(&q, f))
+    }
+
     /// The physical wires through `junction` (`physical_wires_of` of its potential, the wires whose path passes the
     /// junction, doc 06 §5.5), by printed wire number, then the ends' labels, the ID last: the printed number
     /// and the CP labels of both ends. Empty for an unknown

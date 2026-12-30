@@ -1031,6 +1031,14 @@ impl Whole {
                     }
                 }
                 out.extend(self.menu_item("devices.set_location"));
+                // A contact its part does not have has nothing to wait for: Delete, as a device's row has it.
+                if node.role == NavRole::Function
+                    && record.is_some_and(|f| self.project_session().is_some_and(|s| s.part_lacks_contact(f)))
+                {
+                    let label = strings::text(key!("canvas-device-delete")).to_owned();
+                    let params = json!({ "kind": NavKind::Devices.word() });
+                    out.extend(self.aimed("navigator.delete", params, label));
+                }
             }
             // A finding's row: its quick fix, where it has one, and Waive… or Unwaive, as the detail under the list
             // offers them.

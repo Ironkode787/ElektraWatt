@@ -2436,7 +2436,7 @@ fn an_older_project_with_doubled_contacts_opens_unchanged_and_pairs_on_replace()
     let q = ew_derive::Q::new(&model);
     let ops: Vec<Op> = (q.idx().functions_of_device(k))
         .filter_map(|fid| q.functions().get(fid))
-        .filter(|f| ew_derive::left_over(f))
+        .filter(|f| ew_model::left_over(f))
         .map(|f| {
             let older = Function {
                 cp_overrides: ew_schema::KeyedList::default(),

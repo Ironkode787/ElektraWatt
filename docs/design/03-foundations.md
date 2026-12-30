@@ -277,7 +277,7 @@ Every link field declares a delete policy, generated into `ew-model` (arch §4.6
 |---|---|---|
 | `Function.device` | cascade | deleting a device deletes its functions, their representations and connections ending at their CPs, listed in the preview (FR-DEV-030) |
 | `Device.parent` | forbid, or cascade by explicit choice | an assembly cannot lose its children silently |
-| `Representation.functions` | cascade (representation removed) | the function stays and becomes unplaced (FR-PAG-025); an interruption-point function does not stay: it is deleted with its only representation (next row) |
+| `Representation.functions` | cascade (representation removed) | the function stays and becomes unplaced (FR-PAG-025); an interruption-point function does not stay: it is deleted with its only representation (next row), and a contact its part has no piece for goes with its last one ([07](07-behaviour-libraries.md) §3.3.1) |
 | An interruption-point function's representation (deleted alone or with its page) | cascade: the IP function is deleted, and the connections at its CP with it | an IP function has no device and is owned by its page (ADR-0009 amendment 3); EW-INV-013: a function of kind `Ip` has exactly one representation |
 | `Representation.page`, page-owned rows | cascade | deleting a page leaves its devices unplaced unless the user deletes them |
 | `Connection.a/b` (CP or junction) | cascade | a connection never dangles |

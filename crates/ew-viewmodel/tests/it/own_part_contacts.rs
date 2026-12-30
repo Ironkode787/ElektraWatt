@@ -5,8 +5,10 @@
 //! of the starter part it came from.
 
 use crate::common::{Tmp, cursor, done, grid_point, tables};
-use crate::parts_placed_as_made::{field, place, project, sheet};
+use crate::parts_placed_as_made::{field, place, project, reps, sheet};
+use ew_viewmodel::command_bar::navigator_row_menu;
 use ew_viewmodel::ew_api::{self, Session};
+use ew_viewmodel::navigators::{NavKind, NavRole};
 use ew_viewmodel::shell::ShellModel;
 use serde_json::json;
 
@@ -148,5 +150,126 @@ fn a_contact_taken_off_the_sheet_is_no_more_the_parts() {
         said.len() == 1 && said[0].ends_with("Its parts have 3 NO, 0 NC and 0 changeover."),
         "{said:#?}"
     );
+    s.shutdown();
+}
+
+/// A contact no part holds any more and that no page draws (its symbol deleted alone, a wire left on it, then another
+/// part) has Delete in its Devices row's menu, which takes it away; a contact its part has, not drawn yet, does not.
+#[test]
+fn a_left_over_contact_no_page_draws_is_deleted_from_its_devices_row() {
+    let tmp = Tmp::new("own-contacts-left");
+    let mut s = project(&tmp);
+    for (number, contacts) in [("WALK-TWO", &[NO, NC][..]), ("WALK-ONE", &[NO][..])] {
+        done(&mut s, "parts.new", json!({"start": "device"}));
+        field(&mut s, "manufacturer", "Walk");
+        field(&mut s, "part_number", number);
+        piece(&mut s, "ew.fn.coil", "A1, A2");
+        for (what, pins) in contacts {
+            piece(&mut s, what, pins);
+        }
+        done(&mut s, "parts.save", json!({}));
+        done(&mut s, "parts.back", json!({}));
+    }
+    // WALK-ONE is placed too, so that the project holds it; its contact stays not drawn.
+    placed(&mut s, "WALK-ONE", (10, 30));
+    let before = reps(&s);
+    let tag = placed(&mut s, "WALK-TWO", (10, 10));
+    let coil = reps(&s)
+        .into_iter()
+        .find(|r| !before.contains(r))
+        .expect("its coil");
+    let before = reps(&s);
+    draw(&mut s, &tag, DRAWN_NC, 1, (20, 20));
+    let nc = reps(&s)
+        .into_iter()
+        .find(|r| !before.contains(r))
+        .expect("its NC");
+    done(&mut s, "file.save", json!({}));
+    done(&mut s, "file.close", json!({}));
+
+    let mut store = ew_api::StoreOptions::new("test");
+    store.state_dir = Some(tmp.path("state"));
+    let dir = tmp.0.join("p.ew");
+    let options = ew_api::SessionOptions::default();
+    let (mut session, _) = Session::open(&dir, store, options, ew_api::Recovery::Keep).expect("the project");
+    let run = |session: &mut Session, name: &str, params: serde_json::Value| {
+        let cmd = ew_api::AnyCommand {
+            name: name.into(),
+            params,
+        };
+        let plan = session.preview(&cmd);
+        plan.and_then(|p| session.commit(p))
+            .unwrap_or_else(|e| panic!("{name}: {e}"));
+    };
+    let (contact, main, device, page) = {
+        let q = session.query();
+        let of = |rep: &str| {
+            let (_, r) = (q.reps().iter())
+                .find(|(id, _)| id.to_string() == rep)
+                .expect("drawn");
+            (*r.functions.first().expect("a function"), r.page)
+        };
+        let ((contact, _), (main, page)) = (of(&nc), of(&coil));
+        let device = q
+            .functions()
+            .get(main)
+            .and_then(|f| f.device)
+            .expect("its device");
+        (contact, main, device, page)
+    };
+    let wire = json!({"a": {"cp": [contact.to_string(), 1]}, "b": {"cp": [main.to_string(), 0]},
+        "page": page.to_string()});
+    run(&mut session, "connection.draw", wire);
+    let symbol = json!({"targets": [{"kind": "representation", "id": nc}]});
+    run(&mut session, "edit.delete", symbol);
+    let pick = (session.part_offers(&ew_api::PartOfferQuery {
+        text: "WALK-ONE".to_owned(),
+        function: Some(main.as_uuid()),
+        ..Default::default()
+    }))
+    .into_iter()
+    .find(|o| o.part_number == "WALK-ONE")
+    .expect("offered")
+    .pick;
+    let target = ew_api::PartTarget::Devices {
+        devices: vec![device.as_uuid()],
+        mode: ew_api::AssignMode::Own,
+    };
+    let assign = session
+        .part_pick_command(&target, &pick)
+        .expect("the pick's command");
+    run(&mut session, &assign.name, assign.params.clone());
+    session.save().expect("saved");
+    drop(session);
+
+    done(&mut s, "file.open", json!({"dir": dir}));
+    done(&mut s, "navigator.show", json!({"kind": "devices", "on": true}));
+    let row = |s: &ShellModel, pins: &str| {
+        let table = s
+            .nav(NavKind::Devices)
+            .and_then(|n| n.table())
+            .expect("the Devices tree");
+        (table.nodes.iter())
+            .find(|n| n.role == NavRole::Function && n.label.contains(pins))
+            .cloned()
+    };
+    let delete_in = |s: &ShellModel, pins: &str| {
+        let node = row(s, pins).expect("a row of a contact no page draws");
+        navigator_row_menu(s, NavKind::Devices, &node)
+            .iter()
+            .any(|i| i.id == "navigator.delete" && i.enabled)
+    };
+    assert!(!delete_in(&s, "23-24"), "its part has it");
+    assert!(delete_in(&s, "31-32"), "no part holds it");
+    let left = row(&s, "31-32").expect("the row");
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "devices", "keys": [left.key]}),
+    );
+    done(&mut s, "navigator.delete", json!({"kind": "devices"}));
+    done(&mut s, "preview.apply", json!({}));
+    assert!(row(&s, "31-32").is_none(), "taken away");
+    assert_eq!(found(&mut s, &tmp), Vec::<String>::new());
     s.shutdown();
 }

@@ -24,7 +24,7 @@ pub struct UsedPin {
 
 /// The pins of part copy `held` that a device of the project has something attached to: a wire or a tube, a potential,
 /// a medium, a bond or a channel; in the devices' and the functions' order. A contact left over prints pins of no piece
-/// ([`crate::left_over`]), and a piece is one function's ([`crate::formers`]).
+/// ([`ew_model::left_over`]), and a piece is one function's ([`crate::formers`]).
 pub fn used_pins(q: &Q, held: &LibCopy<Part>) -> Vec<UsedPin> {
     let ends = (q.connections().iter())
         .flat_map(|(_, c)| [&c.a, &c.b])
@@ -63,7 +63,7 @@ pub fn used_pins(q: &Q, held: &LibCopy<Part>) -> Vec<UsedPin> {
             let at: Vec<u16> = (attached.range((f, 0)..=(f, u16::MAX)))
                 .map(|(_, i)| *i)
                 .collect();
-            if at.is_empty() || crate::left_over(function) {
+            if at.is_empty() || ew_model::left_over(function) {
                 continue;
             }
             let uses = (device.parts.iter())

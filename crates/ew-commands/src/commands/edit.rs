@@ -27,7 +27,7 @@ pub const BULK_ABOVE: usize = 500;
 /// (FR-DEV-030), in **one** delete plan for all targets (`TxBuilder::delete_many`): the result does not
 /// depend on the order of the targets, a target that another target's cascade removes is planned once,
 /// and a target listed twice counts once. Deleting a representation leaves its function unplaced (an IP
-/// function goes with it); deleting a device removes its functions, their representations and
+/// function goes with it, and so does a contact its part has no piece for); deleting a device removes its functions, their representations and
 /// connections. A strip takes along its terminals that no symbol of their own draws, with their wires (a
 /// delete leaves them so); one with a terminal still drawn is refused in words, naming it and its page
 /// ([`strip_terminals`]). A target that does not exist at the start is `NotFound`; a forbid link (a referenced

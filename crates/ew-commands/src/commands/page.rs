@@ -347,7 +347,8 @@ impl Command for CreatePage {
 /// `page.delete`: removes pages with everything they own (FR-PAG-025, doc 06 §3.4).
 ///
 /// Each page is removed through the delete policies: its representations, connections and junctions
-/// cascade, and an interruption-point function goes with its representation. Devices stay, unplaced,
+/// cascade, and an interruption-point function goes with its representation, as does a contact its part has no
+/// piece for. Devices stay, unplaced,
 /// unless `delete_devices` is set: then every device the pages leave without a drawing ([`left_undrawn`])
 /// is removed too, with its functions and their remaining connections; a device that a record that stays
 /// still needs stays, and a notice says so. The open revision's notes on the deleted pages go in the same

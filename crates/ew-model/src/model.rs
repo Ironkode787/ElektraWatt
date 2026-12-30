@@ -7,12 +7,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use ew_ids::Id;
 use ew_schema::{
     Bond, Carrier, Channel, CommittedRoute, Conductor, Conflict, Connection, Device, DeviceLink, Enclosure,
-    ExchangeRecord, ExternalRef, ForeignId, Function, FunctionKind, ImportLineage, ImportRun, Junction, Kind,
-    KindRegistry, LayoutSpace, LibDocument, LogicalNet, MacroInstance, Medium, MediumDef, MountingSurface,
-    Page, PageItem, PhysicalNet, Placement, PlcConfigProject, PotentialDef, Project, Record, ReportBlock,
-    Representation, Revision, Section, StructureBox, StructureNode, SurfaceFeature, Waiver,
+    ExchangeRecord, ExternalRef, FnRole, ForeignId, Function, FunctionKind, ImportLineage, ImportRun,
+    Junction, Kind, KindRegistry, LayoutSpace, LibDocument, LogicalNet, MacroInstance, Medium, MediumDef,
+    MountingSurface, Page, PageItem, Part, PhysicalNet, Placement, PlcConfigProject, PotentialDef, Project,
+    Record, ReportBlock, Representation, Revision, Section, StructureBox, StructureNode, SurfaceFeature,
+    Waiver,
 };
 
 use crate::asset::Asset;
@@ -442,11 +444,12 @@ impl Model {
         /// with its reference cleared (or dropped, for a mandatory field), modifications first, then removals,
         /// each in key order.
         ///
-        /// Besides the link policies, the plan applies one ownership rule (doc 05 §2.2 row 32, EW-INV-013): an
-        /// interruption-point function is owned by its representation, so removing its last representation
-        /// removes the function as well, and with it the connections at its CPs (`connection.a`/`b` cascade)
-        /// and the definitions and bonds there (unlink, dropped). And a removed record's conflict record (the
-        /// conflict with its ID whose target is of its kind) is removed with it.
+        /// Besides the link policies, the plan applies one ownership rule: some functions are owned by their
+        /// representations, so removing the last one removes the function as well, and with it the connections at
+        /// its CPs (`connection.a`/`b` cascade) and the definitions and bonds there (unlink, dropped). These are
+        /// an interruption-point function (doc 05 §2.2 row 32, EW-INV-013) and a contact its part has no piece for
+        /// ([`part_lacks_contact`], not the device's main function; doc 07 §3.3.1 rule 5). And a removed record's
+        /// conflict record (the conflict with its ID whose target is of its kind) is removed with it.
         ///
         /// A referrer through a `forbid` link that the plan does not remove itself is
         /// [`ModelError::Referenced`]. The plan covers link policies only: other invariants (one main function
@@ -512,7 +515,7 @@ impl Model {
                         }
                     }
                 }
-                let orphans = self.orphaned_ip_functions(&deleted);
+                let orphans = self.orphaned_functions(&deleted);
                 if orphans.is_empty() {
                     break;
                 }
@@ -561,9 +564,9 @@ impl Model {
         }
     }
 
-    /// The interruption-point functions that a planned removal leaves without a representation: named by a
-    /// removed representation, not removed themselves, and every representation of theirs removed.
-    fn orphaned_ip_functions(&self, deleted: &BTreeSet<AnyKey>) -> BTreeSet<AnyKey> {
+    /// The functions owned by their representations ([`Model::delete_plan`]) that a planned removal leaves without
+    /// one: named by a removed representation, not removed themselves, and every representation of theirs removed.
+    fn orphaned_functions(&self, deleted: &BTreeSet<AnyKey>) -> BTreeSet<AnyKey> {
         let mut out = BTreeSet::new();
         let reps = deleted
             .range((Kind::Representation, ew_ids::Id::from_uuid(ew_ids::Uuid::nil()))..)
@@ -581,22 +584,45 @@ impl Model {
                 if deleted.contains(&fkey) || out.contains(&fkey) {
                     continue;
                 }
-                let is_ip = self
-                    .functions
-                    .get(f)
-                    .is_some_and(|f| matches!(f.kind, FunctionKind::Ip(_)));
+                let pieces =
+                    |p| (self.lib.parts.get(&p)).is_some_and(|c| !c.item.function_template.is_empty());
+                let owned = self.functions.get(f).is_some_and(|f| {
+                    let lacked = || {
+                        (f.device.and_then(|d| self.devices.get(&d)))
+                            .is_some_and(|d| part_lacks_contact(d, f, pieces))
+                    };
+                    matches!(f.kind, FunctionKind::Ip(_)) || f.role != FnRole::Main && lacked()
+                });
                 let all_reps_removed = self
                     .idx
                     .reps_by_function
                     .get(f)
                     .all(|r| deleted.contains(&(Kind::Representation, r.cast())));
-                if is_ip && all_reps_removed {
+                if owned && all_reps_removed {
                     out.insert(fkey);
                 }
             }
         }
         out
     }
+}
+
+/// Whether function `f` is a contact without a piece of its device's part: it names none and prints names the program
+/// gave (doc 07 §3.3.1 rule 5).
+#[must_use]
+pub fn left_over(f: &Function) -> bool {
+    f.template_entry.is_none() && f.cp_overrides.iter().any(|o| o.by_program)
+}
+
+/// Whether function `f` of `device` is a contact its part has no piece for, such as one kept from an earlier part:
+/// [`left_over`], and the part of its use (the device's own, or its added part) draws pieces, which `pieces` says of a
+/// part copy. A part without pieces says nothing of its contacts, and a device without a part neither.
+#[must_use]
+pub fn part_lacks_contact(device: &Device, f: &Function, pieces: impl Fn(Id<Part>) -> bool) -> bool {
+    let group = f
+        .added
+        .filter(|n| device.parts.iter().any(|u| u.added == Some(*n)));
+    left_over(f) && (device.parts.iter()).any(|u| u.added == group && pieces(u.part.copy))
 }
 
 /// The sort key of a record or library document of a kind without a table: doc 05 §3.3's line order.

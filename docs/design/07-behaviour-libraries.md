@@ -391,6 +391,10 @@ member and prints the same.
   pins, gives a function's pins other names of the part than it had before the step, or gives a contact that had no
   piece one, its marked names go and it prints the part's. A contact left without a piece keeps its names. One function
   answers it, `name_again`, once for each device the step changes, from the project before the step and after it.
+- **A contact its part has no piece for goes with its last symbol**, its wires with it: nothing can bring it back but
+  drawing it. One the part has stays, not drawn, and so does one of a device without a part or of a part without pieces.
+  `ew_model::part_lacks_contact` answers it, for every delete, for Check project and for the Delete that the Devices row
+  of such a contact without a symbol has.
 - **A part's names beat a number.** The functions are settled in turn: in use (drawn or wired) and named by the part,
   those that print what they did first; free and named by the part; in use with a number; free with a number; in each,
   the device's own part before the added ones. One that would print a name settled before it is numbered on

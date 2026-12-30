@@ -509,7 +509,7 @@ fn contacts_by_pins(
 /// contacts) are not.
 ///
 /// There too, where the counts say nothing, a contact its part has no piece for, such as one kept from an earlier part
-/// ([`ew_derive::left_over`]), is a finding: the lists name pins the part does not have. A part without pieces says
+/// ([`ew_derive::part_lacks_contact`]), is a finding: the lists name pins the part does not have. A part without pieces says
 /// nothing of its contacts, and a device without a part neither, and while a type is not known yet it may be the part
 /// that holds it. One finding per set of pins, discriminator `left:13,14`. Where the counts do not fit, the count
 /// finding alone says it.
@@ -573,16 +573,9 @@ impl Rule for ContactsExceedPart {
                 .arg("count", count)
                 .arg("pins", pins.join("-"))
             };
-            // Whether the part the contact stands on, its added part's or the device's own, says what its pieces are.
-            let has_pieces = |func: &Function| {
-                let group = func.added.filter(|n| d.parts.iter().any(|u| u.added == Some(*n)));
-                (d.parts.iter().filter(|u| u.added == group))
-                    .filter_map(|u| parts.get(u.part.copy))
-                    .any(|p| !p.item.function_template.is_empty())
-            };
             let doubled = (contacts_by_pins(q, device, |_| true).into_iter())
                 .filter(|(_, functions)| functions.len() > 1);
-            let kept = contacts_by_pins(q, device, |f| !waits && ew_derive::left_over(f) && has_pieces(f));
+            let kept = contacts_by_pins(q, device, |f| !waits && ew_derive::part_lacks_contact(q, f));
             return (doubled.map(|doubled| at_pins("pins", doubled)))
                 .chain(kept.into_iter().map(|left| at_pins("left", left)))
                 .collect();

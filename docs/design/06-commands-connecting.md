@@ -301,7 +301,8 @@ installed library's symbol by its key as well as by its address, before its firs
   move (§3.6): a cut removes nothing, and its paste onto another page shows the same card.
 - **Structure follows the page** unless the device has an explicit slot; moving the only representation of a device
   to a page of another location asks whether to keep the old location as an explicit slot (FR-PRJ-019).
-- **Deleting a representation** leaves its function unplaced; deleting a device follows the delete policies and
+- **Deleting a representation** leaves its function unplaced (a contact its part has no piece for goes
+  with its last one, [07](07-behaviour-libraries.md) §3.3.1); deleting a device follows the delete policies and
   previews every function, representation and connection removed (FR-DEV-030). Deleting a page lists its IPs and
   devices left unplaced (FR-PAG-025). Where the delete leaves devices without a drawing on any schematic page, the card
   of Delete in the Pages list names them and offers **Delete these devices too**, off by default. One function says which
@@ -317,7 +318,8 @@ installed library's symbol by its key as well as by its address, before its firs
   terminal is never deleted with its symbol, below); the toast says how many, with Remove them from the project (Remove it from the project for one) beside
   Undo, one `edit.delete` of those terminals and of a strip it leaves with no terminal and no segment. A cable it leaves
   connecting nothing is named and offered the same way ([08](08-numbering-terminals-cables.md) §7.8). The Devices
-  tree's menu of a device or a strip has Delete (`navigator.delete`). Cut removes nothing (§3.6).
+  tree's menu of a device or a strip has Delete (`navigator.delete`), and so has that of a contact no page draws that
+  its part does not have. Cut removes nothing (§3.6).
 - **Delete removes an orphaned device.** Deleting a device's last representation deletes the device in the same `edit.delete` step, so one undo restores the device, its part use and the
   representation. "Last" means every representation of every function of the device is among the deleted ones,
   panel-front and contact-image representations included (a function no representation draws, such as a part's other

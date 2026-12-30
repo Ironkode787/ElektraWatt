@@ -604,7 +604,7 @@ struct Printed {
     f: Id<Function>,
     /// Never numbered: the main function, a port, what is no contact or box, and a contact left without a piece.
     fixed: bool,
-    /// Left without a piece ([`ew_derive::left_over`]).
+    /// Left without a piece ([`ew_model::left_over`]).
     kept: bool,
     /// The group of part uses it belongs to, and the copy whose piece it has.
     group: Option<u16>,
@@ -778,10 +778,10 @@ fn redone_names(
             let (Some(was), Some(is)) = (base.functions().get(f), now.functions().get(f)) else {
                 continue;
             };
-            if was.device != Some(dev.id) || given(was).is_empty() || ew_derive::left_over(is) {
+            if was.device != Some(dev.id) || given(was).is_empty() || ew_model::left_over(is) {
                 continue;
             }
-            if ew_derive::left_over(was) || part_names(base, f) != part_names(&now, f) {
+            if ew_model::left_over(was) || part_names(base, f) != part_names(&now, f) {
                 redone.push(f);
                 if given(is).is_subset(&given(was)) {
                     drop.push(f);
@@ -841,7 +841,7 @@ fn printed_names(
             let names: Vec<String> = names.into_iter().map(|(_, n)| n).collect();
             let typed: Vec<String> = typed.into_iter().map(|(_, n)| n).collect();
             let all = names.iter().chain(&typed).cloned().collect();
-            let kept = ew_derive::left_over(&x);
+            let kept = ew_model::left_over(&x);
             Printed {
                 f,
                 fixed: x.role == FnRole::Main
@@ -1174,9 +1174,9 @@ fn follow_device(
         if !bare && tx.box_settled(f) {
             // An earlier pass dealt with it. Where it went, a new function may stand under its ID since.
             let now = tx.get::<Function>(f);
-            let new_one = n.is_none() && now.as_ref().is_some_and(|x| !ew_derive::left_over(x));
+            let new_one = n.is_none() && now.as_ref().is_some_and(|x| !ew_model::left_over(x));
             if !new_one {
-                let kept = now.as_ref().is_some_and(|x| ew_derive::left_over(x));
+                let kept = now.as_ref().is_some_and(|x| ew_model::left_over(x));
                 out.had.insert(f, if kept { None } else { n });
             }
             continue;

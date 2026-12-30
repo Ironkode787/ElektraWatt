@@ -220,7 +220,7 @@ pub fn formers(q: &Q, device: Id<ew_schema::Device>, group: Option<u16>, copy: I
             its == group
                 && matches!(func.kind, FunctionKind::Normal | FunctionKind::BlackBox)
                 && func.bus_port.is_none()
-                && !left_over(func)
+                && !ew_model::left_over(func)
         })
         .filter_map(|(f, func)| {
             let names = |t: &ew_schema::TemplateFn| {
@@ -255,10 +255,11 @@ pub fn formers(q: &Q, device: Id<ew_schema::Device>, group: Option<u16>, copy: I
         .collect()
 }
 
-/// Whether function `f` is a contact without a piece of its device's part: it names none and prints names the program
-/// gave (doc 07 §3.3.1 rule 5).
-pub fn left_over(f: &Function) -> bool {
-    f.template_entry.is_none() && f.cp_overrides.iter().any(|o| o.by_program)
+/// [`ew_model::part_lacks_contact`] for function `f` of `q`'s project.
+pub fn part_lacks_contact(q: &Q, f: &Function) -> bool {
+    let parts = q.parts();
+    let pieces = |p| parts.get(p).is_some_and(|p| !p.item.function_template.is_empty());
+    (f.device.and_then(|d| q.devices().get(d))).is_some_and(|d| ew_model::part_lacks_contact(d, f, pieces))
 }
 
 /// Where each point of the former `f` stands in piece `n` of `new`, by the names it goes by ([`pin_names`]): a name
