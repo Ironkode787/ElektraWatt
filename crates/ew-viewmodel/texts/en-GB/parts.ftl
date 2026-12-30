@@ -684,6 +684,7 @@ parts-set-repeats-many = { $p0 } parts repeat a part read before: { $p1 }. Each 
 parts-set-changed-many = { $p0 } parts change { $p1 }: { $p2 }.
 parts-set-documents-many = { $p0 } parts bring { $p1 } documents.
 parts-set-files-hold = { $p0 } files hold { $p1 } parts.
+parts-set-files-of-hold = { $p0 } of the { $p1 } files hold { $p2 } parts.
 parts-set-holds-for = This holds for { $p0 } parts: { $p1 }.
 parts-set-holds-for-files = This holds for { $p0 } files: { $p1 }.
 parts-set-and-more = { $p0 } and { $p1 } more

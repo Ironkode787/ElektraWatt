@@ -102,6 +102,7 @@ pub fn what_was_read(shown: &ImportSet) -> Vec<ReadLine> {
             .chain(rows)
             .chain(rest.into_iter().map(of_file))
             .collect(),
+        set.and_then(PartsSet::file_count),
     )
 }
 
@@ -249,7 +250,7 @@ fn of_file(f: &FileLine) -> Sentence {
 
 /// The lines of `said`: what two or more rows or files say alike once, with how many and which; the rest, what one row
 /// says in one line; in the order a person needs to see them.
-fn said_once(said: Vec<Sentence>) -> Vec<ReadLine> {
+fn said_once(said: Vec<Sentence>, chosen: Option<usize>) -> Vec<ReadLine> {
     let of = |i: usize| (said[i].row, said[i].name.as_str());
     let mut alike: BTreeMap<(Kind, &str), Vec<usize>> = BTreeMap::new();
     for (i, s) in said.iter().enumerate() {
@@ -259,20 +260,25 @@ fn said_once(said: Vec<Sentence>) -> Vec<ReadLine> {
     }
     alike.retain(|_, is| is.iter().any(|&i| of(i) != of(is[0])));
     let once: BTreeSet<usize> = alike.values().flatten().copied().collect();
-    let line = |is: &[usize], words: fn(&[&Sentence]) -> String| {
+    let line = |is: &[usize], many: bool| {
         let these: Vec<&Sentence> = is.iter().map(|&i| &said[i]).collect();
         let rank = these.iter().map(|s| s.rank).min().unwrap_or(Rank::Routine);
-        (rank, is[0], words(&these))
+        let text = if many {
+            for_several(&these, chosen)
+        } else {
+            one_line(&these)
+        };
+        (rank, is[0], text)
     };
-    let mut lines: Vec<(Rank, usize, String)> = (alike.values()).map(|is| line(is, for_several)).collect();
+    let mut lines: Vec<(Rank, usize, String)> = (alike.values()).map(|is| line(is, true)).collect();
     let mut rows: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
     for (i, s) in said.iter().enumerate().filter(|(i, _)| !once.contains(i)) {
         match s.row {
             Some(row) => rows.entry(row).or_default().push(i),
-            None => lines.push(line(&[i], one_line)),
+            None => lines.push(line(&[i], false)),
         }
     }
-    lines.extend(rows.values().map(|is| line(is, one_line)));
+    lines.extend(rows.values().map(|is| line(is, false)));
     lines.sort_by_key(|(rank, at, _)| (*rank, *at));
     (lines.into_iter())
         .map(|(rank, _, text)| ReadLine {
@@ -309,7 +315,7 @@ fn one_line(said: &[&Sentence]) -> String {
 }
 
 /// What several rows or files say alike, once: how many and which, at most [`NAMED`] of them by name.
-fn for_several(said: &[&Sentence]) -> String {
+fn for_several(said: &[&Sentence], chosen: Option<usize>) -> String {
     let mut seen = BTreeSet::new();
     let names: Vec<&str> = (said.iter())
         .filter(|s| seen.insert((s.row, s.name.as_str())))
@@ -331,7 +337,10 @@ fn for_several(said: &[&Sentence]) -> String {
         Kind::Lacks => holds(key!("parts-set-lacks-many")),
         Kind::Changed => strings::format(key!("parts-set-changed-many"), &[&n, &first.words, &list]),
         Kind::Documents => strings::format(key!("parts-set-documents-many"), &[&n, &total]),
-        Kind::Holds => strings::format(key!("parts-set-files-hold"), &[&n, &total]),
+        Kind::Holds => match chosen.filter(|&c| c > names.len()) {
+            Some(c) => strings::format(key!("parts-set-files-of-hold"), &[&n, &c.to_string(), &total]),
+            None => strings::format(key!("parts-set-files-hold"), &[&n, &total]),
+        },
         Kind::Refused => format!(
             "{} {}",
             whole(&one_line(&[first])),

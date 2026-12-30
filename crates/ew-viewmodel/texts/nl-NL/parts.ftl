@@ -665,6 +665,7 @@ parts-set-repeats-many = { $p0 } artikelen herhalen een eerder gelezen artikel: 
 parts-set-changed-many = { $p0 } artikelen wijzigen { $p1 }: { $p2 }.
 parts-set-documents-many = { $p0 } artikelen brengen { $p1 } documenten mee.
 parts-set-files-hold = { $p0 } bestanden bevatten { $p1 } artikelen.
+parts-set-files-of-hold = { $p0 } van de { $p1 } bestanden bevatten { $p2 } artikelen.
 parts-set-holds-for = Dit geldt voor { $p0 } artikelen: { $p1 }.
 parts-set-holds-for-files = Dit geldt voor { $p0 } bestanden: { $p1 }.
 parts-set-and-more = { $p0 } en nog { $p1 }
