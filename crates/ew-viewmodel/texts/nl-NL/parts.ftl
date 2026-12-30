@@ -499,6 +499,7 @@ reader-fit-width = Paginabreedte
 reader-zoom-in = Groter
 reader-zoom-out = Kleiner
 reader-zoom-most = Groter kan deze pagina niet worden getoond.
+reader-zoom-least = Kleiner kan deze pagina niet worden getoond.
 reader-page = Pagina
 reader-page-of = van { $p0 }
 reader-page-unreadable = Deze pagina kan niet worden getoond. Open het document in een ander programma.

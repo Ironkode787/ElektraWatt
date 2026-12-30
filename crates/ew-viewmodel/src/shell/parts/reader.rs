@@ -117,6 +117,8 @@ pub struct Reader {
     pub percent: u16,
     /// The largest per cent the page on top can be drawn at, where + stops.
     pub most: u16,
+    /// The smallest per cent, where − stops: the first step, or less where a whole page needs less.
+    pub least: u16,
     /// The window's largest texture, which no page's picture may be larger than.
     max_side: usize,
     /// The number of the last ask to scroll to a page, and the page.
@@ -249,6 +251,8 @@ pub struct Seen {
     pub percent: u16,
     /// The largest per cent the page on top can be drawn at.
     pub most: u16,
+    /// The per cent at which the page on top is whole in the reader.
+    pub whole: u16,
     /// The window's largest texture, in pixels a side.
     pub max_side: usize,
     /// The pages on screen, and the width in pixels each is to be drawn at, in the order they are needed.
@@ -281,6 +285,7 @@ impl Area<State> {
             page: 0,
             percent: 100,
             most: STEPS[STEPS.len() - 1],
+            least: STEPS[0],
             // Told by the window before the first page is drawn.
             max_side: 0,
             jump: (0, 0),
@@ -333,6 +338,7 @@ impl Area<State> {
         reader.page = seen.page;
         reader.percent = seen.percent;
         reader.most = seen.most.min(STEPS[STEPS.len() - 1]);
+        reader.least = seen.whole.min(STEPS[0]);
         reader.max_side = seen.max_side;
         reader.wanted = seen.wanted;
         self.run_reader(false);
@@ -371,7 +377,8 @@ impl Area<State> {
     }
 
     /// `document.zoom {percent?, to?}`: the pages at `percent` of their size on paper, a step larger (`in`) or smaller
-    /// (`out`), as wide as the reader (`width`) or a whole page (`page`).
+    /// (`out`), as wide as the reader (`width`) or a whole page (`page`). No smaller than the first step, or than a whole
+    /// page where that is less.
     pub(crate) fn act_document_zoom(&mut self, p: &Map<String, Value>) -> Outcome {
         let percent = match crate::shell::bulk::uint_param(p, "percent") {
             Ok(percent) => percent,
@@ -384,9 +391,9 @@ impl Area<State> {
         let Some(reader) = self.state_mut().reader.as_deref_mut() else {
             return Outcome::refused(key!("reason-no-document"));
         };
-        let (first, last) = (STEPS[0], STEPS[STEPS.len() - 1]);
+        let (least, last) = (reader.least, STEPS[STEPS.len() - 1]);
         reader.zoom = match (percent, to) {
-            (Some(n), None) => Zoom::Percent(u16::try_from(n).unwrap_or(last).clamp(first, last)),
+            (Some(n), None) => Zoom::Percent(u16::try_from(n).unwrap_or(last).clamp(least, last)),
             (None, Some("width")) => Zoom::Width,
             (None, Some("page")) => Zoom::Page,
             (None, Some("in")) => {
@@ -396,16 +403,11 @@ impl Area<State> {
                 Zoom::Percent(STEPS.into_iter().find(|s| *s > reader.percent).unwrap_or(last))
             }
             (None, Some("out")) => {
-                if reader.percent <= first {
+                if reader.percent <= least {
                     return Outcome::Done;
                 }
-                Zoom::Percent(
-                    STEPS
-                        .into_iter()
-                        .rev()
-                        .find(|s| *s < reader.percent)
-                        .unwrap_or(first),
-                )
+                let step = STEPS.into_iter().rev().find(|s| *s < reader.percent);
+                Zoom::Percent(step.map_or(least, |s| s.max(least)))
             }
             _ => return failed(key!("error-bad-param"), &["to"]),
         };

@@ -199,6 +199,177 @@ fn a_picture_larger_than_the_renderer_takes_is_drawn_within_it() {
     h.state_mut().shell_mut().shutdown();
 }
 
+/// The frames a zoom or a page turned to takes: the page drawn again, and what the window then shows.
+fn after(h: &mut Harness<'_, App>) {
+    wait_jobs_and_settle(h);
+    wait_jobs_and_settle(h);
+}
+
+/// The page the reader says it is on (0-based).
+fn on_page(h: &Harness<'_, App>) -> Option<usize> {
+    h.state().shell().reader().map(|r| r.page)
+}
+
+/// The white sheets painted in the reader, beside the part's sheet, from the top one down.
+fn sheets(h: &Harness<'_, App>) -> Vec<egui::Rect> {
+    let left = h
+        .get_by_role_and_label(egui::Role::Group, "Part sheet")
+        .rect()
+        .right();
+    let mut out: Vec<egui::Rect> = (crate::support::shapes(h).into_iter())
+        .filter_map(|(shape, clip)| match shape {
+            egui::Shape::Rect(r)
+                if r.fill == egui::Color32::WHITE && r.rect.height() > 100.0 && clip.left() >= left - 1.0 =>
+            {
+                Some(r.rect)
+            }
+            _ => None,
+        })
+        .collect();
+    out.sort_by(|a, b| a.top().total_cmp(&b.top()));
+    out
+}
+
+#[test]
+fn a_zoom_from_the_strip_keeps_the_page_in_view() {
+    let tmp = Tmp::new();
+    let mut h = reading(&tmp, "four.pdf", &ew_testdir::blank_pdf(4), 1.0);
+    dispatch(&mut h, "document.page", json!({"page": 4}));
+    after(&mut h);
+    assert_eq!(on_page(&h), Some(3));
+    let top = sheets(&h)[0].top();
+    // The last page stays at the top, whichever way it is zoomed.
+    for button in ["Larger", "Smaller", "Fit width", "Whole page", "Fit width"] {
+        h.get_by_role_and_label(egui::Role::Button, button).click();
+        after(&mut h);
+        assert_eq!(on_page(&h), Some(3), "after {button}");
+        let sheet = sheets(&h)[0];
+        assert!((sheet.top() - top).abs() < 2.0, "{button}: {sheet:?} against {top}");
+    }
+    // A page smaller than the reader leaves room over the last one, which stays the page on: and comes back to the top.
+    dispatch(&mut h, "document.zoom", json!({"percent": 67}));
+    after(&mut h);
+    assert_eq!(on_page(&h), Some(3), "at 67 per cent");
+    h.get_by_role_and_label(egui::Role::Button, "Fit width").click();
+    after(&mut h);
+    assert_eq!(on_page(&h), Some(3));
+    assert!((sheets(&h)[0].top() - top).abs() < 2.0);
+    // Halfway down a page, the same place of the page stays at the top.
+    dispatch(&mut h, "document.page", json!({"page": 2}));
+    after(&mut h);
+    let reader = sheets(&h)[0];
+    h.hover_at(egui::pos2(reader.center().x, 600.0));
+    h.event(egui::Event::MouseWheel {
+        unit: MouseWheelUnit::Point,
+        delta: Vec2::new(0.0, -600.0),
+        phase: TouchPhase::Move,
+        source: MouseWheelSource::Wheel,
+        modifiers: Modifiers::NONE,
+    });
+    for _ in 0..40 {
+        h.step();
+    }
+    after(&mut h);
+    let down = |sheet: egui::Rect| (top - sheet.top()) / sheet.height();
+    let before = down(sheets(&h)[0]);
+    assert!(before > 0.2 && on_page(&h) == Some(1), "{before}");
+    h.get_by_role_and_label(egui::Role::Button, "Larger").click();
+    after(&mut h);
+    let larger = down(sheets(&h)[0]);
+    assert!((larger - before).abs() < 0.01, "{larger} against {before}");
+    assert_eq!(on_page(&h), Some(1));
+    h.state_mut().shell_mut().shutdown();
+}
+
+#[test]
+fn a_zoomed_page_is_dragged_sideways_and_up_and_down() {
+    let tmp = Tmp::new();
+    let mut h = reading(&tmp, "a4.pdf", &ew_testdir::blank_pdf(2), 1.0);
+    at_200(&mut h);
+    let before = sheets(&h)[0];
+    let from = egui::pos2(1400.0, 700.0);
+    let to = from - Vec2::new(100.0, 300.0);
+    h.event(egui::Event::PointerMoved(from));
+    h.step();
+    let button = |pos, pressed| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    h.event(button(from, true));
+    h.step();
+    for k in 1..=10u8 {
+        h.event(egui::Event::PointerMoved(from + (to - from) * (f32::from(k) / 10.0)));
+        h.step();
+    }
+    h.event(button(to, false));
+    h.step();
+    after(&mut h);
+    let dragged = sheets(&h)[0];
+    assert!(before.left() - dragged.left() > 60.0, "{before:?} to {dragged:?}");
+    assert!(before.top() - dragged.top() > 200.0, "{before:?} to {dragged:?}");
+    h.state_mut().shell_mut().shutdown();
+}
+
+/// Ctrl+wheel over the reader: `notches` of the wheel up (negative: down).
+fn ctrl_wheel(h: &mut Harness<'_, App>, notches: f32) {
+    h.hover_at(egui::pos2(1400.0, 500.0));
+    h.event(egui::Event::MouseWheel {
+        unit: MouseWheelUnit::Line,
+        delta: Vec2::new(0.0, notches),
+        phase: TouchPhase::Move,
+        source: MouseWheelSource::Wheel,
+        modifiers: Modifiers::COMMAND,
+    });
+    // egui spreads a turn of the wheel over several frames.
+    for _ in 0..60 {
+        h.step();
+    }
+    after(h);
+}
+
+/// Whether the reader's − is greyed.
+fn no_smaller(h: &Harness<'_, App>) -> bool {
+    h.get_by_role_and_label(egui::Role::Button, "Smaller")
+        .accesskit_node()
+        .is_disabled()
+}
+
+#[test]
+fn ctrl_wheel_moves_between_the_smallest_and_the_largest_zoom_without_a_jump() {
+    let tmp = Tmp::new();
+    // A page so tall that Whole page is far under 25 per cent, and the largest it is drawn is under 25 too.
+    let mut h = reading(&tmp, "tall.pdf", &ew_testdir::sized_pdf(1, (100, 8000)), 1.0);
+    let largest = shown(&h).0;
+    assert!(largest < 25 && !no_smaller(&h), "{largest}");
+    h.get_by_role_and_label(egui::Role::Button, "Smaller").click();
+    after(&mut h);
+    let smallest = shown(&h).0;
+    assert!(smallest < largest && no_smaller(&h), "{smallest} against {largest}");
+    ctrl_wheel(&mut h, 1.0);
+    let one = shown(&h).0;
+    assert!(one > smallest && one < largest, "{one}: {smallest} to {largest}");
+    ctrl_wheel(&mut h, -10.0);
+    assert_eq!(shown(&h).0, smallest);
+    ctrl_wheel(&mut h, 10.0);
+    assert_eq!(shown(&h).0, largest);
+    ctrl_wheel(&mut h, -1.0);
+    let down = shown(&h).0;
+    assert!(down > smallest && down < largest, "{down}: {smallest} to {largest}");
+    h.state_mut().shell_mut().shutdown();
+}
+
+#[test]
+fn the_smallest_zoom_of_a_usual_page_is_25_per_cent() {
+    let tmp = Tmp::new();
+    let mut h = reading(&tmp, "a4.pdf", &ew_testdir::blank_pdf(1), 1.0);
+    ctrl_wheel(&mut h, -30.0);
+    assert_eq!(shown(&h).0, 25);
+    assert!(no_smaller(&h));
+    h.state_mut().shell_mut().shutdown();
+}
+
 /// Typing a page number and pressing Enter in the same frame jumps to that page instead of reading the previous
 /// frame's buffered text.
 #[test]

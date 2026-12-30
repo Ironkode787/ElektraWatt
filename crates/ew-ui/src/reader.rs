@@ -3,8 +3,10 @@
 
 //! The reader (doc 07 §5.15): the strip over the open document (its title, kind, page, zoom, Open in another program and
 //! close) and its pages in one column on the canvas's surround. A page not drawn yet is an empty white sheet; the
-//! wheel scrolls, Ctrl+wheel zooms at the pointer, a page wider than the reader drags sideways.
+//! wheel scrolls, Ctrl+wheel zooms at the pointer, a page wider than the reader drags sideways. A zoom from the strip
+//! keeps the page the view is on in view.
 
+use egui::scroll_area::ScrollSource;
 use egui::{Align, Color32, Layout, Pos2, Rect, RichText, ScrollArea, Sense, Ui, Vec2, pos2, vec2};
 use ew_viewmodel::ew_api::{PagePixels, page_is_drawn, page_pixels};
 use ew_viewmodel::shell::ShellModel;
@@ -39,8 +41,15 @@ pub(crate) struct ReaderView {
     opening: u64,
     textures: Vec<((usize, u32), egui::TextureHandle)>,
     offset: Vec2,
-    /// Where to scroll in the next frame: a page turned to, or a zoom at the pointer.
-    scroll: Option<Vec2>,
+    /// The page the view is on, which a zoom keeps in view: the one at its top where the person scrolled to, else the
+    /// one turned to.
+    page: usize,
+    /// The room and the pages' places of the last frame's column.
+    laid: (Vec2, Vec<Rect>),
+    /// Where in the view the pointer was as Ctrl+wheel zoomed: the next column keeps the point under it there.
+    pointer: Option<Vec2>,
+    /// The zoom Ctrl+wheel has reached, in per cent with its fraction.
+    wheel: f32,
     /// The last ask to scroll that was done.
     jumped: u64,
     /// What was last told the shell.
@@ -185,7 +194,8 @@ impl ReaderView {
         }
         ui.label(RichText::new(format!("{} %", reader.percent)).color(t.text_secondary.color32()));
         let smaller = strings::text(key!("reader-zoom-out"));
-        if components::icon_button(ui, IconId::zoom_out, smaller).clicked() {
+        let smallest = (reader.percent <= reader.least).then(|| strings::text(key!("reader-zoom-least")));
+        if components::icon_toggle(ui, IconId::zoom_out, smaller, smallest, None).clicked() {
             events.push(Event::Action("document.zoom", json!({ "to": "out" })));
         }
         if let Some(count) = reader.count() {
@@ -266,21 +276,32 @@ impl ReaderView {
             max_side: ui.input(|i| i.max_texture_side),
         };
         let (sheets, content) = column(reader.zoom, sizes, room, screen);
+        let places: Vec<Rect> = sheets.iter().map(|s| s.at).collect();
+        let pointer = self.pointer.take();
+        let mut to = None;
         if reader.jump.0 != self.jumped {
             self.jumped = reader.jump.0;
             if let Some(sheet) = sheets.get(reader.jump.1) {
-                self.scroll = Some(vec2(self.offset.x, sheet.at.top() - GAP));
+                self.page = reader.jump.1;
+                to = Some(vec2(self.offset.x, sheet.at.top() - GAP));
             }
+        } else if !self.laid.1.is_empty() && (self.laid.0 != room || self.laid.1 != places) {
+            to = Some(self.kept(&places, room, pointer));
         }
+        self.laid = (room, places);
         self.zoom_at_pointer(ui, reader, area, events);
         components::visible_scroll_bars(ui, t, 0.0);
+        // A drag stops at the page's edge. egui's rubber band would also spring an offset set for a larger page back
+        // towards the end of the smaller one.
+        ui.spacing_mut().scroll.kinetic.rubber_band = false;
         let mut scroll = ScrollArea::both()
             .id_salt(("reader", reader.opening))
+            .scroll_source(ScrollSource::ALL)
             .auto_shrink([false, false]);
-        if let Some(to) = self.scroll.take() {
+        if let Some(to) = to {
             scroll = scroll.scroll_offset(to.max(Vec2::ZERO));
         }
-        let mut seen: Option<Seen> = None;
+        let mut shown = (0, Vec::new());
         let output = scroll.show_viewport(ui, |ui, view| {
             let (column, _) = ui.allocate_exact_size(content, Sense::hover());
             let origin: Pos2 = column.min;
@@ -310,48 +331,84 @@ impl ReaderView {
                     }
                 }
             }
-            let percent = sheets.get(first).map_or(100.0, |s| s.percent);
-            let most = sizes.get(first).map_or(percent, |&s| {
-                let (w, h) = shape(s);
-                per_cent(page_pixels((w, h), u32::MAX, screen.max_side).0, w, screen)
-            });
-            let whole = |p: f32| p.round().clamp(1.0, 9999.0) as u16;
-            seen = Some(Seen {
-                page: first,
-                percent: whole(percent),
-                most: whole(most),
-                max_side: screen.max_side,
-                wanted,
-            });
+            shown = (first, wanted);
         });
-        self.offset = output.state.clamped_offset();
+        let (first, wanted) = shown;
+        let offset = output.state.clamped_offset();
+        // Scrolled by the person, or zoomed at the pointer: the view is on the page at its top. A page turned to, or
+        // kept through a zoom from the strip, stays the one even where the column ends before it reaches the top.
+        if pointer.is_some() || (to.is_none() && offset != self.offset) {
+            self.page = first;
+        }
+        self.offset = offset;
         self.textures
             .retain(|((page, width), _)| reader.drawn(*page, *width).is_some_and(|d| d.width == *width));
-        if let Some(seen) = seen
-            && self.told.as_ref() != Some(&seen)
-        {
+        let (percent, most, whole) = sizes.get(self.page).map_or((100.0, 100.0, 100.0), |&size| {
+            let (w, h) = shape(size);
+            let at = |pixels: u32| per_cent(pixels, w, screen);
+            (
+                sheets[self.page].percent,
+                at(page_pixels((w, h), u32::MAX, screen.max_side).0),
+                at(shown_pixels(Zoom::Page, size, room, screen).0),
+            )
+        });
+        let number = |p: f32| p.round().clamp(1.0, 9999.0) as u16;
+        let seen = Seen {
+            page: self.page,
+            percent: number(percent),
+            most: number(most),
+            whole: number(whole),
+            max_side: screen.max_side,
+            wanted,
+        };
+        if self.told.as_ref() != Some(&seen) {
             self.told = Some(seen.clone());
             events.push(Event::Reader(seen));
         }
     }
 
-    /// Ctrl+wheel over the pages: larger or smaller, the point under the pointer staying there.
+    /// Where the column with its pages at `places` scrolls to, so that what was in view stays: the point under `pointer`
+    /// under it; else the page the view is on, as far down it as before, and from its top where all of it fits.
+    fn kept(&self, places: &[Rect], room: Vec2, pointer: Option<Vec2>) -> Vec2 {
+        let at = pointer.unwrap_or(vec2(room.x / 2.0, GAP));
+        let before = self.offset + at;
+        let page = match pointer {
+            Some(_) => (self.laid.1.partition_point(|p| p.bottom() < before.y))
+                .min(self.laid.1.len().saturating_sub(1)),
+            None => self.page,
+        };
+        let (Some(from), Some(to)) = (self.laid.1.get(page), places.get(page)) else {
+            return self.offset;
+        };
+        let mut into = (before - from.min.to_vec2()) / from.size();
+        if pointer.is_none() {
+            let fits = to.height() + 2.0 * GAP <= room.y + 1.0;
+            into.y = if fits { 0.0 } else { into.y.max(0.0) };
+        }
+        to.min.to_vec2() + into * to.size() - at
+    }
+
+    /// Ctrl+wheel over the pages: larger or smaller, from the smallest zoom to the largest, the point under the pointer
+    /// staying there.
     fn zoom_at_pointer(&mut self, ui: &mut Ui, reader: &Reader, area: Rect, events: &mut Vec<Event>) {
         let (by, pointer) = ui.input(|i| (i.zoom_delta(), i.pointer.hover_pos()));
         let Some(pointer) = pointer.filter(|p| area.contains(*p) && by != 1.0) else {
             return;
         };
-        let from = f32::from(reader.percent.max(1));
-        let to = (from * by)
-            .round()
-            .clamp(from.min(25.0), 400.0)
+        // egui gives a turn of the wheel in parts: what no whole per cent shows yet is kept for the next one.
+        let mut from = f32::from(reader.percent);
+        if self.wheel.round() == from {
+            from = self.wheel;
+        }
+        self.wheel = (from * by)
+            .max(f32::from(reader.least))
             .min(f32::from(reader.most));
-        if (to - from).abs() < 1.0 {
+        let to = self.wheel.round() as u16;
+        if to == reader.percent {
             return;
         }
-        events.push(Event::Action("document.zoom", json!({ "percent": to as u64 })));
-        let rel = pointer - area.min;
-        self.scroll = Some((self.offset + rel) * (to / from) - rel);
+        events.push(Event::Action("document.zoom", json!({ "percent": to })));
+        self.pointer = Some(pointer - area.min);
     }
 
     /// The picture `pixels` of a page over `at`; the page's sentence for one the window has no texture for, which egui

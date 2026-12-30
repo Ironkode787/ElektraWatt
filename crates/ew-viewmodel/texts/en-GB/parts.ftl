@@ -515,6 +515,7 @@ reader-fit-width = Fit width
 reader-zoom-in = Larger
 reader-zoom-out = Smaller
 reader-zoom-most = This page cannot be shown any larger.
+reader-zoom-least = This page cannot be shown any smaller.
 reader-page = Page
 reader-page-of = of { $p0 }
 reader-page-unreadable = This page cannot be shown. Open the document in another program.
