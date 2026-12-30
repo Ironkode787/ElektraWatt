@@ -1839,27 +1839,19 @@ impl Session {
                 return Err(PartDraftError::Field(said("part", line.clone())));
             }
         }
-        // The symbols that draw the devices that use it anew, where it draws otherwise now.
+        // The symbols that draw the devices that use it anew, where it draws otherwise now, and any piece definition
+        // the project does not hold yet so a device's function can be made on it.
         let mut copies = copies;
         let users: Vec<Uuid> = (self.query().devices().iter())
             .filter(|(_, d)| d.parts.iter().any(|u| u.part.copy.as_uuid() == draft.copy))
             .map(|(id, _)| id.as_uuid())
             .collect();
-        copies.extend(
-            (self.drawing_docs(&part, Some(draft.copy), &users).iter())
-                .filter_map(|d| serde_json::to_value(d).ok()),
-        );
-        // A piece of a kind the project holds no definition of comes with it: a device's function is made on it.
-        for r in part.function_template.iter().map(|t| &t.fndef) {
-            let held = ew_ids::v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
-            if !self.query().fndefs().contains(held)
-                && let Ok(docs) = self.closure_docs(std::slice::from_ref(r))
-            {
-                for d in docs.iter().filter_map(|d| serde_json::to_value(d).ok()) {
-                    if !copies.contains(&d) {
-                        copies.push(d);
-                    }
-                }
+        for d in (self.drawing_docs(&part, Some(draft.copy), &users).into_iter())
+            .chain(self.function_docs(&part))
+            .filter_map(|d| serde_json::to_value(d).ok())
+        {
+            if !copies.contains(&d) {
+                copies.push(d);
             }
         }
         let cmd = EditPartCopy {

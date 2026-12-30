@@ -2042,3 +2042,38 @@ fn a_name_without_the_mark_is_a_persons() {
         strs(&[&["13", "14"], &["23", "24"], &["A1", "A2"]])
     );
 }
+
+/// Saving a project-only part that adds a contact kind the project does not hold yet embeds its function definition and
+/// offers the new contact as free on the device.
+#[test]
+fn saving_a_project_part_embeds_a_new_pieces_function_definition() {
+    let (mut s, k) = drawn();
+    let has_nc = |s: &Session| {
+        (s.query().fndefs().iter())
+            .any(|(_, c)| c.item.meta.key.as_ref().map(|key| key.as_str()) == Some(NC))
+    };
+    assert!(!has_nc(&s), "NC definition not in project yet");
+    relay_part(&mut s, "K-NO", &[(NO, &["13", "14"])]);
+    choose(&mut s, k, "K-NO");
+    assert!(!has_nc(&s), "choosing K-NO does not load NC");
+    let mut d = s.part_draft(part_copy(&s, "K-NO")).expect("its sheet");
+    let i = d.pieces.len();
+    d.add_piece();
+    s.set_draft_field(&mut d, &format!("pieces[{i}].what"), NC)
+        .expect("NC kind");
+    s.set_draft_field(&mut d, &format!("pieces[{i}].pins[0]"), "21")
+        .expect("pin 21");
+    s.set_draft_field(&mut d, &format!("pieces[{i}].pins[1]"), "22")
+        .expect("pin 22");
+    let plan = s.part_edit_plan(&d).expect("save plan");
+    run(&mut s, &plan.command);
+    assert!(has_nc(&s), "Save embedded the NC FnDef");
+    let free: Vec<Vec<String>> = (functions(&s, k).into_iter())
+        .filter(|f| !f.2)
+        .map(|f| f.1)
+        .collect();
+    assert!(
+        free.iter().any(|pins| pins == &["21", "22"]),
+        "free contacts after Save: {free:?}"
+    );
+}
