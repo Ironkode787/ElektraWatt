@@ -37,8 +37,8 @@ use crate::shell::{Dialog, EplanStep, Outcome, Prompt, failed, flag, string_para
 use crate::strings;
 use crate::{count_key, key};
 
-/// Why a row of the set makes no part, in words (the end of the sentence that names the row).
-fn set_refusal_words(why: &SetRefusal) -> String {
+/// Why a row of `set` makes no part, in words (the end of the sentence that names the row).
+pub(super) fn set_refusal_words(set: &PartsSet, why: &SetRefusal) -> String {
     use ew_api::catalog::RowRefusal as R;
     match why {
         SetRefusal::Read(r) => match r {
@@ -50,7 +50,11 @@ fn set_refusal_words(why: &SetRefusal) -> String {
             }
             R::MakerWithoutLetters(t) => strings::format(key!("parts-set-maker-letters"), &[t]),
             R::NumberWithoutLetters(t) => strings::format(key!("parts-set-number-letters"), &[t]),
-            R::Repeats { line } => strings::format(key!("parts-set-repeats-other"), &[&line.to_string()]),
+            // Of several files the other row is named by its file.
+            R::Repeats { line } => match set.file_of(*line) {
+                Some((file, _)) => strings::format(key!("parts-set-repeats-other-file"), &[file]),
+                None => strings::format(key!("parts-set-repeats-other"), &[&line.to_string()]),
+            },
             R::NoNextVersion(version) => strings::format(key!("parts-set-no-version"), &[version]),
             // What the reader or the host said of the row (its column, its cell and why).
             R::Value(_) | R::Host(_) => ew_api::import::rejected_row_said(r, strings::rule_language()),
@@ -102,130 +106,11 @@ pub fn row_changes(row: &ew_api::parts_set::SetRow) -> Vec<(String, String, Stri
         .collect()
 }
 
-/// What the open project's copies keep where the file says otherwise and no row of the set says it already, a sentence
-/// of What was read each: a piece with a wire at a pin it would lose is the project's alone.
-pub fn project_stays(shown: &ImportSet) -> Vec<String> {
-    let rows: Vec<String> = (shown.set.iter().flat_map(|s| &s.rows))
-        .filter_map(row_sentence)
-        .collect();
-    (shown.stays.iter())
-        .flat_map(|(number, lines)| lines.iter().map(move |l| (number, strings::render(l))))
-        .filter(|(_, line)| !rows.iter().any(|r| r.contains(strings::without_stop(line))))
-        .map(|(number, line)| strings::format(key!("parts-set-project-stays"), &[number, &line]))
-        .collect()
-}
-
-/// What the file of the set holds that is not read, a sentence of What was read each (a document no part of an EDZ
-/// names, the files of an EDZ that are no part data).
-pub fn file_lines(shown: &ImportSet) -> Vec<String> {
-    (shown.set.iter())
-        .flat_map(|s| s.file_said(strings::rule_language()))
-        .map(|said| format!("{}.", strings::without_stop(&strings::sentence_start(&said))))
-        .collect()
-}
-
-/// What a row of the set is, in a sentence of What was read: refused with why, the same, a repeat, changed with its
-/// fields, the cells of the file its part does not hold, and what a new or a changed row lacks that a list or a check
-/// needs of it; `None` for a new row that lacks nothing of that.
-pub fn row_sentence(row: &ew_api::parts_set::SetRow) -> Option<String> {
-    let line = row.line.to_string();
-    let base = row_status_sentence(row, &line);
-    // An EPLAN file's notes on its part (where its pieces came from, what it comes in without), after its status.
-    let notes = row.notes_said(strings::rule_language());
-    let notes = (!notes.is_empty()).then(|| {
-        strings::format(
-            key!("parts-set-notes-line"),
-            &[&line, &row.number, &ew_l10n::listed(&notes)],
-        )
-    });
-    let base = match (base, notes) {
-        (Some(b), Some(n)) => Some(format!("{b} {n}")),
-        (b, n) => b.or(n),
-    };
-    // The cells of the file that its part does not hold, said rather than dropped: before the rest, which is long.
-    let base = match (base, row_left_out_sentence(row, &line)) {
-        (Some(b), Some(l)) => Some(format!("{b} {l}")),
-        (b, l) => b.or(l),
-    };
-    // A part brought in without what a list or a check needs of it, said as its sheet says it.
-    let base = match (base, row_lacks_sentence(row, &line)) {
-        (Some(b), Some(l)) => Some(format!("{b} {l}")),
-        (b, l) => b.or(l),
-    };
-    // A Like the row does not use, said rather than dropped.
-    if !row.like_unused {
-        return base;
-    }
-    let like = strings::format(key!("parts-set-like-unused"), &[&line, &row.number]);
-    Some(base.map_or_else(|| like.clone(), |b| format!("{b} {like}")))
-}
-
-/// The filled cells of the file that a row's part does not hold (a field its kind has not, a cell another column wins
-/// over), each as the import's report says it; `None` where the row leaves out none.
-fn row_left_out_sentence(row: &ew_api::parts_set::SetRow, line: &str) -> Option<String> {
-    let said = row.left_out_said(strings::rule_language());
-    (!said.is_empty()).then(|| {
-        strings::format(
-            key!("parts-set-left-out-line"),
-            &[line, &row.number, &ew_l10n::listed(&said)],
-        )
-    })
-}
-
-/// What a new or a changed row's part lacks that a list or a check cannot do without (the declaration's readers that
-/// refuse the part or skip it, not those that take a default or only print), in its sheet's words; `None` where it
-/// lacks nothing of that. A lack of no field (a sensor plugged only until its piece is chosen) is no field the file
-/// could give: its note says it (EW-IMP-210).
-fn row_lacks_sentence(row: &ew_api::parts_set::SetRow, line: &str) -> Option<String> {
-    use ew_api::part_fields::Without;
-    if !matches!(row.status, SetStatus::New | SetStatus::Changed) {
-        return None;
-    }
-    let lacks: Vec<String> = ew_api::part_fields::lacks(row.part.as_ref()?, &row.pieces)
-        .iter()
-        .filter(|l| matches!(l.without, Without::Refused | Without::Skipped) && !l.fields.is_empty())
-        .map(|l| strings::render(&l.text()))
-        .collect();
-    (!lacks.is_empty()).then(|| {
-        strings::format(
-            key!("parts-set-lacks-line"),
-            &[line, &row.number, &lacks.join(" ")],
-        )
-    })
-}
-
-/// The sentence of a row by what it is: refused with why, the same, a repeat, changed with the fields it changes.
-fn row_status_sentence(row: &ew_api::parts_set::SetRow, line: &str) -> Option<String> {
-    let line = line.to_owned();
-    match &row.status {
-        SetStatus::Refused(why) => Some(strings::format(
-            key!("parts-set-refused-line"),
-            &[&line, &set_refusal_words(why)],
-        )),
-        SetStatus::Same => Some(strings::format(
-            key!("parts-set-same-line"),
-            &[&line, &row.number],
-        )),
-        SetStatus::Repeats(of) => Some(strings::format(
-            key!("parts-set-repeats-line"),
-            &[&line, &row.number, &of.to_string()],
-        )),
-        SetStatus::Changed => {
-            let words: Vec<String> = row_changes(row).into_iter().map(|(w, _, _)| w).collect();
-            Some(strings::format(
-                key!("parts-set-changed-line"),
-                &[&line, &row.number, &words.join(", ")],
-            ))
-        }
-        SetStatus::New => None,
-    }
-}
-
 /// Why a row of the set makes no part, in words, without the row's number (the list's second line); `None` for a row
 /// that makes one.
-pub fn row_reason(row: &ew_api::parts_set::SetRow) -> Option<String> {
+pub fn row_reason(set: &PartsSet, row: &ew_api::parts_set::SetRow) -> Option<String> {
     match &row.status {
-        SetStatus::Refused(why) => Some(set_refusal_words(why)),
+        SetStatus::Refused(why) => Some(set_refusal_words(set, why)),
         _ => None,
     }
 }

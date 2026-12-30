@@ -311,7 +311,7 @@ fn parts_lines(place: &crate::shell::parts_place_state::PartsPlace, lines: &mut 
 }
 
 /// The lines of an import's set in Parts: the file and its counts; while it shows, a table's mapping (each column, its
-/// first value and the field it goes to, the map's refusal), each row with its chip and the sentence of What was read,
+/// first value and the field it goes to, the map's refusal), each row with its chip, the lines of What was read,
 /// and the shown row's fields.
 fn set_lines(shown: &crate::shell::parts_place_state::ImportSet, middle: bool, lines: &mut Vec<String>) {
     let (new, changed, same, refused) = shown.set.as_ref().map_or((0, 0, 0, 0), |s| s.counts());
@@ -343,9 +343,6 @@ fn set_lines(shown: &crate::shell::parts_place_state::ImportSet, middle: bool, l
             lines.push(format!("    refused \"{}\"", user(&e)));
         }
     }
-    for s in crate::shell::parts::project_stays(shown) {
-        lines.push(format!("  \"{}\"", user(&s)));
-    }
     for (i, r) in shown.set.iter().flat_map(|s| &s.rows).enumerate() {
         lines.push(format!(
             "  set-row \"{}\" \"{}\" {}{}{}",
@@ -355,16 +352,9 @@ fn set_lines(shown: &crate::shell::parts_place_state::ImportSet, middle: bool, l
             if r.lacks() { " lacks" } else { "" },
             if shown.row == Some(i) { " shown" } else { "" }
         ));
-        if let Some(s) = crate::shell::parts::row_sentence(r) {
-            lines.push(format!("    \"{}\"", user(&s)));
-        }
     }
-    for s in crate::shell::parts::file_lines(shown) {
-        lines.push(format!("  \"{}\"", user(&s)));
-    }
-    let not_listed = (shown.set.as_ref()).and_then(|s| s.not_listed_said(strings::rule_language()));
-    if let Some(s) = not_listed {
-        lines.push(format!("  \"{}\"", user(&s)));
+    for line in crate::shell::parts::what_was_read(shown) {
+        lines.push(format!("  \"{}\"", user(&line.text)));
     }
     for (path, text) in &shown.texts {
         lines.push(format!("  as-it-will-be {path} \"{}\"", user(text)));

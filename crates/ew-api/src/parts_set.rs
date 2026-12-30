@@ -25,7 +25,7 @@ use crate::catalog::{
     CatalogError, CatalogTarget, ColumnMap, ImportInput, Limits, PartsImport, manufacturer_master,
     table_limits,
 };
-use crate::eplan::{FilesRead, FndefMap};
+use crate::eplan::{FileGave, FilesRead, FndefMap};
 use crate::output::asked_of_a_file;
 use crate::part_cable::{PRE_ASSEMBLED, TickAndUnit};
 use crate::part_editor::{DraftMessage, PartDraftError, PartSheet};
@@ -259,8 +259,9 @@ pub struct SetRow {
     /// wins over), each as the finding the import's report holds of the row ([`SetRow::left_out_said`] words them).
     pub left_out: Vec<Say>,
     /// An EPLAN file's notes on the row's part (doc 14 §5.2.1: where its pieces came from, what it comes in without),
-    /// those of what its design leaves out left out; empty for a table's row ([`SetRow::notes_said`] words them).
-    pub notes: Vec<Say>,
+    /// each with its severity, those of what its design leaves out left out; empty for a table's row and a refused one,
+    /// and none on documents where nothing of the row is saved ([`SetRow::notes_said`] words them).
+    pub notes: Vec<(crate::import::Severity, Say)>,
     /// What became of the pieces and the pins of the part it was laid over, and what stays as it was made (doc 14 §5.2.3
     /// *Words*): lines of What changes ([`SetRow::laid_said`] words them).
     pub laid: Vec<Say>,
@@ -320,12 +321,62 @@ impl SetRow {
     }
 
     /// The file's notes on the row's part ([`SetRow::notes`]) in the words of `lang`, one sentence each.
-    pub fn notes_said(&self, lang: &str) -> Vec<String> {
-        self.notes
-            .iter()
-            .map(|say| crate::import::said(say, lang))
+    pub fn notes_said(&self, lang: &str) -> Vec<RowNote> {
+        (self.notes.iter())
+            .map(|(severity, say)| RowNote {
+                warns: *severity != crate::import::Severity::Info,
+                alike: format!(
+                    "{} {:?}",
+                    say.kind,
+                    say.args.iter().filter(|(n, _)| *n != "part").collect::<Vec<_>>()
+                ),
+                documents: match say.arg("count") {
+                    Some(ew_interop_api::Arg::Number(n)) if say.kind == "eplan-part-documents" => {
+                        usize::try_from(*n).ok()
+                    }
+                    _ => None,
+                },
+                said: crate::import::said(say, lang),
+            })
             .collect()
     }
+}
+
+/// A note of a row in words, and what tells it apart from another row's.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct RowNote {
+    /// Whether it warns: something is left out, or to be checked.
+    pub warns: bool,
+    /// The same for two rows whose notes differ in the part they name alone.
+    pub alike: String,
+    /// How many documents it says the part brings.
+    pub documents: Option<usize>,
+    /// Its sentence.
+    pub said: String,
+}
+
+/// A sentence of What was read about a file of a set, or about its report.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct FileLine {
+    /// What it says.
+    pub kind: FileLineKind,
+    /// The file it is of, where several were chosen; a file not read is named in its sentence.
+    pub file: Option<String>,
+    /// Its sentence.
+    pub said: String,
+}
+
+/// What a [`FileLine`] says.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum FileLineKind {
+    /// A chosen file is not read.
+    NotRead,
+    /// How many parts a file holds.
+    Holds(usize),
+    /// What a file holds that is not read.
+    LeftOut,
+    /// How many findings of a file the report does not list.
+    NotListed,
 }
 
 /// Where a set came from, to read again when it is saved.
@@ -336,12 +387,12 @@ enum SetSource {
     /// An EPLAN parts file (an EDZ or a parts XML) and the function definitions it maps to.
     Eplan { input: ImportInput, fndefs: FndefMap },
     /// Several EPLAN parts files read as one set: their paths, the names of the files of another kind chosen with them,
-    /// and what each gave in words. Their bytes are read again when the set is saved, not held meanwhile.
+    /// and what each gave. Their bytes are read again when the set is saved, not held meanwhile.
     EplanFiles {
         paths: Vec<PathBuf>,
         alone: Vec<String>,
         fndefs: FndefMap,
-        said: Vec<crate::Text>,
+        gave: Vec<FileGave>,
     },
 }
 
@@ -365,32 +416,72 @@ impl PartialEq for PartsSet {
 }
 
 impl PartsSet {
-    /// How many findings of the file its report does not list, in a sentence of `lang`; `None` where it lists all.
-    pub fn not_listed_said(&self, lang: &str) -> Option<String> {
-        (self.import.report.entries.iter())
-            .find(|e| {
-                e.code == crate::import::Code::LIMIT
-                    && e.location
-                        .as_ref()
-                        .is_none_or(|l| l.line.is_none() && l.member.is_none())
-            })
-            .map(|e| crate::import::said(&e.say, lang))
-    }
-
-    /// What an EPLAN file's read leaves out of the file as a whole, a sentence of `lang` each: a document no part of it
-    /// names, and the files it does not read. Of several files also what each gave, the files not read first.
-    pub fn file_said(&self, lang: &str) -> Vec<String> {
-        match &self.source {
+    /// What the read says of its files, a sentence of `lang` each: what an EPLAN file leaves out of itself as a whole
+    /// (a document no part of it names, the files it does not read) and how many findings of a file the report does not
+    /// list. Of several files also what each gave, the files not read first.
+    pub fn file_said(&self, lang: &str) -> Vec<FileLine> {
+        let line = |kind, file: Option<&str>, said: String| FileLine {
+            kind,
+            file: file.map(str::to_owned),
+            said,
+        };
+        let whole = |e: &&crate::import::ReportEntry| {
+            e.location
+                .as_ref()
+                .is_none_or(|l| l.line.is_none() && l.member.is_none())
+        };
+        let entries = || self.import.report.entries.iter();
+        let mut out: Vec<FileLine> = match &self.source {
             SetSource::Table { .. } => Vec::new(),
-            SetSource::Eplan { .. } => (self.import.report.entries.iter())
+            SetSource::Eplan { .. } => entries()
                 .filter(|e| e.code == crate::import::Code::DROPPED_BY_DESIGN)
                 .filter(|e| e.location.as_ref().is_none_or(|l| l.line.is_none()))
-                .map(|e| crate::import::said(&e.say, lang))
+                .map(|e| line(FileLineKind::LeftOut, None, crate::import::said(&e.say, lang)))
                 .collect(),
-            SetSource::EplanFiles { said, .. } => {
-                (said.iter()).map(|t| crate::import::text_in(t, lang)).collect()
-            }
-        }
+            SetSource::EplanFiles { gave, .. } => (gave.iter())
+                .flat_map(|g| match g {
+                    FileGave::Nothing(why) => {
+                        let why = crate::import::text_in(why, lang);
+                        vec![line(FileLineKind::NotRead, None, why)]
+                    }
+                    FileGave::Parts {
+                        name,
+                        holds: (parts, holds),
+                        left_out,
+                        ..
+                    } => std::iter::once((FileLineKind::Holds(*parts), holds))
+                        .chain(left_out.iter().map(|t| (FileLineKind::LeftOut, t)))
+                        .map(|(kind, t)| line(kind, Some(name), crate::import::text_in(t, lang)))
+                        .collect(),
+                })
+                .collect(),
+        };
+        let several = matches!(self.source, SetSource::EplanFiles { .. });
+        out.extend(
+            entries()
+                .filter(|e| e.code == crate::import::Code::LIMIT)
+                .filter(whole)
+                .map(|e| {
+                    let file = e.location.as_ref().filter(|_| several).map(|l| l.file.as_str());
+                    line(FileLineKind::NotListed, file, crate::import::said(&e.say, lang))
+                }),
+        );
+        out
+    }
+
+    /// Of a set of several files, the file the row at `line` came from and its row there; `None` for a set of one.
+    pub fn file_of(&self, line: u32) -> Option<(&str, u32)> {
+        let SetSource::EplanFiles { gave, .. } = &self.source else {
+            return None;
+        };
+        gave.iter().find_map(|g| match g {
+            FileGave::Parts {
+                name,
+                lines: (before, last),
+                ..
+            } if *before < line && line <= *last => Some((name.as_str(), line - before)),
+            _ => None,
+        })
     }
 
     /// That rows above the column names were not read, in a sentence of `lang`; `None` where the names head the file.
@@ -1137,7 +1228,7 @@ impl Session {
             paths,
             alone,
             fndefs: fndefs.clone(),
-            said: read.said,
+            gave: read.files,
         };
         self.set_of(file, read.import, (&[], &[]), source)
     }
@@ -1280,11 +1371,18 @@ impl Session {
                     left_out: r.left_out.clone(),
                     notes: (import.report.entries.iter())
                         .filter(|_| !matches!(source, SetSource::Table { .. }))
+                        // A refused row says its reason and nothing more: nothing of it is saved.
+                        .filter(|_| !matches!(status, SetStatus::Refused(_)))
                         .filter(|e| e.code != crate::import::Code::DROPPED_BY_DESIGN)
                         // What stays as made is a line of What changes.
                         .filter(|e| e.code != crate::import::Code::imp(211))
+                        // Documents come with a part that is saved.
+                        .filter(|e| {
+                            e.code != crate::import::Code::imp(212)
+                                || matches!(status, SetStatus::New | SetStatus::Changed)
+                        })
                         .filter(|e| e.location.as_ref().and_then(|l| l.line) == Some(r.line))
-                        .map(|e| e.say.clone())
+                        .map(|e| (e.severity, e.say.clone()))
                         .collect(),
                     status,
                     pieces: (part.as_ref())
@@ -1328,12 +1426,12 @@ impl Session {
                 paths,
                 alone,
                 fndefs,
-                said,
+                gave,
             } => {
                 let read = at
                     .read_eplan_files(paths, alone, fndefs)
                     .map_err(CatalogError::from)?;
-                *said = read.said;
+                *gave = read.files;
                 (read.import, Vec::new(), Vec::new())
             }
         };

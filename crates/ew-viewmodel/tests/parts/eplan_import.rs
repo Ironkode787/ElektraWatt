@@ -29,6 +29,14 @@ fn on_sample(tmp: &Tmp) -> ShellModel {
     s
 }
 
+/// What was read of the set that stands, a line each.
+fn read_lines(s: &ShellModel) -> Vec<String> {
+    let shown = s.import_set().expect("the set");
+    (ew_viewmodel::shell::parts::what_was_read(shown).into_iter())
+        .map(|l| l.text)
+        .collect()
+}
+
 /// The terms notice cannot be skipped: an EDZ under another name stops at the notice through File ▸ Import… and through
 /// Import… of Parts, and nothing is written.
 #[test]
@@ -252,19 +260,129 @@ fn of_several_files_the_eplan_parts_files_come_into_one_set() {
         json!({"paths": [edz, table], "terms": true}),
     );
     s.wait_jobs();
-    let shown = s.import_set().expect("the set");
-    let lines = ew_viewmodel::shell::parts::file_lines(shown);
+    let lines = read_lines(&s);
     assert_eq!(lines[0], "list.csv was not read. Import it on its own.");
-    assert!(lines[1].starts_with("synthetic-psu-7z.edz holds "), "{lines:?}");
+    assert!(
+        lines.iter().any(|l| l.starts_with("synthetic-psu-7z.edz holds ")),
+        "{lines:?}"
+    );
     done(&mut s, "parts.discard", json!({}));
     done(&mut s, "parts.import", json!({"paths": [edz]}));
     s.wait_jobs();
-    let shown = s.import_set().expect("the set of the one file");
+    let lines = read_lines(&s);
     assert!(
-        ew_viewmodel::shell::parts::file_lines(shown)
-            .iter()
-            .all(|l| !l.contains("holds"))
+        lines.iter().all(|l| !l.contains("synthetic-psu-7z.edz")),
+        "one file is not named line by line: {lines:?}"
     );
+}
+
+/// An EDZ (a ZIP) of the made-up part `number` of ACME with `description`, a manual and a drawing beside its part file.
+fn edz_of(number: &str, description: &str) -> Vec<u8> {
+    use ew_viewmodel::ew_api::zip::{Method, write};
+    let part = format!(
+        r#"<part P_ARTICLE_PARTNR="{number}" P_ARTICLE_MANUFACTURER="ACME" P_ARTICLE_DESCR1="{description}"/>"#
+    );
+    write(&[
+        (&format!("{number}.part.xml"), Method::Stored, part.as_bytes()),
+        ("manual.pdf", Method::Stored, b"%PDF-1.7\n% made up\n"),
+        ("drawing.dwg", Method::Stored, b"made up"),
+    ])
+    .expect("an archive")
+}
+
+/// Of many files chosen at once what was read fits the pane: the files not read and the refused row first, each with
+/// its file, and what many parts or files say alike once, with how many and which; made-up parts.
+#[test]
+fn what_was_read_of_many_files_says_once_what_many_parts_say_alike() {
+    let tmp = Tmp::new("eplan-many");
+    let mut s = on_sample(&tmp);
+    let file = |name: &str, bytes: &[u8]| {
+        let path = tmp.0.join(name);
+        std::fs::write(&path, bytes).unwrap();
+        path
+    };
+    let mut paths: Vec<_> = (101..=130)
+        .map(|n| file(&format!("K-{n}.edz"), &edz_of(&format!("K-{n}"), "Contactor")))
+        .collect();
+    paths.insert(3, file("list.csv", b"a;b\n"));
+    paths.push(file("broken.edz", b"PK\x03\x04 made up, cut short"));
+    paths.push(file("K-101 copy.edz", &edz_of("K-101", "Contactor")));
+    paths.push(file("K-102 other.edz", &edz_of("K-102", "Relay")));
+    done(&mut s, "parts.import", json!({"paths": paths, "terms": true}));
+    s.wait_jobs();
+
+    let lines = read_lines(&s);
+    assert!(lines.len() <= 10, "{lines:#?}");
+    assert_eq!(lines[0], "list.csv was not read. Import it on its own.");
+    assert!(
+        lines[1].starts_with("broken.edz was not read because "),
+        "{lines:#?}"
+    );
+    assert_eq!(
+        lines[2],
+        "K-102 other.edz, K-102 cannot be imported: it has the same manufacturer and number as the one in K-102.edz, \
+         but other values."
+    );
+    let says = |line: &str| assert!(lines.iter().any(|l| l == line), "{line}: {lines:#?}");
+    says("30 parts bring 30 documents.");
+    says("K-101 copy.edz, K-101, repeats the one in K-101.edz.");
+    says("32 files hold 32 parts.");
+    says(
+        "Not read from the EDZ: 1 .dwg. This holds for 32 files: K-101.edz, K-102.edz, K-103.edz, K-104.edz, \
+         K-105.edz and 27 more.",
+    );
+    let lacking: Vec<_> = lines.iter().filter(|l| l.contains("without data")).collect();
+    assert!(
+        matches!(lacking.as_slice(), [l] if l.starts_with("30 parts come in without data")
+            && l.contains("K-101, K-102, K-103, K-104, K-105 and 25 more.")),
+        "{lines:#?}"
+    );
+
+    assert!(strings::set_locale("nl"));
+    let lines = read_lines(&s);
+    let says = |line: &str| assert!(lines.iter().any(|l| l == line), "{line}: {lines:#?}");
+    says("30 artikelen brengen 30 documenten mee.");
+    says("K-101 copy.edz, K-101, herhaalt die uit K-101.edz.");
+    says("32 bestanden bevatten 32 artikelen.");
+    assert!(
+        lines.iter().any(|l| l.starts_with("30 artikelen komen binnen zonder gegevens")
+            && l.contains("K-105 en nog 25.")),
+        "{lines:#?}"
+    );
+    assert!(strings::set_locale("en"));
+    s.shutdown();
+}
+
+/// Of one file no line names the file, and a note two of its parts give alike is said once.
+#[test]
+fn what_was_read_of_one_file_says_a_note_of_two_parts_once() {
+    let tmp = Tmp::new("eplan-twice");
+    let mut s = on_sample(&tmp);
+    let sensor = |number: &str| {
+        let wires = ["BK", "BN", "BU"]
+            .map(|w| format!(r#"<functiontemplate connectionDesignation="{w}" functiondefinition="1302.1.1"/>"#))
+            .concat();
+        format!(
+            r#"<part P_ARTICLE_PARTNR="{number}" P_ARTICLE_MANUFACTURER="Acme"><functiontemplate functiondefinition="603.99.1"/>{wires}</part>"#
+        )
+    };
+    let file = tmp.0.join("sensors.xml");
+    let xml = format!(
+        "<partsmanagement>{}{}</partsmanagement>",
+        sensor("SNS-1"),
+        sensor("SNS-2")
+    );
+    std::fs::write(&file, xml).unwrap();
+    done(&mut s, "parts.import", json!({"path": file.to_string_lossy()}));
+    s.wait_jobs();
+    let lines = read_lines(&s);
+    let marks: Vec<_> = lines.iter().filter(|l| l.contains("cylinder sensor mark")).collect();
+    assert!(
+        matches!(marks.as_slice(), [l] if l.ends_with("This holds for 2 parts: SNS-1, SNS-2.")),
+        "{lines:#?}"
+    );
+    assert!(lines.iter().all(|l| !l.contains("sensors.xml")), "{lines:#?}");
+    s.shutdown();
 }
 
 /// A parts file that cannot be read ends its read in the banner with the words that name it, and no set stands in Parts:
@@ -324,7 +442,8 @@ fn what_was_read_says_the_files_notes_on_its_part() {
     done(&mut s, "parts.import", json!({"path": file.to_string_lossy()}));
     s.wait_jobs();
     let set = s.import_set().and_then(|i| i.set.clone()).expect("the set");
-    let sentence = ew_viewmodel::shell::parts::row_sentence(&set.rows[0]).expect("a sentence");
+    assert_eq!(set.rows.len(), 1);
+    let sentence = read_lines(&s).join(" ");
     assert!(
         sentence.contains("SNS-1: sensor part “SNS-1” is imported as a cylinder sensor mark")
             && sentence.contains("for the wires BK, BN, BU")
@@ -354,6 +473,21 @@ fn what_was_read_says_how_many_notes_it_leaves_out() {
         text.contains("5 further findings not listed (at most 1000 per file)"),
         "{text}"
     );
+    // Of two files each with more notes than are listed, each is named.
+    let more = tmp.0.join("more.xml");
+    std::fs::write(
+        &more,
+        format!(r#"<part P_ARTICLE_PARTNR="P-2" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_DESCR1="{descr}"/>"#),
+    )
+    .unwrap();
+    done(&mut s, "parts.discard", json!({}));
+    done(&mut s, "parts.import", json!({"paths": [file, more]}));
+    s.wait_jobs();
+    let lines = read_lines(&s);
+    for name in ["many.xml", "more.xml"] {
+        let line = format!("{name}: 5 further findings not listed (at most 1000 per file).");
+        assert!(lines.contains(&line), "{line}: {lines:?}");
+    }
     s.shutdown();
 }
 
@@ -433,8 +567,9 @@ fn a_part_only_the_project_holds_stays_one_part_and_what_changes_names_its_piece
         s.parts_place().unwrap().found.clone()
     };
     let row = read(&mut s);
+    let set = s.import_set().and_then(|i| i.set.clone()).expect("the set");
     assert_eq!(
-        ew_viewmodel::shell::parts::row_reason(&row).as_deref(),
+        ew_viewmodel::shell::parts::row_reason(&set, &row).as_deref(),
         Some("only in this project. Keep it in My parts first, then read the file again.")
     );
     let found = rows(&mut s);
@@ -488,7 +623,7 @@ fn a_part_only_the_project_holds_stays_one_part_and_what_changes_names_its_piece
     let lines: Vec<String> = lines.iter().map(|l| l.words()).collect();
     assert!(says(&lines), "{lines:?}");
     done(&mut s, "preview.cancel", json!({}));
-    let sentence = ew_viewmodel::shell::parts::row_sentence(&row).expect("a sentence");
+    let sentence = read_lines(&s).join(" ");
     assert!(sentence.contains("Order number"), "{sentence}");
     s.shutdown();
 }

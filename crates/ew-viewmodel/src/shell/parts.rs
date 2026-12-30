@@ -5,7 +5,9 @@
 
 #[allow(clippy::module_inception)] // the unit has the area's name: shell/parts/parts.rs
 mod parts;
-pub use parts::{file_lines, project_stays, row_changes, row_chip, row_reason, row_sentence};
+pub use parts::{row_changes, row_chip, row_reason};
+mod what_was_read;
+pub use what_was_read::{ReadLine, project_stays, what_was_read};
 pub mod stock;
 pub mod symbol_editor;
 // The sections of the describe text that read this area alone.

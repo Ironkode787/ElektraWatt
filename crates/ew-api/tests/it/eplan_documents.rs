@@ -76,6 +76,11 @@ fn held(reg: &Registry, lib: Uuid) -> ew_schema::LibCopy<ew_schema::Part> {
     }
 }
 
+/// What the set's read says of its files, a sentence each.
+fn file_words(set: &ew_api::parts_set::PartsSet, lang: &str) -> Vec<String> {
+    set.file_said(lang).into_iter().map(|l| l.said).collect()
+}
+
 /// Each document's title and kind, with the bytes the library keeps for it.
 fn documents(reg: &Registry, part: &ew_schema::Part) -> Vec<(String, DocumentKind, Vec<u8>)> {
     (part.documents.iter())
@@ -202,7 +207,7 @@ fn an_edz_above_its_bound_is_not_read() {
         ("en-GB", "big.edz was not read because "),
         ("nl-NL", "big.edz is niet gelezen, want "),
     ] {
-        let said = set.file_said(lang);
+        let said = file_words(&set, lang);
         assert!(said[0].starts_with(start), "{lang}: {said:?}");
         assert_eq!(
             said[0].matches("big.edz").count(),
@@ -252,7 +257,7 @@ fn several_files_are_one_set_whose_save_writes_every_document() {
         set.import.files.is_empty(),
         "no file's bytes are held while the set shows"
     );
-    let said = set.file_said("en-GB");
+    let said = file_words(&set, "en-GB");
     let not_read = [
         "list.csv was not read. Import it on its own",
         "missing.edz was not read because it cannot be opened",
@@ -293,7 +298,7 @@ fn several_files_are_one_set_whose_save_writes_every_document() {
     let Err(ew_api::parts_set::SetSaveError::Changed(fresh)) = s.save_set(&changed) else {
         panic!("b.edz is gone")
     };
-    let said = fresh.file_said("en-GB");
+    let said = file_words(&fresh, "en-GB");
     assert!(
         said.iter().any(|l| l.starts_with("b.edz was not read because")),
         "{said:?}"

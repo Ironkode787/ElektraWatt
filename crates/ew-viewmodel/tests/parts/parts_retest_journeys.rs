@@ -375,12 +375,12 @@ fn a_terminal_and_a_ferrule_say_what_the_lists_need_of_them() {
         .and_then(|p| p.set.as_deref())
         .and_then(|s| s.set.as_ref())
         .expect("the set");
-    let row = set
-        .rows
-        .iter()
-        .find(|r| r.number == "FER-1.5-BK")
-        .expect("the row");
-    let said = ew_viewmodel::shell::parts::row_sentence(row).expect("What was read names the row");
+    assert!(set.rows.iter().any(|r| r.number == "FER-1.5-BK"), "the row");
+    let shown = (s.parts_place().and_then(|p| p.set.as_deref())).expect("the set");
+    let said: Vec<_> = (ew_viewmodel::shell::parts::what_was_read(shown).into_iter())
+        .map(|l| l.text)
+        .collect();
+    let said = said.join(" ");
     assert!(
         said.contains("A ferrule without cross-sections is not chosen for any wire end."),
         "{said}"
@@ -701,14 +701,15 @@ fn a_row_refused_at_a_field_without_a_column_names_the_field_by_its_word() {
     std::fs::write(&table, "Maker;Part number;Kind;Colour\nExample;W-BU;wire;BU\n").unwrap();
     done(&mut s, "parts.open", json!({}));
     done(&mut s, "parts.import", json!({"path": table.to_string_lossy()}));
-    let set = (s.parts_place().and_then(|p| p.set.as_deref()))
-        .and_then(|s| s.set.as_ref())
-        .expect("the set");
+    let shown = (s.parts_place().and_then(|p| p.set.as_deref())).expect("the set");
+    let said: Vec<_> = (ew_viewmodel::shell::parts::what_was_read(shown).into_iter())
+        .map(|l| l.text)
+        .collect();
     assert_eq!(
-        ew_viewmodel::shell::parts::row_sentence(&set.rows[0]).as_deref(),
-        Some(
+        said,
+        [
             "Row 2 cannot be imported: Cross-section: Enter cross-section too. The part cannot be saved with only the other values."
-        )
+        ]
     );
     s.shutdown();
 }

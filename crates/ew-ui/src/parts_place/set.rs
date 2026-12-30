@@ -8,7 +8,8 @@
 use egui::{RichText, ScrollArea, Sense, Ui, UiBuilder, pos2, vec2};
 use ew_viewmodel::ew_api::parts_set::{SetRow, SetStatus};
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::parts::{file_lines, project_stays, row_chip, row_reason, row_sentence};
+use ew_viewmodel::ew_api::parts_set::PartsSet;
+use ew_viewmodel::shell::parts::{row_chip, row_reason, what_was_read as read_lines};
 use ew_viewmodel::shell::parts_place_state::{ImportSet, PartsPlace};
 use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::{count_key, key, strings};
@@ -66,8 +67,11 @@ pub(super) fn list(ui: &mut Ui, place: &PartsPlace, shown: &ImportSet, events: &
             ui.spacing_mut().item_spacing.y = 0.0;
             let word = strings::format(key!("parts-set-group"), &[&shown.file]);
             super::list_group(ui, &word, rows.len(), false);
+            let Some(set) = &shown.set else {
+                return;
+            };
             for (i, row) in rows {
-                if list_row(ui, row, shown.row == Some(i)).clicked() {
+                if list_row(ui, set, row, shown.row == Some(i)).clicked() {
                     events.push(Event::Action("parts.open", json!({ "row": i })));
                 }
             }
@@ -76,7 +80,7 @@ pub(super) fn list(ui: &mut Ui, place: &PartsPlace, shown: &ImportSet, events: &
 
 /// One row of the set: the number (or the row's number where it has none) and the maker, the description or why it
 /// is refused under them, its chip at the right and a dot before it where its part lacks something.
-fn list_row(ui: &mut Ui, row: &SetRow, open: bool) -> egui::Response {
+fn list_row(ui: &mut Ui, set: &PartsSet, row: &SetRow, open: bool) -> egui::Response {
     let t = theme::current(ui.ctx());
     let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), 2.0 * t.size_row), Sense::click());
     let painter = ui.painter_at(rect);
@@ -94,7 +98,9 @@ fn list_row(ui: &mut Ui, row: &SetRow, open: bool) -> egui::Response {
     let x = rect.left() + t.space_2;
     let top = rect.top() + t.space_1;
     let number = if row.number.is_empty() {
-        strings::format(key!("parts-set-row"), &[&row.line.to_string()])
+        // Of several files the row's number in its file.
+        let line = set.file_of(row.line).map_or(row.line, |(_, n)| n);
+        strings::format(key!("parts-set-row"), &[&line.to_string()])
     } else {
         row.number.clone()
     };
@@ -134,7 +140,7 @@ fn list_row(ui: &mut Ui, row: &SetRow, open: bool) -> egui::Response {
         );
     }
     let second = match &row.status {
-        SetStatus::Refused(_) => row_reason(row).unwrap_or_default(),
+        SetStatus::Refused(_) => row_reason(set, row).unwrap_or_default(),
         _ => row.description.clone(),
     };
     let small = theme::font(&t.type_small);
@@ -321,31 +327,25 @@ fn columns(
     }
 }
 
-/// What was read: what the project's copies keep, a sentence for every row refused, the same or a repeat; a line that
-/// every row makes a part.
+/// What was read, its lines as the view model orders them; a line that every row makes a part.
 fn what_was_read(ui: &mut Ui, shown: &ImportSet) {
     let t = theme::current(ui.ctx());
     crate::parts_sheet::group_heading(ui, strings::text(key!("parts-set-read")), None, None);
-    let rows = shown.set.iter().flat_map(|s| &s.rows);
-    let lines: Vec<(bool, String)> = (project_stays(shown).into_iter().map(|l| (false, l)))
-        .chain(rows.filter_map(|r| row_sentence(r).map(|l| (matches!(r.status, SetStatus::Refused(_)), l))))
-        .chain(file_lines(shown).into_iter().map(|l| (false, l)))
-        .chain((shown.set.iter()).filter_map(|s| Some((false, s.not_listed_said(strings::rule_language())?))))
-        .collect();
+    let lines = read_lines(shown);
     if lines.is_empty() {
         ui.label(components::body_secondary(
             &t,
             strings::text(key!("parts-set-all-read")),
         ));
     }
-    for (refused, line) in lines {
+    for line in lines {
         ui.horizontal_top(|ui| {
-            if refused {
+            if line.not_taken {
                 super::mark(ui, crate::icons::IconId::alert_triangle, t.warning.color32());
             } else {
                 super::dash(ui);
             }
-            ui.add(egui::Label::new(RichText::new(line)).wrap());
+            ui.add(egui::Label::new(RichText::new(line.text)).wrap());
         });
     }
 }

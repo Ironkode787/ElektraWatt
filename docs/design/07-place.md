@@ -713,7 +713,9 @@ number that only the project has.
   Height and Depth go to the field of that name the row's kind has. A changed map reads the set again at once.
 - **The set.** What a table or a parts file brings stands in the list as a scope of its own, This import, each row
   new, changed, the same or refused with its reason, and a dot where it lacks something; the sheet's What was read
-  says each refusal and each row that is the same in a sentence. A row shows beside it as it will be: its kind, its
+  says each refusal and each row that is the same in a sentence: first what was not read or not taken, then what a
+  person may want to know, then the rest, and what two or more rows say alike once, with how many and at most five of
+  them by name (the sheet's Ready for says per part what it lacks). A row shows beside it as it will be: its kind, its
   fields and Ready for. A row is laid over the part My parts holds of its maker and number; a row of a part he can read that is not his (a starter part, another library's, one only in this project), of a table or of an EPLAN file, is the same where it repeats it, else refused with the way in (Make my own from it, Keep in my parts); only a row that names no part he can read is new. A changed row names the fields it changes. A new or changed row that lacks what a list or a check cannot do
   without (the readers that refuse the part or pass it by) comes in all the same, and What was read says so in the
   sheet's sentences; the column help names the values the lists need (a terminal's width, a ferrule's cross-sections,
@@ -725,7 +727,8 @@ number that only the project has.
   open project holds a copy of and how many of those would change, with **Update them…**, the update of those
   copies, which asks first as a Save does (§5.4): the same dialog, headed "Update 4 parts of this project?".
 - **Several files at once.** Import… takes several files in one go. The EPLAN parts files among them are one set,
-  headed by how many files were chosen, and What was read says for each what it held or why it was not read; a file
+  headed by how many files were chosen. What was read says why a file was not read and how many parts the files
+  hold, and each line about a file or a row names its file, the findings left out of each file's report too; a file
   of another kind (a table, an outline, a symbol file) is said to be imported on its own, because each asks its own
   questions (14 §5.2).
 - **Several parts selected** in the list (Ctrl takes a row in or out, Shift the rows up to it) show the fields they

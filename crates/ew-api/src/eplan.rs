@@ -267,13 +267,31 @@ fn place(
 }
 
 /// What several EPLAN parts files chosen at once give (doc 07 §5.9): one import of all their parts, and what each
-/// file gave in words.
+/// file gave.
 #[derive(Debug)]
 pub struct FilesRead {
     /// The parts of every file read, placed together: a part two files hold is one row and its repeat.
     pub import: PartsImport,
     /// What each file gave or why it gave nothing, the files not read first.
-    pub said: Vec<crate::Text>,
+    pub files: Vec<FileGave>,
+}
+
+/// What one of several files chosen at once gave.
+#[derive(Clone, Debug)]
+pub enum FileGave {
+    /// It was not read: the sentence that names it and says why.
+    Nothing(crate::Text),
+    /// It was read.
+    Parts {
+        /// Its name.
+        name: String,
+        /// The line before its first row and the line of its last one: its rows stand between, counted on.
+        lines: (u32, u32),
+        /// How many parts it holds, and the sentence that says it.
+        holds: (usize, crate::Text),
+        /// What it leaves out as a whole (a document no part of it names, the files it does not read).
+        left_out: Vec<crate::Text>,
+    },
 }
 
 /// Reads each file of `paths` as [`parts_import`] reads one and places the parts of all of them together. A file that
@@ -292,7 +310,9 @@ pub(crate) fn parts_import_files(
     lay: &crate::catalog::Lay<'_>,
 ) -> Result<FilesRead, crate::import::Refusal> {
     use ew_checks::rules::imp;
-    let mut not_read: Vec<crate::Text> = alone.iter().map(|name| imp::file_alone_text(name)).collect();
+    let mut not_read: Vec<FileGave> = (alone.iter())
+        .map(|name| FileGave::Nothing(imp::file_alone_text(name)))
+        .collect();
     let mut held = Vec::new();
     let mut all = PartsRead {
         format: "",
@@ -307,27 +327,32 @@ pub(crate) fn parts_import_files(
         let (input, mut read) = match read_file(path, fndefs, &target.limits) {
             Ok(r) => r,
             Err(why) => {
-                not_read.push(why);
+                not_read.push(FileGave::Nothing(why));
                 continue;
             }
         };
         source.get_or_insert_with(|| source_of(&input, read.format));
+        let parts = read.drafts.len();
         let holds = ew_interop_api::EplanSay::FileHolds {
             file: ew_interop_api::Datum::from_file(input.name()),
-            count: read.drafts.len().into(),
+            count: parts.into(),
         };
-        held.push(imp::import_text(&holds.into()));
-        // What the file leaves out as a whole stands under its own line.
-        held.extend(
-            (read.entries.iter())
-                .filter(|e| e.code == crate::import::Code::DROPPED_BY_DESIGN)
-                .filter(|e| e.location.as_ref().is_none_or(|l| l.line.is_none()))
-                .map(|e| imp::import_text(&e.say)),
-        );
+        let left_out = (read.entries.iter())
+            .filter(|e| e.code == crate::import::Code::DROPPED_BY_DESIGN)
+            .filter(|e| e.location.as_ref().is_none_or(|l| l.line.is_none()))
+            .map(|e| imp::import_text(&e.say))
+            .collect();
         if is_edz(input.bytes()) {
             read.entries.insert(0, terms_entry(input.name()));
         }
+        let before = lines;
         lines = count_on(&mut read, lines);
+        held.push(FileGave::Parts {
+            name: input.name().to_owned(),
+            lines: (before, lines),
+            holds: (parts, imp::import_text(&holds.into())),
+            left_out,
+        });
         all.drafts.append(&mut read.drafts);
         all.files.append(&mut read.files);
         all.entries.append(&mut read.entries);
@@ -350,7 +375,7 @@ pub(crate) fn parts_import_files(
     })?;
     Ok(FilesRead {
         import,
-        said: not_read,
+        files: not_read,
     })
 }
 

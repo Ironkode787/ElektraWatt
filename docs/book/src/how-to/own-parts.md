@@ -185,19 +185,22 @@ documents with its starter libraries, and your workshop decides which maker file
   part you already have keeps every piece you made or changed in Parts, with its symbol and its pins; the file adds what
   the part lacks, and **What changes** says where the file reads a piece otherwise.
 - **Several files at once.** Choose several EPLAN parts files in the file dialog, such as a folder of EDZ files. Their
-  parts come in as one set, a part two files hold once, and **What was read** says for each file how many parts it
-  holds or why it was not read. Import a table, an outline or a symbol file on its own.
+  parts come in as one set, a part two files hold once, and **What was read** says why a file was not read and how
+  many parts the files hold. Each line about a file or a part names its file. Import a table, an outline or a symbol
+  file on its own.
 - **A table's web address.** A column mapped to **Datasheet (web address)** sets the address of the part's datasheet.
 - **An outline drawing** (DXF) gives the open part its front outline, as **Import outline…** does.
 - **A symbol file**, on the **Symbols** shelf or on the drawing: a QElectroTech element, an EPLAN symbol file or a DXF
   drawing opens as a drawing of your own.
 
 What a table or a parts file brings stands in the list as **This import**: each row **new**, **changed**, **the same**
-as the part in My parts, or **refused** with its reason under **What was read** ("Row 9 is refused: it has no part
-number"), and a dot where the part lacks something. A row that lacks what a list or a check needs of it comes in all
-the same, and **What was read** says what it lacks as its sheet would ("Row 7, FER-1.5-BK, comes in without what a list
-or a check needs of it: A ferrule without cross-sections is not chosen for any wire end."). A row shows on the right as
-it will be, with **Ready for**. Change the map and the list follows. Nothing is saved until **Save 12 to My parts**,
+as the part in My parts, or **refused** with its reason under **What was read** ("Row 9 cannot be imported: it has no
+part number. Enter one in the file and read it again, or leave the row out."), and a dot where the part lacks something.
+A row that lacks what a list or a check needs of it comes in all the same, and **What was read** says what it lacks as
+its sheet would ("Row 7, FER-1.5-BK, is imported without data that a list or a check needs: A ferrule without
+cross-sections is not chosen for any wire end. Enter it in the file, or on the part's sheet after saving."). **What was
+read** says first what was not read or not taken. What many rows say alike stands there once, with how many parts and
+the first of them by name. A row shows on the right as it will be, with **Ready for**. Change the map and the list follows. Nothing is saved until **Save 12 to My parts**,
 which writes the new and the changed parts; a project takes a part when a device uses it. **Discard** drops the set.
 
 ## Change many parts at once

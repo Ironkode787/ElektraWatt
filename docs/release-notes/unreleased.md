@@ -32,9 +32,10 @@ change here.
 - `behaviour-change`: every entry of the ElektraWatt menu that does something or opens a submenu now has an icon.
 - format-variant: part documents and as_read.documents: a part's documents (`title`, `kind`, and either a content-addressed `file` or a `url`) and the documents read from a maker's file (`name`, `sha256`), optional and absent when empty; an older project or library opens unchanged and keeps them in `extra`.
 - `behaviour-change`: Importing an EDZ now brings each part its PDF, PNG and JPEG files as documents, saved with the part in a library. A document a person removed stays out when the file is read again. A project takes no document file, and the update says so.
-- `behaviour-change`: Import… in Parts takes several files at once. The EPLAN parts files come into one set and What was read says for each file how many parts it holds or why it was not read.
+- `behaviour-change`: Import… in Parts takes several files at once. The EPLAN parts files come into one set, and What was read names the file of each line that is about one.
 - `behaviour-change`: A parts table has a column Datasheet (web address), which sets the address of a part's datasheet. Export writes it back.
 - `behaviour-change`: The parts of an EDZ with several parts each have a row of their own in What was read. Notes of one part no longer stand on the row of another.
+- `behaviour-change`: What was read in Parts says first what was not read or not taken, then what a person may want to know, then the rest. What many rows say alike stands there once, with how many parts and the first five of them.
 - `api-add`: `parts.import` takes `paths`, several files chosen at once.
 - `dependency`: `zbus` 5.13.2 becomes 5.19.2 and `zvariant` 5.15.1 becomes 5.15.2, on Linux alone. They mend three advisories (RUSTSEC-2026-0724, -0740 and -0741): a message on the bus could end the connection of the screen reader and the print dialog, or use up memory. The waiver for the first is gone, and so is the known limit of 0.5.5 for it.
 - `behaviour-change`: The two cards in the company standard that show how a contact refers to its coil have one height. Their pictures are readable in the dark theme.
