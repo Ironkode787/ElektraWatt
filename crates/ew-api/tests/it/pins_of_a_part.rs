@@ -2388,8 +2388,14 @@ fn a_rebuilt_copy_with_an_no_at_an_ncs_indices_leaves_the_drawn_nc() {
 #[test]
 fn a_wire_on_a_contact_nothing_draws_is_named_with_its_pins() {
     for (at, line) in [
-        (&[1][..], "has a wire on 44, which MW-NEW does not have. The wire stays on 44."),
-        (&[0, 1], "has wires on 43 and 44, which MW-NEW does not have. The wires stay where they are."),
+        (
+            &[1][..],
+            "has a wire on 44, which MW-NEW does not have. The wire stays on 44.",
+        ),
+        (
+            &[0, 1],
+            "has wires on 43 and 44, which MW-NEW does not have. The wires stay where they are.",
+        ),
     ] {
         let (mut s, k) = drawn();
         relay_part(&mut s, "MW-OLD", &[(NO, &["13", "14"]), (NO, &["43", "44"])]);

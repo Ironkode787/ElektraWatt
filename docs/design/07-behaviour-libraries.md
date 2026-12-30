@@ -336,18 +336,16 @@ asks it: the fit, the command that replaces or corrects a part, the symbols it b
   the rest, each in the old part's order. A contact is a main pole where its part prints contacts 1-2 and 3-4 (5-6 and
   7-8 too, with or without /L1 and /T1). A pole takes a pole first. An auxiliary contact that the old part numbered
   takes no pole, unless it prints the pole's pins.
-- **The same part corrected:** each piece is paired by the pins they share, then by the same function, then by the same
-  kind. Two pieces of different contact kinds pair only where they share a pin's name ([14](14-eplan-dxf-step.md)
-  §5.2.3 rule 3), so an NC never becomes an NO.
+- **The same part corrected:** pieces pair as [14](14-eplan-dxf-step.md) §5.2.3 rule 3 says, so an NC never becomes
+  an NO.
 - **No piece left:** the main function takes the new main entry. Any other takes none, never a piece by its index. One
   neither drawn nor wired goes. Any other keeps its symbol and the pins it printed, stored as names the program gave
-  (`by_program`), and names no entry of the part, as a contact joined beyond the part's does. One line per device names
-  the drawn ones, before the choice (What follows, Save's question, the Update card) and after it. A contact with a
-  wire on it greys the part: "It has no free contact of the same kind for -K1:21-22, which is wired." Where a command
-  gives the part all the same (several devices, a script), a contact of the device's own part with a wire on a pin that
-  its new piece has not is left so too, and the piece stays free. A wired one that nothing draws has its own line: "-K1
-  has a wire on 44, which K-2NO does not have. The wire stays on 44." A part without pieces, Remove part and Type not
-  known yet leave the contacts so too, without a line. A piece no function takes gets an undrawn one.
+  (`by_program`), and names no entry. One line per device names the drawn ones, before the choice (What follows, Save's
+  question, the Update card) and after it; a wired one that nothing draws has a line of its own. A contact with a wire
+  on it greys the part. Where a command gives the part all the same (several devices, a script), a contact of the
+  device's own part with a wire on a pin that its new piece has not is left so too, and the piece stays free. A part
+  without pieces, Remove part and Type not known yet leave the contacts so too, without a line. A piece no function
+  takes gets an undrawn one.
 
 **Why in this order.** What is drawn here has its function's names, so a holds for it always, and its symbol and its
 part never cross. b is what is written on the device: a point the file calls 1 is the screw marked 1. Before,
@@ -422,10 +420,8 @@ member and prints the same.
 | The same with 11/14 and 21/24 | 11/14 and 21/24 |
 | The same with one contact, 13/14 | it can stand; the second stays 23/24, and EW-CORE-045 says that the relay has too few |
 | Then replace that relay by the one with 13/14 and 43/44 | the second takes 43/44 |
-| Contacts drawn at 13/14 and 43/44 of a relay with two NO and two NC; a relay with 13/14 and 43/44 alone, or with 13/14 and 23/24 | they keep their numbers where the new part has them, else they take the two it has |
-| An NC drawn; a part with no NC contact | "-K1 is drawn with 21-22 at 104-B3, which K-2NO does not have. The symbol keeps its old pin names." |
-| A contact neither drawn nor wired that the new part lacks (in another part, or taken out in Parts) | it goes |
-| Remove part, or Type not known yet | each contact keeps its numbers, without a line |
+| Contacts 13/14 and 43/44 of a relay with two NO and two NC; a relay with two NO | they keep their numbers where it has them, else they take its two |
+| An NC drawn; a part with no NC contact | it keeps 21/22, and the step says that the part does not have them |
 | He typed 33/34 at the second, then the relay with 13/14 and 43/44 | it can stand; 33/34 stays, and the step says what the relay prints there |
 | Join device… for a contact, then a part | as a placed one |
 | Join device… for an auxiliary block with its part, 13/14, onto a contactor with 13/14 | 23/24, as before; its block replaced by one with 53/54, it prints 53/54 |
