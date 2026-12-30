@@ -132,6 +132,21 @@ impl Lib {
         out
     }
 
+    /// The manifest's records files of the shard `key`, found by how their names start: a look-up of one item reads
+    /// no other name of the manifest. [`Self::shards`] reads them all, which a resolve did for every item, so a list
+    /// of parts took their number squared.
+    fn shard_files(&self, key: ShardKey) -> impl Iterator<Item = &String> {
+        let stem = key.stem();
+        (self.manifest.iter())
+            .flat_map(move |m| {
+                let stem = stem.clone();
+                (m.files.range(stem.clone()..))
+                    .map(|(path, _)| path)
+                    .take_while(move |path| path.starts_with(&stem))
+            })
+            .filter(move |path| classify(path) == Ok(PathRole::Records(key)))
+    }
+
     /// The files the index tracks: the manifest's, or the starter's pseudo file.
     fn files(&self) -> BTreeMap<String, [u8; 32]> {
         match &self.manifest {
@@ -889,11 +904,10 @@ impl Registry {
         let doc = if lib.manifest.is_none() {
             self.starter.get(&item).cloned()
         } else {
-            let shards = lib.shards();
             let mut found = None;
             let kinds = crate::record::kind_dirs().into_iter().map(|(_, k)| k);
             for kind in kinds.chain([Kind::Manufacturer]) {
-                for p in shards.get(&ShardKey::of(kind, item)).into_iter().flatten() {
+                for p in lib.shard_files(ShardKey::of(kind, item)) {
                     let (entries, _, _) = self
                         .load_file(lib, p)
                         .map_err(|m| LibraryError::Format(FormatError::Damaged(m)))?;

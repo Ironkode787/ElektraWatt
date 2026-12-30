@@ -66,9 +66,14 @@ impl ShardKey {
 
     /// The file name of this shard at `generation`: `parts/3f.7.jsonl`, `manufacturers.7.jsonl`.
     pub fn file(&self, generation: u64) -> String {
+        format!("{}{generation}.jsonl", self.stem())
+    }
+
+    /// How the names of this shard's files start, whatever their generation: `parts/3f.`, `manufacturers.`.
+    pub fn stem(&self) -> String {
         match self.shard {
-            Some(s) => format!("{}/{s:02x}.{generation}.jsonl", kind_dir(self.kind)),
-            None => format!("{MANUFACTURERS}.{generation}.jsonl"),
+            Some(s) => format!("{}/{s:02x}.", kind_dir(self.kind)),
+            None => format!("{MANUFACTURERS}."),
         }
     }
 }

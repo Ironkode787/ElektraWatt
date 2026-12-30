@@ -377,9 +377,7 @@ fn a_terminal_and_a_ferrule_say_what_the_lists_need_of_them() {
         .expect("the set");
     assert!(set.rows.iter().any(|r| r.number == "FER-1.5-BK"), "the row");
     let shown = (s.parts_place().and_then(|p| p.set.as_deref())).expect("the set");
-    let said: Vec<_> = (ew_viewmodel::shell::parts::what_was_read(shown).into_iter())
-        .map(|l| l.text)
-        .collect();
+    let said: Vec<_> = (shown.read_lines().iter()).map(|l| l.text.clone()).collect();
     let said = said.join(" ");
     assert!(
         said.contains("A ferrule without cross-sections is not chosen for any wire end."),
@@ -702,9 +700,7 @@ fn a_row_refused_at_a_field_without_a_column_names_the_field_by_its_word() {
     done(&mut s, "parts.open", json!({}));
     done(&mut s, "parts.import", json!({"path": table.to_string_lossy()}));
     let shown = (s.parts_place().and_then(|p| p.set.as_deref())).expect("the set");
-    let said: Vec<_> = (ew_viewmodel::shell::parts::what_was_read(shown).into_iter())
-        .map(|l| l.text)
-        .collect();
+    let said: Vec<_> = (shown.read_lines().iter()).map(|l| l.text.clone()).collect();
     assert_eq!(
         said,
         [

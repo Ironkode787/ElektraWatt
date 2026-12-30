@@ -24,12 +24,13 @@ use std::path::{Path, PathBuf};
 use ew_api::catalog;
 use ew_api::eplan::{self, ReportTarget};
 use ew_api::import::Said;
-use ew_api::parts_set::{PartsSet, SetRefusal, SetStatus};
+use ew_api::parts_set::{PartsSet, SetRefusal, SetRow, SetStatus};
 use serde_json::{Map, Value};
 
 use super::State;
+use super::what_was_read::what_was_read;
 use crate::shell::parts_map::{MapColumn, MapKind, PartsMap};
-use crate::shell::parts_place_state::{ImportSet, field_label};
+use crate::shell::parts_place_state::{ImportSet, Told, field_label};
 use crate::shell::refusals::{catalog_error_text, catalog_error_words};
 use crate::shell::table::list_param;
 use crate::shell::whole::Area;
@@ -333,19 +334,45 @@ impl Area<State> {
             counted: None,
             texts: Vec::new(),
             ready: Vec::new(),
+            told: None,
         }));
         self.count_set();
         self.parts_refresh();
         self.set_row_shown();
     }
 
+    /// The set counted against the project ([`Self::count_copies`]) and what is told of all its rows made where it
+    /// is not: a new set, other copies, another language. Run as the set is read and after each action, so that no
+    /// frame makes it.
+    pub(in crate::shell) fn count_set(&mut self) {
+        self.count_copies();
+        let locale = strings::locale();
+        let Some(shown) = self.parts_place.as_deref_mut().and_then(|p| p.set.as_deref_mut()) else {
+            return;
+        };
+        if shown.told.as_ref().is_some_and(|t| t.locale == locale) {
+            return;
+        }
+        let lacking = (shown.set.iter())
+            .flat_map(|s| s.rows.iter().map(SetRow::lacks))
+            .collect();
+        shown.told = Some(Told {
+            locale,
+            lines: what_was_read(shown),
+            lacking,
+        });
+    }
+
     /// The copies the open project holds of an EPLAN set's parts, how many of them would change and what stays of
     /// them, counted as the set is read and again at each revision of the project (its own update applied, an Undo); none
     /// where no project is open.
-    pub(in crate::shell) fn count_set(&mut self) {
+    fn count_copies(&mut self) {
         let Some(project) = &self.project else {
             // Close project leaves the set in Parts, on the libraries alone.
             if let Some(shown) = self.parts_place.as_deref_mut().and_then(|p| p.set.as_deref_mut()) {
+                if shown.counted.is_some() {
+                    shown.told = None;
+                }
                 (shown.copies, shown.stays, shown.counted) = (None, Vec::new(), None);
             }
             return;
@@ -364,6 +391,7 @@ impl Area<State> {
         });
         shown.stays = updates.map(|u| u.stays).unwrap_or_default();
         shown.counted = at;
+        shown.told = None;
     }
 
     /// The shown row of the set as its sheet reads it, and its Ready for.
@@ -576,7 +604,7 @@ impl Area<State> {
             // My parts changed since the table was read: nothing is written, the rows are judged anew and shown.
             Err(ew_api::parts_set::SetSaveError::Changed(fresh)) => {
                 if let Some(shown) = self.parts_place.as_deref_mut().and_then(|p| p.set.as_deref_mut()) {
-                    shown.set = Some(*fresh);
+                    (shown.set, shown.told) = (Some(*fresh), None);
                 }
                 self.parts_refresh();
                 self.set_row_shown();

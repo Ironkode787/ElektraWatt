@@ -602,6 +602,29 @@ pub struct ImportSet {
     pub texts: Vec<(&'static str, String)>,
     /// Ready for of the shown row's part.
     pub ready: Vec<ew_api::part_fields::Ready>,
+    /// What is told of the whole set ([`ImportSet::read_lines`], [`ImportSet::row_lacks`]), made once and not at
+    /// each frame; `None` where the set or the project's copies changed since.
+    pub(crate) told: Option<Told>,
+}
+
+/// A line of What was read.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct ReadLine {
+    /// Whether it is of something not read or not taken: a file, or a refused row.
+    pub not_taken: bool,
+    /// Its words.
+    pub text: String,
+}
+
+/// What is told of the whole set of an import: a pass over all its rows, made once.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub(crate) struct Told {
+    /// The language it was made in.
+    pub(crate) locale: &'static str,
+    /// What was read, a line each ([`ImportSet::read_lines`]).
+    pub(crate) lines: Vec<ReadLine>,
+    /// Whether the part of each row lacks a datum ([`ew_api::parts_set::SetRow::lacks`]), by the row's index.
+    pub(crate) lacking: Vec<bool>,
 }
 
 impl ImportSet {
@@ -615,6 +638,13 @@ impl ImportSet {
             Some(n) => strings::format_count(count_key!("parts-set-files"), n),
             None => self.file.clone(),
         }
+    }
+
+    /// Whether the part of row `row` lacks a datum a feature cannot do without.
+    pub fn row_lacks(&self, row: usize) -> bool {
+        self.told
+            .as_ref()
+            .is_some_and(|t| t.lacking.get(row) == Some(&true))
     }
 
     /// The row shown as it will be.

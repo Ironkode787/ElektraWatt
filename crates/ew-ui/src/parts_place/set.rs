@@ -9,7 +9,7 @@ use egui::{RichText, ScrollArea, Sense, Ui, UiBuilder, pos2, vec2};
 use ew_viewmodel::ew_api::parts_set::PartsSet;
 use ew_viewmodel::ew_api::parts_set::{SetRow, SetStatus};
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::parts::{row_chip, row_reason, what_was_read as read_lines};
+use ew_viewmodel::shell::parts::{row_chip, row_reason};
 use ew_viewmodel::shell::parts_place_state::{ImportSet, PartsPlace};
 use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::{count_key, key, strings};
@@ -21,8 +21,9 @@ use crate::fields::TypedField;
 use crate::part_dialog::elide_to;
 use crate::theme;
 
-/// Whether `row` passes the list's filters: the search, the kind, the maker, Incomplete.
-fn passes(place: &PartsPlace, row: &SetRow) -> bool {
+/// Whether `row`, whose part lacks a datum where `lacks`, passes the list's filters: the search, the kind, the maker,
+/// Incomplete.
+fn passes(place: &PartsPlace, row: &SetRow, lacks: bool) -> bool {
     let kind = row.part.as_ref().map(|_| row.kind.clone());
     row.found_by(&place.query)
         && place
@@ -32,7 +33,7 @@ fn passes(place: &PartsPlace, row: &SetRow) -> bool {
         && place.maker.as_ref().is_none_or(|m| *m == row.maker)
         && match place.lacking {
             ew_viewmodel::ew_api::parts::Lacking::Off => true,
-            ew_viewmodel::ew_api::parts::Lacking::Something => row.lacks(),
+            ew_viewmodel::ew_api::parts::Lacking::Something => lacks,
             ew_viewmodel::ew_api::parts::Lacking::Field(f) => (row.part.as_ref())
                 .is_some_and(|p| ew_viewmodel::ew_api::part_fields::lacks_field(p, &row.pieces, f)),
         }
@@ -45,9 +46,9 @@ pub(super) fn list(ui: &mut Ui, place: &PartsPlace, shown: &ImportSet, events: &
         .set
         .iter()
         .flat_map(|s| s.rows.iter().enumerate())
-        .filter(|(_, r)| passes(place, r))
+        .filter(|(i, r)| passes(place, r, shown.row_lacks(*i)))
         .collect();
-    let lacking = rows.iter().filter(|(_, r)| r.lacks()).count();
+    let lacking = rows.iter().filter(|(i, _)| shown.row_lacks(*i)).count();
     ui.label(components::small_secondary(
         &t,
         strings::format(
@@ -74,7 +75,7 @@ pub(super) fn list(ui: &mut Ui, place: &PartsPlace, shown: &ImportSet, events: &
                 if super::off_screen(ui, 2.0 * t.size_row) {
                     continue;
                 }
-                if list_row(ui, set, row, shown.row == Some(i)).clicked() {
+                if list_row(ui, set, row, shown.row == Some(i), shown.row_lacks(i)).clicked() {
                     events.push(Event::Action("parts.open", json!({ "row": i })));
                 }
             }
@@ -83,7 +84,7 @@ pub(super) fn list(ui: &mut Ui, place: &PartsPlace, shown: &ImportSet, events: &
 
 /// One row of the set: the number (or the row's number where it has none) and the maker, the description or why it
 /// is refused under them, its chip at the right and a dot before it where its part lacks something.
-fn list_row(ui: &mut Ui, set: &PartsSet, row: &SetRow, open: bool) -> egui::Response {
+fn list_row(ui: &mut Ui, set: &PartsSet, row: &SetRow, open: bool, lacks: bool) -> egui::Response {
     let t = theme::current(ui.ctx());
     let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), 2.0 * t.size_row), Sense::click());
     let painter = ui.painter_at(rect);
@@ -135,7 +136,7 @@ fn list_row(ui: &mut Ui, set: &PartsSet, row: &SetRow, open: bool) -> egui::Resp
         _ => (t.surface_sunken, t.text_secondary),
     };
     components::paint_tinted_chip(&painter, &t, chip_rect, galley, tint);
-    if row.lacks() {
+    if lacks {
         painter.circle_filled(
             pos2(chip_rect.left() - t.space_2 - 3.5, chip_rect.center().y),
             3.5,
@@ -334,21 +335,21 @@ fn columns(
 fn what_was_read(ui: &mut Ui, shown: &ImportSet) {
     let t = theme::current(ui.ctx());
     crate::parts_sheet::group_heading(ui, strings::text(key!("parts-set-read")), None, None);
-    let lines = read_lines(shown);
+    let lines = shown.read_lines();
     if lines.is_empty() {
         ui.label(components::body_secondary(
             &t,
             strings::text(key!("parts-set-all-read")),
         ));
     }
-    for line in lines {
+    for line in lines.iter() {
         ui.horizontal_top(|ui| {
             if line.not_taken {
                 super::mark(ui, crate::icons::IconId::alert_triangle, t.warning.color32());
             } else {
                 super::dash(ui);
             }
-            ui.add(egui::Label::new(RichText::new(line.text)).wrap());
+            ui.add(egui::Label::new(RichText::new(&line.text)).wrap());
         });
     }
 }

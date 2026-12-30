@@ -349,11 +349,11 @@ fn set_lines(shown: &crate::shell::parts_place_state::ImportSet, middle: bool, l
             user(&r.number),
             user(&r.maker),
             user(crate::shell::parts::row_chip(&r.status)),
-            if r.lacks() { " lacks" } else { "" },
+            if shown.row_lacks(i) { " lacks" } else { "" },
             if shown.row == Some(i) { " shown" } else { "" }
         ));
     }
-    for line in crate::shell::parts::what_was_read(shown) {
+    for line in shown.read_lines().iter() {
         lines.push(format!("  \"{}\"", user(&line.text)));
     }
     for (path, text) in &shown.texts {

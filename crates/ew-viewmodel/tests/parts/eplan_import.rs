@@ -32,9 +32,7 @@ fn on_sample(tmp: &Tmp) -> ShellModel {
 /// What was read of the set that stands, a line each.
 fn read_lines(s: &ShellModel) -> Vec<String> {
     let shown = s.import_set().expect("the set");
-    (ew_viewmodel::shell::parts::what_was_read(shown).into_iter())
-        .map(|l| l.text)
-        .collect()
+    shown.read_lines().iter().map(|l| l.text.clone()).collect()
 }
 
 /// The terms notice cannot be skipped: an EDZ under another name stops at the notice through File ▸ Import… and through
@@ -297,6 +295,33 @@ fn edz_of(number: &str, description: &str, manual: &[u8]) -> Vec<u8> {
         ("drawing.dwg", Method::Stored, b"made up"),
     ])
     .expect("an archive")
+}
+
+/// What is told of a set, what was read of it and which of its rows lack something, is made once for the set: an action
+/// that leaves the set as it is does not tell it again, so that no frame makes it either. Another language does.
+#[test]
+fn what_is_told_of_a_set_is_made_once_and_again_in_another_language() {
+    let tmp = Tmp::new("eplan-told");
+    let mut s = on_sample(&tmp);
+    let path = tmp.0.join("K-1.edz");
+    std::fs::write(&path, edz_of("K-1", "Contactor", MANUAL)).unwrap();
+    done(&mut s, "parts.import", json!({"paths": [path], "terms": true}));
+    s.wait_jobs();
+    let told = |s: &ShellModel| match s.import_set().expect("the set").read_lines() {
+        std::borrow::Cow::Borrowed(lines) => lines.as_ptr(),
+        std::borrow::Cow::Owned(_) => panic!("made as it was asked for"),
+    };
+    let first = told(&s);
+    assert!(s.import_set().expect("the set").row_lacks(0));
+    done(&mut s, "parts.open", json!({"row": 0}));
+    done(&mut s, "parts.find", json!({"text": "K"}));
+    assert_eq!(told(&s), first, "told again for the same set");
+    let english = read_lines(&s);
+    done(&mut s, "view.language", json!({"value": "nl"}));
+    let dutch = read_lines(&s);
+    done(&mut s, "view.language", json!({"value": "en"}));
+    assert_ne!(dutch, english);
+    assert_eq!(read_lines(&s), english);
 }
 
 /// Of many files chosen at once what was read fits the pane: the files not read and the refused row first, each with

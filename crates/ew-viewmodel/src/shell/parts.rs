@@ -7,7 +7,7 @@
 mod parts;
 pub use parts::{row_changes, row_chip, row_reason};
 mod what_was_read;
-pub use what_was_read::{ReadLine, project_stays, what_was_read};
+pub use what_was_read::project_stays;
 pub mod stock;
 pub mod symbol_editor;
 // The sections of the describe text that read this area alone.

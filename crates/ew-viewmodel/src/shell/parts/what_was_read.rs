@@ -5,25 +5,17 @@
 //! what a person may want to know, then the rest. What several rows or files say alike is said once, with how many and
 //! which ([`said_once`], the one place that does it).
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_api::parts_set::{FileLine, FileLineKind, PartsSet, SetRow, SetStatus};
 
 use super::parts::{row_changes, set_refusal_words};
-use crate::shell::parts_place_state::ImportSet;
+use crate::shell::parts_place_state::{ImportSet, ReadLine};
 use crate::{key, strings};
 
 /// The most names a sentence said once lists.
 const NAMED: usize = 5;
-
-/// A line of What was read.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct ReadLine {
-    /// Whether it is of something not read or not taken: a file, or a refused row.
-    pub not_taken: bool,
-    /// Its words.
-    pub text: String,
-}
 
 /// Where a line stands, in the order the pane shows them.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -87,8 +79,19 @@ impl Sentence {
     }
 }
 
-/// What was read of the set `shown`, a line each.
-pub fn what_was_read(shown: &ImportSet) -> Vec<ReadLine> {
+impl ImportSet {
+    /// What was read of the set, a line each: the lines the shell keeps, which it makes again after an action that
+    /// changes the set, the project's copies or the language.
+    pub fn read_lines(&self) -> Cow<'_, [ReadLine]> {
+        match &self.told {
+            Some(t) if t.locale == strings::locale() => Cow::Borrowed(&t.lines),
+            _ => Cow::Owned(what_was_read(self)),
+        }
+    }
+}
+
+/// What was read of the set `shown`, a line each: a pass over all its rows, which [`ImportSet::read_lines`] keeps.
+pub(super) fn what_was_read(shown: &ImportSet) -> Vec<ReadLine> {
     let set = shown.set.as_ref();
     let files = set.map_or_else(Vec::new, |s| s.file_said(strings::rule_language()));
     let (unread, rest): (Vec<&FileLine>, Vec<&FileLine>) =
