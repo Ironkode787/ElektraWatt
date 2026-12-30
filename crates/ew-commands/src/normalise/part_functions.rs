@@ -22,8 +22,8 @@
 //!   corrected part only one the correction added, gets an undrawn one.
 //! - **Effect.** The function takes the piece's FnDef and index (`def`, `template_entry`); one that keeps its FnDef takes
 //!   the index alone. Its CPs are matched by the
-//!   name its part gives each (ASCII case-insensitive; a rename on the device belongs to the pin,
-//!   `ew_derive::base_cp_designation`) with the CPs the entry gives it (`TemplateFn::function_cps`), between two versions
+//!   names each goes by (`ew_derive::pin_names`, ASCII case-insensitive; a typed rename on the device belongs to the pin)
+//!   with the CPs the entry gives it (`TemplateFn::function_cps`), between two versions
 //!   of a part also by the pin's index where it was renamed (`ew_derive::part_lay::follow_ends`), and what is attached at a CP (connections, potential definitions, bonds, channel bindings) follows it to its new index
 //!   (`apply_remap`); its CP overrides follow too, those of a CP the new part lacks go, a rename among them with a
 //!   notice.
@@ -290,6 +290,7 @@ fn own_function(tx: &TxBuilder<'_>, base: &ew_derive::Q, (f, piece): &Follower) 
         main: f.role == FnRole::Main,
         piece: *piece,
         points: def.cps.iter().map(|c| (c.idx, name(c), name(c))).collect(),
+        behind: Vec::new(),
         def,
     })
 }
@@ -433,7 +434,7 @@ fn take_entry(
                 before
                     .iter()
                     .find(|(i, _)| *i == idx)
-                    .map(|(_, d)| d.clone())
+                    .and_then(|(_, names)| names.first().cloned())
                     .unwrap_or_else(|| idx.to_string())
             };
             for (from, target) in &piece.pins {
@@ -583,9 +584,9 @@ fn typed_names_stay(
 
 /// The pin names of `dev` after a part of it became another (doc 07 §3.3.1): the names the program gave go from the
 /// part's functions `of_it`; then what still doubles is named again: a contact of `left`, those of them without a piece
-/// (never the main function), and the functions of each added part. A contact left without a piece keeps the names it
-/// has ([`ew_derive::left_over`]). What printed a name twice before the transaction, without the program having named it,
-/// does so still. Whether a name changed.
+/// (never the main function), and the functions of each added part, but for those [`to_number`] leaves. A contact left
+/// without a piece keeps the names it has ([`ew_derive::left_over`]). What printed a name twice before the transaction,
+/// without the program having named it, does so still. Whether a name changed.
 fn name_again(
     tx: &mut TxBuilder<'_>,
     dev: &Device,
@@ -626,12 +627,34 @@ fn name_again(
         if doubled && !by_program || !pins_double(&ew_derive::Q::new(tx.planning_model()?), dev.id, group) {
             continue;
         }
-        let said = name_pins(tx, dev.id, group)?;
+        let numbered = to_number(tx, dev.id, group)?;
+        let said = name_pins(tx, dev.id, &numbered)?;
         if names(tx, group) != before {
             said.into_iter().for_each(|said| tx.notice(said));
         }
     }
     Ok(names(tx, &functions) != start)
+}
+
+/// Of the functions `group` of `dev`, those that may be numbered on. A drawn or wired one that prints what it printed
+/// before, and no other does, is not: it is the pins it prints (doc 07 §3.3.1).
+fn to_number(
+    tx: &mut TxBuilder<'_>,
+    dev: Id<Device>,
+    group: &[Id<Function>],
+) -> Result<Vec<Id<Function>>, CmdError> {
+    let before = ew_derive::Q::new(tx.base_model());
+    let now = ew_derive::Q::new(tx.planning_model()?);
+    let prints = |q: &ew_derive::Q, f: Id<Function>| -> Vec<String> {
+        let cps = q.get::<ew_derive::FunctionCps>(f);
+        cps.iter().map(|c| c.designation.clone()).collect()
+    };
+    let used = |f: Id<Function>| {
+        now.idx().reps_of_function(f).next().is_some() || !now.idx().connected_cps_of_function(f).is_empty()
+    };
+    Ok((group.iter().copied())
+        .filter(|f| !used(*f) || prints(&now, *f) != prints(&before, *f) || pins_double(&now, dev, &[*f]))
+        .collect())
 }
 
 /// The part use of `dev` in `group` carrying copy `copy` (or a bare `PartRef` when none names it).
@@ -1173,15 +1196,18 @@ fn fold(s: &str) -> String {
     s.to_ascii_lowercase()
 }
 
-/// The CPs of function `f` in the base snapshot, each with the name its part (or FnDef) gives it, a rename on the
-/// device left out (`ew_derive::base_cp_designation`): a pin is found by that name across a part change, so that a
-/// rename never blocks the change and never goes while its pin stays.
-fn base_names(tx: &TxBuilder<'_>, f: Id<Function>) -> Vec<(u16, String)> {
+/// The CPs of function `f` in the base snapshot, each with the names it goes by (`ew_derive::pin_names`), the one it
+/// prints first: a pin is found by one of them across a part change, so that a rename a person typed never blocks the
+/// change and never goes while its pin stays.
+fn base_names(tx: &TxBuilder<'_>, f: Id<Function>) -> Vec<(u16, Vec<String>)> {
     let q = ew_derive::Q::new(tx.base_model());
     (q.get::<ew_derive::FunctionCps>(f).iter())
         .map(|c| {
-            let base = ew_derive::base_cp_designation(&q, f, c.idx);
-            (c.idx, base.unwrap_or_else(|| c.designation.to_string()))
+            let mut names = ew_derive::pin_names(&q, f, c.idx);
+            if names.is_empty() {
+                names.push(c.designation.to_string());
+            }
+            (c.idx, names)
         })
         .collect()
 }
@@ -1305,7 +1331,7 @@ fn follow(
     }
     let name = words::device(tx, dev.id);
     let group = group_of(&func, &dev.parts);
-    // The CPs before, from the base snapshot, each with the name its part gives it (a rename belongs to the pin and
+    // The CPs before, from the base snapshot, each with the names it goes by (a typed rename belongs to the pin and
     // follows it), and those the entry gives.
     let before = base_names(tx, f);
     let after = entry_cps(&new.item, n, &def_copy.item);
@@ -1315,7 +1341,7 @@ fn follow(
     if keeps_wired
         && same
         && !change.version()
-        && (before.iter()).any(|(idx, pin)| !has(pin) && !attached(tx, f, *idx).is_empty())
+        && (before.iter()).any(|(idx, names)| !names.iter().any(|pin| has(pin)) && !attached(tx, f, *idx).is_empty())
     {
         return Ok(Follow::Lost);
     }
@@ -1326,7 +1352,8 @@ fn follow(
     let mut remap: BTreeMap<(Id<Function>, u16), u16> = BTreeMap::new();
     let mut kept: BTreeMap<u16, u16> = BTreeMap::new();
     let mut renamed: Vec<ew_l10n::TextArg> = Vec::new();
-    for (idx, designation) in &before {
+    for (idx, names) in &before {
+        let designation = &names[0];
         // With the same FnDef a CP keeps its index (a command that renamed a pin moved what is on it already); with
         // another, a CP is matched by its designation.
         let to = match &ends {
@@ -1334,7 +1361,7 @@ fn follow(
             Some(e) => (e.old.iter().position(|o| o.idx == *idx))
                 .and_then(|k| e.to[k])
                 .and_then(|k| after.iter().find(|(n, _)| *n == e.new[k].idx)),
-            None => after.iter().find(|(_, d)| fold(d) == fold(designation)),
+            None => names.iter().find_map(|name| after.iter().find(|(_, d)| fold(d) == fold(name))),
         };
         match to {
             Some((n, now_name)) => {
@@ -1343,9 +1370,9 @@ fn follow(
                     remap.insert((f, *idx), *n);
                 }
                 // D3: a symbol keeps its points; where a wired point prints another number (and no typed override
-                // hides it), say so.
+                // hides it), say so, from the part's name for it.
                 if same
-                    && now_name != designation
+                    && !names.contains(now_name)
                     && !func
                         .cp_overrides
                         .iter()
@@ -1355,7 +1382,7 @@ fn follow(
                     renamed.push(
                         text!(
                             "notice-library-update-pin-renamed",
-                            designation.clone(),
+                            names.last().unwrap_or(designation).clone(),
                             now_name.clone()
                         )
                         .into(),
@@ -1438,7 +1465,7 @@ fn follow(
             let pin = before
                 .iter()
                 .find(|(i, _)| *i == o.idx)
-                .map(|(_, d)| d.clone())
+                .map(|(_, names)| names[0].clone())
                 .unwrap_or_default();
             tx.notice(text!("notice-pin-name-gone", name.clone(), pin, renamed.as_str()));
         }

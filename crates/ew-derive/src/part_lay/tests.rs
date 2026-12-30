@@ -505,6 +505,7 @@ fn a_pole_takes_a_pole_and_a_contact_never_one() {
                         piece: None,
                         def,
                         points,
+                        behind: Vec::new(),
                     },
                     was,
                     used: true,

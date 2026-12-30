@@ -2800,3 +2800,120 @@ fn remove_part_refuses_and_type_not_known_yet_keeps_wired_contacts_of_a_block() 
     assert!(why.contains("BLK-W") && why.contains("13-14"), "{why}");
     assert_eq!(contacts_of(&s, k), ["", "14", "13-14 93-94"]);
 }
+
+/// A relay with the NO 13-14 and the block BLK-OLD, NO 13-14 too and so numbered on to 23-24, drawn and, where `wired`,
+/// with a wire on 24.
+fn numbered_block(wired: bool) -> (Session, Id<Device>) {
+    let (mut s, k) = drawn();
+    relay_part(&mut s, "K-13", &[(NO, &["13", "14"])]);
+    own_part(&mut s, "BLK-OLD", &[(NO, &["13", "14"])]);
+    choose(&mut s, k, "K-13");
+    let add = pick(&s, &[k], AssignMode::Append, "BLK-OLD");
+    run(&mut s, &add);
+    let contact = (functions(&s, k).into_iter())
+        .find(|f| f.1 == ["23", "24"])
+        .expect("the block's contact, numbered on")
+        .0;
+    let target = json!({"existing_function": {"function": contact.to_string()}});
+    place(&mut s, "ew.iec.contact-no@qet10", 30, &target);
+    if wired {
+        let to = lamp(&mut s, 70);
+        connect(&mut s, (contact, 1), (to, 0));
+    }
+    (s, k)
+}
+
+/// A block the program numbered on is the pins it prints (doc 07 §3.3.1): a part that prints them, or the part's own,
+/// keeps the drawn contact and its wire there; a part with neither is refused while a wire is on it.
+#[test]
+fn a_block_numbered_on_is_the_pins_it_prints_under_another() {
+    const N13: Contact = (NO, &["13", "14"]);
+    const N23: Contact = (NO, &["23", "24"]);
+    const N53: Contact = (NO, &["53", "54"]);
+    // The new block, whether the wire is there, the pin the dialog refuses it for, then what stays: the drawn contact,
+    // the free ones, the lines about contacts and pin names, and whether EW-CORE-045 speaks.
+    type Kept = (
+        &'static str,
+        &'static str,
+        &'static [&'static str],
+        bool,
+    );
+    type Numbered = (&'static [Contact], &'static [bool], Option<&'static str>, Kept);
+    let rows: [Numbered; 5] = [
+        (&[N23], &[false, true], None, ("23-24", "13-14", &[], false)),
+        (
+            &[N13, N23],
+            &[false, true],
+            None,
+            ("23-24", "13-14 33-34", &["pins 13 and 14 are named 33 and 34 on"], false),
+        ),
+        (&[N13], &[false, true], None, ("23-24", "13-14", &[], false)),
+        (
+            &[N53],
+            &[true],
+            Some("24"),
+            ("23-24", "13-14 53-54", &["is drawn with 23-24 at "], true),
+        ),
+        (&[N53], &[false], None, ("53-54", "13-14", &[], false)),
+    ];
+    let mut wrong = Vec::new();
+    for (new, wires_on, refused, (drawn_pins, free, lines, check)) in rows {
+        for (&wired, route) in wires_on.iter().flat_map(|w| {
+            [Route::Replace, Route::ReplaceEverywhere, Route::FieldsSet].map(|r| (w, r))
+        }) {
+            let (mut s, k) = numbered_block(wired);
+            own_part(&mut s, "BLK-NEW", new);
+            let mode = match route {
+                Route::ReplaceEverywhere => AssignMode::ReplaceEverywhere {
+                    from: part_copy(&s, "BLK-OLD"),
+                },
+                _ => replacing(&s, k, On::Block, "BLK-OLD"),
+            };
+            let target = PartTarget::Devices {
+                devices: vec![k.as_uuid()],
+                mode,
+            };
+            let row = format!("{new:?} wired {wired} {route:?}");
+            let offer_said = offered(&s, &target, "BLK-NEW");
+            let why = refused.map(|pin| format!("MissingPin {{ pin: \"{pin}\" }}"));
+            let sheet = s.part_draft(part_copy(&s, "BLK-NEW")).expect("its sheet");
+            let fits = match (&offer_said, &why) {
+                (Ok(()), None) => true,
+                (Err(said), Some(why)) => said.contains(why),
+                _ => false,
+            };
+            if !fits || s.target_refusal(&target, &sheet).is_some() != refused.is_some() {
+                wrong.push(format!("{row}: offered {offer_said:?}"));
+            }
+            let said = match route {
+                Route::FieldsSet => {
+                    let value = json!([
+                        {"part": {"copy": part_copy(&s, "K-13").to_string()}, "qty": "1"},
+                        {"part": {"copy": part_copy(&s, "BLK-NEW").to_string()}, "qty": "1", "added": block_number(&s, k)},
+                    ]);
+                    let set = json!({"kind": "device", "targets": [k.to_string()], "path": "parts", "value": value});
+                    said_by(&mut s, &command("fields.set", set))
+                }
+                _ => {
+                    let cmd = pick(&s, &[k], mode, "BLK-NEW");
+                    said_by(&mut s, &cmd)
+                }
+            };
+            let said: Vec<String> = (said.into_iter())
+                .filter(|t| ["is drawn with", " named ", " is now "].iter().any(|w| t.contains(w)))
+                .collect();
+            if said.len() != lines.len() || !lines.iter().all(|l| said.iter().any(|t| t.contains(l))) {
+                wrong.push(format!("{row}: said {said:?}"));
+            }
+            let at = if wired { &drawn_pins[drawn_pins.len() - 2..] } else { "" };
+            let got = contacts_of(&s, k);
+            if got != [drawn_pins, at, free] {
+                wrong.push(format!("{row}: drawn, wired, free: {got:?}"));
+            }
+            if doubled(&s).is_empty() == check {
+                wrong.push(format!("{row}: EW-CORE-045 {:?}", doubled(&s)));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}

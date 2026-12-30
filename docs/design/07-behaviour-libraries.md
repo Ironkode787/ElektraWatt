@@ -348,10 +348,9 @@ part's as the own part's. The fit, the replacing or correcting command, its symb
   takes gets an undrawn one.
 
 **Why in this order.** What is drawn here has its function's names, so a holds for it always, and its symbol and its
-part never cross. b is what is written on the device: a point the file calls 1 is the screw marked 1. Before,
-`prints_alike` chose the piece *because* the names agree, and `stand` then paired the points without asking them: the
-wire at 1 was listed at 3, and a lamp's + at its −. a, b and c hold for all points or for none, since a reading that
-tells one point of two crosses the other: 3 alone read as 13 leaves 14 to the point 1.
+part never cross. b is what is written on the device: a point the file calls 1 is the screw marked 1. a, b and c hold
+for all points or for none, since a reading that tells one point of two crosses the other: 3 alone read as 13 leaves 14
+to the point 1.
 
 | Its points, in the file's order | The part prints | By | The lists print | The step and EW-IMP-124 |
 |---|---|---|---|---|
@@ -390,6 +389,8 @@ member and prints the same.
 - **When a function gets another piece** (its first part, or a part that replaces its part; a new version of its part is
   none) its marked names go, and `name_pins` is asked again for what still doubles: a contact beyond the part's, an
   added block. A contact left without a piece keeps its names.
+- **A drawn contact is the pins it prints.** It goes by a number the program gave, then by its part's (`pin_names`).
+  Another part pairs it by the first it has, and numbering on leaves one alone that prints what it did.
 - **A typed name stays,** on its pin. Where the part prints another there, the step says it, in What follows and in the
   toast: "-1K1 keeps the pin names you gave: 33 and 34, where K-2NO prints 43 and 44." Properties ▸ Connection points
   shows it as overridden, with Reset. No finding: a name typed over the part's is a person's right ("1 / L1").
@@ -401,7 +402,7 @@ member and prints the same.
 | `take_entries`, `take_entry` (`part_functions`): their own choice of the piece; points paired with the part's printed names; every `black_box` definition left out | ask `part_pins`, with the names from before the step; only rule 4's box keeps its definition; the marked names go, then `name_pins` for the functions left |
 | `part_functions` on a replaced part: a contact beyond the old part's never gets a piece of the new one | after the followers, such a contact (one whose piece another function has) takes a piece left, by `part_pins`; a piece no function has gets an undrawn one |
 | `part_functions` on a replaced part: a marked name stays on its pin | goes, by the rule above; a typed one follows its pin as before |
-| `pin_of` (`part_fit`): the printed name, else any piece whose function names it so | goes. A function without a piece asks `part_pins`, and its clamp is that piece's; one that has a piece is looked up by the name its part gives the pin (`base_cp_designation`), so that a rename never blocks |
+| `pin_of` (`part_fit`): the printed name, else any piece whose function names it so | goes. A function without a piece asks `part_pins`, and its clamp is that piece's; one that has a piece is looked up by `pin_names`, so that a typed name never blocks |
 | `stand` (`part_pins`): asks `pins_of` with the function's names alone | gives it what the piece prints too, from `ends` |
 | `starter::paired` (`filled`), What it is…, the symbol map | stay, without `printed`: they say which pin of the *function* a point is. A mapped element has the starter's own function, so `part_pins` gives it the same pins as the table |
 | `name_pins` from `device.place`, Join device… (both ways), Add part… and a piece placed onto a device | the same call, its names marked |

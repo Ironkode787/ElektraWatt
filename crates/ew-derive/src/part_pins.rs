@@ -30,6 +30,16 @@ pub struct OwnFunction {
     pub def: FnDef,
     /// Per point its index, its own name (the definition's, or a drawn box's pin) and the name it prints.
     pub points: Vec<(u16, String, String)>,
+    /// Per point of a [`Former`] the program numbered on the name its part gives it, behind the one it prints
+    /// ([`pin_names`]); else empty.
+    pub behind: Vec<(u16, String)>,
+}
+
+impl OwnFunction {
+    /// The name point `idx` goes by beside the one it prints.
+    fn behind(&self, idx: u16) -> Option<&String> {
+        self.behind.iter().find(|(i, _)| *i == idx).map(|(_, name)| name)
+    }
 }
 
 /// Where a point stands in a piece: the connection point of the piece's function, and the part's pin; `None`: the piece
@@ -77,7 +87,19 @@ pub fn own_function(q: &Q, f: Id<Function>, piece: Option<usize>) -> Option<OwnF
         piece,
         def,
         points,
+        behind: Vec::new(),
     })
+}
+
+/// The names function `f` goes by at its point `idx` across a change of its part (doc 07 §3.3.1), the one it prints
+/// first: a number the program gave it by numbering on, then the name its part gives it. A name a person typed over a pin
+/// is neither, as it follows the part's pin.
+pub fn pin_names(q: &Q, f: Id<Function>, idx: u16) -> Vec<String> {
+    let given = q.functions().get(f).and_then(|func| {
+        let o = func.cp_overrides.iter().find(|o| o.idx == idx && o.by_program)?;
+        Some(o.designation.as_ref()?.to_string())
+    });
+    given.into_iter().chain(base_cp_designation(q, f, idx)).collect()
 }
 
 /// The piece of `part` each of `functions` (in ID order) takes, and where each of its points stands in it. `None`: no
@@ -122,13 +144,15 @@ fn take(
         .filter(|k| functions[*k].piece.is_none())
         .collect();
     left.sort_by_key(|k| !functions[*k].main);
-    for by_name in [true, false] {
+    // The piece that prints what the function prints, then one that prints what its part called it where the program
+    // numbered it on, then any.
+    for by_name in [Some(false), Some(true), None] {
         left.retain(|k| {
             let f = &functions[*k];
             let mut entries: Vec<(usize, &FnDef)> = (defs.iter().enumerate())
                 .filter_map(|(n, d)| Some((n, d.as_ref()?)))
                 .filter(|(n, d)| !taken.contains(n) && of_one_kind(&f.def, d) && rank(*k, *n).is_some())
-                .filter(|(n, d)| !by_name || prints_alike(f, &ends(part, *n, Some(d))))
+                .filter(|(n, d)| by_name.is_none_or(|behind| prints_alike(f, behind, &ends(part, *n, Some(d)))))
                 .collect();
             entries.sort_by_key(|(n, _)| (rank(*k, *n), template[*n].main != f.main, *n));
             let stands: Vec<TakenPiece> = (entries.into_iter()).map(|(n, d)| stand(f, part, n, d)).collect();
@@ -157,8 +181,8 @@ pub struct Former {
 }
 
 /// The functions of `device` that have a piece of the part copy `copy`, among its part uses of the added part `group`
-/// (`None`: its own), each piece owned by one function ([`piece_owners`]), in ID order. Each prints here the names its
-/// part gives it, without those given on the device.
+/// (`None`: its own), each piece owned by one function ([`piece_owners`]), in ID order. Each prints here the names it
+/// goes by ([`pin_names`]).
 pub fn formers(q: &Q, device: Id<ew_schema::Device>, group: Option<u16>, copy: Id<Part>) -> Vec<Former> {
     let Some(dev) = q.devices().get(device) else {
         return Vec::new();
@@ -193,9 +217,11 @@ pub fn formers(q: &Q, device: Id<ew_schema::Device>, group: Option<u16>, copy: I
         .filter_map(|(f, was)| {
             let mut own = own_function(q, f, None)?;
             for (idx, _, printed) in &mut own.points {
-                if let Some(name) = base_cp_designation(q, f, *idx) {
+                let mut names = pin_names(q, f, *idx).into_iter();
+                if let Some(name) = names.next() {
                     *printed = name;
                 }
+                own.behind.extend(names.next().map(|name| (*idx, name)));
             }
             Some(Former {
                 f,
@@ -214,8 +240,8 @@ pub fn left_over(f: &Function) -> bool {
     f.template_entry.is_none() && f.cp_overrides.iter().any(|o| o.by_program)
 }
 
-/// Where each point of the former `f` stands in piece `n` of `new`, by the name its part gave it: a name counts only
-/// among the pins of the piece. The fit judges its wired points by it.
+/// Where each point of the former `f` stands in piece `n` of `new`, by the names it goes by ([`pin_names`]): a name
+/// counts only among the pins of the piece. The fit judges its wired points by it.
 pub(crate) fn stands_after(
     f: &Former,
     new: &Part,
@@ -226,8 +252,10 @@ pub(crate) fn stands_after(
     let after = ends(new, n, def.as_ref());
     let pins: Vec<_> = (f.own.points.iter())
         .map(|(idx, _, printed)| {
-            let key = natural_key(printed);
-            let end = after.iter().find(|e| natural_key(&e.name) == key);
+            let end = ([Some(printed), f.own.behind(*idx)].into_iter().flatten()).find_map(|name| {
+                let key = natural_key(name);
+                after.iter().find(|e| natural_key(&e.name) == key)
+            });
             (*idx, end.map(|e| (e.idx, e.pin)))
         })
         .collect();
@@ -297,7 +325,7 @@ fn of_another_part(
                 Some(true) => Some(u8::from(!pole)),
                 Some(false) => {
                     let def = new.function_template.get(n).and_then(|t| def_of(&t.fndef));
-                    (!pole || prints_alike(&functions[i], &ends(new, n, def.as_ref()))).then_some(0)
+                    (!pole || prints_alike(&functions[i], false, &ends(new, n, def.as_ref()))).then_some(0)
                 }
             }
         };
@@ -352,15 +380,15 @@ fn of_one_kind(a: &FnDef, b: &FnDef) -> bool {
     x == v && y == w && a.contact_kind == b.contact_kind
 }
 
-/// Whether `f` prints the names of `ends`, in any order.
-fn prints_alike(f: &OwnFunction, ends: &[End]) -> bool {
+/// Whether `f` prints the names of `ends`, in any order; where `behind`, the names its part gave it.
+fn prints_alike(f: &OwnFunction, behind: bool, ends: &[End]) -> bool {
     let sorted = |names: Vec<&String>| -> Vec<String> {
         let mut names: Vec<String> = names.iter().map(|n| n.to_ascii_lowercase()).collect();
         names.sort();
         names
     };
-    sorted(f.points.iter().map(|(_, _, printed)| printed).collect())
-        == sorted(ends.iter().map(|e| &e.name).collect())
+    let names = (f.points.iter()).map(|(idx, _, printed)| f.behind(*idx).filter(|_| behind).unwrap_or(printed));
+    sorted(names.collect()) == sorted(ends.iter().map(|e| &e.name).collect())
 }
 
 /// Where the points of `f` stand in piece `n` of `part`, whose function is `def`.
