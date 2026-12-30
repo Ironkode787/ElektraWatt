@@ -112,7 +112,7 @@ impl From<ImportError> for CatalogError {
     }
 }
 
-fn base_name(p: &Path) -> String {
+pub(crate) fn base_name(p: &Path) -> String {
     p.file_name()
         .map_or_else(|| p.display().to_string(), |n| n.to_string_lossy().into_owned())
 }

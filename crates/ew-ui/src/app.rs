@@ -110,6 +110,8 @@ pub enum OpenFailure {
 pub enum Pick {
     /// The path the user chose.
     Path(PathBuf),
+    /// The paths the user chose, more than one, where the dialog takes several.
+    Paths(Vec<PathBuf>),
     /// The user cancelled.
     Cancelled,
     /// There is no file dialog on this system (Linux without an xdg desktop portal): the frame tells the user.

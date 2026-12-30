@@ -607,6 +607,10 @@ parts-set-rows = { $p0 ->
    *[other] { $p0 } rijen
     }
 parts-set-count-line = { $p0 } · { $p1 } onvolledig
+parts-set-files = { $p0 ->
+    [one] { $p0 } bestand
+   *[other] { $p0 } bestanden
+    }
 parts-set-columns = Kolommen
 parts-set-read = Wat er gelezen is
 parts-set-columns-head = Kolomtoewijzing

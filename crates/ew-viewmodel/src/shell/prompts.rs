@@ -78,6 +78,8 @@ pub enum PickKind {
     Folder,
     /// An existing file.
     File,
+    /// One existing file or several.
+    Files,
     /// The name of a file to write.
     Save,
 }
@@ -131,7 +133,7 @@ impl Prompt {
                 ));
                 (
                     title(key!("prompt-open-parts-title")),
-                    PickKind::File,
+                    PickKind::Files,
                     None,
                     filters,
                 )

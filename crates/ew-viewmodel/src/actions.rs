@@ -436,11 +436,12 @@ impl ActionMeta {
             .map(|(_, c)| *c)
     }
 
-    /// Whether its parameter `param` takes a path (`path` in its signature): a session record writes it as its last
-    /// part, which its replay finds in the record's folder (doc 16 §3.11).
+    /// Whether its parameter `param` takes a path or a list of them (`path` or `list(path)` in its signature): a
+    /// session record writes each as its last part, which its replay finds in the record's folder (doc 16 §3.11).
     pub fn takes_path(&self, param: &str) -> bool {
-        parse_signature(self.params)
-            .is_ok_and(|specs| specs.iter().any(|p| p.name == param && p.ty == "path"))
+        parse_signature(self.params).is_ok_and(|specs| {
+            (specs.iter()).any(|p| p.name == param && (p.ty == "path" || p.ty == "list(path)"))
+        })
     }
 }
 

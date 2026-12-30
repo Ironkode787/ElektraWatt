@@ -341,6 +341,30 @@ pub fn unreadable_with(why: Text) -> Text {
     keyed(key!("import-refusal-unreadable")).with("why", ew_l10n::TextArg::Text(why))
 }
 
+/// What the file `file`, chosen with others, gave: `count` parts.
+pub fn file_holds_text(file: &str, count: usize) -> Text {
+    keyed(key!("import-file-holds"))
+        .with("file", file)
+        .with("count", ew_l10n::TextArg::Number(count as i64))
+}
+
+/// `file`, chosen with others, was not read, and `why`.
+pub fn file_not_read_text(file: &str, why: Text) -> Text {
+    keyed(key!("import-file-not-read"))
+        .with("file", file)
+        .with("why", ew_l10n::TextArg::Text(why))
+}
+
+/// Why a file chosen with others was not read where it could not be opened.
+pub fn file_unopened_text() -> Text {
+    keyed(key!("import-file-unopened"))
+}
+
+/// `file`, chosen with others, is of a kind that is imported on its own.
+pub fn file_alone_text(file: &str) -> Text {
+    keyed(key!("import-file-alone")).with("file", file)
+}
+
 impl Rule for ImportEntries {
     fn meta(&self) -> &'static RuleMeta {
         self.0

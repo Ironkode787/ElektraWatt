@@ -239,6 +239,13 @@ impl RfdPlatform {
         let picked = match kind {
             PickKind::Folder => dialog.pick_folder(),
             PickKind::File => dialog.pick_file(),
+            PickKind::Files => {
+                return match dialog.pick_files() {
+                    Some(mut files) if files.len() == 1 => Pick::Path(files.remove(0)),
+                    Some(files) if !files.is_empty() => Pick::Paths(files),
+                    _ => Pick::Cancelled,
+                };
+            }
             PickKind::Save => dialog.save_file(),
         };
         picked.map_or(Pick::Cancelled, Pick::Path)

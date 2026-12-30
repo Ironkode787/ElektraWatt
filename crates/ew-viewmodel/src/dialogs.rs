@@ -221,7 +221,12 @@ pub fn spec(dialog: &Dialog, model: &Whole) -> DialogSpec {
         // A dialog of parts': its own read.
         Dialog::Parts(d) => model.lens::<crate::shell::parts::State>().dialog_spec(d),
         Dialog::ConfirmReplaceDxf { dir, folder, files } => replace_dxf_spec(dir, folder, *files),
-        Dialog::ImportEplan { path, name, step } => import_eplan_spec(path, name, step),
+        Dialog::ImportEplan {
+            path,
+            also,
+            name,
+            step,
+        } => import_eplan_spec(path, also, name, step),
         // A dialog of schematic's: its own read.
         Dialog::Schematic(d) => model.lens::<schematic::State>().dialog_spec(d),
         // Closing the view of a station not made yet asks: Close without making it is the danger button, Cancel the
@@ -460,9 +465,10 @@ fn replace_dxf_spec(dir: &str, folder: &str, files: usize) -> DialogSpec {
     }
 }
 
-/// Importing EPLAN data from `path`: the terms notice with Continue (the file then goes on to Parts); a report with a
-/// button for each mapping that fits, its column mapper and Parts for a parts table.
-fn import_eplan_spec(path: &str, name: &str, step: &crate::shell::EplanStep) -> DialogSpec {
+/// Importing EPLAN data from `path`: the terms notice with Continue (the file then goes on to Parts, with `also`, the
+/// files chosen with it); a report with a button for each mapping that fits, its column mapper and Parts for a parts
+/// table.
+fn import_eplan_spec(path: &str, also: &[String], name: &str, step: &crate::shell::EplanStep) -> DialogSpec {
     use crate::shell::EplanStep;
     use ew_api::eplan::ReportTarget;
     let action = |extra: Value| {
@@ -482,7 +488,17 @@ fn import_eplan_spec(path: &str, name: &str, step: &crate::shell::EplanStep) -> 
                     strings::text(key!("eplan-terms-text")).to_owned(),
                     strings::text(key!("eplan-terms-local")).to_owned(),
                 ],
-                DialogButton::new(key!("eplan-continue"), action(json!({ "terms": true }))),
+                DialogButton::new(
+                    key!("eplan-continue"),
+                    if also.is_empty() {
+                        action(json!({ "terms": true }))
+                    } else {
+                        let paths: Vec<&str> = std::iter::once(path)
+                            .chain(also.iter().map(String::as_str))
+                            .collect();
+                        DialogAnswer::Action("parts.import", json!({ "paths": paths, "terms": true }))
+                    },
+                ),
             )
         },
         EplanStep::Report { fits, saved } => {

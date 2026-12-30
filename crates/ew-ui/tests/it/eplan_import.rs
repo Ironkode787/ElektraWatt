@@ -24,13 +24,14 @@ const EDZ: &str = concat!(
 );
 
 fn open_sample(tmp: &Tmp, files: &[&std::path::Path]) -> egui_kittest::Harness<'static, ew_ui::app::App> {
+    let picks = files.iter().map(|f| Pick::Path((*f).to_path_buf()));
+    open_sample_picking(tmp, picks.collect())
+}
+
+/// The sample open in the window, whose file dialogs answer with `picks` in turn.
+fn open_sample_picking(tmp: &Tmp, picks: Vec<Pick>) -> egui_kittest::Harness<'static, ew_ui::app::App> {
     let platform = Scripted::default();
-    for f in files {
-        platform
-            .answers
-            .borrow_mut()
-            .push_back(Pick::Path((*f).to_path_buf()));
-    }
+    platform.answers.borrow_mut().extend(picks);
     let tiers = LibraryTiers::under(&tmp.0.join("data"), &tmp.0.join("cache"), Vec::new(), Vec::new());
     let config = tmp.config().with_libraries(Some(tiers));
     let mut shell = ShellModel::new(Mode::Gui, config);
@@ -116,6 +117,31 @@ fn an_edz_asks_the_terms_once_then_its_set_updates_the_part_copy_and_fills_my_pa
     import_menu(&mut h);
     assert!(h.state().shell().dialog().is_none());
     assert!(h.state().shell().import_set().is_some());
+}
+
+/// Import… in Parts takes several files at once: one terms notice for them all, then one set whose What was read says
+/// each file.
+#[test]
+fn several_files_picked_in_parts_come_into_one_set() {
+    let tmp = Tmp::new();
+    let files = [tmp.0.join("one.edz"), tmp.0.join("two.edz")];
+    for file in &files {
+        std::fs::copy(EDZ, file).unwrap();
+    }
+    let mut h = open_sample_picking(&tmp, vec![Pick::Paths(files.to_vec())]);
+    support::dispatch(&mut h, "parts.open", json!({}));
+    support::dispatch(&mut h, "parts.import", json!({}));
+    support::finish_jobs(&mut h);
+    settle(&mut h);
+    h.get_by_label_contains("restrict the data");
+    h.get_by_label("Continue").click();
+    support::finish_jobs(&mut h);
+    settle(&mut h);
+    assert!(h.state().shell().dialog().is_none());
+    h.get_by_label("2 files");
+    h.get_by_label_contains("one.edz holds 1 part");
+    h.get_by_label_contains("two.edz holds 1 part");
+    support::assert_accessible(&h);
 }
 
 /// A report whose headers fit a shipped mapping offers it; Import as terminal diagram makes a new project without

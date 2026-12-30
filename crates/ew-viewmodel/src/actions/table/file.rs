@@ -193,7 +193,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // on the Symbols shelf; File ▸ Import… goes on to it for a file of parts. `index` takes another drawing of the symbol
     // file in hand, `update` the update of the project's copies of an EPLAN set's parts.
     with_params(
-        "path?:path, index?:uint, key?:text, discard?:bool, terms?:bool, update?:bool",
+        "path?:path, paths?:list(path), index?:uint, key?:text, discard?:bool, terms?:bool, update?:bool",
         in_symbol_editor(with_icon(
             "database-import",
             act("parts.import", Command, Menu::Edit, &[], always, None, |s, p| {

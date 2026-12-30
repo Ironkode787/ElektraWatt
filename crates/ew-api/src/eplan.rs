@@ -5,14 +5,15 @@
 //!
 //! - **the reader** ([`parts_import`]): an EDZ or a parts XML through the front door into the parts of a target, by
 //!   `ew-import-eplan`'s drafts and `ew-import-catalog`'s placer, the function-definition table the user may extend
-//!   ([`fndef_map`]);
+//!   ([`fndef_map`]), and several files chosen at once as one import ([`FilesRead`]);
 //! - **a library** ([`import_into_library`]): the write of [`crate::catalog::import_parts_into_library`], the terms
 //!   notice's entry in its report ([`terms_entry`]);
 //! - **a project** ([`Session::update_parts_from_import`]): the previewed update of the project's part copies from
 //!   the parts a file holds (FR-PRT-014). An import never creates a part in a project; the copies the file
 //!   names (by manufacturer and normalised part number) are updated, field by field, through `library.update`.
 
-use std::path::Path;
+use std::io::Read as _;
+use std::path::{Path, PathBuf};
 
 use ew_format::library_copy_hash;
 use ew_ids::{Id, Uuid};
@@ -213,21 +214,34 @@ pub fn parts_import(
     lay: &crate::catalog::Lay<'_>,
 ) -> Result<PartsImport, ImportError> {
     let read = ew_import_eplan::read_parts(input, fndefs, &target.limits)?;
-    let mut report = ImportReport::new(
-        IMPORTER_ID,
-        IMPORTER_VERSION,
-        ew_interop_api::SourceInfo {
-            name: input.name().to_owned(),
-            sha256: input.sha256(),
-            size: input.bytes().len() as u64,
-            format: read.format.to_owned(),
-            format_version: None,
-            detail: None,
-        },
-    );
+    Ok(place(source_of(input, read.format), read, master, target, lay))
+}
+
+/// The report's source of the file `input`, read as `format`.
+fn source_of(input: &ImportInput, format: &str) -> ew_interop_api::SourceInfo {
+    ew_interop_api::SourceInfo {
+        name: input.name().to_owned(),
+        sha256: input.sha256(),
+        size: input.bytes().len() as u64,
+        format: format.to_owned(),
+        format_version: None,
+        detail: None,
+    }
+}
+
+/// The parts of `read` placed into `target`, its findings and the placer's in one report of `source`.
+fn place(
+    source: ew_interop_api::SourceInfo,
+    read: PartsRead,
+    master: &[LibCopy<Manufacturer>],
+    target: &CatalogTarget<'_>,
+    lay: &crate::catalog::Lay<'_>,
+) -> PartsImport {
+    let file = source.name.clone();
+    let mut report = ImportReport::new(IMPORTER_ID, IMPORTER_VERSION, source);
     report.entries = read.entries;
     report.stats.suppressed = read.suppressed;
-    let mut placer = ew_import_catalog::Placer::new(report, input.name(), master, target, lay);
+    let mut placer = ew_import_catalog::Placer::new(report, &file, master, target, lay);
     for draft in &read.drafts {
         placer.place(draft);
     }
@@ -249,7 +263,136 @@ pub fn parts_import(
         let line = e.location.as_ref().and_then(|l| l.line);
         e.code != crate::import::Code::imp(210) || !line.is_some_and(|l| chosen.contains(&l))
     });
-    Ok(import)
+    import
+}
+
+/// What several EPLAN parts files chosen at once give (doc 07 §5.9): one import of all their parts, and what each
+/// file gave in words.
+#[derive(Debug)]
+pub struct FilesRead {
+    /// The parts of every file read, placed together: a part two files hold is one row and its repeat.
+    pub import: PartsImport,
+    /// What each file gave or why it gave nothing, the files not read first.
+    pub said: Vec<crate::Text>,
+}
+
+/// Reads each file of `paths` as [`parts_import`] reads one and places the parts of all of them together. A file that
+/// cannot be read is said with why and the others are read; `alone` are the names of the chosen files of another kind,
+/// said as not read.
+///
+/// # Errors
+///
+/// [`crate::import::Refusal`] where placing the parts panicked.
+pub(crate) fn parts_import_files(
+    paths: &[PathBuf],
+    alone: &[String],
+    fndefs: &FndefMap,
+    master: &[LibCopy<Manufacturer>],
+    target: &CatalogTarget<'_>,
+    lay: &crate::catalog::Lay<'_>,
+) -> Result<FilesRead, crate::import::Refusal> {
+    use ew_checks::rules::imp;
+    let mut not_read: Vec<crate::Text> = alone.iter().map(|name| imp::file_alone_text(name)).collect();
+    let mut held = Vec::new();
+    let mut all = PartsRead {
+        format: "",
+        drafts: Vec::new(),
+        files: Vec::new(),
+        entries: Vec::new(),
+        suppressed: Default::default(),
+    };
+    let mut source = None;
+    let mut lines = 0;
+    for path in paths {
+        let (input, mut read) = match read_file(path, fndefs, &target.limits) {
+            Ok(r) => r,
+            Err(why) => {
+                not_read.push(why);
+                continue;
+            }
+        };
+        source.get_or_insert_with(|| source_of(&input, read.format));
+        held.push(imp::file_holds_text(input.name(), read.drafts.len()));
+        // What the file leaves out as a whole stands under its own line.
+        held.extend(
+            (read.entries.iter())
+                .filter(|e| e.code == crate::import::Code::DROPPED_BY_DESIGN)
+                .filter(|e| e.location.as_ref().is_none_or(|l| l.line.is_none()))
+                .map(|e| imp::import_text(&e.say)),
+        );
+        if is_edz(input.bytes()) {
+            read.entries.insert(0, terms_entry(input.name()));
+        }
+        lines = count_on(&mut read, lines);
+        all.drafts.append(&mut read.drafts);
+        all.files.append(&mut read.files);
+        all.entries.append(&mut read.entries);
+        for (code, n) in read.suppressed {
+            *all.suppressed.entry(code).or_default() += n;
+        }
+    }
+    let source = source.unwrap_or_else(|| ew_interop_api::SourceInfo {
+        name: String::new(),
+        sha256: [0; 32],
+        size: 0,
+        format: String::new(),
+        format_version: None,
+        detail: None,
+    });
+    not_read.append(&mut held);
+    let name = source.name.clone();
+    let import = crate::import::front_door(&name, &[], &target.limits, None, || {
+        Ok(place(source, all, master, target, lay))
+    })?;
+    Ok(FilesRead {
+        import,
+        said: not_read,
+    })
+}
+
+/// Whether the file at `path` is an EDZ by its first bytes ([`is_edz`]); one that does not open is none, and its read
+/// says why.
+pub fn is_edz_file(path: &Path) -> bool {
+    let mut head = Vec::new();
+    let read = std::fs::File::open(path).and_then(|file| file.take(8).read_to_end(&mut head));
+    read.is_ok() && is_edz(&head)
+}
+
+/// The file `path` read as one of several, or in words why it was not.
+fn read_file(
+    path: &Path,
+    fndefs: &FndefMap,
+    limits: &Limits,
+) -> Result<(ImportInput, PartsRead), crate::Text> {
+    use ew_checks::rules::imp;
+    let name = crate::catalog::base_name(path);
+    let said = |e: &ImportError| imp::file_not_read_text(&name, imp::import_text(e.say()));
+    let input = crate::catalog::read_input(path, &crate::catalog::table_limits()).map_err(|e| match e {
+        CatalogError::Import(e) => said(&e),
+        _ => imp::file_not_read_text(&name, imp::file_unopened_text()),
+    })?;
+    let sizes = [input.bytes().len() as u64];
+    let read = crate::import::front_door(input.name(), &sizes, limits, None, || {
+        ew_import_eplan::read_parts(&input, fndefs, limits)
+    })
+    .map_err(|refusal| match refusal {
+        crate::import::Refusal::Import(e) => said(&e),
+        // The words of an importer's stop name the file.
+        other => other.text(),
+    })?;
+    Ok((input, read))
+}
+
+/// The lines of `read` counted on from `before`, so that the rows of several files stay apart; its last line.
+fn count_on(read: &mut PartsRead, before: u32) -> u32 {
+    let mut last = before;
+    let drafts = read.drafts.iter_mut().map(|d| &mut d.line);
+    let notes = (read.entries.iter_mut()).filter_map(|e| e.location.as_mut()?.line.as_mut());
+    for line in drafts.chain(notes) {
+        *line = line.saturating_add(before);
+        last = last.max(*line);
+    }
+    last
 }
 
 /// Imports an EDZ or a parts XML into the writable library `library` ([`crate::catalog::import_parts_into_library`]):
@@ -486,21 +629,50 @@ impl EplanPartsRead {
     /// [`crate::import::Refusal`] for a file refused as a whole or an importer that panicked.
     pub fn run(&self, input: &ImportInput, fndefs: &FndefMap) -> Result<PartsImport, crate::import::Refusal> {
         let none = |_: Uuid| None;
-        let target = CatalogTarget {
-            library: self.library,
-            as_of: self.as_of,
-            bump: false,
-            limits: Limits::default(),
-            existing: &none,
-            local_manufacturers: false,
-            shared: &[],
-        };
+        let target = self.target(&none);
         let sizes = [input.bytes().len() as u64];
         crate::import::front_door(input.name(), &sizes, &target.limits, None, || {
             // Laid over the project's copies when they are updated ([`Session::update_parts_from_import`]).
             let lay = crate::part_store::Functions::default();
             parts_import(input, fndefs, &self.master, &target, &lay.lay(Word::File))
         })
+    }
+
+    /// Reads the files `paths` as [`EplanPartsRead::run`] reads one, their parts together; a file that does not read
+    /// is left out.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::import::Refusal`] where placing the parts panicked.
+    pub fn run_files(
+        &self,
+        paths: &[PathBuf],
+        fndefs: &FndefMap,
+    ) -> Result<PartsImport, crate::import::Refusal> {
+        let none = |_: Uuid| None;
+        let lay = crate::part_store::Functions::default();
+        parts_import_files(
+            paths,
+            &[],
+            fndefs,
+            &self.master,
+            &self.target(&none),
+            &lay.lay(Word::File),
+        )
+        .map(|read| read.import)
+    }
+
+    /// The target of parts local to the project.
+    fn target<'a>(&self, none: &'a dyn Fn(Uuid) -> Option<LibCopy<ew_schema::Part>>) -> CatalogTarget<'a> {
+        CatalogTarget {
+            library: self.library,
+            as_of: self.as_of,
+            bump: false,
+            limits: Limits::default(),
+            existing: none,
+            local_manufacturers: false,
+            shared: &[],
+        }
     }
 }
 

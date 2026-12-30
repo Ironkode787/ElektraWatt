@@ -625,6 +625,10 @@ parts-set-rows = { $p0 ->
    *[other] { $p0 } rows
     }
 parts-set-count-line = { $p0 } · { $p1 } incomplete
+parts-set-files = { $p0 ->
+    [one] { $p0 } file
+   *[other] { $p0 } files
+    }
 parts-set-columns = Columns
 parts-set-read = What was read
 parts-set-columns-head = Column mapping

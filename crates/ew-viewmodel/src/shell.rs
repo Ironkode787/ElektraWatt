@@ -477,7 +477,9 @@ pub enum Dialog {
     ImportEplan {
         /// The file (never printed).
         path: String,
-        /// Its file name.
+        /// The files chosen with it, which the terms notice reads as one set with it.
+        also: Vec<String>,
+        /// Its file name, or how many files there are.
         name: String,
         /// The step.
         step: EplanStep,

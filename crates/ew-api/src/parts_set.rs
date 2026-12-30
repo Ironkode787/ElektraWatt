@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The set an import brings into Parts (doc 07 §3.6, §5.9): a table mapped to the part's declared fields, or an EPLAN
-//! parts file, read against My parts. Each row is what it is to what he has: new, changed, the same, or refused with its
+//! The set an import brings into Parts (doc 07 §3.6, §5.9): a table mapped to the part's declared fields, or one or
+//! several EPLAN parts files, read against My parts. Each row is what it is to what he has: new, changed, the same, or refused with its
 //! reason, and a row with a part says what it lacks. Nothing is written until [`Session::save_set`] writes the new and
 //! the changed parts into My parts, reading the file again against My parts as it is then.
 //!
@@ -12,6 +12,7 @@
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 
 use ew_ids::Uuid;
 use ew_import_catalog::{Build, Built, MapError, Member, RowRefusal, RowStatus};
@@ -24,7 +25,7 @@ use crate::catalog::{
     CatalogError, CatalogTarget, ColumnMap, ImportInput, Limits, PartsImport, manufacturer_master,
     table_limits,
 };
-use crate::eplan::FndefMap;
+use crate::eplan::{FilesRead, FndefMap};
 use crate::output::asked_of_a_file;
 use crate::part_cable::{PRE_ASSEMBLED, TickAndUnit};
 use crate::part_editor::{DraftMessage, PartDraftError, PartSheet};
@@ -334,6 +335,14 @@ enum SetSource {
     Table { input: ImportInput, map: ColumnMap },
     /// An EPLAN parts file (an EDZ or a parts XML) and the function definitions it maps to.
     Eplan { input: ImportInput, fndefs: FndefMap },
+    /// Several EPLAN parts files read as one set: their paths, the names of the files of another kind chosen with them,
+    /// and what each gave in words. Their bytes are read again when the set is saved, not held meanwhile.
+    EplanFiles {
+        paths: Vec<PathBuf>,
+        alone: Vec<String>,
+        fndefs: FndefMap,
+        said: Vec<crate::Text>,
+    },
 }
 
 /// The set an import brought (doc 07 §5.9): its rows and the read they come from. Saved by [`Session::save_set`].
@@ -369,14 +378,19 @@ impl PartsSet {
     }
 
     /// What an EPLAN file's read leaves out of the file as a whole, a sentence of `lang` each: a document no part of it
-    /// names, and the files it does not read.
+    /// names, and the files it does not read. Of several files also what each gave, the files not read first.
     pub fn file_said(&self, lang: &str) -> Vec<String> {
-        (self.import.report.entries.iter())
-            .filter(|_| matches!(self.source, SetSource::Eplan { .. }))
-            .filter(|e| e.code == crate::import::Code::DROPPED_BY_DESIGN)
-            .filter(|e| e.location.as_ref().is_none_or(|l| l.line.is_none()))
-            .map(|e| crate::import::said(&e.say, lang))
-            .collect()
+        match &self.source {
+            SetSource::Table { .. } => Vec::new(),
+            SetSource::Eplan { .. } => (self.import.report.entries.iter())
+                .filter(|e| e.code == crate::import::Code::DROPPED_BY_DESIGN)
+                .filter(|e| e.location.as_ref().is_none_or(|l| l.line.is_none()))
+                .map(|e| crate::import::said(&e.say, lang))
+                .collect(),
+            SetSource::EplanFiles { said, .. } => {
+                (said.iter()).map(|t| crate::import::text_in(t, lang)).collect()
+            }
+        }
     }
 
     /// That rows above the column names were not read, in a sentence of `lang`; `None` where the names head the file.
@@ -481,6 +495,30 @@ impl SetTarget {
                 &self.functions.lay(Word::File),
             )
         })
+    }
+
+    /// Reads several EPLAN parts files against this part of the registry, their parts together
+    /// ([`crate::eplan::FilesRead`]); `alone` as there.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::import::Refusal`] where placing the parts panicked.
+    pub fn read_eplan_files(
+        &self,
+        paths: &[PathBuf],
+        alone: &[String],
+        fndefs: &FndefMap,
+    ) -> Result<FilesRead, crate::import::Refusal> {
+        let held = |item| self.held.get(&item).cloned();
+        let target = self.target(&held, Limits::default());
+        crate::eplan::parts_import_files(
+            paths,
+            alone,
+            fndefs,
+            &self.master,
+            &target,
+            &self.functions.lay(Word::File),
+        )
     }
 }
 
@@ -1085,14 +1123,37 @@ impl Session {
         }))
     }
 
+    /// The set of several EPLAN parts files read as one against My parts ([`SetTarget::read_eplan_files`]), named
+    /// `file`; `paths` and `alone` are what was read.
+    pub fn eplan_files_set(
+        &self,
+        file: &str,
+        paths: Vec<PathBuf>,
+        alone: Vec<String>,
+        fndefs: &FndefMap,
+        read: FilesRead,
+    ) -> PartsSet {
+        let source = SetSource::EplanFiles {
+            paths,
+            alone,
+            fndefs: fndefs.clone(),
+            said: read.said,
+        };
+        self.set_of(file, read.import, (&[], &[]), source)
+    }
+
     /// The rows of `import`, the sheet's refusals (`refused`) given in order to the rows refused for them.
     fn set_of(
         &self,
         file: &str,
-        import: PartsImport,
+        mut import: PartsImport,
         (host, likes): (&[HostRow], &[String]),
         source: SetSource,
     ) -> PartsSet {
+        if matches!(source, SetSource::EplanFiles { .. }) {
+            // Read again at Save: the documents of hundreds of files are not held while the set shows.
+            import.files.clear();
+        }
         let reg = self.libraries();
         let q = self.query();
         let makers: BTreeMap<(Uuid, Uuid), String> = manufacturer_master(reg)
@@ -1128,7 +1189,7 @@ impl Session {
         // The numbers of the parts he can read, for the rows of an EPLAN file My parts does not hold.
         let norms: std::collections::BTreeSet<String> = match source {
             SetSource::Table { .. } => Default::default(),
-            SetSource::Eplan { .. } => (reg.libraries().into_iter())
+            SetSource::Eplan { .. } | SetSource::EplanFiles { .. } => (reg.libraries().into_iter())
                 .flat_map(|l| reg.documents(l.id, Kind::Part))
                 .filter_map(|d| match d {
                     LibDocument::Part(p) => Some(p.item.part_number.to_string()),
@@ -1218,7 +1279,7 @@ impl Session {
                     like_unused: likes.iter().any(|n| *n == r.part_number.trim()),
                     left_out: r.left_out.clone(),
                     notes: (import.report.entries.iter())
-                        .filter(|_| matches!(source, SetSource::Eplan { .. }))
+                        .filter(|_| !matches!(source, SetSource::Table { .. }))
                         .filter(|e| e.code != crate::import::Code::DROPPED_BY_DESIGN)
                         // What stays as made is a line of What changes.
                         .filter(|e| e.code != crate::import::Code::imp(211))
@@ -1255,16 +1316,29 @@ impl Session {
         let ids = self.ids();
         let lib = crate::eplan::user_parts_library(self.libraries_mut(), &ids)?;
         let at = SetTarget::of(self.libraries());
-        let (import, host, likes) = match &set.source {
+        let mut source = set.source.clone();
+        let (import, host, likes) = match &mut source {
             SetSource::Table { input, map } => self.read_table(&at, input, map)?,
             SetSource::Eplan { input, fndefs } => (
                 at.read_eplan(input, fndefs).map_err(CatalogError::from)?,
                 Vec::new(),
                 Vec::new(),
             ),
+            SetSource::EplanFiles {
+                paths,
+                alone,
+                fndefs,
+                said,
+            } => {
+                let read = at
+                    .read_eplan_files(paths, alone, fndefs)
+                    .map_err(CatalogError::from)?;
+                *said = read.said;
+                (read.import, Vec::new(), Vec::new())
+            }
         };
         // What he looked at is what is written: where My parts changed since, the rows are judged anew and shown.
-        let fresh = self.set_of(&set.file, import.clone(), (&host, &likes), set.source.clone());
+        let fresh = self.set_of(&set.file, import.clone(), (&host, &likes), source);
         if !fresh.judged_as(set) {
             return Err(SetSaveError::Changed(Box::new(fresh)));
         }

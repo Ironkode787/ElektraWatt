@@ -30,12 +30,18 @@ fn png() -> Vec<u8> {
 
 /// An EDZ (a ZIP) of the made-up part K-22 of ACME with `description`, and `files` beside its part file.
 fn edz(description: &str, files: &[(&str, &[u8])]) -> ImportInput {
+    ImportInput::new("k.edz", edz_of("K-22", description, files)).unwrap()
+}
+
+/// The bytes of an EDZ as [`edz`] makes one, of the part `number`.
+fn edz_of(number: &str, description: &str, files: &[(&str, &[u8])]) -> Vec<u8> {
     let part = format!(
-        r#"<part P_ARTICLE_PARTNR="K-22" P_ARTICLE_MANUFACTURER="ACME" P_ARTICLE_DESCR1="{description}"/>"#
+        r#"<part P_ARTICLE_PARTNR="{number}" P_ARTICLE_MANUFACTURER="ACME" P_ARTICLE_DESCR1="{description}"/>"#
     );
-    let mut members = vec![("K-22.part.xml", ew_zip::Method::Stored, part.as_bytes())];
+    let name = format!("{number}.part.xml");
+    let mut members = vec![(name.as_str(), ew_zip::Method::Stored, part.as_bytes())];
     members.extend(files.iter().map(|(n, d)| (*n, ew_zip::Method::Stored, *d)));
-    ImportInput::new("k.edz", ew_zip::write(&members).unwrap()).unwrap()
+    ew_zip::write(&members).unwrap()
 }
 
 /// A new project whose person has a user folder under `root`.
@@ -154,6 +160,73 @@ fn a_part_takes_the_documents_of_its_edz_and_a_second_import_keeps_what_a_person
     let third = eplan::import_into_library(s.libraries_mut(), lib, &second, &fndefs, write, false).unwrap();
     assert_eq!(third.import.counts().unchanged, 1);
     assert_eq!(held(s.libraries(), lib), after);
+}
+
+/// Several files read as one set: a part two of them hold is one row and its repeat, each file says what it gave and
+/// one that cannot be read says why while the others come in, and Save writes the documents though the set holds none.
+/// A file that no longer reads at Save writes nothing and the set says so.
+#[test]
+fn several_files_are_one_set_whose_save_writes_every_document() {
+    let root = Dir(ew_testdir::fresh_dir("eplan-several"));
+    let mut s = project(&root.0);
+    let fndefs = FndefMap::shipped();
+    let file = |name: &str, bytes: &[u8]| {
+        let path = root.0.join(name);
+        std::fs::write(&path, bytes).unwrap();
+        path
+    };
+    let photo = png();
+    let manual: &[(&str, &[u8])] = &[("manual.pdf", MANUAL)];
+    let a = file("a.edz", &edz_of("K-22", "Contactor", manual));
+    let b = file("b.edz", &edz_of("K-23", "Relay", &[("photo.png", &photo), ("drawing.dwg", b"made up")]));
+    let again = file("again.edz", &edz_of("K-22", "Contactor", manual));
+    let paths = vec![a, root.0.join("missing.edz"), b.clone(), again];
+    let alone = vec!["list.csv".to_owned()];
+    let read = |s: &Session| {
+        let read = ew_api::parts_set::SetTarget::of(s.libraries())
+            .read_eplan_files(&paths, &alone, &fndefs)
+            .unwrap();
+        s.eplan_files_set("5 files", paths.clone(), alone.clone(), &fndefs, read)
+    };
+    let set = read(&s);
+    assert!(set.import.files.is_empty(), "no file's bytes are held while the set shows");
+    let said = set.file_said("en-GB");
+    let not_read = [
+        "list.csv was not read. Import it on its own",
+        "missing.edz was not read because it cannot be opened",
+        "a.edz holds 1 part",
+        "b.edz holds 1 part",
+    ];
+    assert_eq!(said[..4], not_read, "{said:?}");
+    assert!(said[4].contains(".dwg"), "what b.edz leaves out stands under it: {said:?}");
+    assert_eq!(said[5..], ["again.edz holds 1 part"], "{said:?}");
+    let lines: Vec<u32> = set.rows.iter().map(|r| r.line).collect();
+    assert_eq!(set.rows[2].status, SetStatus::Repeats(lines[0]), "{:?}", set.rows);
+    assert!(lines[0] < lines[1] && lines[1] < lines[2], "{lines:?}");
+
+    assert_eq!(s.save_set(&set).unwrap(), (2, 0));
+    let lib = eplan::find_user_parts_library(s.libraries()).unwrap();
+    let saved: Vec<Vec<u8>> = (s.libraries().documents(lib, ew_schema::Kind::Part).into_iter())
+        .flat_map(|d| match d {
+            LibDocument::Part(p) => documents(s.libraries(), &p.item),
+            _ => Vec::new(),
+        })
+        .map(|(_, _, bytes)| bytes)
+        .collect();
+    assert!(saved.contains(&MANUAL.to_vec()) && saved.contains(&photo), "{}", saved.len());
+
+    // What is looked at is what is written: b.edz gone since, nothing is written and the rows are judged anew.
+    std::fs::write(&paths[0], edz_of("K-22", "Contactor, new words", manual)).unwrap();
+    let changed = read(&s);
+    assert!(changed.counts().1 == 1, "{:?}", changed.rows);
+    std::fs::remove_file(&b).unwrap();
+    let held = s.libraries().documents(lib, ew_schema::Kind::Part);
+    let Err(ew_api::parts_set::SetSaveError::Changed(fresh)) = s.save_set(&changed) else {
+        panic!("b.edz is gone")
+    };
+    let said = fresh.file_said("en-GB");
+    assert!(said.iter().any(|l| l.starts_with("b.edz was not read because")), "{said:?}");
+    assert_eq!(s.libraries().documents(lib, ew_schema::Kind::Part), held);
 }
 
 /// A project's copy takes the file's data but none of its files, and the update says so.

@@ -19,7 +19,7 @@
 //!
 //! The EPLAN report's column mapping card (a report becomes a project, no part) is the other user of the column map.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use ew_api::catalog;
 use ew_api::eplan::{self, ReportTarget};
@@ -28,13 +28,14 @@ use ew_api::parts_set::{PartsSet, SetRefusal, SetStatus};
 use serde_json::{Map, Value};
 
 use super::State;
-use crate::key;
 use crate::shell::parts_map::{MapColumn, MapKind, PartsMap};
 use crate::shell::parts_place_state::{ImportSet, field_label};
 use crate::shell::refusals::{catalog_error_text, catalog_error_words};
+use crate::shell::table::list_param;
 use crate::shell::whole::Area;
 use crate::shell::{Dialog, EplanStep, Outcome, Prompt, failed, flag, string_param};
 use crate::strings;
+use crate::{count_key, key};
 
 /// Why a row of the set makes no part, in words (the end of the sentence that names the row).
 fn set_refusal_words(why: &SetRefusal) -> String {
@@ -264,16 +265,27 @@ impl Area<State> {
         self.commit_stock(&cmd)
     }
 
-    /// `parts.import {path?, index?, key?, discard?, terms?, update?}` (Import… of Parts; module documentation): the
-    /// file at `path` goes on by what it is and where Parts stands (the Symbols shelf takes a symbol file); without
-    /// `path` the window's file dialog asks. `index` takes another drawing of the symbol file in hand; `update` previews
-    /// the update of the project's copies of an EPLAN set's parts.
+    /// `parts.import {path?, paths?, index?, key?, discard?, terms?, update?}` (Import… of Parts; module
+    /// documentation): the file at `path` goes on by what it is and where Parts stands (the Symbols shelf takes a symbol
+    /// file); without `path` the window's file dialog asks. `paths` are several files chosen at once
+    /// ([`Self::import_files`]). `index` takes another drawing of the symbol file in hand; `update` previews the update
+    /// of the project's copies of an EPLAN set's parts.
     pub(crate) fn act_parts_import(&mut self, p: &Map<String, Value>) -> Outcome {
         if flag(p, "update") {
             return self.set_update();
         }
         if p.contains_key("index") {
             return self.act_symbol("candidate", p);
+        }
+        if let Some(mut paths) = or_return!(list_param(p, "paths")) {
+            if paths.len() > 1 {
+                return self.import_files(paths, p);
+            }
+            // One of them goes on as any file.
+            let mut one = p.clone();
+            one.remove("paths");
+            one.extend(paths.pop().map(|path| ("path".to_owned(), Value::String(path))));
+            return self.act_parts_import(&one);
         }
         // A symbol file: one only a symbol is read from, or one of the files both read (an EPLAN file, a DXF drawing)
         // on the drawing or the Symbols shelf. Its file dialog is the symbol files'.
@@ -309,13 +321,11 @@ impl Area<State> {
             Ok(Some(path)) => PathBuf::from(path),
             Ok(None) => return self.need_path("parts.import", Prompt::OpenPartsFile, "path", p),
         };
-        let file = path
-            .file_name()
-            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let file = file_name(&path);
         match kind {
             Some(PartsImportKind::Table) => self.import_table(path, file, p),
             Some(PartsImportKind::Outline) => self.act_parts_outline(p),
-            Some(PartsImportKind::EplanParts) => self.import_eplan_parts(path, file, p),
+            Some(PartsImportKind::EplanParts) => self.import_eplan_parts(Chosen::One(path), file, p),
             Some(PartsImportKind::Symbol) => unreachable!("handled above"),
             None => Outcome::refused(key!("reason-parts-import-kind")),
         }
@@ -486,10 +496,28 @@ impl Area<State> {
         };
     }
 
-    /// An EPLAN parts file: the terms notice first for an EDZ, once per session; then the file read as a job against
-    /// My parts, its set shown at the job's end.
-    fn import_eplan_parts(&mut self, path: PathBuf, file: String, p: &Map<String, Value>) -> Outcome {
+    /// Several files chosen at once (doc 07 §5.9): the EPLAN parts files among them read as one set; the others, whose
+    /// import asks about each on its own, are said as not read.
+    fn import_files(&mut self, paths: Vec<String>, p: &Map<String, Value>) -> Outcome {
+        let (eplan, alone): (Vec<PathBuf>, Vec<PathBuf>) =
+            paths.into_iter().map(PathBuf::from).partition(|path| {
+                let ext = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase());
+                ext.and_then(|e| parts_import_kind(&e, false)) == Some(PartsImportKind::EplanParts)
+            });
+        let name = strings::format_count(count_key!("parts-set-files"), eplan.len() + alone.len());
+        let alone = alone.iter().map(|path| file_name(path)).collect();
+        self.import_eplan_parts(Chosen::Several(eplan, alone), name, p)
+    }
+
+    /// EPLAN parts files, `file` their name: the terms notice first for an EDZ, once per session; then they are read as
+    /// a job against My parts, their set shown at the job's end.
+    fn import_eplan_parts(&mut self, chosen: Chosen, file: String, p: &Map<String, Value>) -> Outcome {
         let terms = flag(p, "terms");
+        // What the notice's Continue runs again: the first of the paths and the others.
+        let mut asked: Vec<String> = match &chosen {
+            Chosen::One(path) => vec![path.to_string_lossy().into_owned()],
+            Chosen::Several(..) => list_param(p, "paths").ok().flatten().unwrap_or_default(),
+        };
         let params = p.clone();
         // The notice's Continue: the notice closes as the file is read.
         if terms && matches!(self.dialog, Some(Dialog::ImportEplan { .. })) {
@@ -506,6 +534,44 @@ impl Area<State> {
         let config_dir = self.config.config_dir.clone();
         let name = file.clone();
         self.start_read(&file, move |_| {
+            let notice = |name: String, asked: &mut Vec<String>| {
+                let path = if asked.is_empty() {
+                    String::new()
+                } else {
+                    asked.remove(0)
+                };
+                let also = std::mem::take(asked);
+                Area::<State>::later(move |s| {
+                    s.open_dialog(Dialog::ImportEplan {
+                        path,
+                        also,
+                        name,
+                        step: EplanStep::Terms,
+                    })
+                })
+            };
+            let path = match chosen {
+                Chosen::One(path) => path,
+                Chosen::Several(paths, alone) => {
+                    let edz = paths.iter().any(|path| eplan::is_edz_file(path));
+                    if edz && !terms_seen && !terms {
+                        return Ok(notice(name, &mut asked));
+                    }
+                    let read = eplan::fndef_map(config_dir.as_deref())
+                        .map_err(|e| e.said(strings::rule_language()))
+                        .and_then(|fndefs| {
+                            let set = at
+                                .read_eplan_files(&paths, &alone, &fndefs)
+                                .map_err(|e| e.said(strings::rule_language()))?;
+                            let held = project.and_then(|p| p.run_files(&paths, &fndefs).ok());
+                            let read = Read::Several(paths, alone, set);
+                            Ok(EplanRead { read, held, fndefs })
+                        });
+                    return Ok(Area::<State>::later(move |s| {
+                        s.eplan_set_read(&name, edz && terms, read, &params)
+                    }));
+                }
+            };
             let input = match catalog::read_input(&path, &catalog::table_limits()) {
                 Ok(input) => input,
                 // Over the input limit: the limit and what it counts, as every reader's is worded.
@@ -523,14 +589,7 @@ impl Area<State> {
             // The notice belongs to an EDZ whatever the file is called.
             let edz = eplan::is_edz(input.bytes());
             if edz && !terms_seen && !terms {
-                let shown = path.to_string_lossy().into_owned();
-                return Ok(Area::<State>::later(move |s| {
-                    s.open_dialog(Dialog::ImportEplan {
-                        path: shown,
-                        name,
-                        step: EplanStep::Terms,
-                    })
-                }));
+                return Ok(notice(name, &mut asked));
             }
             let read = eplan::fndef_map(config_dir.as_deref())
                 .map_err(|e| e.said(strings::rule_language()))
@@ -543,20 +602,20 @@ impl Area<State> {
                         set.report.entries.insert(0, eplan::terms_entry(input.name()));
                     }
                     let held = project.and_then(|p| p.run(&input, &fndefs).ok());
-                    Ok(EplanRead { set, held, fndefs })
+                    let read = Read::One(input, set);
+                    Ok(EplanRead { read, held, fndefs })
                 });
             Ok(Area::<State>::later(move |s| {
-                s.eplan_set_read(&name, input, edz && terms, read, &params)
+                s.eplan_set_read(&name, edz && terms, read, &params)
             }))
         })
     }
 
-    /// The end of an EPLAN parts file's read: its set in the place, with how many of its parts the open project holds a
+    /// The end of EPLAN parts files' read: their set in the place, with how many of its parts the open project holds a
     /// copy of and how many of those would change.
     fn eplan_set_read(
         &mut self,
         name: &str,
-        input: catalog::ImportInput,
         terms: bool,
         read: Result<EplanRead, String>,
         p: &Map<String, Value>,
@@ -564,7 +623,7 @@ impl Area<State> {
         if terms {
             self.import.edz_terms = true;
         }
-        let EplanRead { set, held, fndefs } = match read {
+        let EplanRead { read, held, fndefs } = match read {
             Ok(r) => r,
             Err(why) => return self.import_failed(name, &why),
         };
@@ -574,8 +633,13 @@ impl Area<State> {
         let Some(session) = self.parts_session() else {
             return Outcome::Done;
         };
-        let set = session.eplan_set(&input, &fndefs, set);
-        self.show_set(Some(set), None, Some(input), held);
+        let (set, input) = match read {
+            Read::One(input, import) => (session.eplan_set(&input, &fndefs, import), Some(input)),
+            Read::Several(paths, alone, files) => {
+                (session.eplan_files_set(name, paths, alone, &fndefs, files), None)
+            }
+        };
+        self.show_set(Some(set), None, input, held);
         Outcome::Done
     }
 
@@ -990,12 +1054,32 @@ impl Area<State> {
     }
 }
 
-/// An EPLAN parts file's read, for its end (`eplan_set_read` of parts' lens): the set against My parts, the file read
-/// for the open project's copies, and the function definitions it was read with.
+/// What an import of EPLAN parts files was asked for.
+enum Chosen {
+    /// One file.
+    One(PathBuf),
+    /// Of several chosen at once, the EPLAN parts files and the names of those of another kind.
+    Several(Vec<PathBuf>, Vec<String>),
+}
+
+/// EPLAN parts files' read, for its end (`eplan_set_read` of parts' lens): the read against My parts, the files read
+/// for the open project's copies, and the function definitions they were read with.
 struct EplanRead {
-    set: catalog::PartsImport,
+    read: Read,
     held: Option<catalog::PartsImport>,
     fndefs: eplan::FndefMap,
+}
+
+/// What was read against My parts, with what the set reads it again from.
+enum Read {
+    One(catalog::ImportInput, catalog::PartsImport),
+    Several(Vec<PathBuf>, Vec<String>, eplan::FilesRead),
+}
+
+/// The name of the file at `path`, empty where it names none.
+fn file_name(path: &Path) -> String {
+    path.file_name()
+        .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
 }
 
 impl Area<State> {

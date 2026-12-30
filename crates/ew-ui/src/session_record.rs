@@ -730,9 +730,14 @@ fn paths_of(action: &str, params: &Value, path: &dyn Fn(&str) -> String) -> Valu
     let Value::Object(members) = params else {
         return params.clone();
     };
+    let of = |value: &Value| match value {
+        Value::String(text) => Value::String(path(text)),
+        other => other.clone(),
+    };
     let members = members.iter().map(|(name, value)| {
         let value = match value {
-            Value::String(text) if takes_path(action, name) => Value::String(path(text)),
+            Value::Array(items) if takes_path(action, name) => Value::Array(items.iter().map(of).collect()),
+            value if takes_path(action, name) => of(value),
             other => other.clone(),
         };
         (name.clone(), value)
@@ -851,8 +856,11 @@ fn found_in(name: &str, dir: &Path) -> String {
 /// none when the dialog was cancelled or the system has none.
 pub(crate) fn pick_line(pick: &Pick, asked_by: &str) -> String {
     let mut members = vec![("input", Value::from("pick")), ("for", Value::from(asked_by))];
-    if let Pick::Path(path) = pick {
-        members.push(("path", Value::from(last_part(&path.to_string_lossy()))));
+    let name = |path: &std::path::PathBuf| Value::from(last_part(&path.to_string_lossy()));
+    match pick {
+        Pick::Path(path) => members.push(("path", name(path))),
+        Pick::Paths(paths) => members.push(("paths", paths.iter().map(name).collect())),
+        Pick::Cancelled | Pick::Unavailable => {}
     }
     ordered(&members)
 }
@@ -1344,6 +1352,16 @@ mod record_tests {
         assert_eq!(
             pick_line(&Pick::Cancelled, "file.open"),
             r#"{"input":"pick","for":"file.open"}"#
+        );
+        // Several files picked together, and the action that takes them.
+        let both = vec![file.clone(), folder.join("t.ew")];
+        assert_eq!(
+            pick_line(&Pick::Paths(both.clone()), "parts.import"),
+            r#"{"input":"pick","for":"parts.import","paths":["s.ew","t.ew"]}"#
+        );
+        assert_eq!(
+            action_line("parts.import", &json!({"paths": both}), &shell),
+            r#"{"action":"parts.import","params":{"paths":["s.ew","t.ew"]}}"#
         );
         // Save as template…'s form, whose action takes its Folder as a path; the unsaved-changes question before
         // Close; the banner of a save that failed; the edit's toast, the seventh the session showed.

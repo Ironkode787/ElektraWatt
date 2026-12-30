@@ -158,8 +158,11 @@ impl App {
     }
 
     fn answer_pick(&mut self, ctx: &egui::Context, request: PromptRequest, pick: Pick) {
-        let path = match pick {
-            Pick::Path(path) => path,
+        let text = |path: PathBuf| Value::String(path.to_string_lossy().into_owned());
+        let (param, value) = match pick {
+            Pick::Path(path) => (request.param, text(path)),
+            // Several files go in the action's `paths` (the prompts that take them, `PickKind::Files`).
+            Pick::Paths(paths) => ("paths", Value::Array(paths.into_iter().map(text).collect())),
             Pick::Cancelled => {
                 self.prompt_answered(ctx);
                 return;
@@ -171,10 +174,7 @@ impl App {
             }
         };
         let mut params = request.params.as_object().cloned().unwrap_or_default();
-        params.insert(
-            request.param.to_owned(),
-            Value::String(path.to_string_lossy().into_owned()),
-        );
+        params.insert(param.to_owned(), value);
         // The PDF export is a job now (its request carries `replace`: the save dialog asked).
         self.dispatch(request.action, &Value::Object(params));
         self.prompt_answered(ctx);

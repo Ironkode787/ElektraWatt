@@ -1324,6 +1324,7 @@ mod tests {
             }),
             Dialog::ImportEplan {
                 path: text(),
+                also: Vec::new(),
                 name: text(),
                 step: crate::shell::EplanStep::Terms,
             },

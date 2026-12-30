@@ -18,7 +18,8 @@
 //!   `"closed":true` once the application has closed; `{"input":"answer_open","path":"plan.qet"}` runs no frame and
 //!   makes the next open file dialog answer with that file, resolved against the script's folder (without
 //!   it an open dialog answers Cancelled); `{"input":"pick","path":"plan.qet"}` answers the file dialog the line
-//!   before asked for, of any kind, with that file (`{"input":"pick"}`: cancelled), and settles; a session record's
+//!   before asked for, of any kind, with that file (`{"input":"pick"}`: cancelled; several files in `"paths"`), and
+//!   settles; a session record's
 //!   pick names the action whose dialog it answers (`"for":"file.open"`) and its wait line the jobs and the print
 //!   build whose ends it takes (`"jobs":["package","pdf"]`, `"print":2`), below;
 //! - a frame line (`{"frame":"t0003.png"}`, optional `"settle":false` for a look, `"zoom":[x,y,w,h]`, and
@@ -450,12 +451,12 @@ pub enum Input {
         /// The file, as the script names it.
         path: String,
     },
-    /// The file dialog the line before asked for, of any kind, answers with this file, resolved against the script's
-    /// folder, or is cancelled (`None`); frames then run until the window settles. A session record's answer of a
+    /// The file dialog the line before asked for, of any kind, answers with these files, resolved against the script's
+    /// folder, or is cancelled (none); frames then run until the window settles. A session record's answer of a
     /// dialog (doc 16 §3.11).
     Pick {
-        /// The file, as the script names it.
-        path: Option<String>,
+        /// The files, as the script names them: one, or the several of a dialog that takes several.
+        paths: Vec<String>,
         /// The action whose dialog it answers (`for`), which a record's replay must have open.
         asked_by: Option<String>,
     },
@@ -606,17 +607,18 @@ pub fn parse_input_in(o: &Map<String, Value>, g: Geometry) -> Result<Input, Stri
         "hover" => &["x", "y"],
         "wait" => &["ms", "jobs", "print"],
         "answer_open" => &["path"],
-        "pick" => &["path", "for"],
+        "pick" => &["path", "paths", "for"],
         other => return Err(format!("unknown input `{other}`")),
     };
     // A file the script names: 1 to 260 characters without control characters.
-    let file = || {
-        o.get("path")
+    let file_of = |named: Option<&Value>| {
+        named
             .and_then(Value::as_str)
             .filter(|p| !p.is_empty() && p.chars().count() <= 260 && !p.chars().any(char::is_control))
             .map(str::to_owned)
             .ok_or_else(|| "`path` names the file, 1 to 260 characters without control characters".to_owned())
     };
+    let file = || file_of(o.get("path"));
     if let Some(extra) = o.keys().find(|k| *k != "input" && !members.contains(&k.as_str())) {
         return Err(format!("unknown member `{extra}` of `{kind}`"));
     }
@@ -686,9 +688,13 @@ pub fn parse_input_in(o: &Map<String, Value>, g: Geometry) -> Result<Input, Stri
         },
         "answer_open" => Input::AnswerOpen { path: file()? },
         "pick" => Input::Pick {
-            path: match o.get("path") {
-                None => None,
-                Some(_) => Some(file()?),
+            paths: match (o.get("path"), o.get("paths")) {
+                (None, None) => Vec::new(),
+                (Some(_), None) => vec![file()?],
+                (None, Some(Value::Array(named))) if named.len() > 1 => (named.iter())
+                    .map(|name| file_of(Some(name)))
+                    .collect::<Result<_, _>>()?,
+                _ => return Err("a pick names its file in `path`, or two or more in `paths`".to_owned()),
             },
             asked_by: match o.get("for") {
                 None => None,
@@ -1316,10 +1322,10 @@ impl Driver {
         }
         // A pick's answer is there before any frame of the input runs (the first input's settle answers it too); in a
         // record's replay the dialog stands open until its line answers it below.
-        if let Input::Pick { path, .. } = input
+        if let Input::Pick { paths, .. } = input
             && !self.holds.get()
         {
-            *self.picked.borrow_mut() = Some(self.pick_of(path.as_deref()));
+            *self.picked.borrow_mut() = Some(self.pick_of(paths));
         }
         // An input acts on what the last frame laid out: before the first input the window has been on screen.
         if self.frames == 0 {
@@ -1410,13 +1416,13 @@ impl Driver {
             }
             // In a record's replay the dialog its line names stands open: its answer goes to it, and the next frame
             // takes it. A dialog of another action stays open, and the line says what it lacks.
-            Input::Pick { path, asked_by } if self.holds.get() => {
+            Input::Pick { paths, asked_by } if self.holds.get() => {
                 self.frame(Vec::new());
                 let open = self.open.borrow_mut().take();
                 let asking = self.app.as_ref().and_then(App::asking);
                 match open {
                     Some(dialog) if asked_by.is_none() || asking == asked_by.as_deref() => {
-                        let _ = dialog.send(self.pick_of(path.as_deref()));
+                        let _ = dialog.send(self.pick_of(paths));
                         self.frame(Vec::new());
                     }
                     other => {
@@ -1444,9 +1450,14 @@ impl Driver {
         }
     }
 
-    /// The answer of a pick input: its file in the script's folder, or cancelled.
-    fn pick_of(&self, path: Option<&str>) -> Pick {
-        path.map_or(Pick::Cancelled, |p| Pick::Path(self.script_dir.join(p)))
+    /// The answer of a pick input: its files in the script's folder, or cancelled.
+    fn pick_of(&self, paths: &[String]) -> Pick {
+        let found = |p: &String| self.script_dir.join(p);
+        match paths {
+            [] => Pick::Cancelled,
+            [path] => Pick::Path(found(path)),
+            paths => Pick::Paths(paths.iter().map(found).collect()),
+        }
     }
 
     /// One key press and release, as `egui-winit` reports it: Ctrl+C, Ctrl+X and Ctrl+V become the clipboard's

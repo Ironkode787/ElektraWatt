@@ -108,6 +108,7 @@ impl Area<State> {
                     })
                     .collect();
                 self.open_dialog(Dialog::ImportEplan {
+                    also: Vec::new(),
                     path: file.to_string_lossy().into_owned(),
                     name: name.to_owned(),
                     step: EplanStep::Report {

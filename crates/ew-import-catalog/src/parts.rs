@@ -1557,7 +1557,10 @@ impl<'a> Placer<'a> {
             let dedupe = (maker_key.clone(), norm.clone());
             if let Some((first, earlier)) = self.seen.get(&dedupe) {
                 let first = *first;
-                if *earlier == part {
+                // Where a part comes from is no value of it: files chosen together name their own.
+                let mut alike = part.clone();
+                alike.meta.sources.clone_from(&earlier.meta.sources);
+                if *earlier == alike {
                     let entry = ReportEntry::new(
                         Code::DROPPED_BY_DESIGN,
                         Severity::Info,

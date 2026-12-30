@@ -306,6 +306,8 @@ impl FrontDoorOutput for ImportBatch {
 
 impl FrontDoorOutput for ew_import_catalog::PartsImport {}
 
+impl FrontDoorOutput for ew_import_eplan::PartsRead {}
+
 impl FrontDoorOutput for ew_import_tables::PartsTables {}
 
 /// The one front door of every importer call: refuses inputs above `limits.max_input_bytes`, a total
