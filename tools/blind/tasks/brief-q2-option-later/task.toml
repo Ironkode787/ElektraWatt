@@ -1,0 +1,42 @@
+# A persona brief of the round before 0.5.6's second candidate, job 2: persona `qet-user`, picture-only, from an empty
+# project. `check-brief brief-q2-option-later` proves it runnable by replaying `solution.uiscript` and deciding
+# `acceptance.toml` on its exports. No release is made: the program takes one only from a person at the window, never
+# from a script or a picture-only run, so an archive stands for what was handed over. The solution draws the option last
+# on every common line: a wire from tap to tap over a device that is not fitted is not laid, and what stands behind it
+# would get no supply.
+kind = "brief"
+grade = 3
+version = 1
+turn_budget = 220
+senses = ["text", "visual"]
+requires = [
+    "part: EW-GEN-MCB-3",
+    "part: EW-GEN-MCB-2",
+    "part: EW-GEN-PSU-1",
+    "part: EW-GEN-MOT-1",
+    "part: EW-GEN-CON-1",
+    "part: EW-GEN-PB-1",
+    "part: EW-GEN-PB-2",
+    "part: EW-GEN-POS-1",
+    "part: EW-GEN-PRX-1",
+    "part: EW-GEN-LMP-3",
+    "part: EW-GEN-LMP-4",
+    "part: EW-GEN-CBL-4",
+    "part: EW-GEN-CBL-16",
+    "part: EW-GEN-CBL-29",
+    "action: tool.wire",
+    "action: ip.supply_in",
+    "action: cable.from_wires",
+    "action: page.title_block",
+    "action: report_block.new",
+    "action: lists.export",
+    "action: part.replace",
+    "action: edit.delete_selection",
+    "action: file.export_ewz",
+    "action: rework.archive",
+    "action: rework.export",
+    "action: file.export_pdf",
+]
+areas = ["motor circuit", "control circuit", "terminal strips", "cables", "not fitted", "revision label", "wire list", "consumables", "replace part", "rework list", "check", "save and export"]
+task_id = "Q2"
+rounds = ["RC2"]

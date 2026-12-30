@@ -1,0 +1,150 @@
+# The acceptance list of the conveyor with an option. `check-brief` decides each item on the reference solution, `stop`
+# on the tester's saved project and exports. The hard items are the circuit as a netlist, the changes, the check and the
+# deliveries. The soft items are what a person judges: whether the conveyor runs without the option, how the drawing
+# reads, and whether the papers and the rework list are read rightly. The saved project is the second state, with belt 2
+# fitted; the first state lives in the archive and the first papers, which the reviewer reads.
+# In the queries `w` holds every wire in both directions, with a pin such as 1/L1 by its first name.
+
+[[item]]
+id = "A1"
+kind = "hard"
+what = "Two motors have a cable each with a part and the length asked for, its four cores of 2.5 mm² on terminals."
+how = "connections"
+query = "SELECT c.id FROM api_v1_cable c JOIN api_v1_wire w ON w.cable_id = c.id AND w.csa = '2.5' JOIN api_v1_device m ON m.tag IN (w.from_tag, w.to_tag) AND m.letter = 'M' JOIN api_v1_device t ON t.tag IN (w.from_tag, w.to_tag) AND t.kind = 'terminal' WHERE c.part_number IS NOT NULL AND c.length_nm IN (6000000000, 12000000000) GROUP BY c.id HAVING COUNT(DISTINCT w.id) = 4"
+expect = "== 2"
+
+[[item]]
+id = "A2"
+kind = "hard"
+what = "Two contactors and two three-pole breakers have all their poles wired."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, substr(from_cp, 1, instr(from_cp || '/', '/') - 1) ap FROM api_v1_wire UNION SELECT to_tag, substr(to_cp, 1, instr(to_cp || '/', '/') - 1) FROM api_v1_wire) SELECT a FROM w WHERE ap IN ('1', '2', '3', '4', '5', '6') GROUP BY a HAVING COUNT(DISTINCT ap) = 6"
+expect = ">= 4"
+
+[[item]]
+id = "A3"
+kind = "hard"
+what = "The power supply unit is fed through a circuit breaker of its own, and it and a motor are on one protective earth."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap, to_tag b, potential_id p FROM api_v1_wire UNION ALL SELECT to_tag, to_cp, from_tag, potential_id FROM api_v1_wire) SELECT DISTINCT g.a FROM w g JOIN api_v1_device d ON d.tag = g.a AND d.letter IN ('G', 'T') JOIN api_v1_device f ON f.tag = g.b AND f.letter IN ('F', 'Q') JOIN w e ON e.a = g.a AND e.ap = 'PE' JOIN w m ON m.p = e.p AND m.ap = 'PE' JOIN api_v1_device n ON n.tag = m.a AND n.letter = 'M' WHERE g.ap = 'L'"
+expect = ">= 1"
+
+[[item]]
+id = "A4"
+kind = "hard"
+what = "A contactor holds itself on: a contact of its own is parallel to a push-button."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap, potential_id p FROM api_v1_wire UNION ALL SELECT to_tag, to_cp, potential_id FROM api_v1_wire), k AS (SELECT DISTINCT a FROM w WHERE ap = 'A1') SELECT DISTINCT x.a FROM w x JOIN k ON k.a = x.a JOIN w y ON y.a = x.a AND y.p <> x.p AND y.ap NOT IN ('A1', 'A2') JOIN w s ON s.p = x.p JOIN w t ON t.p = y.p AND t.a = s.a JOIN api_v1_device d ON d.tag = s.a AND d.letter = 'S' WHERE x.ap NOT IN ('A1', 'A2')"
+expect = ">= 1"
+
+[[item]]
+id = "A5"
+kind = "hard"
+what = "The two field devices have a cable each with a part and the length asked for, to terminals of the cabinet."
+how = "connections"
+query = "SELECT c.id FROM api_v1_cable c JOIN api_v1_wire w ON w.cable_id = c.id JOIN api_v1_device b ON b.tag IN (w.from_tag, w.to_tag) AND b.letter IN ('B', 'S') JOIN api_v1_device t ON t.tag IN (w.from_tag, w.to_tag) AND t.kind = 'terminal' WHERE c.part_number IS NOT NULL AND c.length_nm IN (6000000000, 8000000000) GROUP BY c.id HAVING COUNT(DISTINCT t.tag) >= 2"
+expect = "== 2"
+
+[[item]]
+id = "A6"
+kind = "hard"
+what = "The lamp for the box at the end has another part than the yellow lamp, and is still wired to the sensor's signal."
+how = "bom, connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap, potential_id p FROM api_v1_wire UNION SELECT to_tag, to_cp, potential_id FROM api_v1_wire) SELECT DISTINCT l.a FROM w l JOIN api_v1_function f ON f.device_tag = l.a AND f.fndef = 'ew.fn.lamp' JOIN api_v1_device d ON d.tag = l.a AND d.has_part = 1 AND d.part_number <> 'EW-GEN-LMP-4' JOIN w b ON b.p = l.p AND b.ap = 'BK' AND b.a <> l.a"
+expect = ">= 1"
+
+[[item]]
+id = "A7"
+kind = "hard"
+what = "Belt 2 is taken after all: nothing is set Not fitted at the end."
+how = "bom"
+query = "SELECT tag FROM api_v1_device WHERE state = 'not_fitted'"
+expect = "== 0"
+
+[[item]]
+id = "A8"
+kind = "hard"
+what = "Every device, terminal and cable has a part."
+how = "bom"
+query = "SELECT tag FROM api_v1_device WHERE has_part = 0 AND aspects NOT LIKE '%strip%'"
+expect = "== 0"
+
+# `check-brief` decides this item by the check's exit (no error).
+[[item]]
+id = "A9"
+kind = "hard"
+what = "The check report has no error, and every warning left is explained in the tester's hand-back."
+how = "check, handback"
+
+[[item]]
+id = "A10"
+kind = "hard"
+what = "The tester kept an archive of the first state, compared the changed project with it and exported the rework list."
+how = "outcomes"
+actions = ["file.export_ewz", "rework.archive", "rework.export"]
+
+[[item]]
+id = "A11"
+kind = "hard"
+what = "The wire list was exported before and after the changes."
+how = "outcomes"
+actions = ["lists.export", "file.export_ewz or edit.delete_selection", "lists.export"]
+
+[[item]]
+id = "A12"
+kind = "hard"
+what = "Delivered: the tester saved the project and exported the PDF itself."
+how = "pdf, work, outcomes"
+
+[[item]]
+id = "A13"
+kind = "soft"
+what = "The PDF was exported for the first and for the second papers."
+how = "outcomes"
+actions = ["file.export_pdf", "file.export_pdf"]
+
+[[item]]
+id = "A14"
+kind = "soft"
+what = "The breaker, the contactor and the motor of belt 2 say that they are the option."
+how = "pages"
+query = "SELECT tag FROM api_v1_device WHERE lower(function_text) LIKE '%option%'"
+expect = ">= 3"
+
+[[item]]
+id = "A15"
+kind = "soft"
+what = "The conveyor runs without belt 2: no wire for the rest goes over a pin of a device of the option."
+how = "connections"
+query = "WITH w AS (SELECT id, from_tag a, from_cp ap, to_tag b FROM api_v1_wire UNION SELECT id, to_tag, to_cp, from_tag FROM api_v1_wire) SELECT w.a, w.ap FROM w JOIN api_v1_device o ON o.tag = w.a AND lower(o.function_text) LIKE '%option%' JOIN api_v1_device r ON r.tag = w.b AND lower(COALESCE(r.function_text, '')) NOT LIKE '%option%' GROUP BY w.a, w.ap HAVING COUNT(DISTINCT w.id) >= 2"
+expect = "== 0"
+
+[[item]]
+id = "A16"
+kind = "soft"
+what = "The drawing reads well: no wire through a text, a symbol or along another wire, and no wire without a route."
+how = "check"
+query = "SELECT fingerprint FROM api_v1_message WHERE rule IN ('EW-CORE-067', 'EW-CORE-068', 'EW-CORE-069', 'EW-CORE-070', 'EW-CORE-072', 'EW-CORE-073', 'EW-CORE-075')"
+expect = "== 0"
+
+[[item]]
+id = "A17"
+kind = "soft"
+what = "Each page the tester drew on has a title, and the buttons, the field devices, the lamps and the motors say what they are for."
+how = "pages"
+query = "SELECT p.folio FROM api_v1_page p WHERE p.generated = 0 AND (p.title IS NULL OR p.title = '') AND EXISTS (SELECT 1 FROM api_v1_device d WHERE d.main_folio = p.folio) UNION ALL SELECT tag FROM api_v1_device WHERE letter IN ('B', 'E', 'M', 'P', 'S') AND (function_text IS NULL OR function_text = '')"
+expect = "== 0"
+
+[[item]]
+id = "A18"
+kind = "soft"
+what = "The first papers carry the label Draft and the second Final, and the first wire list says \"not laid\" at every wire and core of belt 2 and at no other."
+how = "handback"
+infeasible = "decided by the reviewer from the two PDFs and the first wire list: no api_v1 view holds the revision label or the first state"
+
+[[item]]
+id = "A19"
+kind = "soft"
+what = "The hand-back reads the rework list rightly: the devices, the cable and the wires of belt 2 go in, the ends that get a second wire are made again, the lamp is replaced with its wires taken off and connected again, and the wire drawn again has no row, because its marker shows the far end and not its number. It names what the panel builder needs with the list, and what the list lacks for him, such as the cores of the new cable."
+how = "handback"
+infeasible = "decided by the reviewer from the exported rework list and the hand-back: no api_v1 view holds the comparison with the archive"

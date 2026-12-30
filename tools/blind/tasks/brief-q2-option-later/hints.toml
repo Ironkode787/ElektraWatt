@@ -1,0 +1,10 @@
+# The hints, from where to look to what to do, in the user's words; `hint` gives them one at a time.
+
+[[hint]]
+text = "A device that a customer does not take keeps its place in the drawing. Its status, among the further properties of the selected device, says that it is not fitted. A cable has the same property. The wire list then says which wires are not laid."
+
+[[hint]]
+text = "Where one line feeds several devices, the wires go from device to device. If a wire of the rest goes over a device of the option, it is not laid and what comes after it gets no supply. Draw the option last on the line, or change the order at the joint where the line branches."
+
+[[hint]]
+text = "The project goes into one archive file with a command that writes an .ewz file. The rework list is among the lists for the workshop: without a release to compare with, give it that archive. The label of the revision is one of the title block's fields."
