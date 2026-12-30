@@ -554,9 +554,9 @@ pub fn port_termination(q: &Q, f: Id<Function>) -> Option<OnOff> {
     termination(q, f, false)
 }
 
-/// [`port_termination`] as the cabinet is built, which the settings of the rework list read: a plug that is not there
-/// ([`crate::bom::plugs_there`]) has no switch to set.
-pub(crate) fn built_termination(q: &Q, f: Id<Function>) -> Option<OnOff> {
+/// [`port_termination`] as the cabinet is built, which the bus overview and the settings of the rework list read: a plug
+/// that is not there ([`crate::plugs_there`]) has no switch to set.
+pub fn built_termination(q: &Q, f: Id<Function>) -> Option<OnOff> {
     termination(q, f, true)
 }
 

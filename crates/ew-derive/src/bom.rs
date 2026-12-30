@@ -421,9 +421,9 @@ fn end_device(q: &Q, end: &ew_schema::Endpoint) -> Option<Id<Device>> {
 
 /// Which plugs of the bus line `conn` are there, a's then b's: `None` where its cable is not fitted, which takes the line
 /// out with both plugs. Without a cable of its own, a plug goes with the device at its end, at an end without one with
-/// the device at the other end, and is not there where that device is not fitted. The parts list, the rework list and the
-/// settings it names ask here.
-pub(crate) fn plugs_there(q: &Q, conn: &ew_schema::Connection) -> Option<[bool; 2]> {
+/// the device at the other end, and is not there where that device is not fitted. The parts list, the bus lists, the
+/// rework list and the settings it names ask here.
+pub fn plugs_there(q: &Q, conn: &ew_schema::Connection) -> Option<[bool; 2]> {
     let ew_schema::ConnectionKind::Bus(line) = &conn.kind else {
         return None;
     };

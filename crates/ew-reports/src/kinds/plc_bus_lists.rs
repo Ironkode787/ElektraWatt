@@ -357,7 +357,9 @@ fn port_row(
 /// name order (segments without a net last), then per member of each physical net's segments in walk order from the
 /// master end: position, station, port, address, connector, termination, cable, cable length and the external flag. A
 /// cable is the member between the two functions it joins. A passive port is a connector, but for a switch (a passive
-/// interface whose part counts its sockets, doc 10 §2.7), which stands as a station with its port and no address.
+/// interface whose part counts its sockets, doc 10 §2.7), which stands as a station with its port and no address. The
+/// termination is the one the cabinet is built with ([`ew_derive::built_termination`]); the length of a cable that is
+/// not fitted says so.
 #[derive(Clone, Copy, Debug)]
 pub struct BusOverview;
 
@@ -411,7 +413,12 @@ impl ReportKindDef for BusOverview {
                 let row_id = match m {
                     SegmentMember::Cable(cable) => {
                         put(c, &mut cells, "cable", Cell::Tag(*cable));
-                        put(c, &mut cells, "length", length_cell(q, *cable));
+                        let length = if ew_derive::is_fitted(q, *cable) {
+                            length_cell(q, *cable)
+                        } else {
+                            words_cell(&text!("cell-not-fitted"))
+                        };
+                        put(c, &mut cells, "length", length);
                         RowId::entity(*cable)
                     }
                     SegmentMember::Function(f) => {
@@ -427,7 +434,7 @@ impl ReportKindDef for BusOverview {
                                     c,
                                     &mut cells,
                                     "termination",
-                                    termination(&ew_derive::port_termination(q, *f)),
+                                    termination(&ew_derive::built_termination(q, *f)),
                                 );
                             }
                             (Some(p), device) => {
@@ -447,7 +454,7 @@ impl ReportKindDef for BusOverview {
                                     c,
                                     &mut cells,
                                     "termination",
-                                    termination(&ew_derive::port_termination(q, *f)),
+                                    termination(&ew_derive::built_termination(q, *f)),
                                 );
                             }
                             (None, _) => {
@@ -502,8 +509,8 @@ fn termination(t: &Option<OnOff>) -> Cell {
 type Ends = ((Id<Function>, Option<Id<Part>>), (Id<Function>, Option<Id<Part>>));
 
 /// `bus_cable_list` (FR-BUS-008, doc 10 §5): one row per cable of a `Bus` connection, in natural order of its tag:
-/// cable, bus system, part, length, the two ends (a plug at an end named after it, `-101A1:DP · plug EW-GEN-PLG-1`)
-/// and the physical net (segment) of its ports.
+/// cable, bus system, part, length, the two ends (a plug that is there named after its end,
+/// `-101A1:DP · plug EW-GEN-PLG-1`, [`ew_derive::plugs_there`]) and the physical net (segment) of its ports.
 #[derive(Clone, Copy, Debug)]
 pub struct BusCableList;
 
@@ -539,11 +546,14 @@ impl ReportKindDef for BusCableList {
             let (Some(cable), Endpoint::Cp(a, _), Endpoint::Cp(b, _)) = (line.cable, &conn.a, &conn.b) else {
                 continue;
             };
-            let plug = |p: &Option<Box<ew_schema::BusPlug>>| p.as_ref().map(|p| p.part.copy);
+            let [at_a, at_b] = ew_derive::plugs_there(q, conn).unwrap_or_default();
+            let plug = |p: &Option<Box<ew_schema::BusPlug>>, there| {
+                p.as_ref().filter(|_| there).map(|p| p.part.copy)
+            };
             by_cable
                 .entry(cable)
                 .or_default()
-                .push(((*a, plug(&line.plug_a)), (*b, plug(&line.plug_b))));
+                .push(((*a, plug(&line.plug_a, at_a)), (*b, plug(&line.plug_b, at_b))));
         }
         let mut cables: Vec<_> = by_cable
             .into_iter()

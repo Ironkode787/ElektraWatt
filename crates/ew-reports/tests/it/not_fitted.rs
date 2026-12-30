@@ -13,7 +13,7 @@ use ew_schema::ReportBlock;
 use serde_json::json;
 
 /// Per list the device set Not fitted, the column that says it, the words and how many rows say them.
-const CASES: [(&str, &str, &str, &str, usize); 32] = [
+const CASES: [(&str, &str, &str, &str, usize); 36] = [
     // Its wires stay in the list and are not made: of a terminal strip the bridges too, and a core of a fitted cable is
     // left unconnected.
     ("wire_list", "-101F1", "length", "not laid", 4),
@@ -35,6 +35,12 @@ const CASES: [(&str, &str, &str, &str, usize); 32] = [
     // A sensor plugged in, whose row stands for its cable.
     ("cable_overview_diagrams", "-201B3", "part", "not fitted", 1),
     ("bus_cable_list", "-105W1", "part", "not fitted", 1),
+    // A bus line whose cable is not fitted has no plugs: its ends are its ports alone, its ports lose the
+    // termination of their plugs, and the overview says of the cable what the cable list does.
+    ("bus_cable_list", "-105W1", "from", "+CAB-104A1:DP", 1),
+    ("bus_cable_list", "-105W1", "to", "+CAB-201K1:DP", 1),
+    ("bus_overview", "-105W1", "termination", "", 2),
+    ("bus_overview", "-105W1", "length", "not fitted", 1),
     ("network_address_list", "-201K1", "device_type", "not fitted", 1),
     ("part_data", "-101F1", "part_number", "not fitted", 1),
     ("assembly_list", "-X1031:U", "note", "not fitted", 1),
