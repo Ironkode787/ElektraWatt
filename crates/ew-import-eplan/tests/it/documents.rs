@@ -127,6 +127,12 @@ fn each_part_takes_the_documents_that_name_it() {
         false,
     ))
     .unwrap();
+    // Each part has a line of its own although each is the first of its file, so its notes are its alone.
+    let lines: Vec<u32> = read.drafts.iter().map(|d| d.line).collect();
+    assert!(lines[0] < lines[1], "{lines:?}");
+    let documents = read.entries.iter().filter(|e| e.say.kind == "eplan-part-documents");
+    let noted: Vec<Option<u32>> = documents.map(|e| e.location.as_ref().and_then(|l| l.line)).collect();
+    assert_eq!(noted, [Some(lines[0]), Some(lines[1])]);
     assert_eq!(titles(&read, 0), ["k22", "shared", "k22"]);
     assert_eq!(titles(&read, 1), ["shared"]);
     assert_eq!(files(&read), ["k22.pdf", "shared.pdf", "k22.png"]);

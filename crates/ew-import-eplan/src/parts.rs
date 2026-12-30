@@ -1693,6 +1693,8 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
         let member = (!name.is_empty()).then_some(name.as_str());
         let mut unit = Unit { per_unit: 1_000_000 };
         let before = drafts.len();
+        // A part is told by its line, so the lines of each member count on from those before it.
+        let base = drafts.iter().map(|d: &PartDraft| d.line).max().unwrap_or(0);
         stream(text, limits, |item| {
             match item {
                 Item::Management(u) => {
@@ -1717,7 +1719,8 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
                 Item::Maker(code, name) => {
                     makers.insert(code.to_lowercase(), name);
                 }
-                Item::Part(a) => {
+                Item::Part(mut a) => {
+                    a.line = a.line.saturating_add(base);
                     let member = member.unwrap_or("");
                     drafts.push(draft(
                         &a,
