@@ -155,9 +155,10 @@ your system's program, and **Esc** closes the reader. A web address opens in you
 
 A starter part and a part of another library show their documents; only a part of your own takes new ones. A part
 that is only in this project takes a web address, and takes a file after **Keep in my parts**. A document's file goes
-from a library when no part of that library names it any more; an older project whose copy still names it then says the
-file is not on this computer and can be updated from the library. ElektraWatt ships no documents with its starter
-libraries, and your workshop decides which maker files it keeps in a shared company library.
+from a library when no part of that library names it any more. A file that came in with a maker's EDZ stays after you
+remove its document, until you delete the part. An older project whose copy names a file that has gone says it is not
+on this computer and can be updated from the library. ElektraWatt ships no documents with its starter libraries, and
+your workshop decides which maker files it keeps in a shared company library.
 
 ## Bring parts in from a file
 
