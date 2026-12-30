@@ -48,7 +48,12 @@ pub(crate) fn part_port(q: &Q, function: &Function, port: &BusPort) -> Option<(P
     })
 }
 
-/// The ports of a logical net with their bus port records, in ID order.
+/// Whether the device of bus port `func` (if any) is fitted.
+fn port_fitted(q: &Q, func: &Function) -> bool {
+    func.device.is_none_or(|d| ew_derive::is_fitted(q, d))
+}
+
+/// The fitted ports of a logical net with their bus port records, in ID order.
 fn net_ports(q: &Q, net: Id<LogicalNet>) -> Vec<(Id<Function>, Function, BusPort)> {
     let functions = q.functions();
     q.get::<NetMembersOf>(net)
@@ -56,6 +61,9 @@ fn net_ports(q: &Q, net: Id<LogicalNet>) -> Vec<(Id<Function>, Function, BusPort
         .iter()
         .filter_map(|f| {
             let func = functions.get(*f)?;
+            if !port_fitted(q, func) {
+                return None;
+            }
             let port = func.bus_port.clone()?;
             Some((*f, (**func).clone(), port))
         })
@@ -391,22 +399,26 @@ impl Rule for SegmentLimits {
             if !profibus {
                 continue;
             }
-            let Some(start) = segment.functions().next() else {
+            let fitted_fns: Vec<Id<Function>> = segment
+                .functions()
+                .filter(|f| functions.get(*f).is_some_and(|x| port_fitted(q, x)))
+                .collect();
+            let Some(&start) = fitted_fns.first() else {
                 continue;
             };
             let subject = port_words(q, start);
-            let stations = segment
-                .functions()
+            let stations = fitted_fns
+                .iter()
                 .filter(|f| {
                     functions
-                        .get(*f)
+                        .get(**f)
                         .and_then(|x| x.bus_port.as_ref())
                         .is_some_and(|p| p.role != PortRole::Passive)
                 })
                 .count();
-            let targets: Vec<Target> = segment
-                .functions()
-                .map(|f| Target::new(Kind::Function, f))
+            let targets: Vec<Target> = fitted_fns
+                .iter()
+                .map(|f| Target::new(Kind::Function, *f))
                 .collect();
             if stations > PROFIBUS_STATIONS {
                 let (n, limit) = (stations.to_string(), PROFIBUS_STATIONS.to_string());
@@ -425,7 +437,7 @@ impl Rule for SegmentLimits {
                 .members
                 .iter()
                 .filter_map(|m| match m {
-                    SegmentMember::Cable(c) => {
+                    SegmentMember::Cable(c) if ew_derive::is_fitted(q, *c) => {
                         q.devices()
                             .get(*c)
                             .and_then(|d| match d.aspects.cable.as_ref()?.length {
@@ -433,7 +445,7 @@ impl Rule for SegmentLimits {
                                 _ => None,
                             })
                     }
-                    SegmentMember::Function(_) => None,
+                    SegmentMember::Cable(_) | SegmentMember::Function(_) => None,
                 })
                 .fold(0i64, i64::saturating_add);
             // compared in nanometres, so 100.4 m is longer than 100 m; printed to the millimetre
@@ -556,7 +568,7 @@ impl Rule for WrongCable {
         let mut seen: BTreeSet<Id<ew_schema::Connection>> = BTreeSet::new();
         let mut out = Vec::new();
         for f in &ports {
-            let Some(function) = functions.get(*f) else {
+            let Some(function) = functions.get(*f).filter(|x| port_fitted(q, x)) else {
                 continue;
             };
             let Some(port) = function.bus_port.as_ref() else {
@@ -578,6 +590,9 @@ impl Rule for WrongCable {
                 };
                 let name = port_words(q, *f);
                 if let Some(cable) = line.cable {
+                    if !ew_derive::is_fitted(q, cable) {
+                        continue;
+                    }
                     let made_for = q.devices().get(cable).and_then(|d| {
                         d.parts.iter().find_map(|u| {
                             let copy = q.parts().get(u.part.copy)?;
@@ -612,7 +627,7 @@ impl Rule for WrongCable {
                     (Endpoint::Cp(a, _), Endpoint::Cp(b, _)) if b == f => *a,
                     _ => continue,
                 };
-                let Some(other_fn) = functions.get(other) else {
+                let Some(other_fn) = functions.get(other).filter(|x| port_fitted(q, x)) else {
                     continue;
                 };
                 let Some(other_port) = other_fn.bus_port.as_ref() else {
@@ -685,7 +700,10 @@ impl Rule for NetMismatch {
         for segment in q.get::<BusSegments>(pnet).iter() {
             let named: Vec<(Id<Function>, Id<LogicalNet>)> = segment
                 .functions()
-                .filter_map(|f| Some((f, functions.get(f)?.bus_port.as_ref()?.logical_net?)))
+                .filter_map(|f| {
+                    let func = functions.get(f)?;
+                    port_fitted(q, func).then_some((f, func.bus_port.as_ref()?.logical_net?))
+                })
                 .collect();
             let nets: BTreeSet<Id<LogicalNet>> = named.iter().map(|(_, n)| *n).collect();
             if nets.len() < 2 {

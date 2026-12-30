@@ -160,14 +160,27 @@ fn next_free_addresses(
     out
 }
 
-/// The next free station address of the bus port `port` ([`next_free_addresses`] over the ports of its logical net,
+/// Whether the device of bus port `f` (if any) is fitted.
+fn port_fitted(q: &Q, f: Id<Function>) -> bool {
+    q.functions()
+        .get(f)
+        .is_none_or(|x| x.device.is_none_or(|d| ew_derive::is_fitted(q, d)))
+}
+
+/// The next free station address of the bus port `port` ([`next_free_addresses`] over the fitted ports of its logical net,
 /// the port alone where it names none), whatever address it holds now: what Next free address of its Address row
 /// sets. `None` for a port that is not a PROFIBUS DP port (the other buses' addresses are names and IP addresses, no
 /// station numbers) or whose range has no free address.
 pub fn next_free_address(q: &Q, port: Id<Function>) -> Option<u8> {
     let net = q.functions().get(port)?.bus_port.as_ref()?.logical_net;
     let members = match net {
-        Some(net) => q.get::<NetMembersOf>(net).ports.clone(),
+        Some(net) => q
+            .get::<NetMembersOf>(net)
+            .ports
+            .iter()
+            .copied()
+            .filter(|f| port_fitted(q, *f))
+            .collect(),
         None => vec![port],
     };
     next_free_addresses(q, &members, &[port]).get(&port).copied()
@@ -190,8 +203,13 @@ impl Rule for BusAddress {
         let mut out = Vec::new();
         let mut by_address: BTreeMap<u8, Vec<Id<Function>>> = BTreeMap::new();
         let members = q.get::<NetMembersOf>(net);
-        let open: Vec<Id<Function>> = members
+        let fitted: Vec<Id<Function>> = members
             .ports
+            .iter()
+            .copied()
+            .filter(|f| port_fitted(q, *f))
+            .collect();
+        let open: Vec<Id<Function>> = fitted
             .iter()
             .copied()
             .filter(|f| {
@@ -201,8 +219,8 @@ impl Rule for BusAddress {
                     .is_some_and(|p| p.address == AddrValue::Tbd)
             })
             .collect();
-        let free = next_free_addresses(q, &members.ports, &open);
-        for f in &members.ports {
+        let free = next_free_addresses(q, &fitted, &open);
+        for f in &fitted {
             let Some(function) = functions.get(*f) else {
                 continue;
             };
@@ -210,7 +228,6 @@ impl Rule for BusAddress {
                 continue;
             };
             match &port.address {
-                AddrValue::Tbd if function.device.is_some_and(|d| !ew_derive::is_fitted(q, d)) => {}
                 AddrValue::Tbd => {
                     // An untagged port by the selector `end`, so each language words it.
                     let (name, end, words) = end_words(q, *f);

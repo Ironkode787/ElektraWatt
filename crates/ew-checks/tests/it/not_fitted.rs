@@ -244,6 +244,113 @@ fn cases() -> Vec<(&'static str, &'static str, Fx, u128)> {
     open_start.rec_mut(&us(plc::M2))["plc_module"] = json!({"start": {"output": "tbd"}});
     let mut ports = bus::consistent();
     ports[1].1 = json!("tbd");
+    let mut dup_ports = bus::consistent();
+    dup_ports[1].1 = json!({"value": {"profibus": 1}});
+    // Two bus stations `-A1:X1` and `-A2:X1` on logical net `LNET` and physical net `PNET`, joined by a bus
+    // connection with optional cable `-W1`.
+    let bus_net = |net: serde_json::Value,
+                   a: serde_json::Value,
+                   b: serde_json::Value,
+                   part: serde_json::Value,
+                   cable: Option<serde_json::Value>| {
+        let mut fx = Fx::base();
+        fx.fndef_with(
+            0x550,
+            0x551,
+            &[
+                (0, "A", serde_json::Value::Null),
+                (1, "B", serde_json::Value::Null),
+            ],
+            &json!([]),
+            &json!({"contact_kind": "bus_port"}),
+        );
+        let mut p_spec = json!({"interface": "X1", "bus": "profibus_dp", "role": "slave"});
+        for (k, v) in part.as_object().expect("part") {
+            p_spec[k] = v.clone();
+        }
+        fx.part(
+            0x7300,
+            "NODE-1",
+            &json!({"kind": "device", "sections": {"bus": {"ports": [p_spec]}}}),
+        );
+        let mut lnet = json!({"$k": "logical_net", "id": us(0x60), "bus": "profibus_dp", "name": "DP"});
+        for (k, v) in net.as_object().expect("net") {
+            lnet[k] = v.clone();
+        }
+        fx.push(lnet);
+        fx.push(json!({"$k": "logical_net", "id": us(0x61), "bus": "profibus_dp", "name": "DP2"}));
+        fx.push(json!({"$k": "physical_net", "id": us(0x62), "name": "DP", "medium": "copper"}));
+        for (n, counter, extra) in [(0x1600u128, 1u32, a), (0x1610u128, 2u32, b)] {
+            fx.device(n, "A", Some(counter));
+            fx.with_parts(n, &[0x7300]);
+            let mut p = json!({
+                "interface": "X1", "bus": "profibus_dp", "role": "slave",
+                "address": {"value": {"profibus": counter}},
+                "logical_net": us(0x60), "physical_net": us(0x62),
+            });
+            for (k, v) in extra.as_object().expect("port") {
+                p[k] = v.clone();
+            }
+            fx.push(json!({
+                "$k": "function", "id": us(n + 1), "device": us(n), "def": us(0x550), "bus_port": p,
+            }));
+            fx.push(json!({
+                "$k": "representation", "id": us(n + 0x10_001), "functions": [us(n + 1)],
+                "page": us(P1), "symbol": us(0x551), "pos": [i64::from(counter) * 40_000_000, 0],
+            }));
+        }
+        let mut kind = json!({"bus": {}});
+        if let Some(section) = cable {
+            fx.part(
+                0x7301,
+                "CABLE-1",
+                &json!({"kind": "device", "sections": {"bus": section}}),
+            );
+            fx.device(0x1700, "W", Some(1));
+            fx.rec_mut(&us(0x1700))["cable"] = json!({"length": {"manual": 300_000_000_000_i64}});
+            fx.with_parts(0x1700, &[0x7301]);
+            kind = json!({"bus": {"cable": us(0x1700)}});
+        }
+        fx.conn(
+            0x1800,
+            P1,
+            Ep::Cp(0x1601, 0),
+            Ep::Cp(0x1611, 0),
+            &json!({"kind": kind}),
+        );
+        fx
+    };
+    let mut wrong_connector = bus_net(
+        json!({}),
+        json!({}),
+        json!({}),
+        json!({"connector": "db9"}),
+        None,
+    );
+    wrong_connector.part(
+        0x7302,
+        "NODE-2",
+        &json!({"kind": "device", "sections": {"bus": {"ports": [
+            {"interface": "X1", "bus": "profibus_dp", "role": "slave", "connector": "m12"}
+        ]}}}),
+    );
+    wrong_connector.with_parts(0x1610, &[0x7302]);
+
+    let mut slow_slave = bus_net(
+        json!({"rate": 12_000_000}),
+        json!({}),
+        json!({}),
+        json!({"rates": [1_500_000, 12_000_000]}),
+        None,
+    );
+    slow_slave.part(
+        0x7303,
+        "NODE-SLOW",
+        &json!({"kind": "device", "sections": {"bus": {"ports": [
+            {"interface": "X1", "bus": "profibus_dp", "role": "slave", "rates": [1_500_000]}
+        ]}}}),
+    );
+    slow_slave.with_parts(0x1610, &[0x7303]);
 
     vec![
         (
@@ -297,6 +404,72 @@ fn cases() -> Vec<(&'static str, &'static str, Fx, u128)> {
             "a port without its address",
             bus::line(ports),
             bus::B + 0x20_000,
+        ),
+        (
+            "EW-BUS-001",
+            "a port sharing a PROFIBUS address with a fitted port",
+            bus::line(dup_ports),
+            bus::B + 0x20_000,
+        ),
+        (
+            "EW-BUS-002",
+            "a port whose PROFIBUS address is out of range",
+            bus_net(
+                json!({}),
+                json!({}),
+                json!({"address": {"value": {"profibus": 126}}}),
+                json!({}),
+                None,
+            ),
+            0x1610,
+        ),
+        (
+            "EW-BUS-003",
+            "a PROFINET port with an invalid station name",
+            bus_net(
+                json!({"bus": "profinet"}),
+                json!({"bus": "profinet", "role": "controller", "address": {"value": {"profinet": {"name": "plc-1"}}}}),
+                json!({"bus": "profinet", "role": "device", "address": {"value": {"profinet": {"name": "BAD_NAME"}}}}),
+                json!({"bus": "profinet"}),
+                None,
+            ),
+            0x1610,
+        ),
+        (
+            "EW-BUS-005",
+            "a port whose part does not support the net's rate",
+            slow_slave,
+            0x1610,
+        ),
+        (
+            "EW-BUS-009",
+            "a bus cable made for another bus system",
+            bus_net(
+                json!({}),
+                json!({}),
+                json!({}),
+                json!({}),
+                Some(json!({"cable_for": ["profinet"]})),
+            ),
+            0x1700,
+        ),
+        (
+            "EW-BUS-009",
+            "a port mated without a cable to another connector type",
+            wrong_connector,
+            0x1610,
+        ),
+        (
+            "EW-BUS-010",
+            "a port naming another logical net on the same segment",
+            bus_net(
+                json!({}),
+                json!({}),
+                json!({"logical_net": us(0x61)}),
+                json!({}),
+                None,
+            ),
+            0x1610,
         ),
         ("EW-FL-001", "a valve with open ports", valve(), fluid::V1),
         (
@@ -480,4 +653,115 @@ fn a_device_not_fitted_is_asked_for_nothing() {
         }
     }
     assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
+}
+
+/// Bus rules that run in Release mode or compute a quick fix also ignore devices and cables set Not fitted:
+/// EW-BUS-001's next free address does not let an unfitted port consume an address, and EW-BUS-006 counts neither
+/// an unfitted cable's length nor an unfitted station.
+#[test]
+fn bus_rules_skip_not_fitted_devices_and_cables() {
+    use ew_checks::{CheckMode, FULL, run};
+    use ew_derive::Q;
+
+    let release = |m: &ew_model::Model, rule: &str| -> Vec<ew_checks::Finding> {
+        let q = Q::new(m);
+        let found: Vec<_> = run(&q, &FULL, CheckMode::Release)
+            .findings
+            .into_iter()
+            .filter(|f| f.rule == rule)
+            .collect();
+        assert_worded(&found);
+        found
+    };
+
+    // EW-BUS-001 quick fix & next_free_address: lower-ID port A is Not fitted and TBD, middle port B is fitted and TBD,
+    // port C is fitted at address 3. B's quick fix proposes 4 (not 5, because A is not fitted and takes no address);
+    // when A holds address 10 while Not fitted, B still gets 4 (not 11).
+    let mut ports = bus::consistent();
+    ports[0].1 = json!("tbd");
+    ports[1].1 = json!("tbd");
+    let mut fx = bus::line(ports);
+    fx.rec_mut(&us(0x2001 + 0x20_000))["state"] = json!("not_fitted");
+    let m = fx.build();
+    let f = findings_of(&m, "EW-BUS-001");
+    assert_eq!(f.len(), 1, "{f:#?}");
+    assert_eq!(
+        f[0].fix.as_ref().map(|x| &x.params["value"]),
+        Some(&json!({"value": {"profibus": 4}})),
+        "unfitted TBD port must not steal address 4: {:#?}",
+        f[0].fix
+    );
+
+    let mut ports = bus::consistent();
+    ports[0].1 = json!({"value": {"profibus": 10}});
+    ports[1].1 = json!("tbd");
+    let mut fx = bus::line(ports);
+    fx.rec_mut(&us(0x2001 + 0x20_000))["state"] = json!("not_fitted");
+    let m = fx.build();
+    assert_eq!(
+        ew_checks::rules::bus::next_free_address(
+            &Q::new(&m),
+            ew_ids::Id::from_uuid(ew_ids::Uuid::from_u128(bus::B)),
+        ),
+        Some(4),
+        "next_free_address skips an address held by a Not fitted device"
+    );
+
+    // EW-BUS-006 (Release mode): a 300 m cable at 1.5 Mbit/s (limit 200 m) warns while fitted and is silent once
+    // Not fitted; 33 PROFIBUS stations warn while fitted and are silent once the 33rd is Not fitted.
+    let mut fx = Fx::base();
+    fx.fndef_with(
+        0x550,
+        0x551,
+        &[
+            (0, "A", serde_json::Value::Null),
+            (1, "B", serde_json::Value::Null),
+        ],
+        &json!([]),
+        &json!({"contact_kind": "bus_port"}),
+    );
+    fx.push(json!({"$k": "logical_net", "id": us(0x60), "bus": "profibus_dp", "name": "DP", "rate": 1_500_000}));
+    fx.push(json!({"$k": "physical_net", "id": us(0x62), "name": "DP", "medium": "copper"}));
+    for i in 0..33u32 {
+        let n = 0x3000 + u128::from(i) * 0x10;
+        fx.device(n, "A", Some(i + 1));
+        fx.push(json!({
+            "$k": "function", "id": us(n + 1), "device": us(n), "def": us(0x550),
+            "bus_port": {
+                "interface": "X1", "bus": "profibus_dp", "role": "slave",
+                "address": {"value": {"profibus": i + 1}},
+                "logical_net": us(0x60), "physical_net": us(0x62),
+            },
+        }));
+        fx.push(json!({
+            "$k": "representation", "id": us(n + 0x10_001), "functions": [us(n + 1)],
+            "page": us(P1), "symbol": us(0x551), "pos": [i64::from(i) * 8_000_000, 0],
+        }));
+        if i > 0 {
+            let mut kind = json!({"bus": {}});
+            if i == 1 {
+                fx.device(0x1700, "W", Some(1));
+                fx.rec_mut(&us(0x1700))["cable"] = json!({"length": {"manual": 300_000_000_000_i64}});
+                kind = json!({"bus": {"cable": us(0x1700)}});
+            }
+            fx.conn(
+                n + 2,
+                P1,
+                Ep::Cp(n - 0x10 + 1, 1),
+                Ep::Cp(n + 1, 0),
+                &json!({"kind": kind}),
+            );
+        }
+    }
+    let before = release(&fx.build(), "EW-BUS-006");
+    let forms = |fs: &[ew_checks::Finding]| -> Vec<String> {
+        let mut v: Vec<_> = fs.iter().map(|f| f.discriminator.clone()).collect();
+        v.sort_unstable();
+        v
+    };
+    assert_eq!(forms(&before), ["length", "stations"], "{before:#?}");
+    fx.rec_mut(&us(0x1700))["state"] = json!("not_fitted");
+    assert_eq!(forms(&release(&fx.build(), "EW-BUS-006")), ["stations"]);
+    fx.rec_mut(&us(0x3000 + 32 * 0x10))["state"] = json!("not_fitted");
+    assert!(release(&fx.build(), "EW-BUS-006").is_empty());
 }
