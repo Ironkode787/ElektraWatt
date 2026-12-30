@@ -552,14 +552,24 @@ fn two_files_of_one_name_are_told_apart_by_their_folders() {
         std::fs::write(&path, edz_of("K-1", "Contactor", MANUAL)).unwrap();
         path
     };
-    let paths = [file("north"), file("south")];
+    let mut paths = vec![file("north"), file("south")];
+    for folder in ["north", "south"] {
+        let damaged = tmp.0.join(folder).join("broken.edz");
+        std::fs::write(&damaged, b"PK\x03\x04 made up, cut short").unwrap();
+        paths.push(damaged);
+    }
     done(&mut s, "parts.import", json!({"paths": paths, "terms": true}));
     s.wait_jobs();
     assert_eq!(s.import_set().unwrap().heading(), "2 files");
     let lines = read_lines(&s);
     let says = |line: &str| assert!(lines.iter().any(|l| l == line), "{line}: {lines:#?}");
     says("south/K-1.edz, K-1, repeats the one in north/K-1.edz.");
-    says("Files read: 2. Parts in them: 2. Repeats of a part read before: 1.");
+    for folder in ["north", "south"] {
+        says(&format!(
+            "{folder}/broken.edz was not read because the archive is damaged. Download it again."
+        ));
+    }
+    says("Files read: 2 of 4. Not read: 2. Parts in them: 2. Repeats of a part read before: 1.");
     done(&mut s, "parts.save", json!({}));
     let toast = crate::common::toast(&s);
     assert_eq!(toast, "Saved to My parts from 2 files: 1 new, 0 changed.");

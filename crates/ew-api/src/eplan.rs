@@ -316,7 +316,9 @@ pub(crate) fn parts_import_files<'p>(
         .map(|name| FileGave::Nothing(imp::file_alone_text(name)))
         .collect();
     let mut held = Vec::new();
+    // The paths read and not read, to name them by when all are known.
     let mut read_paths = Vec::new();
+    let mut failed = Vec::new();
     let mut all = PartsRead {
         format: "",
         drafts: Vec::new(),
@@ -330,7 +332,7 @@ pub(crate) fn parts_import_files<'p>(
         let (input, mut read) = match read_file(path, fndefs, &target.limits) {
             Ok(r) => r,
             Err(why) => {
-                not_read.push(FileGave::Nothing(why));
+                failed.push((path.as_path(), why));
                 continue;
             }
         };
@@ -370,8 +372,13 @@ pub(crate) fn parts_import_files<'p>(
         format_version: None,
         detail: None,
     });
-    // Files of one name are told apart by their folders.
-    for (file, apart) in held.iter_mut().zip(told_apart(&read_paths)) {
+    // Files of one name are told apart by their folders, those not read too.
+    let paths: Vec<&Path> = (read_paths.iter().copied())
+        .chain(failed.iter().map(|(path, _)| *path))
+        .collect();
+    let mut apart = told_apart(&paths);
+    let failed_apart = apart.split_off(read_paths.len());
+    for (file, apart) in held.iter_mut().zip(apart) {
         if let FileGave::Parts { name, holds, .. } = file
             && *name != apart
         {
@@ -379,6 +386,12 @@ pub(crate) fn parts_import_files<'p>(
             *name = apart;
         }
     }
+    not_read.extend((failed.into_iter().zip(failed_apart)).map(|((_, why), name)| {
+        FileGave::Nothing(match why {
+            Unread::Why(why) => imp::file_not_read_text(&name, why),
+            Unread::Said(said) => said,
+        })
+    }));
     not_read.append(&mut held);
     let name = source.name.clone();
     let import = crate::import::front_door(&name, &[], &target.limits, None, || {
@@ -445,12 +458,14 @@ pub fn read_input(path: &Path, mut limits: Limits) -> Result<ImportInput, Catalo
     crate::catalog::read_input(path, &limits)
 }
 
-/// The file `path` read as one of several, or in words why it was not.
-fn read_file(
-    path: &Path,
-    fndefs: &FndefMap,
-    limits: &Limits,
-) -> Result<(ImportInput, PartsRead), crate::Text> {
+/// Why a file of several was not read: the words that follow its name, or words that name it themselves.
+enum Unread {
+    Why(crate::Text),
+    Said(crate::Text),
+}
+
+/// The file `path` read as one of several, or why it was not.
+fn read_file(path: &Path, fndefs: &FndefMap, limits: &Limits) -> Result<(ImportInput, PartsRead), Unread> {
     use ew_checks::rules::imp;
     let name = crate::catalog::base_name(path);
     let said = |e: &ImportError| {
@@ -464,11 +479,11 @@ fn read_file(
             }
             _ => imp::import_text(say),
         };
-        imp::file_not_read_text(&name, why)
+        Unread::Why(why)
     };
     let input = read_input(path, crate::catalog::table_limits()).map_err(|e| match e {
         CatalogError::Import(e) => said(&e),
-        _ => imp::file_not_read_text(&name, imp::file_unopened_text()),
+        _ => Unread::Why(imp::file_unopened_text()),
     })?;
     let sizes = [input.bytes().len() as u64];
     let read = crate::import::front_door(input.name(), &sizes, limits, None, || {
@@ -477,7 +492,7 @@ fn read_file(
     .map_err(|refusal| match refusal {
         crate::import::Refusal::Import(e) => said(&e),
         // The words of an importer's stop name the file.
-        other => other.text(),
+        other => Unread::Said(other.text()),
     })?;
     Ok((input, read))
 }
