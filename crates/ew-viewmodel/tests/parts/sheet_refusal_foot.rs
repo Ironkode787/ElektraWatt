@@ -156,5 +156,8 @@ fn saving_an_unchanged_saved_part_clears_its_changed_mark() {
         "Save finding nothing to save clears the changed mark"
     );
     done(&mut s, "parts.back", json!({}));
-    assert!(s.dialog().is_none(), "Back does not ask to save an unchanged part");
+    assert!(
+        s.dialog().is_none(),
+        "Back does not ask to save an unchanged part"
+    );
 }

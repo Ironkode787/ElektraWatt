@@ -331,8 +331,8 @@ fn new_project_says_why_create_waits_and_keeps_what_was_typed() {
     h.state_mut().shell_mut().shutdown();
 }
 
-/// New project's End user follows the customer in grey while untyped, "as the customer" at its right: a customer
-/// longer than the field is cut short before that label, never drawn under it.
+/// New project's End user follows the customer in grey while untyped, "Leave empty to use the customer" at its right:
+/// a customer longer than the field is cut short before that label, never drawn under it.
 #[test]
 fn a_long_followed_customer_is_cut_before_its_label() {
     let tmp = Tmp::new();
@@ -352,7 +352,7 @@ fn a_long_followed_customer_is_cut_before_its_label() {
         })
         .collect();
     let label = (painted.iter())
-        .find(|(t, _)| t == "as the customer")
+        .find(|(t, _)| t == "Leave empty to use the customer")
         .map(|(_, r)| *r)
         .expect("the label");
     // The grey copy in End user's row, beside the label; Customer's own field above holds the same words.
