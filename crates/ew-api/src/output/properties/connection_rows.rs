@@ -568,7 +568,7 @@ pub(crate) fn wire_alone<'a>(
 /// and Reset where the wire keeps it; a core's "cut with its cable -103W1"; a routed or stale length with how it is
 /// made ([`length_note`]); else empty, with what gives it one. A length typed here goes where the Connections table
 /// writes it, the wire's first own connection (`WireRecord::own`), through `Session::layout_edit`; on a stretch several
-/// wires share the row is read-only and says so.
+/// wires share, or for a wire that keeps no connection of its own, the row is read-only and says so.
 fn length_row(q: &Q, cx: &SheetCx<'_>, conns: &[Id<Connection>]) -> Built {
     let records = q.get::<WireRecordSet>(());
     let mut per = Vec::new();
@@ -591,6 +591,9 @@ fn length_row(q: &Q, cx: &SheetCx<'_>, conns: &[Id<Connection>]) -> Built {
             per.push((None, Provenance::Authored));
             continue;
         };
+        if !ew_derive::text::length_can_be_typed(record) {
+            shared = true;
+        }
         let note = length_note(q, record);
         per.push(match record.length {
             WireLength::Typed(n) => {

@@ -1524,3 +1524,98 @@ fn a_wire_laid_again_under_another_carrier_is_one_line_of_the_preview() {
     );
     assert!(line.contains("(was "), "{line}");
 }
+
+/// A wire every connection of which another wire shares (the middle wire of a four-arm chain junction) has no
+/// connection of its own (`length_can_be_typed == false`): selected with all its constituents as in the Connections
+/// table, its Length row is read-only (no Edit/Override/Reset action) and its note does not ask to enter a length.
+#[test]
+fn a_wire_without_own_connections_has_a_read_only_length_row() {
+    use ew_api::output::RowAction;
+    use ew_schema::{Connection, ConnectionKind, Endpoint, Junction, JunctionStyle, JunctionWiring, Record};
+    let s = common::sample_without_ways();
+    let q = s.query();
+    let page = q.pages().iter().next().expect("a page").0;
+    // Four distinct device CPs on cabinet devices that we wire into a fresh four-arm chain junction.
+    let mut cps: Vec<Endpoint> = Vec::new();
+    for e in (q.get::<ew_derive::WireRecordSet>(()).iter())
+        .flat_map(|r| r.wire.ends)
+        .filter(|e| e.kind == ew_derive::EndKind::Device)
+    {
+        let ep = Endpoint::Cp(e.cp.function, e.cp.idx);
+        if !cps.contains(&ep) {
+            cps.push(ep);
+            if cps.len() == 4 {
+                break;
+            }
+        }
+    }
+    assert_eq!(cps.len(), 4);
+    drop(q);
+    let (project, mut records, lib) = common::sample_records();
+    // Clear existing connections and routes so the four-arm chain stands alone on those four CPs.
+    records.retain(|r| {
+        !matches!(
+            r,
+            Record::Connection(_) | Record::Junction(_) | Record::CommittedRoute(_) | Record::Bond(_)
+        )
+    });
+    let jid = ew_ids::Id::<Junction>::from_uuid(Uuid::from_u128(0x9000_0001));
+    let cids: Vec<ew_ids::Id<Connection>> = (1u128..=4)
+        .map(|i| ew_ids::Id::<Connection>::from_uuid(Uuid::from_u128(0x9000_0010 + i)))
+        .collect();
+    records.push(Record::Junction(Junction {
+        id: jid,
+        v: 1,
+        page,
+        at: ew_units::Pt2::default(),
+        wiring: Some(JunctionWiring::Chain),
+        sequence: cids.clone(),
+        style: JunctionStyle::Dot,
+        source_ref: None,
+        fitting: None,
+        extra: Default::default(),
+    }));
+    for (cid, cp) in cids.into_iter().zip(cps) {
+        records.push(Record::Connection(Connection {
+            id: cid,
+            v: 1,
+            page: Some(page),
+            a: cp,
+            b: Endpoint::Junction(jid),
+            kind: ConnectionKind::Wire,
+            route: Vec::new(),
+            overrides: Default::default(),
+            number: Default::default(),
+            source_ref: None,
+            computed: false,
+            extra: Default::default(),
+        }));
+    }
+    let s = common::session_of(project, records, lib);
+    let q = s.query();
+    let shared = q
+        .get::<ew_derive::WireRecordSet>(())
+        .iter()
+        .find(|r| !ew_derive::text::length_can_be_typed(r))
+        .cloned()
+        .expect("the middle wire of the four-arm chain has no own connection");
+    drop(q);
+    let ids: Vec<Uuid> = shared.wire.constituents.iter().map(|c| c.as_uuid()).collect();
+    let sheet = s.property_sheet(&ids);
+    let length = sheet
+        .sections
+        .iter()
+        .flat_map(|sec| &sec.rows)
+        .find(|r| r.key == "connection/derived.length")
+        .expect("a Length row");
+    assert!(
+        !length
+            .actions
+            .iter()
+            .any(|a| matches!(a, RowAction::Edit | RowAction::Override | RowAction::Reset)),
+        "expected read-only Length row for wire with empty own(): {length:?}"
+    );
+    assert!(!length.route.is_editable(), "{length:?}");
+    let note = length.note.as_ref().map(ew_api::Text::english).unwrap_or_default();
+    assert!(!note.to_ascii_lowercase().contains("enter"), "{note}");
+}
