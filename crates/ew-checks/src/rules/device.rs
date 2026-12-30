@@ -499,8 +499,9 @@ fn contacts_by_pins(
 /// ([`ew_derive::part_contacts`]: its pieces; FR-CHK-036, STD XR-02). Every contact function of the device
 /// counts, the main one included, since each uses a contact of the part; a part's change-over contact serves a normally
 /// open or closed one. The contacts of every part use add up (an auxiliary contact block is a part use of the device); a
-/// device whose parts give no contact is not judged, nor are the counts of one with a part whose type is not known yet
-/// (`part.placeholder`). One finding per device: target the device, discriminator `contacts`.
+/// device whose parts give no contact is not judged. While a part of a device is of a type not known yet
+/// (`part.placeholder`) it may be any part, so neither the counts nor a contact left over are judged. One finding per
+/// device: target the device, discriminator `contacts`.
 ///
 /// Where the numbers fit, or no part gives any, two contact functions that print the same pins are one contact drawn
 /// twice, so that a wire at the one is listed at the other: one finding per set of pins, targets the device and the
@@ -509,8 +510,9 @@ fn contacts_by_pins(
 ///
 /// There too, where the counts say nothing, a contact its part has no piece for, such as one kept from an earlier part
 /// ([`ew_derive::left_over`]), is a finding: the lists name pins the part does not have. A part without pieces says
-/// nothing of its contacts, and a device without a part neither. One finding per set of pins, discriminator
-/// `left:13,14`. Where the counts do not fit, the count finding alone says it.
+/// nothing of its contacts, and a device without a part neither, and while a type is not known yet it may be the part
+/// that holds it. One finding per set of pins, discriminator `left:13,14`. Where the counts do not fit, the count
+/// finding alone says it.
 #[derive(Clone, Copy, Debug)]
 pub struct ContactsExceedPart;
 
@@ -529,7 +531,7 @@ impl Rule for ContactsExceedPart {
         let parts = q.parts();
         let mut have = ContactCount::default();
         let mut has_data = false;
-        // A part whose type is not known yet, an added block as the device's own, has no count to compare with.
+        // A part whose type is not known yet, an added block as the device's own, may be any part.
         let mut waits = false;
         for u in &d.parts {
             let Some(p) = parts.get(u.part.copy) else {
@@ -580,7 +582,7 @@ impl Rule for ContactsExceedPart {
             };
             let doubled = (contacts_by_pins(q, device, |_| true).into_iter())
                 .filter(|(_, functions)| functions.len() > 1);
-            let kept = contacts_by_pins(q, device, |f| ew_derive::left_over(f) && has_pieces(f));
+            let kept = contacts_by_pins(q, device, |f| !waits && ew_derive::left_over(f) && has_pieces(f));
             return (doubled.map(|doubled| at_pins("pins", doubled)))
                 .chain(kept.into_iter().map(|left| at_pins("left", left)))
                 .collect();

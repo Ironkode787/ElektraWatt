@@ -935,9 +935,9 @@ fn core045_an_added_part_made_in_parts_gives_its_templates_contacts() {
     );
 }
 
-/// EW-CORE-045: a part set to Type not known yet, an added block or the device's own, has no count to compare with: the
-/// counts wait for its type, and return once it gets a real part. A contact printed twice, and a contact left over on
-/// the known part, are named all the same.
+/// EW-CORE-045: a part set to Type not known yet, an added block or the device's own, may be any part: the counts and a
+/// contact left over wait for its type, and return once it gets a real part. A contact printed twice is named all the
+/// same.
 #[test]
 fn core045_waits_for_a_part_whose_type_is_not_known_yet() {
     let with_block = |unknown: u128, functions: &[&str]| {
@@ -963,23 +963,22 @@ fn core045_waits_for_a_part_whose_type_is_not_known_yet() {
             "{case}: {f:#?}"
         );
     }
-    // A contact left over on the known own part is still named while the added block is TBD; one on the TBD block is not.
-    let mut left_own = with_block(0x7101, &drawn);
-    for o in left_own.rec_mut(&us(0x1102))["cp_overrides"]
+    // A contact that no known part holds, on a relay of two whose added block is TBD: the block may be what holds it.
+    let mut left = with_block(0x7101, &["no", "no"]);
+    for o in left.rec_mut(&us(0x1102))["cp_overrides"]
         .as_array_mut()
         .expect("its pins")
     {
         o["by_program"] = json!(true);
     }
-    let f = findings_of(&left_own.build(), "EW-CORE-045");
+    let f = findings_of(&left.build(), "EW-CORE-045");
+    assert!(f.is_empty(), "left over, waiting: {f:#?}");
+    // With a real block the numbers fit, and the contact left over is named.
+    left.rec_mut(&us(0x301))["parts"][1]["part"]["copy"] = json!(us(0x7101));
+    let f = findings_of(&left.build(), "EW-CORE-045");
     assert!(
         f.len() == 1 && f[0].discriminator == "left:21,22",
-        "left on known part: {f:#?}"
-    );
-    left_own.rec_mut(&us(0x1102))["added"] = json!(1);
-    assert!(
-        findings_of(&left_own.build(), "EW-CORE-045").is_empty(),
-        "left on TBD block stays silent"
+        "left over, type known: {f:#?}"
     );
     // Once the placeholder gets a real part (with too few contacts, or with no contacts at all), the count returns.
     let mut chosen = with_block(0x7101, &drawn);
