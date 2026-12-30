@@ -9,8 +9,14 @@ use super::*;
 pub(super) fn lay(held: &Part, new: &Part, used: &[UsedPin], defs: Defs<'_>) -> Laid {
     let (ours, theirs) = (read(held, defs), read(new, defs));
     let same = same_pin(held, new);
-    let pair = pair_pieces(&ours, &theirs, &same, &|_, _| true);
-    let pins = same_pins(held, new);
+    let pair = pair_pieces(&ours, &theirs, &same, &|_| false);
+    let mut pins = same_pins(held, new);
+    // A pin is another one only between pieces that may be one: an equal index is none from an NC to an NO.
+    pins.retain(|was, now| {
+        let x = ours.iter().find(|p| p.has(*was));
+        let y = theirs.iter().find(|p| p.has(*now));
+        x.zip(y).is_none_or(|(x, y)| may_be_one(x, y))
+    });
     let mut lines = Vec::new();
     // Rule 8: the held pieces that stay whole, and the new ones that would share a pin with one.
     let mut kept: BTreeSet<usize> = BTreeSet::new();
@@ -41,22 +47,24 @@ pub(super) fn lay(held: &Part, new: &Part, used: &[UsedPin], defs: Defs<'_>) -> 
             });
         }
     }
+    // The new indices of the pins of the kept pieces, and whether new piece `m` has one of them.
+    let new_pins_of = |kept: &BTreeSet<usize>| -> BTreeSet<u16> {
+        let held = kept.iter().flat_map(|k| ours[*k].pins.iter());
+        held.filter_map(|(i, _)| pins.get(&(*i)?).copied()).collect()
+    };
+    let has_one = |m: usize, of_kept: &BTreeSet<u16>| {
+        theirs[m]
+            .pins
+            .iter()
+            .any(|(i, _)| i.is_some_and(|i| of_kept.contains(&i)))
+    };
     loop {
-        let theirs_of = |k: &usize| {
-            ours[*k]
-                .pins
-                .iter()
-                .filter_map(|(i, _)| pins.get(&(*i)?).copied())
-        };
-        let of_kept: BTreeSet<u16> = kept.iter().flat_map(theirs_of).collect();
+        let of_kept = new_pins_of(&kept);
         let shares = |m: &usize| {
             !kept.iter().any(|k| pair[*k] == Some(*m))
                 && !out.contains(m)
                 && !theirs[*m].has_every()
-                && theirs[*m]
-                    .pins
-                    .iter()
-                    .any(|(i, _)| i.is_some_and(|i| of_kept.contains(&i)))
+                && has_one(*m, &of_kept)
         };
         let Some(m) = (0..theirs.len()).find(shares) else {
             break;
@@ -124,12 +132,20 @@ pub(super) fn lay(held: &Part, new: &Part, used: &[UsedPin], defs: Defs<'_>) -> 
             pattern_now.remove(&at);
         }
     }
-    // Each new piece in its place, a kept one in the place of what it became; one that went stays at its own.
+    // Each new piece in its place, a kept one in the place of what it became, which comes beside it where its pins are
+    // all others; one that went stays at its own.
+    let of_kept = new_pins_of(&kept);
     let mut placed: Vec<(TemplateFn, Option<usize>)> = Vec::new();
     for (m, entry) in template.into_iter().enumerate() {
         let k = pair.iter().position(|p| *p == Some(m));
         match k.filter(|k| kept.contains(k)) {
-            Some(k) => placed.push((ours[k].entry.clone(), Some(k))),
+            Some(k) => {
+                placed.push((ours[k].entry.clone(), Some(k)));
+                let own_pins = theirs[m].pins.iter().any(|(i, _)| i.is_some());
+                if own_pins && !theirs[m].has_every() && !has_one(m, &of_kept) {
+                    placed.push((entry, None));
+                }
+            }
             None if out.contains(&m) => {}
             None => placed.push((entry, k)),
         }

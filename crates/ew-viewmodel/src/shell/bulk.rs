@@ -699,12 +699,7 @@ impl Frame {
             ew_api::copies_updated(preview),
         );
         let kept = (preview.outcome().notices.iter())
-            .filter(|n| {
-                matches!(
-                    n.key(),
-                    "notice-part-drawing-kept-contact-one" | "notice-part-drawing-kept-contact-many"
-                )
-            })
+            .filter(|n| n.key().starts_with("notice-part-drawing-kept-contact"))
             .map(strings::render);
         Some(std::iter::once(head).chain(kept).collect::<Vec<_>>().join(" "))
     }

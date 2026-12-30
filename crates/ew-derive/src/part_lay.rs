@@ -373,15 +373,23 @@ fn shared(a: &[Pin], b: &[Pin], same: &dyn Fn(&Pin, &Pin) -> bool) -> usize {
         .count()
 }
 
+/// Rule 3's one limit, for two pieces and for the pins they hold: pieces of different contact kinds are one only where
+/// they share a pin's name, so that a kind corrected on 21-22 stays and an equal index alone never makes an NC an NO.
+fn may_be_one(x: &Piece<'_>, y: &Piece<'_>) -> bool {
+    let kind = |p: &Piece<'_>| p.def.as_ref().map(|d| d.contact_kind.clone());
+    kind(x) == kind(y) || shared(&x.pins, &y.pins, &|p, q| same_name(p.1.as_str(), q.1.as_str())) > 0
+}
+
 /// The piece of `b` each piece of `a` pairs with (rule 3): by the most pins they share, then by the same function, then
-/// by the same kind, each piece once; within a step the pieces of `a` go in order, each to the first free one. Two that
-/// share no pin pair only where `may` says so.
+/// by the same kind, each piece once; within a step the pieces of `a` go in order, each to the first free one. Two pair
+/// only where they may be one ([`may_be_one`]); a piece of `a` that `persons` says a person made pairs with any.
 fn pair_pieces(
     a: &[Piece<'_>],
     b: &[Piece<'_>],
     same: &dyn Fn(&Pin, &Pin) -> bool,
-    may: &dyn Fn(&Piece<'_>, &Piece<'_>) -> bool,
+    persons: &dyn Fn(usize) -> bool,
 ) -> Vec<Option<usize>> {
+    let may = |i: usize, j: usize| persons(i) || may_be_one(&a[i], &b[j]);
     let mut out = vec![None; a.len()];
     let mut free = vec![true; b.len()];
     let mut counts: Vec<(usize, usize, usize)> = Vec::new();
@@ -391,7 +399,7 @@ fn pair_pieces(
         }
     }
     counts.sort_by_key(|(n, i, j)| (std::cmp::Reverse(*n), *i, *j));
-    for (_, i, j) in counts.into_iter().filter(|(n, _, _)| *n > 0) {
+    for (_, i, j) in counts.into_iter().filter(|(n, i, j)| *n > 0 && may(*i, *j)) {
         if out[i].is_none() && free[j] {
             out[i] = Some(j);
             free[j] = false;
@@ -405,7 +413,7 @@ fn pair_pieces(
     for step in steps {
         for (i, x) in a.iter().enumerate() {
             if out[i].is_none()
-                && let Some(j) = (0..b.len()).find(|j| free[*j] && step(x, &b[*j]) && may(x, &b[*j]))
+                && let Some(j) = (0..b.len()).find(|j| free[*j] && step(x, &b[*j]) && may(i, *j))
             {
                 out[i] = Some(j);
                 free[j] = false;
@@ -437,14 +445,11 @@ pub fn is_version_of(old: &LibCopy<Part>, new: &Part) -> bool {
 }
 
 /// The piece of `new` each piece of its older version `old` is now (rules 3 and 10): a function follows its piece by
-/// it ([`crate::pieces_after`]). Two that share no pin are of one contact kind.
+/// it ([`crate::pieces_after`]).
 pub(crate) fn pairs(old: &Part, new: &Part, defs: Defs<'_>) -> Vec<Option<usize>> {
-    pair_pieces(
-        &read(old, defs),
-        &read(new, defs),
-        &same_pin(old, new),
-        &|a, b| a.def.as_ref().map(|d| &d.contact_kind) == b.def.as_ref().map(|d| &d.contact_kind),
-    )
+    pair_pieces(&read(old, defs), &read(new, defs), &same_pin(old, new), &|_| {
+        false
+    })
 }
 
 /// A connection point a piece gives its function.

@@ -38,5 +38,7 @@ change here.
 - `behaviour-change`: A device that gets another part keeps each drawn contact's kind: an NC stays an NC and an NO an NO, and a main pole stays a main pole. A contact keeps its numbers where the new part has them.
 - `behaviour-change`: What follows, the question of Save and the Update card name the contacts on the pages that the part does not have, and the message after the step says it again. Such a contact keeps its symbol and its pin names.
 - `behaviour-change`: A part with no free contact of the same kind for a wired contact is greyed out, with the pins.
+- `behaviour-change`: Where a script or a change of several devices gives such a part all the same, the wired contact keeps its wire and its pins. The message names them, also for a contact that no page draws.
+- `behaviour-change`: A maker's file read again, or Update them…, does not turn an NC contact into an NO one. A contact of the other kind comes in beside it, or takes its place where nothing is on it.
 - `behaviour-change`: A contact that is neither drawn nor wired goes when the part no longer has it, and a contact that the new part has in addition is free to place.
 - `behaviour-change`: Remove part and Type not known yet leave each contact its numbers.

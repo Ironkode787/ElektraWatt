@@ -208,7 +208,9 @@ fn rule_3_pieces_pair_by_names_then_function_then_kind() {
     );
     assert_eq!(pair(&["cushioned"], &["cylinder 1 2"]), [Some(0)]);
     assert_eq!(pair(&["inside-coil"], &["valve-coil y1 y2"]), [Some(0)]);
-    assert_eq!(pair(&["nc 11 12"], &["no 13 14"]), [Some(0)]);
+    // Another contact kind: only by a pin's name, which a kind corrected on 21-22 keeps; an equal index is none.
+    assert_eq!(pair(&["nc 21 22"], &["no 21 22"]), [Some(0)]);
+    assert_eq!(pair(&["nc 11 12"], &["no 13 14"]), [None]);
     assert_eq!(pair(&["coil"], &["no 13 14"]), [None]);
     assert_eq!(pair(&["mark", "pnp BN BK BU"], &["pnp 1 2 3"]), [None, Some(0)]);
 }

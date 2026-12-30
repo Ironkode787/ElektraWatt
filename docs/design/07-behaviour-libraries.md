@@ -337,14 +337,17 @@ asks it: the fit, the command that replaces or corrects a part, the symbols it b
   7-8 too, with or without /L1 and /T1). A pole takes a pole first. An auxiliary contact that the old part numbered
   takes no pole, unless it prints the pole's pins.
 - **The same part corrected:** each piece is paired by the pins they share, then by the same function, then by the same
-  kind. Two pieces that share no pin are of one contact kind, so an NC never becomes an NO.
+  kind. Two pieces of different contact kinds pair only where they share a pin's name ([14](14-eplan-dxf-step.md)
+  §5.2.3 rule 3), so an NC never becomes an NO.
 - **No piece left:** the main function takes the new main entry. Any other takes none, never a piece by its index. One
   neither drawn nor wired goes. Any other keeps its symbol and the pins it printed, stored as names the program gave
   (`by_program`), and names no entry of the part, as a contact joined beyond the part's does. One line per device names
   the drawn ones, before the choice (What follows, Save's question, the Update card) and after it. A contact with a
-  wire on it greys the part: "It has no free contact of the same kind for -K1:21-22, which is wired." A part without
-  pieces, Remove part and Type not known yet leave the contacts so too, without a line. A piece no function takes gets
-  an undrawn one.
+  wire on it greys the part: "It has no free contact of the same kind for -K1:21-22, which is wired." Where a command
+  gives the part all the same (several devices, a script), a contact of the device's own part with a wire on a pin that
+  its new piece has not is left so too, and the piece stays free. A wired one that nothing draws has its own line: "-K1
+  has a wire on 44, which K-2NO does not have. The wire stays on 44." A part without pieces, Remove part and Type not
+  known yet leave the contacts so too, without a line. A piece no function takes gets an undrawn one.
 
 **Why in this order.** What is drawn here has its function's names, so a holds for it always, and its symbol and its
 part never cross. b is what is written on the device: a point the file calls 1 is the screw marked 1. Before,

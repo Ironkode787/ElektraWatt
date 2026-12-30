@@ -67,7 +67,7 @@ pub(super) fn lay(held: &Part, new: &Part, used: &[UsedPin], defs: Defs<'_>) -> 
         &ours,
         &theirs,
         &|a, b| same_name(a.1.as_str(), b.1.as_str()),
-        &|_, _| true,
+        &persons,
     );
     // A part of one piece is that piece: what a person made it is what the file's one piece is about.
     if let (Some(k), Some(n)) = (only(&ours), only(&theirs))

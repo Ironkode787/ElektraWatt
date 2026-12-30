@@ -59,7 +59,7 @@ use std::sync::Arc;
 use ew_derive::part_lay;
 use ew_derive::{OwnFunction, TakenPiece};
 use ew_ids::Id;
-use ew_mltext::Ident;
+use ew_mltext::{Ident, natural_key};
 use ew_schema::{
     ContactKind, Device, FnDef, FnRole, Function, FunctionKind, KeyedList, Kind, LibCopy, LibRef, Page, Part,
     PinMapEntry, RepType, Representation, SymbolDef, TemplateFn, template_entry_of_function,
@@ -940,10 +940,12 @@ fn follow_device(
     let pieces = ew_derive::pieces_after(&had, old, &new.item, change.version(), &|r| def_of(tx, r));
     let other = other_rules(tx, dev);
     let mut drawn = Vec::new();
+    let mut wired = Vec::new();
     for (former, n) in had.into_iter().zip(pieces) {
         let f = former.f;
         // A bare box maps its pins by its own rule.
         let bare = former.own.def.cps.is_empty();
+        let may_leave = !former.own.main && !bare && !other;
         if !bare && tx.box_settled(f) {
             // An earlier pass dealt with it. Where it went, a new function may stand under its ID since.
             let now = tx.get::<Function>(f);
@@ -962,27 +964,39 @@ fn follow_device(
             out.had.insert(f, entry.map(|(_, n)| n));
             continue;
         }
-        match n {
-            Some(n) => match follow(tx, dev, f, change, former.was, n)? {
-                Follow::Done(changed) => {
-                    out.had.insert(f, Some(n));
-                    out.changed |= changed;
-                }
-                Follow::Kept if !former.own.main && !bare && !other => {
-                    out.had.insert(f, None);
-                    out.changed |= leave(tx, f)?.1;
-                }
-                Follow::Kept => {
-                    out.had.insert(f, Some(n));
-                }
-            },
-            None if !former.own.main && !bare && !other => {
-                out.had.insert(f, None);
-                let (said, changed) = leave(tx, f)?;
-                drawn.extend(said);
+        // The dialog judges the device's own part by the wired pins (`fit_report`); an added block is not judged, and
+        // prints the block that takes its place.
+        let took = match n {
+            Some(n) => Some((
+                n,
+                follow(tx, dev, f, change, former.was, n, may_leave && group.is_none())?,
+            )),
+            None => None,
+        };
+        match took {
+            Some((n, Follow::Done(changed))) => {
+                out.had.insert(f, Some(n));
                 out.changed |= changed;
             }
-            None => {
+            Some((_, Follow::Kept)) if may_leave => {
+                out.had.insert(f, None);
+                out.changed |= leave(tx, f)?.1;
+            }
+            Some((n, Follow::Kept)) => {
+                out.had.insert(f, Some(n));
+            }
+            // The part has no piece for it, or none with the pins something is on.
+            None | Some((_, Follow::Lost)) if may_leave => {
+                out.had.insert(f, None);
+                let (said, changed) = leave(tx, f)?;
+                match said {
+                    Some(Said::Drawn(pins, place)) => drawn.push((pins, place)),
+                    Some(Said::Wired(pins)) => wired.extend(pins),
+                    None => {}
+                }
+                out.changed |= changed;
+            }
+            None | Some((_, Follow::Lost)) => {
                 out.had.insert(f, None);
             }
         }
@@ -991,19 +1005,40 @@ fn follow_device(
         }
     }
     // A part without pieces (a placeholder) has no contact at all, which needs no line.
-    if !drawn.is_empty() && !new.item.function_template.is_empty() {
+    if new.item.function_template.is_empty() || drawn.is_empty() && wired.is_empty() {
+        return Ok(out);
+    }
+    let device = words::device(tx, dev.id);
+    let number = words::part_use(tx, &part_ref_of(dev, group, new.id));
+    if !drawn.is_empty() {
         drawn.sort();
         let one = drawn.len() == 1;
         let at = |(pins, place): (String, String)| {
             text!("notice-part-drawing-kept-contact-at", pins, place).into()
         };
         let list = words::and_list(drawn.into_iter().map(at).collect());
-        let device = words::device(tx, dev.id);
-        let number = words::part_use(tx, &part_ref_of(dev, group, new.id));
+        let (device, number) = (device.clone(), number.clone());
         tx.notice(if one {
             text!("notice-part-drawing-kept-contact-one", device, list, number)
         } else {
             text!("notice-part-drawing-kept-contact-many", device, list, number)
+        });
+    }
+    // The wires on contacts nothing draws, which the drawn line cannot name.
+    if !wired.is_empty() {
+        wired.sort_by_key(|p| natural_key(p));
+        wired.dedup();
+        let one = wired.len() == 1;
+        let pins = words::and_list(wired.into_iter().map(Into::into).collect());
+        tx.notice(if one {
+            text!("notice-part-drawing-kept-contact-wired-one", device, pins, number)
+        } else {
+            text!(
+                "notice-part-drawing-kept-contact-wired-many",
+                device,
+                pins,
+                number
+            )
         });
     }
     Ok(out)
@@ -1027,10 +1062,17 @@ fn leave_removed(tx: &mut TxBuilder<'_>, dev: &Device, left: Id<Part>) -> Result
     Ok(changed)
 }
 
+/// What a function left without a piece is said with: where a symbol draws it and its pins, or, where none does, the
+/// pins something is on.
+enum Said {
+    Drawn(String, String),
+    Wired(Vec<String>),
+}
+
 /// Function `f`, for which its part has no piece any more (doc 07 §3.3.1 rule 5): one neither drawn nor wired goes; any
-/// other stays as it was drawn, names no piece and keeps the pins it printed, as names the program gave. Its pins and
-/// place where a symbol draws it, and whether anything changed.
-fn leave(tx: &mut TxBuilder<'_>, f: Id<Function>) -> Result<(Option<(String, String)>, bool), CmdError> {
+/// other stays as it was drawn, names no piece and keeps the pins it printed, as names the program gave. What is said of
+/// it, and whether anything changed.
+fn leave(tx: &mut TxBuilder<'_>, f: Id<Function>) -> Result<(Option<Said>, bool), CmdError> {
     if !tx.exists::<Function>(f) {
         return Ok((None, false));
     }
@@ -1038,17 +1080,22 @@ fn leave(tx: &mut TxBuilder<'_>, f: Id<Function>) -> Result<(Option<(String, Str
         tx.delete((Kind::Function, f.cast()))?;
         return Ok((None, true));
     };
-    let said = match hold.by {
-        HeldBy::Drawn(place) => Some((hold.pins, place)),
-        HeldBy::Wired(_) => None,
-    };
     let base = ew_derive::Q::new(tx.base_model());
-    let Some(was) = base.functions().get(f) else {
-        return Ok((said, false));
-    };
     let printed: Vec<(u16, String)> = (base.get::<ew_derive::FunctionCps>(f).iter())
         .map(|c| (c.idx, c.designation.clone()))
         .collect();
+    let said = Some(match hold.by {
+        HeldBy::Drawn(place) => Said::Drawn(hold.pins, place),
+        HeldBy::Wired(_) => Said::Wired(
+            (printed.iter())
+                .filter(|(idx, _)| !attached(tx, f, *idx).is_empty())
+                .map(|(_, name)| name.clone())
+                .collect(),
+        ),
+    });
+    let Some(was) = base.functions().get(f) else {
+        return Ok((said, false));
+    };
     let mut overrides: Vec<ew_schema::CpOverride> = was.cp_overrides.iter().cloned().collect();
     for (idx, name) in &printed {
         if let Ok(name) = Ident::from_input(name) {
@@ -1210,13 +1257,16 @@ pub(crate) fn followed_ends(
     }
 }
 
-/// What [`follow`] did: whether the function changed, or that it could not take its piece, with a line that says why.
+/// What [`follow`] did: whether the function changed, or that it could not take its piece, with a line that says why,
+/// or that something is on a pin the piece has not.
 enum Follow {
     Done(bool),
     Kept,
+    Lost,
 }
 
 /// Function `f` of `dev`, which had piece `was` of the part before, made to take piece `n` of the part now (`change`).
+/// One that `keeps_wired` gets no other pins under something on them from another part.
 fn follow(
     tx: &mut TxBuilder<'_>,
     dev: &Device,
@@ -1224,6 +1274,7 @@ fn follow(
     change: Change<'_>,
     was: usize,
     n: usize,
+    keeps_wired: bool,
 ) -> Result<Follow, CmdError> {
     let (Some(func), Some(base)) = (
         tx.get::<Function>(f),
@@ -1262,6 +1313,16 @@ fn follow(
     // follows it), and those the entry gives.
     let before = base_names(tx, f);
     let after = entry_cps(&new.item, n, &def_copy.item);
+    // With the same FnDef a CP goes to its index, which under another part may be another pin: where something is on a
+    // pin and the piece has none of its name, the command (several devices, a script) leaves the contact as it stands.
+    let has = |pin: &str| after.iter().any(|(_, d)| natural_key(d) == natural_key(pin));
+    if keeps_wired
+        && same
+        && !change.version()
+        && (before.iter()).any(|(idx, pin)| !has(pin) && !attached(tx, f, *idx).is_empty())
+    {
+        return Ok(Follow::Lost);
+    }
     // Between two versions of a part a pin that was renamed is its index.
     let ends = change
         .version()

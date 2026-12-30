@@ -1468,7 +1468,11 @@ fn check_project_names_an_imported_drawing_whose_numbers_are_not_the_parts() {
     common::run_cmd(&mut s, "rep.exchange_symbol", exchange);
     assert_eq!(found(&s, RULE).len(), 0, "drawn as its part");
     assert_eq!(wires(&s), at);
-    s.undo(&ew_api::Origin::Gui).expect("undone");
+
+    // The drawing and a first part that prints its numbers agree.
+    let mut s = imported("drawn-agrees", &change_over());
+    let k = tagged(&s, "-K1");
+    relay(&mut s, "K-11", &["11", "12", "14"]);
     choose(&mut s, k, "K-11");
     assert_eq!(found(&s, RULE).len(), 0, "drawing and part agree");
 
@@ -1629,6 +1633,24 @@ fn kept_lines(said: Vec<String>) -> Vec<String> {
         .collect()
 }
 
+/// The pins the drawn contacts of `k` print, those at the wires, and its free contacts, as [`Left`] writes them.
+fn contacts_of(s: &Session, k: Id<Device>) -> [String; 3] {
+    let contacts: Vec<_> = (functions(s, k).into_iter())
+        .filter(|f| s.coil_or_contact(f.0.as_uuid()) == Some(false))
+        .collect();
+    let printed = |shown: bool| {
+        let mut out: Vec<String> = (contacts.iter())
+            .filter(|f| f.2 == shown)
+            .map(|f| f.1.join("-"))
+            .collect();
+        out.sort();
+        out.join(" ")
+    };
+    let mut at: Vec<String> = wires(s).into_iter().map(|w| w.0).collect();
+    at.sort();
+    [printed(true), at.join(" "), printed(false)]
+}
+
 /// What `route` does with the relay of `row`, held against `want`: what differs, else nothing.
 fn after(row: &Row, route: Route, want: &Left) -> Vec<String> {
     let (mut s, k) = shown_relay(row);
@@ -1694,20 +1716,7 @@ fn after(row: &Row, route: Route, want: &Left) -> Vec<String> {
             (None, said_by(&mut s, &command("part.placeholder", unknown)))
         }
     };
-    let contacts: Vec<_> = (functions(&s, k).into_iter())
-        .filter(|f| s.coil_or_contact(f.0.as_uuid()) == Some(false))
-        .collect();
-    let printed = |shown: bool| {
-        let mut out: Vec<String> = (contacts.iter())
-            .filter(|f| f.2 == shown)
-            .map(|f| f.1.join("-"))
-            .collect();
-        out.sort();
-        out.join(" ")
-    };
-    let mut at: Vec<String> = wires(&s).into_iter().map(|w| w.0).collect();
-    at.sort();
-    let got = [printed(true), at.join(" "), printed(false)];
+    let got = contacts_of(&s, k);
     let mut wrong = Vec::new();
     let held = [want.drawn, want.wired, want.free];
     if got != held {
@@ -1804,13 +1813,30 @@ fn a_drawn_contact_stays_the_contact_it_was_under_another_part() {
             new: &[N13, N23],
             by: &[(&[Replace], const { fine("13-14 23-24", "", "") })],
         },
-        // Parts keeps a piece with a wire on it, so no line is owed.
+        // Parts keeps a piece with a wire on it, so no line is owed, and the new contact comes beside it.
         Row {
             case: 4,
             old: TWO_AND_TWO,
             shown: &[(0, false), (3, true)],
             new: &[N13, N23],
-            by: &[(&[Save, Update], const { fine("13-14 43-44", "44", "") })],
+            by: &[(&[Save, Update], const { fine("13-14 43-44", "44", "23-24") })],
+        },
+        // A command that runs all the same gives the wired contact no other pins.
+        Row {
+            case: 4,
+            old: TWO_AND_TWO,
+            shown: &[(0, false), (3, true)],
+            new: &[N13, N23],
+            by: &[(
+                &[Replace, ReplaceEverywhere, FieldsSet],
+                Left {
+                    drawn: "13-14 43-44",
+                    wired: "44",
+                    free: "23-24",
+                    said: "43-44",
+                    check: true,
+                },
+            )],
         },
         // The dialog refuses this one (below); a command that names the part all the same keeps the NC and says so.
         Row {
@@ -2263,4 +2289,128 @@ fn an_older_project_with_doubled_contacts_opens_unchanged_and_pairs_on_replace()
     );
     assert!(!functions(&s, k).iter().any(|f| !f.2), "no free contacts left");
     assert!(doubled(&s).is_empty(), "EW-CORE-045 clears: {:?}", doubled(&s));
+}
+
+/// A maker's parts file of the made-up relay MF-1: its coil, NO 13-14, and one contact more.
+fn makers_relay(s: &Session, definition: &str, pins: &str) -> ew_api::catalog::PartsImport {
+    let xml = format!(
+        r#"<partsmanagement>
+        <part P_ARTICLE_PARTNR="MF-1" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_DESCR1="Relay">
+        <functiontemplate connectionDesignation="A1&#10;A2" functiondefinition="4.1.1"/>
+        <functiontemplate connectionDesignation="13&#10;14" functiondefinition="4.2.1"/>
+        <functiontemplate connectionDesignation="{pins}" functiondefinition="{definition}"/></part>
+        </partsmanagement>"#
+    );
+    let input = ew_api::catalog::ImportInput::new("mf.xml", xml.into_bytes()).expect("a file");
+    let fndefs = ew_api::eplan::fndef_map(None).expect("the table");
+    s.eplan_parts(&input, &fndefs, None).expect("read")
+}
+
+/// A maker's file read again that prints an NO on other pins where it printed the NC: the drawn NC 21-22 never becomes
+/// that NO, which comes in free. Unwired, the part loses the NC and the symbol keeps its pins; wired, the NC stays.
+#[test]
+fn a_makers_file_read_again_never_makes_a_drawn_nc_the_new_no() {
+    for wired in [false, true] {
+        let (mut s, k) = drawn();
+        // Every contact's definition is in the project.
+        own_part(&mut s, "K-ALL", &[(NO, &["1", "2"]), (NC, &["3", "4"])]);
+        let first = makers_relay(&s, "4.2.2", "21&#10;22");
+        let docs: Vec<Value> = (first.manufacturers.iter().chain(&first.parts))
+            .map(|d| serde_json::to_value(d).expect("JSON"))
+            .collect();
+        common::run_cmd(&mut s, "parts.import", json!({"copies": docs}));
+        choose(&mut s, k, "MF-1");
+        let nc = (functions(&s, k).into_iter())
+            .find(|f| f.1 == ["21", "22"])
+            .expect("the NC")
+            .0;
+        let target = json!({"existing_function": {"function": nc.to_string()}});
+        place(&mut s, "ew.iec.contact-nc@qet10", 30, &target);
+        if wired {
+            let to = lamp(&mut s, 70);
+            connect(&mut s, (nc, 1), (to, 0));
+        }
+
+        let again = makers_relay(&s, "4.2.1", "23&#10;24");
+        let update = s.update_parts_from_import(&again).expect("an update");
+        let plan = update.plan.expect("something changes");
+        let said = kept_lines(said_by(&mut s, &plan.command));
+        let at = if wired { "22" } else { "" };
+        assert_eq!(contacts_of(&s, k), ["21-22", at, "13-14 23-24"], "wired: {wired}");
+        assert_eq!(said.len(), usize::from(!wired), "{said:?}");
+    }
+}
+
+/// An update from a library copy built outside the part's sheet, which has an NO 23-24 at the pin indices of the NC
+/// 21-22: the drawn NC does not become it, which comes in free; with a wire on it the NC stays in the part too.
+#[test]
+fn a_rebuilt_copy_with_an_no_at_an_ncs_indices_leaves_the_drawn_nc() {
+    let row = |wired| Row {
+        case: 0,
+        old: &[(NO, &["13", "14"]), (NC, &["21", "22"])],
+        shown: if wired { &[(1, true)] } else { &[(1, false)] },
+        new: &[],
+        by: &[],
+    };
+    for wired in [false, true] {
+        let (mut s, k) = shown_relay(&row(wired));
+        let copy = part_copy(&s, "K-OLD");
+        let held = {
+            let q = s.query();
+            let c = q.parts().get(Id::from_uuid(copy)).expect("held");
+            ew_schema::LibDocument::Part((**c).clone())
+        };
+        let mut doc = serde_json::to_value(held).expect("JSON");
+        doc["function_template"][2]["fndef"] = doc["function_template"][1]["fndef"].clone();
+        for pin in doc["cp_pattern"].as_array_mut().expect("the pins") {
+            let name = match pin["designation"].as_str() {
+                Some("21") => "23",
+                Some("22") => "24",
+                _ => continue,
+            };
+            pin["designation"] = json!(name);
+        }
+        doc["version"] = json!("9.0.0");
+        let parsed = ew_schema::LibDocument::from_value(doc.clone()).expect("a part document");
+        doc["sha256"] = json!(ew_schema::Sha256(ew_format::library_copy_hash(&parsed).unwrap()).to_string());
+        let doc = ew_schema::LibDocument::from_value(doc).expect("a part document");
+
+        let plan = s.update_from_documents(&[doc], &[]).expect("a plan");
+        let said = kept_lines(said_by(&mut s, &plan.command));
+        let at = if wired { "22" } else { "" };
+        assert_eq!(contacts_of(&s, k), ["21-22", at, "13-14 23-24"], "wired: {wired}");
+        assert_eq!(said.len(), usize::from(!wired), "{said:?}");
+    }
+}
+
+/// A wire on a contact nothing draws, which the new part has no contact for: it stays where it is, and the choice says
+/// so with the wired pins, in What follows and after.
+#[test]
+fn a_wire_on_a_contact_nothing_draws_is_named_with_its_pins() {
+    for (at, line) in [
+        (&[1][..], "has a wire on 44, which MW-NEW does not have. The wire stays on 44."),
+        (&[0, 1], "has wires on 43 and 44, which MW-NEW does not have. The wires stay where they are."),
+    ] {
+        let (mut s, k) = drawn();
+        relay_part(&mut s, "MW-OLD", &[(NO, &["13", "14"]), (NO, &["43", "44"])]);
+        relay_part(&mut s, "MW-NEW", &[(NO, &["13", "14"]), (NO, &["23", "24"])]);
+        choose(&mut s, k, "MW-OLD");
+        let contact = (functions(&s, k).into_iter())
+            .find(|f| f.1 == ["43", "44"])
+            .expect("the contact")
+            .0;
+        for (col, idx) in (70..).step_by(10).zip(at) {
+            let to = lamp(&mut s, col);
+            connect(&mut s, (contact, *idx), (to, 0));
+        }
+        let tag = s.device_tag(k.as_uuid()).expect("a tag");
+        let said = |lines: Vec<String>| lines.contains(&format!("{tag} {line}"));
+        assert!(said(follows(&s, k, "MW-NEW")), "before");
+        let cmd = pick(&s, &[k], AssignMode::Own, "MW-NEW");
+        let after = said_by(&mut s, &cmd);
+        assert!(said(after.clone()), "after: {after:?}");
+        assert_eq!(wired_indices(&s, contact), at);
+        // The contact stays beside the new one, both undrawn.
+        assert_eq!(contacts_of(&s, k)[2], "13-14 23-24 43-44");
+    }
 }
