@@ -1659,17 +1659,34 @@ fn a_card_of_two_terminal_blocks_imported_again_keeps_each_wire_on_its_terminal(
         MyParts,
         Afresh,
     }
-    // The card's functions, and the names of the two wired pins as importer 6 read them and as the file names them now.
-    let cards: [(&[CardFn], [&str; 2], [&str; 2]); 3] = [
-        (&[X10, X11], ["1", "1"], ["X10:1", "X11:1"]),
+    // The card's functions, the names of the two wired pins before and after, and every pin of the card's box after.
+    struct CardCase {
+        card: &'static [CardFn],
+        was: [&'static str; 2],
+        is: [&'static str; 2],
+        all: &'static [&'static str],
+    }
+    let cards: [CardCase; 3] = [
+        CardCase {
+            card: &[X10, X11],
+            was: ["1", "1"],
+            is: ["X10:1", "X11:1"],
+            all: &["X10:1", "X11:1", "X10:2", "X11:2"],
+        },
         // A PE without a block among them.
-        (&[X10, X11, (BOX, "PE", "")], ["1", "1"], ["X10:1", "X11:1"]),
-        // The device's own connections on X11, which importer 6 dropped, come in after the pins of X10.
-        (
-            &[X10, (DEVICE, "1", "X11"), (DEVICE, "2", "X11")],
-            ["1", "2"],
-            ["X10:1", "X10:2"],
-        ),
+        CardCase {
+            card: &[X10, X11, (BOX, "PE", "")],
+            was: ["1", "1"],
+            is: ["X10:1", "X11:1"],
+            all: &["X10:1", "X10:2", "X11:1", "X11:2", "PE"],
+        },
+        // The device's own connections on X11, which importer 6 dropped, come in after the pins of X10 on the box.
+        CardCase {
+            card: &[X10, (DEVICE, "1", "X11"), (DEVICE, "2", "X11")],
+            was: ["1", "2"],
+            is: ["X10:1", "X10:2"],
+            all: &["X10:1", "X10:2", "X11:1", "X11:2"],
+        },
     ];
     let fndefs = eplan::fndef_map(None).unwrap();
     // The card in the My parts of a new session over `root`.
@@ -1679,7 +1696,17 @@ fn a_card_of_two_terminal_blocks_imported_again_keeps_each_wire_on_its_terminal(
         make_part(&mut s, "Other", "9", &[]);
         let lib = eplan::find_user_parts_library(s.libraries()).unwrap();
         let (reg, file) = (s.libraries_mut(), acme_card(card, blocks));
-        eplan::import_into_library(reg, lib, &file, &fndefs, (None, true, false), false).unwrap();
+        let done = eplan::import_into_library(reg, lib, &file, &fndefs, (None, true, false), false).unwrap();
+        assert!(
+            !done
+                .import
+                .report
+                .entries
+                .iter()
+                .any(|e| e.say.kind == "eplan-sensor-mark-only"),
+            "a black box is no sensor mark: {:?}",
+            done.import.report.entries
+        );
         (s, lib)
     };
     // The one card of library `lib`.
@@ -1695,13 +1722,30 @@ fn a_card_of_two_terminal_blocks_imported_again_keeps_each_wire_on_its_terminal(
         let pattern = p.cp_pattern.iter();
         pattern.map(|c| (c.idx, c.designation.to_string())).collect()
     };
-    for (card, was, is) in cards {
+    for CardCase {
+        card,
+        was,
+        is,
+        all: all_pins,
+    } in cards
+    {
         for way in [Way::File, Way::MyParts, Way::Afresh] {
             let case = format!("{way:?} {card:?}");
             // The card as a first import of 0.5.6 reads it.
             let fresh_root = Dir(ew_testdir::fresh_dir("eplan-terminal-blocks-fresh"));
             let (_, fresh_lib) = imported(&fresh_root, card, true);
             let fresh = part_like(&common::tiers(&fresh_root.0), fresh_lib, "ACM-PLC-16");
+            let expected: Vec<(u16, String)> = (all_pins.iter().enumerate())
+                .map(|(i, n)| (u16::try_from(i).unwrap(), (*n).to_owned()))
+                .collect();
+            assert_eq!(pins(&fresh), expected, "{case}: fresh pins");
+            assert_eq!(
+                fresh.function_template[0].cps,
+                (0..expected.len())
+                    .map(|i| u16::try_from(i).unwrap())
+                    .collect::<Vec<_>>(),
+                "{case}: every pin stands on the box"
+            );
 
             let root = Dir(ew_testdir::fresh_dir("eplan-terminal-blocks"));
             let (mut s, lib) = imported(&root, card, false);

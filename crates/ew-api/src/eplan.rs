@@ -37,10 +37,10 @@ pub const FNDEF_MAP_FILE: &str = "fndef-map.toml";
 /// The largest `fndef-map.toml` read (a table of a few hundred rows).
 const MAX_MAP_BYTES: u64 = 1024 * 1024;
 
-/// What starter function definition `key` is to the import's fluid rules (doc 14 §5.2.1): a mark's, which has no
-/// point; else a valve's, a cylinder's or another fluid piece's, by the card of What is it? its category is for
-/// ([`ew_derive::part_fields::PneuKind::of_function`]); a valve's with the solenoids and the pilot ports it names, and
-/// its variants: the other valve functions of its way and positions.
+/// What starter function definition `key` is to the import's fluid rules (doc 14 §5.2.1): a mark's
+/// ([`ew_schema::FnDef::is_mark`]); else a valve's, a cylinder's or another fluid piece's, by the card of What is it?
+/// its category is for ([`ew_derive::part_fields::PneuKind::of_function`]); a valve's with the solenoids and the pilot
+/// ports it names, and its variants: the other valve functions of its way and positions.
 fn fluid_of(key: &str) -> Option<ew_import_eplan::FluidFn> {
     use ew_derive::part_fields::{PneuKind, solenoids_of};
     use ew_import_eplan::FluidFn;
@@ -54,7 +54,7 @@ fn fluid_of(key: &str) -> Option<ew_import_eplan::FluidFn> {
     };
     let d = crate::output::starter_fndef_by_key(key)?;
     let c = &d.item.category;
-    if d.item.cps.is_empty() {
+    if d.item.is_mark() {
         return Some(FluidFn::Mark);
     }
     match PneuKind::of_function(c.0.as_str(), c.1.as_str())? {
