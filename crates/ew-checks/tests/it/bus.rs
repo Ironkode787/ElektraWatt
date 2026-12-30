@@ -244,6 +244,8 @@ fn ew_bus_004_reads_the_plug_at_a_bus_line_s_end() {
 fn ew_bus_004_reads_the_bus_as_built() {
     const CABLE_1: u128 = 0x6000;
     const CABLE_2: u128 = 0x6010;
+    const CABLE_3: u128 = 0x6020;
+    const D: u128 = 0x2004;
     // Which lines have a cable, what is not fitted, B's switch and the findings; A and C are switched on.
     let off = || vec![row(Severity::Error, "end", NAME_B)];
     for (case, cables, out, b, want) in [
@@ -270,6 +272,68 @@ fn ew_bus_004_reads_the_bus_as_built() {
         fx.rec_mut(&us(out))["state"] = json!("not_fitted");
         let f = findings_of(&fx.build(), "EW-BUS-004");
         assert_eq!(rows(&f), want, "{case} not fitted, B {b}: {f:#?}");
+    }
+    // Plug termination on the built end: the unlaid cable's plug on B is ignored even when switched on.
+    for (plug_b, want) in [("off", off()), ("on", Vec::new())] {
+        let mut ports = consistent();
+        ports[1].2 = None;
+        ports[2].2 = None;
+        let mut fx = line(ports);
+        for (conn, cable, counter, a_t, b_t) in [
+            (0x3001, CABLE_1, 1, "on", plug_b),
+            (0x3002, CABLE_2, 2, "on", "on"),
+        ] {
+            fx.cable(cable, counter);
+            fx.rec_mut(&us(conn))["kind"] = json!({"bus": {
+                "cable": us(cable),
+                "plug_a": {"part": {"copy": us(0x5001)}, "termination": a_t},
+                "plug_b": {"part": {"copy": us(0x5001)}, "termination": b_t},
+            }});
+        }
+        fx.rec_mut(&us(CABLE_2))["state"] = json!("not_fitted");
+        let f = findings_of(&fx.build(), "EW-BUS-004");
+        assert_eq!(rows(&f), want, "plug on built end B {plug_b}: {f:#?}");
+    }
+    // Four stations A—B—C—D: middle cable not fitted splits into [A, B] and [C, D]; without cables, C not fitted cuts D
+    // off without judging D's own switch.
+    let four = |cables: bool, b: &str| {
+        let mut ports = consistent();
+        ports[1].2 = Some(b);
+        ports[2].2 = Some("off");
+        let mut fx = line(ports);
+        fx.func(D, P1);
+        fx.rec_mut(&us(D))["bus_port"] = port("slave", json!({"value": {"profibus": 4}}), Some("on"));
+        fx.conn(
+            0x3003,
+            P1,
+            Ep::Cp(C, 1),
+            Ep::Cp(D, 0),
+            &json!({"kind": {"bus": {}}}),
+        );
+        if cables {
+            for (conn, cable, counter) in [(0x3001, CABLE_1, 1), (0x3002, CABLE_2, 2), (0x3003, CABLE_3, 3)] {
+                fx.cable(cable, counter);
+                fx.rec_mut(&us(conn))["kind"] = json!({"bus": {"cable": us(cable)}});
+            }
+        }
+        fx
+    };
+    let mut split = four(true, "off");
+    split.rec_mut(&us(CABLE_2))["state"] = json!("not_fitted");
+    let f = findings_of(&split.build(), "EW-BUS-004");
+    assert_eq!(
+        rows(&f),
+        [
+            row(Severity::Error, "end", NAME_B),
+            row(Severity::Error, "end", NAME_C),
+        ],
+        "middle cable not fitted: {f:#?}"
+    );
+    for (b, want) in [("off", off()), ("on", Vec::new())] {
+        let mut cut = four(false, b);
+        cut.rec_mut(&us(C + 0x20_000))["state"] = json!("not_fitted");
+        let f = findings_of(&cut.build(), "EW-BUS-004");
+        assert_eq!(rows(&f), want, "four stations, C not fitted, B {b}: {f:#?}");
     }
 }
 
