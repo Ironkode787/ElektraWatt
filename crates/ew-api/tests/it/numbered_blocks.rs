@@ -6,8 +6,8 @@
 
 use crate::joined_contacts::{doubled, drawn, place};
 use crate::pins_of_a_part::{
-    Contact, NO, On, Route, block_number, command, connect, contacts_of, lamp, offered, part_copy, pick, relay_part,
-    replacing, said_by,
+    Contact, NO, On, Route, block_number, command, connect, contacts_of, lamp, offered, part_copy, pick,
+    relay_part, replacing, said_by,
 };
 use crate::qet_elements::{choose, functions, own_part, run};
 
