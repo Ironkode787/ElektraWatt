@@ -36,7 +36,7 @@ change here.
 - `behaviour-change`: A parts table has a column Datasheet (web address), which sets the address of a part's datasheet. Export writes it back.
 - `behaviour-change`: The parts of an EDZ with several parts each have a row of their own in What was read. Notes of one part no longer stand on the row of another.
 - `behaviour-change`: What was read in Parts says first what was not read or not taken, then what a person may want to know, then the rest. What many rows say alike stands there once, with how many parts and the first five of them.
-- `api-add`: `parts.import` takes `paths`, several files chosen at once.
+- `api-add`: the action `parts.import` takes `paths`, several files chosen at once.
 - `dependency`: `zbus` 5.13.2 becomes 5.19.2 and `zvariant` 5.15.1 becomes 5.15.2, on Linux alone. They mend three advisories (RUSTSEC-2026-0724, -0740 and -0741): a message on the bus could end the connection of the screen reader and the print dialog, or use up memory. The waiver for the first is gone, and so is the known limit of 0.5.5 for it.
 - `behaviour-change`: The two cards in the company standard that show how a contact refers to its coil have one height. Their pictures are readable in the dark theme.
 - `behaviour-change`: A revision can have any word as its label, such as Draft, beside a label such as V1.0. This holds in the company standard, in Title block fields… and in Properties. Labels such as V1.0 must still go up, and the next label proposed after Draft is V1.0. In a git repository the tag of a label with spaces has underscores, as its archive has. The revision overview lists the revisions by date, and two of one day in the order they were released.

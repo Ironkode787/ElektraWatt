@@ -274,6 +274,12 @@ fn of_several_files_the_eplan_parts_files_come_into_one_set() {
         lines.iter().all(|l| !l.contains("synthetic-psu-7z.edz")),
         "one file is not named line by line: {lines:?}"
     );
+    // An empty paths list fails naming `paths`, not "Missing parameter path".
+    let empty = s.dispatch("parts.import", &json!({"paths": []}));
+    assert!(
+        matches!(&empty, ew_viewmodel::shell::Outcome::Failed { message } if message.contains("paths")),
+        "empty paths must fail naming paths: {empty:?}"
+    );
 }
 
 /// The bytes of a made-up manual.

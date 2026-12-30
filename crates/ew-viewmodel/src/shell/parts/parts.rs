@@ -163,6 +163,9 @@ impl Area<State> {
             return self.act_symbol("candidate", p);
         }
         if let Some(mut paths) = or_return!(list_param(p, "paths")) {
+            if paths.is_empty() {
+                return failed(key!("error-bad-param"), &["paths"]);
+            }
             if paths.len() > 1 {
                 return self.import_files(paths, p);
             }

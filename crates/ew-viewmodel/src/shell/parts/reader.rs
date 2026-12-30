@@ -365,7 +365,7 @@ impl Area<State> {
         };
         let last = reader.count().map_or(0, |n| n.saturating_sub(1));
         let target = match (page, to) {
-            (Some(n), None) => usize::try_from(n.saturating_sub(1)).unwrap_or(last),
+            (Some(n), None) if n >= 1 => usize::try_from(n - 1).unwrap_or(last),
             (None, Some("next")) => reader.page.saturating_add(1),
             (None, Some("previous")) => reader.page.saturating_sub(1),
             _ => return failed(key!("error-bad-param"), &["page"]),
@@ -393,6 +393,7 @@ impl Area<State> {
         };
         let (least, last) = (reader.least, STEPS[STEPS.len() - 1]);
         reader.zoom = match (percent, to) {
+            (Some(0), None) => return failed(key!("error-bad-param"), &["percent"]),
             (Some(n), None) => Zoom::Percent(u16::try_from(n).unwrap_or(last).clamp(least, last)),
             (None, Some("width")) => Zoom::Width,
             (None, Some("page")) => Zoom::Page,

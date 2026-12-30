@@ -77,6 +77,16 @@ fn a_datasheet_added_to_a_part_of_ones_own_is_read_from_its_sheet_and_its_card()
     assert_eq!(reader(&mut s), [r#"reader "EX-TB-9 datasheet" page 2 of 3"#]);
     done(&mut s, "document.page", json!({"page": 99}));
     assert_eq!(reader(&mut s), [r#"reader "EX-TB-9 datasheet" page 3 of 3"#]);
+    let bad_page = s.dispatch("document.page", &json!({"page": 0}));
+    assert!(
+        matches!(&bad_page, Outcome::Failed { message } if message.contains("page")),
+        "page 0 must fail naming page: {bad_page:?}"
+    );
+    let bad_zoom = s.dispatch("document.zoom", &json!({"percent": 0}));
+    assert!(
+        matches!(&bad_zoom, Outcome::Failed { message } if message.contains("percent")),
+        "percent 0 must fail naming percent: {bad_zoom:?}"
+    );
     done(&mut s, "document.external", json!({}));
     let copy = s.take_open_request().expect("the system opens a copy");
     assert!(copy.starts_with(tmp.dir()), "{}", copy.display());
