@@ -1089,16 +1089,33 @@ impl Ready {
     pub fn lines(&self) -> Vec<Text> {
         match &self.state {
             Readiness::Ready(given) if given.is_empty() => vec![text!("part-ready-nothing")],
-            Readiness::Ready(given) => vec![Text::checked_by_macro(
-                key!("part-ready-given"),
-                crate::text_english("part-ready-given").unwrap_or("?"),
-                Some(crate::catalogue),
-                vec![TextArg::List(ew_l10n::List::new(
-                    given.iter().map(|f| TextArg::Text(word_in(f.word))).collect(),
-                    text!("part-fields-between"),
-                    text!("part-fields-and"),
-                ))],
-            )],
+            Readiness::Ready(given) => {
+                // Documents are listed as one thing ("documents"), not their subfields ("title and kind", "file hash").
+                let mut documents = false;
+                let items = given
+                    .iter()
+                    .filter_map(|f| {
+                        if f.group == Group::Documents {
+                            if documents {
+                                return None;
+                            }
+                            documents = true;
+                            return Some(TextArg::Text(word(key!("part-group-documents-in"))));
+                        }
+                        Some(TextArg::Text(word_in(f.word)))
+                    })
+                    .collect();
+                vec![Text::checked_by_macro(
+                    key!("part-ready-given"),
+                    crate::text_english("part-ready-given").unwrap_or("?"),
+                    Some(crate::catalogue),
+                    vec![TextArg::List(ew_l10n::List::new(
+                        items,
+                        text!("part-fields-between"),
+                        text!("part-fields-and"),
+                    ))],
+                )]
+            }
             Readiness::Lacks(lacks) => lacks.iter().map(Lack::text).collect(),
             Readiness::NotHere(has) => vec![word(has.not_here())],
         }
@@ -1592,5 +1609,47 @@ mod tests {
             let has_csa = lacked.contains(&"sections.cable_cores[].csa");
             assert_eq!(has_csa, expects_lack, "{name}: {lacked:?}");
         }
+    }
+
+    /// Ready for's Part card names "documents" once rather than listing document subfields such as "title and kind" or
+    /// "file hash and file format".
+    #[test]
+    fn part_card_readiness_names_documents_not_their_subfields() {
+        let card_line = |more: Value| -> String {
+            let p = part("terminal", more);
+            let card = ready_for(&p, &Pieces::default())
+                .into_iter()
+                .find(|r| r.feature == Feature::PartCard)
+                .expect("Part card row");
+            card.lines()
+                .into_iter()
+                .map(|t| t.english())
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        assert_eq!(card_line(serde_json::json!({})), "Nothing is missing.");
+        let sha = format!("sha256:{}", "a".repeat(64));
+        assert_eq!(
+            card_line(serde_json::json!({
+                "documents": [{"title": "Datasheet", "kind": "datasheet", "file": {"sha256": sha, "format": "pdf"}}]
+            })),
+            "Filled in: documents."
+        );
+        assert_eq!(
+            card_line(serde_json::json!({
+                "documents": [
+                    {"title": "Datasheet", "kind": "datasheet", "file": {"sha256": sha, "format": "pdf"}},
+                    {"title": "Manual", "url": "https://example.invalid/manual.pdf"}
+                ]
+            })),
+            "Filled in: documents."
+        );
+        assert_eq!(
+            card_line(serde_json::json!({
+                "mech": {"mass": 12},
+                "documents": [{"title": "Manual", "url": "https://example.invalid/manual.pdf"}]
+            })),
+            "Filled in: documents and mass."
+        );
     }
 }
