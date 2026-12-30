@@ -1074,4 +1074,37 @@ fn released_tube_numbers_return_and_are_never_reused_for_another_tube() {
             "{from_end_first}"
         );
     }
+
+    // Two stretches of a deleted page-link tube paired afterward by renaming an interruption point (no connection row
+    // changed) still get the released number back.
+    {
+        let mut e = engine_seeded(numbered.clone(), 0x5707);
+        delete(&mut e, LINE);
+        draw(&mut e, cp_param(FN_A, 0), cp_param(IP_OUT, 0), PAGE_101);
+        draw(&mut e, cp_param(IP_IN, 0), cp_param(FN_B, 0), PAGE_102);
+        release_rev(&mut e, "V1.0");
+        let was = tag(&e, FN_A, 0);
+        let both = [line_at(&e, FN_A, 0), line_at(&e, FN_B, 0)];
+        e.execute(&DeleteConnections {
+            connections: both.to_vec(),
+        })
+        .expect("delete the tube");
+        e.execute(&set_fields(
+            KindName::Function,
+            IP_IN.cast(),
+            "kind.ip.name",
+            json!("AIR_TEMP"),
+        ))
+        .expect("mismatch IP name");
+        draw(&mut e, cp_param(FN_A, 0), cp_param(IP_OUT, 0), PAGE_101);
+        draw(&mut e, cp_param(IP_IN, 0), cp_param(FN_B, 0), PAGE_102);
+        e.execute(&set_fields(
+            KindName::Function,
+            IP_IN.cast(),
+            "kind.ip.name",
+            json!("AIR"),
+        ))
+        .expect("pair IP name");
+        assert_eq!([tag(&e, FN_A, 0), tag(&e, FN_B, 0)], [was.clone(), was]);
+    }
 }

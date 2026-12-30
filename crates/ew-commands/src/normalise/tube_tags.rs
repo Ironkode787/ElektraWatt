@@ -22,7 +22,7 @@ use std::collections::BTreeSet;
 use ew_derive::{FluidTube, FluidTubes, Q};
 use ew_ids::Id;
 use ew_model::AnyRow;
-use ew_schema::{AssignedNumber, Connection, ConnectionKind, Kind, LineTagScheme, NumberSpec, Page};
+use ew_schema::{AssignedNumber, Connection, ConnectionKind, FunctionKind, Kind, LineTagScheme, NumberSpec, Page};
 
 use crate::error::CmdError;
 use crate::normalise::Normaliser;
@@ -51,11 +51,14 @@ impl Normaliser for TubeTags {
                 .map(|k| k.1.cast::<Connection>())
                 .collect()
         };
-        // The state after the command, read only where a fluid line changed and a release holds tube numbers.
-        let fluid = keys.iter().any(|id| {
-            tx.get::<Connection>(*id)
-                .is_some_and(|c| matches!(c.kind, ConnectionKind::Fluid(_)))
-        });
+        // The state after the command, read only where a fluid line or an interruption point changed and a release
+        // holds tube numbers.
+        let ip = ip_changed(tx);
+        let fluid = ip
+            || keys.iter().any(|id| {
+                tx.get::<Connection>(*id)
+                    .is_some_and(|c| matches!(c.kind, ConnectionKind::Fluid(_)))
+            });
         let after = if fluid && release_holds_tubes(&Q::new(tx.base_model())) {
             Some(tx.planning_model()?.clone())
         } else {
@@ -63,7 +66,7 @@ impl Normaliser for TubeTags {
         };
         let after = after.as_ref().map(Q::new);
         if let Some(q) = &after {
-            changed |= give_back(tx, q, &mut keys, scheme)?;
+            changed |= give_back(tx, q, &mut keys, scheme, ip)?;
         }
         keys.sort();
         keys.dedup();
@@ -135,6 +138,21 @@ fn release_holds_tubes(q: &Q) -> bool {
         .is_some_and(|r| r.release.as_ref().is_some_and(|r| r.tubes.is_some()))
 }
 
+/// Whether the transaction made, removed or changed an interruption point (which can join or split fluid stretches
+/// without touching any connection record).
+fn ip_changed(tx: &TxBuilder<'_>) -> bool {
+    let ip = |r: Option<AnyRow>| match r {
+        Some(AnyRow::Function(f)) => match &f.kind {
+            FunctionKind::Ip(spec) => Some(spec.clone()),
+            _ => None,
+        },
+        _ => None,
+    };
+    tx.changed_of(Kind::Function)
+        .iter()
+        .any(|k| ip(tx.base_row(k)) != ip(tx.row(k)))
+}
+
 /// Gives each tube the transaction drew again its number of the last released revision, on the lines of `q`, the state
 /// after the command, and adds its own line to `keys`, for where another has taken its counter by then.
 fn give_back(
@@ -142,6 +160,7 @@ fn give_back(
     q: &Q,
     keys: &mut Vec<Id<Connection>>,
     scheme: bool,
+    ip: bool,
 ) -> Result<bool, CmdError> {
     // A tube as the workshop knows it: the connection points it ends at, and the page its number stands on.
     let known = |q: &Q, t: &FluidTube| {
@@ -158,7 +177,7 @@ fn give_back(
     let tubes = q.get::<FluidTubes>(());
     let mut drawn = Vec::new();
     for t in tubes.iter() {
-        if !t.constituents.iter().any(|l| touched.contains(l)) {
+        if !ip && !t.constituents.iter().any(|l| touched.contains(l)) {
             continue;
         }
         let now = known(q, t);
