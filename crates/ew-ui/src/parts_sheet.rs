@@ -505,11 +505,18 @@ fn message_galley(ui: &Ui, s: &Says, width: f32, rows: usize) -> std::sync::Arc<
     ui.fonts_mut(|f| f.layout_job(job))
 }
 
-/// The one message line at the foot of a table or a form (doc 16a §6.5): as high as a line of `type.small`, there
-/// whether or not it speaks, so that nothing under it moves when a message comes or goes; the icon of what it says
-/// and its words in the icon's colour, cut with an ellipsis, the whole in its tooltip.
+/// The one message line at the foot of a table (doc 16a §6.5): as high as a line of `type.small`, there whether or not
+/// it speaks, so that nothing under it moves when a message comes or goes; the icon of what it says and its words in
+/// the icon's colour, cut with an ellipsis, the whole in its tooltip.
 pub(crate) fn message_line(ui: &mut Ui, says: Option<&Says>) {
     message_rows(ui, says, 1);
+}
+
+/// The message line at the foot of a form ([`message_line`]'s words, never cut): as many rows as its words need at
+/// the form's width, at least the one line, so that a multi-sentence note (pins of one name, a coil moved to its valve)
+/// reads whole.
+pub(crate) fn form_message_line(ui: &mut Ui, says: Option<&Says>) {
+    message_rows(ui, says, usize::MAX);
 }
 
 /// The message line that stands under the scrolling sheet ([`message_line`]'s words, never cut): as many rows as its

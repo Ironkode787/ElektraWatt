@@ -297,3 +297,33 @@ fn a_cell_that_cuts_its_text_says_it_whole_in_its_tooltip() {
     let place = at(&h, cut);
     assert!(tip_at(&mut h, place, whole), "the tooltip: {whole}");
 }
+
+/// The note under Pins when a box has two pins of one name wraps instead of being cut with an ellipsis, in English and
+/// in Dutch, at the main window size.
+#[test]
+fn a_box_with_pins_of_one_name_shows_its_whole_note_under_pins() {
+    let tmp = Tmp::new();
+    let mut h = support::on_sample_sized(&tmp, "s.ew", Some("101"), support::MAIN);
+    dispatch(&mut h, "parts.open", json!({}));
+    dispatch(&mut h, "parts.new", json!({"start": "box"}));
+    for (field, value) in [("manufacturer", "Example"), ("part_number", "ACM-DUP")] {
+        dispatch(&mut h, "parts.field", json!({"field": field, "value": value}));
+    }
+    for name in ["1", "2", "1", "2"] {
+        dispatch(&mut h, "part.pin", json!({"add": true, "name": name}));
+    }
+    for (language, needle) in [("en", "X1:1"), ("nl", "X1:1")] {
+        dispatch(&mut h, "view.language", json!({"value": language}));
+        settle(&mut h);
+        let painted = painted_lines(&h);
+        let found = painted
+            .iter()
+            .find(|(text, _, _)| text.contains(needle))
+            .unwrap_or_else(|| panic!("{language}: note under Pins is painted: {painted:?}"));
+        assert!(
+            !found.1,
+            "{language}: note under Pins is cut with an ellipsis: {found:?}"
+        );
+    }
+    h.state_mut().shell_mut().shutdown();
+}

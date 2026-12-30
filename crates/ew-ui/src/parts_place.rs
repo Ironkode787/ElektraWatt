@@ -947,7 +947,7 @@ fn group_body(
         events.push(save_event(Some(open)));
     }
     if open.has_form(group) {
-        crate::parts_sheet::message_line(ui, open.form_says(group).as_ref());
+        crate::parts_sheet::form_message_line(ui, open.form_says(group).as_ref());
     }
 }
 
