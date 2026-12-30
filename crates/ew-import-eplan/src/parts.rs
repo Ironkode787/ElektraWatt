@@ -604,15 +604,17 @@ fn stream(
 // -------------------------------------------------------------------------------------------------------------------
 // The mapping
 
-/// A decimal text as nanometres with `per_unit` nanometres to the unit: `,` or `.` as the separator, at most 9 decimals,
-/// no sign. `None` for anything else, or a value of 2^62 or more.
+/// A decimal text as nanometres with `per_unit` nanometres to the unit: `,` or `.` as the separator, no sign, rounded
+/// to the nanometre (the first 18 decimals decide it). `None` for anything else, or a value of 2^62 or more.
 fn to_nm(text: &str, per_unit: i64) -> Option<i64> {
     let t = text.trim().replace(',', ".");
     let (int, frac) = t.split_once('.').unwrap_or((&t, ""));
     let digits = |p: &str| p.bytes().all(|b| b.is_ascii_digit());
-    if (int.is_empty() && frac.is_empty()) || !digits(int) || !digits(frac) || frac.len() > 9 {
+    if (int.is_empty() && frac.is_empty()) || !digits(int) || !digits(frac) {
         return None;
     }
+    // Digits far below a nanometre of any unit, so that their power of ten stays in range.
+    let frac = &frac[..frac.len().min(18)];
     let whole: i128 = if int.is_empty() { 0 } else { int.parse().ok()? };
     let fraction: i128 = if frac.is_empty() { 0 } else { frac.parse().ok()? };
     let scale = 10i128.pow(frac.len() as u32);

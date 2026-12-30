@@ -453,16 +453,27 @@ fn a_free_property_named_decomposed_is_the_composed_one() {
 }
 
 /// A part that gives sizes of 0 where it has none, and no function template, as a maker's valve file does: a size of
-/// 0 is no size, so the part asks for its size as one without any does.
+/// 0 is no size, so the part asks for its size as one without any does. A size with more decimals than a nanometre
+/// has, as a file writes a converted one, is rounded to the nanometre.
 #[test]
-fn a_size_of_0_is_no_size() {
-    let xml = r#"<partsmanagement><part P_ARTICLE_PARTNR="V9" P_ARTICLE_MANUFACTURER="Acme"
-        P_ARTICLE_WIDTH="0" P_ARTICLE_HEIGHT="0,0" P_ARTICLE_DEPTH="12"/></partsmanagement>"#;
-    let read = read("parts.xml", xml.as_bytes()).unwrap();
-    assert_eq!(
-        read.drafts[0].body["mech"],
-        serde_json::json!({"depth": 12_000_000})
-    );
+fn a_size_is_rounded_to_the_nanometre_and_a_size_of_0_is_none() {
+    let rows = [
+        (
+            r#"P_ARTICLE_WIDTH="0" P_ARTICLE_HEIGHT="0,0" P_ARTICLE_DEPTH="12""#,
+            serde_json::json!({"depth": 12_000_000}),
+        ),
+        (
+            r#"P_ARTICLE_WIDTH="45,00000049999999" P_ARTICLE_HEIGHT="61.100250962442" P_ARTICLE_DEPTH="0.0000005""#,
+            serde_json::json!({"width": 45_000_000, "height": 61_100_251, "depth": 1}),
+        ),
+    ];
+    for (sizes, mech) in rows {
+        let xml = format!(
+            r#"<partsmanagement><part P_ARTICLE_PARTNR="V9" P_ARTICLE_MANUFACTURER="Acme" {sizes}/></partsmanagement>"#
+        );
+        let read = read("parts.xml", xml.as_bytes()).unwrap();
+        assert_eq!(read.drafts[0].body["mech"], mech, "{sizes}");
+    }
 }
 
 /// FR-IMP-028: a parts XML of 50 parts with variants, accessories and free properties; its `length-unit` scales the
