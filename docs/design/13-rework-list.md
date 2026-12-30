@@ -17,13 +17,16 @@ settings of the devices ([the cabinet in the rework list](13-rework-cabinet.md))
 
 **Which wire is which.** A wire of now is the wire of the release with the same ID; a wire whose carrier changed (a
 junction edit) is matched by its two end CPs, so it is not pulled and added again. Between two revisions, a kept
-function's connection points are paired once from both states (`Points` via `part_lay::follow_ends`): by the pin's
-printed name and its place (its pin in the part, else its own index) — same place and name first, then same name, then
-same place renamed. Every end comparison of the rework list (wires, tubes, bus cables, port closures, port-mounted
-devices, twin-ferrule reasons and Take off and connect again) asks that pairing, so two pins swapped in Parts give no
-false row and names swapped on a device itself give Move end. One-step command previews keep the plain matching by index
-(`wire_changes`, `tube_changes`, [16](16-ux-ui.md) §7.6). A tube and a bus cable are matched the same way, a bus cable
-also by the cable that carries it, and a device by its ID.
+device's connection points are paired once from both states (`Points`), each point once: (1) same function, pin in the
+part (else CP index) and printed name; (2) same function and printed name; (3) same printed name elsewhere on the
+device; (4) same function and pin renamed, only where the device prints the old name nowhere any more and the part is
+the same one or a version of it (`part_lay::is_version_of`), neither state has a part, or the device's own part was
+replaced (where Take off and connect again names both pins). Every end comparison of the rework list (wires, tubes,
+bus cables, port closures, port-mounted devices, twin-ferrule reasons and Take off and connect again) asks that
+pairing, so two pins swapped in Parts give no false row, names exchanged on a device itself give Move end, and a first
+part or an added block that prints other pin numbers gives Move end regardless of contact order. One-step command
+previews keep the plain matching by index (`wire_changes`, `tube_changes`, [16](16-ux-ui.md) §7.6). A tube and a bus
+cable are matched the same way, a bus cable also by the cable that carries it, and a device by its ID.
 
 **The same wire for the fitter.** A wire of the release that is gone and a new wire are one wire to the fitter when
 both are numbered and they have the same cross-section, colour and wire part and exactly one end on the same CP: a

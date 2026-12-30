@@ -6,9 +6,9 @@
 //! [`wire_changes`] matches the wires of two states: a wire of now is the wire of the release with the same ID, and a
 //! wire whose carrier changed (a junction edit) is the wire of the release that ends at the same two CPs, so it is not
 //! pulled and added again. The same matching gives the wire numbers before and after a change that a preview lists
-//! (doc 16 §7.6). [`rework`] builds one [`Points`] table across the two settled revisions via
-//! [`crate::part_lay::follow_ends`] so every end comparison asks the connection point's printed name and place instead
-//! of its raw index, and reads the matched pairs as the fitter's work, one [`ReworkItem`] per thing he does, in the
+//! (doc 16 §7.6). [`rework`] builds one [`Points`] table across the two settled revisions per device so every end
+//! comparison asks the connection point's printed name and place instead of its raw index, and reads the matched pairs
+//! as the fitter's work, one [`ReworkItem`] per thing he does, in the
 //! order he works ([`ReworkStep`]): a wire that only moved on a page or took another route, a new number, a change of
 //! source that keeps the value and a renamed potential are no work and give no item. The parts of the devices, what they
 //! sit on, their plugs, the bus cables and the tubes are compared beside the wires ([`part_work`], [`moved`],
@@ -146,176 +146,164 @@ fn matched<'a, T, K: Ord>(
 /// [`moved::closure_changes`]): a point of `base` maps to `Now(...)` when it pairs with a point of `now`, else to
 /// `BaseOnly(...)`, which never pairs with any point of `now`.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
-pub(super) enum PointKey<T> {
-    Now(T),
+pub(super) enum PointKey {
+    Now(EndpointKey),
     BaseOnly(CpRef),
 }
 
 /// Which connection point of `now` each connection point of `base` is, across two settled revisions (doc 13 §3.5).
 ///
-/// Built once per [`rework`] run from [`crate::FunctionCps`] of both states via [`crate::part_lay::follow_ends`]: for
-/// every function present in both states, a connection point is paired by its printed name (`Cp::designation`) and its
-/// place (its pin in the part, else its own CP index) — same place and name, then same name, then same place renamed.
+/// Built once per [`rework`] run from [`crate::FunctionCps`] of both states (reading each pin's printed
+/// `Cp::designation`, keeping any program-assigned numbering-on overrides intact). Connection points are paired per
+/// device (or per standalone function for functions without a device kept in both states), each point once, in order:
+///
+/// 1. the same function, pin in the part (else CP index) and printed name;
+/// 2. the same function and printed name;
+/// 3. the same printed name elsewhere on the device;
+/// 4. the same function and pin renamed, only where the device prints the old name nowhere any more, and the part is
+///    the same one or a version of it ([`crate::part_lay::is_version_of`]), neither state has a part, or the device's
+///    own part was replaced (where Take off and connect again names both pins).
 ///
 /// An end and a piece are two questions, not one: [`crate::pieces_after`] and `part_lay::may_be_one` (`part_pins.rs`,
 /// `part_lay.rs`) decide during a command which template entry (`piece`) of a changed `Part` each `Function` record
 /// attaches to while keeping contact kinds (NC, NO, main pole) apart. Here both states are already settled snapshots
-/// where each kept function keeps its `Id<Function>`, and we pair the connection points *within* that function across
-/// edits, maker swaps with different function definitions, partless devices, and device-level `cp_overrides` (which
-/// `pieces_after` never reads).
+/// where each kept function keeps its `Id<Function>`, and we pair the connection points of each kept device across
+/// edits, maker swaps, partless devices, and device-level `cp_overrides` (which `pieces_after` never reads).
 pub(super) struct Points {
-    to_now: BTreeMap<CpRef, Option<CpRef>>,
+    to_now: BTreeMap<CpRef, CpRef>,
     from_now: BTreeMap<CpRef, CpRef>,
-    both: BTreeSet<Id<Function>>,
-    paired_fn: BTreeSet<Id<Function>>,
-    now_cps: BTreeSet<CpRef>,
 }
 
 impl Points {
     pub(super) fn of(base: &Q, now: &Q) -> Points {
+        struct Point {
+            cp: CpRef,
+            pin: u16,
+            name: String,
+        }
+        let collect = |q: &Q, other: &Q| {
+            let mut out: BTreeMap<Result<Id<Device>, Id<Function>>, Vec<Point>> = BTreeMap::new();
+            for f in q.functions().ids() {
+                let Some(func) = q.functions().get(f) else {
+                    continue;
+                };
+                let group = func.device.filter(|d| other.devices().get(*d).is_some()).ok_or(f);
+                let cps = q.get::<crate::cps::FunctionCps>(f);
+                let mut listed = BTreeSet::new();
+                for c in cps.iter() {
+                    listed.insert(c.idx);
+                    let pin = c.pin.as_ref().map_or(c.idx, |(p, _)| *p);
+                    out.entry(group).or_default().push(Point {
+                        cp: CpRef::new(f, c.idx),
+                        pin,
+                        name: c.designation.to_lowercase(),
+                    });
+                }
+                // Include any connected or overridden CP index not declared by `FunctionCps` (e.g. a bare box or
+                // a page link whose definition omits index 0) as an unnamed point at its own index.
+                let mut extra: BTreeSet<u16> = q
+                    .idx()
+                    .connected_cps_of_function(f)
+                    .into_iter()
+                    .map(|(i, _)| i)
+                    .filter(|i| !listed.contains(i))
+                    .collect();
+                extra.extend(
+                    func.cp_overrides
+                        .iter()
+                        .map(|o| o.idx)
+                        .filter(|i| !listed.contains(i)),
+                );
+                for idx in extra {
+                    out.entry(group).or_default().push(Point {
+                        cp: CpRef::new(f, idx),
+                        pin: idx,
+                        name: String::new(),
+                    });
+                }
+            }
+            out
+        };
+        let part = |q: &Q, f: Id<Function>| {
+            let func = q.functions().get(f)?;
+            let d = q.devices().get(func.device?)?;
+            let u = match func.added {
+                None => d.own_part()?,
+                Some(n) => d.parts.iter().find(|u| u.added == Some(n))?,
+            };
+            q.parts().get(u.part.copy).cloned()
+        };
+        let own = |q: &Q, f: Id<Function>| q.functions().get(f).is_some_and(|x| x.added.is_none());
+        let same_part = |f: Id<Function>| match (part(base, f), part(now, f)) {
+            // The own part replaced: Take off and connect again names both pins.
+            (Some(b), Some(a)) => {
+                (own(base, f) && own(now, f)) || b.id == a.id || crate::part_lay::is_version_of(&b, &a.item)
+            }
+            (None, None) => true,
+            _ => false,
+        };
+        let (old_by_group, new_by_group) = (collect(base, now), collect(now, base));
         let mut to_now = BTreeMap::new();
         let mut from_now = BTreeMap::new();
-        let mut both = BTreeSet::new();
-        let mut paired_fn = BTreeSet::new();
-        let mut now_cps = BTreeSet::new();
-        let to_ends = |q: &Q, f: Id<Function>| -> Vec<crate::part_lay::End> {
-            q.get::<crate::cps::FunctionCps>(f)
-                .iter()
-                .map(|c| crate::part_lay::End {
-                    idx: c.idx,
-                    pin: Some(c.pin.as_ref().map_or(c.idx, |(p, _)| *p)),
-                    def: Some(c.idx),
-                    name: c.designation.clone(),
-                })
-                .collect()
-        };
-        for f in base.functions().ids() {
-            if now.functions().get(f).is_none() {
-                continue;
+        let none = Vec::new();
+        for (group, old) in &old_by_group {
+            let new = new_by_group.get(group).unwrap_or(&none);
+            let mut paired: Vec<Option<usize>> = vec![None; old.len()];
+            let mut free = vec![true; new.len()];
+            for step in 0..4 {
+                for (i, o) in old.iter().enumerate() {
+                    if paired[i].is_some() {
+                        continue;
+                    }
+                    let same = |n: &Point| match step {
+                        0 => o.cp.function == n.cp.function && o.pin == n.pin && o.name == n.name,
+                        1 => !o.name.is_empty() && o.cp.function == n.cp.function && o.name == n.name,
+                        2 => !o.name.is_empty() && o.name == n.name,
+                        _ => {
+                            o.cp.function == n.cp.function
+                                && o.pin == n.pin
+                                && same_part(o.cp.function)
+                                && (o.name.is_empty() || !new.iter().any(|x| x.name == o.name))
+                        }
+                    };
+                    if let Some(j) = (0..new.len()).find(|j| free[*j] && same(&new[*j])) {
+                        paired[i] = Some(j);
+                        free[j] = false;
+                    }
+                }
             }
-            both.insert(f);
-            let (old, new) = (to_ends(base, f), to_ends(now, f));
-            if old.is_empty() || new.is_empty() {
-                continue;
-            }
-            paired_fn.insert(f);
-            for e in &new {
-                now_cps.insert(CpRef::new(f, e.idx));
-            }
-            for (o, mapped) in old.iter().zip(crate::part_lay::follow_ends(&old, &new, false)) {
-                let b_cp = CpRef::new(f, o.idx);
-                let a_cp = mapped.map(|j| CpRef::new(f, new[j].idx));
-                to_now.insert(b_cp, a_cp);
-                if let Some(a_cp) = a_cp {
-                    from_now.insert(a_cp, b_cp);
+            for (o, j) in old.iter().zip(paired) {
+                if let Some(a_cp) = j.map(|j| new[j].cp) {
+                    to_now.insert(o.cp, a_cp);
+                    from_now.insert(a_cp, o.cp);
                 }
             }
         }
-        Points {
-            to_now,
-            from_now,
-            both,
-            paired_fn,
-            now_cps,
-        }
+        Points { to_now, from_now }
     }
 
-    /// The connection point of `now` that `b` of `base` is; `None` when the function or pin is gone.
+    /// The connection point of `now` that `b` of `base` is; `None` when the point is gone or did not pair.
     pub(super) fn in_now(&self, b: CpRef) -> Option<CpRef> {
-        if let Some(&mapped) = self.to_now.get(&b) {
-            return mapped;
-        }
-        if !self.both.contains(&b.function) {
-            return None;
-        }
-        (!self.paired_fn.contains(&b.function) || !self.now_cps.contains(&b)).then_some(b)
+        self.to_now.get(&b).copied()
     }
 
-    /// The connection point of `base` that `a` of `now` was; `None` when the function or pin is new.
+    /// The connection point of `base` that `a` of `now` was; `None` when the point is new or did not pair.
     pub(super) fn in_base(&self, a: CpRef) -> Option<CpRef> {
-        if let Some(&was) = self.from_now.get(&a) {
-            return Some(was);
+        self.from_now.get(&a).copied()
+    }
+
+    /// Key of `at` in `base` (`before = true`) or `now` (`before = false`) in the shared space of both revisions.
+    pub(super) fn key(&self, at: EndpointKey, before: bool) -> PointKey {
+        if !before {
+            return PointKey::Now(at);
         }
-        if !self.both.contains(&a.function) {
-            return None;
-        }
-        (!self.paired_fn.contains(&a.function)
-            || (!self.now_cps.contains(&a) && !self.to_now.contains_key(&a)))
-        .then_some(a)
-    }
-
-    /// Whether `b` of `base` and `a` of `now` are the same connection point.
-    pub(super) fn same(&self, b: CpRef, a: CpRef) -> bool {
-        self.in_now(b) == Some(a)
-    }
-
-    /// Whether `b` of `base` and `a` of `now` are the same endpoint (a CP by [`Points::same`], a junction by ID).
-    pub(super) fn same_key(&self, b: EndpointKey, a: EndpointKey) -> bool {
-        match (b, a) {
-            (EndpointKey::Cp(fb, ib), EndpointKey::Cp(fa, ia)) => {
-                self.same(CpRef::new(fb, ib), CpRef::new(fa, ia))
-            }
-            (EndpointKey::Junction(jb), EndpointKey::Junction(ja)) => jb == ja,
-            _ => false,
-        }
-    }
-
-    /// Key of `b` (in `base`) in the shared space of `base` and `now`.
-    pub(super) fn cp_before(&self, b: CpRef) -> PointKey<CpRef> {
-        match self.in_now(b) {
-            Some(a) => PointKey::Now(a),
-            None => PointKey::BaseOnly(b),
-        }
-    }
-
-    /// Key of `a` (in `now`) in the shared space of `base` and `now`.
-    pub(super) fn cp_after(&self, a: CpRef) -> PointKey<CpRef> {
-        PointKey::Now(a)
-    }
-
-    /// Key of `b` (in `base`) for [`EndpointKey`] matching.
-    pub(super) fn key_before(&self, b: EndpointKey) -> PointKey<EndpointKey> {
-        match b {
+        match at {
             EndpointKey::Cp(f, i) => match self.in_now(CpRef::new(f, i)) {
                 Some(a) => PointKey::Now(a.key()),
                 None => PointKey::BaseOnly(CpRef::new(f, i)),
             },
             EndpointKey::Junction(j) => PointKey::Now(EndpointKey::Junction(j)),
         }
-    }
-
-    /// Key of `a` (in `now`) for [`EndpointKey`] matching.
-    pub(super) fn key_after(&self, a: EndpointKey) -> PointKey<EndpointKey> {
-        PointKey::Now(a)
-    }
-
-    /// Sorted pair of shared keys for a wire in `base` (`before = true`) or `now` (`before = false`).
-    pub(super) fn wire_key<W: AsRef<PhysicalWire>>(&self, r: &W, before: bool) -> [PointKey<CpRef>; 2] {
-        let w = r.as_ref();
-        let map = |cp| {
-            if before {
-                self.cp_before(cp)
-            } else {
-                self.cp_after(cp)
-            }
-        };
-        let mut ends = [map(w.ends[0].cp), map(w.ends[1].cp)];
-        ends.sort();
-        ends
-    }
-
-    /// Sorted pair of shared keys for two [`EndpointKey`] ends in `base` (`before = true`) or `now`.
-    pub(super) fn pair_key(&self, ends: [EndpointKey; 2], before: bool) -> [PointKey<EndpointKey>; 2] {
-        let map = |k| {
-            if before {
-                self.key_before(k)
-            } else {
-                self.key_after(k)
-            }
-        };
-        let mut out = [map(ends[0]), map(ends[1])];
-        out.sort();
-        out
     }
 }
 
@@ -846,6 +834,11 @@ pub fn rework(base: &Q, now: &Q) -> Vec<ReworkItem> {
         remarked: Vec::new(),
     };
     let points = Points::of(base, now);
+    let wire_keys = |w: &WireRecord, before: bool| {
+        let mut ends = w.wire.ends.map(|e| points.key(e.cp.key(), before));
+        ends.sort();
+        ends
+    };
     let pairs = same_wire(
         base,
         now,
@@ -854,8 +847,8 @@ pub fn rework(base: &Q, now: &Q) -> Vec<ReworkItem> {
             &before,
             &after,
             |w| w.wire.id,
-            |w| points.wire_key(w, true),
-            |w| points.wire_key(w, false),
+            |w| wire_keys(w, true),
+            |w| wire_keys(w, false),
         ),
     );
     let cabinet = Cabinet::of(base, now, &points);
@@ -986,7 +979,7 @@ fn same_wire<'a>(base: &Q, now: &Q, points: &Points, pairs: Vec<WirePair<'a>>) -
     let size = |r: &WireRecord| r.csa.as_ref().map(|p| p.value.clone());
     let colour = |r: &WireRecord| r.colour.as_ref().map(|p| p.value.clone());
     let one_end_kept = |b: &WireRecord, a: &WireRecord| {
-        let kept = |e: &crate::wires::WireEnd| a.wire.ends.iter().any(|x| points.same(e.cp, x.cp));
+        let kept = |e: &crate::wires::WireEnd| a.wire.ends.iter().any(|x| points.in_now(e.cp) == Some(x.cp));
         b.wire.ends.iter().filter(|e| kept(e)).count() == 1
     };
     let same = |b: &WireRecord, a: &WireRecord| {
@@ -1796,13 +1789,19 @@ fn tube_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q, points: &Points) -> Vec<R
     };
     let (names_before, names_now) = (cabinet.names(base), cabinet.names(now));
     let end_now = |e: &TubeEnd| Text::bare(e.arg(now, &names_now));
+    let tube_ends = |t: &TubeRow, before: bool| {
+        let mut ends = [points.key(t.from.at, before), points.key(t.to.at, before)];
+        ends.sort();
+        ends
+    };
+    let same = |b: EndpointKey, a: EndpointKey| points.key(b, true) == points.key(a, false);
     let mut out = Vec::new();
     for pair in matched(
         &before,
         &after,
         |t| t.id,
-        |t| points.pair_key([t.from.at, t.to.at], true),
-        |t| points.pair_key([t.from.at, t.to.at], false),
+        |t| tube_ends(t, true),
+        |t| tube_ends(t, false),
     ) {
         let (b, a) = match (pair.before, pair.after) {
             (Some(b), Some(a)) => (b, a),
@@ -1826,7 +1825,7 @@ fn tube_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q, points: &Points) -> Vec<R
             changes.push(ReworkChange::Tube(kind_b, kind_a));
         }
         // An end is compared with the release's end at the same place of the tube, else by the pairing that keeps one.
-        let turned = points.same_key(b.to.at, a.from.at) || points.same_key(b.from.at, a.to.at);
+        let turned = same(b.to.at, a.from.at) || same(b.from.at, a.to.at);
         let at = |i: usize| if turned { 1 - i } else { i };
         let (ends_b, ends_a) = ([&b.from, &b.to], [&a.from, &a.to]);
         let mut remarked = Vec::new();
@@ -1834,7 +1833,7 @@ fn tube_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q, points: &Points) -> Vec<R
         let mut later = Vec::new();
         for (i, ea) in ends_a.into_iter().enumerate() {
             let eb = ends_b[at(i)];
-            if !points.same_key(eb.at, ea.at) {
+            if !same(eb.at, ea.at) {
                 landed.push(end_now(ea));
                 changes.push(ReworkChange::TubeEnd {
                     from: Text::bare(eb.arg(base, &names_before)),
@@ -1925,9 +1924,10 @@ fn changes(s: &Pair, b: &WireRecord, a: &WireRecord) -> (Vec<ReworkChange>, Vec<
     }
     // An end is compared with the release's end at the same place of the wire, From with From: orientation follows
     // the page order, so a moved end can turn a wire round; it is compared by whichever pairing keeps an end.
+    let same = |b: CpRef, a: CpRef| s.points.in_now(b) == Some(a);
     let [b0, b1] = b.wire.ends.map(|e| e.cp);
     let [a0, a1] = a.wire.ends.map(|e| e.cp);
-    let pairs = if s.points.same(b1, a0) || s.points.same(b0, a1) {
+    let pairs = if same(b1, a0) || same(b0, a1) {
         [(1usize, 0usize), (0, 1)]
     } else {
         [(0, 0), (1, 1)]
@@ -1945,7 +1945,7 @@ fn changes(s: &Pair, b: &WireRecord, a: &WireRecord) -> (Vec<ReworkChange>, Vec<
     };
     for (k, (ib, ia)) in pairs.into_iter().enumerate() {
         let (end_b, end_a) = (b.wire.ends[ib].cp, a.wire.ends[ia].cp);
-        if s.points.same(end_b, end_a) {
+        if same(end_b, end_a) {
             continue;
         }
         let (eb, ea) = (&b.ends[ib], &a.ends[ia]);
@@ -1958,10 +1958,7 @@ fn changes(s: &Pair, b: &WireRecord, a: &WireRecord) -> (Vec<ReworkChange>, Vec<
         out.push(ReworkChange::End(MovedEnd {
             from: end_label(base, b, end_b, s.base.name),
             to: end_label(now, a, end_a, s.now.name),
-            stays: s
-                .points
-                .same(other_b, other_a)
-                .then(|| end_label(now, a, other_a, s.now.name)),
+            stays: same(other_b, other_a).then(|| end_label(now, a, other_a, s.now.name)),
             made: (keeps && same_made(eb, ea)).then(|| made(now, s.now.numbers, ea, size(a))),
             marker: !lines(ea).is_empty() && lines(eb) == lines(ea),
             anew: false,
@@ -2105,7 +2102,7 @@ fn reasons(s: &Pair, b: &WireRecord, a: &WireRecord, changes: &[ReworkChange]) -
     let (shop_b, shop_a) = (workshop(s.base.q), workshop(s.now.q));
     for (ia, end) in a.wire.ends.iter().enumerate() {
         let cp = end.cp;
-        let Some(ib) = b.wire.ends.iter().position(|e| s.points.same(e.cp, cp)) else {
+        let Some(ib) = b.wire.ends.iter().position(|e| s.points.in_now(e.cp) == Some(cp)) else {
             continue;
         };
         let base_cp = b.wire.ends[ib].cp;
@@ -2201,7 +2198,7 @@ fn reasons(s: &Pair, b: &WireRecord, a: &WireRecord, changes: &[ReworkChange]) -
     }
     // An end moved off a device that is gone.
     for e in &b.wire.ends {
-        if a.wire.ends.iter().any(|x| s.points.same(e.cp, x.cp)) {
+        if a.wire.ends.iter().any(|x| s.points.in_now(e.cp) == Some(x.cp)) {
             continue;
         }
         let device = s.base.q.functions().get(e.cp.function).and_then(|f| f.device);

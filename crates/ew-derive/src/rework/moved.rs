@@ -176,7 +176,7 @@ fn seat_change(
         (Some((s, SeatAt::Slot(Slot::Positional(_)))), Some((t, SeatAt::Slot(Slot::Positional(_))))) => {
             s == t && kept_rank(base, now, d, *s) == kept_rank(now, base, d, *t)
         }
-        (Some((s, SeatAt::Port(p))), Some((t, SeatAt::Port(q)))) => s == t && points.same(*p, *q),
+        (Some((s, SeatAt::Port(p))), Some((t, SeatAt::Port(q)))) => s == t && points.in_now(*p) == Some(*q),
         _ => was == is,
     };
     (!same).then(|| ReworkChange::Seat(seat_words(cabinet, base, d), seat_words(cabinet, now, d)))
@@ -248,15 +248,15 @@ pub(super) fn closure_changes(
     points: &Points,
     d: Id<Device>,
 ) -> Vec<ReworkChange> {
-    let was: BTreeMap<PointKey<CpRef>, _> = closures(base, now, d)
+    let was: BTreeMap<PointKey, _> = closures(base, now, d)
         .into_iter()
-        .map(|(p, c)| (points.cp_before(p), c))
+        .map(|(p, c)| (points.key(p.key(), true), c))
         .collect();
-    let is: BTreeMap<PointKey<CpRef>, _> = closures(now, now, d)
+    let is: BTreeMap<PointKey, _> = closures(now, now, d)
         .into_iter()
-        .map(|(p, c)| (points.cp_after(p), c))
+        .map(|(p, c)| (points.key(p.key(), false), c))
         .collect();
-    let ports: BTreeSet<&PointKey<CpRef>> = was.keys().chain(is.keys()).collect();
+    let ports: BTreeSet<&PointKey> = was.keys().chain(is.keys()).collect();
     let words = |c: Option<&(ClosureKind, Option<PartKey>)>| {
         c.map(|(kind, part)| Closed {
             kind: kind.clone(),
@@ -269,8 +269,11 @@ pub(super) fn closure_changes(
         .map(|p| {
             // A port that went with its pin or function is named as the release has it.
             let at = match *p {
-                PointKey::Now(cp) => crate::cp_label_with(now, cp, &cabinet.names(now)),
+                PointKey::Now(EndpointKey::Cp(f, i)) => {
+                    crate::cp_label_with(now, CpRef::new(f, i), &cabinet.names(now))
+                }
                 PointKey::BaseOnly(cp) => crate::cp_label_with(base, cp, &cabinet.names(base)),
+                PointKey::Now(EndpointKey::Junction(_)) => String::new(),
             };
             ReworkChange::Closure(at, words(was.get(p)), words(is.get(p)))
         })
@@ -464,13 +467,19 @@ pub(super) fn bus_work(
     items: &mut Vec<ReworkItem>,
 ) {
     let (before, after) = (bus_cables(cabinet, base), bus_cables(cabinet, now));
+    let bus_ends_key = |b: &BusCable, before: bool| {
+        let mut ends = [points.key(b.ends[0].at, before), points.key(b.ends[1].at, before)];
+        ends.sort();
+        ends
+    };
+    let same = |b: EndpointKey, a: EndpointKey| points.key(b, true) == points.key(a, false);
     let (mut kept, mut gone, mut new) = (Vec::new(), Vec::new(), Vec::new());
     for p in matched(
         &before,
         &after,
         |b| b.id,
-        |b| points.pair_key([b.ends[0].at, b.ends[1].at], true),
-        |b| points.pair_key([b.ends[0].at, b.ends[1].at], false),
+        |b| bus_ends_key(b, true),
+        |b| bus_ends_key(b, false),
     ) {
         match (p.before, p.after) {
             // A line laid with another cable: the one comes out, the other goes in.
@@ -485,11 +494,7 @@ pub(super) fn bus_work(
         }
     }
     new.retain(|a| {
-        let one_end = |b: &BusCable| {
-            b.ends
-                .iter()
-                .any(|x| a.ends.iter().any(|y| points.same_key(x.at, y.at)))
-        };
+        let one_end = |b: &BusCable| b.ends.iter().any(|x| a.ends.iter().any(|y| same(x.at, y.at)));
         let found = (gone.iter()).position(|b| b.cable == a.cable && (b.cable.is_some() || one_end(b)));
         if let Some(i) = found {
             kept.push((gone.remove(i), a));
@@ -534,13 +539,12 @@ pub(super) fn bus_work(
     }
     for (b, a) in kept {
         // An end is compared with the release's end at the same place of the line, else by the pairing that keeps one.
-        let turned =
-            points.same_key(b.ends[1].at, a.ends[0].at) || points.same_key(b.ends[0].at, a.ends[1].at);
+        let turned = same(b.ends[1].at, a.ends[0].at) || same(b.ends[0].at, a.ends[1].at);
         let (mut changes, mut later, mut landed) = (Vec::new(), Vec::new(), Vec::new());
         for (i, ea) in a.ends.iter().enumerate() {
             let was = if turned { 1 - i } else { i };
             let eb = &b.ends[was];
-            if !points.same_key(eb.at, ea.at) {
+            if !same(eb.at, ea.at) {
                 landed.push(Text::bare(crate::text::bus_end(ea)));
                 changes.push(ReworkChange::BusEnd(Box::new([eb.clone(), ea.clone()])));
             }

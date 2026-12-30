@@ -427,6 +427,40 @@ fn add_own_part(
     );
 }
 
+/// Adds a person's own part copy `copy_n` with multiple template entries `[(fndef_item, main, &[pin_names])]`.
+fn add_multi_part(fx: &mut Fx, copy_n: u128, number: &str, maker: &str, entries: &[(u128, bool, &[&str])]) {
+    let mut cp_pattern = Vec::new();
+    let mut template = Vec::new();
+    let mut next_idx: u16 = 0;
+    for &(fndef_item, main, names) in entries {
+        let mut cps = Vec::new();
+        for name in names {
+            cp_pattern.push(json!({"idx": next_idx, "designation": name}));
+            cps.push(next_idx);
+            next_idx += 1;
+        }
+        template.push(json!({
+            "fndef": {"library": uid(LIBRARY), "item": uid(fndef_item), "version_req": "^1"},
+            "main": main,
+            "cps": cps,
+        }));
+    }
+    fx.lib_item(
+        "part",
+        copy_n,
+        json!({
+            "meta": {},
+            "kind": "device",
+            "part_number": number,
+            "unit": "piece",
+            "manufacturer": {"library": uid(LIBRARY), "item": uid(0x9000), "version_req": "^1", "key": maker},
+            "cp_pattern": cp_pattern,
+            "function_template": template,
+            "sections": {},
+        }),
+    );
+}
+
 /// Replaces the `cp_pattern` and template CP indices of part copy `copy_n` in place (as `part.edit_copy` does).
 fn edit_part_pins(fx: &mut Fx, copy_n: u128, pins: &[(u16, &str)]) {
     let key = uid(copy_n);
@@ -1178,6 +1212,521 @@ fn ends_between_revisions() {
                         "expected [MountDevice, Add], got {actions:?}: {:?}",
                         rows_en(items)
                     ))
+                }
+            }),
+        ),
+        // M1 (with own part): two contacts of one relay (13-14 and 23-24) exchanged in Properties -> two MoveEnd rows.
+        (
+            "M1_own_part: two contacts exchanged in Properties with own part",
+            Box::new(|| {
+                const K1_FN2: u128 = 0x1011;
+                const K1_REP2: u128 = 0x1_1011;
+                const RLY_2NO: u128 = 0x820;
+                let mut base = coil_base(&[(0, "13"), (1, "14")], Some("wire_number"));
+                add_multi_part(
+                    &mut base,
+                    RLY_2NO,
+                    "OWN-RLY-2NO",
+                    "Maker A",
+                    &[
+                        (COIL_ITEM_A, true, &["13", "14"]),
+                        (COIL_ITEM_A, false, &["23", "24"]),
+                    ],
+                );
+                base.record(K1_DEV)["parts"] = json!([{"part": {"copy": uid(RLY_2NO)}, "qty": "1"}]);
+                base.record(K1_FN)["template_entry"] = json!(0);
+                base.push(json!({
+                    "$k": "function", "id": uid(K1_FN2), "device": uid(K1_DEV), "role": "aux",
+                    "def": fndef_copy_id(COIL_ITEM_A), "template_entry": 1,
+                }));
+                base.rep(K1_REP2, P1, SYM_A, &[K1_FN2], 0, 4_000_000);
+                // Wire 1 on 14, wire 2 on 24.
+                base.record(W_LINE)["a"] = json!({"cp": [uid(K1_FN), 1]});
+                base.push(json!({
+                    "$k": "connection", "id": uid(W_TWIN), "page": uid(P1),
+                    "a": {"cp": [uid(K1_FN2), 1]}, "b": {"cp": [uid(A8_FN), 0]},
+                    "overrides": {"csa": "1.5"},
+                    "number": {"assigned": {"counter": 3}},
+                }));
+                let mut now = base.clone();
+                now.record(K1_FN)["cp_overrides"] = json!([
+                    {"idx": 0, "designation": "23"},
+                    {"idx": 1, "designation": "24"},
+                ]);
+                now.record(K1_FN2)["cp_overrides"] = json!([
+                    {"idx": 0, "designation": "13"},
+                    {"idx": 1, "designation": "14"},
+                ]);
+                (base, now)
+            }),
+            Box::new(|items| {
+                let rows = rows_en(items);
+                let m1 = rows
+                    .iter()
+                    .any(|(a, t)| *a == A::MoveEnd && t.contains("-1K1:14 → -1K1:24"));
+                let m2 = rows
+                    .iter()
+                    .any(|(a, t)| *a == A::MoveEnd && t.contains("-1K1:24 → -1K1:14"));
+                if rows.len() == 2 && m1 && m2 {
+                    Ok(())
+                } else {
+                    Err(format!("expected two MoveEnd rows (14→24, 24→14), got {rows:?}"))
+                }
+            }),
+        ),
+        // M1 (without a part, second contact numbered on with by_program): two contacts exchanged -> two MoveEnd rows.
+        (
+            "M1_no_part: two contacts exchanged in Properties without a part",
+            Box::new(|| {
+                const K1_FN2: u128 = 0x1011;
+                const K1_REP2: u128 = 0x1_1011;
+                let mut base = coil_base(&[(0, "13"), (1, "14")], Some("wire_number"));
+                base.record(K1_DEV)["parts"] = json!([]);
+                base.push(json!({
+                    "$k": "function", "id": uid(K1_FN2), "device": uid(K1_DEV), "role": "aux",
+                    "def": fndef_copy_id(COIL_ITEM_A),
+                    "cp_overrides": [
+                        {"idx": 0, "designation": "23", "by_program": true},
+                        {"idx": 1, "designation": "24", "by_program": true},
+                    ],
+                }));
+                base.rep(K1_REP2, P1, SYM_A, &[K1_FN2], 0, 4_000_000);
+                base.record(W_LINE)["a"] = json!({"cp": [uid(K1_FN), 1]});
+                base.push(json!({
+                    "$k": "connection", "id": uid(W_TWIN), "page": uid(P1),
+                    "a": {"cp": [uid(K1_FN2), 1]}, "b": {"cp": [uid(A8_FN), 0]},
+                    "overrides": {"csa": "1.5"},
+                    "number": {"assigned": {"counter": 3}},
+                }));
+                let mut now = base.clone();
+                now.record(K1_FN)["cp_overrides"] = json!([
+                    {"idx": 0, "designation": "23"},
+                    {"idx": 1, "designation": "24"},
+                ]);
+                now.record(K1_FN2)["cp_overrides"] = json!([
+                    {"idx": 0, "designation": "13"},
+                    {"idx": 1, "designation": "14"},
+                ]);
+                (base, now)
+            }),
+            Box::new(|items| {
+                let rows = rows_en(items);
+                let m1 = rows
+                    .iter()
+                    .any(|(a, t)| *a == A::MoveEnd && t.contains("-1K1:14 → -1K1:24"));
+                let m2 = rows
+                    .iter()
+                    .any(|(a, t)| *a == A::MoveEnd && t.contains("-1K1:24 → -1K1:14"));
+                if rows.len() == 2 && m1 && m2 {
+                    Ok(())
+                } else {
+                    Err(format!("expected two MoveEnd rows (14→24, 24→14), got {rows:?}"))
+                }
+            }),
+        ),
+        // M2 (added block, 73-74 listed first): 53-54/63-64 replaced by 73-74/63-64 -> MoveEnd 54 → 74, 64 stays.
+        (
+            "M2_block_first: added block replaced (73-74 first)",
+            Box::new(|| {
+                const K1_FN2: u128 = 0x1011;
+                const K1_FN3: u128 = 0x1012;
+                const K1_REP2: u128 = 0x1_1011;
+                const K1_REP3: u128 = 0x1_1012;
+                const BLK1: u128 = 0x821;
+                const BLK2: u128 = 0x822;
+                let mut base = coil_base(&[(0, "13"), (1, "14")], Some("wire_number"));
+                add_multi_part(
+                    &mut base,
+                    BLK1,
+                    "OWN-BLK-1",
+                    "Maker A",
+                    &[
+                        (COIL_ITEM_A, false, &["53", "54"]),
+                        (COIL_ITEM_A, false, &["63", "64"]),
+                    ],
+                );
+                add_multi_part(
+                    &mut base,
+                    BLK2,
+                    "OWN-BLK-2A",
+                    "Maker A",
+                    &[
+                        (COIL_ITEM_A, false, &["73", "74"]),
+                        (COIL_ITEM_A, false, &["63", "64"]),
+                    ],
+                );
+                base.record(K1_DEV)["parts"] = json!([
+                    {"part": {"copy": uid(OWN_COIL)}, "qty": "1"},
+                    {"part": {"copy": uid(BLK1)}, "qty": "1", "added": 1},
+                ]);
+                base.push(json!({
+                    "$k": "function", "id": uid(K1_FN2), "device": uid(K1_DEV), "role": "aux",
+                    "def": fndef_copy_id(COIL_ITEM_A), "added": 1, "template_entry": 0,
+                }));
+                base.push(json!({
+                    "$k": "function", "id": uid(K1_FN3), "device": uid(K1_DEV), "role": "aux",
+                    "def": fndef_copy_id(COIL_ITEM_A), "added": 1, "template_entry": 1,
+                }));
+                base.rep(K1_REP2, P1, SYM_A, &[K1_FN2], 0, 4_000_000);
+                base.rep(K1_REP3, P1, SYM_A, &[K1_FN3], 0, 5_000_000);
+                base.record(W_LINE)["a"] = json!({"cp": [uid(K1_FN2), 1]});
+                base.push(json!({
+                    "$k": "connection", "id": uid(W_TWIN), "page": uid(P1),
+                    "a": {"cp": [uid(K1_FN3), 1]}, "b": {"cp": [uid(A8_FN), 0]},
+                    "overrides": {"csa": "1.5"},
+                    "number": {"assigned": {"counter": 3}},
+                }));
+                let mut now = base.clone();
+                now.record(K1_DEV)["parts"] = json!([
+                    {"part": {"copy": uid(OWN_COIL)}, "qty": "1"},
+                    {"part": {"copy": uid(BLK2)}, "qty": "1", "added": 1},
+                ]);
+                (base, now)
+            }),
+            Box::new(|items| {
+                let rows = rows_en(items);
+                let wires: Vec<_> = rows.iter().filter(|(a, _)| *a != A::ChangeParts).collect();
+                if wires.len() == 1 && wires[0].0 == A::MoveEnd && wires[0].1.contains("-1K1:54 → -1K1:74")
+                {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "expected MoveEnd -1K1:54 → -1K1:74 (plus ChangeParts), got {rows:?}"
+                    ))
+                }
+            }),
+        ),
+        // M2 (added block, 73-74 listed second): 53-54/63-64 replaced by 63-64/73-74 -> MoveEnd 54 → 74, 64 stays.
+        (
+            "M2_block_second: added block replaced (73-74 second)",
+            Box::new(|| {
+                const K1_FN2: u128 = 0x1011;
+                const K1_FN3: u128 = 0x1012;
+                const K1_REP2: u128 = 0x1_1011;
+                const K1_REP3: u128 = 0x1_1012;
+                const BLK1: u128 = 0x821;
+                const BLK2: u128 = 0x823;
+                let mut base = coil_base(&[(0, "13"), (1, "14")], Some("wire_number"));
+                add_multi_part(
+                    &mut base,
+                    BLK1,
+                    "OWN-BLK-1",
+                    "Maker A",
+                    &[
+                        (COIL_ITEM_A, false, &["53", "54"]),
+                        (COIL_ITEM_A, false, &["63", "64"]),
+                    ],
+                );
+                add_multi_part(
+                    &mut base,
+                    BLK2,
+                    "OWN-BLK-2B",
+                    "Maker A",
+                    &[
+                        (COIL_ITEM_A, false, &["63", "64"]),
+                        (COIL_ITEM_A, false, &["73", "74"]),
+                    ],
+                );
+                base.record(K1_DEV)["parts"] = json!([
+                    {"part": {"copy": uid(OWN_COIL)}, "qty": "1"},
+                    {"part": {"copy": uid(BLK1)}, "qty": "1", "added": 1},
+                ]);
+                base.push(json!({
+                    "$k": "function", "id": uid(K1_FN2), "device": uid(K1_DEV), "role": "aux",
+                    "def": fndef_copy_id(COIL_ITEM_A), "added": 1, "template_entry": 0,
+                }));
+                base.push(json!({
+                    "$k": "function", "id": uid(K1_FN3), "device": uid(K1_DEV), "role": "aux",
+                    "def": fndef_copy_id(COIL_ITEM_A), "added": 1, "template_entry": 1,
+                }));
+                base.rep(K1_REP2, P1, SYM_A, &[K1_FN2], 0, 4_000_000);
+                base.rep(K1_REP3, P1, SYM_A, &[K1_FN3], 0, 5_000_000);
+                base.record(W_LINE)["a"] = json!({"cp": [uid(K1_FN2), 1]});
+                base.push(json!({
+                    "$k": "connection", "id": uid(W_TWIN), "page": uid(P1),
+                    "a": {"cp": [uid(K1_FN3), 1]}, "b": {"cp": [uid(A8_FN), 0]},
+                    "overrides": {"csa": "1.5"},
+                    "number": {"assigned": {"counter": 3}},
+                }));
+                let mut now = base.clone();
+                now.record(K1_DEV)["parts"] = json!([
+                    {"part": {"copy": uid(OWN_COIL)}, "qty": "1"},
+                    {"part": {"copy": uid(BLK2)}, "qty": "1", "added": 1},
+                ]);
+                now.record(K1_FN2)["template_entry"] = json!(1);
+                now.record(K1_FN3)["template_entry"] = json!(0);
+                (base, now)
+            }),
+            Box::new(|items| {
+                let rows = rows_en(items);
+                let wires: Vec<_> = rows.iter().filter(|(a, _)| *a != A::ChangeParts).collect();
+                if wires.len() == 1 && wires[0].0 == A::MoveEnd && wires[0].1.contains("-1K1:54 → -1K1:74")
+                {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "expected MoveEnd -1K1:54 → -1K1:74 (plus ChangeParts), got {rows:?}"
+                    ))
+                }
+            }),
+        ),
+        // M2 (first part, 3-4 listed first): contact drawn without a part (13-14, 23-24) gets first part (3-4, 23-24) -> MoveEnd 14 → 4.
+        (
+            "M2_first_part_first: first part prints 3-4 first",
+            Box::new(|| {
+                const K1_FN2: u128 = 0x1011;
+                const K1_REP2: u128 = 0x1_1011;
+                const PB_A: u128 = 0x824;
+                let mut base = coil_base(&[(0, "13"), (1, "14")], Some("wire_number"));
+                add_multi_part(
+                    &mut base,
+                    PB_A,
+                    "OWN-PB-A",
+                    "Maker A",
+                    &[
+                        (COIL_ITEM_A, true, &["3", "4"]),
+                        (COIL_ITEM_A, false, &["23", "24"]),
+                    ],
+                );
+                base.record(K1_DEV)["tag"] = json!({"letter": "S", "counter": 1});
+                base.record(K1_DEV)["parts"] = json!([]);
+                base.push(json!({
+                    "$k": "function", "id": uid(K1_FN2), "device": uid(K1_DEV), "role": "aux",
+                    "def": fndef_copy_id(COIL_ITEM_A),
+                    "cp_overrides": [
+                        {"idx": 0, "designation": "23", "by_program": true},
+                        {"idx": 1, "designation": "24", "by_program": true},
+                    ],
+                }));
+                base.rep(K1_REP2, P1, SYM_A, &[K1_FN2], 0, 4_000_000);
+                base.record(W_LINE)["a"] = json!({"cp": [uid(K1_FN), 1]});
+                base.push(json!({
+                    "$k": "connection", "id": uid(W_TWIN), "page": uid(P1),
+                    "a": {"cp": [uid(K1_FN2), 1]}, "b": {"cp": [uid(A8_FN), 0]},
+                    "overrides": {"csa": "1.5"},
+                    "number": {"assigned": {"counter": 3}},
+                }));
+                let mut now = base.clone();
+                now.record(K1_DEV)["parts"] = json!([{"part": {"copy": uid(PB_A)}, "qty": "1"}]);
+                now.record(K1_FN)["template_entry"] = json!(0);
+                now.record(K1_FN2)["template_entry"] = json!(1);
+                now.record(K1_FN2)["cp_overrides"] = json!([]);
+                (base, now)
+            }),
+            Box::new(|items| {
+                let rows = rows_en(items);
+                let wires: Vec<_> = rows.iter().filter(|(a, _)| *a != A::ChangeParts).collect();
+                if wires.len() == 1 && wires[0].0 == A::MoveEnd && wires[0].1.contains("-1S1:14 → -1S1:4") {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "expected MoveEnd -1S1:14 → -1S1:4 (plus ChangeParts), got {rows:?}"
+                    ))
+                }
+            }),
+        ),
+        // M2 (first part, 3-4 listed second): contact drawn without a part (13-14, 23-24) gets first part (23-24, 3-4) -> MoveEnd 14 → 4.
+        (
+            "M2_first_part_second: first part prints 3-4 second",
+            Box::new(|| {
+                const K1_FN2: u128 = 0x1011;
+                const K1_REP2: u128 = 0x1_1011;
+                const PB_B: u128 = 0x825;
+                let mut base = coil_base(&[(0, "13"), (1, "14")], Some("wire_number"));
+                add_multi_part(
+                    &mut base,
+                    PB_B,
+                    "OWN-PB-B",
+                    "Maker A",
+                    &[
+                        (COIL_ITEM_A, true, &["23", "24"]),
+                        (COIL_ITEM_A, false, &["3", "4"]),
+                    ],
+                );
+                base.record(K1_DEV)["tag"] = json!({"letter": "S", "counter": 1});
+                base.record(K1_DEV)["parts"] = json!([]);
+                base.push(json!({
+                    "$k": "function", "id": uid(K1_FN2), "device": uid(K1_DEV), "role": "aux",
+                    "def": fndef_copy_id(COIL_ITEM_A),
+                    "cp_overrides": [
+                        {"idx": 0, "designation": "23", "by_program": true},
+                        {"idx": 1, "designation": "24", "by_program": true},
+                    ],
+                }));
+                base.rep(K1_REP2, P1, SYM_A, &[K1_FN2], 0, 4_000_000);
+                base.record(W_LINE)["a"] = json!({"cp": [uid(K1_FN), 1]});
+                base.push(json!({
+                    "$k": "connection", "id": uid(W_TWIN), "page": uid(P1),
+                    "a": {"cp": [uid(K1_FN2), 1]}, "b": {"cp": [uid(A8_FN), 0]},
+                    "overrides": {"csa": "1.5"},
+                    "number": {"assigned": {"counter": 3}},
+                }));
+                let mut now = base.clone();
+                now.record(K1_DEV)["parts"] = json!([{"part": {"copy": uid(PB_B)}, "qty": "1"}]);
+                now.record(K1_FN)["template_entry"] = json!(1);
+                now.record(K1_FN2)["template_entry"] = json!(0);
+                now.record(K1_FN2)["cp_overrides"] = json!([]);
+                (base, now)
+            }),
+            Box::new(|items| {
+                let rows = rows_en(items);
+                let wires: Vec<_> = rows.iter().filter(|(a, _)| *a != A::ChangeParts).collect();
+                if wires.len() == 1 && wires[0].0 == A::MoveEnd && wires[0].1.contains("-1S1:14 → -1S1:4") {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "expected MoveEnd -1S1:14 → -1S1:4 (plus ChangeParts), got {rows:?}"
+                    ))
+                }
+            }),
+        ),
+        // Starter-style breaker (pins 1-2) gaining and losing its part: same pin names -> no wire row.
+        (
+            "M2_breaker_gain: breaker without a part gains its part (same names)",
+            Box::new(|| {
+                let mut base = coil_base(&[(0, "1"), (1, "2")], Some("wire_number"));
+                base.record(K1_DEV)["tag"] = json!({"letter": "F", "counter": 1});
+                base.record(K1_DEV)["parts"] = json!([]);
+                let mut now = base.clone();
+                now.record(K1_DEV)["parts"] = json!([{"part": {"copy": uid(OWN_COIL)}, "qty": "1"}]);
+                (base, now)
+            }),
+            Box::new(|items| {
+                let wires = wire_actions(items);
+                if wires.is_empty() {
+                    Ok(())
+                } else {
+                    Err(format!("expected no wire row, got {:?}", rows_en(items)))
+                }
+            }),
+        ),
+        (
+            "M2_breaker_lose: breaker with its part loses its part (same names)",
+            Box::new(|| {
+                let mut base = coil_base(&[(0, "1"), (1, "2")], Some("wire_number"));
+                base.record(K1_DEV)["tag"] = json!({"letter": "F", "counter": 1});
+                let mut now = base.clone();
+                now.record(K1_DEV)["parts"] = json!([]);
+                (base, now)
+            }),
+            Box::new(|items| {
+                let wires = wire_actions(items);
+                if wires.is_empty() {
+                    Ok(())
+                } else {
+                    Err(format!("expected no wire row, got {:?}", rows_en(items)))
+                }
+            }),
+        ),
+        // Starter-style relay (coil A1-A2 + contact 13-14) gaining and losing its part: same pin names -> no wire row.
+        (
+            "M2_relay_gain: relay without a part gains its part (same names)",
+            Box::new(|| {
+                const RLY_COIL_ITEM: u128 = 0x1_0610;
+                const SYM_RLY_COIL: u128 = 0x620;
+                const K1_FN2: u128 = 0x1011;
+                const K1_REP2: u128 = 0x1_1011;
+                const RLY_PART: u128 = 0x826;
+                let mut base = coil_base(&[(0, "13"), (1, "14")], Some("wire_number"));
+                add_fndef(
+                    &mut base,
+                    RLY_COIL_ITEM,
+                    ["Coils", "Coils", "Relay"],
+                    json!([{"idx": 0, "designation": "A1"}, {"idx": 1, "designation": "A2"}]),
+                );
+                add_sym(&mut base, SYM_RLY_COIL, RLY_COIL_ITEM, 2);
+                add_multi_part(
+                    &mut base,
+                    RLY_PART,
+                    "OWN-RLY-1",
+                    "Maker A",
+                    &[
+                        (RLY_COIL_ITEM, true, &["A1", "A2"]),
+                        (COIL_ITEM_A, false, &["13", "14"]),
+                    ],
+                );
+                base.record(K1_DEV)["parts"] = json!([]);
+                base.record(K1_FN)["def"] = json!(fndef_copy_id(RLY_COIL_ITEM));
+                base.record(K1_REP)["symbol"] = json!(uid(SYM_RLY_COIL));
+                base.push(json!({
+                    "$k": "function", "id": uid(K1_FN2), "device": uid(K1_DEV), "role": "aux",
+                    "def": fndef_copy_id(COIL_ITEM_A),
+                }));
+                base.rep(K1_REP2, P1, SYM_A, &[K1_FN2], 0, 4_000_000);
+                base.push(json!({
+                    "$k": "connection", "id": uid(W_TWIN), "page": uid(P1),
+                    "a": {"cp": [uid(K1_FN2), 1]}, "b": {"cp": [uid(A8_FN), 0]},
+                    "overrides": {"csa": "1.5"},
+                    "number": {"assigned": {"counter": 3}},
+                }));
+                let mut now = base.clone();
+                now.record(K1_DEV)["parts"] = json!([{"part": {"copy": uid(RLY_PART)}, "qty": "1"}]);
+                now.record(K1_FN)["template_entry"] = json!(0);
+                now.record(K1_FN2)["template_entry"] = json!(1);
+                (base, now)
+            }),
+            Box::new(|items| {
+                let wires = wire_actions(items);
+                if wires.is_empty() {
+                    Ok(())
+                } else {
+                    Err(format!("expected no wire row, got {:?}", rows_en(items)))
+                }
+            }),
+        ),
+        (
+            "M2_relay_lose: relay with its part loses its part (same names)",
+            Box::new(|| {
+                const RLY_COIL_ITEM: u128 = 0x1_0610;
+                const SYM_RLY_COIL: u128 = 0x620;
+                const K1_FN2: u128 = 0x1011;
+                const K1_REP2: u128 = 0x1_1011;
+                const RLY_PART: u128 = 0x826;
+                let mut base = coil_base(&[(0, "13"), (1, "14")], Some("wire_number"));
+                add_fndef(
+                    &mut base,
+                    RLY_COIL_ITEM,
+                    ["Coils", "Coils", "Relay"],
+                    json!([{"idx": 0, "designation": "A1"}, {"idx": 1, "designation": "A2"}]),
+                );
+                add_sym(&mut base, SYM_RLY_COIL, RLY_COIL_ITEM, 2);
+                add_multi_part(
+                    &mut base,
+                    RLY_PART,
+                    "OWN-RLY-1",
+                    "Maker A",
+                    &[
+                        (RLY_COIL_ITEM, true, &["A1", "A2"]),
+                        (COIL_ITEM_A, false, &["13", "14"]),
+                    ],
+                );
+                base.record(K1_DEV)["parts"] = json!([{"part": {"copy": uid(RLY_PART)}, "qty": "1"}]);
+                base.record(K1_FN)["def"] = json!(fndef_copy_id(RLY_COIL_ITEM));
+                base.record(K1_FN)["template_entry"] = json!(0);
+                base.record(K1_REP)["symbol"] = json!(uid(SYM_RLY_COIL));
+                base.push(json!({
+                    "$k": "function", "id": uid(K1_FN2), "device": uid(K1_DEV), "role": "aux",
+                    "def": fndef_copy_id(COIL_ITEM_A), "template_entry": 1,
+                }));
+                base.rep(K1_REP2, P1, SYM_A, &[K1_FN2], 0, 4_000_000);
+                base.push(json!({
+                    "$k": "connection", "id": uid(W_TWIN), "page": uid(P1),
+                    "a": {"cp": [uid(K1_FN2), 1]}, "b": {"cp": [uid(A8_FN), 0]},
+                    "overrides": {"csa": "1.5"},
+                    "number": {"assigned": {"counter": 3}},
+                }));
+                let mut now = base.clone();
+                now.record(K1_DEV)["parts"] = json!([]);
+                now.record(K1_FN)["template_entry"] = Value::Null;
+                now.record(K1_FN2)["template_entry"] = Value::Null;
+                (base, now)
+            }),
+            Box::new(|items| {
+                let wires = wire_actions(items);
+                if wires.is_empty() {
+                    Ok(())
+                } else {
+                    Err(format!("expected no wire row, got {:?}", rows_en(items)))
                 }
             }),
         ),
