@@ -85,7 +85,8 @@ fn field(
     (edit, enter)
 }
 
-/// The line of document `i` (0-based).
+/// The line of document `i` (0-based): one row, or where the sheet is narrow (beside an open document) two, the title
+/// over the rest.
 fn line(
     ui: &mut Ui,
     t: &Tokens,
@@ -99,13 +100,23 @@ fn line(
     } else {
         0.0
     };
-    let fixed = t.icon_sm + KIND + OPEN + remove + 4.0 * gap;
-    let free = (ui.available_width() - fixed).max(4.0 * t.size_control);
-    let source = (free * 0.4).clamp(2.0 * t.size_control, 360.0);
-    let title = free - source;
+    let width = ui.available_width();
+    let lead = t.icon_sm + gap;
+    let one = width - (lead + KIND + OPEN + remove + 3.0 * gap);
+    let two = one < 12.0 * t.size_control;
+    // The room the title and the source share on one line; on two each has a line's.
+    let (title, source) = if two {
+        let least = 4.0 * t.size_control;
+        (
+            (width - lead - remove).max(least),
+            (width - lead - KIND - OPEN - 2.0 * gap).max(least),
+        )
+    } else {
+        let source = (one * 0.4).min(360.0);
+        (one - source, source)
+    };
     let mut enter = false;
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = gap;
+    let icon = |ui: &mut Ui| {
         let (rect, _) = ui.allocate_exact_size(vec2(t.icon_sm, t.size_control), Sense::hover());
         crate::icons::paint(
             ui.painter(),
@@ -114,23 +125,27 @@ fn line(
             t.text_secondary.color32(),
             t.icon_stroke,
         );
+    };
+    let title_column = |ui: &mut Ui, enter: &mut bool, events: &mut Vec<Event>| {
         column(ui, t, title, |ui| {
             if editable {
                 let hint = (row.title_hint())
                     .unwrap_or_else(|| strings::text(key!("parts-document-title-hint")).to_owned());
                 let name = format!("documents[{i}].title");
-                enter |= field(ui, (&name, &row.title), &hint, title, events).1;
+                *enter |= field(ui, (&name, &row.title), &hint, title, events).1;
             } else {
                 ui.add(egui::Label::new(&row.title).truncate()).tip(&row.title);
             }
         });
+    };
+    let rest = |ui: &mut Ui, enter: &mut bool, events: &mut Vec<Event>| {
         column(ui, t, KIND, |ui| kind(ui, t, i, row, editable, events));
         column(ui, t, source, |ui| match &row.url {
             Some(url) if editable => {
                 let name = format!("documents[{i}].url");
                 let hint = strings::text(key!("parts-document-address-hint"));
                 let (edit, entered) = field(ui, (&name, url), hint, source, events);
-                enter |= entered;
+                *enter |= entered;
                 super::focus_added_row(&edit, "documents", i);
                 if !url.is_empty() {
                     edit.tip(url);
@@ -143,16 +158,36 @@ fn line(
             }
         });
         column(ui, t, OPEN, |ui| open_button(ui, i, row, events));
-        if editable {
-            let name = strings::format(key!("parts-documents-remove"), &[&(i + 1).to_string()]);
-            if components::icon_button(ui, IconId::x, &name).clicked() {
-                events.push(Event::Action(
-                    "parts.row",
-                    json!({ "table": "documents", "remove": i + 1 }),
-                ));
-            }
+    };
+    let cross = |ui: &mut Ui, events: &mut Vec<Event>| {
+        if !editable {
+            return;
         }
+        let name = strings::format(key!("parts-documents-remove"), &[&(i + 1).to_string()]);
+        if components::icon_button(ui, IconId::x, &name).clicked() {
+            events.push(Event::Action(
+                "parts.row",
+                json!({ "table": "documents", "remove": i + 1 }),
+            ));
+        }
+    };
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = gap;
+        icon(ui);
+        title_column(ui, &mut enter, events);
+        if !two {
+            rest(ui, &mut enter, events);
+        }
+        cross(ui, events);
     });
+    if two {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = gap;
+            ui.add_space(lead);
+            rest(ui, &mut enter, events);
+        });
+        ui.add_space(t.space_1);
+    }
     enter
 }
 

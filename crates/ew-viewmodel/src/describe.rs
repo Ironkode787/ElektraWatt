@@ -1617,6 +1617,10 @@ pub fn describe(model: &Whole) -> String {
         }
     }
     dialog(model, &mut lines);
+    // The reader stands over what it covers.
+    if let Some(reader) = model.reader() {
+        lines.push(reader.describe());
+    }
     // The start-up offer.
     model.lens::<start::State>().startup_lines(&mut lines);
     if let Some(target) = model.lens::<start::State>().last_help() {

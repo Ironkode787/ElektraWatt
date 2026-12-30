@@ -472,7 +472,7 @@ reason-part-not-yours = Het artikel is niet van u. Gebruik eerst Mijn eigen erva
 parts-documents-add-files = Bestanden toevoegen…
 parts-documents-add-address = Webadres toevoegen
 parts-documents-open = Openen
-parts-documents-open-hint = Openen met het programma van het systeem
+parts-documents-open-hint = Hier lezen
 parts-documents-remove = Document { $p0 } verwijderen
 parts-documents-only-here = Dit artikel staat alleen in dit project. Bewaar het in Mijn artikelen om er een bestand aan toe te voegen.
 parts-document-size = { $p0 }, { DECIMAL($p1) } MB
@@ -484,6 +484,16 @@ part-documents-count = { $p0 ->
        *[other] { $p0 } documenten
     }
 part-documents-more = en nog { $p0 }
+reader-close = Document sluiten
+reader-external = In ander programma openen
+reader-whole-page = Hele pagina
+reader-fit-width = Paginabreedte
+reader-zoom-in = Groter
+reader-zoom-out = Kleiner
+reader-page = Pagina
+reader-page-of = van { $p0 }
+reader-page-unreadable = Deze pagina kan niet worden getoond. Open het document in een ander programma.
+reason-no-document = Er is geen document geopend.
 reason-document-missing = Dit document staat niet in de bibliotheken op deze computer.
 error-document-copy = Er kon geen kopie van het document worden geschreven: { $p0 }
 reason-part-no-bus-ports = Het artikel heeft geen netwerkpoorten. Voeg ze eerst toe onder Netwerkpoorten.

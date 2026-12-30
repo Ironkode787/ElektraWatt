@@ -429,7 +429,8 @@ impl App {
             self.canvas.begin_frame(ctx);
         }
         self.area_splitters = 0;
-        if screen == Screen::Project {
+        // An open document over the window has the whole width: no rails beside it.
+        if screen == Screen::Project && !self.shell.reader_over_window() {
             let chrome = tokens.surface_chrome.color32();
             // F6 reached the rail: its active entry takes the keyboard's focus.
             let rail_focus = crate::components::opened(
@@ -476,6 +477,10 @@ impl App {
         }
         CentralPanel::default().show(ui, |ui| {
             crate::properties::remember_free_area(ui);
+            if self.shell.reader_over_window() {
+                self.reader_view.show(ui, &self.shell, events);
+                return;
+            }
             match screen {
                 Screen::FirstRun => first_run::show(ui, &self.shell, events),
                 Screen::Wizard => wizard::show(ui, &self.shell, &mut self.preview_view, events),
@@ -483,7 +488,9 @@ impl App {
                 Screen::Parts if self.shell.symbol_editor().is_some() => {
                     self.symbol_editor_view.show(ui, &self.shell, events);
                 }
-                Screen::Parts => self.parts_view.show(ui, &self.shell, events),
+                Screen::Parts => self
+                    .parts_view
+                    .show(ui, &self.shell, &mut self.reader_view, events),
                 Screen::Project => {
                     let App {
                         shell,
@@ -671,6 +678,10 @@ impl App {
             self.command_bar.search_rect(),
             events,
         );
+        // Under an open document that covers the window, what lies over it waits undrawn.
+        if self.shell.reader_over_window() {
+            return;
+        }
         let picker_step = self.shell.picker().map(|p| p.part);
         if !held_for_picker.is_empty() {
             ctx.input_mut(|i| i.events.extend(held_for_picker));
@@ -721,13 +732,16 @@ impl App {
         } else if let Some(field) = self.asked_from.take() {
             about::give_back(ctx, field);
         }
-        let shown = self.shell.dialog().map_or(0, |_| self.shell.dialog_generation());
-        let opened = shown > self.dialog_seen;
-        self.dialog_seen = self.dialog_seen.max(shown);
-        about::show(ctx, &self.shell, &mut self.preview_view, opened, form_key, events);
-        // The start-up offer, while no other dialog is open.
-        if self.shell.dialog().is_none() {
-            crate::startup::show(ctx, &self.shell, events);
+        // Under an open document that covers the window a dialog waits undrawn.
+        if !self.shell.reader_over_window() {
+            let shown = self.shell.dialog().map_or(0, |_| self.shell.dialog_generation());
+            let opened = shown > self.dialog_seen;
+            self.dialog_seen = self.dialog_seen.max(shown);
+            about::show(ctx, &self.shell, &mut self.preview_view, opened, form_key, events);
+            // The start-up offer, while no other dialog is open.
+            if self.shell.dialog().is_none() {
+                crate::startup::show(ctx, &self.shell, events);
+            }
         }
         // What the window names under the pointer goes to the shell, where the status bar says what F1 opens. The
         // keys of `help.documentation` (F1 unless the keymap binds another) open it, else the thing on the page under

@@ -1471,6 +1471,8 @@ impl ShellModel {
         self.lens_mut::<parts::State>().sync_macros();
         self.lens_mut::<parts::State>().sync_library_copy();
         self.lens_mut::<parts::State>().sync_part_plan();
+        // Leaving the screen a document was opened on, or a dialog over it, closes it.
+        self.sync_reader();
         // The live region's selection words follow the revision.
         self.sync_selection_announcement();
         self.notes.end_action(outer);

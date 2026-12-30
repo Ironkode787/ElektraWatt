@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! A part's documents in the window (doc 07 §5.15): Add files… and a file dropped on the sheet, and where a document
-//! is opened, from a row of the sheet, a card or the part dialog: a web address in the system's browser, a file as a
-//! read-only copy in the system's program.
+//! is opened, from a row of the sheet, a card or the part dialog: a web address in the system's browser, a file in the
+//! reader ([`super::reader`]).
 
 use std::path::Path;
 
@@ -129,24 +129,22 @@ impl Area<State> {
             (None, Some(open)) => session.draft_document(&open.sheet, row),
             (None, None) => return Outcome::refused(key!("reason-no-part-open")),
         };
-        let copy = match target {
-            None => return failed(key!("error-bad-param"), &["document"]),
-            Some(Ok(DocumentTarget::Web(url))) => return self.open_address(url),
-            Some(Ok(DocumentTarget::File { title, format, bytes })) => {
-                session.document_copy(&title, format, &bytes)
+        match target {
+            None => failed(key!("error-bad-param"), &["document"]),
+            Some(Ok(DocumentTarget::Web(url))) => self.open_address(url),
+            Some(Ok(DocumentTarget::File {
+                title,
+                kind,
+                format,
+                bytes,
+            })) => {
+                self.open_reader(title, kind, format, bytes);
+                Outcome::Done
             }
-            Some(Err(LibraryError::NotFound)) => {
-                return Outcome::refused(key!("reason-document-missing"));
-            }
-            Some(Err(e)) => {
-                return Outcome::Refused {
-                    reason: library_error(&e),
-                };
-            }
-        };
-        match copy {
-            Ok(copy) => self.open_with_system(copy),
-            Err(e) => failed(key!("error-document-copy"), &[&e.to_string()]),
+            Some(Err(LibraryError::NotFound)) => Outcome::refused(key!("reason-document-missing")),
+            Some(Err(e)) => Outcome::Refused {
+                reason: library_error(&e),
+            },
         }
     }
 

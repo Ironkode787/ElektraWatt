@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The documents of a part of one's own (doc 07 §5.15), as a person adds and opens them in the window: a datasheet and a
-//! web address on its sheet, opened from the sheet and from its card, and what a part takes no file of. Every document
-//! is made here.
+//! The documents of a part of one's own (doc 07 §5.15), as a person adds, opens and reads them in the window: a
+//! datasheet and a web address on its sheet, opened from the sheet and from its card, what a part takes no file of, and
+//! a file that cannot be read. Every document is made here.
 
 use std::path::PathBuf;
 
@@ -13,8 +13,9 @@ use common::{Tmp, done};
 use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
 use serde_json::json;
 
-const PDF: &[u8] = b"%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF\n";
 const ADDRESS: &str = "https://example.invalid/files/manual.pdf";
+/// Starts as a PDF does and holds nothing a reader can draw.
+const DAMAGED: &[u8] = b"%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF\n";
 
 /// A terminal of one's own, saved into My parts, on a copy of the sample in the window's mode.
 fn own_part(tmp: &Tmp, number: &str) -> ShellModel {
@@ -40,11 +41,18 @@ fn foot(s: &ShellModel) -> String {
         .unwrap_or_default()
 }
 
+/// The reader's line, once its jobs are done.
+fn reader(s: &mut ShellModel) -> Vec<String> {
+    s.wait_jobs();
+    common::lines_with(s, "reader ")
+}
+
 #[test]
-fn a_datasheet_added_to_a_part_of_ones_own_opens_from_its_sheet_and_its_card() {
+fn a_datasheet_added_to_a_part_of_ones_own_is_read_from_its_sheet_and_its_card() {
     let tmp = Tmp::new("documents-own");
     let mut s = own_part(&tmp, "EX-TB-9");
-    let datasheet = file(&tmp, "EX-TB-9 datasheet.pdf", PDF);
+    let bytes = ew_testdir::blank_pdf(3);
+    let datasheet = file(&tmp, "EX-TB-9 datasheet.pdf", &bytes);
     done(&mut s, "parts.document_add", json!({"path": datasheet}));
     done(&mut s, "parts.row", json!({"table": "documents"}));
     done(
@@ -64,15 +72,23 @@ fn a_datasheet_added_to_a_part_of_ones_own_opens_from_its_sheet_and_its_card() {
     );
 
     done(&mut s, "part.document_open", json!({"document": 1}));
+    assert_eq!(reader(&mut s), [r#"reader "EX-TB-9 datasheet" page 1 of 3"#]);
+    done(&mut s, "document.page", json!({"to": "next"}));
+    assert_eq!(reader(&mut s), [r#"reader "EX-TB-9 datasheet" page 2 of 3"#]);
+    done(&mut s, "document.page", json!({"page": 99}));
+    assert_eq!(reader(&mut s), [r#"reader "EX-TB-9 datasheet" page 3 of 3"#]);
+    done(&mut s, "document.external", json!({}));
     let copy = s.take_open_request().expect("the system opens a copy");
     assert!(copy.starts_with(tmp.dir()), "{}", copy.display());
-    assert_eq!(std::fs::read(&copy).expect("the copy"), PDF);
+    assert_eq!(std::fs::read(&copy).expect("the copy"), bytes);
     assert!(
         std::fs::metadata(&copy)
             .expect("the copy")
             .permissions()
             .readonly()
     );
+    done(&mut s, "document.close", json!({}));
+    assert!(reader(&mut s).is_empty());
 
     // From the card, which names the part and the document.
     let part = s
@@ -92,6 +108,30 @@ fn a_datasheet_added_to_a_part_of_ones_own_opens_from_its_sheet_and_its_card() {
     let open = json!({"part": format!("id:{part}"), "document": 2});
     done(&mut s, "part.document_open", open);
     assert_eq!(s.take_address_request().as_deref(), Some(ADDRESS));
+    s.shutdown();
+}
+
+#[test]
+fn a_damaged_document_says_so_and_leaving_parts_closes_it() {
+    let tmp = Tmp::new("documents-damaged");
+    let mut s = own_part(&tmp, "EX-TB-7");
+    let damaged = file(&tmp, "EX-TB-7.pdf", DAMAGED);
+    done(&mut s, "parts.document_add", json!({"path": damaged}));
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "part.document_open", json!({"document": 1}));
+    assert_eq!(
+        reader(&mut s),
+        [r#"reader "EX-TB-7" "This page cannot be shown. Open the document in another program.""#]
+    );
+    // What opens over the window closes it, so that nothing stands hidden under it.
+    done(&mut s, "help.about", json!({}));
+    assert!(reader(&mut s).is_empty(), "closed for the dialog");
+    done(&mut s, "ui.dismiss", json!({}));
+    done(&mut s, "part.document_open", json!({"document": 1}));
+    done(&mut s, "parts.back", json!({}));
+    assert!(reader(&mut s).is_empty(), "closed with the screen it stood on");
+    let turned = s.dispatch("document.page", &json!({"to": "next"}));
+    assert!(matches!(turned, Outcome::Refused { .. }), "{turned:?}");
     s.shutdown();
 }
 

@@ -1595,6 +1595,11 @@ fn open_sheet(m: &Whole) -> Result<&crate::shell::parts_place_state::OpenSheet, 
         .ok_or_else(|| key!("reason-no-part-open").into())
 }
 
+/// A document is open in the reader.
+pub(super) fn reader_open(m: &Whole) -> Result<(), Text> {
+    (m.reader().map(|_| ())).ok_or_else(|| key!("reason-no-document").into())
+}
+
 /// The open part is the person's to change: his own, or new.
 pub(super) fn part_editable(m: &Whole) -> Result<(), Text> {
     if open_sheet(m)?.editable() {

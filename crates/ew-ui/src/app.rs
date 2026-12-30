@@ -84,6 +84,8 @@ pub(crate) enum Event {
     OpenPrivacy,
     /// The junction sequence editor's focused row (a view change of the popup).
     JunctionRow(usize),
+    /// What the reader shows: its page, its zoom and the pages it needs drawn (a view report).
+    Reader(ew_viewmodel::shell::parts::reader::Seen),
     /// A toast's Close: the toast leaves the screen, the log keeps it.
     DismissToast(u64),
     /// A click on the disabled command (an action and the parameters its control sends): the shell says why, as a
@@ -270,6 +272,8 @@ pub struct App {
     symbol_editor_view: crate::symbol_editor::EditorView,
     /// The view state of Parts (doc 07 §5).
     parts_view: crate::parts_place::PlaceView,
+    /// The view state of the open document (doc 07 §5.15).
+    reader_view: crate::reader::ReaderView,
     dock: Dock,
     initial: Option<PathBuf>,
     bindings: Vec<Binding>,
@@ -383,6 +387,7 @@ impl App {
             preview_view: PageView::new(),
             symbol_editor_view: crate::symbol_editor::EditorView::default(),
             parts_view: crate::parts_place::PlaceView::default(),
+            reader_view: crate::reader::ReaderView::default(),
             dock,
             initial,
             // Built by the first frame from the shell's keymap (`App::sync_bindings`).

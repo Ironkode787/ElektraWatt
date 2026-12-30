@@ -71,6 +71,22 @@ impl App {
             }
             return true;
         }
+        // The open document takes Escape and the page keys; where it covers the window, every key.
+        if self.shell.reader().is_some() && !palette_open {
+            for (key, action, params) in [
+                (Key::Escape, "document.close", json!({})),
+                (Key::PageDown, "document.page", json!({ "to": "next" })),
+                (Key::PageUp, "document.page", json!({ "to": "previous" })),
+            ] {
+                if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, key)) {
+                    events.push(Event::Action(action, params));
+                    return true;
+                }
+            }
+            if self.shell.reader_over_window() {
+                return true;
+            }
+        }
         if self.command_bar.popover_open()
             && !overlay
             && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))

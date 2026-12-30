@@ -130,10 +130,12 @@ pub mod migration;
 mod new_project;
 pub mod output;
 // A copy of pages for a second installation (doc 06 §3.6).
+mod document_pages;
 mod page_copy;
 pub mod part_box;
 mod part_cable;
 mod part_documents;
+pub use document_pages::{PagePixels, document_page, document_pages, page_is_drawn};
 pub use part_documents::{
     AddDocumentError, DocumentFileRow, DocumentRow, DocumentTarget, document_kinds, web_address_refusal,
 };

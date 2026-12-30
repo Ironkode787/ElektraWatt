@@ -96,6 +96,16 @@ pub fn pdf_page_size(bytes: Arc<[u8]>, page: u32) -> Result<(usize, f32, f32), P
     Ok((pages.len(), w, h))
 }
 
+/// The size of each page of a PDF in points, as it renders (rotation applied).
+///
+/// # Errors
+///
+/// As [`pdf_page_size`], but for the page asked for.
+pub fn pdf_page_sizes(bytes: Arc<[u8]>) -> Result<Vec<(f32, f32)>, PdfError> {
+    let pdf = open(bytes)?;
+    Ok(pdf.pages().iter().map(|p| p.render_dimensions()).collect())
+}
+
 /// The pixel size of the raster of a rectangle of `width` × `height` at [`RASTER_DPI`], each side within
 /// 1 … [`MAX_RASTER_SIDE`], the aspect kept.
 pub fn raster_size(width: Nm, height: Nm) -> (u32, u32) {

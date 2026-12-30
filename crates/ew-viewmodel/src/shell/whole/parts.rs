@@ -165,6 +165,26 @@ impl Whole {
     pub fn part_replace_words(&self, i: usize) -> Option<ReplaceWords> {
         self.lens::<parts::State>().part_replace_words(i)
     }
+    /// parts' `reader`.
+    pub fn reader(&self) -> Option<&parts::reader::Reader> {
+        self.lens::<parts::State>().reader()
+    }
+    /// parts' `reader_over_window`.
+    pub fn reader_over_window(&self) -> bool {
+        self.lens::<parts::State>().reader_over_window()
+    }
+    /// parts' `reader_seen`.
+    pub fn reader_seen(&mut self, seen: parts::reader::Seen) {
+        self.lens_mut::<parts::State>().reader_seen(seen)
+    }
+    /// parts' `run_reader`.
+    pub(in crate::shell) fn run_reader(&mut self, wait: bool) {
+        self.lens_mut::<parts::State>().run_reader(wait)
+    }
+    /// parts' `sync_reader`.
+    pub(in crate::shell) fn sync_reader(&mut self) {
+        self.lens_mut::<parts::State>().sync_reader()
+    }
     /// parts' `part_dialog_documents`.
     pub fn part_dialog_documents(&self, i: usize) -> Option<(Uuid, Vec<ew_api::window::CardDocument>)> {
         self.lens::<parts::State>().part_dialog_documents(i)

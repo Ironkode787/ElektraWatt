@@ -5,7 +5,8 @@
 //! ends, [`copy_dir`], and the paths of the test projects (the sample and the release fixture) and
 //! the starter content in the source tree, the comparison of an expected file with its re-bless ([`compare_or_bless`],
 //! [`bless`]), the one way to write a generated file or folder that is committed ([`write_changed`], [`write_folder`];
-//! `xtask` uses them too), and a font file of any size for a project's typeface ([`font_of_size`]).
+//! `xtask` uses them too), a font file of any size for a project's typeface ([`font_of_size`]) and a PDF of blank pages
+//! ([`blank_pdf`]).
 //! A helper crate of the tests and of `xtask`, without dependencies, so any crate may take it as
 //! a dev-dependency. How each test binary opens the sample (in place, read-only, or a copy) is in its own support.
 
@@ -81,6 +82,32 @@ pub fn sample_facts() -> SampleFacts {
             .count(),
         channels: records.iter().filter(|r| r.starts_with(&of("channel"))).count(),
     }
+}
+
+/// A PDF of `pages` empty A4 pages, a document made up for a test.
+pub fn blank_pdf(pages: usize) -> Vec<u8> {
+    let kids: String = (0..pages).map(|i| format!("{} 0 R ", i + 3)).collect();
+    let page = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>";
+    let mut objects = vec![
+        "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
+        format!("<< /Type /Pages /Kids [{kids}] /Count {pages} >>"),
+    ];
+    objects.extend((0..pages).map(|_| page.to_owned()));
+    let mut out = b"%PDF-1.7\n".to_vec();
+    let mut offsets = Vec::new();
+    for (i, body) in objects.iter().enumerate() {
+        offsets.push(out.len());
+        out.extend_from_slice(format!("{} 0 obj\n{body}\nendobj\n", i + 1).as_bytes());
+    }
+    let table = out.len();
+    let size = objects.len() + 1;
+    out.extend_from_slice(format!("xref\n0 {size}\n0000000000 65535 f \n").as_bytes());
+    for offset in offsets {
+        out.extend_from_slice(format!("{offset:010} 00000 n \n").as_bytes());
+    }
+    let trailer = format!("trailer\n<< /Size {size} /Root 1 0 R >>\nstartxref\n{table}\n%%EOF\n");
+    out.extend_from_slice(trailer.as_bytes());
+    out
 }
 
 /// A fresh temporary directory ([`fresh_dir`]), removed on drop.

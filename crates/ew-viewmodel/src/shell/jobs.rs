@@ -914,6 +914,7 @@ impl Whole {
         for (number, end) in ended {
             self.finish_job(number, end);
         }
+        self.run_reader(false);
     }
 
     /// Waits for every running job and takes its end (its entry, notification and marker), as `jobs.wait` does for
@@ -927,6 +928,8 @@ impl Whole {
     pub fn wait_jobs(&mut self) -> Vec<String> {
         // A replay's held exports go on to their ends.
         self.jobs.let_all_go();
+        // The reader's pages are drawn.
+        self.run_reader(true);
         // A running drawing import ends in its dialog, page or underlay, a running read in its import's.
         self.wait_drawing();
         self.wait_reads();

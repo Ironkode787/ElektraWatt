@@ -1192,6 +1192,49 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.lens_mut::<parts::State>().act_part_document_open(p),
         )),
     ),
+    // The open document (doc 07 §5.15): closed, turned to a page, zoomed, opened in the system's program.
+    hidden(act(
+        "document.close",
+        View,
+        Menu::Edit,
+        &[],
+        reader_open,
+        None,
+        |s, _| s.lens_mut::<parts::State>().act_document_close(),
+    )),
+    with_params(
+        "page?:uint, to?:text",
+        hidden(act(
+            "document.page",
+            View,
+            Menu::Edit,
+            &[],
+            reader_open,
+            None,
+            |s, p| s.lens_mut::<parts::State>().act_document_page(p),
+        )),
+    ),
+    with_params(
+        "percent?:uint, to?:text",
+        hidden(act(
+            "document.zoom",
+            View,
+            Menu::Edit,
+            &[],
+            reader_open,
+            None,
+            |s, p| s.lens_mut::<parts::State>().act_document_zoom(p),
+        )),
+    ),
+    hidden(act(
+        "document.external",
+        View,
+        Menu::Edit,
+        &[],
+        reader_open,
+        None,
+        |s, _| s.lens_mut::<parts::State>().act_document_external(),
+    )),
     with_params(
         "path?:path",
         hidden(act(

@@ -757,14 +757,15 @@ fn what_follows(
                     events.push(Event::Action("part.pick", json!({ "index": i + 1, "add": true })));
                 }
             }
-            // A choice the command refuses says only why, and the part's documents.
-            let listed = |ui: &mut egui::Ui, events: &mut Vec<Event>| {
-                if let Some((part, documents)) = documents {
-                    crate::part_card::documents(ui, &t, (*part, documents), false, events);
-                }
-            };
+            // The part's documents, read only, over what follows: a datasheet helps to choose, and stays in sight.
+            if let Some((part, documents)) = documents
+                && !documents.is_empty()
+            {
+                crate::part_card::documents(ui, &t, (*part, documents), false, events);
+                ui.add_space(t.space_2);
+            }
+            // A choice the command refuses says only why.
             if !w.follows {
-                listed(ui, events);
                 return;
             }
             if !w.values.is_empty() {
@@ -822,7 +823,6 @@ fn what_follows(
                     }
                 }
             }
-            listed(ui, events);
         });
 }
 

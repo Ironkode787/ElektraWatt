@@ -488,7 +488,7 @@ reason-part-not-yours = The part is not yours. Use Make my own from it first.
 parts-documents-add-files = Add files…
 parts-documents-add-address = Add web address
 parts-documents-open = Open
-parts-documents-open-hint = Open with the system's program
+parts-documents-open-hint = Read it here
 parts-documents-remove = Remove document { $p0 }
 parts-documents-only-here = This part is only in this project. Keep it in My parts to add a file to it.
 parts-document-size = { $p0 }, { DECIMAL($p1) } MB
@@ -500,6 +500,16 @@ part-documents-count = { $p0 ->
        *[other] { $p0 } documents
     }
 part-documents-more = and { $p0 } more
+reader-close = Close the document
+reader-external = Open in another program
+reader-whole-page = Whole page
+reader-fit-width = Fit width
+reader-zoom-in = Larger
+reader-zoom-out = Smaller
+reader-page = Page
+reader-page-of = of { $p0 }
+reader-page-unreadable = This page cannot be shown. Open the document in another program.
+reason-no-document = No document is open.
 reason-document-missing = This document is not in the libraries on this computer.
 error-document-copy = A copy of the document could not be written: { $p0 }
 reason-part-no-bus-ports = The part has no network ports. Add them under Network ports first.

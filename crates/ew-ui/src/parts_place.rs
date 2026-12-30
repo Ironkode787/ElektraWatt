@@ -55,6 +55,8 @@ const LIST_WIDTH: [f32; 2] = [360.0, 420.0];
 pub(crate) const DRAWING_PANE_WIDTH: [f32; 2] = [416.0, 476.0];
 /// The width of the pictures.
 const PICTURES_WIDTH: [f32; 2] = [500.0, 560.0];
+/// The width of the sheet while a document is read beside it (doc 07 §5.15).
+const BESIDE_READER: [f32; 2] = [700.0, 1000.0];
 /// The width of the sheet's contents list (doc 16a §6.27).
 const CONTENTS_WIDTH: f32 = 168.0;
 /// The widest sheet, in one column and in two.
@@ -311,8 +313,14 @@ fn bar_divider(ui: &mut Ui) {
 
 impl PlaceView {
     /// The place (doc 07 §5.1): the list on the left, the open part's sheet in the middle, its pictures and Ready for
-    /// on the right.
-    pub(crate) fn show(&mut self, ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
+    /// on the right. While a document is read, the sheet stands on the left and the reader takes the rest.
+    pub(crate) fn show(
+        &mut self,
+        ui: &mut Ui,
+        shell: &ShellModel,
+        reader: &mut crate::reader::ReaderView,
+        events: &mut Vec<Event>,
+    ) {
         let Some(place) = shell.parts_place() else {
             return;
         };
@@ -321,6 +329,16 @@ impl PlaceView {
         let full = ui.available_rect_before_wrap();
         ui.painter()
             .rect_filled(full, theme::SQUARE, t.canvas_surround.color32());
+        if shell.reader().is_some() {
+            let left = egui::Rect::from_min_size(full.min, vec2(BESIDE_READER[wide], full.height()));
+            self.sheet_pane(ui, shell, place, (left, false), events);
+            let right = egui::Rect::from_min_max(pos2(left.right(), full.top()), full.max);
+            ui.scope_builder(UiBuilder::new().max_rect(right), |ui| {
+                reader.show(ui, shell, events)
+            });
+            ui.allocate_rect(full, Sense::hover());
+            return;
+        }
         let list = egui::Rect::from_min_size(full.min, vec2(LIST_WIDTH[wide], full.height()));
         let pictures =
             egui::Rect::from_min_max(pos2(full.right() - PICTURES_WIDTH[wide], full.top()), full.max);
@@ -339,20 +357,7 @@ impl PlaceView {
             );
             list_column(ui, shell, place, events)
         });
-        ui.scope_builder(
-            UiBuilder::new().max_rect(middle.shrink2(vec2(t.space_4, t.space_3))),
-            |ui| {
-                ui.set_clip_rect(middle.intersect(ui.clip_rect()));
-                crate::focus::node_in(
-                    ui,
-                    shell,
-                    Focus::Stop(Stop::PartsSheet),
-                    middle,
-                    strings::text(key!("pane-parts-sheet")),
-                );
-                self.sheet_column(ui, shell, place, wide == 1, events);
-            },
-        );
+        self.sheet_pane(ui, shell, place, (middle, wide == 1), events);
         ui.scope_builder(
             UiBuilder::new().max_rect(pictures.shrink2(vec2(t.space_3, t.space_3))),
             |ui| {
@@ -360,6 +365,33 @@ impl PlaceView {
             },
         );
         ui.allocate_rect(full, Sense::hover());
+    }
+
+    /// The sheet's pane in `rect`, in two columns where `two`.
+    fn sheet_pane(
+        &mut self,
+        ui: &mut Ui,
+        shell: &ShellModel,
+        place: &PartsPlace,
+        (rect, two): (egui::Rect, bool),
+        events: &mut Vec<Event>,
+    ) {
+        use ew_viewmodel::shell::{Focus, Stop};
+        let t = theme::current(ui.ctx());
+        ui.scope_builder(
+            UiBuilder::new().max_rect(rect.shrink2(vec2(t.space_4, t.space_3))),
+            |ui| {
+                ui.set_clip_rect(rect.intersect(ui.clip_rect()));
+                crate::focus::node_in(
+                    ui,
+                    shell,
+                    Focus::Stop(Stop::PartsSheet),
+                    rect,
+                    strings::text(key!("pane-parts-sheet")),
+                );
+                self.sheet_column(ui, shell, place, two, events);
+            },
+        );
     }
 
     /// The middle column: the strip, the heading, the lock line, the contents list and the groups of the sheet.
@@ -498,7 +530,8 @@ impl PlaceView {
                     let shown = ui
                         .vertical(|ui| {
                             let room = (ui.available_height() - line_h - t.space_3).max(t.size_row);
-                            let shown = ScrollArea::vertical()
+                            // Beside a document the sheet is narrow: a table wider than it scrolls sideways, not cut off.
+                            let shown = ScrollArea::new([shell.reader().is_some(), true])
                                 .id_salt(("parts-sheet", open.opened))
                                 .auto_shrink([false, false])
                                 .max_height(room)

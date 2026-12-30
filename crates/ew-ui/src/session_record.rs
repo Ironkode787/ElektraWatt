@@ -951,6 +951,7 @@ fn setter_line(event: &Event, form: Option<&str>) -> Option<String> {
         | Event::GotoText(_)
         | Event::WorkspaceText(_)
         | Event::JunctionRow(_)
+        | Event::Reader(_)
         | Event::OpenPrivacy => return None,
     };
     Some(line)

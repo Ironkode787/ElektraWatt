@@ -106,10 +106,12 @@ pub enum AddDocumentError {
 pub enum DocumentTarget {
     /// A web address.
     Web(String),
-    /// A file: its title, its format and its bytes.
+    /// A file: its title, its kind, its format and its bytes.
     File {
         /// Its title.
         title: String,
+        /// Its kind, as the file spells it.
+        kind: String,
         /// Its format.
         format: AssetFormat,
         /// Its bytes.
@@ -450,11 +452,12 @@ impl Session {
         if let Some(held) = &file.held {
             return Some(Ok(DocumentTarget::File {
                 title: document.title.clone(),
+                kind: document.kind_word(),
                 format: file.asset.format,
                 bytes: held.bytes.clone(),
             }));
         }
-        Some(self.library_document(&document.title, &file.asset))
+        Some(self.library_document((&document.title, document.kind_word()), &file.asset))
     }
 
     /// What document `row` (0-based) of part `id` opens; `None` where there is no such part or document.
@@ -468,7 +471,8 @@ impl Session {
         if let Some(url) = &document.url {
             return Some(Ok(DocumentTarget::Web(url.clone())));
         }
-        Some(self.library_document(&document.title, document.file.as_ref()?))
+        let kind = crate::part_editor::stored_word(&document.kind);
+        Some(self.library_document((&document.title, kind), document.file.as_ref()?))
     }
 
     /// The copy the system's program opens of the document `bytes`: read only, in the libraries' cache folder, else the
@@ -500,10 +504,15 @@ impl Session {
             .map(drop)
     }
 
-    fn library_document(&self, title: &str, asset: &AssetRef) -> Result<DocumentTarget, LibraryError> {
+    fn library_document(
+        &self,
+        (title, kind): (&str, String),
+        asset: &AssetRef,
+    ) -> Result<DocumentTarget, LibraryError> {
         let (format, bytes) = self.libraries().document(&asset.sha256)?;
         Ok(DocumentTarget::File {
             title: title.to_owned(),
+            kind,
             format,
             bytes: bytes.into(),
         })

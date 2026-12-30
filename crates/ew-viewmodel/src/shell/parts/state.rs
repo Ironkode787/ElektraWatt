@@ -20,4 +20,6 @@ pub(crate) struct State {
     /// What choosing the part dialog's active row changes ([`Planned`]), made anew at the end of every action where
     /// anything it reads has changed; `None` while no row of an open dialog is active.
     pub(in crate::shell::parts) part_plan: Option<Planned>,
+    /// The open document ([`super::reader::Reader`]).
+    pub(in crate::shell::parts) reader: Option<Box<super::reader::Reader>>,
 }

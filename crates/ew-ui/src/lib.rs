@@ -72,6 +72,7 @@ pub mod page_view;
 mod palette;
 mod preview;
 mod rail;
+mod reader;
 // The parts table import card.
 mod part_dialog;
 mod parts_place;
