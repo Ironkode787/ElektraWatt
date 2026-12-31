@@ -418,3 +418,80 @@ fn a_wired_pin_on_a_contact_of_another_kind_is_said_so() {
     );
     assert!(offer(&s, k, "K-CO").misfit.is_none());
 }
+
+/// When more than one wired contact stands in the way of a replacement part (as in Q1-2: an extra wired NO contact
+/// and a wired NC contact whose pin sits on a changeover contact of the candidate), one reason names every blocking
+/// contact in both English and Dutch, so the designer sees them all before taking contacts off the page.
+#[test]
+fn every_blocking_contact_is_named_in_one_reason() {
+    const NO: &str = "ew.fn.contact-no";
+    const CO: &str = "ew.fn.contact-co";
+    let (mut s, k) = drawn();
+    relay_part(
+        &mut s,
+        "RX-22",
+        &[
+            (NO, &["13", "14"]),
+            (NO, &["23", "24"]),
+            (NC, &["31", "32"]),
+            (NC, &["41", "42"]),
+        ],
+    );
+    relay_part(
+        &mut s,
+        "RX-21C",
+        &[
+            (NO, &["13", "14"]),
+            (NC, &["21", "22"]),
+            (CO, &["31", "32", "34"]),
+        ],
+    );
+    relay_part(&mut s, "RX-10", &[(NO, &["13", "14"])]);
+    choose(&mut s, k, "RX-22");
+    let fn_of = |s: &ew_api::Session, pin: &str| {
+        (functions(s, k).into_iter())
+            .find(|f| f.1.first().is_some_and(|p| p == pin))
+            .expect(pin)
+            .0
+    };
+    let no1 = fn_of(&s, "13");
+    let no2 = fn_of(&s, "23");
+    let nc1 = fn_of(&s, "31");
+    for (i, (sym, f)) in [
+        ("ew.iec.contact-no@qet10", no1),
+        ("ew.iec.contact-no@qet10", no2),
+        ("ew.iec.contact-nc@qet10", nc1),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let target = json!({"existing_function": {"function": f.to_string()}});
+        let x = 30 + (i as i64) * 30;
+        place(&mut s, sym, x, &target);
+        let to = lamp(&mut s, x + 15);
+        connect(&mut s, (f, 0), (to, 0));
+    }
+    let said = |number: &str, tag: &str| {
+        let m = offer(&s, k, number).misfit.expect("part does not fit");
+        let text = s.misfit_text(k.as_uuid(), &m.misfit);
+        ew_api::catalogue().text_or_english(&text, tag)
+    };
+    // Mixed blockers: NO 23-24 has no free NO, and NC 31-32 has pin 31 on a changeover contact.
+    assert_eq!(
+        said("RX-21C", "en-GB"),
+        "It cannot take -1K1:23-24 (no free contact of the same kind) and 31-32 (pin 31 is on a changeover contact), which are wired."
+    );
+    assert_eq!(
+        said("RX-21C", "nl-NL"),
+        "Het kan -1K1:23-24 (geen vrij contact van dezelfde soort) en 31-32 (aansluiting 31 zit op een wisselcontact), die bedraad zijn, niet overnemen."
+    );
+    // Two contacts both missing a free contact of their kind (NO 23-24 and NC 31-32 against RX-10).
+    assert_eq!(
+        said("RX-10", "en-GB"),
+        "It has no free contacts of the same kind for -1K1:23-24 and 31-32, which are wired."
+    );
+    assert_eq!(
+        said("RX-10", "nl-NL"),
+        "Het heeft geen vrije contacten van dezelfde soort voor -1K1:23-24 en 31-32, die bedraad zijn."
+    );
+}

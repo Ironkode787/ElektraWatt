@@ -1318,6 +1318,59 @@ impl Session {
                     contact(is)
                 )
             }
+            ew_derive::Misfit::Many(items) => {
+                let tag = ew_derive::short_tag(&q, Id::from_uuid(device));
+                let join = |args: Vec<crate::TextArg>| {
+                    crate::TextArg::List(ew_l10n::List::new(
+                        args,
+                        ew_derive::text!("part-fields-between"),
+                        ew_derive::text!("part-fields-and"),
+                    ))
+                };
+                if items
+                    .iter()
+                    .all(|m| matches!(m, ew_derive::ContactMisfit::Contact { .. }))
+                {
+                    let pins = items
+                        .iter()
+                        .filter_map(|m| match m {
+                            ew_derive::ContactMisfit::Contact { pins } => {
+                                Some(crate::TextArg::Plain(pins.clone()))
+                            }
+                            _ => None,
+                        })
+                        .collect();
+                    text!("misfit-contacts", tag, join(pins))
+                } else {
+                    let contact = |k: &ew_schema::ContactKind| match k {
+                        ew_schema::ContactKind::No => text!("misfit-kind-no"),
+                        ew_schema::ContactKind::Nc => text!("misfit-kind-nc"),
+                        _ => text!("misfit-kind-co"),
+                    };
+                    let parts = items
+                        .iter()
+                        .map(|m| {
+                            crate::TextArg::Text(match m {
+                                ew_derive::ContactMisfit::Contact { pins } => {
+                                    text!("misfit-item-contact", pins.clone())
+                                }
+                                ew_derive::ContactMisfit::PinOnOtherContact { pin, pins, on, .. } => {
+                                    text!(
+                                        "misfit-item-other-contact",
+                                        pins.clone(),
+                                        pin.clone(),
+                                        contact(on)
+                                    )
+                                }
+                                ew_derive::ContactMisfit::MissingPin { pin } => {
+                                    text!("misfit-item-pin", pin.clone())
+                                }
+                            })
+                        })
+                        .collect();
+                    text!("misfit-many", tag, join(parts))
+                }
+            }
             ew_derive::Misfit::ClampTooSmall {
                 pin,
                 takes,

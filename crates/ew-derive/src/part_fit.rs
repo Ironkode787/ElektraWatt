@@ -26,7 +26,53 @@ use crate::part_pins::{
 use crate::potentials::PotentialPartition;
 use crate::wire_props::WirePropsOf;
 
-/// Why a part does not fit a device: the first reason found, in this order.
+/// One wired contact or pin that stands in the way of a part ([`Misfit::Many`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum ContactMisfit {
+    /// The part has no free contact of the same kind for a wired contact of the device.
+    Contact {
+        /// The pins the contact prints (`21-22`).
+        pins: String,
+    },
+    /// The part has no pin of the designation `pin`, which the device has wired.
+    MissingPin {
+        /// The designation as the device prints it.
+        pin: String,
+    },
+    /// The part has the pin `pin` the device has wired, but on a contact of another kind than the wired one.
+    PinOnOtherContact {
+        /// The designation as the device prints it.
+        pin: String,
+        /// The pins the wired contact prints (`31-32`).
+        pins: String,
+        /// The kind of the wired contact.
+        is: ContactKind,
+        /// The kind of the part's contact that has the pin.
+        on: ContactKind,
+    },
+}
+
+impl ContactMisfit {
+    fn sort_key(&self) -> &str {
+        match self {
+            ContactMisfit::Contact { pins } | ContactMisfit::PinOnOtherContact { pins, .. } => pins,
+            ContactMisfit::MissingPin { pin } => pin,
+        }
+    }
+
+    fn into_misfit(self) -> Misfit {
+        match self {
+            ContactMisfit::Contact { pins } => Misfit::Contact { pins },
+            ContactMisfit::MissingPin { pin } => Misfit::MissingPin { pin },
+            ContactMisfit::PinOnOtherContact { pin, pins, is, on } => {
+                Misfit::PinOnOtherContact { pin, pins, is, on }
+            }
+        }
+    }
+}
+
+/// Why a part does not fit a device: the first reason found, in this order (with every blocking wired contact or pin
+/// collected into [`Misfit::Many`] when more than one stands in the way).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Misfit {
     /// A part of another kind: no template function the device's main function can become.
@@ -56,6 +102,8 @@ pub enum Misfit {
         /// The kind of the part's contact that has the pin.
         on: ContactKind,
     },
+    /// More than one wired contact or pin of the device stands in the way, in natural pin order.
+    Many(Vec<ContactMisfit>),
     /// The clamp `pin` takes `takes` (mm²); the wire `wire` on it is `csa`, compared by its area.
     ClampTooSmall {
         /// The clamp's designation.
@@ -344,7 +392,7 @@ fn missing(
     cp: &crate::Cp,
     part: &Part,
     def_of: &dyn Fn(&LibRef) -> Option<FnDef>,
-) -> Misfit {
+) -> ContactMisfit {
     let contact = |k: &ContactKind| matches!(k, ContactKind::No | ContactKind::Nc | ContactKind::Co);
     let key = natural_key(&cp.designation);
     let is = (q.functions().get(f))
@@ -361,7 +409,7 @@ fn missing(
         .collect();
     let pin = cp.designation.clone();
     match is {
-        Some(is) if !on.contains(&is) && !on.is_empty() => Misfit::PinOnOtherContact {
+        Some(is) if !on.contains(&is) && !on.is_empty() => ContactMisfit::PinOnOtherContact {
             pin,
             pins: cps
                 .iter()
@@ -371,7 +419,7 @@ fn missing(
             is,
             on: on[0].clone(),
         },
-        _ => Misfit::MissingPin { pin },
+        _ => ContactMisfit::MissingPin { pin },
     }
 }
 
@@ -446,12 +494,15 @@ pub fn use_fit(
         .collect();
     functions.sort();
     let (pieces, gone) = pieces_of(q, dev, group, &functions, part, def_of);
+    let mut blockers: Vec<ContactMisfit> = Vec::new();
+    let mut first_clamp: Option<Misfit> = None;
     for f in functions {
         let cps = q.get::<FunctionCps>(f);
         let wired = q.idx().connected_cps_of_function(f);
         if gone.contains(&f) && !wired.is_empty() {
             let pins: Vec<&str> = cps.iter().map(|c| c.designation.as_str()).collect();
-            return (Some(Misfit::Contact { pins: pins.join("-") }), false);
+            blockers.push(ContactMisfit::Contact { pins: pins.join("-") });
+            continue;
         }
         for (idx, mut conns) in wired {
             let Some(cp) = cps.iter().find(|c| c.idx == idx) else {
@@ -460,7 +511,10 @@ pub fn use_fit(
             let data = match judged(q, (f, cp), part, pieces.get(&f)) {
                 Judged::Pin(data) => data,
                 Judged::Unnamed => continue,
-                Judged::Missing => return (Some(missing(q, f, &cps, cp, part, def_of)), false),
+                Judged::Missing => {
+                    blockers.push(missing(q, f, &cps, cp, part, def_of));
+                    break;
+                }
             };
             if crate::lead::moulded_pin(part, data) {
                 continue;
@@ -469,6 +523,9 @@ pub fn use_fit(
                 no_size = true;
                 continue;
             };
+            if first_clamp.is_some() {
+                continue;
+            }
             let Some(p) = partition.potential_at(EndpointKey::Cp(f, idx)) else {
                 continue;
             };
@@ -486,19 +543,30 @@ pub fn use_fit(
                         continue;
                     };
                     if !Csa::area_in(csa, Some(min), Some(max)) {
-                        return (
-                            Some(Misfit::ClampTooSmall {
-                                pin: cp.designation.clone(),
-                                takes: (min, max),
-                                wire: *wire,
-                                csa: given,
-                            }),
-                            false,
-                        );
+                        first_clamp = Some(Misfit::ClampTooSmall {
+                            pin: cp.designation.clone(),
+                            takes: (min, max),
+                            wire: *wire,
+                            csa: given,
+                        });
+                        break;
                     }
+                }
+                if first_clamp.is_some() {
+                    break;
                 }
             }
         }
+    }
+    if blockers.len() == 1 {
+        return (Some(blockers.pop().unwrap().into_misfit()), false);
+    }
+    if blockers.len() > 1 {
+        blockers.sort_by_key(|a| natural_key(a.sort_key()));
+        return (Some(Misfit::Many(blockers)), false);
+    }
+    if let Some(clamp) = first_clamp {
+        return (Some(clamp), false);
     }
     (None, no_size)
 }

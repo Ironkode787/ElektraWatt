@@ -123,11 +123,7 @@ pub(crate) fn chooser(
     let pane = PANE_WIDTH.min(ui.available_width() * 0.4);
     let list_width = ui.available_width() - pane - t.space_4;
     let height = crate::dialog::grown(t.size_row * 10.0, PART_LIST_SHARE, ctx.content_rect().height());
-    let columns = if ctx.content_rect().width() >= crate::parts_place::WIDE {
-        Columns::for_rows(ui, list_width, &t, c, n)
-    } else {
-        Columns::of(list_width, &t)
-    };
+    let columns = Columns::for_rows(ui, list_width, &t, c, n);
     let mut picked: Option<usize> = None;
     ui.horizontal_top(|ui| {
         ui.allocate_ui_with_layout(
@@ -407,11 +403,14 @@ pub(crate) fn elide_to(text: &str, room: f32, measure: impl Fn(&str) -> f32) -> 
 struct Columns {
     /// The left edge of each column: number, maker, description, data, width's right edge, lives.
     x: [f32; 6],
+    /// The left edge of the Width column, where Data ends.
+    width_left: f32,
     /// The list's width.
     width: f32,
 }
 
 impl Columns {
+    #[cfg(test)]
     fn of(width: f32, t: &theme::Tokens) -> Columns {
         let star = t.space_5;
         let (number, maker, data, wide, lives) = (150.0, 90.0, 80.0, 70.0, 120.0);
@@ -420,15 +419,17 @@ impl Columns {
         let m = n + number;
         let d = m + maker;
         let a = d + description;
-        let w = a + data + wide - t.space_3;
-        let l = a + data + wide;
+        let wl = a + data;
+        let w = wl + wide - t.space_3;
+        let l = wl + wide;
         Columns {
             x: [n, m, d, a, w, l],
+            width_left: wl,
             width,
         }
     }
 
-    /// At wide windows, columns that would cut their cells take spare room from Description.
+    /// Columns that would cut their cells take spare room from Description.
     fn fitted(width: f32, t: &theme::Tokens, want: [f32; 6]) -> Columns {
         let star = t.space_5;
         let mut w = [150.0_f32, 90.0, 0.0, 80.0, 70.0, 120.0];
@@ -450,10 +451,12 @@ impl Columns {
         let m = n + w[0];
         let d = m + w[1];
         let a = d + w[2];
-        let wr = a + w[3] + w[4] - t.space_3;
-        let l = a + w[3] + w[4];
+        let wl = a + w[3];
+        let wr = wl + w[4] - t.space_3;
+        let l = wl + w[4];
         Columns {
             x: [n, m, d, a, wr, l],
+            width_left: wl,
             width,
         }
     }
@@ -646,19 +649,19 @@ fn offer_row(
     let y = rect.top() + line / 2.0;
     let mut cut = false;
     for (k, (text, font, colour)) in cells.iter().enumerate() {
-        let right = match k {
-            4 => columns.x[4],
-            5 => columns.width,
-            _ => columns.x[k + 1],
-        } - t.space_2;
-        let start = if k == 4 { columns.x[3] } else { columns.x[k] };
+        let (start, right) = match k {
+            3 => (columns.x[3], columns.width_left - t.space_2),
+            4 => (columns.width_left, columns.x[4]),
+            5 => (columns.x[5], columns.width - t.space_2),
+            _ => (columns.x[k], columns.x[k + 1] - t.space_2),
+        };
         let measure = |s: &str| {
             ui.painter()
                 .layout_no_wrap(s.to_owned(), (*font).clone(), theme::NONE)
                 .size()
                 .x
         };
-        let shown = elide_to(text, right - start, measure);
+        let shown = elide_to(text, (right - start).max(0.0), measure);
         cut |= shown != *text;
         let (x, align) = if k == 4 {
             (left + columns.x[4], egui::Align2::RIGHT_CENTER)
@@ -953,5 +956,110 @@ mod elide_tests {
             lives_w >= lives_need,
             "expected lives column >= {lives_need}, got {lives_w}"
         );
+    }
+
+    #[test]
+    fn data_and_width_columns_do_not_overlap() {
+        use ew_viewmodel::ew_api::{Fit, OfferView, PartOffer, PartOfferQuery, PartPick, PartTarget};
+        use ew_viewmodel::shell::part_chooser::PartChooser;
+        let t = crate::theme::tokens(crate::theme::Theme::Light, crate::theme::Density::Comfortable);
+        let offer = PartOffer {
+            pick: PartPick::Held(ew_viewmodel::ew_api::output::Uuid::nil()),
+            part_number: "RX-22".to_owned(),
+            manufacturer: "Example Relays".to_owned(),
+            description: "Relay 24 V DC, 2 NO + 2 NC".to_owned(),
+            kind: "device".to_owned(),
+            data: "24 V, 1.2 W, 6 A, 24 V".to_owned(),
+            width: "22.5 mm".to_owned(),
+            fit: Fit::SameFnDef,
+            held: true,
+            library: None,
+            item: None,
+            version: "0.1.0".to_owned(),
+            status: "released".to_owned(),
+            successor: None,
+            favourite: false,
+            recent: false,
+            stands: true,
+            misfit: None,
+            clamps_unsized: false,
+            unsaid: false,
+        };
+        let chooser = PartChooser {
+            target: PartTarget::Devices {
+                devices: Vec::new(),
+                mode: ew_viewmodel::ew_api::AssignMode::Own,
+            },
+            target_text: "-101K1".to_owned(),
+            tag: Some("-101K1".to_owned()),
+            query: PartOfferQuery {
+                view: OfferView::All,
+                ..PartOfferQuery::default()
+            },
+            offers: vec![offer],
+            misfits: vec![None],
+            cursor: None,
+            naming: false,
+            unplace: false,
+            take_off: std::collections::BTreeMap::new(),
+            replacing: None,
+            another: true,
+            standing: 1,
+            in_use: None,
+            in_use_changes: false,
+            in_use_asked: None,
+            notes: vec![None],
+        };
+        // Both narrow fixed columns (Columns::of) and row-fitted columns (Columns::for_rows) keep Data and Width apart.
+        for fitted in [false, true] {
+            let space_2 = t.space_2;
+            let t = t.clone();
+            let chooser = chooser.clone();
+            let list_w = 820.0_f32;
+            let mut ready = false;
+            let mut h = egui_kittest::Harness::builder()
+                .with_size(egui::vec2(list_w + 40.0, 120.0))
+                .build_ui(move |ui| {
+                    if !ready {
+                        crate::fonts::install(ui.ctx());
+                        crate::theme::install(ui.ctx(), &t);
+                        ready = true;
+                        return;
+                    }
+                    let cols = if fitted {
+                        super::Columns::for_rows(ui, list_w, &t, &chooser, 1)
+                    } else {
+                        super::Columns::of(list_w, &t)
+                    };
+                    let mut events = Vec::new();
+                    let _ =
+                        super::offer_row(ui, (&chooser, 0, &chooser.offers[0]), false, &cols, &mut events);
+                });
+            h.run();
+            let texts: Vec<(String, egui::Rect)> = h
+                .output()
+                .shapes
+                .iter()
+                .filter_map(|c| match &c.shape {
+                    egui::epaint::Shape::Text(ts) => Some((
+                        ts.galley.text().to_owned(),
+                        egui::Rect::from_min_size(ts.pos, ts.galley.size()),
+                    )),
+                    _ => None,
+                })
+                .collect();
+            let (_, data_rect) = texts
+                .iter()
+                .find(|(s, _)| s.starts_with("24 V"))
+                .unwrap_or_else(|| panic!("Data cell painted (fitted={fitted}): {texts:?}"));
+            let (_, width_rect) = texts
+                .iter()
+                .find(|(s, _)| s == "22.5 mm")
+                .unwrap_or_else(|| panic!("Width cell painted (fitted={fitted}): {texts:?}"));
+            assert!(
+                data_rect.right() <= width_rect.left() - space_2 + 0.5,
+                "Data ({data_rect:?}) overlaps Width ({width_rect:?}) when fitted={fitted}"
+            );
+        }
     }
 }
