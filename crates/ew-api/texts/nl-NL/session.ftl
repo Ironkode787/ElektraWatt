@@ -1640,6 +1640,8 @@ props-strip-others = { $count ->
 props-strip-no-accessories = geen toebehoren
 # The text styles' row of Project properties: the link to the dialog that edits them.
 action-text-styles-link = Tekststijlen…
+# The revision label row of Project properties: the link to Title block fields…, where the open revision's label is edited.
+action-title-block-link = Titelblokvelden…
 # The link in a junction's Wiring and Sequence rows: the dialog that edits them.
 action-junction-link = Volgorde van aftakking…
 refusal-cp-missing = Dat aansluitpunt bestaat niet meer.
@@ -1688,6 +1690,7 @@ where-edited-safety-data = Veiligheidsgegevens…, op de rij van de module in de
 where-edited-plc-import = Uit PLC-software importeren… (PLC)
 where-edited-new-station = Nieuw station… (PLC)
 where-edited-title-block = Titelblokvelden… (Pagina)
+where-edited-revision-label = Titelblokvelden… (Pagina) voor het label van de open revisie; de notatie kan hier nog niet worden ingesteld
 where-edited-own-fields = de rijen van de eigen velden, en Nieuw eigen veld…
 where-edited-tech-data = de rijen van de technische gegevens van het apparaat
 where-edited-strip-editor = Klemmenstrookeditor (Bewerken)

@@ -581,6 +581,20 @@ fn sets_edited_elsewhere(built: &mut Vec<Built>) {
                 label: text!("action-text-styles-link"),
                 actions: vec![("text_styles.open", Value::Null)],
             });
+        } else if b.row.path == "settings.revision_label" {
+            // The open revision's label is edited in Title block fields… (Page); the label format itself is not
+            // settable yet (`SETTABLE_SETTINGS` leaves it out).
+            b.row.link = Some(super::RowLink {
+                label: text!("action-title-block-link"),
+                actions: vec![("page.title_block", Value::Null)],
+            });
+            b.row.route = EditRoute::ReadOnly(FieldReadOnly::Command {
+                command: "page.title_block".to_owned(),
+                action: Some(text!("where-edited-revision-label")),
+            });
+            b.row
+                .actions
+                .retain(|a| !matches!(a, RowAction::Edit | RowAction::Clear));
         }
     }
 }

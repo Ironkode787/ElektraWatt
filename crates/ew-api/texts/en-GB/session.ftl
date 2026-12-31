@@ -1676,6 +1676,8 @@ props-strip-others = { $count ->
 props-strip-no-accessories = no accessories
 # The text styles' row of Project properties: the link to the dialog that edits them.
 action-text-styles-link = Text styles…
+# The revision label row of Project properties: the link to Title block fields…, where the open revision's label is edited.
+action-title-block-link = Title block fields…
 # The link in a junction's Wiring and Sequence rows: the dialog that edits them.
 action-junction-link = Junction sequence…
 refusal-cp-missing = That connection point no longer exists.
@@ -1724,6 +1726,7 @@ where-edited-safety-data = Safety data…, on the module's row in the PLC naviga
 where-edited-plc-import = Import from PLC software… (PLC)
 where-edited-new-station = New station… (PLC)
 where-edited-title-block = Title block fields… (Page)
+where-edited-revision-label = Title block fields… (Page) for the open revision's label; the format cannot be set here yet
 where-edited-own-fields = the rows of your custom fields, and New custom field…
 where-edited-tech-data = the rows of the device's technical data
 where-edited-strip-editor = Strip editor (Edit)

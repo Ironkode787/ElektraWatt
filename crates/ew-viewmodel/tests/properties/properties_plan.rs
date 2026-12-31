@@ -701,6 +701,47 @@ fn the_sets_edited_elsewhere_say_where_and_their_links_answer_the_keyboard() {
     s.shutdown();
 }
 
+/// Q2-5: Project properties ▸ Revision label is the format (not settable yet), not the open revision's label; its
+/// reason names Title block fields… (Page) instead of claiming the value is set automatically, and following its link
+/// opens Title block fields….
+#[test]
+fn project_revision_label_row_points_to_title_block_fields() {
+    use ew_viewmodel::properties::{RowAction, RowMenuItem, find_row, menu_label, refusal_text};
+    let tmp = Tmp::new("plan-revision-label");
+    let mut s = tmp.sample_in(Mode::Gui, true, "911");
+    done(&mut s, "props.project", json!({}));
+    let key = "project/settings.revision_label";
+    let sheet = s.property_grid().sheet().expect("a sheet");
+    let (section, row) = find_row(sheet, key).expect("the row");
+    assert!(
+        !row.actions
+            .iter()
+            .any(|a| matches!(a, RowAction::Edit | RowAction::Clear)),
+        "{key}: {:?}",
+        row.actions
+    );
+    let refusal = refusal_text(sheet, section, row).expect("read-only");
+    assert!(refusal.contains("Title block fields…"), "{refusal}");
+    assert!(!refusal.contains("set automatically"), "{refusal}");
+    let entries = s.row_menu(key);
+    let link = entries
+        .iter()
+        .copied()
+        .find(|m| matches!(m, RowMenuItem::Link { .. }))
+        .expect("the link in the row's menu");
+    assert_eq!(menu_label(link), "Title block fields…");
+    done(&mut s, "props.follow", json!({"row": key}));
+    assert!(
+        matches!(
+            s.dialog(),
+            Some(ew_viewmodel::shell::Dialog::Form(f)) if f.action == "page.title_block"
+        ),
+        "{:?}",
+        s.dialog().is_some()
+    );
+    s.shutdown();
+}
+
 /// A closed topic says what it shows: On page a symbol's own cell (-102Q1's contact on 102-D5, though the device's main
 /// location is its coil's 102-E4) and a device's main location where no symbol is picked; Connection points the pins
 /// by the names they print, not their function's kind; a topic whose summary rows are all empty (the sample's Supply)
