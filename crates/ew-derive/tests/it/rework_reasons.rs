@@ -156,13 +156,64 @@ fn a_partner_moved_off_the_clamp_says_so() {
         reasons(&items, W1, ReworkAction::RemakeEnd),
         vec![ReworkReason::PartnerLeft {
             at: at.clone(),
-            partner: moved.clone()
+            partner: moved.clone(),
+            was: None,
         }]
     );
     assert_eq!(
         reasons(&items, W3, ReworkAction::RemakeEnd),
-        vec![ReworkReason::ClampLeft { at, wire: moved }]
+        vec![ReworkReason::ClampLeft {
+            at,
+            wire: moved,
+            was: None,
+        }]
     );
+}
+
+/// A twin-ferrule partner deleted and drawn to another clamp takes a new number (1.9, matched by `same_wire` to the
+/// release's 1.2), while 1.2 now belongs to another wire: the reason and the Change cell name it by the number on the
+/// current papers with the old one beside it ("1.9 (was 1.2)"), never by the old number alone.
+#[test]
+fn a_renumbered_partner_that_left_the_clamp_names_its_current_number_and_the_old_one() {
+    let base = release();
+    let mut now = devices();
+    wire(&mut now, W1, K1, K1 + 1, json!({}));
+    // Drawn anew to -K5 (same end -K3 kept -> `same_wire` pairs old W2=1.2 with new 0x2009=1.9).
+    wire(&mut now, 0x2009, K1 + 4, K1 + 2, json!({}));
+    wire(&mut now, W3, K1, K1 + 3, json!({}));
+    // Another unrelated wire (distinct ID) now carries the old number 1.2.
+    now.push(json!({
+        "$k": "connection", "id": uid(0x2012), "page": uid(P1),
+        "a": {"cp": [uid(K1 + 3), 0]}, "b": {"cp": [uid(K1 + 4), 0]}, "overrides": {"csa": "1.5"},
+        "number": {"assigned": {"counter": 2}},
+    }));
+    let (items, _, qa) = work(&base, &now);
+    let cat = ew_derive::catalogue();
+    let en: LangTag = "en-GB".parse().unwrap();
+    let nl: LangTag = "nl-NL".parse().unwrap();
+    let names = ew_derive::short_names(&qa);
+    let w1 = items
+        .iter()
+        .find(|i| {
+            i.action == ReworkAction::RemakeEnd
+                && matches!(&i.subject, ReworkSubject::Wire(r) if r.wire.id == id(W1))
+        })
+        .expect("W1 Re-make end");
+    let w3 = items
+        .iter()
+        .find(|i| {
+            i.action == ReworkAction::RemakeEnd
+                && matches!(&i.subject, ReworkSubject::Wire(r) if r.wire.id == id(W3))
+        })
+        .expect("W3 Re-make end");
+    for lang in [&en, &nl] {
+        let w1_reason = cat.text_for(&ew_derive::text::rework_reasons(&qa, &w1.reasons, &names), Some(lang));
+        let w1_change = cat.text_for(&rework_changes(&w1.changes), Some(lang));
+        let w3_reason = cat.text_for(&ew_derive::text::rework_reasons(&qa, &w3.reasons, &names), Some(lang));
+        assert!(w1_reason.contains("1.9 (was 1.2)"), "{lang}: {w1_reason}");
+        assert!(w1_change.contains("1.9 (was 1.2)"), "{lang}: {w1_change}");
+        assert!(w3_reason.contains("1.9 (was 1.2)"), "{lang}: {w3_reason}");
+    }
 }
 
 /// 0x2002 made 2.5 mm²: 0x2001's partner changed size, and 0x2003, its new partner, was freed by that.
@@ -180,12 +231,17 @@ fn a_partner_of_another_size_says_so() {
         reasons(&items, W1, ReworkAction::RemakeEnd),
         vec![ReworkReason::PartnerResized {
             at: at.clone(),
-            partner: resized.clone()
+            partner: resized.clone(),
+            was: None,
         }]
     );
     assert_eq!(
         reasons(&items, W3, ReworkAction::RemakeEnd),
-        vec![ReworkReason::ClampResized { at, wire: resized }]
+        vec![ReworkReason::ClampResized {
+            at,
+            wire: resized,
+            was: None,
+        }]
     );
 }
 

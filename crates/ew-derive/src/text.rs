@@ -662,15 +662,27 @@ pub fn rework_action(action: ReworkAction) -> Text {
     }
 }
 
+/// A wire number with its release number beside it where the two differ ("102.50 (was 102.40)").
+fn partner_arg(now: &str, was: Option<&str>) -> TextArg {
+    match was {
+        Some(old) => text!("rework-wire-was", now.to_owned(), old.to_owned()).into(),
+        None => now.to_owned().into(),
+    }
+}
+
 /// An end as the rework list names how it is made ("ferrule 0.75, grey collar", "twin 0.75, grey collar · 104.6"); "—"
 /// for none.
 fn end_made(e: &crate::rework::EndMade) -> TextArg {
-    end_treatment(
+    let partner = e
+        .partner
+        .as_deref()
+        .map(|now| partner_arg(now, e.partner_was.as_deref()));
+    end_treatment_with_partner(
         &e.treatment,
         e.wire.as_ref(),
         e.colour.as_ref(),
         e.stud.as_deref(),
-        e.partner.as_deref(),
+        partner,
     )
     .map_or_else(|| "—".into(), TextArg::from)
 }
@@ -983,28 +995,55 @@ pub fn rework_reason(now: &crate::Q, reason: &crate::ReworkReason, name: &crate:
         ReworkReason::PartnerPulled { at, partner } => {
             text!("rework-reason-partner-pulled", partner.clone(), at.clone())
         }
-        ReworkReason::PartnerResized { at, partner } => {
-            text!("rework-reason-partner-resized", partner.clone(), at.clone())
+        ReworkReason::PartnerResized { at, partner, was } => {
+            text!(
+                "rework-reason-partner-resized",
+                partner_arg(partner, was.as_deref()),
+                at.clone()
+            )
         }
-        ReworkReason::PartnerLeft { at, partner } => {
-            text!("rework-reason-partner-left", partner.clone(), at.clone())
+        ReworkReason::PartnerLeft { at, partner, was } => {
+            text!(
+                "rework-reason-partner-left",
+                partner_arg(partner, was.as_deref()),
+                at.clone()
+            )
         }
         ReworkReason::SiteApart {
             at,
             partner,
+            was,
             partner_on_site: true,
-        } => text!("rework-reason-site-apart-partner", partner.clone(), at.clone()),
-        ReworkReason::SiteApart { at, partner, .. } => {
-            text!("rework-reason-site-apart-own", partner.clone(), at.clone())
+        } => text!(
+            "rework-reason-site-apart-partner",
+            partner_arg(partner, was.as_deref()),
+            at.clone()
+        ),
+        ReworkReason::SiteApart { at, partner, was, .. } => {
+            text!(
+                "rework-reason-site-apart-own",
+                partner_arg(partner, was.as_deref()),
+                at.clone()
+            )
         }
         ReworkReason::Joined { at, wire } => text!("rework-reason-joined", wire.clone(), at.clone()),
         ReworkReason::ClampPulled { at, wire } => {
             text!("rework-reason-clamp-pulled", wire.clone(), at.clone())
         }
-        ReworkReason::ClampResized { at, wire } => {
-            text!("rework-reason-clamp-resized", wire.clone(), at.clone())
+        ReworkReason::ClampResized { at, wire, was } => {
+            text!(
+                "rework-reason-clamp-resized",
+                partner_arg(wire, was.as_deref()),
+                at.clone()
+            )
         }
-        ReworkReason::ClampLeft { at, wire } => text!("rework-reason-clamp-left", wire.clone(), at.clone()),
+        ReworkReason::ClampLeft { at, wire, was } => {
+            text!(
+                "rework-reason-clamp-left",
+                partner_arg(wire, was.as_deref()),
+                at.clone()
+            )
+        }
         ReworkReason::ClampPart(at) => text!("rework-reason-clamp-part", at.clone()),
         ReworkReason::Setting(setting) => {
             use crate::WorkshopSetting;
@@ -2300,6 +2339,16 @@ pub fn end_treatment(
     stud: Option<&str>,
     partner: Option<&str>,
 ) -> Option<Text> {
+    end_treatment_with_partner(t, wire, colour, stud, partner.map(|p| TextArg::from(p.to_owned())))
+}
+
+fn end_treatment_with_partner(
+    t: &EndTreatment,
+    wire: Option<&Csa>,
+    colour: Option<&ColourSpec>,
+    stud: Option<&str>,
+    partner: Option<TextArg>,
+) -> Option<Text> {
     let gauge = wire.and_then(|c| csa_gauge(c).zip(c.area_mm2()));
     let sized = |d: Dec3| match &gauge {
         Some((g, area)) if *area == d => gauge_text(g, d, &|d| d.to_string()),
@@ -2323,7 +2372,7 @@ pub fn end_treatment(
             Some(s) => text!("treatment-ferrule-size", s),
         },
         EndTreatment::TwinFerrule { csa, .. } => match partner {
-            Some(p) => text!("treatment-twin", size_or_none(csa), p.to_owned()),
+            Some(p) => text!("treatment-twin", size_or_none(csa), p),
             None => text!("treatment-twin-alone", size_or_none(csa)),
         },
         EndTreatment::RingLug => match stud {

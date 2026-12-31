@@ -564,7 +564,7 @@ pub enum ReworkChange {
 }
 
 /// An end as a Re-make end change prints it: its treatment, the size of its wire, the colour and stud of its part, the
-/// twin partner's number.
+/// twin partner's number (with its number in the release where that differs).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct EndMade {
     /// The treatment.
@@ -578,6 +578,8 @@ pub struct EndMade {
     pub stud: Option<String>,
     /// The number of a twin ferrule's partner wire.
     pub partner: Option<String>,
+    /// The partner wire's number in the release when it differs from `partner`.
+    pub partner_was: Option<String>,
 }
 
 /// What a row of the rework list is about.
@@ -650,23 +652,29 @@ pub enum ReworkReason {
     PartnerResized {
         /// The clamp.
         at: String,
-        /// The partner's number.
+        /// The partner's current number.
         partner: String,
+        /// Its number in the release when that differs from `partner`.
+        was: Option<String>,
     },
     /// The twin ferrule's partner no longer lands on the clamp.
     PartnerLeft {
         /// The clamp.
         at: String,
-        /// The partner's number.
+        /// The partner's current number.
         partner: String,
+        /// Its number in the release when that differs from `partner`.
+        was: Option<String>,
     },
     /// The twin ferrule's partner on the clamp `at` lands there still, and one of the two is made on site, the other in
     /// the shop: a twin is never made of the two (doc 13 §4.3 rule 3).
     SiteApart {
         /// The clamp.
         at: String,
-        /// The partner's number.
+        /// The partner's current number.
         partner: String,
+        /// Its number in the release when that differs from `partner`.
+        was: Option<String>,
         /// The partner is the one made on site (else this wire is).
         partner_on_site: bool,
     },
@@ -688,15 +696,19 @@ pub enum ReworkReason {
     ClampLeft {
         /// The clamp.
         at: String,
-        /// That wire's number.
+        /// That wire's current number.
         wire: String,
+        /// Its number in the release when that differs from `wire`.
+        was: Option<String>,
     },
     /// The release's twin partner of the end's new partner on the clamp `at` changed its size.
     ClampResized {
         /// The clamp.
         at: String,
-        /// That wire's number.
+        /// That wire's current number.
         wire: String,
+        /// Its number in the release when that differs from `wire`.
+        was: Option<String>,
     },
     /// The part of the clamp `at` says other things of its clamp.
     ClampPart(String),
@@ -1988,7 +2000,7 @@ fn changes(s: &Pair, b: &WireRecord, a: &WireRecord) -> (Vec<ReworkChange>, Vec<
         if !same_made(eb, ea) {
             out.push(ReworkChange::RemakeEnd(
                 end_label(now, a, end_a, s.now.name),
-                made(base, s.base.numbers, eb, size(b)),
+                made_before(s, eb, size(b)),
                 made(now, s.now.numbers, ea, size(a)),
             ));
         }
@@ -2015,20 +2027,44 @@ fn changes(s: &Pair, b: &WireRecord, a: &WireRecord) -> (Vec<ReworkChange>, Vec<
 
 /// An end of a wire of size `wire` as a Re-make end change prints it, the twin partner by its number in `numbers`.
 fn made(q: &Q, numbers: &Numbers, e: &EndRecord, wire: Option<Csa>) -> EndMade {
-    let ferrule = e
-        .part
-        .and_then(|p| q.parts().get(p))
-        .and_then(|c| c.item.sections.ferrule.clone());
     let partner = match e.treatment {
         EndTreatment::TwinFerrule { partner: Some(p), .. } => numbers.get(&p).cloned().flatten(),
         _ => None,
     };
+    made_with_partner(q, e, wire, partner, None)
+}
+
+/// The release's end as a Re-make end change prints it: when its twin partner is still in `now` under another number,
+/// names its current number with the old one beside it ([`Pair::partner_number`]).
+fn made_before(s: &Pair, e: &EndRecord, wire: Option<Csa>) -> EndMade {
+    let (partner, partner_was) = match e.treatment {
+        EndTreatment::TwinFerrule { partner: Some(p), .. } => match s.partner_number(p) {
+            Some((now, was)) => (Some(now), was),
+            None => (None, None),
+        },
+        _ => (None, None),
+    };
+    made_with_partner(s.base.q, e, wire, partner, partner_was)
+}
+
+fn made_with_partner(
+    q: &Q,
+    e: &EndRecord,
+    wire: Option<Csa>,
+    partner: Option<String>,
+    partner_was: Option<String>,
+) -> EndMade {
+    let ferrule = e
+        .part
+        .and_then(|p| q.parts().get(p))
+        .and_then(|c| c.item.sections.ferrule.clone());
     EndMade {
         treatment: e.treatment,
         wire,
         colour: ferrule.as_ref().and_then(|f| f.colour.clone()),
         stud: ferrule.and_then(|f| f.stud).map(|s| s.as_str().to_owned()),
         partner,
+        partner_was,
     }
 }
 
@@ -2072,6 +2108,22 @@ struct Pair<'a> {
     ids: Ids,
     /// The same connection point in both states.
     points: &'a Points,
+}
+
+impl Pair<'_> {
+    /// How a wire `p_base` of the release is named to the fitter: if it is still in `now` (under `ids.now_of`), its
+    /// number on the current papers with its release number beside it where they differ; if it is pulled, its release
+    /// number alone.
+    fn partner_number(&self, p_base: Id<Connection>) -> Option<(String, Option<String>)> {
+        let was = self.base.number(p_base);
+        let p_now = self.ids.now_of(p_base);
+        if self.now.by_id.contains_key(&p_now)
+            && let Some(is) = self.now.number(p_now)
+        {
+            return Some((is.clone(), was.filter(|w| w != &is)));
+        }
+        was.map(|w| (w, None))
+    }
 }
 
 /// Why a kept wire, `b` in the release and `a` now, has the changes `changes` where nobody changed it by name (doc 13
@@ -2145,16 +2197,16 @@ fn reasons(s: &Pair, b: &WireRecord, a: &WireRecord, changes: &[ReworkChange]) -
         let (pb, pa) = (partner_at(b, base_cp), partner_at(a, cp));
         // The release's partner: pulled, moved off, of another size, or made on the other side of shop and site.
         if let Some(p) = pb.filter(|p| Some(s.ids.now_of(*p)) != pa)
-            && let Some(partner) = s.base.number(p)
+            && let Some((partner, was)) = s.partner_number(p)
         {
             let at = at.clone();
             let before = s.base.by_id.get(&p);
             let p_now = s.ids.now_of(p);
             out.extend(match s.now.by_id.get(&p_now) {
                 None => Some(ReworkReason::PartnerPulled { at, partner }),
-                Some(_) if !s.now.lands(p_now, cp) => Some(ReworkReason::PartnerLeft { at, partner }),
+                Some(_) if !s.now.lands(p_now, cp) => Some(ReworkReason::PartnerLeft { at, partner, was }),
                 Some(r) if before.map(|x| size(x)) != Some(size(r)) => {
-                    Some(ReworkReason::PartnerResized { at, partner })
+                    Some(ReworkReason::PartnerResized { at, partner, was })
                 }
                 Some(r)
                     if r.flags.field != a.flags.field
@@ -2163,6 +2215,7 @@ fn reasons(s: &Pair, b: &WireRecord, a: &WireRecord, changes: &[ReworkChange]) -
                     Some(ReworkReason::SiteApart {
                         at,
                         partner,
+                        was,
                         partner_on_site: r.flags.field,
                     })
                 }
@@ -2178,22 +2231,26 @@ fn reasons(s: &Pair, b: &WireRecord, a: &WireRecord, changes: &[ReworkChange]) -
             if !s.base.lands(p_base, base_cp) {
                 out.push(ReworkReason::Joined { at: at.clone(), wire });
             } else if before.map(|x| size(x)) != s.now.by_id.get(&p).map(|r| size(r)) {
+                let was = s.base.number(p_base).filter(|w| w != &wire);
                 out.push(ReworkReason::PartnerResized {
                     at: at.clone(),
                     partner: wire,
+                    was,
                 });
             } else if let Some(freed) = before
                 .and_then(|x| partner_at(x, base_cp))
                 .filter(|o| *o != b.wire.id)
-                && let Some(wire) = s.base.number(freed)
+                && let Some((wire, was)) = s.partner_number(freed)
             {
                 let at = at.clone();
                 let freed_now = s.ids.now_of(freed);
                 match s.now.by_id.get(&freed_now) {
                     None => out.push(ReworkReason::ClampPulled { at, wire }),
-                    Some(_) if !s.now.lands(freed_now, cp) => out.push(ReworkReason::ClampLeft { at, wire }),
+                    Some(_) if !s.now.lands(freed_now, cp) => {
+                        out.push(ReworkReason::ClampLeft { at, wire, was });
+                    }
                     Some(r) if s.base.by_id.get(&freed).map(|x| size(x)) != Some(size(r)) => {
-                        out.push(ReworkReason::ClampResized { at, wire });
+                        out.push(ReworkReason::ClampResized { at, wire, was });
                     }
                     Some(_) => {}
                 }

@@ -450,6 +450,7 @@ rework-setting-termination = Termination
 rework-setting-termination-at = Termination at { $p0 }
 rework-setting-on = on
 rework-setting-off = off
+rework-wire-was = { $p0 } (was { $p1 })
 rework-reason-partner-pulled = { $p0 } at { $p1 }, in the same twin ferrule, is pulled
 rework-reason-partner-resized = { $p0 } at { $p1 }, in the same twin ferrule, changed size
 rework-reason-partner-left = { $p0 }, in the same twin ferrule, is no longer connected to { $p1 }

@@ -444,6 +444,7 @@ rework-setting-termination = Afsluitweerstand
 rework-setting-termination-at = Afsluitweerstand op { $p0 }
 rework-setting-on = aan
 rework-setting-off = uit
+rework-wire-was = { $p0 } (was { $p1 })
 rework-reason-partner-pulled = { $p0 } op { $p1 }, in dezelfde twin-adereindhuls, is uitgetrokken
 rework-reason-partner-resized = { $p0 } op { $p1 }, in dezelfde twin-adereindhuls, heeft een andere doorsnede
 rework-reason-partner-left = { $p0 }, in dezelfde twin-adereindhuls, is niet meer aangesloten op { $p1 }
