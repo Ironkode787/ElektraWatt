@@ -53,8 +53,12 @@ pub struct Rework {
     pub counts: Vec<(ReworkAction, usize)>,
     /// The rows that are a thing to do.
     pub rows: usize,
-    /// The markers the Re-mark rows write anew: a wire or a tube has one at each end.
+    /// The markers the rework list writes anew on kept wires and tubes (from Re-mark rows as well as Move end,
+    /// Re-make end and Check length rows above): a wire or a tube has one at each end.
     pub markers: usize,
+    /// The labels to print for new, replaced or moved things whose rows stand in steps 1 to 4 (so they have no row of
+    /// their own in step 5), counted as [`Session::label_files`] counts them.
+    pub other_labels: usize,
     /// What the list does not compare, and what it leaves out because it is no work (doc 13 §3.5): said beside a list
     /// without rows too.
     pub not_listed: crate::Text,
@@ -62,12 +66,24 @@ pub struct Rework {
 
 impl Rework {
     /// The work counted by the steps of the order of work: each step with its number and name ("1. Drill and mount"),
-    /// one without work too, and its pieces of work by action.
+    /// one without work too, and its pieces of work by action. Step 5 includes every changed marker from rows above
+    /// (`markers`), even when no standalone Re-mark row exists.
     pub fn by_step(&self) -> Vec<(crate::Text, Vec<(ReworkAction, usize)>)> {
         (ew_derive::ReworkStep::ALL.into_iter())
             .map(|step| {
-                let of = self.counts.iter().filter(|(a, _)| a.step() == step);
-                (ew_derive::text::rework_step_numbered(step), of.copied().collect())
+                let mut of: Vec<(ReworkAction, usize)> = self
+                    .counts
+                    .iter()
+                    .filter(|(a, _)| a.step() == step)
+                    .copied()
+                    .collect();
+                if step == ew_derive::ReworkStep::Mark && self.markers > 0 {
+                    match of.iter_mut().find(|(a, _)| *a == ReworkAction::Remark) {
+                        Some((_, n)) => *n = self.markers,
+                        None => of.insert(0, (ReworkAction::Remark, self.markers)),
+                    }
+                }
+                (ew_derive::text::rework_step_numbered(step), of)
             })
             .collect()
     }
@@ -275,16 +291,24 @@ impl Session {
             );
             ew_reports::kinds::rework_rows(then, now, &items)
         });
+        let markers = (items.iter())
+            .filter(|i| {
+                !matches!(
+                    i.action,
+                    ReworkAction::Replace | ReworkAction::ChangeCore | ReworkAction::ReplaceTube
+                )
+            })
+            .map(|i| i.remarked.len())
+            .sum();
+        let other_labels = crate::labels::other_label_count(&now, &items);
         Ok(Rework {
             set: ew_reports::kinds::rework_rows(&then, &now, &items),
             program,
             counts,
             rows: items.len(),
             not_listed: ew_derive::text::rework_not_listed(&then, &now),
-            markers: (items.iter())
-                .filter(|i| i.action == ReworkAction::Remark)
-                .map(|i| i.remarked.len())
-                .sum(),
+            markers,
+            other_labels,
         })
     }
 

@@ -204,6 +204,20 @@ fn why_of(q: &ew_derive::Q, items: &[ReworkItem], l: &LabelRecord) -> Option<Lab
     why.min()
 }
 
+/// How many labels to print come from rows in steps 1 to 4 (added, mounted, replaced or moved items that have no row
+/// of their own in step 5), counted as [`Session::label_files`] counts them (`why_of`): `New` and `Replaced` by their
+/// `copies`, `Moved` as 1, `Text` (already counted in step 5) excluded.
+pub(crate) fn other_label_count(q: &ew_derive::Q, items: &[ReworkItem]) -> usize {
+    q.get::<ew_derive::LabelRows>(())
+        .iter()
+        .filter_map(|l| match why_of(q, items, l)? {
+            LabelWhy::New | LabelWhy::Replaced => Some(usize::from(l.copies)),
+            LabelWhy::Moved => Some(1),
+            LabelWhy::Text => None,
+        })
+        .sum()
+}
+
 /// The drawing's name a file for the workshop starts with: the drawing number, else the object's, else `project`.
 pub(crate) fn drawing_stem(q: &ew_derive::Q) -> String {
     q.project()

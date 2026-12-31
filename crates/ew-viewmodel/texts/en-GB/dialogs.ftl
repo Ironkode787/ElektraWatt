@@ -247,6 +247,10 @@ rework-count-relabel = { $p0 ->
         [one] 1 label to renew
        *[other] { $p0 } labels to renew
     }
+rework-count-other-labels = { $p0 ->
+        [one] 1 marker or label for the items above (from Labels for these changes…)
+       *[other] { $p0 } markers and labels for the items above (from Labels for these changes…)
+    }
 rework-count-mount-device = { $p0 ->
         [one] 1 device to mount
        *[other] { $p0 } devices to mount

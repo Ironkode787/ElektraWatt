@@ -217,6 +217,14 @@ fn the_morning_after_a_release_gives_the_fitter_his_sheet() {
         "{:?}",
         list.work
     );
+    // Step 5 sees the marker changed by the Move end row above and names Labels for these changes… for the markers
+    // and labels of the added/replaced items above (never "nothing").
+    let step5 = &list.work.last().expect("step 5").1;
+    assert_ne!(step5, "nothing", "step 5 must not say nothing: {step5:?}");
+    assert!(
+        step5.contains("1 marker to re-mark") && step5.contains("Labels for these changes…"),
+        "expected step 5 to count Move end's changed marker and name Labels for these changes…: {step5:?}"
+    );
     let thicker = rows_of("102.1");
     assert!(
         thicker.iter().any(|(a, _, because)| a == "Replace"
