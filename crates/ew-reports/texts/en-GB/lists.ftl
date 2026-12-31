@@ -568,7 +568,10 @@ cell-mounting-plate = Mounting plate
 cell-plate-in = in { $p0 }
 cell-duct-heading = { $duct } · { $surface }, page { $folio }{ $cut ->
         [none] {""}
-       *[other] {" · "}cut to { $cut } mm
+       *[other] {" · "}cut to { $cut } mm{ $meets ->
+            [yes] {" "}where ducts meet
+           *[no] {""}
+        }
     } · centre line at { $axis } { $across } mm, from { $along } { $lo } to { $hi } mm, measured from the { $corner } corner · { $width } mm wide on the plate, { $height } mm high
 cell-duct = Duct
 cell-on-parent-heading = Mounted on another device, on a tube's end or in a port in { $p0 }

@@ -662,6 +662,7 @@ fn duct_block(q: &Q, set: &mut RowSet, d: &DuctAssembly, folio: &str) {
         .get(d.surface)
         .map(|s| surface_datum(q, s))
         .unwrap_or_default();
+    let meets = d.cuts != [(ew_derive::cut_to(q, d.ends.1 - d.ends.0), 1)];
     let words = selecting(key!("cell-duct-heading"))
         .with(
             "duct",
@@ -680,6 +681,7 @@ fn duct_block(q: &Q, set: &mut RowSet, d: &DuctAssembly, folio: &str) {
             ew_derive::text::cut_lengths(&d.cuts, |l| ew_derive::mm_exact(l).into())
                 .unwrap_or_else(|| "none".into()),
         )
+        .with("meets", if meets { "yes" } else { "no" })
         .with("axis", if d.runs_across { "Y" } else { "X" })
         .with("across", mm_tenth_short(d.across))
         .with("along", if d.runs_across { "X" } else { "Y" })

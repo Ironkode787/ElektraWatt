@@ -1668,7 +1668,9 @@ fn a_crossed_duct_and_its_cover_are_listed_by_the_pieces_they_are_cut_to() {
         assert_eq!(rows(&s, duct), with_cover(cuts), "crossed at {across:?}");
         let words = said.map(|mm| format!("Cut to {mm} mm where ducts meet"));
         assert_eq!(note(&s, duct), words, "crossed at {across:?}");
-        let heading = said.map_or("cut to 470 mm".to_owned(), |mm| format!("cut to {mm} mm"));
+        let heading = said.map_or("cut to 470 mm ·".to_owned(), |mm| {
+            format!("cut to {mm} mm where ducts meet ·")
+        });
         assert!(
             lines(&s, "assembly_list")
                 .iter()

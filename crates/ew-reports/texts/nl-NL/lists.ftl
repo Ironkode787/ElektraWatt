@@ -562,7 +562,10 @@ cell-mounting-plate = Montageplaat
 cell-plate-in = in { $p0 }
 cell-duct-heading = { $duct } · { $surface }, pagina { $folio }{ $cut ->
         [none] {""}
-       *[other] {" · "}afgezaagd op { $cut } mm
+       *[other] {" · "}afgezaagd op { $cut } mm{ $meets ->
+            [yes] {" "}waar kabelgoten samenkomen
+           *[no] {""}
+        }
     } · hartlijn op { $axis } { $across } mm, van { $along } { $lo } tot { $hi } mm, gemeten vanaf de hoek { $corner } · { $width } mm breed op de plaat, { $height } mm hoog
 cell-duct = Kabelgoot
 cell-on-parent-heading = Gemonteerd op een ander apparaat, op het eind van een slang of in een poort in { $p0 }
