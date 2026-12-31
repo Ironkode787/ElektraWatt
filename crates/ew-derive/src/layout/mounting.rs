@@ -117,6 +117,19 @@ pub struct Mounted {
     pub strip: bool,
 }
 
+/// Space on a rail kept for a placement whose device is not fitted ([`RailAssembly::kept`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct RailKept {
+    /// The device that is not fitted.
+    pub device: Id<Device>,
+    /// Its placement.
+    pub placement: Id<Placement>,
+    /// Where it starts, in nanometres from the rail's start.
+    pub from: i128,
+    /// Where it ends.
+    pub to: i128,
+}
+
 /// What the assembly list prints of one rail (doc 13 §6.1): where it lies on its surface and everything on it from its
 /// start.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -144,6 +157,8 @@ pub struct RailAssembly {
     pub ends: (i128, i128),
     /// What stands on it, by where it starts, then its placement.
     pub items: Vec<Mounted>,
+    /// Spaces on the rail kept for placements whose devices are not fitted, by where each starts, then its placement.
+    pub kept: Vec<RailKept>,
 }
 
 /// The interval `o` with the end brackets the rail gives its placement: what a strip takes on its rail.
@@ -217,7 +232,29 @@ pub fn rail_assembly(q: &Q, rail: Id<Carrier>) -> Option<RailAssembly> {
         across,
         ends: (lo, hi),
         items: mounted(q, rail, &m),
+        kept: rail_kept(q, rail, &m),
     })
+}
+
+/// Spaces on the rail `rail` kept for placements whose devices are not fitted, measured by `m`, by where each starts,
+/// then its placement.
+fn rail_kept(q: &Q, rail: Id<Carrier>, m: &Measure) -> Vec<RailKept> {
+    let mut out: Vec<RailKept> = q
+        .get::<RailOccupancy>(rail)
+        .iter()
+        .filter(|o| !crate::is_fitted(q, o.device))
+        .map(|o| {
+            let (from, to) = m.span(o.s0, o.s1);
+            RailKept {
+                device: o.device,
+                placement: o.placement,
+                from,
+                to,
+            }
+        })
+        .collect();
+    out.sort_by_key(|k| (k.from, k.to, k.placement));
+    out
 }
 
 /// What stands on the rail `rail` measured from its end `start` ([`RailAssembly::items`]), whatever corner its surface is

@@ -202,5 +202,74 @@ fn a_list_that_keeps_a_device_not_fitted_says_so() {
             ));
         }
     }
+    // Q3-2: A device set Not fitted on a mounting plate adds a reading line to that plate's legend (and not to a
+    // surface without one) and names what the rail's Gap row in the assembly list is kept for, in English and Dutch.
+    let nl: ew_mltext::LangTag = "nl-NL".parse().unwrap();
+    let nl_opts = RenderOptions {
+        lang: Some(nl),
+        ..RenderOptions::default()
+    };
+    for (state, want) in [("used", false), ("not_fitted", true)] {
+        let mut records = sample();
+        let id = device(&model(&records), "-101F1");
+        record(&mut records, &id)["state"] = json!(state);
+        let m = model(&records);
+        let q = Q::new(&m);
+        let plate_page = q
+            .pages()
+            .iter()
+            .find(|(_, p)| p.folio.number == 902)
+            .map(|(p, _)| p)
+            .expect("page 902");
+        let door_page = q
+            .pages()
+            .iter()
+            .find(|(_, p)| p.folio.number == 904)
+            .map(|(p, _)| p)
+            .expect("page 904");
+        let legend_block = |page: ew_ids::Id<ew_schema::Page>| -> ReportBlock {
+            serde_json::from_value(json!({
+                "id": ew_ids::Uuid::from_u128(0x52),
+                "source": {"kind": "enclosure_legend"},
+                "form": ew_ids::Uuid::from_u128(0x51),
+                "layout_page": page.as_uuid(),
+            }))
+            .expect("legend block")
+        };
+        let legend_def = Registry::builtin().by_name("enclosure_legend").expect("legend");
+        let plate_set = legend_def.rows(&q, &legend_block(plate_page));
+        let door_set = legend_def.rows(&q, &legend_block(door_page));
+        let has_line = |set: &ew_reports::RowSet, opts: &RenderOptions, needle: &str| {
+            printed(&q, set, opts)
+                .into_iter()
+                .flat_map(|(_, cells)| cells)
+                .any(|(_, text)| text.contains(needle))
+        };
+        if has_line(&plate_set, &RenderOptions::default(), "dashed outline") != want {
+            wrong.push(format!("plate legend EN head line for -101F1 {state}: want {want}"));
+        }
+        if has_line(&plate_set, &nl_opts, "gestreepte omtrek") != want {
+            wrong.push(format!("plate legend NL head line for -101F1 {state}: want {want}"));
+        }
+        if has_line(&door_set, &RenderOptions::default(), "dashed outline") {
+            wrong.push(format!("door legend must not have not-fitted head line when only plate device -101F1 is {state}"));
+        }
+        let assembly_block: ReportBlock = serde_json::from_value(json!({
+            "id": ew_ids::Uuid::from_u128(0x53),
+            "source": {"kind": "assembly_list"},
+            "form": ew_ids::Uuid::from_u128(0x51),
+        }))
+        .expect("assembly block");
+        let assembly_set = Registry::builtin()
+            .by_name("assembly_list")
+            .expect("assembly_list")
+            .rows(&q, &assembly_block);
+        if has_line(&assembly_set, &RenderOptions::default(), "kept for +CAB-101F1 (not fitted)") != want {
+            wrong.push(format!("assembly_list EN gap note for -101F1 {state}: want {want}"));
+        }
+        if has_line(&assembly_set, &nl_opts, "vrijgehouden voor +CAB-101F1 (niet geplaatst)") != want {
+            wrong.push(format!("assembly_list NL gap note for -101F1 {state}: want {want}"));
+        }
+    }
     assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
 }

@@ -282,6 +282,21 @@ fn part_use_where(q: &Q, device: &Device, pred: impl Fn(&Part) -> bool) -> Optio
         .map(|u| u.part.clone())
 }
 
+/// Whether `surface` carries any placement (on its carriers or on the surface itself) whose device is not fitted
+/// (`!crate::is_fitted`). The layout legend prints its reading line for dashed outlines in brackets only when true.
+pub fn surface_has_not_fitted(q: &Q, surface: Id<MountingSurface>) -> bool {
+    let placements = q.table::<Placement>();
+    let has = |p: Id<Placement>| {
+        placements
+            .get(p)
+            .is_some_and(|pl| !crate::is_fitted(q, pl.device))
+    };
+    q.idx()
+        .carriers_of_surface(surface)
+        .any(|c| q.idx().placements_by_carrier(c).any(has))
+        || q.idx().placements_on_surface(surface).any(has)
+}
+
 /// `layout_legend(surface)`: the legend of one mounting surface (doc 12 §5.4, FR-LAY-012), in order:
 ///
 /// 1. on the plate's legend, the enclosure: its device and that device's part use with an enclosure section (else its

@@ -3,12 +3,15 @@
 
 //! `enclosure_legend`: the layout legend of a mounting surface (FR-LAY-012; doc 12 §5.4, doc 09 §2.2).
 
-use ew_derive::layout::{LegendItem, carrier_labels, layout_legend, page_surface};
+use ew_derive::layout::{
+    LegendItem, carrier_labels, layout_legend, page_surface, surface_has_not_fitted,
+};
 use ew_derive::{DrawnPageOrder, PageRef, Q};
 use ew_ids::Id;
 use ew_schema::{AnyId, MountingSurface, OrderUnit, ReportBlock, ReportKind};
 
 use super::conn::text_cell;
+use super::cut_list::head_rows;
 use super::parts::{manufacturer_cell, part_number_cell, qty_cell, unit_cell};
 use crate::kind::{EmbeddedLayout, ReportKindDef};
 use crate::rowset::{
@@ -71,6 +74,13 @@ impl ReportKindDef for EnclosureLegend {
         let page = block.embedded.as_ref().map(|e| e.page).or(block.layout_page);
         if let Some(page) = page {
             if let Some(surface) = page_surface(q, page) {
+                if surface_has_not_fitted(q, surface) {
+                    set.rows.extend(head_rows(
+                        q,
+                        set.columns.len(),
+                        &[text!("read-legend-not-fitted")],
+                    ));
+                }
                 legend_rows(q, surface, &mut set);
             }
             return set;
@@ -78,19 +88,31 @@ impl ReportKindDef for EnclosureLegend {
         // The whole project (`ew export report --kind enclosure_legend`): every plate a layout page shows,
         // once, in page order, each after a heading that names its first layout page.
         let order = q.get::<DrawnPageOrder>(());
-        let mut listed = Vec::new();
+        let mut surfaces = Vec::new();
         for entry in &order.entries {
             let PageRef::Drawn(page) = entry.page else {
                 continue;
             };
-            let Some(surface) = page_surface(q, page).filter(|s| !listed.contains(s)) else {
+            let Some(surface) = page_surface(q, page) else {
                 continue;
             };
-            listed.push(surface);
+            if surfaces.iter().any(|(_, _, s)| *s == surface) {
+                continue;
+            }
+            surfaces.push((page, entry.folio.clone(), surface));
+        }
+        if surfaces.iter().any(|(_, _, s)| surface_has_not_fitted(q, *s)) {
+            set.rows.extend(head_rows(
+                q,
+                set.columns.len(),
+                &[text!("read-legend-not-fitted")],
+            ));
+        }
+        for (page, folio, surface) in surfaces {
             let mut heading = vec![Cell::Empty; set.columns.len()];
             if let Some(pos) = set.column("pos") {
                 // The same English words in every language: no Dutch is written for them.
-                heading[pos] = text_cell(format!("Layout {}", entry.folio));
+                heading[pos] = text_cell(format!("Layout {folio}"));
             }
             set.rows.push(Row {
                 id: RowId(vec![

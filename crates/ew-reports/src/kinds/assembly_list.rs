@@ -334,7 +334,11 @@ fn rail_block(q: &Q, set: &mut RowSet, r: &RailAssembly, folio: &str) {
         &r.with,
     );
     // A gap between two places known; `None`: after an item without a width, whose end is not known.
-    let gap = |set: &mut RowSet, n: u32, span: Option<(i128, i128)>, note: Option<Cell>| {
+    let gap_row = |set: &mut RowSet,
+                   row_id: RowId,
+                   span: Option<(i128, i128)>,
+                   note: Option<Cell>,
+                   source: Option<ew_schema::AnyId>| {
         let mut cells = vec![Cell::Empty; columns.len()];
         put(&columns, &mut cells, "item", words_cell(&text!("cell-gap")));
         if let Some((from, to)) = span {
@@ -344,8 +348,57 @@ fn rail_block(q: &Q, set: &mut RowSet, r: &RailAssembly, folio: &str) {
         if let Some(note) = note {
             put(&columns, &mut cells, "note", note);
         }
-        set.rows
-            .push(Row::data(id(RowKey::Name(format!("gap {n}"))), cells));
+        let mut row = Row::data(row_id, cells);
+        row.sources = source.into_iter().collect();
+        set.rows.push(row);
+    };
+    let gap = |set: &mut RowSet, n: u32, span: Option<(i128, i128)>, note: Option<Cell>| {
+        gap_row(set, id(RowKey::Name(format!("gap {n}"))), span, note, None);
+    };
+    // A known gap `(from, to)` split around any spaces kept for not-fitted placements on the rail, so each kept space
+    // says which device it is kept for.
+    let gap_span = |set: &mut RowSet, n: u32, (from, to): (i128, i128), is_end: bool| {
+        let mut cur = from;
+        for (j, k) in r
+            .kept
+            .iter()
+            .filter(|k| k.to > from && k.from < to)
+            .enumerate()
+        {
+            let lo = k.from.max(cur);
+            let hi = k.to.min(to);
+            if lo > cur {
+                let note = (cur == 0).then(|| words_cell(&text!("cell-gap-from-start")));
+                gap_row(
+                    set,
+                    id(RowKey::Name(format!("gap {n}.{j}"))),
+                    Some((cur, lo)),
+                    note,
+                    None,
+                );
+            }
+            if hi > lo {
+                let note = Names::words(q, |name| text!("cell-gap-kept-for", name(k.device, None)));
+                gap_row(
+                    set,
+                    id(RowKey::Name("kept".to_owned())).with(RowKey::Entity(k.placement.as_uuid())),
+                    Some((lo, hi)),
+                    Some(note),
+                    Some(k.device.cast()),
+                );
+                cur = hi;
+            }
+        }
+        if cur < to {
+            let note = if is_end {
+                Some(words_cell(&text!("cell-gap-to-end")))
+            } else if cur == 0 {
+                Some(words_cell(&text!("cell-gap-from-start")))
+            } else {
+                None
+            };
+            gap(set, n, Some((cur, to)), note);
+        }
     };
     let after = |d: Id<Device>| Names::words(q, |name| text!("cell-gap-not-known", name(d, None)));
     // Where the last item ends; `None` after one without a width, whose place is the page's placeholder: the gap
@@ -363,12 +416,7 @@ fn rail_block(q: &Q, set: &mut RowSet, r: &RailAssembly, folio: &str) {
             && !item.unknown
             && item.from > at
         {
-            gap(
-                set,
-                n32,
-                Some((at, item.from)),
-                (at == 0).then(|| words_cell(&text!("cell-gap-from-start"))),
-            );
+            gap_span(set, n32, (at, item.from), false);
         }
         let strip = q
             .devices()
@@ -423,12 +471,7 @@ fn rail_block(q: &Q, set: &mut RowSet, r: &RailAssembly, folio: &str) {
     if let Some(at) = at
         && r.length > at
     {
-        gap(
-            set,
-            u32::MAX,
-            Some((at, r.length)),
-            Some(words_cell(&text!("cell-gap-to-end"))),
-        );
+        gap_span(set, u32::MAX, (at, r.length), true);
     }
 }
 
