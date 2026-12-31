@@ -848,12 +848,15 @@ impl Session {
     pub fn part_offer_functions(&self, pick: &PartPick) -> Vec<crate::Text> {
         let q = self.query();
         self.offer_part(pick)
-            .map(|p| {
-                (p.function_template.iter())
-                    .filter_map(|t| self.template_text(&q, &p, t))
-                    .collect()
-            })
+            .map(|p| self.part_functions(&q, &p))
             .unwrap_or_default()
+    }
+
+    /// The entries of part `p`'s function template in words ([`Session::part_offer_functions`]).
+    pub(crate) fn part_functions(&self, q: &Q, p: &Part) -> Vec<crate::Text> {
+        (p.function_template.iter())
+            .filter_map(|t| self.template_text(q, p, t))
+            .collect()
     }
 
     /// One entry of part `p`'s function template in words ([`Session::part_offer_functions`]).

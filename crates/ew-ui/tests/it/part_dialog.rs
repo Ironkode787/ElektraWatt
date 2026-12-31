@@ -379,3 +379,84 @@ fn a_technical_value_shows_its_unit_once() {
     );
     h.state_mut().shell_mut().shutdown();
 }
+
+/// Make my own from it on a starter relay, then change its contacts on the sheet: About ▸ Functions follows the sheet
+/// as it stands, saved or not, instead of keeping the starter part's contacts.
+#[test]
+fn about_functions_follows_the_sheet_saved_or_not() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp);
+    h.set_size(egui::vec2(1920.0, 2600.0));
+    dispatch(&mut h, "parts.open", json!({"part": "EW-GEN-RLY-1"}));
+    settle(&mut h);
+    dispatch(&mut h, "parts.own", json!({}));
+    settle(&mut h);
+    for (i, (what, pins)) in [
+        ("ew.fn.contact-no", "13, 14"),
+        ("ew.fn.contact-no", "23, 24"),
+        ("ew.fn.contact-nc", "31, 32"),
+        ("ew.fn.contact-nc", "41, 42"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let piece = i + 1;
+        dispatch(
+            &mut h,
+            "parts.field",
+            json!({"field": format!("pieces[{piece}].what"), "value": what}),
+        );
+        dispatch(
+            &mut h,
+            "parts.field",
+            json!({"field": format!("pieces[{piece}].pins"), "value": pins}),
+        );
+    }
+    settle(&mut h);
+    let expected = "Coil A1-A2, NO contact 13-14, NO contact 23-24, NC contact 31-32, NC contact 41-42";
+    assert!(
+        h.query_by_label(expected).is_some(),
+        "unsaved sheet About ▸ Functions should list edited contacts ({expected})"
+    );
+    assert!(
+        h.query_all_by_label_contains("Changeover contact")
+            .next()
+            .is_none(),
+        "starter changeover contacts must no longer appear in About ▸ Functions"
+    );
+    // Save the part, then change a contact again without saving: About ▸ Functions updates again.
+    dispatch(
+        &mut h,
+        "parts.field",
+        json!({"field": "manufacturer", "value": "Example Relays"}),
+    );
+    dispatch(
+        &mut h,
+        "parts.field",
+        json!({"field": "part_number", "value": "RX-22"}),
+    );
+    dispatch(&mut h, "parts.save", json!({}));
+    settle(&mut h);
+    assert!(
+        h.query_by_label(expected).is_some(),
+        "saved sheet About ▸ Functions should list {expected}"
+    );
+    dispatch(
+        &mut h,
+        "parts.field",
+        json!({"field": "pieces[4].what", "value": "ew.fn.contact-co"}),
+    );
+    dispatch(
+        &mut h,
+        "parts.field",
+        json!({"field": "pieces[4].pins", "value": "41, 42, 44"}),
+    );
+    settle(&mut h);
+    let updated =
+        "Coil A1-A2, NO contact 13-14, NO contact 23-24, NC contact 31-32, Changeover contact 41-42-44";
+    assert!(
+        h.query_by_label(updated).is_some(),
+        "About ▸ Functions should follow edits on a saved part before Save ({updated})"
+    );
+    h.state_mut().shell_mut().shutdown();
+}

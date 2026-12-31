@@ -2490,10 +2490,9 @@ fn size_marks(ui: &mut Ui, shown: egui::Rect, d: &ew_viewmodel::ew_api::PartShee
     ui.add(egui::Label::new(components::small_secondary(&t, line)).wrap());
 }
 
-/// What About shows of the open part, each a label and its value: its functions and where it comes from, then what it
-/// holds that nothing asks for (a GTIN), shown and written back as it is. A new part comes from nowhere yet, and has
-/// functions only when it was made from another part (Make my own, New part like this): a new part of none of these
-/// has no About ([`sheet_groups`]).
+/// What About shows of the open part, each a label and its value: its functions (as the sheet reads now, saved or not)
+/// and where it comes from, then what it holds that nothing asks for (a GTIN), shown and written back as it is. A new
+/// part comes from nowhere yet and has no About until it holds functions or another fact ([`sheet_groups`]).
 fn about_facts(d: &ew_viewmodel::ew_api::PartSheet) -> Vec<(&'static str, String)> {
     let mut out = Vec::new();
     if !d.new || !d.functions.is_empty() {

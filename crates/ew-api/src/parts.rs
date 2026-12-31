@@ -241,6 +241,7 @@ impl Session {
             sheet.read = self.sheet_part(sheet);
             sheet.listed = self.listed_under(&q, &sheet.read);
             sheet.fndefs = self.part_fndefs(&q, &sheet.read);
+            sheet.functions = self.part_functions(&q, &sheet.read);
         }
     }
 
