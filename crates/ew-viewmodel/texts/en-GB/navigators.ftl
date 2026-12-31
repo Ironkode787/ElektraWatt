@@ -316,6 +316,7 @@ structure-tb-more-aspects = More aspects
 # The Unplaced devices navigator, the layout place tool and Select on a panel page
 # (doc 16a §5.5 HUD, §6.17 empty states, §6.20 segmented control, §7.4 chips, §8 wording).
 nav-title-unplaced = Unplaced devices
+nav-unplaced-undrawn-note = Contacts and other undrawn functions: { $p0 } ▸ { $p1 }
 empty-nav-unplaced = No panel layout yet
 empty-nav-unplaced-text = Devices are listed here once the location has an enclosure.
 empty-nav-unplaced-done = All devices placed

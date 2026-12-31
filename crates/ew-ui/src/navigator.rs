@@ -403,8 +403,10 @@ impl NavigatorPane {
         if self.kind == NavKind::Libraries {
             crate::components::bulk_strip(ui, shell, events);
         }
+        // Both empty and filled, tell where contacts and other functions not drawn yet live (Project ▸ Devices).
         // On the page of a side, the top or the bottom where no cable gland waits: why, with the way to its cure.
         if self.kind == NavKind::Unplaced {
+            undrawn_functions_note(ui, events);
             gland_note(ui, shell, events);
         }
         // The table card of this navigator's gesture.
@@ -1571,6 +1573,34 @@ fn reorder_card(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
         strip: true,
     };
     crate::components::inline_card(ui, shell, card, events, |_, _| {});
+}
+
+/// One line telling where contacts and other functions not drawn yet live (`Project ▸ Devices`), shown in Unplaced
+/// devices both when it is empty and when it lists devices; clicking the line opens `Project ▸ Devices`.
+fn undrawn_functions_note(ui: &mut Ui, events: &mut Vec<Event>) {
+    let t = crate::components::tokens(ui);
+    let text = strings::format(
+        key!("nav-unplaced-undrawn-note"),
+        &[
+            strings::text(key!("rail-project")),
+            strings::text(key!("nav-title-devices")),
+        ],
+    );
+    egui::Frame::new()
+        .inner_margin(egui::Margin::symmetric(
+            crate::theme::margin_px(t.space_4),
+            crate::theme::margin_px(t.space_1),
+        ))
+        .show(ui, |ui| {
+            let link = ui.link(
+                egui::RichText::new(text)
+                    .font(crate::theme::font(&t.type_small))
+                    .color(t.accent.color32()),
+            );
+            if link.clicked() {
+                events.push(Event::Action("rail.show", json!({ "pane": "devices" })));
+            }
+        });
 }
 
 /// Why cable glands do not wait on the side, the top or the bottom on show (`Whole::gland_note`): each cable

@@ -67,6 +67,38 @@ fn the_unplaced_navigator_and_the_layout_options_card() {
     assert_eq!(h.state().shell().layout_options().mode, SnapMode::Push);
 }
 
+/// Q2-1 / Q1-10: Unplaced devices says in one line where contacts and other undrawn functions live (both when empty
+/// and when it lists devices), and clicking that line switches to Project ▸ Devices.
+#[test]
+fn unplaced_navigator_links_to_project_devices_empty_and_filled() {
+    use ew_viewmodel::layout::PaneKind;
+    use ew_viewmodel::navigators::NavKind;
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "902");
+    // Empty state: every device of +CAB is placed.
+    dispatch(&mut h, "navigator.show", json!({ "kind": "unplaced" }));
+    settle(&mut h);
+    let label = "Contacts and other undrawn functions: Project ▸ Devices";
+    assert!(h.state().shell().shown_rows(NavKind::Unplaced).is_empty());
+    h.get_by_role_and_label(egui::Role::Link, label).click();
+    settle(&mut h);
+    assert_eq!(
+        ew_viewmodel::rail::shown_pane(h.state().shell()),
+        Some(PaneKind::Navigator(NavKind::Devices))
+    );
+    // Non-empty state: unplace -101F1 and confirm the line is still present and clickable.
+    support::unplace(&mut h, "-101F1");
+    dispatch(&mut h, "navigator.show", json!({ "kind": "unplaced" }));
+    settle(&mut h);
+    assert!(!h.state().shell().shown_rows(NavKind::Unplaced).is_empty());
+    h.get_by_role_and_label(egui::Role::Link, label).click();
+    settle(&mut h);
+    assert_eq!(
+        ew_viewmodel::rail::shown_pane(h.state().shell()),
+        Some(PaneKind::Navigator(NavKind::Devices))
+    );
+}
+
 /// Doc 12 §12.1: Lock shows `lock` at the locked placement's top-right corner, standing on the
 /// footprint's top edge, `icon.sm` square and fixed on screen at another zoom; Unlock takes it away.
 #[test]

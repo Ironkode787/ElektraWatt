@@ -300,6 +300,7 @@ structure-tb-new-function = + Functie (=)
 structure-tb-new-location = + Locatie (+)
 structure-tb-more-aspects = Meer aspecten
 nav-title-unplaced = Ongeplaatste apparaten
+nav-unplaced-undrawn-note = Contacten en andere niet-getekende functies: { $p0 } ▸ { $p1 }
 empty-nav-unplaced = Nog geen paneellayout
 empty-nav-unplaced-text = Apparaten staan hier zodra de locatie een kast heeft.
 empty-nav-unplaced-done = Alle apparaten geplaatst
