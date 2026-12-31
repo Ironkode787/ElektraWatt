@@ -582,15 +582,14 @@ fn sets_edited_elsewhere(built: &mut Vec<Built>) {
                 actions: vec![("text_styles.open", Value::Null)],
             });
         } else if b.row.path == "settings.revision_label" {
-            // The open revision's label is edited in Title block fields… (Page); the label format itself is not
-            // settable yet (`SETTABLE_SETTINGS` leaves it out).
+            // The format of the labels, which nothing in the window sets (`SETTABLE_SETTINGS` leaves it out); a person
+            // who comes here for the open revision's label is led to Title block fields….
             b.row.link = Some(super::RowLink {
                 label: text!("action-title-block-link"),
                 actions: vec![("page.title_block", Value::Null)],
             });
-            b.row.route = EditRoute::ReadOnly(FieldReadOnly::Command {
-                command: "page.title_block".to_owned(),
-                action: Some(text!("where-edited-revision-label")),
+            b.row.route = EditRoute::ReadOnly(FieldReadOnly::Narrowed {
+                why: text!("narrowed-revision-label"),
             });
             b.row
                 .actions

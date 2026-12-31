@@ -114,3 +114,26 @@ fn creating_a_report_block_with_rows_shows_its_new_page() {
     );
     assert_eq!(common::state(&s)["page"], "906");
 }
+
+/// Wire colours and sizes made as a page of its own shows that page, as every new list does.
+#[test]
+fn the_wire_colour_table_on_its_own_page_is_shown() {
+    let tmp = Tmp::new("wire-colours-shown");
+    let mut s = tmp.empty_shell(Mode::Gui);
+    common::make_project(&mut s, &tmp.0.join("new.ew"), &[]);
+    let colours: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../content/profiles/colour/company.dbu-wh-24v.json"
+    ))
+    .unwrap();
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "project.settings.set", "params": {"member": "colour_profile", "value": colours}}),
+    );
+    done(
+        &mut s,
+        "report_block.wire_standard",
+        json!({"place": "page", "folio": "961"}),
+    );
+    assert_eq!(common::state(&s)["page"], "961");
+}

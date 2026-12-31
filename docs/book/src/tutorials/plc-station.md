@@ -64,9 +64,9 @@ Three words of the program, in the trade's meaning:
     The toast says "Set symbol on 1 channel." The symbols are the tag names the PLC program will use.
 13. Choose **Output ▸ Report block…** (**Report** on the Page or the Output tab). Choose the report **PLC overview**,
     the first page `2` and the title `PLC overview`, and choose **Create**.
-    The toast says "Added the report block PLC overview from page 2". Click page 2 in the Pages navigator: it lists
-    every channel with its module, part, address and symbol, `Door_closed` at I0.0 and `Lamp_door` at Q0.0. EW keeps
-    it up to date; you never draw it.
+    The toast says "Added the report block PLC overview from page 2", and the window shows page 2. It lists every
+    channel with its module, part, address and symbol, `Door_closed` at I0.0 and `Lamp_door` at Q0.0. EW keeps it up
+    to date; you never draw it.
 14. Choose **Export to PLC** on the PLC tab (**PLC ▸ Export to PLC software…**). Keep the format **AutomationML AR APC
     1.4.0**, choose **Export** and save the file as `plc-station.aml`.
     The toast says "Exported plc-station.aml: 1 station, 2 modules, 16 channels, 2 tags." The file carries the

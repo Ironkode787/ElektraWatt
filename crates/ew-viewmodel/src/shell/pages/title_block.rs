@@ -258,7 +258,7 @@ impl Area<State> {
     /// says it is the kind chosen, New page's place
     /// under its folio ([`Frame::new_page_place`](crate::shell::Frame::new_page_place)), and the Title
     /// block fields form's rule of the revision label before Apply (a "B" must not be refused
-    /// only after Apply): the project's form by the next free label, and where the form is set.
+    /// only after Apply): the project's format by the next free label, or any word.
     pub fn form_note(&self, form: &FormDialog, field: &str) -> Option<String> {
         if form.action == "tool.place_terminal"
             && field == "part"
