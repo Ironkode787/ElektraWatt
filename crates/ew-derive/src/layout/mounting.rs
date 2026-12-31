@@ -157,7 +157,8 @@ pub struct RailAssembly {
     pub ends: (i128, i128),
     /// What stands on it, by where it starts, then its placement.
     pub items: Vec<Mounted>,
-    /// Spaces on the rail kept for placements whose devices are not fitted, by where each starts, then its placement.
+    /// Spaces on the rail kept for placements whose devices are not fitted, by where each starts, then its placement;
+    /// none for a device without a width, whose square on the page is a placeholder.
     pub kept: Vec<RailKept>,
 }
 
@@ -236,13 +237,12 @@ pub fn rail_assembly(q: &Q, rail: Id<Carrier>) -> Option<RailAssembly> {
     })
 }
 
-/// Spaces on the rail `rail` kept for placements whose devices are not fitted, measured by `m`, by where each starts,
-/// then its placement.
+/// [`RailAssembly::kept`] of the rail `rail`, measured by `m`.
 fn rail_kept(q: &Q, rail: Id<Carrier>, m: &Measure) -> Vec<RailKept> {
     let mut out: Vec<RailKept> = q
         .get::<RailOccupancy>(rail)
         .iter()
-        .filter(|o| !crate::is_fitted(q, o.device))
+        .filter(|o| !o.unknown && !crate::is_fitted(q, o.device))
         .map(|o| {
             let (from, to) = m.span(o.s0, o.s1);
             RailKept {

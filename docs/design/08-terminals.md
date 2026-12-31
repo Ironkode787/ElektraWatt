@@ -338,7 +338,7 @@ it joins with a connection dot on each.
 ### 6.6 Spares and reserves
 
 - **Spare is authored.** It is the terminal's `Device.state = Spare` (FR-TRM-009). A terminal with no connection at
-  all is *unused* (derived). It is reported only through strip statistics, never as an unconnected CP.
+  all, or whose connections are all not laid because a device is not fitted, is *unused* (derived). It is reported only through strip statistics, never as an unconnected CP.
 - **Example.** -X1031 has 12 spares (5–10, 15–20). Spares 5, 7 and 9 receive the feeds W30–W32 on side
   1, so a spare may be fed. A spare wired on its field side produces EW-TERM-003.
 - **Unplaced terminals.** A terminal may exist unplaced, appear in the terminal diagram and be placed later from the

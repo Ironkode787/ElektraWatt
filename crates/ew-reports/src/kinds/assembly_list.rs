@@ -376,7 +376,8 @@ fn rail_block(q: &Q, set: &mut RowSet, r: &RailAssembly, folio: &str) {
                 let note = Names::words(q, |name| text!("cell-gap-kept-for", name(k.device, None)));
                 gap_row(
                     set,
-                    id(RowKey::Name("kept".to_owned())).with(RowKey::Entity(k.placement.as_uuid())),
+                    // Where a fitted device stands in the middle of the space, each side of it is a gap of its own.
+                    id(RowKey::Name(format!("kept {n}"))).with(RowKey::Entity(k.placement.as_uuid())),
                     Some((lo, hi)),
                     Some(note),
                     Some(k.device.cast()),

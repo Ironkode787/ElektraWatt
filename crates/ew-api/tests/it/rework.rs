@@ -1700,6 +1700,16 @@ fn moved_end_marker_sentence_names_the_marker_in_both_languages() {
         row.contains("and the marker at the moved end stay;") && row.contains("→ —"),
         "{row}"
     );
+    // Step 5 counts the markers the labels of the change print, not the one that goes.
+    let printed = now
+        .label_files(
+            &ew_api::LabelScope::Changes(ReworkBase::File(archive_of(&dir))),
+            None,
+            None,
+        )
+        .expect("the label files");
+    let texts = (printed.iter().flat_map(|f| &f.why)).filter(|w| **w == ew_api::LabelWhy::Text);
+    assert_eq!(rework.markers, texts.count(), "{rows:?}");
 }
 
 /// A number that moved to another wire says nothing of which wire is which (doc 13 §3.5): wires are paired by their

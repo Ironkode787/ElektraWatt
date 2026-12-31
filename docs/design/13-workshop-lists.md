@@ -174,7 +174,8 @@ one strip marker goes at the start of each strip, printed on the terminals' mark
    with its tag, its part, its width and where it stands (from–to in mm, "48.2–102.2"), a strip as one row that names
    its own block, and a Gap row for every space between two items, before the first ("from the rail's start") and
    after the last ("to the rail's end"); a gap beside a device without a width is not measured from the placeholder:
-   after the last of such devices a Gap row says that the place after it is not known. In a project with more than one
+   after the last of such devices a Gap row says that the place after it is not known. The space of a device not fitted
+   is a Gap row of its own, with its device in Note ("kept for +CAB-101F2 (not fitted)"). In a project with more than one
    enclosure the surface in this heading and in those of 4 and 5 names its enclosure ("Rail 1 · -UC2 mounting plate,
    page 920", `surface_heading`), as every cabinet has a Rail 1, and a strip's heading names the surface too ("-X1041 ·
    on rail 1 · -UC2 mounting plate · from 30 to 93.8 mm");
@@ -182,7 +183,8 @@ one strip marker goes at the start of each strip, printed on the terminals' mark
 4. **each duct** in its surface's legend order (`duct_assembly`), measured as a rail is: a heading with the duct, its
    surface and page, its cut length, where it lies and how it stands on the plate ("Duct 1 · Mounting plate, page 902 ·
    cut to 470 mm · its centre line at Y 440 mm, from X 25 to 495 mm, measured from the bottom-left corner · 40 mm wide on
-   the plate, 60 mm high", its width and height as drawn), a row with the duct's part, width, from–to and the holes it
+   the plate, 60 mm high", its width and height as drawn; "cut to 450 mm where ducts meet" where a joint makes the cut
+   length another than the drawn one), a row with the duct's part, width, from–to and the holes it
    is fixed in, and under it what its part brings (its cover);
 5. **the devices placed on the surface without a rail** (in the door, on the plate), under a heading with the surface,
    its page, how it is seen and its datum corner: each with its tag, its part, its width, its centre ("X 270, Y 480")
@@ -220,7 +222,7 @@ bracket").
 | Column | Holds |
 |---|---|
 | Pos | 1, 2, … in mounting order |
-| Item | Rail, Device, Strip, Gap, Duct, Enclosure, Mounting plate, Cable gland; in a strip's block End bracket, Terminal, End plate, Partition plate, Marker carrier, Cover (the accessory's kind), Accessory; under a row of a part, what that part brings (its accessory's kind, else Accessory) |
+| Item | Rail, Device, Strip, Gap, Duct, Enclosure, Mounting plate, Cable gland; in a strip's block End bracket, Terminal, End plate, Partition plate, Marker carrier, Cover (the accessory's kind), Accessory; under a row of a part, what that part brings (its accessory's kind, else Accessory); under a device, Added part |
 | Device | a device's or a strip's tag in a rail's or a surface's block, or a cable's tag for its gland |
 | Terminal | the terminal's designation; a block's levels print once |
 | Part number, Description | the part's, the variant's where it gives its own (07 §2.5) |
@@ -228,13 +230,15 @@ bracket").
 | Width | the item's width in millimetres (the nut across flats for a gland); a part without one prints "width missing" and the heading's length says "at least" |
 | Position mm | on a rail from–to from its start ("0–48.2"), on a surface the centre ("X 137.5, Y 622.5"), "place missing" for a device not placed |
 | Marker | the terminal marker's text (§5.3); on a strip's start bracket the strip marker's |
-| Note | spare, or spare (fed); for an accessory the part it comes with ("with EW-GEN-TRM-2") or "added" for the strip's own; a strip's row in a rail's block names its block; a device or a gland on a surface its holes; a gap at a rail's start or end says so |
+| Note | spare, or spare (fed); for an accessory the part it comes with ("with EW-GEN-TRM-2") or "added" for the strip's own; a strip's row in a rail's block names its block; a device or a gland on a surface its holes; a gap at a rail's start or end says so, and a gap kept for a device not fitted names it |
 
 **What a part brings stands under it.** Every row of a part (the enclosure and the plate, a rail and a duct, a device
 on a rail, on a surface, on another device or not placed, a cable gland, a terminal) is followed by a row per accessory
 its part brings per unit (`part_brings`, with the device's choices, as the parts list counts them: a gland's locknut,
 a duct's cover), with its part and the part it comes with in Note. The parts list prints such an accessory on the
-pages of the piece it belongs to (a locknut on its gland's page).
+pages of the piece it belongs to (a locknut on its gland's page). A part added to a placed device, or to one still to
+be placed, that has no place of its own in the layout (`fitted_added_parts`: a contact block on a contactor) stands
+under its device as Added part.
 
 **Then the bridges**, under a heading row Bridges: one row per bridge group, its name, the terminals it joins
 ("1 to 4"; "1 and 3, over 2" where it passes a terminal, [08](08-connections-terminals-cables.md) §6.5), its poles
@@ -276,7 +280,7 @@ duct is cut into are one row with their count:
 | Ducts | duct part and piece length, each duct with the accessories it names per unit (its cover) beside it | each piece it is cut into, rounded up: one for each straight part, shorter where another duct meets it, two where one crosses it (`CarrierGeom::pieces`, `carrier_cuts`); Properties, the assembly list and the rework list say the same pieces |
 | Cables | (each cable, in natural order of its tag) | its length as entered, rounded up; a pre-assembled cable ([08](08-numbering-terminals-cables.md) §7.3) is not cut and is left out |
 | Wires | wire part, else size and colour, and length, each in the numbering order | the wire list's length, never rounded again |
-| Tubes | tube part, else material, size and colour, and length; after each part's pieces its order row with the column Order m ([11](11-algorithms-outputs.md) §8.2) | the tube's cut length, its length and the cut allowance at both ends ([11](11-concepts-rules.md) §2.4 rule 6), rounded up; an estimated length after "≈", which the head explains: measure before it is cut |
+| Tubes | tube part, else material, size and colour, and length; after each part's pieces its order row with the column Order m, which a project without such a row leaves out ([11](11-algorithms-outputs.md) §8.2) | the tube's cut length, its length and the cut allowance at both ends ([11](11-concepts-rules.md) §2.4 rule 6), rounded up; an estimated length after "≈", which the head explains: measure before it is cut |
 
 A row prints the part number and description (or the wire's size and colour, the tube's material, size and colour),
 For, the one piece it is for by its name, printed whole (the carrier by its label and its surface, "Rail 1 ·

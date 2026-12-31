@@ -4,7 +4,7 @@
 //! What a list that keeps a device set Not fitted prints of it (doc 03 §4.2), on the sample: "not fitted" where its part
 //! or its state goes, whether the device itself is set or what holds it, and no part of it among those that are there.
 
-use crate::names_in_lists::{device, model, printed, record, sample};
+use crate::names_in_lists::{Records, device, model, printed, record, sample};
 
 use ew_derive::Q;
 use ew_reports::Registry;
@@ -245,17 +245,17 @@ fn a_list_that_keeps_a_device_not_fitted_says_so() {
                 .flat_map(|(_, cells)| cells)
                 .any(|(_, text)| text.contains(needle))
         };
-        if has_line(&plate_set, &RenderOptions::default(), "dashed outline") != want {
+        if has_line(&plate_set, &RenderOptions::default(), "dashed device") != want {
             wrong.push(format!(
                 "plate legend EN head line for -101F1 {state}: want {want}"
             ));
         }
-        if has_line(&plate_set, &nl_opts, "gestreepte omtrek") != want {
+        if has_line(&plate_set, &nl_opts, "gestreept apparaat") != want {
             wrong.push(format!(
                 "plate legend NL head line for -101F1 {state}: want {want}"
             ));
         }
-        if has_line(&door_set, &RenderOptions::default(), "dashed outline") {
+        if has_line(&door_set, &RenderOptions::default(), "dashed device") {
             wrong.push(format!(
                 "door legend must not have not-fitted head line when only plate device -101F1 is {state}"
             ));
@@ -358,4 +358,56 @@ fn a_list_that_keeps_a_device_not_fitted_says_so() {
         }
     }
     assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
+}
+
+/// The gaps of a rail beside a device not fitted: one of another device that stands in the middle of the kept space
+/// leaves a gap on each side, each a row of its own, and a device without a width, whose square on the page is a
+/// placeholder, gives no measure.
+#[test]
+fn a_gap_is_kept_for_a_device_not_fitted_by_its_width() {
+    let gaps = |change: &dyn Fn(&mut Records, &str)| {
+        let mut records = sample();
+        let id = device(&model(&records), "-101F1");
+        record(&mut records, &id)["state"] = json!("not_fitted");
+        change(&mut records, &id);
+        let m = model(&records);
+        let q = Q::new(&m);
+        let block: ReportBlock = serde_json::from_value(json!({
+            "id": ew_ids::Uuid::from_u128(0x55),
+            "source": {"kind": "assembly_list"},
+            "form": ew_ids::Uuid::from_u128(0x51),
+        }))
+        .expect("assembly block");
+        let set = (Registry::builtin()
+            .by_name("assembly_list")
+            .expect("assembly_list"))
+        .rows(&q, &block);
+        let ids: std::collections::BTreeSet<String> =
+            set.rows.iter().map(|r| format!("{:?}", r.id)).collect();
+        assert_eq!(ids.len(), set.rows.len(), "every row has an ID of its own");
+        printed(&q, &set, &RenderOptions::default())
+            .into_iter()
+            .flat_map(|(_, cells)| cells)
+            .filter(|(_, text)| text.contains("kept for +CAB-101F1"))
+            .count()
+    };
+    let placed = |records: &[serde_json::Value], device: &str| {
+        (records.iter())
+            .position(|r| r["$k"] == "placement" && r["device"] == device)
+            .expect("its placement")
+    };
+    assert_eq!(gaps(&|_, _| ()), 1);
+    let between = |records: &mut Records, id: &str| {
+        let other = device(&model(records), "-102F1");
+        let (kept, fitted) = (placed(&records.1, id), placed(&records.1, &other));
+        records.1[fitted]["carrier"] = records.1[kept]["carrier"].clone();
+        records.1[fitted]["pose"] = records.1[kept]["pose"].clone();
+    };
+    assert_eq!(gaps(&between), 2);
+    let without_width = |records: &mut Records, id: &str| {
+        record(records, id)["parts"] = json!([]);
+        let kept = placed(&records.1, id);
+        records.1[kept].as_object_mut().expect("a record").remove("part");
+    };
+    assert_eq!(gaps(&without_width), 0);
 }

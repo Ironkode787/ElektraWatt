@@ -323,13 +323,8 @@ impl Area<State> {
                         let steps = if nothing { Vec::new() } else { rework.by_step() };
                         let last = steps.len().saturating_sub(1);
                         let counts = |i: usize, of: Vec<(ReworkAction, usize)>| {
-                            let mut parts: Vec<String> = (of.into_iter())
-                                // What a fitter writes anew is markers, one or two to a row.
-                                .map(|(a, n)| match a {
-                                    ReworkAction::Remark => counted(a, rework.markers),
-                                    _ => counted(a, n),
-                                })
-                                .collect();
+                            let mut parts: Vec<String> =
+                                (of.into_iter()).map(|(a, n)| counted(a, n)).collect();
                             if i == last && rework.other_labels > 0 {
                                 parts.push(strings::format_count(
                                     crate::count_key!("rework-count-other-labels"),

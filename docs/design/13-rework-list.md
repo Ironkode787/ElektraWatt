@@ -110,7 +110,9 @@ H5", one place per placement.
 `ReworkItem::reasons`, which `ew-derive` derives from the two states, never from the commands that were run. A row a
 person made by name (a size set on the wire's own connection, an end or a length set by hand, a wire moved) has an
 empty Because cell. Each reason is a cause the two states show; a change whose cause they do not tell apart (a twin
-partner that is a cable's core, which has no number to name it by) gets none rather than a guess. The causes:
+partner that is a cable's core, which has no number to name it by) gets none rather than a guess. A partner that is
+kept is named by its number now, with the release's in brackets where that was another ("102.50 (was 102.40)"); one
+that is pulled by the release's, as in its Pull row. The causes:
 
 | Row | Cause | Because |
 |---|---|---|
@@ -170,8 +172,9 @@ row, which therefore says that it has no work and not that nothing changed. Befo
 release has no layout of ([the cabinet](13-rework-cabinet.md) §3.5.5).
 
 **Where it goes.** The Rework list… dialog opens with the order of work, one line per step with the step's work counted
-("1. Drill and mount: holes to make for 2 items · 1 rail or duct to mount · …", a step without work "nothing"; a Re-mark
-by its markers, one or two to a row), then shows each step's heading and under it each
+("1. Drill and mount: holes to make for 2 items · 1 rail or duct to mount · …", a step without work "nothing"; step 5 counts
+the labels that Labels for these changes… prints: the markers of kept wires and tubes with another text, whatever row
+names them, then the markers and labels for the items above), then shows each step's heading and under it each
 row's action and wire (No., From, CP at From, To, CP at To, Colour, mm², Length) and its change, which takes the rest of the dialog's width, with
 "Reason: …" under it in the change's own type and colour, since it is read as the change is ([16a](16a-design-language.md)
 §4: `type.body`, `color.text.primary`); the ends' treatments, parts, strip lengths and markers are the export's, and the

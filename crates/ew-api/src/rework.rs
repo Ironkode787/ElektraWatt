@@ -54,7 +54,7 @@ pub struct Rework {
     /// The rows that are a thing to do.
     pub rows: usize,
     /// The markers the rework list writes anew on kept wires and tubes (from Re-mark rows as well as Move end,
-    /// Re-make end and Check length rows above): a wire or a tube has one at each end.
+    /// Re-make end and Check length rows above): a wire or a tube has one at each end. One that only goes is none.
     pub markers: usize,
     /// The labels to print for new, replaced or moved things whose rows stand in steps 1 to 4 (so they have no row of
     /// their own in step 5), counted as [`Session::label_files`] counts them.
@@ -291,16 +291,7 @@ impl Session {
             );
             ew_reports::kinds::rework_rows(then, now, &items)
         });
-        let markers = (items.iter())
-            .filter(|i| {
-                !matches!(
-                    i.action,
-                    ReworkAction::Replace | ReworkAction::ChangeCore | ReworkAction::ReplaceTube
-                )
-            })
-            .map(|i| i.remarked.len())
-            .sum();
-        let other_labels = crate::labels::other_label_count(&now, &items);
+        let (markers, other_labels) = crate::labels::step_5_counts(&now, &items);
         Ok(Rework {
             set: ew_reports::kinds::rework_rows(&then, &now, &items),
             program,

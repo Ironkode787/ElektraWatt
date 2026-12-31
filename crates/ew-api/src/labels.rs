@@ -204,18 +204,24 @@ fn why_of(q: &ew_derive::Q, items: &[ReworkItem], l: &LabelRecord) -> Option<Lab
     why.min()
 }
 
-/// How many labels to print come from rows in steps 1 to 4 (added, mounted, replaced or moved items that have no row
-/// of their own in step 5), counted as [`Session::label_files`] counts them (`why_of`): `New` and `Replaced` by their
-/// `copies`, `Moved` as 1, `Text` (already counted in step 5) excluded.
-pub(crate) fn other_label_count(q: &ew_derive::Q, items: &[ReworkItem]) -> usize {
-    q.get::<ew_derive::LabelRows>(())
-        .iter()
-        .filter_map(|l| match why_of(q, items, l)? {
-            LabelWhy::New | LabelWhy::Replaced => Some(usize::from(l.copies)),
-            LabelWhy::Moved => Some(1),
-            LabelWhy::Text => None,
-        })
-        .sum()
+/// The labels of the change as step 5 of the rework list counts them, as [`Session::label_files`] prints them
+/// (`why_of`): the markers of kept wires and tubes that say another text, and the labels of what steps 1 to 4 add,
+/// mount, replace or move, which has no row of its own in step 5. A label that a Re-label row names is in neither.
+pub(crate) fn step_5_counts(q: &ew_derive::Q, items: &[ReworkItem]) -> (usize, usize) {
+    let (mut markers, mut others) = (0, 0);
+    for l in q.get::<ew_derive::LabelRows>(()).iter() {
+        match why_of(q, items, l) {
+            Some(LabelWhy::New | LabelWhy::Replaced) => others += usize::from(l.copies),
+            Some(LabelWhy::Moved) => others += 1,
+            Some(LabelWhy::Text)
+                if matches!(l.target, LabelTarget::WireEnd(..) | LabelTarget::TubeEnd(..)) =>
+            {
+                markers += usize::from(l.copies);
+            }
+            Some(LabelWhy::Text) | None => {}
+        }
+    }
+    (markers, others)
 }
 
 /// The drawing's name a file for the workshop starts with: the drawing number, else the object's, else `project`.
