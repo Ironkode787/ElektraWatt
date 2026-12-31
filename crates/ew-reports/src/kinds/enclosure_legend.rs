@@ -118,6 +118,12 @@ fn legend_rows(q: &Q, surface: Id<MountingSurface>, set: &mut RowSet) {
             LegendItem::Surface(s) => (RowId::entity(s), s.cast()),
             LegendItem::Carrier(c) => (RowId::entity(c), c.cast()),
             LegendItem::Placement(p) => (RowId::entity(p), p.cast()),
+            LegendItem::AddedPart(p, added) => (
+                RowId::entity(p)
+                    .with(RowKey::Name("added".to_owned()))
+                    .with(RowKey::Index(u32::from(added))),
+                p.cast(),
+            ),
             LegendItem::Gland(f) => (RowId::entity(f), f.cast()),
             LegendItem::Accessory(ref part) => {
                 let mut id = RowId::entity(surface).with(RowKey::Entity(part.copy.as_uuid()));
@@ -173,8 +179,16 @@ fn legend_rows(q: &Q, surface: Id<MountingSurface>, set: &mut RowSet) {
         r.sources = std::iter::once(source)
             .chain(row.device.map(|d| d.cast()))
             .collect();
-        if let (LegendItem::Placement(p), Some(tag)) = (&row.item, tag) {
-            r.links.push(LinkRef::whole(tag, LinkTarget::Placement(*p)));
+        if let Some(tag) = tag {
+            match &row.item {
+                LegendItem::Placement(p) => r.links.push(LinkRef::whole(tag, LinkTarget::Placement(*p))),
+                LegendItem::AddedPart(..) => {
+                    if let Some(d) = row.device {
+                        r.links.push(LinkRef::whole(tag, LinkTarget::MainRep(d)));
+                    }
+                }
+                _ => {}
+            }
         }
         set.rows.push(r);
     }

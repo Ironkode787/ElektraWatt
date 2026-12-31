@@ -19,8 +19,8 @@ use ew_ids::Id;
 use ew_l10n::{Text, TextArg};
 use ew_mltext::MlText;
 use ew_schema::{
-    AccessoryKind, Device, DeviceState, LayoutSpace, MountingSurface, Part, PartRef, ReportBlock, ReportKind,
-    TechVal,
+    AccessoryKind, Device, DeviceState, LayoutSpace, MountingSurface, Part, PartRef, Placement, ReportBlock,
+    ReportKind, TechVal,
 };
 use ew_units::Dec3;
 
@@ -408,6 +408,7 @@ fn rail_block(q: &Q, set: &mut RowSet, r: &RailAssembly, folio: &str) {
         if !strip {
             let with = device_brings(q, item.device, item.part.as_ref());
             brings_rows(q, set, &id(RowKey::Index(n32)), item.device.cast(), &with);
+            added_part_rows(q, set, &id(RowKey::Index(n32)), item.device, Some(item.placement));
         }
         if item.unknown {
             unknown = Some((n32, item.device));
@@ -466,7 +467,8 @@ fn surface_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &
                           width: Option<i128>,
                           at_nm: (i128, i128),
                           holes: &[u32],
-                          with: &[DerivedAccessory]| {
+                          with: &[DerivedAccessory],
+                          placement: Option<Id<Placement>>| {
         let mut cells = vec![Cell::Empty; columns.len()];
         put(
             &columns,
@@ -486,6 +488,9 @@ fn surface_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &
         }
         set.rows.push(sourced(row_id.clone(), cells, source));
         brings_rows(q, set, &row_id, source, with);
+        if let Some(p) = placement {
+            added_part_rows(q, set, &row_id, device, Some(p));
+        }
     };
     for (n, item) in items.iter().enumerate() {
         let n32 = u32::try_from(n).unwrap_or(u32::MAX);
@@ -500,6 +505,7 @@ fn surface_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &
             item.at,
             &item.holes,
             &device_brings(q, item.device, item.part.as_ref()),
+            Some(item.placement),
         );
     }
     for (g_i, gland) in glands.iter().enumerate() {
@@ -514,6 +520,7 @@ fn surface_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &
             gland.at,
             &gland.holes,
             &device_brings(q, gland.cable, gland.part.as_ref()),
+            None,
         );
     }
 }
@@ -673,6 +680,47 @@ fn device_brings(q: &Q, device: Id<Device>, part: Option<&PartRef>) -> Vec<Deriv
         .unwrap_or_default()
 }
 
+/// Rows for the added parts fitted on `device` without a placement of their own
+/// ([`ew_derive::layout::fitted_added_parts`]), standing directly under the device's row so the fitter sees what to
+/// fit onto it (and any unit accessories those added parts bring).
+fn added_part_rows(
+    q: &Q,
+    set: &mut RowSet,
+    parent: &RowId,
+    device: Id<Device>,
+    placement: Option<Id<Placement>>,
+) {
+    let added = ew_derive::layout::fitted_added_parts(q, device, placement);
+    if added.is_empty() {
+        return;
+    }
+    let columns = set.columns.clone();
+    for (n, u) in added.iter().enumerate() {
+        let mut cells = vec![Cell::Empty; columns.len()];
+        put(&columns, &mut cells, "item", words_cell(&text!("cell-added-part")));
+        put(&columns, &mut cells, "device", Cell::Tag(device));
+        part_cells(q, &columns, &mut cells, Some(&u.part));
+        let on = Names::words(q, |name| text!("cell-on-device", name(device, None)));
+        put(&columns, &mut cells, "position", on);
+        if u.qty != Dec3::ONE {
+            put(
+                &columns,
+                &mut cells,
+                "note",
+                measured_cell(q, &text!("cell-qty-times", TextArg::Measured(u.qty.to_string()))),
+            );
+        }
+        let idx = u.added.map_or_else(|| u32::try_from(n).unwrap_or(u32::MAX), u32::from);
+        let row_id = parent
+            .clone()
+            .with(RowKey::Name("added".to_owned()))
+            .with(RowKey::Index(idx));
+        set.rows.push(sourced(row_id.clone(), cells, device.cast()));
+        let with = device_brings(q, device, Some(&u.part));
+        brings_rows(q, set, &row_id, device.cast(), &with);
+    }
+}
+
 /// The rows of what the part of the row `parent` brings with it (doc 13 §6.1, doc 07 §2.5), under that row: one per
 /// accessory, with its kind, its part and the part it comes with. The one rule of every row of a part: a gland's
 /// locknut, a duct's cover, what a device's or a terminal's part names.
@@ -750,10 +798,11 @@ fn on_parent_blocks(q: &Q, set: &mut RowSet) {
             brings_rows(
                 q,
                 set,
-                &id(key),
+                &id(key.clone()),
                 device.cast(),
                 &device_brings(q, *device, part.as_ref()),
             );
+            added_part_rows(q, set, &id(key), *device, None);
         }
     }
 }
@@ -801,10 +850,13 @@ fn unplaced_blocks(q: &Q, set: &mut RowSet) {
             brings_rows(
                 q,
                 set,
-                &id(key),
+                &id(key.clone()),
                 device.cast(),
                 &device_brings(q, *device, part.as_ref()),
             );
+            if waiting.device_waits {
+                added_part_rows(q, set, &id(key), *device, None);
+            }
         }
     }
 }

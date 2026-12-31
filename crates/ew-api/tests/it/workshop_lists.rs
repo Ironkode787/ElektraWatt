@@ -1685,3 +1685,92 @@ fn a_crossed_duct_and_its_cover_are_listed_by_the_pieces_they_are_cut_to() {
     let whole = ["EW-GEN-RAIL-1", "1", "470", "0.47"].map(str::to_owned);
     assert_eq!(rows(&s, rail.as_uuid()), [whole], "a rail is never cut by a duct");
 }
+
+/// An added part without a placement of its own (such as a person's own contact block made in Parts, with no mount kind)
+/// stands in the assembly list under its device and in the mounting plate's legend with its device's tag, just as the
+/// parts list names it. A door device's added part does the same on the door's legend and surface block, and an added
+/// part that mounts on its own (rail-mounted) is not duplicated under the device's own row.
+#[test]
+fn an_added_part_without_its_own_placement_stands_in_assembly_list_and_legend() {
+    use ew_schema::{LibCopy, LibDocument, Part, Sha256};
+
+    let mut s = common::sample();
+    let k1 = device(&s, "-102F1");
+    // A person's own contact block made in Parts: no mech / mount_kind.
+    let (own_id, mut doc) = common::own_breaker(&s, "11");
+    let mut copy: LibCopy<Part> = match LibDocument::from_value(doc.clone()).expect("a part document") {
+        LibDocument::Part(p) => p,
+        _ => unreachable!(),
+    };
+    copy.item.part_number = "OWN-CB-11".parse().unwrap();
+    copy.item.description = ew_mltext::MlText::neutral("Own contact block 1 NO + 1 NC");
+    copy.item.mech = None;
+    copy.sha256 = Sha256(ew_format::library_copy_hash(&LibDocument::Part(copy.clone())).unwrap());
+    doc = serde_json::to_value(LibDocument::Part(copy)).unwrap();
+
+    run(
+        &mut s,
+        "part.assign",
+        json!({"devices": [k1], "part": own_id, "copies": [doc]}),
+    );
+    // Also add a rail-mounted added part (mounts on its own -> waits in Unplaced, not fitted on -102F1's own row).
+    let mcb = self::copy(&s, "EW-GEN-MCB-4");
+    run(&mut s, "part.assign", json!({"devices": [k1], "part": mcb}));
+
+    let assembly = lines(&s, "assembly_list");
+    let added_row = assembly
+        .iter()
+        .find(|l| l.contains("OWN-CB-11"))
+        .unwrap_or_else(|| panic!("expected OWN-CB-11 in assembly_list:\n{}", assembly.join("\n")));
+    assert!(
+        added_row.contains("Added part") && added_row.contains("-102F1") && added_row.contains("on +CAB-102F1"),
+        "{added_row}"
+    );
+    // The rail-mounted added part waits in Unplaced ("place missing"), never as an Added part row on the rail.
+    assert!(
+        !assembly
+            .iter()
+            .any(|l| l.contains("Added part") && l.contains("EW-GEN-MCB-4")),
+        "{assembly:#?}"
+    );
+
+    let legend = lines(&s, "enclosure_legend");
+    let legend_row = legend
+        .iter()
+        .find(|l| l.contains("OWN-CB-11"))
+        .unwrap_or_else(|| panic!("expected OWN-CB-11 in enclosure_legend:\n{}", legend.join("\n")));
+    assert!(
+        legend_row.contains("-102F1") && legend_row.contains("Own contact block 1 NO + 1 NC"),
+        "{legend_row}"
+    );
+    assert!(
+        !legend
+            .iter()
+            .any(|l| l.contains("-102F1") && l.contains("EW-GEN-MCB-4")),
+        "unplaced rail-mounted added part must not stand in legend for -102F1: {legend:#?}"
+    );
+    // And on a door device (surface placement without a rail): same rule in surface_block and door legend.
+    let s1 = device(&s, "-102S1");
+    run(
+        &mut s,
+        "part.assign",
+        json!({"devices": [s1], "part": own_id}),
+    );
+    let assembly = lines(&s, "assembly_list");
+    assert!(
+        assembly.iter().any(|l| l.contains("Added part")
+            && l.contains("-102S1")
+            && l.contains("OWN-CB-11")
+            && l.contains("on +CAB-102S1")),
+        "expected OWN-CB-11 under door device -102S1:\n{}",
+        assembly.join("\n")
+    );
+    let legend = lines(&s, "enclosure_legend");
+    assert!(
+        legend
+            .iter()
+            .any(|l| l.contains("-102S1") && l.contains("OWN-CB-11")),
+        "expected OWN-CB-11 in door legend for -102S1:\n{}",
+        legend.join("\n")
+    );
+}

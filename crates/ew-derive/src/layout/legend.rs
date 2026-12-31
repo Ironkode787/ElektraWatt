@@ -241,6 +241,9 @@ pub enum LegendItem {
     Carrier(Id<Carrier>),
     /// A placement on one of the surface's carriers or on the surface itself.
     Placement(Id<Placement>),
+    /// An added part fitted on a placed device, without a placement of its own (its host placement and added-part
+    /// number).
+    AddedPart(Id<Placement>, u16),
     /// A cable's gland placed in the surface (doc 12 §3.9): its device the cable, its part the gland.
     Gland(Id<ew_schema::SurfaceFeature>),
     /// The layout-only accessories of one part (doc 12 §5.4): the derived end brackets on the surface's rails and
@@ -400,6 +403,15 @@ pub fn layout_legend(q: &Q, surface: Id<MountingSurface>) -> Vec<LegendRow> {
         }
         placed.extend(part.clone().map(|part| (device, part)));
         push(LegendItem::Placement(p), Some(device), part, Some(Dec3::ONE));
+        for u in super::fitted_added_parts(q, device, Some(p)) {
+            placed.push((device, u.part.clone()));
+            push(
+                LegendItem::AddedPart(p, u.added.unwrap_or(0)),
+                Some(device),
+                Some(u.part),
+                Some(u.qty),
+            );
+        }
     }
 
     // 4a. The cables' glands placed in the surface, in their cables' order.

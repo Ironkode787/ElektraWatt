@@ -247,6 +247,47 @@ pub fn device_placement(q: &Q, device: &Device) -> Option<Id<Placement>> {
         .map(|(pl, _)| pl.id)
 }
 
+/// The added parts of `device` (`PartUse.added.is_some()`) that have no placement of their own and are fitted on the
+/// device itself (e.g. a contact block clipped onto a contactor, or an own part made in Parts without a mount kind).
+///
+/// When `placement` is `Some(p)`, only the device's own placement ([`device_placement`]) carries them, so a separate
+/// placement of a door handle or of another part does not repeat them; when `placement` is `None` (an unplaced or
+/// parent-mounted device), every such added part is returned. Any added part already realised by a placement of the
+/// device, or whose part mounts by itself ([`MountKind::mounts`], so it has or waits for its own placement), is
+/// excluded. Empty for a missing or not-fitted device.
+pub fn fitted_added_parts(q: &Q, device: Id<Device>, placement: Option<Id<Placement>>) -> Vec<PartUse> {
+    if !crate::is_fitted(q, device) {
+        return Vec::new();
+    }
+    let Some(dev) = q.devices().get(device) else {
+        return Vec::new();
+    };
+    if let Some(p) = placement
+        && device_placement(q, dev) != Some(p)
+    {
+        return Vec::new();
+    }
+    let table = q.table::<Placement>();
+    let realised: BTreeSet<usize> = q
+        .idx()
+        .placements_of_device(device)
+        .filter_map(|p| table.get(p))
+        .filter_map(|pl| realised_index(q, dev, pl))
+        .collect();
+    let parts = q.parts();
+    dev.parts
+        .iter()
+        .enumerate()
+        .filter(|(i, u)| {
+            u.added.is_some()
+                && !realised.contains(i)
+                && parts.contains(u.part.copy)
+                && !mount_kind_of(q, &u.part).as_ref().is_some_and(MountKind::mounts)
+        })
+        .map(|(_, u)| u.clone())
+        .collect()
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // mountable(dev)
 
