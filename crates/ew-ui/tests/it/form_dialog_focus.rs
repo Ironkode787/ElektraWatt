@@ -578,7 +578,11 @@ fn every_form_dialog_focuses_its_first_text_field_or_its_primary() {
     goto(&mut h, "101");
     checked.insert(check_form(&mut h, "layout.enclosure_new", json!({})));
     goto(&mut h, "902");
-    for action in ["layout.auto_fill_rail", "layout.locate_devices"] {
+    for action in [
+        "layout.auto_fill_rail",
+        "layout.feature_add",
+        "layout.locate_devices",
+    ] {
         checked.insert(check_form(&mut h, action, json!({})));
     }
     // Location… on a marked Devices row.
