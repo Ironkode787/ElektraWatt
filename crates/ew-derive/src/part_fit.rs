@@ -26,7 +26,7 @@ use crate::part_pins::{
 use crate::potentials::PotentialPartition;
 use crate::wire_props::WirePropsOf;
 
-/// One wired contact or pin that stands in the way of a part ([`Misfit::Many`]).
+/// One wired contact or pin that stands in the way of a part ([`Misfit::Contacts`]).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum ContactMisfit {
     /// The part has no free contact of the same kind for a wired contact of the device.
@@ -59,20 +59,9 @@ impl ContactMisfit {
             ContactMisfit::MissingPin { pin } => pin,
         }
     }
-
-    fn into_misfit(self) -> Misfit {
-        match self {
-            ContactMisfit::Contact { pins } => Misfit::Contact { pins },
-            ContactMisfit::MissingPin { pin } => Misfit::MissingPin { pin },
-            ContactMisfit::PinOnOtherContact { pin, pins, is, on } => {
-                Misfit::PinOnOtherContact { pin, pins, is, on }
-            }
-        }
-    }
 }
 
-/// Why a part does not fit a device: the first reason found, in this order (with every blocking wired contact or pin
-/// collected into [`Misfit::Many`] when more than one stands in the way).
+/// Why a part does not fit a device: the first reason found, in this order.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Misfit {
     /// A part of another kind: no template function the device's main function can become.
@@ -81,29 +70,8 @@ pub enum Misfit {
         /// sentence names beside the device's; `None` for a part without a template.
         part: Option<LibRef>,
     },
-    /// The part has no free contact of the same kind for a wired contact of the device.
-    Contact {
-        /// The pins the contact prints (`21-22`).
-        pins: String,
-    },
-    /// The part has no pin of the designation `pin`, which the device has wired.
-    MissingPin {
-        /// The designation as the device prints it.
-        pin: String,
-    },
-    /// The part has the pin `pin` the device has wired, but on a contact of another kind than the wired one.
-    PinOnOtherContact {
-        /// The designation as the device prints it.
-        pin: String,
-        /// The pins the wired contact prints (`31-32`).
-        pins: String,
-        /// The kind of the wired contact.
-        is: ContactKind,
-        /// The kind of the part's contact that has the pin.
-        on: ContactKind,
-    },
-    /// More than one wired contact or pin of the device stands in the way, in natural pin order.
-    Many(Vec<ContactMisfit>),
+    /// The wired contacts and pins of the device the part cannot take, every one, in natural pin order.
+    Contacts(Vec<ContactMisfit>),
     /// The clamp `pin` takes `takes` (mm²); the wire `wire` on it is `csa`, compared by its area.
     ClampTooSmall {
         /// The clamp's designation.
@@ -383,40 +351,38 @@ fn may_be_blanking_plate(part: &Part) -> bool {
         && s.fluid.as_ref().is_none_or(|f| f.fitting.is_none())
 }
 
-/// Why the wired connection point `cp` of function `f`, which prints `cps`, is no pin of `part`: a contact whose pin
-/// the part has on a contact of another kind, else a pin the part does not have.
+fn is_contact(k: &ContactKind) -> bool {
+    matches!(k, ContactKind::No | ContactKind::Nc | ContactKind::Co)
+}
+
+/// Why the wired connection point `cp` of a function that prints `cps`, a contact of the kind `is` or none, is no pin of
+/// `part`: a contact whose pin the part has on a contact of another kind, else a pin the part does not have.
 fn missing(
-    q: &Q,
-    f: Id<Function>,
+    is: Option<&ContactKind>,
     cps: &[crate::Cp],
     cp: &crate::Cp,
     part: &Part,
     def_of: &dyn Fn(&LibRef) -> Option<FnDef>,
 ) -> ContactMisfit {
-    let contact = |k: &ContactKind| matches!(k, ContactKind::No | ContactKind::Nc | ContactKind::Co);
     let key = natural_key(&cp.designation);
-    let is = (q.functions().get(f))
-        .and_then(|f| q.fndefs().get(f.def))
-        .map(|d| d.item.contact_kind.clone())
-        .filter(contact);
     // The kinds of the part's contacts that have the pin.
     let on: Vec<ContactKind> = (part.function_template.iter().enumerate())
         .filter_map(|(n, t)| {
             let def = def_of(&t.fndef)?;
             let has = (part_lay::ends(part, n, Some(&def)).iter()).any(|e| natural_key(&e.name) == key);
-            (has && contact(&def.contact_kind)).then_some(def.contact_kind)
+            (has && is_contact(&def.contact_kind)).then_some(def.contact_kind)
         })
         .collect();
     let pin = cp.designation.clone();
     match is {
-        Some(is) if !on.contains(&is) && !on.is_empty() => ContactMisfit::PinOnOtherContact {
+        Some(is) if !on.contains(is) && !on.is_empty() => ContactMisfit::PinOnOtherContact {
             pin,
             pins: cps
                 .iter()
                 .map(|c| c.designation.as_str())
                 .collect::<Vec<_>>()
                 .join("-"),
-            is,
+            is: is.clone(),
             on: on[0].clone(),
         },
         _ => ContactMisfit::MissingPin { pin },
@@ -435,9 +401,9 @@ fn beside_the_pattern(q: &Q, f: Id<Function>) -> bool {
 }
 
 /// Why `part` does not fit `device` as its own part, `None` when it does: the first reason found ([`Misfit`]), in this
-/// order: its function (`function_fits` false), a pin the device's own functions have wired that the part lacks
-/// ([`part_pins`]), a clamp of the pattern with a cross-section range that a wire on it lies outside of (its effective
-/// cross-section, doc 08 §4). A part without a CP pattern has its pins from its functions and is not judged by pins; a
+/// order: its function (`function_fits` false), every contact and pin the device's own functions have wired that the part
+/// lacks ([`part_pins`]), a clamp of the pattern with a cross-section range that a wire on it lies outside of (its
+/// effective cross-section, doc 08 §4). A part without a CP pattern has its pins from its functions and is not judged by pins; a
 /// clamp without a range takes any wire. A function whose pins no pattern describes is not judged
 /// ([`beside_the_pattern`]). The second value says whether a clamp the device has wired has no cross-section range in
 /// the part (doc 07 §4.3: such a clamp takes any wire, and the offer says that its clamp sizes are not given). `def_of`
@@ -504,6 +470,10 @@ pub fn use_fit(
             blockers.push(ContactMisfit::Contact { pins: pins.join("-") });
             continue;
         }
+        let is = (q.functions().get(f))
+            .and_then(|f| q.fndefs().get(f.def))
+            .map(|d| d.item.contact_kind.clone())
+            .filter(is_contact);
         for (idx, mut conns) in wired {
             let Some(cp) = cps.iter().find(|c| c.idx == idx) else {
                 continue;
@@ -512,8 +482,12 @@ pub fn use_fit(
                 Judged::Pin(data) => data,
                 Judged::Unnamed => continue,
                 Judged::Missing => {
-                    blockers.push(missing(q, f, &cps, cp, part, def_of));
-                    break;
+                    blockers.push(missing(is.as_ref(), &cps, cp, part, def_of));
+                    // A contact goes as a whole; of any other function each pin the part lacks is named.
+                    if is.is_some() {
+                        break;
+                    }
+                    continue;
                 }
             };
             if crate::lead::moulded_pin(part, data) {
@@ -558,15 +532,10 @@ pub fn use_fit(
             }
         }
     }
-    if blockers.len() == 1 {
-        return (Some(blockers.pop().unwrap().into_misfit()), false);
-    }
-    if blockers.len() > 1 {
+    if !blockers.is_empty() {
         blockers.sort_by_key(|a| natural_key(a.sort_key()));
-        return (Some(Misfit::Many(blockers)), false);
+        return (Some(Misfit::Contacts(blockers)), false);
     }
-    if let Some(clamp) = first_clamp {
-        return (Some(clamp), false);
-    }
-    (None, no_size)
+    let no_size = no_size && first_clamp.is_none();
+    (first_clamp, no_size)
 }

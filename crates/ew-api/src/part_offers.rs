@@ -1293,86 +1293,8 @@ impl Session {
                     _ => text!("misfit-function"),
                 }
             }
-            ew_derive::Misfit::Contact { pins } => {
-                let tag = ew_derive::short_tag(&q, Id::from_uuid(device));
-                text!("misfit-contact", tag, pins.clone())
-            }
-            ew_derive::Misfit::MissingPin { pin } => {
-                text!(
-                    "misfit-pin",
-                    pin.clone(),
-                    ew_derive::short_tag(&q, Id::from_uuid(device))
-                )
-            }
-            ew_derive::Misfit::PinOnOtherContact { pin, pins, is, on } => {
-                // A contact of a kind, in words.
-                let contact = |k: &ew_schema::ContactKind| match k {
-                    ew_schema::ContactKind::No => text!("misfit-kind-no"),
-                    ew_schema::ContactKind::Nc => text!("misfit-kind-nc"),
-                    _ => text!("misfit-kind-co"),
-                };
-                let tag = ew_derive::short_tag(&q, Id::from_uuid(device));
-                text!(
-                    "misfit-pin-other-contact",
-                    pin.clone(),
-                    contact(on),
-                    tag,
-                    pins.clone(),
-                    contact(is)
-                )
-            }
-            ew_derive::Misfit::Many(items) => {
-                let tag = ew_derive::short_tag(&q, Id::from_uuid(device));
-                let join = |args: Vec<crate::TextArg>| {
-                    crate::TextArg::List(ew_l10n::List::new(
-                        args,
-                        ew_derive::text!("part-fields-between"),
-                        ew_derive::text!("part-fields-and"),
-                    ))
-                };
-                if items
-                    .iter()
-                    .all(|m| matches!(m, ew_derive::ContactMisfit::Contact { .. }))
-                {
-                    let pins = items
-                        .iter()
-                        .filter_map(|m| match m {
-                            ew_derive::ContactMisfit::Contact { pins } => {
-                                Some(crate::TextArg::Plain(pins.clone()))
-                            }
-                            _ => None,
-                        })
-                        .collect();
-                    text!("misfit-contacts", tag, join(pins))
-                } else {
-                    let contact = |k: &ew_schema::ContactKind| match k {
-                        ew_schema::ContactKind::No => text!("misfit-kind-no"),
-                        ew_schema::ContactKind::Nc => text!("misfit-kind-nc"),
-                        _ => text!("misfit-kind-co"),
-                    };
-                    let parts = items
-                        .iter()
-                        .map(|m| {
-                            crate::TextArg::Text(match m {
-                                ew_derive::ContactMisfit::Contact { pins } => {
-                                    text!("misfit-item-contact", pins.clone())
-                                }
-                                ew_derive::ContactMisfit::PinOnOtherContact { pin, pins, on, .. } => {
-                                    text!(
-                                        "misfit-item-other-contact",
-                                        pins.clone(),
-                                        pin.clone(),
-                                        contact(on)
-                                    )
-                                }
-                                ew_derive::ContactMisfit::MissingPin { pin } => {
-                                    text!("misfit-item-pin", pin.clone())
-                                }
-                            })
-                        })
-                        .collect();
-                    text!("misfit-many", tag, join(parts))
-                }
+            ew_derive::Misfit::Contacts(items) => {
+                contacts_text(ew_derive::short_tag(&q, Id::from_uuid(device)), items)
             }
             ew_derive::Misfit::ClampTooSmall {
                 pin,
@@ -1390,6 +1312,60 @@ impl Session {
             }
         }
     }
+}
+
+/// Why a part cannot take what the device `tag` has wired, in one sentence that names every contact and pin in its way.
+fn contacts_text(tag: String, items: &[ew_derive::ContactMisfit]) -> crate::Text {
+    use ew_derive::ContactMisfit as M;
+    use ew_schema::ContactKind;
+    // A contact of a kind, in words.
+    let kind = |k: &ContactKind| match k {
+        ContactKind::No => text!("misfit-kind-no"),
+        ContactKind::Nc => text!("misfit-kind-nc"),
+        _ => text!("misfit-kind-co"),
+    };
+    match items {
+        [M::Contact { pins }] => return text!("misfit-contact", tag, pins.clone()),
+        [M::MissingPin { pin }] => return text!("misfit-pin", pin.clone(), tag),
+        [M::PinOnOtherContact { pin, pins, is, on }] => {
+            return text!(
+                "misfit-pin-other-contact",
+                pin.clone(),
+                kind(on),
+                tag,
+                pins.clone(),
+                kind(is)
+            );
+        }
+        _ => {}
+    }
+    let list = |of: &dyn Fn(&M) -> crate::TextArg| {
+        crate::TextArg::List(ew_l10n::List::new(
+            items.iter().map(of).collect(),
+            ew_derive::text!("part-fields-between"),
+            ew_derive::text!("part-fields-and"),
+        ))
+    };
+    let names = |m: &M| match m {
+        M::Contact { pins } | M::PinOnOtherContact { pins, .. } => crate::TextArg::Plain(pins.clone()),
+        M::MissingPin { pin } => crate::TextArg::Plain(pin.clone()),
+    };
+    if items.iter().all(|m| matches!(m, M::Contact { .. })) {
+        return text!("misfit-contacts", tag, list(&names));
+    }
+    if items.iter().all(|m| matches!(m, M::MissingPin { .. })) {
+        return text!("misfit-pins", tag, list(&names));
+    }
+    let each = |m: &M| {
+        crate::TextArg::Text(match m {
+            M::Contact { pins } => text!("misfit-item-contact", pins.clone()),
+            M::MissingPin { pin } => text!("misfit-item-pin", pin.clone()),
+            M::PinOnOtherContact { pin, pins, on, .. } => {
+                text!("misfit-item-other-contact", pins.clone(), pin.clone(), kind(on))
+            }
+        })
+    };
+    text!("misfit-many", tag, list(&each))
 }
 
 #[cfg(test)]

@@ -9,7 +9,7 @@ use crate::joined_contacts::{drawn, place};
 use crate::pins_of_a_part::{connect, lamp, relay_part};
 use crate::qet_elements::{choose, functions, offer};
 
-use ew_derive::{Misfit, fit_report};
+use ew_derive::{ContactMisfit, Misfit, fit_report};
 use ew_ids::Id;
 use ew_schema::{CpData, Device, KeyedList, LibRef, Part};
 use serde_json::json;
@@ -89,18 +89,24 @@ fn the_reasons_a_part_does_not_fit_102f1() {
         text.starts_with("Clamp ") && text.contains(" is for 0.1 to 0.2 mm², but wire "),
         "{text}"
     );
-    // No pin of the pattern is wired at the device's pins.
-    let mut renamed = own.clone();
-    renamed.cp_pattern = pattern(&own, |cp| {
-        cp.designation = format!("X{}", cp.designation.as_str()).parse().unwrap();
-    });
-    let Some(m @ Misfit::MissingPin { .. }) = fit_report(&q, id, &renamed, true, &held).0 else {
-        panic!("a pin it lacks")
+    // Both its pins are wired: a breaker without the one says so of it, one without either names both at once.
+    let without = |gone: &[&str]| {
+        let mut other = own.clone();
+        other.cp_pattern = pattern(&own, |cp| {
+            if gone.contains(&cp.designation.as_str()) {
+                cp.designation = format!("X{}", cp.designation.as_str()).parse().unwrap();
+            }
+        });
+        let m = fit_report(&q, id, &other, true, &held).0.expect("a pin it lacks");
+        assert!(
+            matches!(&m, Misfit::Contacts(c) if c.iter().all(|c| matches!(c, ContactMisfit::MissingPin { .. })))
+        );
+        s.misfit_text(device, &m).english()
     };
-    let text = s.misfit_text(device, &m).english();
-    assert!(
-        text.starts_with("It has no pin ") && text.contains(", but -102F1:"),
-        "{text}"
+    assert_eq!(without(&["2"]), "It has no pin 2, but -102F1:2 is wired");
+    assert_eq!(
+        without(&["1", "2"]),
+        "It has no pins 1 and 2, which are wired on -102F1."
     );
 }
 
@@ -130,7 +136,7 @@ fn an_offer_for_several_devices_is_judged_on_each() {
     assert_eq!((m.device, m.count, m.of), (two, 1, 2));
     let text = s.offer_misfit_text(m).english();
     assert!(
-        text.starts_with("Does not fit 1 of 2, such as -101F1: It has no pin "),
+        text.starts_with("Does not fit 1 of 2, such as -101F1: It has no pins 3 and 4, "),
         "{text}"
     );
     // Offered to -102F1 alone it fits, its clamp sizes given.
@@ -483,7 +489,7 @@ fn every_blocking_contact_is_named_in_one_reason() {
     );
     assert_eq!(
         said("RX-21C", "nl-NL"),
-        "Het kan -1K1:23-24 (geen vrij contact van dezelfde soort) en 31-32 (aansluiting 31 zit op een wisselcontact), die bedraad zijn, niet overnemen."
+        "Het kan niet overnemen wat bedraad is op -1K1:23-24 (geen vrij contact van dezelfde soort) en 31-32 (aansluiting 31 zit op een wisselcontact)."
     );
     // Two contacts both missing a free contact of their kind (NO 23-24 and NC 31-32 against RX-10).
     assert_eq!(

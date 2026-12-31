@@ -41,8 +41,7 @@ pub(crate) struct ReaderView {
     opening: u64,
     textures: Vec<((usize, u32), egui::TextureHandle)>,
     offset: Vec2,
-    /// The page the view is on, which a zoom keeps in view: the one at its top where the person scrolled to, else the
-    /// one turned to.
+    /// The page the view is on, which a zoom keeps in view: the one the person scrolled to, else the one turned to.
     page: usize,
     /// The room and the pages' places of the last frame's column.
     laid: (Vec2, Vec<Rect>),
@@ -222,7 +221,11 @@ impl ReaderView {
                     .size()
                     .x
             });
-            let room = (ui.available_width() - kind_width - t.space_3).max(0.0);
+            let room = ui.available_width() - kind_width - t.space_3;
+            // No room for either beside the controls: they stand alone.
+            if room < STRIP {
+                return;
+            }
             ui.allocate_ui_with_layout(vec2(room, STRIP), Layout::left_to_right(Align::Center), |ui| {
                 let title = RichText::new(&reader.title).font(theme::font(&t.type_body_strong));
                 ui.add(egui::Label::new(title).truncate()).tip(&reader.title);
@@ -325,23 +328,6 @@ impl ReaderView {
         }
         self.laid = (room, places);
         self.zoom_at_pointer(ui, reader, area, events);
-        // When every page fits in the viewport and ScrollArea cannot scroll, a plain vertical wheel still turns pages.
-        if content.y <= room.y + 1.0 && sizes.len() > 1 {
-            let (dy, pointer, zoom) = ui.input(|i| {
-                (
-                    i.smooth_scroll_delta.y,
-                    i.pointer.hover_pos(),
-                    i.zoom_delta() != 1.0,
-                )
-            });
-            if !zoom && pointer.is_some_and(|p| area.contains(p)) && dy.abs() > 0.5 {
-                if dy < 0.0 && reader.page + 1 < sizes.len() {
-                    events.push(Event::Action("document.page", json!({ "to": "next" })));
-                } else if dy > 0.0 && reader.page > 0 {
-                    events.push(Event::Action("document.page", json!({ "to": "previous" })));
-                }
-            }
-        }
         components::visible_scroll_bars(ui, t, 0.0);
         // A drag stops at the page's edge. egui's rubber band would also spring an offset set for a larger page back
         // towards the end of the smaller one.
@@ -385,13 +371,19 @@ impl ReaderView {
             }
         });
         let offset = output.state.clamped_offset();
-        // Scrolled by the person, or zoomed at the pointer: the view is on the page at its middle (read from the new
-        // offset, after this frame's wheel delta). A page turned to, or kept through a zoom from the strip, stays the
-        // one even where the column ends before it reaches the top.
+        // Scrolled by the person, or zoomed at the pointer: the view is on the page at its middle, at the column's head on
+        // the first and at its foot on the last, however small they show. A page turned to, or kept through a zoom from
+        // the strip, stays the one even where the column ends before it reaches the top.
         if pointer.is_some() || (to.is_none() && offset != self.offset) {
-            let mid = offset.y + room.y / 2.0;
+            let at = if offset.y <= 0.0 {
+                0.0
+            } else if offset.y + room.y >= content.y - 1.0 {
+                content.y
+            } else {
+                offset.y + room.y / 2.0
+            };
             self.page = sheets
-                .partition_point(|s| s.at.bottom() <= mid)
+                .partition_point(|s| s.at.bottom() <= at)
                 .min(sheets.len().saturating_sub(1));
         }
         self.offset = offset;

@@ -410,25 +410,6 @@ struct Columns {
 }
 
 impl Columns {
-    #[cfg(test)]
-    fn of(width: f32, t: &theme::Tokens) -> Columns {
-        let star = t.space_5;
-        let (number, maker, data, wide, lives) = (150.0, 90.0, 80.0, 70.0, 120.0);
-        let description = (width - star - number - maker - data - wide - lives).max(80.0);
-        let n = star;
-        let m = n + number;
-        let d = m + maker;
-        let a = d + description;
-        let wl = a + data;
-        let w = wl + wide - t.space_3;
-        let l = wl + wide;
-        Columns {
-            x: [n, m, d, a, w, l],
-            width_left: wl,
-            width,
-        }
-    }
-
     /// Columns that would cut their cells take spare room from Description.
     fn fitted(width: f32, t: &theme::Tokens, want: [f32; 6]) -> Columns {
         let star = t.space_5;
@@ -948,7 +929,7 @@ mod elide_tests {
         let t = crate::theme::tokens(crate::theme::Theme::Light, crate::theme::Density::Comfortable);
         let list_w = 1000.0_f32;
         let lives_need = 165.0_f32;
-        let cols_1920 = super::Columns::of(list_w, &t);
+        let cols_1920 = super::Columns::fitted(list_w, &t, [0.0; 6]);
         assert_eq!(list_w - cols_1920.x[5], 120.0);
         let cols_wide = super::Columns::fitted(list_w, &t, [150.0, 90.0, 220.0, 80.0, 70.0, lives_need]);
         let lives_w = cols_wide.width - cols_wide.x[5];
@@ -1010,56 +991,39 @@ mod elide_tests {
             in_use_asked: None,
             notes: vec![None],
         };
-        // Both narrow fixed columns (Columns::of) and row-fitted columns (Columns::for_rows) keep Data and Width apart.
-        for fitted in [false, true] {
-            let space_2 = t.space_2;
-            let t = t.clone();
-            let chooser = chooser.clone();
-            let list_w = 820.0_f32;
-            let mut ready = false;
-            let mut h = egui_kittest::Harness::builder()
-                .with_size(egui::vec2(list_w + 40.0, 120.0))
-                .build_ui(move |ui| {
-                    if !ready {
-                        crate::fonts::install(ui.ctx());
-                        crate::theme::install(ui.ctx(), &t);
-                        ready = true;
-                        return;
+        let list_w = 820.0_f32;
+        let space_2 = t.space_2;
+        let mut ready = false;
+        let mut h = egui_kittest::Harness::builder()
+            .with_size(egui::vec2(list_w + 40.0, 120.0))
+            .build_ui(move |ui| {
+                if !ready {
+                    crate::fonts::install(ui.ctx());
+                    crate::theme::install(ui.ctx(), &t);
+                    ready = true;
+                    return;
+                }
+                let cols = super::Columns::for_rows(ui, list_w, &t, &chooser, 1);
+                let _ = super::offer_row(
+                    ui,
+                    (&chooser, 0, &chooser.offers[0]),
+                    false,
+                    &cols,
+                    &mut Vec::new(),
+                );
+            });
+        h.run();
+        let cell = |starts: &str| {
+            (h.output().shapes.iter())
+                .find_map(|c| match &c.shape {
+                    egui::epaint::Shape::Text(s) if s.galley.text().starts_with(starts) => {
+                        Some(egui::Rect::from_min_size(s.pos, s.galley.size()))
                     }
-                    let cols = if fitted {
-                        super::Columns::for_rows(ui, list_w, &t, &chooser, 1)
-                    } else {
-                        super::Columns::of(list_w, &t)
-                    };
-                    let mut events = Vec::new();
-                    let _ =
-                        super::offer_row(ui, (&chooser, 0, &chooser.offers[0]), false, &cols, &mut events);
-                });
-            h.run();
-            let texts: Vec<(String, egui::Rect)> = h
-                .output()
-                .shapes
-                .iter()
-                .filter_map(|c| match &c.shape {
-                    egui::epaint::Shape::Text(ts) => Some((
-                        ts.galley.text().to_owned(),
-                        egui::Rect::from_min_size(ts.pos, ts.galley.size()),
-                    )),
                     _ => None,
                 })
-                .collect();
-            let (_, data_rect) = texts
-                .iter()
-                .find(|(s, _)| s.starts_with("24 V"))
-                .unwrap_or_else(|| panic!("Data cell painted (fitted={fitted}): {texts:?}"));
-            let (_, width_rect) = texts
-                .iter()
-                .find(|(s, _)| s == "22.5 mm")
-                .unwrap_or_else(|| panic!("Width cell painted (fitted={fitted}): {texts:?}"));
-            assert!(
-                data_rect.right() <= width_rect.left() - space_2 + 0.5,
-                "Data ({data_rect:?}) overlaps Width ({width_rect:?}) when fitted={fitted}"
-            );
-        }
+                .unwrap_or_else(|| panic!("no cell {starts}"))
+        };
+        let (data, width) = (cell("24 V"), cell("22.5 mm"));
+        assert!(data.right() <= width.left() - space_2 + 0.5, "{data:?} {width:?}");
     }
 }

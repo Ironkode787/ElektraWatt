@@ -56,7 +56,10 @@ pub(crate) const DRAWING_PANE_WIDTH: [f32; 2] = [416.0, 476.0];
 /// The width of the pictures.
 const PICTURES_WIDTH: [f32; 2] = [500.0, 560.0];
 /// The width of the sheet while a document is read beside it (doc 07 §5.15).
-const BESIDE_READER: [f32; 2] = [800.0, 1000.0];
+const BESIDE_READER: [f32; 2] = [808.0, 1000.0];
+/// What a narrow window leaves the document first, the width of its strip's controls, and the sheet at the least.
+const READER_LEAST: f32 = 800.0;
+const SHEET_LEAST: f32 = 400.0;
 /// The width of the sheet's contents list (doc 16a §6.27).
 const CONTENTS_WIDTH: f32 = 168.0;
 /// The widest sheet, in one column and in two.
@@ -330,7 +333,8 @@ impl PlaceView {
         ui.painter()
             .rect_filled(full, theme::SQUARE, t.canvas_surround.color32());
         if shell.reader().is_some() {
-            let left = egui::Rect::from_min_size(full.min, vec2(BESIDE_READER[wide], full.height()));
+            let width = BESIDE_READER[wide].min((full.width() - READER_LEAST).max(SHEET_LEAST));
+            let left = egui::Rect::from_min_size(full.min, vec2(width, full.height()));
             self.sheet_pane(ui, shell, place, (left, false), events);
             let right = egui::Rect::from_min_max(pos2(left.right(), full.top()), full.max);
             ui.scope_builder(UiBuilder::new().max_rect(right), |ui| {

@@ -688,6 +688,17 @@ fn reader_previous_next_buttons_and_wheel_turn_pages() {
     after(&mut h);
     assert_eq!(on_page(&h), Some(0));
     h.state_mut().shell_mut().shutdown();
+
+    // Several pages in view at once: the column's foot is the last page, its head the first.
+    let tmp = Tmp::new();
+    let mut h = reading(&tmp, "six.pdf", &ew_testdir::blank_pdf(6), 1.0);
+    dispatch(&mut h, "document.zoom", json!({"percent": 33}));
+    after(&mut h);
+    wheel(&mut h, -90.0);
+    assert_eq!(on_page(&h), Some(5), "at the foot; sheets={:?}", sheets(&h));
+    wheel(&mut h, 90.0);
+    assert_eq!(on_page(&h), Some(0), "at the head; sheets={:?}", sheets(&h));
+    h.state_mut().shell_mut().shutdown();
 }
 
 /// With the document viewer open beside a part's sheet at 1920 × 1080 and at 2560 × 1440 (Q1-6), the pin cells of
@@ -751,5 +762,11 @@ fn part_sheet_beside_reader_keeps_pins_horizontal_and_symbol_unclipped() {
             );
         }
     }
+    // In a small window the sheet gives way: the document's strip stands beside it, not over it.
+    h.set_size(egui::vec2(1280.0, 800.0));
+    after(&mut h);
+    let sheet = h.get_by_role_and_label(egui::Role::Group, "Part sheet").rect();
+    let previous = h.get_by_role_and_label(egui::Role::Button, "Previous").rect();
+    assert!(previous.left() >= sheet.right(), "{previous:?} over {sheet:?}");
     h.state_mut().shell_mut().shutdown();
 }

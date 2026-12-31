@@ -776,8 +776,8 @@ person's shows its documents and offers no Add. A part that is only in this proj
 once it is kept in My parts.
 
 **Reading.** A file opens in the reader: beside the sheet in Parts, in place of the list and the pictures, the sheet
-800 px wide (1000 px at 2560 × 1440, with the contents list stacked above the sheet where the width left beside it would
-narrow the schematic table), where what is wider than it scrolls sideways; elsewhere over the window under the
+808 px wide (1000 px at 2560 × 1440, and less in a narrow window, where the document keeps 800 px for its strip), its
+contents list above it where it would leave the tables less than 700 px, where what is wider than it scrolls sideways; elsewhere over the window under the
 command bar. A strip of 40 px holds the title, the kind, Previous and Next beside "Page 3 of 48" (the number can be typed), − 100 % +, Fit width,
 Whole page, Open in another program and a cross; the white pages stand in one column on the canvas's surround. The wheel scrolls across pages, Ctrl+wheel zooms at the
 pointer, Page Up and Page Down turn a page, Esc closes. Leaving the screen a document was opened on closes it. A web

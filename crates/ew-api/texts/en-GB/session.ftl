@@ -1004,6 +1004,7 @@ misfit-function-kinds = A part of another kind: { $p0 }, not { $p1 }
 misfit-pin = It has no pin { $p0 }, but { $p1 }:{ $p0 } is wired
 misfit-contact = It has no free contact of the same kind for { $p0 }:{ $p1 }, which is wired.
 misfit-contacts = It has no free contacts of the same kind for { $p0 }:{ $p1 }, which are wired.
+misfit-pins = It has no pins { $p1 }, which are wired on { $p0 }.
 misfit-many = It cannot take { $p0 }:{ $p1 }, which are wired.
 misfit-item-contact = { $p0 } (no free contact of the same kind)
 misfit-item-other-contact = { $p0 } (pin { $p1 } is on { $p2 })

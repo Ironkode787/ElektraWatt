@@ -116,7 +116,7 @@ pub struct Reader {
     pub pages: Pages,
     /// How large they show.
     pub zoom: Zoom,
-    /// The page at the top of what is shown (0-based).
+    /// The page the view is on (0-based).
     pub page: usize,
     /// The per cent the window shows them at, which − and + step from.
     pub percent: u16,
@@ -250,7 +250,7 @@ impl Reader {
 /// What the window shows of the reader, told after it is painted.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Seen {
-    /// The page at the top (0-based).
+    /// The page the view is on (0-based).
     pub page: usize,
     /// The per cent of the size on paper the pages show at.
     pub percent: u16,
