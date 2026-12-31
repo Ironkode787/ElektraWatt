@@ -707,23 +707,25 @@ impl Whole {
         let had = self.list_pages_of(&kind);
         let command = AnyCommand::named::<CreateReportBlock>(params);
         let out = self.host_create(&command);
-        // A list of that kind already a page of the set:
-        // the toast says where, with Go to page beside Undo.
-        if out == Outcome::Done
-            && let Some((folio_had, page)) = had.first()
-        {
-            let text = strings::format(
-                key!("toast-report-block-had"),
-                &[&report_kind_words(&kind), &folio, folio_had],
-            );
-            self.notify_undo_or_go_to(text, *page);
-            return self.form_done(REPORT_NEW.action, out);
-        }
         if out == Outcome::Done {
-            // A block with nothing to list is not printed yet: the toast says so and what gives it rows.
+            // A block with nothing to list is not printed yet: leave the window where it is and say what gives it rows.
+            let first = number.to_string();
             let empty = self
                 .project_session()
-                .is_some_and(|s| ew_api::output::report_block_has_no_rows(&s.query(), &number.to_string()));
+                .is_some_and(|s| ew_api::output::report_block_has_no_rows(&s.query(), &first));
+            if !empty {
+                let _ = self.open_list(&first);
+            }
+            // A list of that kind already a page of the set:
+            // the toast says where, with Go to page beside Undo.
+            if let Some((folio_had, page)) = had.first() {
+                let text = strings::format(
+                    key!("toast-report-block-had"),
+                    &[&report_kind_words(&kind), &folio, folio_had],
+                );
+                self.notify_undo_or_go_to(text, *page);
+                return self.form_done(REPORT_NEW.action, out);
+            }
             let words = report_kind_words(&kind);
             let text = if empty {
                 let rows = ew_api::report_fills(&kind, strings::rule_language());
@@ -885,6 +887,7 @@ impl Whole {
                     ..report_block(ReportSource::Kind(ReportKind::ProfileTables), form)
                 });
                 if out == Outcome::Done {
+                    let _ = self.open_list(&number.to_string());
                     let words = report_kind_words("profile_tables");
                     self.notify(
                         strings::format(key!("toast-report-block-new"), &[&words, folio.trim()]),

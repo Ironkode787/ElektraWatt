@@ -85,3 +85,32 @@ fn a_set_with_the_parts_summary_has_its_parts_list() {
     let note = s.form_note(&form, "kind").unwrap_or_default();
     assert!(note.contains("already has Parts summary on page 901"), "{note}");
 }
+
+/// Creating a report block whose page has rows (such as Consumables) switches the window to the new page so Export
+/// list exports that list instead of the page that was open before.
+#[test]
+fn creating_a_report_block_with_rows_shows_its_new_page() {
+    let tmp = Tmp::new("report-kind-shows-new");
+    let mut s = tmp.sample_in(Mode::Gui, true, "101");
+    done(
+        &mut s,
+        "report_block.new",
+        json!({"kind": "consumables", "folio": "960"}),
+    );
+    assert_eq!(common::state(&s)["page"], "960");
+    // Creating a second list of a kind the set already has also opens the new page; the toast's Go to page still goes
+    // to the earlier one.
+    done(
+        &mut s,
+        "report_block.new",
+        json!({"kind": "cable_overview_diagrams", "folio": "970"}),
+    );
+    assert_eq!(common::state(&s)["page"], "970");
+    let entry = s.notifications().entries().next().expect("the toast").clone();
+    done(
+        &mut s,
+        "notifications.run",
+        json!({"entry": entry.serial, "action": "go_to"}),
+    );
+    assert_eq!(common::state(&s)["page"], "906");
+}
