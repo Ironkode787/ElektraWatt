@@ -351,6 +351,11 @@ fn a_new_bus_cable_and_plug_are_made_in_the_cable_form() {
     let (mut d, cpu, rio) = bus_page(&tmp);
     let block = json!({"kind": "parts_summary", "folio": "901"});
     assert_eq!(d.shell_mut().dispatch("report_block.new", &block), Outcome::Done);
+    assert_eq!(
+        d.shell_mut().dispatch("page.goto", &json!({"folio": "2"})),
+        Outcome::Done
+    );
+    d.settle();
     bus_line(&mut d, &cpu, &rio, true);
     assert_eq!(
         d.shell_mut().dispatch("cable.from_wires", &json!({})),

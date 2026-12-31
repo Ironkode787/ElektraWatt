@@ -782,10 +782,10 @@ fn tutorial_a_plc_with_its_modules_runs_as_its_page_says() {
         output.contains("\"Lamp_door\"") && output.contains("\"-1A1-A2\" \"0\" \"DO\""),
         "{output}"
     );
-    // Step 13: the overview page and its toast.
+    // Step 13: the overview page (selected by creating the block) and its toast.
     assert_eq!(
         line_of(&overview, "row level 2 page \"2\""),
-        "row level 2 page \"2\" \"PLC overview\" generated current cursor"
+        "row level 2 page \"2\" \"PLC overview\" generated current selected cursor"
     );
     // Among the toasts on show (the first wire's says that wire numbers are off).
     assert!(
