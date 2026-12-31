@@ -271,5 +271,65 @@ fn a_list_that_keeps_a_device_not_fitted_says_so() {
             wrong.push(format!("assembly_list NL gap note for -101F1 {state}: want {want}"));
         }
     }
+    // Q3-6: A fitted terminal whose wires on every side are not laid (because the devices at the far ends are not
+    // fitted) is "unused" (NL "ongebruikt"), not "used", in both the terminal diagram and the terminal overview.
+    {
+        let mut records = sample();
+        let m0 = model(&records);
+        let q1 = device(&m0, "-102Q1");
+        let w1 = device(&m0, "-103W1");
+        let x1031 = device(&m0, "-X1031");
+        record(&mut records, &q1)["state"] = json!("not_fitted");
+        record(&mut records, &w1)["state"] = json!("not_fitted");
+        let m = model(&records);
+        let q = Q::new(&m);
+        let block = |kind: &str| -> ReportBlock {
+            serde_json::from_value(json!({
+                "id": ew_ids::Uuid::from_u128(0x54),
+                "source": {"kind": kind},
+                "form": ew_ids::Uuid::from_u128(0x51),
+                "manual": {"include": [x1031]},
+            }))
+            .expect("block")
+        };
+        let diag = Registry::builtin()
+            .by_name("terminal_diagram")
+            .expect("terminal_diagram")
+            .rows(&q, &block("terminal_diagram"));
+        let states: Vec<(String, String)> = printed(&q, &diag, &RenderOptions::default())
+            .into_iter()
+            .map(|(_, cells)| {
+                let get = |k: &str| {
+                    cells
+                        .iter()
+                        .find(|(c, _)| c == k)
+                        .map(|(_, v)| v.clone())
+                        .unwrap_or_default()
+                };
+                (get("terminal"), get("state"))
+            })
+            .collect();
+        for term in ["U", "V", "W"] {
+            if !states.iter().any(|(t, s)| t == term && s == "unused") {
+                wrong.push(format!("terminal_diagram -X1031:{term} should be unused: {states:?}"));
+            }
+        }
+        if !states.iter().any(|(t, s)| t == "PE" && s == "used") {
+            wrong.push(format!("terminal_diagram -X1031:PE (laid side 1) should stay used: {states:?}"));
+        }
+        let overview = Registry::builtin()
+            .by_name("terminal_overview")
+            .expect("terminal_overview")
+            .rows(&q, &block("terminal_overview"));
+        let ov_cells = printed(&q, &overview, &RenderOptions::default());
+        let ov_used = ov_cells
+            .iter()
+            .flat_map(|(_, c)| c)
+            .find(|(k, _)| k == "used")
+            .map(|(_, v)| v.as_str());
+        if ov_used != Some("2") {
+            wrong.push(format!("terminal_overview -X1031 used should be 2 (PE and SH), got {ov_used:?}"));
+        }
+    }
     assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
 }

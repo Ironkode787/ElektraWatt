@@ -13,7 +13,7 @@ use ew_mltext::{MlText, NaturalKey, natural_key};
 use ew_schema::{Device, Endpoint, ReportBlock, ReportKind, Side};
 
 use super::conn::{
-    Bridge, Wires, bridges, colour_cell, csas_cell, device_of, end_mltext, external_of, joined,
+    Bridge, Wires, bridges, colour_cell, cp_wired, csas_cell, device_of, end_mltext, external_of, joined,
     multi_level_deck_note, pages_cell, terminal_state, terminal_wired, wires_by_cp, words_cell,
 };
 use crate::kind::ReportKindDef;
@@ -183,7 +183,7 @@ impl ReportKindDef for TerminalDiagram {
                     });
                     let wired = match level {
                         None => terminal_wired(q, t, &by_cp),
-                        Some(_) => here.iter().any(|(r, _)| by_cp.contains_key(r)),
+                        Some(_) => here.iter().any(|(r, _)| cp_wired(*r, &by_cp)),
                     };
                     let state = terminal_state(q, t, wired, bridge.is_some());
                     let [size1, colour1, pages1] = side1.properties(q);

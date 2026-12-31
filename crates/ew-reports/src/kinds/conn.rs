@@ -105,12 +105,18 @@ pub(super) fn wires_by_cp(wires: &Wires) -> BTreeMap<CpRef, Vec<&WireRecord>> {
     map
 }
 
-/// Whether a wire ends at any CP of the terminal `t` (the `wired` of [`terminal_state`]).
+/// Whether a laid wire (`WireRecord::laid`) ends at `cp`: a wire to a device that is not fitted is not laid, so it
+/// does not mark a terminal as used or a spare terminal as fed (g1).
+pub(super) fn cp_wired(cp: CpRef, by_cp: &BTreeMap<CpRef, Vec<&WireRecord>>) -> bool {
+    by_cp.get(&cp).is_some_and(|recs| recs.iter().any(|r| r.laid()))
+}
+
+/// Whether a laid wire ends at any CP of the terminal `t` (the `wired` of [`terminal_state`]).
 pub(super) fn terminal_wired(q: &Q, t: Id<Device>, by_cp: &BTreeMap<CpRef, Vec<&WireRecord>>) -> bool {
     q.idx().functions_of_device(t).any(|f| {
         q.get::<FunctionCps>(f)
             .iter()
-            .any(|cp| by_cp.contains_key(&CpRef::new(f, cp.idx)))
+            .any(|cp| cp_wired(CpRef::new(f, cp.idx), by_cp))
     })
 }
 
