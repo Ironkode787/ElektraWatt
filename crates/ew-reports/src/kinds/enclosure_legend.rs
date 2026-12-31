@@ -138,11 +138,11 @@ fn legend_rows(q: &Q, surface: Id<MountingSurface>, set: &mut RowSet) {
             LegendItem::Surface(s) => (RowId::entity(s), s.cast()),
             LegendItem::Carrier(c) => (RowId::entity(c), c.cast()),
             LegendItem::Placement(p) => (RowId::entity(p), p.cast()),
-            LegendItem::AddedPart(p, added) => (
-                RowId::entity(p)
+            LegendItem::AddedPart(d, idx) => (
+                RowId::entity(d)
                     .with(RowKey::Name("added".to_owned()))
-                    .with(RowKey::Index(u32::from(added))),
-                p.cast(),
+                    .with(RowKey::Index(idx)),
+                d.cast(),
             ),
             LegendItem::Gland(f) => (RowId::entity(f), f.cast()),
             LegendItem::Accessory(ref part) => {
@@ -197,7 +197,7 @@ fn legend_rows(q: &Q, surface: Id<MountingSurface>, set: &mut RowSet) {
             ],
         );
         r.sources = std::iter::once(source)
-            .chain(row.device.map(|d| d.cast()))
+            .chain(row.device.map(|d| d.cast()).filter(|id| *id != source))
             .collect();
         if let Some(tag) = tag {
             match &row.item {
@@ -232,8 +232,8 @@ fn strip_summary(q: &Q, device: Option<Id<ew_schema::Device>>) -> Option<(Cell, 
     terminals.sort_by_key(|(seq, id, _)| (*seq, *id));
     let mut part_numbers: Vec<String> = Vec::new();
     for (_, _, t) in &terminals {
-        if let Some(u) = t.own_part()
-            && let Some(copy) = ew_derive::printed_part(q, &u.part)
+        if let Some(part) = ew_derive::layout::owner_part(q, t.id)
+            && let Some(copy) = ew_derive::printed_part(q, &part)
         {
             let num = copy.item.part_number.as_str();
             if !num.is_empty() && !part_numbers.iter().any(|p| p == num) {

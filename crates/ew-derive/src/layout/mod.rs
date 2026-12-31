@@ -115,7 +115,7 @@ pub use queries::{
     Mountability, Mountable, NotOnRail, Occupied, OnMachine, PlacementGeom, PlacementGeometry, RailExtent,
     RailOccupancy, StripItem, StripItemKind, StripLayout, UNKNOWN_SIDE, Unplaced, UnplacedUse,
     added_use_name, carries_earth, device_placement, fill_candidates, fitted_added_parts,
-    is_earth_connection, is_earth_point, is_earthing, not_on_rail, placement_words, places_strip,
+    is_earth_connection, is_earth_point, is_earthing, not_on_rail, owner_part, placement_words, places_strip,
     primary_part, primary_use, proposed_cabinet_location, proposed_field_location, rail_extent, realisation,
     realised_index, realised_use, realises_nothing, shared_added, space_of_location, strip_size,
     supply_locations, unlocated, unlocated_drawn, use_key, use_name,

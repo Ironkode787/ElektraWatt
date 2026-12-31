@@ -315,26 +315,34 @@ fn row(pos: u32, item: LegendItem, device: Option<u128>, part: Option<u128>, qty
     }
 }
 
-/// The legend order: the enclosure, the plate, one row per carrier (rails, then ducts, each top to bottom then left
-/// to right by `path[0]`, the DT empty, the length as quantity), then the placements by DT; positions 1 … n.
+/// The legend order: the enclosure (and any extra parts on it, such as its lamp), the plate, one row per carrier
+/// (rails, then ducts, each top to bottom then left to right by `path[0]`, the DT empty, the length as quantity), then
+/// the placements by DT; positions 1 … n.
 #[test]
 fn the_legend_lists_enclosure_plate_carriers_then_placements_by_dt() {
     let model = fixture().build();
     let q = Q::new(&model);
-    use LegendItem::{Carrier, Enclosure, Placement, Surface};
+    use LegendItem::{AddedPart, Carrier, Enclosure, Placement, Surface};
     assert_eq!(
         legend(&q),
         vec![
             row(1, Enclosure(id(ENCLOSURE)), Some(D_ENC), Some(P_ENC), Some("1")),
-            row(2, Surface(id(SURFACE)), Some(D_PLATE), Some(P_PLATE), Some("1")),
-            row(3, Carrier(id(R_A)), None, Some(P_RAIL), Some("0.5")),
-            row(4, Carrier(id(R_B)), None, Some(P_RAIL), Some("0.5")),
-            row(5, Carrier(id(R_NOPART)), None, None, Some("0.3")),
-            row(6, Carrier(id(D_A)), None, Some(P_DUCT), Some("0.5")),
-            row(7, Carrier(id(D_B)), None, Some(P_DUCT), Some("0.85")),
-            row(8, Carrier(id(D_DIAG)), None, Some(P_DUCT_B), None),
-            row(9, Placement(id(PL_F1)), Some(D_F1), Some(P_MCB), Some("1")),
-            row(10, Placement(id(PL_F2)), Some(D_F2), Some(P_MCB), Some("1")),
+            row(
+                2,
+                AddedPart(id(D_ENC), 0x1_0000),
+                Some(D_ENC),
+                Some(P_LAMP),
+                Some("1")
+            ),
+            row(3, Surface(id(SURFACE)), Some(D_PLATE), Some(P_PLATE), Some("1")),
+            row(4, Carrier(id(R_A)), None, Some(P_RAIL), Some("0.5")),
+            row(5, Carrier(id(R_B)), None, Some(P_RAIL), Some("0.5")),
+            row(6, Carrier(id(R_NOPART)), None, None, Some("0.3")),
+            row(7, Carrier(id(D_A)), None, Some(P_DUCT), Some("0.5")),
+            row(8, Carrier(id(D_B)), None, Some(P_DUCT), Some("0.85")),
+            row(9, Carrier(id(D_DIAG)), None, Some(P_DUCT_B), None),
+            row(10, Placement(id(PL_F1)), Some(D_F1), Some(P_MCB), Some("1")),
+            row(11, Placement(id(PL_F2)), Some(D_F2), Some(P_MCB), Some("1")),
         ]
     );
     assert!(layout_legend(&q, id(0x9999)).is_empty(), "a missing surface");
@@ -354,13 +362,13 @@ fn placing_a_device_adds_its_row_and_renumbers_the_rows_after_it() {
     let after = legend(&q);
     assert_eq!(after.len(), before.len() + 1);
     let positions: Vec<u32> = after.iter().map(|r| r.pos).collect();
-    assert_eq!(positions, (1..=11).collect::<Vec<u32>>());
+    assert_eq!(positions, (1..=12).collect::<Vec<u32>>());
     // The placement rows are in natural order of the full designation.
     let full = |d: Id<Device>| {
         let tag = q.get::<DeviceTag>(d);
         natural_key(tag.as_ref().as_ref().map_or("", |t| t.full.as_str()))
     };
-    let devices: Vec<Id<Device>> = after[8..].iter().filter_map(|r| r.device).collect();
+    let devices: Vec<Id<Device>> = after[9..].iter().filter_map(|r| r.device).collect();
     let mut sorted = devices.clone();
     sorted.sort_by_key(|d| (full(*d), *d));
     assert_eq!(devices, sorted);

@@ -241,9 +241,9 @@ pub enum LegendItem {
     Carrier(Id<Carrier>),
     /// A placement on one of the surface's carriers or on the surface itself.
     Placement(Id<Placement>),
-    /// An added part fitted on a placed device, without a placement of its own (its host placement and added-part
-    /// number).
-    AddedPart(Id<Placement>, u16),
+    /// An added part fitted on a cabinet owner (device, enclosure, plate, strip or terminal) without a placement of
+    /// its own (its owner device and row index).
+    AddedPart(Id<Device>, u32),
     /// A cable's gland placed in the surface (doc 12 §3.9): its device the cable, its part the gland.
     Gland(Id<ew_schema::SurfaceFeature>),
     /// The layout-only accessories of one part (doc 12 §5.4): the derived end brackets on the surface's rails and
@@ -269,17 +269,6 @@ pub struct LegendRow {
     /// The quantity: a carrier's path length in metres exact to the millimetre (`None` without a derivable length),
     /// a bracket row's number of brackets, one for every other row.
     pub qty: Option<Dec3>,
-}
-
-/// The first part use of `device` whose part copy satisfies `pred`, else its own part.
-fn part_use_where(q: &Q, device: &Device, pred: impl Fn(&Part) -> bool) -> Option<PartRef> {
-    let parts = q.table::<LibCopy<Part>>();
-    device
-        .parts
-        .iter()
-        .find(|u| parts.get(u.part.copy).is_some_and(|c| pred(&c.item)))
-        .or_else(|| device.own_part())
-        .map(|u| u.part.clone())
 }
 
 /// Whether `surface` carries any placement (on its carriers or on the surface itself) whose device is not fitted
@@ -325,7 +314,7 @@ pub fn layout_legend(q: &Q, surface: Id<MountingSurface>) -> Vec<LegendRow> {
     let devices = q.devices();
     let parts = q.table::<LibCopy<Part>>();
     let mut rows: Vec<LegendRow> = Vec::new();
-    let mut push = |item, device, part, qty| {
+    let push = |rows: &mut Vec<LegendRow>, item, device, part, qty| {
         rows.push(LegendRow {
             pos: 0,
             item,
@@ -335,20 +324,49 @@ pub fn layout_legend(q: &Q, surface: Id<MountingSurface>) -> Vec<LegendRow> {
         });
     };
 
+    // The parts the rows of the placements, glands and added parts stand for: what they bring is in group 5.
+    let mut placed: Vec<(Id<Device>, PartRef)> = Vec::new();
+    let push_added = |rows: &mut Vec<LegendRow>,
+                      placed: &mut Vec<(Id<Device>, PartRef)>,
+                      owner: Id<Device>,
+                      placement: Option<Id<Placement>>| {
+        for (n, u) in super::fitted_added_parts(q, owner, placement)
+            .into_iter()
+            .enumerate()
+        {
+            placed.push((owner, u.part.clone()));
+            let key = u
+                .added
+                .map_or_else(|| 0x1_0000u32 + u32::try_from(n).unwrap_or(0), u32::from);
+            rows.push(LegendRow {
+                pos: 0,
+                item: LegendItem::AddedPart(owner, key),
+                device: Some(owner),
+                part: Some(u.part),
+                qty: Some(u.qty),
+            });
+        }
+    };
+
     // 1. The enclosure, on the plate's legend.
     let plate = s.kind == SurfaceKind::Plate;
     let enclosure = q.table::<Enclosure>().get(s.enclosure).cloned();
     let enclosure_device = enclosure.as_ref().and_then(|e| devices.get(e.device).cloned());
     if let Some(e) = enclosure.as_ref().filter(|_| plate) {
-        let part = enclosure_device
-            .as_ref()
-            .and_then(|d| part_use_where(q, d, |p| p.sections.enclosure.is_some()));
-        push(LegendItem::Enclosure(e.id), Some(e.device), part, Some(Dec3::ONE));
+        let part = super::owner_part(q, e.device);
+        push(
+            &mut rows,
+            LegendItem::Enclosure(e.id),
+            Some(e.device),
+            part,
+            Some(Dec3::ONE),
+        );
+        push_added(&mut rows, &mut placed, e.device, None);
     }
 
     // 2. The surface (the plate).
-    let plate_part = match s.device.and_then(|d| devices.get(d).cloned()) {
-        Some(d) => part_use_where(q, &d, |p| p.sections.mounting_plate.is_some()),
+    let plate_part = match s.device {
+        Some(d) => super::owner_part(q, d),
         None => enclosure_device
             .as_ref()
             .and_then(|d| {
@@ -363,11 +381,15 @@ pub fn layout_legend(q: &Q, surface: Id<MountingSurface>) -> Vec<LegendRow> {
     };
     if plate {
         push(
+            &mut rows,
             LegendItem::Surface(surface),
             s.device,
             plate_part,
             Some(Dec3::ONE),
         );
+        if let Some(d) = s.device {
+            push_added(&mut rows, &mut placed, d, None);
+        }
     }
 
     // 3. The carriers.
@@ -376,7 +398,7 @@ pub fn layout_legend(q: &Q, surface: Id<MountingSurface>) -> Vec<LegendRow> {
     for c in &order {
         let part = carriers.get(*c).and_then(|rec| rec.part.clone());
         let qty = carrier_length(q, *c).map(metres_of_nm);
-        push(LegendItem::Carrier(*c), None, part, qty);
+        push(&mut rows, LegendItem::Carrier(*c), None, part, qty);
     }
 
     // 4. The placements, by DT.
@@ -403,29 +425,29 @@ pub fn layout_legend(q: &Q, surface: Id<MountingSurface>) -> Vec<LegendRow> {
         .collect();
     keyed.sort_by(|a, b| (&a.0, a.1, a.2).cmp(&(&b.0, b.1, b.2)));
     keyed.dedup_by_key(|k| k.2);
-    // The parts the rows of the placements and the glands stand for: what they bring is in group 5.
-    let mut placed: Vec<(Id<Device>, PartRef)> = Vec::new();
     let mut strips: Vec<Id<Device>> = Vec::new();
     for (_, device, p, part) in keyed {
         // A strip's end plates and own accessories stand in the strip placed here, not in a placement of another of
         // its parts.
-        if devices
+        let is_strip = devices
             .get(device)
-            .is_some_and(|d| super::places_strip(q, d, part.as_ref()))
-            && !strips.contains(&device)
-        {
+            .is_some_and(|d| super::places_strip(q, d, part.as_ref()));
+        if is_strip && !strips.contains(&device) {
             strips.push(device);
         }
         placed.extend(part.clone().map(|part| (device, part)));
-        push(LegendItem::Placement(p), Some(device), part, Some(Dec3::ONE));
-        for u in super::fitted_added_parts(q, device, Some(p)) {
-            placed.push((device, u.part.clone()));
-            push(
-                LegendItem::AddedPart(p, u.added.unwrap_or(0)),
-                Some(device),
-                Some(u.part),
-                Some(u.qty),
-            );
+        push(
+            &mut rows,
+            LegendItem::Placement(p),
+            Some(device),
+            part,
+            Some(Dec3::ONE),
+        );
+        push_added(&mut rows, &mut placed, device, Some(p));
+        if is_strip {
+            for t in super::strip_terminals(q, device) {
+                push_added(&mut rows, &mut placed, t.id, None);
+            }
         }
     }
 
@@ -441,6 +463,7 @@ pub fn layout_legend(q: &Q, surface: Id<MountingSurface>) -> Vec<LegendRow> {
             };
             placed.extend(g.part.clone().ok().map(|part| (g.cable, part)));
             push(
+                &mut rows,
                 LegendItem::Gland(f),
                 Some(g.cable),
                 g.part.clone().ok(),
@@ -483,7 +506,13 @@ pub fn layout_legend(q: &Q, surface: Id<MountingSurface>) -> Vec<LegendRow> {
     let number = |p: &PartRef| natural_key(&crate::printed_number(q, p));
     accessories.sort_by_cached_key(|(p, _)| (number(p), p.copy, p.variant.clone()));
     for (part, qty) in accessories {
-        push(LegendItem::Accessory(part.clone()), None, Some(part), Some(qty));
+        push(
+            &mut rows,
+            LegendItem::Accessory(part.clone()),
+            None,
+            Some(part),
+            Some(qty),
+        );
     }
 
     for (i, row) in rows.iter_mut().enumerate() {

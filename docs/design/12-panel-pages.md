@@ -185,10 +185,12 @@ At a small scale the tags of one rail would run into each other, so:
 description, quantity or length. A
 quantity that is not a count of pieces prints with its unit ("0.47 m" for a rail), since a legend, in a box or as a
 page, is made without a Unit column; a count prints bare, and the CSV and XLSX write the number beside the Unit
-column. **Order:** on the plate's legend the enclosure and the plate first, the carriers (rails, ducts) next; on every
-surface's legend then its placements by tag in natural order, each with the part it realises (so -101Q1's switch is a
-row of the plate's legend and its handle a row of the door's) and under it the device's added parts without a place of
-their own (a contact block), then the glands placed on it by their cables' tags,
+column. **Order:** on the plate's legend the enclosure and the plate first (each followed by any added parts without a
+place of their own, such as a lock or a fan), the carriers (rails, ducts) next; on every surface's legend then its
+placements by tag in natural order, each with the part it realises (so -101Q1's switch is a row of the plate's legend
+and its handle a row of the door's) and under it any added parts of that owner — and for a strip placed as a strip, of
+its terminals — without a place of their own (`fitted_added_parts`, leaving out the use the owner's own row already
+names), then the glands placed on it by their cables' tags,
 then layout-only accessories: the rails' end brackets, the carriers' covers, what the parts of the rows above
 bring (a gland's locknut) and the accessories that stand in the strips placed on it as strips (their end plates, a
 strip's own; not where only another part of a strip is placed), one row per part, so that the page shows every piece the assembly list fixes on its rails. Positions are derived and

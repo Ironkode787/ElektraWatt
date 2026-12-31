@@ -247,14 +247,63 @@ pub fn device_placement(q: &Q, device: &Device) -> Option<Id<Placement>> {
         .map(|(pl, _)| pl.id)
 }
 
-/// The added parts of `device` (`PartUse.added.is_some()`) that have no placement of their own and are fitted on the
-/// device itself (e.g. a contact block clipped onto a contactor, or an own part made in Parts without a mount kind).
+/// The index in `device.parts` of the part use that `device`'s own row names in the assembly list and the layout
+/// legend (when no placement realises a specific use):
+/// - for an enclosure's device, the first use whose part has an enclosure section, else its own part (`added: None`);
+/// - for a mounting surface's device, the first use whose part has a mounting-plate section, else its own part;
+/// - for a strip with terminals, none (its own row lists its terminals, not a part use);
+/// - for any other device (a regular device, a parent-mounted device or a terminal), [`primary_index`], else its own
+///   part (`added: None`).
+pub(crate) fn owner_part_index(q: &Q, device: &Device) -> Option<usize> {
+    let parts = q.parts();
+    if q.table::<Enclosure>().iter().any(|(_, e)| e.device == device.id) {
+        return device
+            .parts
+            .iter()
+            .position(|u| {
+                parts
+                    .get(u.part.copy)
+                    .is_some_and(|c| c.item.sections.enclosure.is_some())
+            })
+            .or_else(|| device.parts.iter().position(|u| u.added.is_none()));
+    }
+    if q.table::<MountingSurface>()
+        .iter()
+        .any(|(_, s)| s.device == Some(device.id))
+    {
+        return device
+            .parts
+            .iter()
+            .position(|u| {
+                parts
+                    .get(u.part.copy)
+                    .is_some_and(|c| c.item.sections.mounting_plate.is_some())
+            })
+            .or_else(|| device.parts.iter().position(|u| u.added.is_none()));
+    }
+    if is_strip_with_terminals(q, device) {
+        return None;
+    }
+    primary_index(q, device).or_else(|| device.parts.iter().position(|u| u.added.is_none()))
+}
+
+/// The part use of [`owner_part_index`]: the part `device`'s own row prints in the assembly list and the layout legend.
+pub fn owner_part(q: &Q, device: Id<Device>) -> Option<PartRef> {
+    let dev = q.devices().get(device)?;
+    owner_part_index(q, dev).map(|i| dev.parts[i].part.clone())
+}
+
+/// The part uses of `device` that have no row of their own (neither realised by a placement, nor named by the owner's
+/// own row [`owner_part_index`], nor given a place of their own by [`Mountable`] — placed or waiting in [`Unplaced`],
+/// nor promoted to a strip's end brackets) and therefore stand under their owner in the assembly list and the layout's
+/// legend.
 ///
-/// When `placement` is `Some(p)`, only the device's own placement ([`device_placement`]) carries them, so a separate
-/// placement of a door handle or of another part does not repeat them; when `placement` is `None` (an unplaced or
-/// parent-mounted device), every such added part is returned. Any added part already realised by a placement of the
-/// device, or whose part mounts by itself ([`MountKind::mounts`], so it has or waits for its own placement), is
-/// excluded. Empty for a missing or not-fitted device.
+/// Answers for every cabinet owner uniformly: a regular device (with or without a part of its own, placed or unplaced),
+/// an enclosure, a mounting plate, a terminal strip (whose first `Add part…` use has `added: None`) and a single
+/// terminal. A cable's added parts are not cabinet items and return empty.
+///
+/// When `placement` is `Some(p)`, only the owner's own placement ([`device_placement`]) carries them, so a separate
+/// placement of a door handle or of another part does not repeat them. Empty for a missing or not-fitted device.
 pub fn fitted_added_parts(q: &Q, device: Id<Device>, placement: Option<Id<Placement>>) -> Vec<PartUse> {
     if !crate::is_fitted(q, device) {
         return Vec::new();
@@ -262,28 +311,41 @@ pub fn fitted_added_parts(q: &Q, device: Id<Device>, placement: Option<Id<Placem
     let Some(dev) = q.devices().get(device) else {
         return Vec::new();
     };
+    if dev.aspects.cable.is_some() {
+        return Vec::new();
+    }
     if let Some(p) = placement
         && device_placement(q, dev) != Some(p)
     {
         return Vec::new();
     }
+    let mut named: BTreeSet<usize> = BTreeSet::new();
     let table = q.table::<Placement>();
-    let realised: BTreeSet<usize> = q
-        .idx()
-        .placements_of_device(device)
-        .filter_map(|p| table.get(p))
-        .filter_map(|pl| realised_index(q, dev, pl))
-        .collect();
+    for p in q.idx().placements_of_device(device) {
+        if let Some(pl) = table.get(p)
+            && let Some(i) = realised_index(q, dev, pl)
+        {
+            named.insert(i);
+        }
+    }
+    if let Some(i) = owner_part_index(q, dev) {
+        named.insert(i);
+    }
+    if let Mountability::Mountable { uses, .. } = q.get::<Mountable>(device).as_ref() {
+        for u in uses {
+            if let Some(i) = dev.parts.iter().position(|p| use_key(p) == use_key(u)) {
+                named.insert(i);
+            }
+        }
+    }
+    if let Some(crate::BracketFrom::PartUse(i)) = crate::strip_bracket(q, dev).map(|b| b.from) {
+        named.insert(i);
+    }
     let parts = q.parts();
     dev.parts
         .iter()
         .enumerate()
-        .filter(|(i, u)| {
-            u.added.is_some()
-                && !realised.contains(i)
-                && parts.contains(u.part.copy)
-                && !mount_kind_of(q, &u.part).as_ref().is_some_and(MountKind::mounts)
-        })
+        .filter(|(i, u)| !named.contains(i) && parts.contains(u.part.copy))
         .map(|(_, u)| u.clone())
         .collect()
 }

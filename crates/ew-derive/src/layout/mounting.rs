@@ -495,12 +495,12 @@ pub fn on_parents(q: &Q, space: Id<ew_schema::LayoutSpace>) -> Vec<(Id<Device>, 
         .devices()
         .iter()
         .filter(|(id, _)| super::device_place(q, Some(*id), Some(location)) == super::EndPlace::Inside)
-        .filter_map(|(id, d)| {
+        .filter_map(|(id, _)| {
             let on = on_what(q, id)?;
             Some((
                 natural_key(&crate::short_tag(q, id)),
                 id,
-                d.own_part().map(|u| u.part.clone()),
+                super::owner_part(q, id),
                 on,
             ))
         })

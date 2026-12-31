@@ -236,9 +236,10 @@ bracket").
 on a rail, on a surface, on another device or not placed, a cable gland, a terminal) is followed by a row per accessory
 its part brings per unit (`part_brings`, with the device's choices, as the parts list counts them: a gland's locknut,
 a duct's cover), with its part and the part it comes with in Note. The parts list prints such an accessory on the
-pages of the piece it belongs to (a locknut on its gland's page). A part added to a placed device, or to one still to
-be placed, that has no place of its own in the layout (`fitted_added_parts`: a contact block on a contactor) stands
-under its device as Added part.
+pages of the piece it belongs to (a locknut on its gland's page). A part added to a cabinet owner — a device (placed or
+still to be placed), an enclosure, a mounting plate, a terminal strip or a single terminal — that has no row of its own
+in the layout (`fitted_added_parts`, leaving out the use the owner's own row already names: a contact block on a
+contactor, a lock on an enclosure) stands under its owner as Added part.
 
 **Then the bridges**, under a heading row Bridges: one row per bridge group, its name, the terminals it joins
 ("1 to 4"; "1 and 3, over 2" where it passes a terminal, [08](08-connections-terminals-cables.md) §6.5), its poles

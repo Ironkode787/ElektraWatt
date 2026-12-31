@@ -1775,6 +1775,180 @@ fn an_added_part_without_its_own_placement_stands_in_assembly_list_and_legend() 
     );
 }
 
+/// Every cabinet owner — a device with a part of its own, a device without one (placed and not placed), an enclosure,
+/// a mounting plate, a terminal strip and a single terminal — lists a part added with Add part… ONCE in the assembly
+/// list, once in the legend where the owner is on a plate, and with the same count as the parts list.
+#[test]
+fn an_added_part_stands_once_for_every_cabinet_owner() {
+    use ew_schema::{LibCopy, LibDocument, Part, Sha256};
+
+    enum Case {
+        DeviceWithPart,
+        DeviceWithoutPartUnplaced,
+        DeviceWithoutPartPlaced,
+        DeviceWithoutPartBarePlacement,
+        Enclosure,
+        Plate,
+        Strip,
+        Terminal,
+    }
+
+    let own_part = |s: &Session, suffix: &str, number: &str, desc: &str| {
+        let (id, doc) = common::own_breaker(s, suffix);
+        let mut copy: LibCopy<Part> = match LibDocument::from_value(doc).expect("part doc") {
+            LibDocument::Part(p) => p,
+            _ => unreachable!(),
+        };
+        copy.item.part_number = number.parse().unwrap();
+        copy.item.description = ew_mltext::MlText::neutral(desc);
+        copy.item.mech = None;
+        copy.sha256 = Sha256(ew_format::library_copy_hash(&LibDocument::Part(copy.clone())).unwrap());
+        (id, serde_json::to_value(LibDocument::Part(copy)).unwrap())
+    };
+
+    let cases = [
+        (
+            Case::DeviceWithPart,
+            "device with a part",
+            "-102F1",
+            "OWN-BLK-1",
+            1usize,
+        ),
+        (
+            Case::DeviceWithoutPartUnplaced,
+            "device without a part (unplaced)",
+            "-102F1",
+            "OWN-BLK-2",
+            0,
+        ),
+        (
+            Case::DeviceWithoutPartPlaced,
+            "device without a part (placed)",
+            "-102F1",
+            "OWN-BLK-3",
+            1,
+        ),
+        (
+            Case::DeviceWithoutPartBarePlacement,
+            "device without a part (bare placement)",
+            "-102F1",
+            "OWN-BLK-4",
+            0,
+        ),
+        (Case::Enclosure, "enclosure", "-UC1", "OWN-LCK-5", 1),
+        (Case::Plate, "mounting plate", "-UC1-U1", "OWN-FAN-6", 1),
+        (Case::Strip, "terminal strip", "-X1011", "OWN-TAG-7", 1),
+        (Case::Terminal, "terminal", "-X1011:L1", "OWN-COV-8", 1),
+    ];
+
+    for (idx, (case, label, tag, number, want_legend)) in cases.into_iter().enumerate() {
+        let mut s = common::sample();
+        let owner = device(&s, tag);
+        let suffix = (idx + 1).to_string();
+        let (part_id, doc) = own_part(&s, &suffix, number, &format!("Own part {number}"));
+        match case {
+            Case::DeviceWithoutPartUnplaced => {
+                let dev_id: ew_ids::Id<ew_schema::Device> = owner.parse().unwrap();
+                let pl = s
+                    .query()
+                    .idx()
+                    .placements_of_device(dev_id)
+                    .next()
+                    .expect("placement of -102F1");
+                run(&mut s, "layout.remove", json!({"placement": pl.as_uuid()}));
+                run(
+                    &mut s,
+                    "fields.set",
+                    json!({"kind": "device", "targets": [owner], "path": "parts", "value": []}),
+                );
+                run(
+                    &mut s,
+                    "part.assign",
+                    json!({"devices": [owner], "part": part_id, "copies": [doc]}),
+                );
+            }
+            Case::DeviceWithoutPartPlaced => {
+                let dev_id: ew_ids::Id<ew_schema::Device> = owner.parse().unwrap();
+                let (pl_id, carrier, pose) = {
+                    let q = s.query();
+                    let pl_id = q
+                        .idx()
+                        .placements_of_device(dev_id)
+                        .next()
+                        .expect("placement of -102F1");
+                    let pl = q.table::<ew_schema::Placement>().get(pl_id).unwrap();
+                    (pl_id, pl.carrier.clone(), pl.pose)
+                };
+                run(&mut s, "layout.remove", json!({"placement": pl_id.as_uuid()}));
+                run(
+                    &mut s,
+                    "fields.set",
+                    json!({"kind": "device", "targets": [owner], "path": "parts", "value": []}),
+                );
+                run(
+                    &mut s,
+                    "part.assign",
+                    json!({"devices": [owner], "part": part_id, "copies": [doc]}),
+                );
+                run(
+                    &mut s,
+                    "layout.place",
+                    json!({"device": owner, "carrier": carrier, "pose": pose, "mode": "push"}),
+                );
+            }
+            Case::DeviceWithoutPartBarePlacement => {
+                run(
+                    &mut s,
+                    "fields.set",
+                    json!({"kind": "device", "targets": [owner], "path": "parts", "value": []}),
+                );
+                run(
+                    &mut s,
+                    "part.assign",
+                    json!({"devices": [owner], "part": part_id, "copies": [doc]}),
+                );
+            }
+            Case::DeviceWithPart | Case::Enclosure | Case::Plate | Case::Strip | Case::Terminal => {
+                run(
+                    &mut s,
+                    "part.assign",
+                    json!({"devices": [owner], "part": part_id, "copies": [doc]}),
+                );
+            }
+        }
+
+        let bom_rows: Vec<String> = lines(&s, "parts_summary")
+            .into_iter()
+            .filter(|l| l.contains(&format!(",{number},")))
+            .collect();
+        assert_eq!(bom_rows.len(), 1, "{label}: parts_summary {bom_rows:#?}");
+        let bom_qty = bom_rows[0].split(',').nth(2).unwrap_or("");
+        assert_eq!(bom_qty, "1", "{label}: parts_summary qty in {}", bom_rows[0]);
+
+        let asm_rows: Vec<String> = lines(&s, "assembly_list")
+            .into_iter()
+            .filter(|l| l.contains(&format!(",{number},")))
+            .collect();
+        assert_eq!(
+            asm_rows.len(),
+            1,
+            "{label}: expected {number} once in assembly_list, got:\n{}",
+            asm_rows.join("\n")
+        );
+
+        let leg_rows: Vec<String> = lines(&s, "enclosure_legend")
+            .into_iter()
+            .filter(|l| l.contains(&format!(",{number},")))
+            .collect();
+        assert_eq!(
+            leg_rows.len(),
+            want_legend,
+            "{label}: expected {number} {want_legend}× in enclosure_legend, got:\n{}",
+            leg_rows.join("\n")
+        );
+    }
+}
+
 /// The cut list's "Order m" column belongs to tube order rows alone: a project with tubes prints it, and an
 /// electrical-only project without tubes leaves the empty column out.
 #[test]

@@ -213,8 +213,10 @@ fn strip_block(q: &Q, set: &mut RowSet, a: &StripAssembly, ctx: &StripContext) {
         ));
         if let AssemblyItemKind::Item(StripItemKind::Terminal(t)) = &item.kind {
             brings_rows(q, set, &id, t.cast(), &device_brings(q, *t, item.part.as_ref()));
+            added_part_rows(q, set, &id, *t, None);
         }
     }
+    added_part_rows(q, set, &RowId::entity(strip), strip, None);
     let own: Vec<&Bridge> = ctx.bridges.iter().filter(|b| b.strip == strip).collect();
     if own.is_empty() {
         return;
@@ -564,11 +566,6 @@ fn surface_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &
     }
 }
 
-/// The device `device`'s own part (`Device::own_part`), the part a device row prints.
-fn device_part(q: &Q, device: Id<Device>) -> Option<PartRef> {
-    q.devices().get(device)?.own_part().map(|u| u.part.clone())
-}
-
 /// A mounting plate's block (doc 13 §6.1): its heading (its enclosure, its page, the corner it is measured from), the
 /// enclosure, then the plate with its sides from that corner. Nothing for a surface that is no plate.
 fn plate_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &str) {
@@ -593,26 +590,20 @@ fn plate_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &st
         measured_cell(q, &words),
     ));
     let columns = set.columns.clone();
+    let enc_part = ew_derive::layout::owner_part(q, p.enclosure);
     let mut cells = vec![Cell::Empty; columns.len()];
     put(&columns, &mut cells, "item", words_cell(&text!("cell-enclosure")));
     put(&columns, &mut cells, "device", Cell::Tag(p.enclosure));
-    part_cells(q, &columns, &mut cells, device_part(q, p.enclosure).as_ref());
+    part_cells(q, &columns, &mut cells, enc_part.as_ref());
     if let Some(w) = p.enclosure_width {
         put(&columns, &mut cells, "width", width_cell(w));
     }
-    set.rows.push(sourced(
-        id(RowKey::Name("enclosure device".to_owned())),
-        cells,
-        p.enclosure.cast(),
-    ));
-    let with = device_brings(q, p.enclosure, device_part(q, p.enclosure).as_ref());
-    brings_rows(
-        q,
-        set,
-        &id(RowKey::Name("enclosure device".to_owned())),
-        p.enclosure.cast(),
-        &with,
-    );
+    let enc_id = id(RowKey::Name("enclosure device".to_owned()));
+    set.rows.push(sourced(enc_id.clone(), cells, p.enclosure.cast()));
+    let with = device_brings(q, p.enclosure, enc_part.as_ref());
+    brings_rows(q, set, &enc_id, p.enclosure.cast(), &with);
+    added_part_rows(q, set, &enc_id, p.enclosure, None);
+    let plate_part = p.plate.and_then(|plate| ew_derive::layout::owner_part(q, plate));
     let mut cells = vec![Cell::Empty; columns.len()];
     put(
         &columns,
@@ -622,7 +613,7 @@ fn plate_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &st
     );
     if let Some(plate) = p.plate {
         put(&columns, &mut cells, "device", Cell::Tag(plate));
-        part_cells(q, &columns, &mut cells, device_part(q, plate).as_ref());
+        part_cells(q, &columns, &mut cells, plate_part.as_ref());
     }
     put(&columns, &mut cells, "width", width_cell(p.width));
     if let Some(((x0, x1), (y0, y1))) = p.span {
@@ -642,11 +633,12 @@ fn plate_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &st
         words_cell(&text!("cell-plate-in", enclosure)),
     );
     let source = p.plate.map_or_else(|| surface.cast(), |d| d.cast());
-    set.rows
-        .push(sourced(id(RowKey::Name("plate".to_owned())), cells, source));
+    let plate_id = id(RowKey::Name("plate".to_owned()));
+    set.rows.push(sourced(plate_id.clone(), cells, source));
     if let Some(plate) = p.plate {
-        let with = device_brings(q, plate, device_part(q, plate).as_ref());
-        brings_rows(q, set, &id(RowKey::Name("plate".to_owned())), source, &with);
+        let with = device_brings(q, plate, plate_part.as_ref());
+        brings_rows(q, set, &plate_id, source, &with);
+        added_part_rows(q, set, &plate_id, plate, None);
     }
 }
 
@@ -758,7 +750,7 @@ fn added_part_rows(
         }
         let idx = u
             .added
-            .map_or_else(|| u32::try_from(n).unwrap_or(u32::MAX), u32::from);
+            .map_or_else(|| 0x1_0000u32 + u32::try_from(n).unwrap_or(0), u32::from);
         let row_id = parent
             .clone()
             .with(RowKey::Name("added".to_owned()))
@@ -902,7 +894,7 @@ fn unplaced_blocks(q: &Q, set: &mut RowSet) {
                 device.cast(),
                 &device_brings(q, *device, part.as_ref()),
             );
-            if waiting.device_waits {
+            if waiting.device_waits && !dev.is_some_and(|d| d.aspects.strip.is_some()) {
                 added_part_rows(q, set, &id(key), *device, None);
             }
         }
