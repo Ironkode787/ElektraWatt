@@ -135,7 +135,7 @@ pub(super) fn pieces_section(
         )
     };
     // Where the Pins column ends: the card's right edge less the Symbol cell (seven controls), the remove button (its
-    // padding round a glyph narrower than a control) and the three gaps of the columns, so that both stay inside the
+    // padding round a glyph narrower than a control) and the two gaps after Pins, so that both stay inside the
     // sheet however many pins a piece has and whatever the language; the pin cells and the column's header wrap within.
     let right = ui.max_rect().right();
     let col_gap = if ui.available_width() >= 600.0 {
@@ -143,7 +143,7 @@ pub(super) fn pieces_section(
     } else {
         t.space_4
     };
-    let pins_end = right - (t.size_control * 8.0 + 5.0 * col_gap);
+    let pins_end = right - (t.size_control * 8.0 + 2.0 * col_gap + t.space_2);
     if d.pieces.is_empty() {
         ui.label(RichText::new(strings::text(key!("parts-pieces-none"))).color(t.text_secondary.color32()));
     } else {

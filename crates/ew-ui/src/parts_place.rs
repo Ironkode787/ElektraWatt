@@ -56,7 +56,7 @@ pub(crate) const DRAWING_PANE_WIDTH: [f32; 2] = [416.0, 476.0];
 /// The width of the pictures.
 const PICTURES_WIDTH: [f32; 2] = [500.0, 560.0];
 /// The width of the sheet while a document is read beside it (doc 07 §5.15).
-const BESIDE_READER: [f32; 2] = [700.0, 1000.0];
+const BESIDE_READER: [f32; 2] = [800.0, 1000.0];
 /// The width of the sheet's contents list (doc 16a §6.27).
 const CONTENTS_WIDTH: f32 = 168.0;
 /// The widest sheet, in one column and in two.
@@ -467,16 +467,14 @@ impl PlaceView {
         ui.painter()
             .rect_filled(rect, theme::radius(t.radius_lg), t.surface_panel.color32());
         let groups = sheet_groups(open);
-        // Where the card is too narrow for the contents list beside the sheet's fields, the list stands above them as a
-        // wrapped row: a column of the sheet never wraps by the character (doc 16a §6.27).
-        let beside = CONTENTS_WIDTH
-            + t.space_4
-            + crate::parts_sheet::LABEL
-            + t.space_3
-            + FIELD_MIN
-            + ui.spacing().scroll.bar_width
-            + t.space_2;
-        let stacked = rect.width() - 2.0 * t.space_4 < beside;
+        // Where the card is too narrow for the contents list beside the sheet's fields (or, beside a document, would
+        // leave its schematic table narrower than 700 px), the list stands above them as a wrapped row: a column of the
+        // sheet never wraps by the character (doc 16a §6.27).
+        let gutter = ui.spacing().scroll.bar_width + t.space_2;
+        let beside = CONTENTS_WIDTH + t.space_4 + crate::parts_sheet::LABEL + t.space_3 + FIELD_MIN + gutter;
+        let inner_w = rect.width() - 2.0 * t.space_4;
+        let stacked = inner_w < beside
+            || (shell.reader().is_some() && inner_w - CONTENTS_WIDTH - t.space_4 - gutter < 700.0);
         ui.scope_builder(UiBuilder::new().max_rect(rect.shrink(t.space_4)), |ui| {
             ui.with_layout(
                 if stacked {

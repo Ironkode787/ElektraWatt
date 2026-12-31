@@ -605,15 +605,24 @@ fn reader_previous_next_buttons_and_wheel_turn_pages() {
         h.get_by_role_and_label(egui::Role::Button, "Next")
     }
     assert_eq!(on_page(&h), Some(0));
-    assert!(prev(&h).accesskit_node().is_disabled(), "Previous disabled on page 1");
+    assert!(
+        prev(&h).accesskit_node().is_disabled(),
+        "Previous disabled on page 1"
+    );
     assert!(!next(&h).accesskit_node().is_disabled(), "Next enabled on page 1");
 
     // Click Next to reach page 2, then Previous to return to page 1.
     next(&h).click();
     after(&mut h);
     assert_eq!(on_page(&h), Some(1));
-    assert!(!prev(&h).accesskit_node().is_disabled(), "Previous enabled on page 2");
-    assert!(next(&h).accesskit_node().is_disabled(), "Next disabled on last page");
+    assert!(
+        !prev(&h).accesskit_node().is_disabled(),
+        "Previous enabled on page 2"
+    );
+    assert!(
+        next(&h).accesskit_node().is_disabled(),
+        "Next disabled on last page"
+    );
 
     prev(&h).click();
     after(&mut h);
@@ -678,5 +687,69 @@ fn reader_previous_next_buttons_and_wheel_turn_pages() {
     h.key_press(egui::Key::PageUp);
     after(&mut h);
     assert_eq!(on_page(&h), Some(0));
+    h.state_mut().shell_mut().shutdown();
+}
+
+/// With the document viewer open beside a part's sheet at 1920 × 1080 and at 2560 × 1440 (Q1-6), the pin cells of
+/// On the schematic stay side by side on their row instead of collapsing into one tall column, and each piece's
+/// Symbol selector stays inside the sheet without clipping.
+#[test]
+fn part_sheet_beside_reader_keeps_pins_horizontal_and_symbol_unclipped() {
+    let tmp = Tmp::new();
+    let datasheet = tmp.path("relay-datasheet.pdf");
+    std::fs::write(&datasheet, ew_testdir::blank_pdf(2)).expect("written");
+    let mut h = harness(&tmp, Scripted::default(), None);
+    settle(&mut h);
+    let project = json!({"dir": tmp.path("p.ew"), "template": "builtin"});
+    dispatch(&mut h, "file.new", project);
+    dispatch(&mut h, "parts.open", json!({"part": "EW-GEN-RLY-1"}));
+    dispatch(&mut h, "parts.own", json!({}));
+    dispatch(&mut h, "parts.document_add", json!({"path": datasheet}));
+    dispatch(&mut h, "part.document_open", json!({"document": 1}));
+    after(&mut h);
+
+    for (label, size) in [("1920x1080", MAIN), ("2560x1440", egui::vec2(2560.0, 1440.0))] {
+        h.set_size(size);
+        after(&mut h);
+        let sheet = h.get_by_role_and_label(egui::Role::Group, "Part sheet").rect();
+        // Coil pins A1 and A2 stand side by side on one line.
+        let p1 = h
+            .get_by_role_and_label(egui::Role::TextInput, "Pin 1 of piece 1")
+            .rect();
+        let p2 = h
+            .get_by_role_and_label(egui::Role::TextInput, "Pin 2 of piece 1")
+            .rect();
+        assert!(
+            (p1.center().y - p2.center().y).abs() < 2.0 && p2.left() > p1.right(),
+            "{label}: coil pins collapsed vertically: p1={p1:?}, p2={p2:?}"
+        );
+        // Three-pin changeover contact pins 11, 12, 14 stand side by side on one line.
+        let c1 = h
+            .get_by_role_and_label(egui::Role::TextInput, "Pin 1 of piece 2")
+            .rect();
+        let c2 = h
+            .get_by_role_and_label(egui::Role::TextInput, "Pin 2 of piece 2")
+            .rect();
+        let c3 = h
+            .get_by_role_and_label(egui::Role::TextInput, "Pin 3 of piece 2")
+            .rect();
+        assert!(
+            (c1.center().y - c2.center().y).abs() < 2.0
+                && (c2.center().y - c3.center().y).abs() < 2.0
+                && c2.left() > c1.right()
+                && c3.left() > c2.right(),
+            "{label}: changeover pins collapsed: c1={c1:?}, c2={c2:?}, c3={c3:?}"
+        );
+        // Each piece's Symbol selector fits inside the sheet without clipping.
+        for piece in [1, 2] {
+            let sym = h
+                .get_by_role_and_label(egui::Role::ComboBox, &format!("Symbol of piece {piece}"))
+                .rect();
+            assert!(
+                sym.right() <= sheet.right() - 4.0,
+                "{label}: Symbol of piece {piece} ({sym:?}) clipped past sheet ({sheet:?})"
+            );
+        }
+    }
     h.state_mut().shell_mut().shutdown();
 }
