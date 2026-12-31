@@ -590,3 +590,93 @@ fn typing_a_page_number_and_enter_in_one_frame_turns_to_that_page() {
     assert_eq!(h.state().shell().reader().map(|r| r.page), Some(2));
     h.state_mut().shell_mut().shutdown();
 }
+
+/// Previous and Next beside the page number step between pages (disabled at the ends, with the neighbour page keys in
+/// their tooltips), and the mouse wheel moves across the foot of a page onto the next page and back at the head — at
+/// Fit width and when zoomed out alike.
+#[test]
+fn reader_previous_next_buttons_and_wheel_turn_pages() {
+    let tmp = Tmp::new();
+    let mut h = reading(&tmp, "two.pdf", &ew_testdir::blank_pdf(2), 1.0);
+    fn prev<'h>(h: &'h Harness<'_, App>) -> egui_kittest::Node<'h> {
+        h.get_by_role_and_label(egui::Role::Button, "Previous")
+    }
+    fn next<'h>(h: &'h Harness<'_, App>) -> egui_kittest::Node<'h> {
+        h.get_by_role_and_label(egui::Role::Button, "Next")
+    }
+    assert_eq!(on_page(&h), Some(0));
+    assert!(prev(&h).accesskit_node().is_disabled(), "Previous disabled on page 1");
+    assert!(!next(&h).accesskit_node().is_disabled(), "Next enabled on page 1");
+
+    // Click Next to reach page 2, then Previous to return to page 1.
+    next(&h).click();
+    after(&mut h);
+    assert_eq!(on_page(&h), Some(1));
+    assert!(!prev(&h).accesskit_node().is_disabled(), "Previous enabled on page 2");
+    assert!(next(&h).accesskit_node().is_disabled(), "Next disabled on last page");
+
+    prev(&h).click();
+    after(&mut h);
+    assert_eq!(on_page(&h), Some(0));
+
+    // Wheel down past the foot of page 1 reaches page 2, and wheel up past its head returns to page 1.
+    let wheel = |h: &mut Harness<'_, App>, lines: f32| {
+        h.hover_at(egui::pos2(1400.0, 500.0));
+        h.event(egui::Event::MouseWheel {
+            unit: MouseWheelUnit::Line,
+            delta: Vec2::new(0.0, lines),
+            phase: TouchPhase::Move,
+            source: MouseWheelSource::Wheel,
+            modifiers: Modifiers::NONE,
+        });
+        for _ in 0..40 {
+            h.step();
+        }
+        after(h);
+    };
+    wheel(&mut h, -35.0);
+    wheel(&mut h, -35.0);
+    assert_eq!(
+        on_page(&h),
+        Some(1),
+        "wheel down past foot of page 1 moves to page 2; sheets={:?}",
+        sheets(&h)
+    );
+    wheel(&mut h, 35.0);
+    wheel(&mut h, 35.0);
+    assert_eq!(
+        on_page(&h),
+        Some(0),
+        "wheel up past head of page 2 returns to page 1; sheets={:?}",
+        sheets(&h)
+    );
+
+    // At 50 % zoom (two pages taller than viewport, but page 1 stays partly visible at max scroll), scrolling down to
+    // the foot still turns to page 2 and scrolling back up returns to page 1.
+    dispatch(&mut h, "document.zoom", json!({"percent": 50}));
+    after(&mut h);
+    assert_eq!(on_page(&h), Some(0));
+    wheel(&mut h, -20.0);
+    assert_eq!(
+        on_page(&h),
+        Some(1),
+        "wheel down at 50% zoom updates to page 2; sheets={:?}",
+        sheets(&h)
+    );
+    wheel(&mut h, 20.0);
+    assert_eq!(
+        on_page(&h),
+        Some(0),
+        "wheel up at 50% zoom returns to page 1; sheets={:?}",
+        sheets(&h)
+    );
+
+    // Neighbour keys PageDown and PageUp step pages too.
+    h.key_press(egui::Key::PageDown);
+    after(&mut h);
+    assert_eq!(on_page(&h), Some(1));
+    h.key_press(egui::Key::PageUp);
+    after(&mut h);
+    assert_eq!(on_page(&h), Some(0));
+    h.state_mut().shell_mut().shutdown();
+}

@@ -76,15 +76,21 @@ impl App {
         if self.shell.reader().is_some() && !palette_open {
             let in_field = self.keyboard.is_some() || ctx.text_edit_focused();
             if !in_field {
-                for (key, action, params) in [
-                    (Key::Escape, "document.close", json!({})),
-                    (Key::PageDown, "document.page", json!({ "to": "next" })),
-                    (Key::PageUp, "document.page", json!({ "to": "previous" })),
-                ] {
-                    if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, key)) {
-                        events.push(Event::Action(action, params));
-                        return true;
-                    }
+                if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+                    events.push(Event::Action("document.close", json!({})));
+                    return true;
+                }
+                if self.chord(ctx, "page.next")
+                    || ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::PageDown))
+                {
+                    events.push(Event::Action("document.page", json!({ "to": "next" })));
+                    return true;
+                }
+                if self.chord(ctx, "page.previous")
+                    || ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::PageUp))
+                {
+                    events.push(Event::Action("document.page", json!({ "to": "previous" })));
+                    return true;
                 }
             } else if self.shell.being_typed().is_none() && ctx.input(|i| i.key_pressed(Key::Escape)) {
                 // The field's Escape, which has left it, and nothing more; a text the shell holds is discarded below.

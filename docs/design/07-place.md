@@ -777,8 +777,8 @@ once it is kept in My parts.
 
 **Reading.** A file opens in the reader: beside the sheet in Parts, in place of the list and the pictures, the sheet
 700 px wide (1000 px at 2560 × 1440), where what is wider than it scrolls sideways; elsewhere over the window under the
-command bar. A strip of 40 px holds the title, the kind, "Page 3 of 48" (the number can be typed), − 100 % +, Fit width,
-Whole page, Open in another program and a cross; the white pages stand in one column on the canvas's surround. The wheel scrolls, Ctrl+wheel zooms at the
+command bar. A strip of 40 px holds the title, the kind, Previous and Next beside "Page 3 of 48" (the number can be typed), − 100 % +, Fit width,
+Whole page, Open in another program and a cross; the white pages stand in one column on the canvas's surround. The wheel scrolls across pages, Ctrl+wheel zooms at the
 pointer, Page Up and Page Down turn a page, Esc closes. Leaving the screen a document was opened on closes it. A web
 address opens in the system's browser, and is asked once more what a web address is where it is opened.
 

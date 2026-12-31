@@ -149,7 +149,7 @@ impl ReaderView {
                 .max_rect(top.shrink2(vec2(t.space_3, 0.0)))
                 .layout(Layout::right_to_left(Align::Center)),
         );
-        self.strip(&mut strip, &t, reader, events);
+        self.strip(&mut strip, &t, shell, reader, events);
         let mut pages = ui.new_child(egui::UiBuilder::new().max_rect(body));
         match &reader.pages {
             Pages::Reading => {}
@@ -158,9 +158,16 @@ impl ReaderView {
         }
     }
 
-    /// The strip, from its right end: close, Open in another program, Whole page, Fit width, + per cent −, the page,
-    /// and in the room left the title and the kind.
-    fn strip(&mut self, ui: &mut Ui, t: &Tokens, reader: &Reader, events: &mut Vec<Event>) {
+    /// The strip, from its right end: close, Open in another program, Whole page, Fit width, + per cent −, Next, the
+    /// page, Previous, and in the room left the title and the kind.
+    fn strip(
+        &mut self,
+        ui: &mut Ui,
+        t: &Tokens,
+        shell: &ShellModel,
+        reader: &Reader,
+        events: &mut Vec<Event>,
+    ) {
         let close = strings::text(key!("reader-close"));
         if components::icon_button(ui, IconId::x, close).clicked() {
             events.push(Event::Action("document.close", json!({})));
@@ -200,7 +207,7 @@ impl ReaderView {
         }
         if let Some(count) = reader.count() {
             ui.add_space(t.space_4);
-            self.page_field(ui, t, reader, count, events);
+            self.page_field(ui, t, shell, reader, count, events);
         }
         ui.add_space(t.space_4);
         self.name(ui, t, reader);
@@ -224,15 +231,33 @@ impl ReaderView {
         });
     }
 
-    /// "Page 3 of 48", the number to type.
+    /// Previous, "Page 3 of 48" (the number to type), and Next, each button with the key of its neighbour
+    /// (`page.previous`, `page.next`) in its tooltip.
     fn page_field(
         &mut self,
         ui: &mut Ui,
         t: &Tokens,
+        shell: &ShellModel,
         reader: &Reader,
         count: usize,
         events: &mut Vec<Event>,
     ) {
+        let tip = |name: &str, action: &str| {
+            let key = ew_viewmodel::actions::find(action)
+                .map(|m| ew_viewmodel::keymap::short_display(&shell.shortcut_text(m)))
+                .unwrap_or_default();
+            if key.is_empty() {
+                name.to_owned()
+            } else {
+                strings::format(key!("name-with-key"), &[name, &key])
+            }
+        };
+        let next = strings::text(key!("reader-next"));
+        let next_tip = tip(next, "page.next");
+        let last = (reader.page + 1 >= count).then(|| strings::text(key!("reader-last-page")));
+        if components::icon_toggle_tip(ui, IconId::chevron_right, next, &next_tip, last, None).clicked() {
+            events.push(Event::Action("document.page", json!({ "to": "next" })));
+        }
         let of = strings::format(key!("reader-page-of"), &[&count.to_string()]);
         ui.label(RichText::new(of).color(t.text_secondary.color32()));
         let mut text = self
@@ -249,6 +274,14 @@ impl ReaderView {
             info
         });
         ui.label(RichText::new(label).color(t.text_secondary.color32()));
+        let previous = strings::text(key!("reader-previous"));
+        let previous_tip = tip(previous, "page.previous");
+        let first = (reader.page == 0).then(|| strings::text(key!("reader-first-page")));
+        if components::icon_toggle_tip(ui, IconId::chevron_left, previous, &previous_tip, first, None)
+            .clicked()
+        {
+            events.push(Event::Action("document.page", json!({ "to": "previous" })));
+        }
         if edit.lost_focus() {
             let typed = self.typed.take().is_some() || edit.changed();
             // Escape gives the page number back: nothing is sent, as for a field left without typing.
@@ -292,6 +325,23 @@ impl ReaderView {
         }
         self.laid = (room, places);
         self.zoom_at_pointer(ui, reader, area, events);
+        // When every page fits in the viewport and ScrollArea cannot scroll, a plain vertical wheel still turns pages.
+        if content.y <= room.y + 1.0 && sizes.len() > 1 {
+            let (dy, pointer, zoom) = ui.input(|i| {
+                (
+                    i.smooth_scroll_delta.y,
+                    i.pointer.hover_pos(),
+                    i.zoom_delta() != 1.0,
+                )
+            });
+            if !zoom && pointer.is_some_and(|p| area.contains(p)) && dy.abs() > 0.5 {
+                if dy < 0.0 && reader.page + 1 < sizes.len() {
+                    events.push(Event::Action("document.page", json!({ "to": "next" })));
+                } else if dy > 0.0 && reader.page > 0 {
+                    events.push(Event::Action("document.page", json!({ "to": "previous" })));
+                }
+            }
+        }
         components::visible_scroll_bars(ui, t, 0.0);
         // A drag stops at the page's edge. egui's rubber band would also spring an offset set for a larger page back
         // towards the end of the smaller one.
@@ -303,13 +353,13 @@ impl ReaderView {
         if let Some(to) = to {
             scroll = scroll.scroll_offset(to.max(Vec2::ZERO));
         }
-        let mut shown = (0, Vec::new());
+        let mut wanted = Vec::new();
         let output = scroll.show_viewport(ui, |ui, view| {
             let (column, _) = ui.allocate_exact_size(content, Sense::hover());
             let origin: Pos2 = column.min;
-            let first = sheets.partition_point(|s| s.at.bottom() <= view.top() + GAP);
-            let first = first.min(sheets.len().saturating_sub(1));
-            let mut wanted = Vec::new();
+            let first = sheets
+                .partition_point(|s| s.at.bottom() <= view.top() + GAP)
+                .min(sheets.len().saturating_sub(1));
             for (page, sheet) in sheets.iter().enumerate().skip(first) {
                 if sheet.at.top() >= view.bottom() {
                     // The one after the screen is drawn ahead.
@@ -333,14 +383,16 @@ impl ReaderView {
                     }
                 }
             }
-            shown = (first, wanted);
         });
-        let (first, wanted) = shown;
         let offset = output.state.clamped_offset();
-        // Scrolled by the person, or zoomed at the pointer: the view is on the page at its top. A page turned to, or
-        // kept through a zoom from the strip, stays the one even where the column ends before it reaches the top.
+        // Scrolled by the person, or zoomed at the pointer: the view is on the page at its middle (read from the new
+        // offset, after this frame's wheel delta). A page turned to, or kept through a zoom from the strip, stays the
+        // one even where the column ends before it reaches the top.
         if pointer.is_some() || (to.is_none() && offset != self.offset) {
-            self.page = first;
+            let mid = offset.y + room.y / 2.0;
+            self.page = sheets
+                .partition_point(|s| s.at.bottom() <= mid)
+                .min(sheets.len().saturating_sub(1));
         }
         self.offset = offset;
         self.textures
