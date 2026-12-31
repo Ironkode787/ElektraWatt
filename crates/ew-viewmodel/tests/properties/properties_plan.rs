@@ -723,6 +723,7 @@ fn project_revision_label_row_points_to_title_block_fields() {
     let refusal = refusal_text(sheet, section, row).expect("read-only");
     assert!(refusal.contains("Title block fields…"), "{refusal}");
     assert!(!refusal.contains("set automatically"), "{refusal}");
+    assert!(!refusal.contains("yet"), "{refusal}");
     let entries = s.row_menu(key);
     let link = entries
         .iter()
@@ -731,14 +732,12 @@ fn project_revision_label_row_points_to_title_block_fields() {
         .expect("the link in the row's menu");
     assert_eq!(menu_label(link), "Title block fields…");
     done(&mut s, "props.follow", json!({"row": key}));
-    assert!(
-        matches!(
-            s.dialog(),
-            Some(ew_viewmodel::shell::Dialog::Form(f)) if f.action == "page.title_block"
-        ),
-        "{:?}",
-        s.dialog().is_some()
-    );
+    let Some(ew_viewmodel::shell::Dialog::Form(form)) = s.dialog().cloned() else {
+        panic!("expected Title block fields form, got {:?}", s.dialog().is_some());
+    };
+    assert_eq!(form.action, "page.title_block");
+    let note = s.form_note(&form, "revision.current.label").unwrap_or_default();
+    assert!(!note.contains("Project properties"), "{note}");
     s.shutdown();
 }
 

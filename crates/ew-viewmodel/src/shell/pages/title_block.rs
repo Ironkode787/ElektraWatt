@@ -351,16 +351,7 @@ impl Area<State> {
         let revision = (field == "revision.current.label")
             .then_some(facts.revision_next)
             .flatten()
-            .map(|next| {
-                strings::format(
-                    key!("titleblock-revision-note"),
-                    &[
-                        &next,
-                        strings::text(key!("action-props-project")),
-                        strings::text(key!("field-word-revision-label")),
-                    ],
-                )
-            });
+            .map(|next| strings::format(key!("titleblock-revision-note"), &[&next]));
         let notes: Vec<String> = own.into_iter().chain(cell).chain(revision).collect();
         (!notes.is_empty()).then(|| notes.join(" "))
     }
