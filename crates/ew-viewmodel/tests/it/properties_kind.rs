@@ -133,6 +133,7 @@ fn only_the_rows_that_belong_are_shown() {
             "device/function_text",
             "device/parts",
             "device/derived.structure.location",
+            "device/state",
             "device/derived.medium"
         ]
     );

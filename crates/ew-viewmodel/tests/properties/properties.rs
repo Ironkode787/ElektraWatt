@@ -983,6 +983,29 @@ fn choice_editors_list_options_and_untouched_rows_write_nothing() {
     shell.shutdown();
 }
 
+/// A device's State stands among its Key rows (not hidden in More), and its help names the same values as the combo.
+#[test]
+fn device_state_stands_in_key_rows_and_help_names_its_values() {
+    let tmp = Tmp::new("props-device-state-key");
+    let mut shell = writable(&tmp, "101");
+    done(&mut shell, "select.set", json!({"refs": ["tag:-101F1"]}));
+    let keys = crate::common::topic_keys(&shell, None);
+    assert!(
+        keys.iter().any(|k| k == "device/state"),
+        "device/state should be among the Key rows: {keys:?}"
+    );
+    let help = ew_viewmodel::strings::text(key!("field-help-device-state"));
+    for word in ["Used", "Spare", "Reserved", "Not fitted"] {
+        assert!(help.contains(word), "EN help missing {word:?}: {help}");
+    }
+    done(&mut shell, "view.language", json!({"value": "nl"}));
+    let help_nl = ew_viewmodel::strings::text(key!("field-help-device-state"));
+    for word in ["Gebruikt", "Reserve", "Gereserveerd", "Niet geplaatst"] {
+        assert!(help_nl.contains(word), "NL help missing {word:?}: {help_nl}");
+    }
+    shell.shutdown();
+}
+
 /// A read-only project's rows offer no action; `props.set` is refused.
 #[test]
 fn a_read_only_project_offers_no_action() {
