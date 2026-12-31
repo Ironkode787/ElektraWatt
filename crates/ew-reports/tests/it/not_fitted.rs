@@ -246,13 +246,19 @@ fn a_list_that_keeps_a_device_not_fitted_says_so() {
                 .any(|(_, text)| text.contains(needle))
         };
         if has_line(&plate_set, &RenderOptions::default(), "dashed outline") != want {
-            wrong.push(format!("plate legend EN head line for -101F1 {state}: want {want}"));
+            wrong.push(format!(
+                "plate legend EN head line for -101F1 {state}: want {want}"
+            ));
         }
         if has_line(&plate_set, &nl_opts, "gestreepte omtrek") != want {
-            wrong.push(format!("plate legend NL head line for -101F1 {state}: want {want}"));
+            wrong.push(format!(
+                "plate legend NL head line for -101F1 {state}: want {want}"
+            ));
         }
         if has_line(&door_set, &RenderOptions::default(), "dashed outline") {
-            wrong.push(format!("door legend must not have not-fitted head line when only plate device -101F1 is {state}"));
+            wrong.push(format!(
+                "door legend must not have not-fitted head line when only plate device -101F1 is {state}"
+            ));
         }
         let assembly_block: ReportBlock = serde_json::from_value(json!({
             "id": ew_ids::Uuid::from_u128(0x53),
@@ -264,11 +270,25 @@ fn a_list_that_keeps_a_device_not_fitted_says_so() {
             .by_name("assembly_list")
             .expect("assembly_list")
             .rows(&q, &assembly_block);
-        if has_line(&assembly_set, &RenderOptions::default(), "kept for +CAB-101F1 (not fitted)") != want {
-            wrong.push(format!("assembly_list EN gap note for -101F1 {state}: want {want}"));
+        if has_line(
+            &assembly_set,
+            &RenderOptions::default(),
+            "kept for +CAB-101F1 (not fitted)",
+        ) != want
+        {
+            wrong.push(format!(
+                "assembly_list EN gap note for -101F1 {state}: want {want}"
+            ));
         }
-        if has_line(&assembly_set, &nl_opts, "vrijgehouden voor +CAB-101F1 (niet geplaatst)") != want {
-            wrong.push(format!("assembly_list NL gap note for -101F1 {state}: want {want}"));
+        if has_line(
+            &assembly_set,
+            &nl_opts,
+            "vrijgehouden voor +CAB-101F1 (niet geplaatst)",
+        ) != want
+        {
+            wrong.push(format!(
+                "assembly_list NL gap note for -101F1 {state}: want {want}"
+            ));
         }
     }
     // Q3-6: A fitted terminal whose wires on every side are not laid (because the devices at the far ends are not
@@ -311,11 +331,15 @@ fn a_list_that_keeps_a_device_not_fitted_says_so() {
             .collect();
         for term in ["U", "V", "W"] {
             if !states.iter().any(|(t, s)| t == term && s == "unused") {
-                wrong.push(format!("terminal_diagram -X1031:{term} should be unused: {states:?}"));
+                wrong.push(format!(
+                    "terminal_diagram -X1031:{term} should be unused: {states:?}"
+                ));
             }
         }
         if !states.iter().any(|(t, s)| t == "PE" && s == "used") {
-            wrong.push(format!("terminal_diagram -X1031:PE (laid side 1) should stay used: {states:?}"));
+            wrong.push(format!(
+                "terminal_diagram -X1031:PE (laid side 1) should stay used: {states:?}"
+            ));
         }
         let overview = Registry::builtin()
             .by_name("terminal_overview")
@@ -328,7 +352,9 @@ fn a_list_that_keeps_a_device_not_fitted_says_so() {
             .find(|(k, _)| k == "used")
             .map(|(_, v)| v.as_str());
         if ov_used != Some("2") {
-            wrong.push(format!("terminal_overview -X1031 used should be 2 (PE and SH), got {ov_used:?}"));
+            wrong.push(format!(
+                "terminal_overview -X1031 used should be 2 (PE and SH), got {ov_used:?}"
+            ));
         }
     }
     assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));

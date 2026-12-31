@@ -2339,7 +2339,13 @@ pub fn end_treatment(
     stud: Option<&str>,
     partner: Option<&str>,
 ) -> Option<Text> {
-    end_treatment_with_partner(t, wire, colour, stud, partner.map(|p| TextArg::from(p.to_owned())))
+    end_treatment_with_partner(
+        t,
+        wire,
+        colour,
+        stud,
+        partner.map(|p| TextArg::from(p.to_owned())),
+    )
 }
 
 fn end_treatment_with_partner(

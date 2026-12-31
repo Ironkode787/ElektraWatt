@@ -1725,7 +1725,9 @@ fn an_added_part_without_its_own_placement_stands_in_assembly_list_and_legend() 
         .find(|l| l.contains("OWN-CB-11"))
         .unwrap_or_else(|| panic!("expected OWN-CB-11 in assembly_list:\n{}", assembly.join("\n")));
     assert!(
-        added_row.contains("Added part") && added_row.contains("-102F1") && added_row.contains("on +CAB-102F1"),
+        added_row.contains("Added part")
+            && added_row.contains("-102F1")
+            && added_row.contains("on +CAB-102F1"),
         "{added_row}"
     );
     // The rail-mounted added part waits in Unplaced ("place missing"), never as an Added part row on the rail.
@@ -1753,11 +1755,7 @@ fn an_added_part_without_its_own_placement_stands_in_assembly_list_and_legend() 
     );
     // And on a door device (surface placement without a rail): same rule in surface_block and door legend.
     let s1 = device(&s, "-102S1");
-    run(
-        &mut s,
-        "part.assign",
-        json!({"devices": [s1], "part": own_id}),
-    );
+    run(&mut s, "part.assign", json!({"devices": [s1], "part": own_id}));
     let assembly = lines(&s, "assembly_list");
     assert!(
         assembly.iter().any(|l| l.contains("Added part")

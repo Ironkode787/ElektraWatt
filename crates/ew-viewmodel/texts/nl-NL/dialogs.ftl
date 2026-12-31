@@ -242,8 +242,8 @@ rework-count-relabel = { $p0 ->
        *[other] { $p0 } labels vervangen
     }
 rework-count-other-labels = { $p0 ->
-        [one] 1 merker of label voor de onderdelen hierboven (via Labels voor deze wijzigingen…)
-       *[other] { $p0 } merkers en labels voor de onderdelen hierboven (via Labels voor deze wijzigingen…)
+        [one] 1 merker of label voor de regels hierboven (via Labels voor deze wijzigingen…)
+       *[other] { $p0 } merkers en labels voor de regels hierboven (via Labels voor deze wijzigingen…)
     }
 rework-count-mount-device = { $p0 ->
         [one] 1 apparaat monteren

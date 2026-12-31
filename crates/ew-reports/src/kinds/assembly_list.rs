@@ -359,12 +359,7 @@ fn rail_block(q: &Q, set: &mut RowSet, r: &RailAssembly, folio: &str) {
     // says which device it is kept for.
     let gap_span = |set: &mut RowSet, n: u32, (from, to): (i128, i128), is_end: bool| {
         let mut cur = from;
-        for (j, k) in r
-            .kept
-            .iter()
-            .filter(|k| k.to > from && k.from < to)
-            .enumerate()
-        {
+        for (j, k) in r.kept.iter().filter(|k| k.to > from && k.from < to).enumerate() {
             let lo = k.from.max(cur);
             let hi = k.to.min(to);
             if lo > cur {
@@ -742,7 +737,12 @@ fn added_part_rows(
     let columns = set.columns.clone();
     for (n, u) in added.iter().enumerate() {
         let mut cells = vec![Cell::Empty; columns.len()];
-        put(&columns, &mut cells, "item", words_cell(&text!("cell-added-part")));
+        put(
+            &columns,
+            &mut cells,
+            "item",
+            words_cell(&text!("cell-added-part")),
+        );
         put(&columns, &mut cells, "device", Cell::Tag(device));
         part_cells(q, &columns, &mut cells, Some(&u.part));
         let on = Names::words(q, |name| text!("cell-on-device", name(device, None)));
@@ -755,7 +755,9 @@ fn added_part_rows(
                 measured_cell(q, &text!("cell-qty-times", TextArg::Measured(u.qty.to_string()))),
             );
         }
-        let idx = u.added.map_or_else(|| u32::try_from(n).unwrap_or(u32::MAX), u32::from);
+        let idx = u
+            .added
+            .map_or_else(|| u32::try_from(n).unwrap_or(u32::MAX), u32::from);
         let row_id = parent
             .clone()
             .with(RowKey::Name("added".to_owned()))

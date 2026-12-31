@@ -3,9 +3,7 @@
 
 //! `enclosure_legend`: the layout legend of a mounting surface (FR-LAY-012; doc 12 §5.4, doc 09 §2.2).
 
-use ew_derive::layout::{
-    LegendItem, carrier_labels, layout_legend, page_surface, surface_has_not_fitted,
-};
+use ew_derive::layout::{LegendItem, carrier_labels, layout_legend, page_surface, surface_has_not_fitted};
 use ew_derive::{DrawnPageOrder, PageRef, Q};
 use ew_ids::Id;
 use ew_schema::{AnyId, MountingSurface, OrderUnit, ReportBlock, ReportKind};

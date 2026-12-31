@@ -1014,7 +1014,10 @@ fn the_rework_list_compares_with_the_release() {
     let text = dialog_text(&mut s);
     done(&mut s, "rework.export", json!({ "path": file.to_string_lossy() }));
     let csv = std::fs::read_to_string(&file).expect("the rework list is written");
-    let marked = (csv.lines().filter(|l| l.starts_with("data,Re-mark,"))).collect::<Vec<_>>();
+    let marked = (csv
+        .lines()
+        .filter(|l| l.starts_with("data,") && l.contains("marker at ")))
+    .collect::<Vec<_>>();
     let markers: usize = marked.iter().map(|l| l.matches("marker at ").count()).sum();
     assert!(markers > marked.len(), "{csv}");
     assert!(

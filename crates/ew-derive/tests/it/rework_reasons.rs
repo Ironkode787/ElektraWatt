@@ -207,9 +207,15 @@ fn a_renumbered_partner_that_left_the_clamp_names_its_current_number_and_the_old
         })
         .expect("W3 Re-make end");
     for lang in [&en, &nl] {
-        let w1_reason = cat.text_for(&ew_derive::text::rework_reasons(&qa, &w1.reasons, &names), Some(lang));
+        let w1_reason = cat.text_for(
+            &ew_derive::text::rework_reasons(&qa, &w1.reasons, &names),
+            Some(lang),
+        );
         let w1_change = cat.text_for(&rework_changes(&w1.changes), Some(lang));
-        let w3_reason = cat.text_for(&ew_derive::text::rework_reasons(&qa, &w3.reasons, &names), Some(lang));
+        let w3_reason = cat.text_for(
+            &ew_derive::text::rework_reasons(&qa, &w3.reasons, &names),
+            Some(lang),
+        );
         assert!(w1_reason.contains("1.9 (was 1.2)"), "{lang}: {w1_reason}");
         assert!(w1_change.contains("1.9 (was 1.2)"), "{lang}: {w1_change}");
         assert!(w3_reason.contains("1.9 (was 1.2)"), "{lang}: {w3_reason}");
