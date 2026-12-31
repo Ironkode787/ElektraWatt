@@ -1776,3 +1776,26 @@ fn an_added_part_without_its_own_placement_stands_in_assembly_list_and_legend() 
         legend.join("\n")
     );
 }
+
+/// The cut list's "Order m" column belongs to tube order rows alone: a project with tubes prints it, and an
+/// electrical-only project without tubes leaves the empty column out.
+#[test]
+fn the_cut_list_omits_order_m_when_the_project_has_no_tubes() {
+    use ew_schema::{ConnectionKind, Record};
+
+    let with_tubes = common::sample();
+    assert!(
+        lines(&with_tubes, "cut_list")[0].contains(",Order m"),
+        "project with tubes keeps Order m: {}",
+        lines(&with_tubes, "cut_list")[0]
+    );
+    let without_tubes = sample_changed(|records, _| {
+        records.retain(|r| !matches!(r, Record::Connection(c) if matches!(c.kind, ConnectionKind::Fluid(_))));
+    });
+    let header = &lines(&without_tubes, "cut_list")[0];
+    assert!(
+        !header.contains("Order m"),
+        "electrical-only cut list must omit empty Order m column: {header}"
+    );
+    assert!(header.ends_with(",Total m"), "{header}");
+}

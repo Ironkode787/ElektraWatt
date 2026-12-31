@@ -64,8 +64,16 @@ impl ReportKindDef for CutList {
     }
 
     fn rows(&self, q: &Q, _block: &ReportBlock) -> RowSet {
-        let mut set = RowSet::new(self.columns());
         let groups = ew_derive::cut_rows(q);
+        let mut columns = self.columns();
+        // Order m belongs to tube order rows alone; leave it out where the project has none.
+        let has_order = groups
+            .iter()
+            .any(|(_, rows)| rows.iter().any(|r| matches!(r.what_for, CutFor::Order(_))));
+        if !has_order {
+            columns.retain(|c| c.key != "order");
+        }
+        let mut set = RowSet::new(columns);
         let ends = piece_ends(q);
         let mut head = Vec::new();
         if let Some(what) = cut_on_site(q) {
