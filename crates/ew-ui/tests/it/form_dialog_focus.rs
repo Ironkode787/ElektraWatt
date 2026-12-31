@@ -121,6 +121,7 @@ fn person(tmp: &Tmp, dir: &Path, actions: &[(&str, Value)]) {
 /// Checks, as [`check_form`] does, every form of `listed` that `checked` lacks and that opens here from no parameters;
 /// a form that needs a stage (a selection, a finding, another project) is left to the test's own steps.
 fn check_plain_forms(h: &mut Harness<'_, App>, listed: &BTreeSet<String>, checked: &mut BTreeSet<String>) {
+    let home = h.state().shell().current_folio().map(str::to_owned);
     for action in listed {
         if checked.contains(action) {
             continue;
@@ -138,6 +139,13 @@ fn check_plain_forms(h: &mut Harness<'_, App>, listed: &BTreeSet<String>, checke
         }
         if opened {
             checked.insert(check_form(h, action, json!({})));
+            // A form that makes a report page (such as report_block.new) switches the window there; return to the
+            // drawing page so later drawing-tool forms (such as tool.place_terminal) are still checked.
+            if let Some(folio) = home.as_deref()
+                && h.state().shell().current_folio() != Some(folio)
+            {
+                goto(h, folio);
+            }
         } else {
             settle(h);
         }
